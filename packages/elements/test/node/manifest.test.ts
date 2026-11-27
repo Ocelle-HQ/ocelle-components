@@ -558,6 +558,13 @@ async function declared(path: string, includeAttributeTypesAndDefaults = false):
 const moved = ["aria-expanded", "aria-controls", "aria-current", "aria-haspopup", "aria-pressed", "aria-label", "aria-labelledby", "aria-describedby", "title"];
 
 describe("generate(root) on the repository's element source", () => {
+  it("declares only the public class in the popover module", async () => {
+    const manifest = await generate(repo);
+    const module = (manifest.modules as Json[]).find((entry) => entry.path === "dist/ocelle-anchored-popover.js");
+    const declarations = (module?.declarations as Json[] | undefined)?.map(({ kind, name }) => ({ kind, name }));
+    expect(declarations).toEqual([{ kind: "class", name: "OcelleAnchoredPopover" }]);
+  });
+
   it("describes the popover's exact public properties, close method, slots and parts", async () => {
     expect(await declared("dist/ocelle-anchored-popover.js")).toMatchObject({
       name: "OcelleAnchoredPopover",
