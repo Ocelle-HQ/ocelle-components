@@ -24,7 +24,7 @@ describe("pnpm pack of @ocelle/elements", () => {
       module: packed.includes("dist/ocelle-anchored-popover.js"),
       declaration: packed.includes("dist/ocelle-anchored-popover.d.ts"),
       entry: manifest.exports?.["./ocelle-anchored-popover.js"],
-      published: published.modules.some(({ path }) => path === "src/ocelle-anchored-popover.ts"),
+      published: published.modules.some(({ path }) => path === "dist/ocelle-anchored-popover.js"),
     }).toEqual({ module: true, declaration: true, entry: "./dist/ocelle-anchored-popover.js", published: true });
   });
 
