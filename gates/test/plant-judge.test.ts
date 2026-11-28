@@ -443,4 +443,12 @@ describe("judgePlant: <commit>:<path> locations (030)", () => {
       other: `findings differ: missing commit:2:.env secret; unexpected ${"c".repeat(40)}:.env secret`,
     });
   });
+
+  it("reads a record's commit only at the start of a location: a hash and a colon later in it leave the location as it is", () => {
+    // 030 phase 2 review round 1, R1-02: 80 hex digits and a colon hold a record's hash, then another followed by the colon.
+    const plant: Plant = { expect: "fail", why: "w", findings: [{ location: "commit:1:.env", rule: "secret", message: "env-assignment" }] };
+    const location = `${"a".repeat(40)}${"b".repeat(40)}`;
+    const ran: PlantRun = { ...run(1, [`${location}:.env: g: secret: env-assignment: an added line matches this rule`]), commits: hashes };
+    expect(judgePlant("g", plant, ran)).toBe(`findings differ: missing commit:1:.env secret; unexpected ${location}:.env secret`);
+  });
 });

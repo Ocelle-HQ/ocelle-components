@@ -75,11 +75,14 @@ describe("pnpm run gate:release-readiness on the branch (FR-014)", () => {
     () => {
       const version = (JSON.parse(read("packages/tokens/package.json")) as { version: string }).version;
       const ran = spawnSync("pnpm", ["run", "--silent", "gate:release-readiness"], { cwd: repo, env: baseEnv(), encoding: "utf8", maxBuffer: 1 << 26 });
-      expect({ code: ran.status, last: ran.stdout.trim().split("\n").at(-1), stderr: ran.stderr.trim() }).toEqual({
+      const out = ran.stdout.trim().split("\n");
+      expect({ code: ran.status, last: out.at(-1), stderr: ran.stderr.trim() }).toEqual({
         code: 0,
         last: `release-readiness: ready (17/17 rows, 0 secrets, version ${version})`,
         stderr: "",
       });
+      // 030 phase 2 review round 1, R1-02: one line per row, in order, before the summary.
+      expect(out.slice(0, -1).map((line) => /^release-readiness: row (\d+) \(#\d+(?: #\d+)*\) met: \S/.exec(line)?.[1])).toEqual(Array.from({ length: 17 }, (_, row) => String(row + 1)));
     },
     timeout,
   );
@@ -128,6 +131,17 @@ describe("gates/bin/release-readiness.ts: exit 2 (contracts/release-readiness-ga
   );
 
   it(
+    "exits 2 for a root that is a directory inside a git work tree, not its top",
+    async () => {
+      // 030 phase 2 review round 1, R1-02: git finds the work tree, but its top is another directory.
+      const inside = join(smallRepo({ "notes/a.txt": "a\n" }), "notes");
+      const ran = await runGate(script, ["--root", inside], { cwd: repo, env: baseEnv() });
+      expect({ code: ran.code, stderr: ran.stderr }).toEqual({ code: 2, stderr: ["release-readiness: could not run: the root is not the top of a git work tree"] });
+    },
+    timeout,
+  );
+
+  it(
     "exits 2 naming a missing gap-rows.json, and an invalid one with its problem",
     async () => {
       const missing = smallRepo({ "a.txt": "a\n" });
@@ -146,6 +160,123 @@ describe("gates/bin/release-readiness.ts: exit 2 (contracts/release-readiness-ga
     async () => {
       const ran = await runGate(script, ["--root", repo, "--tag"], { cwd: repo, env: baseEnv() });
       expect({ code: ran.code, stderr: ran.stderr }).toEqual({ code: 2, stderr: ["release-readiness: could not run: --tag needs a tag"] });
+    },
+    timeout,
+  );
+
+  it(
+    "exits 2 for --tag with an empty value or followed by another option",
+    async () => {
+      // 030 phase 2 review round 1, R1-02: the other two forms of a --tag with no tag.
+      const runs = await Promise.all([["--tag", ""], ["--tag", "--root", repo]].map((tag) => runGate(script, ["--root", repo, ...tag], { cwd: repo, env: baseEnv() })));
+      expect(runs.map((ran) => [ran.code, ran.stderr])).toEqual([
+        [2, ["release-readiness: could not run: --tag needs a tag"]],
+        [2, ["release-readiness: could not run: --tag needs a tag"]],
+      ]);
+    },
+    timeout,
+  );
+});
+
+/** The files of this repository the gate reads before its history scan, with the given files replaced. */
+function inputs(changes: Readonly<Record<string, string>> = {}): Record<string, string> {
+  const paths = [
+    "gates/release/gap-rows.json",
+    "specs/030-release-v1/sources/issue-1-gap-table.md",
+    "gates/release/secret-allowlist.json",
+    ...["tokens", "styles", "elements"].flatMap((dir) => [`packages/${dir}/package.json`, `packages/${dir}/CHANGELOG.md`]),
+    "packages/elements/custom-elements.json",
+    "packages/tokens/src/source.ts",
+  ];
+  return { ...Object.fromEntries(paths.map((path) => [path, read(path)])), ...changes };
+}
+
+// 030 phase 2 review round 1, R1-02: the exit 2 causes after the gap rows, and the gap inputs of a checkout.
+describe("gates/bin/release-readiness.ts: exit 2 for a package or the history (contracts/release-readiness-gate.md)", () => {
+  it(
+    "exits 2 naming a tokens package.json that is not an object, or that names no package name and version",
+    async () => {
+      const manifests = ["3", "null", "[]", '{"version":"1.0.0"}', '{"name":"@ocelle/tokens"}', '{"name":"@ocelle/tokens","version":""}'];
+      const runs = await Promise.all(manifests.map((text) => runGate(script, ["--root", smallRepo(inputs({ "packages/tokens/package.json": text }))], { cwd: repo, env: baseEnv() })));
+      const cause = (problem: string): (number | string[] | null)[] => [2, [`release-readiness: could not run: packages/tokens/package.json is invalid: ${problem}`]];
+      expect(runs.map((ran) => [ran.code, ran.stderr])).toEqual([
+        cause("not an object"),
+        cause("not an object"),
+        cause("not an object"),
+        cause("it names no package name and version"),
+        cause("it names no package name and version"),
+        cause("it names no package name and version"),
+      ]);
+    },
+    timeout,
+  );
+
+  it(
+    "exits 2 naming git log and its first error line for a repository whose history cannot be read",
+    async () => {
+      const dir = tempDir("readiness-unborn");
+      git(dir, ["init", "-q", "-b", "main"]);
+      for (const [path, text] of Object.entries(inputs())) {
+        mkdirSync(dirname(join(dir, path)), { recursive: true });
+        writeFileSync(join(dir, path), text);
+      }
+      const ran = await runGate(script, ["--root", dir], { cwd: repo, env: baseEnv() });
+      expect({ code: ran.code, stdout: ran.stdout, stderr: ran.stderr }).toEqual({
+        code: 2,
+        stdout: [],
+        stderr: ["release-readiness: could not run: git log failed (exit 128): fatal: ambiguous argument 'HEAD': unknown revision or path not in the working tree."],
+      });
+    },
+    timeout,
+  );
+});
+
+describe("readGapInputs: the gap inputs of a checkout (research.md R-07)", () => {
+  const manifest = JSON.stringify({ modules: [{ kind: "javascript-module", path: "src/a.ts", declarations: [{ kind: "class", tagName: "ocelle-a" }] }] });
+  const source = 'export const records = [{ name: "color-canvas" }];\n';
+
+  function checkout(files: Readonly<Record<string, string>>): string {
+    const dir = tempDir("readiness-inputs");
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+    return dir;
+  }
+
+  it(
+    "reads the *.css sheets of packages/styles/src/ in name order and the spec directories that hold a verification.md, and none of either without the directory",
+    async () => {
+      const base = { "packages/elements/custom-elements.json": manifest, "packages/tokens/src/source.ts": source };
+      const full = await readGapInputs(checkout({
+        ...base,
+        "packages/styles/src/b.css": "b {}\n",
+        "packages/styles/src/a.css": "a {}\n",
+        "packages/styles/src/notes.md": "not a sheet\n",
+        "specs/001-x/verification.md": "# V\n",
+        "specs/002-y/plan.md": "# P\n",
+        "specs/README.md": "# Specs\n",
+      }));
+      const bare = await readGapInputs(checkout(base));
+      expect({
+        full: { elements: [...full.elements.keys()], tokens: [...full.tokens], styles: [...full.styles], specs: [...full.specs] },
+        bare: { elements: [...bare.elements.keys()], tokens: [...bare.tokens], styles: [...bare.styles], specs: [...bare.specs] },
+      }).toEqual({
+        full: { elements: ["ocelle-a"], tokens: ["color-canvas"], styles: [["a.css", "a {}\n"], ["b.css", "b {}\n"]], specs: ["001-x"] },
+        bare: { elements: ["ocelle-a"], tokens: ["color-canvas"], styles: [], specs: [] },
+      });
+    },
+    timeout,
+  );
+
+  it(
+    "rejects a checkout without the manifest or the token source, and one whose manifest is invalid, naming the file",
+    async () => {
+      await expect(readGapInputs(checkout({ "packages/tokens/src/source.ts": source }))).rejects.toThrow("packages/elements/custom-elements.json is missing");
+      await expect(readGapInputs(checkout({ "packages/elements/custom-elements.json": manifest }))).rejects.toThrow("packages/tokens/src/source.ts is missing");
+      await expect(readGapInputs(checkout({ "packages/elements/custom-elements.json": "{}", "packages/tokens/src/source.ts": source }))).rejects.toThrow(
+        "packages/elements/custom-elements.json is invalid: custom-elements.json has no modules list",
+      );
     },
     timeout,
   );

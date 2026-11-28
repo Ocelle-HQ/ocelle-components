@@ -565,11 +565,69 @@ describe("buildCommitRepo: the files, delete and secret headers (030)", () => {
   );
 
   it(
+    "fails to build the unchanged readiness fixture without the repository: its second record deletes a configuration-set file the empty base does not hold",
+    async () => {
+      // 030 phase 2 review round 1, R1-03: the reason the case above builds a copy, shown on the fixture itself.
+      await expect(buildCommitRepo(plant, tempDir("commit-repo-no-configuration"))).rejects.toThrow(
+        "record 2: delete gates/release/pack-manifest.json: the tree holds no such path",
+      );
+    },
+    timeout,
+  );
+
+  it(
     "fails to build a record that deletes a path the tree does not hold, naming it",
     async () => {
       const broken = tempDir("commit-plant-broken");
       writeFileSync(join(broken, "commits.txt"), "author: Ada Example <ada@example.com>\ndelete: notes/none.txt\n\nRemove nothing\n");
       await expect(buildCommitRepo(broken, tempDir("commit-repo-broken"))).rejects.toThrow("record 1: delete notes/none.txt: the tree holds no such path");
+    },
+    timeout,
+  );
+});
+
+// 030 phase 2 review round 1, R1-01 (operator decision reviews/phase-2/operator-shallow-decision.md; spec 001
+// contracts/plants.md): a record with `shallow: true` makes its commit the boundary of a shallow repository, as a
+// depth-limited clone leaves it; a plant without the header builds a repository that is not shallow.
+describe("buildCommitRepo: the shallow header (030)", () => {
+  const records = (shallow: boolean): string =>
+    [
+      "author: Ada Example <ada@example.com>\n\nOne\n",
+      `author: Ada Example <ada@example.com>\n${shallow ? "shallow: true\n" : ""}\nTwo\n`,
+      "author: Ada Example <ada@example.com>\n\nThree\n",
+    ].join("%%\n");
+
+  it(
+    "writes the commit of the record with shallow: true to .git/shallow, so the repository is shallow at that commit",
+    async () => {
+      const plant = tempDir("commit-plant-shallow");
+      writeFileSync(join(plant, "commits.txt"), records(true));
+      const into = tempDir("commit-repo-shallow");
+      const { base, commits } = await buildCommitRepo(plant, into);
+      const [, second = "", third = ""] = commits;
+      expect({
+        shallow: git(into, ["rev-parse", "--is-shallow-repository"]),
+        boundary: readFileSync(join(into, ".git", "shallow"), "utf8"),
+        reachable: git(into, ["rev-list", "HEAD"]).split("\n"),
+        head: git(into, ["rev-parse", "HEAD"]),
+        base: /^[0-9a-f]{40}$/.test(base),
+      }).toEqual({ shallow: "true", boundary: `${second}\n`, reachable: [third, second], head: third, base: true });
+    },
+    timeout,
+  );
+
+  it(
+    "leaves a repository built without the header whole: not shallow, no .git/shallow, every record's commit reachable",
+    async () => {
+      const plant = tempDir("commit-plant-whole");
+      writeFileSync(join(plant, "commits.txt"), records(false));
+      const into = tempDir("commit-repo-whole");
+      const { base, commits } = await buildCommitRepo(plant, into);
+      expect({
+        shallow: git(into, ["rev-parse", "--is-shallow-repository"]),
+        file: existsSync(join(into, ".git", "shallow")),
+        reachable: git(into, ["rev-list", "HEAD"]).split("\n"),
+      }).toEqual({ shallow: "false", file: false, reachable: [...commits].reverse().concat(base) });
     },
     timeout,
   );

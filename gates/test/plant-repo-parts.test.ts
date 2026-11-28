@@ -227,6 +227,23 @@ describe("parseCommits: the files, delete and secret headers (030)", () => {
   });
 });
 
+// 030 phase 2 review round 1, R1-01 (operator decision reviews/phase-2/operator-shallow-decision.md): a record may
+// carry `shallow: true`, which makes its commit the boundary of a shallow repository (spec 001 contracts/plants.md).
+describe("parseCommits: the shallow header (030)", () => {
+  const head = "author: A <a@example.com>";
+
+  it("reads shallow: true as { shallow: true } on its record only, and gives a record without it no shallow key", () => {
+    expect(parseCommits(`${head}\n\nm\n%%\n${head}\nshallow: true\n\nn\n`)).toEqual([
+      { author: "A <a@example.com>", message: "m" },
+      { author: "A <a@example.com>", message: "n", shallow: true },
+    ]);
+  });
+
+  it.each(["false", "yes", "True", "", "true "])("rejects shallow: %j, naming the record", (value) => {
+    expect(() => parseCommits(`${head}\n\nm\n%%\n${head}\nshallow: ${value}\n\nn\n`)).toThrow(/^record 2: shallow must be true$/);
+  });
+});
+
 describe("hasConfigurationBase (030 research.md R-17)", () => {
   it("is true for a plant of the release-readiness gate and false for a sign-off plant", () => {
     expect({

@@ -6,7 +6,7 @@ import { describeEvidence, evidenceMet, gapRowFindings, manifestElements, parseG
 import type { Evidence, GapInputs, GapRow, Members, TableRow } from "../lib/gap-rows.ts";
 import { changelogFindings, readiness, uncoveredTokens, versionFindings } from "../lib/release-readiness.ts";
 import type { ReadinessInput, ReleasePackage } from "../lib/release-readiness.ts";
-import { lineHits, parseAllowlist, plantedSecret, scanArgs, scanLog, secretFindings, secretRules } from "../lib/secret-scan.ts";
+import { lineHits, logScanner, parseAllowlist, plantedSecret, scanArgs, scanLog, secretFindings, secretRules } from "../lib/secret-scan.ts";
 import type { AllowEntry, SecretHit, SecretRule } from "../lib/secret-scan.ts";
 
 // 030 US2 (T022; FR-010 to FR-015, FR-045; research.md R-07, R-08, R-09; data-model.md § Gap row, § Secret allow-list
@@ -23,6 +23,15 @@ const sha256 = (text: string): string => createHash("sha256").update(text).diges
 /** `n` letters and digits, a fixed pattern of three that is no word of any rule. */
 const alnum = (n: number): string => "aB3".repeat(Math.ceil(n / 3)).slice(0, n);
 const part = (...parts: readonly string[]): string => parts.join("");
+/** The cause of the error a call throws (undefined when it throws none, or an error without a cause). */
+function causeOf(call: () => unknown): unknown {
+  try {
+    call();
+  } catch (error) {
+    return (error as { cause?: unknown }).cause;
+  }
+  return undefined;
+}
 
 /** One credential-shaped value per rule that matches on its value alone, assembled here (research.md R-08). */
 const values: Readonly<Record<string, { readonly rule: SecretRule; readonly value: string }>> = {
@@ -209,6 +218,120 @@ describe("scanLog: added lines only, by commit and path", () => {
   });
 });
 
+// 030 phase 2 review round 1, R1-02: the hunk counters (context lines count on both sides, so the lines after a hunk
+// are headers again), the hunk and commit line forms, the header paths and the commit count.
+describe("scanLog and logScanner: hunks, headers and commits", () => {
+  const npm = values.npm?.value ?? "";
+  const aws = values.aws?.value ?? "";
+
+  it("counts context lines, an empty one too, on both sides, so the next commit line and its file's headers are read as such", () => {
+    const text = [
+      `commit ${c1}`,
+      "",
+      "diff --git a/notes.md b/notes.md",
+      "index 1111111..2222222 100644",
+      "--- a/notes.md",
+      "+++ b/notes.md",
+      "@@ -1,3 +1,4 @@",
+      " first",
+      "",
+      " third",
+      "+added",
+      `commit ${c2}`,
+      "",
+      "diff --git a/src/b.ts b/src/b.ts",
+      "new file mode 100644",
+      "index 0000000..1111111",
+      "--- /dev/null",
+      "+++ b/src/b.ts",
+      "@@ -0,0 +1 @@",
+      `+${npm}`,
+      "",
+    ].join("\n");
+    expect(scanLog(text)).toEqual([{ commit: c2, path: "src/b.ts", rule: "npm-token", valueSha256: sha256(npm) }]);
+  });
+
+  it("ends a new file's hunk at its last added line, so the next commit line and the next new file are read as such", () => {
+    const text = log([
+      { sha: c1, files: [{ path: "src/a.ts", lines: ["ok"] }, { path: "src/b.ts", lines: [`const b = "${npm}";`] }] },
+      { sha: c2, files: [{ path: "src/c.ts", lines: [`const c = "${aws}";`] }] },
+    ]);
+    expect(scanLog(text)).toEqual([
+      { commit: c1, path: "src/b.ts", rule: "npm-token", valueSha256: sha256(npm) },
+      { commit: c2, path: "src/c.ts", rule: "aws-key-id", valueSha256: sha256(aws) },
+    ]);
+  });
+
+  it("counts no line for a \\ No newline at end of file marker inside a hunk", () => {
+    const text = [`commit ${c1}`, "", "diff --git a/a.txt b/a.txt", "--- a/a.txt", "+++ b/a.txt", "@@ -1 +1 @@", "-old", "\\ No newline at end of file", `+${npm}`, "\\ No newline at end of file", ""].join("\n");
+    expect(scanLog(text)).toEqual([{ commit: c1, path: "a.txt", rule: "npm-token", valueSha256: sha256(npm) }]);
+  });
+
+  it("reads hunk headers with numbers of more than one digit and with a side of one line written without its count", () => {
+    const text = [
+      `commit ${c1}`,
+      "",
+      "diff --git a/long.md b/long.md",
+      "--- a/long.md",
+      "+++ b/long.md",
+      "@@ -12,10 +12,11 @@ a section",
+      ...Array.from({ length: 10 }, (_, line) => ` line ${String(line + 12)}`),
+      `+${npm}`,
+      "diff --git a/short.md b/short.md",
+      "--- a/short.md",
+      "+++ b/short.md",
+      "@@ -3 +3,2 @@",
+      " three",
+      `+${aws}`,
+      "",
+    ].join("\n");
+    expect(scanLog(text)).toEqual([
+      { commit: c1, path: "long.md", rule: "npm-token", valueSha256: sha256(npm) },
+      { commit: c1, path: "short.md", rule: "aws-key-id", valueSha256: sha256(aws) },
+    ]);
+  });
+
+  it("reads a commit line or a hunk header only as a whole line: a renamed file named like either, or a line that goes on past the hash, is neither", () => {
+    const text = [
+      `commit ${c1}`,
+      "",
+      `diff --git a/notes/commit ${c2} b/notes/@@ -1 +1 @@.md`,
+      "similarity index 50%",
+      `rename from notes/commit ${c2}`,
+      "rename to notes/@@ -1 +1 @@.md",
+      "index 1111111..2222222 100644",
+      `--- a/notes/commit ${c2}`,
+      "+++ b/notes/@@ -1 +1 @@.md",
+      "@@ -1 +1,2 @@",
+      " kept",
+      `+${npm}`,
+      `commit ${c2} and more`,
+      "diff --git a/later.md b/later.md",
+      "--- a/later.md",
+      "+++ b/later.md",
+      "@@ -0,0 +1 @@",
+      `+${aws}`,
+      "",
+    ].join("\n");
+    expect(scanLog(text)).toEqual([
+      { commit: c1, path: "notes/@@ -1 +1 @@.md", rule: "npm-token", valueSha256: sha256(npm) },
+      { commit: c1, path: "later.md", rule: "aws-key-id", valueSha256: sha256(aws) },
+    ]);
+  });
+
+  it("reads a wholly C-quoted header path unquoted, and a path without the b/ prefix or only partly quoted as written", () => {
+    const file = (header: string): string[] => ["diff --git a/x b/x", "--- a/x", header, "@@ -0,0 +1 @@", `+${npm}`];
+    const text = [`commit ${c1}`, "", ...file('+++ "b/dir/tab\\there.md"'), ...file("+++ notes.md"), ...file('+++ b/say "hi"'), ...file('+++ "b/a" x'), ""].join("\n");
+    expect(scanLog(text).map(({ path }) => path)).toEqual(["dir/tab\there.md", "notes.md", 'say "hi"', '"b/a" x']);
+  });
+
+  it("counts each commit once, a merge diffed against each of its parents too", () => {
+    const scanner = logScanner();
+    for (const line of [`commit ${c1}`, "", `commit ${c3} (from ${c1})`, "", `commit ${c3} (from ${c2})`, "", `commit ${c2}`, ""]) scanner.add(line);
+    expect({ commits: scanner.commits(), hits: scanner.hits() }).toEqual({ commits: 3, hits: [] });
+  });
+});
+
 describe("secretFindings: a hit names <commit>:<path> and the rule, never the matched text (FR-011)", () => {
   const scenarios = [
     ...Object.entries(values).map(([name, { rule, value }]) => ({ name, rule, path: "src/config.ts", line: `key: ${value}`, value })),
@@ -287,8 +410,17 @@ describe("parseAllowlist (data-model.md § Secret allow-list entry)", () => {
     { text: JSON.stringify([entry, { ...entry, valueSha256: "A".repeat(64) }]), problem: "entry 2: valueSha256 must be 64 lower-case hex digits" },
     { text: JSON.stringify([{ ...entry, reason: undefined }]), problem: "entry 1: reason must be a string" },
     { text: JSON.stringify([{ ...entry, extra: 1 }]), problem: "entry 1: unknown key extra" },
+    // 030 phase 2 review round 1, R1-02: null, a field that is not a string, and a hash with a character before or after it.
+    { text: JSON.stringify([null]), problem: "entry 1 is not an object" },
+    { text: JSON.stringify([{ ...entry, path: 7 }]), problem: "entry 1: path must be a non-empty string" },
+    { text: JSON.stringify([{ ...entry, valueSha256: `x${"a".repeat(64)}` }]), problem: "entry 1: valueSha256 must be 64 lower-case hex digits" },
+    { text: JSON.stringify([{ ...entry, valueSha256: `${"a".repeat(64)}x` }]), problem: "entry 1: valueSha256 must be 64 lower-case hex digits" },
   ])("rejects $text, naming the problem", ({ text, problem }) => {
     expect(() => parseAllowlist(text)).toThrow(problem);
+  });
+
+  it("keeps the JSON parser's error as the cause of an invalid text", () => {
+    expect(causeOf(() => parseAllowlist("["))).toBeInstanceOf(SyntaxError);
   });
 });
 
@@ -306,6 +438,25 @@ describe("plantedSecret (research.md R-17): a line of the rule, generated at pla
       other: plantedSecret(rule as SecretRule, "2:a") === line && rule !== "private-key",
       oneLine: line.includes("\n"),
     }).toEqual({ rules: [rule], again: true, other: false, oneLine: false });
+  });
+
+  // 030 phase 2 review round 1, R1-02: the generated part is the start of the hex digits of SHA-256(<seed>:0), each
+  // letter a to f at an even position upper-cased (all of them for aws-key-id), after the rule's fixed prefix; both are
+  // assembled here at run time, so this file holds no value of a rule (FR-045).
+  it.each([
+    { rule: "npm-token", prefix: part("np", "m_"), length: 36 },
+    { rule: "github-token", prefix: part("gh", "p_"), length: 36 },
+    { rule: "aws-key-id", prefix: part("AK", "IA"), length: 16, upper: true },
+    { rule: "slack-token", prefix: part("xo", "xb-"), length: 24 },
+    { rule: "anthropic-key", prefix: part("sk-", "ant-"), length: 40 },
+    { rule: "openai-key", prefix: part("sk-", "proj-"), length: 40 },
+    { rule: "google-api-key", prefix: part("AI", "za"), length: 35 },
+    { rule: "npmrc-auth", prefix: part("//registry.npmjs.org/:_auth", "Token="), length: 36 },
+    { rule: "env-assignment", prefix: part("DEPLOY", "_TOKEN="), length: 24 },
+  ] as { rule: SecretRule; prefix: string; length: number; upper?: boolean }[])("gives $rule its prefix and $length generated characters", ({ rule, prefix, length, upper }) => {
+    const digits = sha256("7:notes/a.txt:0").slice(0, length);
+    const generated = upper === true ? digits.toUpperCase() : Array.from({ length }, (_, i) => (i % 2 === 0 ? digits.charAt(i).toUpperCase() : digits.charAt(i))).join("");
+    expect(plantedSecret(rule, "7:notes/a.txt") === `${prefix}${generated}`).toBe(true);
   });
 });
 
@@ -382,6 +533,25 @@ describe("manifestElements and tokenNames: the evidence inputs", () => {
     expect(() => manifestElements(text)).toThrow(problem);
   });
 
+  // 030 phase 2 review round 1, R1-02: lists that are absent or not lists, items that are not objects or have no name.
+  it("gives a tag no member of a list it lacks or that is not a list, and skips list items that are not named objects", () => {
+    const manifest = {
+      modules: [
+        { kind: "javascript-module", path: "src/empty.ts" },
+        { kind: "javascript-module", path: "src/ocelle-bare.ts", declarations: [{ kind: "class", tagName: "ocelle-bare", attributes: "layout" }] },
+        { kind: "javascript-module", path: "src/ocelle-odd.ts", declarations: [{ kind: "class", tagName: "ocelle-odd", attributes: [null, { name: 3 }, ["x"], { name: "kept" }] }] },
+      ],
+    };
+    expect([...manifestElements(JSON.stringify(manifest))]).toEqual([
+      ["ocelle-bare", none],
+      ["ocelle-odd", { ...none, attribute: ["kept"] }],
+    ]);
+  });
+
+  it("keeps the JSON parser's error as the cause of an invalid manifest", () => {
+    expect(causeOf(() => manifestElements("{"))).toBeInstanceOf(SyntaxError);
+  });
+
   it("reads the token names of the records of a token source, and no other string", () => {
     const source = [
       'const main = ["color-canvas", "color-sheet"];',
@@ -413,6 +583,35 @@ describe("parseGapTable: the rows of #1's gap checklist", () => {
   it("rejects a text that holds no gap-table row", () => {
     expect(() => parseGapTable("# Nothing here\n")).toThrow("holds no gap-table row");
   });
+
+  // 030 phase 2 review round 1, R1-02: the header line's form, where the rows start and end, and the cells of a row.
+  it("finds the header on any line, written with or without spaces, trailing spaces too, but only as a whole line of three columns", () => {
+    const rows = "|---|---|---|\n| #1 | a | b |\n";
+    expect({
+      second: parseGapTable(`# T\n| Upstream | Need | Met in |\n${rows}`),
+      first: parseGapTable(`| Upstream | Need | Met in |\n${rows}`),
+      compact: parseGapTable(`|Upstream|Need|Met in|\n${rows}`),
+      trailing: parseGapTable(`| Upstream | Need | Met in |   \n${rows}`),
+      quoted: parseGapTable(`> | Upstream | Need | Met in |\n\nprose\n\n| Upstream | Need | Met in |\n${rows}`),
+    }).toEqual({ second: [{ upstream: ["#1"], need: "a", metIn: "b" }], first: [{ upstream: ["#1"], need: "a", metIn: "b" }], compact: [{ upstream: ["#1"], need: "a", metIn: "b" }], trailing: [{ upstream: ["#1"], need: "a", metIn: "b" }], quoted: [{ upstream: ["#1"], need: "a", metIn: "b" }] });
+  });
+
+  it.each([
+    { what: "a table with a fourth column", text: "| Upstream | Need | Met in | Notes |\n|---|---|---|---|\n| #1 | a | b | c |\n" },
+    { what: "rows without the header", text: "# T\n| #1 | a | b |\n| #2 | c | d |\n" },
+  ])("rejects $what: it holds no gap-table row", ({ text }) => {
+    expect(() => parseGapTable(text)).toThrow("the text holds no gap-table row");
+  });
+
+  it("reads indented rows and rows without the closing bar, stops at the first line that does not start with a bar, and reads a short row's missing cells as empty", () => {
+    const text = "| Upstream | Need | Met in |\n|---|---|---|\n  | #1  #2 | a | b |  \n| #3 | c | d\n|  | e |\n| #4 |\nafter the table |\n| #5 | f | g |\n";
+    expect(parseGapTable(text)).toEqual([
+      { upstream: ["#1", "#2"], need: "a", metIn: "b" },
+      { upstream: ["#3"], need: "c", metIn: "d" },
+      { upstream: [], need: "e", metIn: "" },
+      { upstream: ["#4"], need: "", metIn: "" },
+    ]);
+  });
 });
 
 const railRow: TableRow = { upstream: ["#492"], need: "personal-rail flip bound and orientation opt-out", metIn: "#8 layout and headers" };
@@ -443,8 +642,23 @@ describe("parseGapRows (data-model.md § Gap row)", () => {
     { text: JSON.stringify([{ ...rail, evidence: [{ kind: "member", tag: "ocelle-metric", memberKind: "method", name: "focus" }] }]), problem: "row 1: evidence 1 is not an element, member, token, style-hook or spec item" },
     { text: JSON.stringify([{ ...rail, evidence: [{ kind: "element", tag: "" }] }]), problem: "row 1: evidence 1 is not an element, member, token, style-hook or spec item" },
     { text: JSON.stringify([{ ...rail, extra: true }]), problem: "row 1: unknown key extra" },
+    // 030 phase 2 review round 1, R1-02: null, upstream items that are not all exactly #<n>, and evidence items that
+    // are not objects, have a key too many or one empty field.
+    { text: JSON.stringify([null]), problem: "row 1 is not an object" },
+    { text: JSON.stringify([{ ...rail, upstream: ["#492", "493"] }]), problem: "row 1: upstream must be a non-empty list of issue numbers (#<n>)" },
+    { text: JSON.stringify([{ ...rail, upstream: [["#492"]] }]), problem: "row 1: upstream must be a non-empty list of issue numbers (#<n>)" },
+    { text: JSON.stringify([{ ...rail, upstream: ["x#492"] }]), problem: "row 1: upstream must be a non-empty list of issue numbers (#<n>)" },
+    { text: JSON.stringify([{ ...rail, upstream: ["#492x"] }]), problem: "row 1: upstream must be a non-empty list of issue numbers (#<n>)" },
+    { text: JSON.stringify([{ ...rail, evidence: ["element"] }]), problem: "row 1: evidence 1 is not an element, member, token, style-hook or spec item" },
+    { text: JSON.stringify([{ ...rail, evidence: [null] }]), problem: "row 1: evidence 1 is not an element, member, token, style-hook or spec item" },
+    { text: JSON.stringify([{ ...rail, evidence: [{ kind: "element", tag: "ocelle-metric", name: "x" }] }]), problem: "row 1: evidence 1 is not an element, member, token, style-hook or spec item" },
+    { text: JSON.stringify([{ ...rail, evidence: [{ kind: "member", tag: "ocelle-metric", memberKind: "attribute", name: "" }] }]), problem: "row 1: evidence 1 is not an element, member, token, style-hook or spec item" },
   ])("rejects $text, naming the problem", ({ text, problem }) => {
     expect(() => parseGapRows(text)).toThrow(problem);
+  });
+
+  it("keeps the JSON parser's error as the cause of an invalid text", () => {
+    expect(causeOf(() => parseGapRows("["))).toBeInstanceOf(SyntaxError);
   });
 });
 
@@ -495,6 +709,21 @@ describe("gapRowFindings: gap-rows-mismatch against the gap table", () => {
     }).toEqual({
       missing: [mismatch(`lists 1 row, ${table} 2`)],
       reordered: [mismatch(`row 1: upstream, need and metIn differ from ${table}`), mismatch(`row 2: upstream, need and metIn differ from ${table}`)],
+    });
+  });
+
+  // 030 phase 2 review round 1, R1-02: the count in the plural, a row of several upstream issues, several spec items.
+  it("counts rows in the plural, compares and names a row of several upstream issues, and lists several spec items", () => {
+    const twoIssues: TableRow = { upstream: ["#531", "#535"], need: "type scale", metIn: "#5" };
+    const specs: GapRow = { ...twoIssues, evidence: [{ kind: "spec", dir: "018-status-elements" }, { kind: "spec", dir: "003-base-styles" }] };
+    expect({
+      extra: gapRowFindings([rail, metric], [railRow], inputs).findings,
+      several: gapRowFindings([{ ...twoIssues, evidence: [{ kind: "token", name: "color-canvas" }] }], [twoIssues], inputs),
+      specs: gapRowFindings([specs], [twoIssues], inputs).findings,
+    }).toEqual({
+      extra: [mismatch(`lists 2 rows, ${table} 1`)],
+      several: { findings: [], met: 1, lines: [`${gate}: row 1 (#531 #535) met: token --ocelle-color-canvas`] },
+      specs: [{ location: { path: rowsFile }, gate, rule: "gap-row-unmet", message: "row 1 (#531 #535): only spec evidence (spec 018-status-elements, spec 003-base-styles); a row needs an element, member, token or style-hook item" }],
     });
   });
 });
@@ -555,6 +784,12 @@ describe("changelogFindings: the dated entry of the version", () => {
     { what: "a heading dated in words", text: "## 1.0.0 - soon\n\n- x\n", rule: "changelog-undated", message: "the 1.0.0 entry's heading is not ## 1.0.0 - <YYYY-MM-DD>" },
     { what: "a heading with no day 13-01", text: "## 1.0.0 - 2026-13-01\n\n- x\n", rule: "changelog-undated", message: "the 1.0.0 entry's heading is not ## 1.0.0 - <YYYY-MM-DD>" },
     { what: "an empty entry", text: "## 1.0.0 - 2026-11-28\n\n\n## 0.9.0 - 2026-01-01\n\n- x\n", rule: "changelog-missing-entry", message: "the 1.0.0 entry is empty" },
+    // 030 phase 2 review round 1, R1-02: lines of spaces only, a date that is no calendar day, and a heading with more
+    // text before or after its date.
+    { what: "an entry of lines of spaces only", text: "## 1.0.0 - 2026-11-28\n  \n\t\n## 0.9.0 - 2026-01-01\n\n- x\n", rule: "changelog-missing-entry", message: "the 1.0.0 entry is empty" },
+    { what: "a heading dated 2026-02-30", text: "## 1.0.0 - 2026-02-30\n\n- x\n", rule: "changelog-undated", message: "the 1.0.0 entry's heading is not ## 1.0.0 - <YYYY-MM-DD>" },
+    { what: "a heading with a dated heading after its own text", text: "## 1.0.0 - draft ## 1.0.0 - 2026-11-28\n\n- x\n", rule: "changelog-undated", message: "the 1.0.0 entry's heading is not ## 1.0.0 - <YYYY-MM-DD>" },
+    { what: "a heading with text after its date", text: "## 1.0.0 - 2026-11-28 (draft)\n\n- x\n", rule: "changelog-undated", message: "the 1.0.0 entry's heading is not ## 1.0.0 - <YYYY-MM-DD>" },
   ])("reports $what as $rule", ({ text, rule, message }) => {
     expect(changelogFindings(withStyles(text), "1.0.0", tags, tokens)).toEqual([at("styles", rule, message)]);
   });
@@ -571,6 +806,11 @@ describe("changelogFindings: the dated entry of the version", () => {
       untagged: [],
       headingOnly: [],
     });
+  });
+
+  it("reports nothing, with a tag, for a changelog that has no Unreleased section", () => {
+    // 030 phase 2 review round 1, R1-02: only the section headed ## Unreleased is checked, not the entry before it.
+    expect(changelogFindings(withStyles("# Changelog\n\n## 1.0.0 - 2026-11-28\n\n- x\n"), "1.0.0", tags, tokens, "v1.0.0")).toEqual([]);
   });
 
   it("reports the element tags the elements changelog does not name as `ocelle-x`, in any section", () => {
@@ -618,6 +858,11 @@ describe("readiness: one verdict (FR-014)", () => {
 
   it("is ready, exit 0, with the rows listed before the summary", () => {
     expect(readiness(input())).toEqual({ lines: gapLines, result: { exit: 0, summary: `${gate}: ready (17/17 rows, 0 secrets, version 1.0.0)` } });
+  });
+
+  it("names no version when it is given no package", () => {
+    // 030 phase 2 review round 1, R1-02: the version is the first package's, and empty without one.
+    expect(readiness(input({ packages: [] })).result).toEqual({ exit: 0, summary: `${gate}: ready (17/17 rows, 0 secrets, version )` });
   });
 
   it("is not ready, exit 1, with the gap, secret, version and changelog findings in that order and their count", () => {
