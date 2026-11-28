@@ -100,9 +100,11 @@ export function parseGapRows(source: string): GapRow[] {
   });
 }
 
-/** The cells of a Markdown table line, trimmed. */
-function cells(line: string): string[] {
-  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+/** The cells of a Markdown table line (one that starts with `|` once trimmed), trimmed; a split gives at least one. */
+function cells(line: string): [string, ...string[]] {
+  // Stryker disable next-line Regex: equivalent, parseGapTable passes only lines that start with | once trimmed, so the first | is the line's first character, anchored or not
+  const inner = line.trim().replace(/^\|/, "");
+  return inner.replace(/\|$/, "").split("|").map((cell) => cell.trim()) as [string, ...string[]];
 }
 
 /** The rows of the gap table's "Gap checklist" table; throws when the text holds none. */
@@ -113,7 +115,8 @@ export function parseGapTable(source: string): TableRow[] {
   if (header !== -1) {
     for (const line of lines.slice(header + 2)) {
       if (!line.trim().startsWith("|")) break;
-      const [upstream = "", need = "", metIn = ""] = cells(line);
+      const [upstream, need = "", metIn = ""] = cells(line);
+      // Stryker disable next-line Regex: equivalent, filter(Boolean) drops the empty items that splitting at each single blank leaves between blanks
       rows.push({ upstream: upstream.split(/\s+/).filter(Boolean), need, metIn });
     }
   }
@@ -137,6 +140,7 @@ export function manifestElements(source: string): Map<string, Members> {
   if (!object(value) || !Array.isArray(value.modules)) throw new Error("custom-elements.json has no modules list");
   const elements = new Map<string, Members>();
   for (const module of value.modules as unknown[]) {
+    // Stryker disable next-line ArrayDeclaration: equivalent, a module without a declarations list gives none, and a placeholder item in its place is no object, which the loop skips
     const declarations = object(module) && Array.isArray(module.declarations) ? (module.declarations as unknown[]) : [];
     for (const declaration of declarations) {
       if (!object(declaration) || typeof declaration.tagName !== "string") continue;
@@ -192,7 +196,9 @@ export function describeEvidence(item: Evidence): string {
 
 /** `a`, `a and b`, `a, b and c`. */
 function listed(words: readonly string[]): string {
-  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${String(words.at(-1))}`;
+  if (words.length > 1) return `${words.slice(0, -1).join(", ")} and ${String(words.at(-1))}`;
+  // Stryker disable next-line StringLiteral: equivalent, a list of fewer than two words has no two words to join, so any separator gives the same text
+  return words.join("");
 }
 
 /** The findings of the rows against the table and the inputs, the rows met, and one line per row with its evidence. */

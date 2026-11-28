@@ -224,7 +224,8 @@ export function parseCommits(text: string): CommitSpec[] {
         if (!inside(value)) throw new Error(`${at}: delete ${value} must be a path inside the repository`);
         deleted.push(value);
       } else if (key === "secret") {
-        const [rule = "", path = "", extra] = value.split(" ");
+        // A split gives at least one item, so the rule is always a string.
+        const [rule, path = "", extra] = value.split(" ") as [string, ...string[]];
         if (!secretRules.includes(rule as SecretRule) || !inside(path) || extra !== undefined) {
           throw new Error(`${at}: secret ${value} must name a secret-scan rule and a path`);
         }
@@ -775,9 +776,9 @@ export async function buildCommitRepo(plant: string, into: string, repo?: string
   }
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
   await git(into, ["reset", "-q", "--hard", String(hashes.at(-1))]);
-  // Stryker disable next-line all: process boundary, covered by gate:plants: gates/plants/release-readiness/break-shallow (030)
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the shallow header (030) writes the commit of the record with shallow: true to .git/shallow, so the repository is shallow at that commit"
   const boundaries = records.flatMap((record, index) => (record.shallow === true ? [String(hashes[index + 1])] : []));
-  // Stryker disable next-line all: process boundary, covered by gate:plants: gates/plants/release-readiness/break-shallow (030)
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the shallow header (030) writes the commit of the record with shallow: true to .git/shallow, so the repository is shallow at that commit" and "buildCommitRepo: the shallow header (030) leaves a repository built without the header whole: not shallow, no .git/shallow, every record's commit reachable"
   if (boundaries.length > 0) await writeFile(join(into, ".git", "shallow"), `${boundaries.join("\n")}\n`);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
   return { base: String(hashes[0]), commits: hashes.slice(1) };

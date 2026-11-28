@@ -264,7 +264,9 @@ function reported(gate: string, run: PlantRun): Reported[] {
     const hash = line.slice(0, at);
     // 030 US2: a location `<commit>:<path>` (the release-readiness secret finding) names its commit by record too,
     // `commit:<n>:<path>` (operator decision reviews/phase-2/operator-plant-format-decision.md).
-    const [commit = hash, path] = /^[0-9a-f]{40}:/.test(hash) ? [hash.slice(0, 40), hash.slice(41)] : [hash];
+    const located = /^[0-9a-f]{40}:/.test(hash);
+    const commit = located ? hash.slice(0, 40) : hash;
+    const path = located ? hash.slice(41) : undefined;
     const record = run.commits?.indexOf(commit) ?? -1;
     const location = record === -1 ? hash : `commit:${String(record + 1)}${path === undefined ? "" : `:${path}`}`;
     const body = line.slice(at + marker.length);

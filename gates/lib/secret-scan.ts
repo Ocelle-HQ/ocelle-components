@@ -45,7 +45,8 @@ function isNpmrc(path: string): boolean {
 /** A file named .env, .env.* or *.env. */
 function isEnv(path: string): boolean {
   const name = posix.basename(path);
-  return name === ".env" || name.startsWith(".env.") || name.endsWith(".env");
+  // .env itself ends in .env.
+  return name.startsWith(".env.") || name.endsWith(".env");
 }
 
 const rules: readonly Rule[] = [
@@ -100,6 +101,7 @@ export function lineHits(path: string, line: string): LineHit[] {
   const hits: LineHit[] = [];
   for (const rule of rules) {
     if (rule.applies !== undefined && !rule.applies(path)) continue;
+    // Stryker disable next-line ConditionalExpression: equivalent, the marker is a shortcut only: every match of a rule's pattern holds its marker, so dropping the test (false) finds the same hits
     if (rule.marker !== undefined && !line.includes(rule.marker)) continue;
     for (const match of line.matchAll(rule.pattern)) hits.push({ rule: rule.name, valueSha256: sha256(match[0]) });
   }
@@ -109,6 +111,7 @@ export function lineHits(path: string, line: string): LineHit[] {
 /** The path of a `+++ b/<path>` header line (unquoting git's C-style quoting), or undefined for `/dev/null`. */
 function headerPath(line: string): string | undefined {
   const rest = line.slice(4);
+  // Stryker disable next-line ConditionalExpression,StringLiteral: equivalent, git writes +++ /dev/null only for a deleted file, whose hunks add no line, so no hit ever takes this path
   if (rest === "/dev/null") return undefined;
   const quoted = /^"(.*)"$/.exec(rest);
   const path = quoted === null ? rest : JSON.parse(`"${String(quoted[1])}"`) as string;
@@ -126,11 +129,13 @@ export interface LogScanner {
 export function logScanner(): LogScanner {
   const hits: SecretHit[] = [];
   const commits = new Set<string>();
+  // Stryker disable next-line StringLiteral: equivalent, scanArgs' --format=commit %H writes a commit line before each commit's diff, so no hit takes this initial value
   let commit = "";
   let path: string | undefined;
   let oldLeft = 0;
   let newLeft = 0;
   const add = (line: string): void => {
+    // Stryker disable next-line ConditionalExpression: equivalent, a hunk is still open with no new line left only for its last removed lines and "\ No newline" markers, which no header branch below reads (each needs a line that starts with commit, diff, +++ or @@)
     if (oldLeft > 0 || newLeft > 0) {
       const mark = line[0];
       if (mark === "+") {
@@ -151,6 +156,7 @@ export function logScanner(): LogScanner {
       path = undefined;
       return;
     }
+    // Stryker disable next-line ConditionalExpression,MethodExpression: equivalent, git writes a +++ header before the first hunk of every diff that has one, so a hunk never reads the path of the diff before it
     if (line.startsWith("diff --git ")) path = undefined;
     else if (line.startsWith("+++ ")) path = headerPath(line);
     else {
@@ -225,6 +231,7 @@ export function secretFindings(hits: readonly SecretHit[], entries: readonly All
 /** `length` letters and digits derived from a seed: the hex digits of its SHA-256 chain, alternately upper-cased. */
 function body(seed: string, length: number, upper = false): string {
   let text = "";
+  // Stryker disable next-line EqualityOperator,AssignmentOperator: equivalent, every rule's generated part is at most 40 characters and one round gives 64, so the loop never reaches a second round or a length equal to 64
   for (let round = 0; text.length < length; round += 1) text += sha256(`${seed}:${String(round)}`);
   const digits = text.slice(0, length);
   return upper ? digits.toUpperCase() : digits.replace(/[a-f]/g, (c, i: number) => (i % 2 === 0 ? c.toUpperCase() : c));
