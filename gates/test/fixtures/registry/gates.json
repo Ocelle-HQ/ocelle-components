@@ -162,5 +162,13 @@
     "plantCommand": "node gates/bin/release-readiness.ts --root {root}",
     "plantForm": "commit-repo",
     "scope": "files"
+  },
+  {
+    "id": "release-workflow",
+    "check": "Release workflow",
+    "command": "pnpm run gate:release-workflow",
+    "plantCommand": "node gates/bin/release-workflow.ts --root {root}",
+    "plantForm": "repo-tree",
+    "scope": "files"
   }
 ]

@@ -106,6 +106,10 @@ jobs:
     name: Release readiness
     steps:
       - run: pnpm run gate:release-readiness
+  release-workflow:
+    name: Release workflow
+    steps:
+      - run: pnpm run gate:release-workflow
   plants:
     name: Plants
     steps:

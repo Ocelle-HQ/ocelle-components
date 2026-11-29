@@ -1,0 +1,18 @@
+# 030 phase 3 (US3): the tests this phase changes. The changed support files are read only by changed tests: the
+# registry fixture (gates/test/fixtures/registry/) by plants.test.ts, plants-job.test.ts, plant-runner.test.ts and
+# registry.test.ts.
+gates/test/ci-workflow.test.ts
+gates/test/evidence-reuse-shadow.test.ts
+gates/test/gates-readme.test.ts
+gates/test/integration/evidence-reuse-observe.test.ts
+gates/test/integration/plants-robustness.test.ts
+gates/test/integration/plants.test.ts
+gates/test/integration/release-step.test.ts
+gates/test/integration/release-workflow.test.ts
+gates/test/plant-runner.test.ts
+gates/test/plants-job.test.ts
+gates/test/plants.test.ts
+gates/test/registry-parts.test.ts
+gates/test/registry.test.ts
+gates/test/release-steps.test.ts
+gates/test/release-workflow.test.ts

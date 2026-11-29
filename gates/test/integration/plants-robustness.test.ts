@@ -178,8 +178,9 @@ afterEach(cleanUp);
 
 describe("contrast and brand-rules plants under neighbouring changes", () => {
   it("has the two gates' plants and the registry's", () => {
-    // 030: the pack-contents gate is one other gate more (16 before), and US2's release-readiness gate one more (17).
-    expect({ others: otherGates.length, plants: plantCount() }).toEqual({ others: 18, plants: 39 });
+    // 030: the pack-contents gate is one other gate more (16 before), and US2's release-readiness gate one more (17), and
+    // US3's release-workflow gate one more (18).
+    expect({ others: otherGates.length, plants: plantCount() }).toEqual({ others: 19, plants: 39 });
   });
 
   it.each([

@@ -763,11 +763,13 @@ describe("plantShards and shardSize (plan decision 23)", () => {
     };
     // Replaced by 030 US2 (T032): the thirty-one release-readiness plants join the others (271 before, with phase 1's
     // eighteen pack-contents plants), still four shards of at most 80; the counts are asserted on their own first.
-    expect(dealt.counts).toEqual({ visual: 48, axe: 25, others: 302 });
+    // Replaced by 030 US3 (T046): the thirty-three release-workflow plants join them (302 before), five shards of at
+    // most 80.
+    expect(dealt.counts).toEqual({ visual: 48, axe: 25, others: 335 });
     expect(dealt).toEqual({
-      counts: { visual: 48, axe: 25, others: 302 },
-      shards: 4 + 48 + 25,
-      otherSizes: [true, true, true, true],
+      counts: { visual: 48, axe: 25, others: 335 },
+      shards: 5 + 48 + 25,
+      otherSizes: [true, true, true, true, true],
       visualAndAxe: [...visualAndAxe.filter((plant) => plant.startsWith("visual/")).sort(), ...visualAndAxe.filter((plant) => plant.startsWith("axe/")).sort()].map((plant) => [plant]),
     });
   });
@@ -947,6 +949,16 @@ describe("affectedPlants (op 016)", () => {
   it("selects every registry plant for the workflow, and one registry plant for its own files", () => {
     expect(select([".github/workflows/ci.yml"])).toEqual(selected(["plants/pass-matching", ".github/workflows/ci.yml"], ["plants/fail-gate-without-entry", ".github/workflows/ci.yml"]));
     expect(select(["gates/plants/plants/pass-matching/ci.yml"])).toEqual(selected(["plants/pass-matching", "gates/plants/plants/pass-matching/ci.yml"]));
+  });
+
+  // 030 US3 (T037; contracts/release-workflow.md): the release-workflow gate reads ci.yml, so a ci.yml change selects its
+  // plants beside the registry's, and no other gate's.
+  it("selects the release-workflow plants beside the registry plants for the workflow, which they read (030 US3)", () => {
+    const own = [{ name: "lint/fail-b" }, { name: "plants/pass-matching" }, { name: "release-workflow/fail-signoff-skipped-on-pr" }, { name: "release-workflow/pass-repository" }];
+    const path = ".github/workflows/ci.yml";
+    expect(affectedPlants({ plants: own, gates: ["lint", "release-workflow"], changed: [path] })).toEqual({
+      plants: new Map([["plants/pass-matching", path], ["release-workflow/fail-signoff-skipped-on-pr", path], ["release-workflow/pass-repository", path]]),
+    });
   });
 
   it("selects the plants whose baselinesOf names a deleted plant, and not the deleted plant", () => {

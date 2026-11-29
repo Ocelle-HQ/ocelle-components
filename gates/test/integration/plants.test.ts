@@ -119,7 +119,9 @@ describe("plant job (gates/bin/plants.ts)", () => {
           ...missing("pack-contents", []),
           // 030 US2: the release-readiness gate, likewise.
           ...missing("release-readiness", []),
-          "plants: 56 problems in 6 plants",
+          // 030 US3: the release-workflow gate, likewise.
+          ...missing("release-workflow", []),
+          "plants: 59 problems in 6 plants",
         ],
         stderr: rootPlants.map((plant) => `note: plant time: ${plant}: <s> s`),
       });
@@ -212,7 +214,9 @@ describe("plant job (gates/bin/plants.ts)", () => {
           ...missing("pack-contents", []),
           // 030 US2: the release-readiness gate, likewise.
           ...missing("release-readiness", []),
-          "plants: 56 problems in 1 plant (affected since HEAD; not the Plants check)",
+          // 030 US3: the release-workflow gate, likewise.
+          ...missing("release-workflow", []),
+          "plants: 59 problems in 1 plant (affected since HEAD; not the Plants check)",
         ],
         stderr: [`note: affected: config-copies/pass-equal-copies, by ${plant}`, "note: plant time: config-copies/pass-equal-copies: <s> s"],
       });
@@ -265,7 +269,9 @@ describe("plant job (gates/bin/plants.ts)", () => {
           ...missing("pack-contents", []),
           // 030 US2: the release-readiness gate, likewise.
           ...missing("release-readiness", []),
-          "plants: 56 problems in 2 plants (affected since HEAD; not the Plants check)",
+          // 030 US3: the release-workflow gate, likewise.
+          ...missing("release-workflow", []),
+          "plants: 59 problems in 2 plants (affected since HEAD; not the Plants check)",
         ],
         notes: [`note: affected: mutation/error-unresolvable-base, by ${String(untracked[0])}`, `note: affected: signoff/fail-no-trailer, by ${String(untracked[1])}`],
         times: ["note: plant time: mutation/error-unresolvable-base: <s> s", "note: plant time: signoff/fail-no-trailer: <s> s"],
