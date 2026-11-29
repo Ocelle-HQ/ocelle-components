@@ -32,6 +32,7 @@
     "gate:sandbox-paths": "node gates/bin/sandbox-paths.ts",
     "gate:pack-contents": "node gates/bin/pack-contents.ts",
     "gate:release-readiness": "node gates/bin/release-readiness.ts",
+    "gate:release-workflow": "node gates/bin/release-workflow.ts",
     "visual:update": "node gates/bin/baselines.ts"
   },
   "devDependencies": {
