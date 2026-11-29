@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "publish needs gates instead of prepare, so it would publish before the tarballs were verified (FR-023, rule publish-needs-prepare).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:75",
+      "rule": "publish-needs-prepare"
+    }
+  ]
+}

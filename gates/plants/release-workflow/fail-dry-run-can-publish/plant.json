@@ -1,0 +1,14 @@
+{
+  "expect": "fail",
+  "why": "The dry run's verdict job is bound to the npm-publish environment and granted id-token: write, so a pull request could publish (FR-027, rule dry-run-can-publish).",
+  "findings": [
+    {
+      "location": ".github/workflows/release-dry-run.yml:72",
+      "rule": "dry-run-can-publish"
+    },
+    {
+      "location": ".github/workflows/release-dry-run.yml:74",
+      "rule": "dry-run-can-publish"
+    }
+  ]
+}

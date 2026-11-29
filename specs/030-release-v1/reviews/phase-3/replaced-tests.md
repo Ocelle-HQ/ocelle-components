@@ -48,3 +48,30 @@ registry's (the existing test of the registry plants, whose plant list has no re
 The changes to the registry fixture, `requiredJobs` and `jobNames` are shared test data: tests that read them fail on
 the red commit on assertion lines it does not change, because release-workflow is not registered yet (the cause of
 phases 1 and 2, #111; `reviews/phase-1/operator-red-decision.md`, `reviews/phase-2/operator-red-decision.md`).
+
+## Shared-data failures of the red commit (#111)
+
+`red.sh 3 phase` rejected red commit `22597239` (`tests_only: true`, `red: false`, `evidence.status: invalid`, first
+problem `unchanged assertion in gates/test/plants.test.ts:92`). This is the shared-data cause of phases 1 and 2 (#111).
+The operator decision for it is recorded in this directory by the orchestrator. The red commit was amended once before
+this run. That amend made the four tests that read repository files fail on their assertions rather than on a read
+error, and made the rule-coverage test fail while the gate has no rules.
+
+The selected files ran at the red commit: 565 tests, 255 failing, every failure an `AssertionError`. Every new test
+fails, and none passes. **127** fail on lines the red commit changed. These are the new behaviour. **128** fail on
+lines it did not change:
+
+| File | Failing tests | Shared data |
+|---|---|---|
+| `gates/test/evidence-reuse-shadow.test.ts` | 67 | `requiredJobs` holds Release workflow, the observer's list (`gates/bin/evidence-reuse-shadow.ts`) did not |
+| `gates/test/plants.test.ts` | 44 | the registry fixture holds `release-workflow`, the FR-020 list did not (`not-fr-020`) |
+| `gates/test/registry.test.ts` | 7 | the registry fixture and `ids`, as above |
+| `gates/test/plants-job.test.ts` | 4 | the registry fixture, as above |
+| `gates/test/integration/plants.test.ts` | 3 | the expected output names the release-workflow gate, which the real registry did not hold |
+| `gates/test/ci-workflow.test.ts` | 2 | ci.yml data: the replaced mutation-plan and mutation-shard tests expect the `inputs.base` line (changed lines inside the expected array), and ci.yml did not have it yet. Their `expect(` lines are unchanged |
+| `gates/test/integration/evidence-reuse-observe.test.ts` | 1 | `jobNames` holds Release workflow, the observer's list did not |
+
+Check: the red commit's tests, with the scaffold, were run again on top of the shared data only, taken from the green
+change: `gates/lib/registry.ts` (FR-020 list), `gates/bin/evidence-reuse-shadow.ts` (`requiredJobs`),
+`gates/gates.json`, `.github/workflows/ci.yml` and the observer's ci.yml pin. All 128 passed (329 tests in those seven
+files, none failing). So the shared data is their only cause.

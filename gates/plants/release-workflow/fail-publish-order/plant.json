@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The publish job runs npm publish on every tarball after release-step publish, in no fixed order (FR-023, rule publish-order).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:105",
+      "rule": "publish-order"
+    }
+  ]
+}

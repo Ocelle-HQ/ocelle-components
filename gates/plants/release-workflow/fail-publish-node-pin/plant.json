@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The publish job sets up Node 26 by a version literal instead of .node-version (PLAN-FRESH-2-002, rule publish-node-pin).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:89",
+      "rule": "publish-node-pin"
+    }
+  ]
+}

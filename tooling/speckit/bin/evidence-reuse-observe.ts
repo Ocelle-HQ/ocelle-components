@@ -406,11 +406,15 @@ function visualRuntime(context: Context, job: Job, rawJob: Json, run: HostedRun,
   // 030 US2 (T033, operator decision reviews/phase-1/operator-ci-pin-decision.md): ci.yml re-audited with the
   // release-readiness job, fetch-depth: 0 on the unit-tests-shard and unit-tests-full checkouts and the header's count
   // of twenty-one; the visual job, the shared setup and the runtime recorder are unchanged (previous blob 0b807c7187df).
+  // 030 US3 (T041, T047, operator decision reviews/phase-1/operator-ci-pin-decision.md): ci.yml re-audited with the
+  // workflow_call trigger (inputs base and release), the inputs.base fallback of mutation-plan and mutation-shard, the
+  // Sign-off job's if: ${{ !inputs.release }}, the release-workflow job and the header's count of twenty-two; the visual
+  // job, the shared setup and the runtime recorder are unchanged (previous blob c7cf3b06a173).
   const workflowBlob = git(["rev-parse", `${tree}:${ciWorkflow}`]).toString().trim();
   const setupBlob = git(["rev-parse", `${tree}:.github/actions/setup/action.yml`]).toString().trim();
   const recorderPath = "tooling/speckit/bin/record-visual-runtime.ts";
   const runtimeRecorderBlob = git(["rev-parse", `${tree}:${recorderPath}`]).toString().trim();
-  requireEvidence(workflowBlob === "c7cf3b06a17312cd0e243a409c9586d94ff029ca" &&
+  requireEvidence(workflowBlob === "89ebcb029608f532710915e9607732329bc04132" &&
     setupBlob === "3c8211a282364e46895d9bdc0d173f85402fddbf" &&
     runtimeRecorderBlob === "a7a2b1459ddb2ba50b7b30f05f64c4ef9bde09ff" &&
     git(["rev-parse", `${baseTree}:${ciWorkflow}`]).toString().trim() === workflowBlob &&

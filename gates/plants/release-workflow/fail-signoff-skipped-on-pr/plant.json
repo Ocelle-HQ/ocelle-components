@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "ci.yml's Sign-off job is also skipped on pull requests that are not opened from a fork, not only when release.yml calls it (PLAN-FRESH-1-001 (a), rule signoff-skip-scope).",
+  "findings": [
+    {
+      "location": ".github/workflows/ci.yml:273",
+      "rule": "signoff-skip-scope"
+    }
+  ]
+}

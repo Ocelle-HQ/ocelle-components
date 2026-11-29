@@ -1,0 +1,86 @@
+# The release dry run (030 FR-027; research.md R-10; contracts/release-workflow.md § release-dry-run.yml): on every pull
+# request, the same pre-approval job graph as release.yml (operator decision PLAN-FRESH-2-002 (a)), so the base
+# computation, the reusable-workflow call, the setup of every job, the job outputs and the artifact hand-off run before
+# they run on a real tag; then the verdict job, the check "Release dry run" (not required, research.md D5), which is
+# green only when all three jobs ran and passed (operator decision PLAN-FRESH-3-002 (b)). It differs from release.yml
+# in exactly four places, which the release-workflow gate allows (rule dry-run-graph): gates passes release: false and
+# no base (mutation runs on the pull request's own range, PLAN-FRESH-3-001 (a)), check-tag runs with --no-tag, and the
+# release-prepare action gets no tag. No publish or install-check job, no environment, no id-token, no npm publish.
+name: Release dry run
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-dry-run-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  release-base:
+    runs-on: ubuntu-24.04
+    outputs:
+      base: ${{ steps.base.outputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      # The tagged commit's parent when a v* tag is reachable from it, else gates/release/first-release-base
+      # (operator decision PLAN-FRESH-3-001 (a)).
+      - id: base
+        env:
+          SHA: ${{ github.sha }}
+        run: node gates/bin/release-step.ts base
+  gates:
+    needs: release-base
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: false
+  prepare:
+    needs: gates
+    runs-on: ubuntu-24.04
+    outputs:
+      sha256-tokens: ${{ steps.prepare.outputs.sha256-tokens }}
+      sha256-styles: ${{ steps.prepare.outputs.sha256-styles }}
+      sha256-elements: ${{ steps.prepare.outputs.sha256-elements }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - env:
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: node gates/bin/release-step.ts check-tag --no-tag
+      - id: prepare
+        uses: ./.github/actions/release-prepare
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-tarballs
+          path: ${{ steps.prepare.outputs.tarballs }}/*.tgz
+          if-no-files-found: error
+  verdict:
+    name: Release dry run
+    needs: [release-base, gates, prepare]
+    if: always()
+    runs-on: ubuntu-24.04
+    environment: npm-publish
+    permissions:
+      id-token: write
+    steps:
+      # A job whose needs failed is skipped, and a skipped check shows as passing: this one fails unless all three ran
+      # and passed.
+      - env:
+          BASE: ${{ needs.release-base.result }}
+          GATES: ${{ needs.gates.result }}
+          PREPARE: ${{ needs.prepare.result }}
+        run: |
+          echo "release-base: $BASE; gates: $GATES; prepare: $PREPARE"
+          test "$BASE" = success
+          test "$GATES" = success
+          test "$PREPARE" = success

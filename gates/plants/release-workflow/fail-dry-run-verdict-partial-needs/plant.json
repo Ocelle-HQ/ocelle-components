@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The verdict job does not need prepare, so a failing pre-publish step would not turn it red (PLAN-FRESH-3-002 (b), rule dry-run-verdict).",
+  "findings": [
+    {
+      "location": ".github/workflows/release-dry-run.yml:69",
+      "rule": "dry-run-verdict"
+    }
+  ]
+}

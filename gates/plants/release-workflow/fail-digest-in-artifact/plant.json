@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "release-step publish reads its expected digests from a file in the artifact instead of prepare's job outputs (PLAN-CORRECTNESS-1-009, rule publish-verifies-checksums).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:101",
+      "rule": "publish-verifies-checksums"
+    }
+  ]
+}

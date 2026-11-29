@@ -1,0 +1,5 @@
+{
+  "expect": "error",
+  "why": "A release.yml that does not parse as YAML: the gate cannot judge the workflow (exit 2, file-missing).",
+  "cause": "release-workflow: could not run: .github/workflows/release.yml: file-missing: the file does not parse as YAML"
+}

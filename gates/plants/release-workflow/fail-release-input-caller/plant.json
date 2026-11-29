@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The dry run's gates job passes release: true, which would skip the Sign-off check of the pull request (PLAN-FRESH-1-001 (a), rule release-input-caller).",
+  "findings": [
+    {
+      "location": ".github/workflows/release-dry-run.yml:42",
+      "rule": "release-input-caller"
+    }
+  ]
+}

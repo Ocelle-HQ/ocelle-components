@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The verdict job runs without if: always(), so a failing gates job would skip it and the check would look green (PLAN-FRESH-3-002 (b), rule dry-run-verdict).",
+  "findings": [
+    {
+      "location": ".github/workflows/release-dry-run.yml:67",
+      "rule": "dry-run-verdict"
+    }
+  ]
+}

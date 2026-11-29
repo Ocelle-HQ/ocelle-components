@@ -1,7 +1,7 @@
 # Pull-request CI (FR-020, contracts/ci-checks.md, research.md R-16): one job per gate, each a separately named check,
 # plus the plant job (FR-025). The gate job ids are the gate ids of gates/gates.json and the FR-020 list of
 # gates/lib/registry.ts; the plant job checks that the three sets match (research.md R-10). The ruleset on main
-# requires the twenty-one check names (gates/README.md).
+# requires the twenty-two check names (gates/README.md).
 #
 # Security (research.md R-16): a read-only token at the top level and no other permission anywhere, every checkout
 # with persist-credentials: false, no secret, every action pinned by commit SHA. Every job runs the shared setup of
@@ -11,6 +11,20 @@ name: CI
 
 on:
   pull_request:
+  # 030 US3 (contracts/release-workflow.md § ci.yml change): release.yml and release-dry-run.yml call this workflow as
+  # their `gates` job. `base` is the mutation base of the release run (release.yml only; the dry run passes none, so
+  # mutation runs on the pull request's own range); `release: true` (release.yml only) skips the Sign-off job, whose
+  # range is the pull request's (operator decision PLAN-FRESH-1-001 (a)).
+  workflow_call:
+    inputs:
+      base:
+        type: string
+        required: false
+        default: ""
+      release:
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -173,7 +187,7 @@ jobs:
       - uses: ./.github/actions/setup
       - id: plan
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
         run: |
           shards="$(pnpm --silent run gate:mutation -- --base "$BASE" --plan)"
           echo "$shards"
@@ -196,7 +210,7 @@ jobs:
       - uses: ./.github/actions/setup
       # Values reach the script through the environment, never pasted into it (a shard's file list comes from the pull request).
       - env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
           FILES: ${{ matrix.shard.files }}
         run: pnpm run gate:mutation -- --base "$BASE" --files "$FILES"
   mutation:
@@ -256,6 +270,7 @@ jobs:
       - run: pnpm run gate:pins
   signoff:
     name: Sign-off
+    if: ${{ !inputs.release }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -378,6 +393,15 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup
       - run: pnpm run gate:release-readiness
+  release-workflow:
+    name: Release workflow
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:release-workflow
   plants-plan:
     name: Plants plan
     runs-on: ubuntu-24.04

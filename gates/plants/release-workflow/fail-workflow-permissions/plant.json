@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "release.yml grants contents: write at the workflow level instead of exactly contents: read (FR-026, rule workflow-permissions).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:18",
+      "rule": "workflow-permissions"
+    }
+  ]
+}

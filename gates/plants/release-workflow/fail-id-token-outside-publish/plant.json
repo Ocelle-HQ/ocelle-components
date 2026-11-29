@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The prepare job, which builds and packs, is granted id-token: write; only the publish job in the npm-publish environment may be (FR-024, rule id-token-outside-publish).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:53",
+      "rule": "id-token-outside-publish"
+    }
+  ]
+}

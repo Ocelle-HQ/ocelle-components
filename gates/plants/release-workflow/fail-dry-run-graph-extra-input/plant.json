@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The dry run's release-prepare step passes a with: key that release.yml's lacks (PLAN-FRESH-2-002 (a), rule dry-run-graph).",
+  "findings": [
+    {
+      "location": ".github/workflows/release-dry-run.yml:60",
+      "rule": "dry-run-graph"
+    }
+  ]
+}

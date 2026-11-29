@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The publish job's setup-node is referenced by a tag, not a full commit SHA (FR-026, rule unpinned-action).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:89",
+      "rule": "unpinned-action"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The pack-contents gate runs between the pack and the digest, so the digest is not taken directly after the pack (PLAN-A11Y-SECURITY-1-004, rule digest-after-pack).",
+  "findings": [
+    {
+      "location": ".github/actions/release-prepare/action.yml:54",
+      "rule": "digest-after-pack"
+    }
+  ]
+}

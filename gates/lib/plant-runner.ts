@@ -428,7 +428,9 @@ function pathPlants(path: string, input: AffectedInput): readonly string[] | Ful
     const gates = [id, ...gateEntryImports.filter((pair) => pair.entry === id).map((pair) => pair.importer)];
     return names.filter((name) => gates.some((gate) => name.startsWith(`${gate}/`)));
   }
-  if (path === ".github/workflows/ci.yml") return names.filter((name) => name.startsWith("plants/"));
+  // The registry plants judge ci.yml's jobs; since 030 US3 the release-workflow plants read ci.yml too (its Sign-off
+  // job and its workflow_call inputs), so they are selected with them.
+  if (path === ".github/workflows/ci.yml") return names.filter((name) => name.startsWith("plants/") || name.startsWith("release-workflow/"));
   if (repositoryContentPath(path)) {
     const element = elementPath.test(path);
     const token = path.startsWith("packages/tokens/");

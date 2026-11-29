@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The install-check job moves the latest dist-tag after the check (FR-025, rule destructive-npm).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:121",
+      "rule": "destructive-npm"
+    }
+  ]
+}

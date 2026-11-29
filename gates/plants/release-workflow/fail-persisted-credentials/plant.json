@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The install-check job's checkout keeps its credentials (FR-026, rule persisted-credentials).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:111",
+      "rule": "persisted-credentials"
+    }
+  ]
+}

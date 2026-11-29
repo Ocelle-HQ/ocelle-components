@@ -1,0 +1,14 @@
+{
+  "expect": "fail",
+  "why": "The publish job runs without the npm-publish environment, so no approval gates the publish, and its id-token is outside that environment (FR-022, rules publish-not-in-environment and id-token-outside-publish).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:74",
+      "rule": "publish-not-in-environment"
+    },
+    {
+      "location": ".github/workflows/release.yml:79",
+      "rule": "id-token-outside-publish"
+    }
+  ]
+}

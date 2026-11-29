@@ -1,0 +1,4 @@
+{
+  "expect": "pass",
+  "why": "The release-prepare action uses a local action (./.github/actions/setup), which is not a remote action and needs no commit SHA (rule unpinned-action)."
+}

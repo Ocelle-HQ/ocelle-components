@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The publish job also holds packages: write beside contents: read and id-token: write (FR-024, rule publish-extra-write).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:81",
+      "rule": "publish-extra-write"
+    }
+  ]
+}

@@ -151,5 +151,13 @@
     "plantCommand": "node gates/bin/release-readiness.ts --root {root}",
     "plantForm": "commit-repo",
     "scope": "the checkout at HEAD (030 FR-010 to FR-014): the 17 rows of gates/release/gap-rows.json against the gap table of #1 and their evidence in the custom-elements manifest, the token source, the stylesheets and the specs' verification.md; the history secret scan of every commit reachable from HEAD with the allow list gates/release/secret-allowlist.json; one shared version and, with --tag, the tag; the dated changelog entries and the elements and tokens they name"
+  },
+  {
+    "id": "release-workflow",
+    "check": "Release workflow",
+    "command": "pnpm run gate:release-workflow",
+    "plantCommand": "node gates/bin/release-workflow.ts --root {root}",
+    "plantForm": "repo-tree",
+    "scope": "the release workflows (030 FR-020 to FR-027): .github/workflows/release.yml, release-dry-run.yml, ci.yml and .github/actions/release-prepare/action.yml, read as YAML, against the rules of research R-13 (trigger, permissions, id-token only on the publish job in the npm-publish environment, no secret or token, every remote action pinned, no persisted credentials, the job graph, the publish job, the pinned Node, the composite action's order, the dry run's graph, verdict and concurrency, and ci.yml's Sign-off condition and release input); the other workflows only for callers of ci.yml's release input"
   }
 ]

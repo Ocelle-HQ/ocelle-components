@@ -1,0 +1,120 @@
+# The release (030 FR-020 to FR-027; research.md R-01, R-02, R-10; contracts/release-workflow.md): a pushed v* tag runs
+# every merge gate on the tagged commit (ci.yml through workflow_call), checks the tag, builds, checks readiness,
+# packs, digests, checks the pack contents and rehearses the install and the provenance proof; then, after the
+# operator's approval of the npm-publish environment, publishes the verified tarballs (never a rebuild) with npm's
+# trusted publishing (OIDC, no token of any kind) and provenance, and checks the published packages from the public
+# registry. pnpm packs, npm publishes (research.md R-02).
+#
+# Security (research.md R-13, the release-workflow gate): a read-only token at the workflow level; id-token: write only
+# on the publish job, which is bound to the npm-publish environment and has no other write permission; every checkout
+# with persist-credentials: false; no secret is read and no token variable is set; every remote action pinned by
+# commit SHA; values reach the scripts through the environment, never pasted into them.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-base:
+    runs-on: ubuntu-24.04
+    outputs:
+      base: ${{ steps.base.outputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      # The tagged commit's parent when a v* tag is reachable from it, else gates/release/first-release-base
+      # (operator decision PLAN-FRESH-3-001 (a)).
+      - id: base
+        env:
+          SHA: ${{ github.sha }}
+        run: node gates/bin/release-step.ts base
+  gates:
+    needs: release-base
+    uses: ./.github/workflows/ci.yml
+    with:
+      base: ${{ needs.release-base.outputs.base }}
+      release: true
+  prepare:
+    needs: gates
+    runs-on: ubuntu-24.04
+    outputs:
+      sha256-tokens: ${{ steps.prepare.outputs.sha256-tokens }}
+      sha256-styles: ${{ steps.prepare.outputs.sha256-styles }}
+      sha256-elements: ${{ steps.prepare.outputs.sha256-elements }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - env:
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: node gates/bin/release-step.ts check-tag
+      - id: prepare
+        uses: ./.github/actions/release-prepare
+        with:
+          tag: ${{ github.ref_name }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-tarballs
+          path: ${{ steps.prepare.outputs.tarballs }}/*.tgz
+          if-no-files-found: error
+  publish:
+    needs: gates
+    runs-on: ubuntu-24.04
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .node-version
+            gates/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-tarballs
+          path: ${{ runner.temp }}/release-tarballs
+      # The digests come from prepare's job outputs, never from a file in the artifact; release-step checks them, npm
+      # at least 11.5.1, then publishes tokens, styles and elements in that order, skipping what the registry has.
+      - env:
+          TARBALLS: ${{ runner.temp }}/release-tarballs
+          SHA256_TOKENS: ${{ needs.prepare.outputs.sha256-tokens }}
+          SHA256_STYLES: ${{ needs.prepare.outputs.sha256-styles }}
+          SHA256_ELEMENTS: ${{ needs.prepare.outputs.sha256-elements }}
+        run: node gates/bin/release-step.ts publish
+  install-check:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - env:
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          version="${TAG#v}"
+          node gates/bin/install-check.ts --version "$version" --repository Ocelle-HQ/ocelle-components --commit "$SHA" --workflow .github/workflows/release.yml --ref "refs/tags/v$version"
