@@ -1,0 +1,77 @@
+name: Verify live anchored popover capture against PR blobs
+on:
+  push:
+    branches:
+      - 'ci/036-phase-3-live-capture-receipt'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  receipt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ebf604fadc775ab83ea24b22faf3a8441e5eb88b
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46472422477
+          name: visual-capture-46472422477-1
+          path: ${{ runner.temp }}/popover-live
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "ebf604fadc775ab83ea24b22faf3a8441e5eb88b"
+          test "$(git show -s --format=%P HEAD)" = "e7658048a82d24714f8e395d814a396d2db9e0d2 828af9d81e2294ca19ea854c79b21f6e4545c549"
+          node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
+          import { readFileSync, readdirSync } from 'node:fs';
+          import { join } from 'node:path';
+          import assert from 'node:assert/strict';
+          const folder = join(process.env.RUNNER_TEMP, 'popover-live');
+          const r = JSON.parse(readFileSync(join(folder, 'capture.json'), 'utf8'));
+          const names = ["elements-ocelle-anchored-popover--appearance-closed.dark.png","elements-ocelle-anchored-popover--appearance-closed.light.png","elements-ocelle-anchored-popover--appearance-open.dark.png","elements-ocelle-anchored-popover--appearance-open.light.png","elements-ocelle-anchored-popover--profile-closed.dark.png","elements-ocelle-anchored-popover--profile-closed.light.png","elements-ocelle-anchored-popover--profile-open.dark.png","elements-ocelle-anchored-popover--profile-open.light.png"];
+          assert.deepEqual([r.repository, r.pullRequest, r.head, r.base, r.testedMerge, r.runId, r.attempt], ['Ocelle-HQ/ocelle-components', 108, '828af9d81e2294ca19ea854c79b21f6e4545c549', 'e7658048a82d24714f8e395d814a396d2db9e0d2', 'ebf604fadc775ab83ea24b22faf3a8441e5eb88b', '46472422477', '1']);
+          assert.deepEqual(r.engines, ['docker', 'podman']);
+          assert.deepEqual(r.pin, JSON.parse(readFileSync('storybook/visual/container.json','utf8')));
+          assert.deepEqual(r.files.map(f => f.name).sort(), names);
+          assert.deepEqual(readdirSync(join(folder, 'baselines')).sort(), names);
+          const files = r.files.map(f => {
+            const fromRun = readFileSync(join(folder, 'baselines', f.name));
+            const fromPR = readFileSync(join('storybook/baselines', f.name));
+            assert.equal(createHash('sha256').update(fromRun).digest('hex'), f.sha256);
+            assert.ok(fromPR.equals(fromRun), 'published baseline differs from live capture ' + f.name);
+            assert.equal(fromRun.readUInt32BE(16), 1280);
+            assert.equal(fromRun.readUInt32BE(20), 800);
+            return { ...f, blob: execFileSync('git', ['hash-object', join('storybook/baselines', f.name)], { encoding: 'utf8' }).trim() };
+          });
+          console.log('LIVE_CAPTURE ' + JSON.stringify({ ...r, tree: execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8'}).trim(), parents:['e7658048a82d24714f8e395d814a396d2db9e0d2', '828af9d81e2294ca19ea854c79b21f6e4545c549'], files }));
+          JS
+
+  unit-inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46472373608
+          name: unit-test-plan
+          path: ${{ runner.temp }}/p3-live-unit
+      - shell: bash
+        run: |
+          set -euo pipefail
+          data="$(jq -ce --arg head "ebf604fadc775ab83ea24b22faf3a8441e5eb88b" '
+            select(.revision == $head) |
+            {revision, inventory: (.inventory | length), assignments: [
+              .shards | to_entries[] | .key as $index |
+              .value[] | select(.project == "gates-integration" and (.file | test("^gates/test/integration/(axe|visual|visual-capture|visual-findings)\\.test\\.ts$"))) |
+              {index: $index, project, file}
+            ]} | select(.assignments | length == 4)
+          ' "$RUNNER_TEMP/p3-live-unit/unit-test-plan.json")"
+          printf 'LIVE_UNIT %s\n' "$data"
