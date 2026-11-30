@@ -983,8 +983,21 @@ describe("Workflow Studio authoring", () => {
     fixtureFrame?.remove();
     const NativeResizeObserver = globalThis.ResizeObserver;
     const disconnected: Element[] = [];
+    const measurements: { connected: boolean; inlineSize: number; blockSize: number }[] = [];
     class ObservedLayout extends NativeResizeObserver {
       #layout: Element | undefined;
+
+      constructor(callback: ResizeObserverCallback) {
+        super((entries, observer) => {
+          for (const entry of entries) {
+            const size = entry.borderBoxSize[0];
+            if (entry.target === this.#layout && size !== undefined) {
+              measurements.push({ connected: entry.target.isConnected, inlineSize: size.inlineSize, blockSize: size.blockSize });
+            }
+          }
+          callback(entries, observer);
+        });
+      }
 
       override observe(target: Element, options?: ResizeObserverOptions): void {
         if (target.localName === "ocelle-list-detail" && options?.box === "border-box") this.#layout = target;
@@ -998,11 +1011,24 @@ describe("Workflow Studio authoring", () => {
     }
     globalThis.ResizeObserver = ObservedLayout;
     try {
-      const observed = await mount({ scenario: "unassigned" }, true);
+      // Give the controls their shadow roots, then leave the layout detached for its first native measurement.
+      const mounting = mount({ scenario: "unassigned" }, true);
+      const firstFrame = required(fixtureFrame, "the newly attached frame");
+      expect(firstFrame.isConnected).toBe(true);
+      firstFrame.remove();
+      const observed = await mounting;
       const measured = required(observed.root.querySelector("ocelle-list-detail"), "the measured fixture layout");
+      const detached = { connected: false, inlineSize: 0, blockSize: 0 };
+      await expect.poll(() => measurements.at(-1)).toEqual(detached);
+      expect(disconnected).toEqual([]);
+      expect(measured.narrow).toBe(false);
+
+      document.body.append(observed.frame);
+      await expect.poll(() => measurements.some(({ connected, inlineSize, blockSize }) => connected && inlineSize > 0 && blockSize > 0)).toBe(true);
       await expect.poll(() => measured.narrow).toBe(true);
       expect(disconnected).toEqual([]);
       observed.frame.remove();
+      await expect.poll(() => measurements.at(-1)).toEqual(detached);
       await expect.poll(() => disconnected).toEqual([measured]);
     } finally {
       globalThis.ResizeObserver = NativeResizeObserver;
