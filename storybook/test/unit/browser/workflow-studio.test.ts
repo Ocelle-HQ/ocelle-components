@@ -361,6 +361,17 @@ describe("Workflow Studio authoring", () => {
     frame.style.inlineSize = String(559 + recipeInsets) + "px";
     await expect.poll(() => layout.narrow).toBe(true);
     expect(field(drawer).value).toBe(reviewer);
+
+    // The consumer changes the border box without changing the measured content width.
+    layout.style.boxSizing = "content-box";
+    layout.style.inlineSize = "559px";
+    layout.style.borderInline = "0 solid";
+    expect([layout.clientWidth, layout.getBoundingClientRect().width]).toEqual([559, 559]);
+    layout.style.borderInlineWidth = "1px";
+    await expect.poll(() => [layout.clientWidth, layout.getBoundingClientRect().width, layout.narrow]).toEqual([559, 561, false]);
+    expect(field(layout).value).toBe(reviewer);
+    expect(drawer.open).toBe(false);
+    expect(readSemanticSnapshot()).toBe(accepted);
   });
 
   it("uses the drawer for a constrained recipe container without changing selection", async () => {
@@ -377,9 +388,25 @@ describe("Workflow Studio authoring", () => {
     expect(canvas.selectedNodeId).toBe(reviewId);
     const closed: unknown[] = [];
     drawer.addEventListener("ocelle-drawer-close", (event) => closed.push((event as CustomEvent<unknown>).detail));
-    await userEvent.keyboard("{Escape}");
-    await expect.poll(() => closed).toEqual([{ reason: "escape" }]);
+    const nativeDialog = required(drawer.shadowRoot?.querySelector("dialog"), "the native reviewer dialog");
+    const widthBeforeClose = frame.getBoundingClientRect().width;
+    const stillOpenAtResize: boolean[] = [];
+    const resize = new ResizeObserver(() => {
+      if (frame.getBoundingClientRect().width >= widthBeforeClose) return;
+      stillOpenAtResize.push(nativeDialog.open);
+      resize.disconnect();
+    });
+    resize.observe(frame);
+    drawer.addEventListener("ocelle-drawer-close-request", () => { frame.style.inlineSize = "31rem"; }, { once: true });
+    try {
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => closed).toEqual([{ reason: "escape" }]);
+      expect(stillOpenAtResize).toEqual([true]);
+    } finally {
+      resize.disconnect();
+    }
     expect(drawer.open).toBe(false);
+    expect(nativeDialog.open).toBe(false);
     expect(activeElement()).toBe(finding);
 
     expect(drawer.label).toBe("Reviewer inspector");
@@ -420,6 +447,20 @@ describe("Workflow Studio authoring", () => {
     await expect.poll(() => closed).toHaveLength(4);
     await settle(root);
     expect(activeElement()).toBe(inspect);
+
+    await activate(opener);
+    const mountedField = field(drawer);
+    await expect.poll(activeElement).toBe(mountedField);
+    expect(nativeDialog.open).toBe(true);
+    frame.style.inlineSize = "min(76rem, 100%)";
+    await expect.poll(() => closed.slice(4)).toEqual([{ reason: "host" }]);
+    await expect.poll(() => [layout.narrow, nativeDialog.open]).toEqual([false, false]);
+    await expect.poll(() => layout.querySelector("[data-inspector-fields]")?.getAttribute("slot")).toBe("inspector");
+    expect(field(layout)).toBe(mountedField);
+    expect(mountedField).toHaveProperty("value", reviewer);
+    expect(mountedField.getClientRects().length).toBeGreaterThan(0);
+    await expect.poll(activeElement).toBe(opener);
+    expect(canvas.selectedNodeId).toBe(reviewId);
   });
 
   it("moves a named step visually and preserves the exact semantic serialization", async () => {
