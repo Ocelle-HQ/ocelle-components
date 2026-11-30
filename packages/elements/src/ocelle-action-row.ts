@@ -92,7 +92,7 @@ function writeIconVisibility(icon: Element, hidden: string | null): void {
 }
 
 function updateIconVisibility(icon: Element, visibility: IconVisibility): void {
-  const managed = icon.matches("svg, img, [aria-label], [aria-labelledby], [title]");
+  const managed = icon.matches("svg, img, ocelle-icon, [aria-label], [aria-labelledby], [title]");
   if (managed || visibility.managed) writeIconVisibility(icon, managed ? "true" : visibility.authored);
   visibility.managed = managed;
   visibility.observer.takeRecords();
