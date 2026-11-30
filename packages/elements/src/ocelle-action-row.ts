@@ -25,8 +25,9 @@
 // `aria-labelledby`, `aria-describedby` and `title` are moved onto the inner control (src/control.ts
 // `MovedAttributes`, with their mirrors). The name is the host's `aria-labelledby`, then its `aria-label`, then
 // `label`, then the inner control's content, named from content with no internal reference: the control holds only the
-// icon (decorative) and the title, so its visible text is its name, and the description, the tags and the trailing
-// content, which are `aria-hidden` siblings of the control, never join it. The description is the host's
+// hidden decorative icon and the title, so its visible text is its name. Directly slotted artwork with its own
+// name needs its own `aria-hidden` to keep that name out of the native control's name (#69). The description, tags
+// and trailing content are `aria-hidden` siblings of the control, so they never join its name. The description is the host's
 // `aria-describedby` when it is set, else the elements assigned to the `description` slot followed by those of the
 // `tags` slot that hold non-whitespace text (none: no description, so a moved `title` describes the row).
 //
@@ -68,6 +69,64 @@ const references = ["aria-labelledby", "aria-describedby"] as const;
 /** Whether an element holds non-whitespace text (FR-031, FR-034). */
 function texted(element: Element): boolean {
   return element.textContent.trim() !== "";
+}
+
+interface IconVisibility {
+  owner: symbol;
+  authored: string | null;
+  managed: boolean;
+  readonly observer: MutationObserver;
+}
+
+// Transfer ownership if an icon moves directly to a different row before the old slot reports its removal.
+const iconVisibility = new WeakMap<Element, IconVisibility>();
+
+function rememberIconVisibility(icon: Element, visibility: IconVisibility, records: readonly MutationRecord[]): void {
+  if (records.some((record) => record.attributeName === "aria-hidden")) visibility.authored = icon.getAttribute("aria-hidden");
+}
+
+function writeIconVisibility(icon: Element, hidden: string | null): void {
+  if (icon.getAttribute("aria-hidden") === hidden) return;
+  if (hidden === null) icon.removeAttribute("aria-hidden");
+  else icon.setAttribute("aria-hidden", hidden);
+}
+
+function updateIconVisibility(icon: Element, visibility: IconVisibility): void {
+  const managed = icon.matches("svg, img, [aria-label], [aria-labelledby], [title]");
+  if (managed || visibility.managed) writeIconVisibility(icon, managed ? "true" : visibility.authored);
+  visibility.managed = managed;
+  visibility.observer.takeRecords();
+}
+
+function claimIcon(icon: Element, owner: symbol): void {
+  const previous = iconVisibility.get(icon);
+  if (previous !== undefined) {
+    rememberIconVisibility(icon, previous, previous.observer.takeRecords());
+    previous.owner = owner;
+    updateIconVisibility(icon, previous);
+    return;
+  }
+  const visibility: IconVisibility = {
+    owner,
+    authored: icon.getAttribute("aria-hidden"),
+    managed: false,
+    observer: new MutationObserver((records) => {
+      rememberIconVisibility(icon, visibility, records);
+      updateIconVisibility(icon, visibility);
+    }),
+  };
+  iconVisibility.set(icon, visibility);
+  visibility.observer.observe(icon, { attributeFilter: ["aria-hidden", "aria-label", "aria-labelledby", "title"] });
+  updateIconVisibility(icon, visibility);
+}
+
+function releaseIcon(icon: Element, owner: symbol): void {
+  const visibility = iconVisibility.get(icon);
+  if (visibility?.owner !== owner) return;
+  rememberIconVisibility(icon, visibility, visibility.observer.takeRecords());
+  visibility.observer.disconnect();
+  if (visibility.managed) writeIconVisibility(icon, visibility.authored);
+  iconVisibility.delete(icon);
 }
 
 /**
@@ -557,6 +616,9 @@ export class OcelleActionRow extends LitElement {
   /** What the slots hold: whether an element is assigned to the icon and trailing slots, and the texted description and tags elements. */
   #slots: { readonly icon: boolean; readonly trailing: boolean; readonly description: readonly Element[]; readonly tags: readonly Element[] } = { icon: false, trailing: false, description: [], tags: [] };
 
+  readonly #iconOwner = Symbol();
+  #decorativeIcons = new Set<Element>();
+
   /**
    * Reads the slots again when text or children inside the element change, which fire no `slotchange` (plan decision
    * 25). It observes the element for its lifetime: an observer holds its target only weakly, so it needs no
@@ -584,8 +646,13 @@ export class OcelleActionRow extends LitElement {
     // The mirrors read back, and a later connection may put the element in another tree: the references are resolved
     // there (research.md R-04).
     this.#resolve();
-    this.requestUpdate();
     super.connectedCallback();
+    this.#readSlots();
+  }
+
+  override disconnectedCallback(): void {
+    this.#updateDecorativeIcons([]);
+    super.disconnectedCallback();
   }
 
   /** Resolves the moved ID references in the host's own tree (research.md R-04). */
@@ -596,13 +663,25 @@ export class OcelleActionRow extends LitElement {
   /** Reads what each slot holds (FR-031, FR-034). */
   #readSlots(): void {
     const assigned = (name: string): Element[] => this.renderRoot.querySelector<HTMLSlotElement>(`slot[name="${name}"]`)?.assignedElements({ flatten: true }) ?? [];
+    const icons = assigned("icon");
     this.#slots = {
-      icon: assigned("icon").length > 0,
+      icon: icons.length > 0,
       trailing: assigned("trailing").length > 0,
       description: assigned("description").filter(texted),
       tags: assigned("tags").filter(texted),
     };
+    this.#updateDecorativeIcons(this.isConnected ? icons : []);
     this.requestUpdate();
+  }
+
+  /** Hiding the wrapper alone does not exclude a directly slotted icon's own name in Chromium. */
+  #updateDecorativeIcons(icons: readonly Element[]): void {
+    const next = new Set(icons);
+    for (const icon of this.#decorativeIcons) {
+      if (!next.has(icon)) releaseIcon(icon, this.#iconOwner);
+    }
+    for (const icon of next) claimIcon(icon, this.#iconOwner);
+    this.#decorativeIcons = next;
   }
 
   /** The inner `<button>` or `<a>`, once rendered. */
@@ -644,7 +723,7 @@ export class OcelleActionRow extends LitElement {
     const tags = slots.tags.length > 0;
     const current = this.#current();
     const bar = current === undefined ? nothing : html`<span class="bar"></span>`;
-    const content = html`<span class="hit">${bar}</span><span class="icon-slot" ?hidden=${!slots.icon}><slot name="icon" @slotchange=${this.#readSlots}></slot></span><span part="title" class="title"><slot></slot></span>`;
+    const content = html`<span class="hit">${bar}</span><span class="icon-slot" aria-hidden="true" ?hidden=${!slots.icon}><slot name="icon" @slotchange=${this.#readSlots}></slot></span><span part="title" class="title"><slot></slot></span>`;
     const busy = this.busy ? "true" : nothing;
     const name = this.#name() ?? nothing;
     const title = this.#moved.get("title") ?? nothing;
