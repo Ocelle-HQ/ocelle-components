@@ -298,9 +298,9 @@ const rowModes = [
 const folderIcon = '<svg id="folder-icon" slot="icon" viewBox="0 0 16 16"><title>Folder</title><path d="M2 2h12v12H2z"/></svg>';
 const trailingIcon = '<svg slot="trailing" viewBox="0 0 16 16"><title>Arrow</title><path d="M2 2h12v12H2z"/></svg>';
 
-async function rowAccessibility() {
-  const { role, name, description } = await driver.axState("r", '[part="control"]');
-  const images = (await driver.axSubtree("r")).filter((node) => node.role === "image").map((node) => node.name);
+async function rowAccessibility(id = "r") {
+  const { role, name, description } = await driver.axState(id, '[part="control"]');
+  const images = (await driver.axSubtree(id)).filter((node) => node.role === "image").map((node) => node.name);
   return { role, name, description, images };
 }
 
@@ -357,6 +357,49 @@ describe("ocelle-action-row's decorative artwork, in process", () => {
       changedTitle: { role, name: "S", description: "Due Friday", images: [] },
       clearedIcon: { role, name: "S", description: "Due Friday", images: [] },
       reinsertedIcon: { role, name: "S", description: "Due Friday", images: [] },
+    });
+
+    await driver.mount(`<ocelle-action-row id="r"${destination}>Open project</ocelle-action-row><ocelle-action-row id="other-row"${destination}>Review project</ocelle-action-row>`);
+    const first = byId("r") as Row;
+    const other = byId("other-row") as Row;
+    const imageSource = 'src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"';
+    const icons = [
+      `<img id="image-probe" slot="icon" alt="Folder picture" ${imageSource}>`,
+      '<span id="image-probe" slot="icon" role="img" aria-label="Folder symbol" aria-hidden="false">📁</span>',
+      '<svg id="image-probe" slot="icon" aria-hidden="true" viewBox="0 0 16 16"><title>Folder drawing</title><path d="M2 2h12v12H2z"/></svg>',
+    ];
+    const transitions = [];
+    for (const markup of icons) {
+      first.insertAdjacentHTML("afterbegin", markup);
+      await settled(first);
+      const image = byId("image-probe");
+      const slotted = await rowAccessibility();
+      other.append(image);
+      await Promise.all([settled(first), settled(other)]);
+      const moved = await rowAccessibility("other-row");
+      image.remove();
+      await settled(other);
+      transitions.push({ slotted, moved, detached: image.getAttribute("aria-hidden") });
+    }
+    const firstName = { role, name: "Open project", description: "", images: [] };
+    const otherName = { role, name: "Review project", description: "", images: [] };
+    expect(transitions, "all direct image kinds stay decorative through a row move and keep the author's value on release").toEqual([
+      { slotted: firstName, moved: otherName, detached: null },
+      { slotted: firstName, moved: otherName, detached: "false" },
+      { slotted: firstName, moved: otherName, detached: "true" },
+    ]);
+
+    first.insertAdjacentHTML("afterbegin", `<img id="image-probe" slot="icon" alt="Changed picture" ${imageSource}>`);
+    await settled(first);
+    const image = byId("image-probe");
+    image.setAttribute("aria-hidden", "false");
+    await settled(first);
+    const edited = await rowAccessibility();
+    image.setAttribute("slot", "released");
+    await settled(first);
+    expect({ edited, released: image.getAttribute("aria-hidden") }, "the latest authored value survives release from the decorative slot").toEqual({
+      edited: firstName,
+      released: "false",
     });
   });
 });
