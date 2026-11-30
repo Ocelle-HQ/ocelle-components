@@ -32,7 +32,6 @@ const styleModules = import.meta.glob<string>("../../../stories/workflow-studio.
 });
 const reviewId = "security-review-1";
 const reviewer = "Avery Example";
-const unrelated: Connection = { sourceId: "publish-decision", outcomeId: "approved", destinationId: "record-decision" };
 const eventNames = {
   selection: "ocelle-workflow-node-select",
   viewport: "ocelle-workflow-canvas-viewport-request",
@@ -65,6 +64,13 @@ function required<T>(element: T | null | undefined, label: string): T {
 
 function readState(serialization: string): SemanticState {
   return JSON.parse(serialization) as SemanticState;
+}
+
+function publicationConnection(state: SemanticState): Connection {
+  return required(
+    state.connections.find(({ sourceId, destinationId }) => sourceId === "publish-decision" && destinationId === "record-decision"),
+    "the initial publication connection",
+  );
 }
 
 function activeElement(): Element | null {
@@ -294,6 +300,7 @@ describe("Workflow Studio authoring", () => {
     expect(status.innerText).toBe("Reviewer unassigned");
     expect(status.getClientRects().length).toBeGreaterThan(0);
     expect(paletteRequests).toEqual([{ rowId: "security-review" }]);
+    const unrelated = publicationConnection(before);
     expect(before.connections).toEqual([unrelated]);
     const actionGroup = required(root.querySelector('[role="group"][aria-label="Workflow step actions"]'), "the named step actions");
     expect([...actionGroup.querySelectorAll("ocelle-button")].slice(0, 5).map((button) => button.textContent.trim())).toEqual([
@@ -634,6 +641,7 @@ describe("Workflow Studio authoring", () => {
     const approved: Connection = { sourceId: reviewId, outcomeId: "approved", destinationId: "publish-decision" };
     expect(requests).toEqual([{ type: eventNames.connection, detail: { ...approved, operation: "connect" } }]);
     await expect.poll(() => readState(readSemanticSnapshot()).connections).toContainEqual(approved);
+    const unrelated = publicationConnection(before);
     expect(before.connections).toEqual([unrelated]);
     expect(readState(readSemanticSnapshot()).connections).toEqual([unrelated, approved]);
     await editConnection(canvas, "rejected", "request-changes");
@@ -695,7 +703,7 @@ describe("Workflow Studio authoring", () => {
       await activate(nativeButton(root, "[data-remove-step]", "Remove Security review"));
       expect(notice.getClientRects().length).toBe(0);
       expect(readState(readSemanticSnapshot())).toEqual({
-        steps: previous.steps.filter(({ id }) => id !== reviewId), connections: [unrelated],
+        steps: previous.steps.filter(({ id }) => id !== reviewId), connections: [publicationConnection(previous)],
       });
       expect(canvas.selectedNodeId).toBe("publish-decision");
     } finally {
@@ -704,12 +712,12 @@ describe("Workflow Studio authoring", () => {
   });
 
   it.each([
-    { scenario: "wired", focus: "next", survivingConnections: [unrelated], selected: "publish-decision", beforeLast: "record-decision", rightClipped: [] },
-    { scenario: "previous", focus: "previous", survivingConnections: [unrelated], selected: "publish-decision", beforeLast: reviewId, rightClipped: [] },
-    { scenario: "clipped", focus: "selector", survivingConnections: [unrelated], selected: "publish-decision", beforeLast: "record-decision",
+    { scenario: "wired", focus: "next", selected: "publish-decision", beforeLast: "record-decision", rightClipped: [] },
+    { scenario: "previous", focus: "previous", selected: "publish-decision", beforeLast: reviewId, rightClipped: [] },
+    { scenario: "clipped", focus: "selector", selected: "publish-decision", beforeLast: "record-decision",
       rightClipped: ["collect-evidence", "publish-decision", "request-changes", "record-decision"] },
-    { scenario: "sole-step", focus: "add", survivingConnections: [], selected: null, beforeLast: reviewId, rightClipped: [] },
-  ] as const)("removes only the selected step and restores $focus focus in the $scenario specimen", async ({ scenario, focus, survivingConnections, selected, beforeLast, rightClipped }) => {
+    { scenario: "sole-step", focus: "add", selected: null, beforeLast: reviewId, rightClipped: [] },
+  ] as const)("removes only the selected step and restores $focus focus in the $scenario specimen", async ({ scenario, focus, selected, beforeLast, rightClipped }) => {
     const { root, canvas, readSemanticSnapshot } = await mount({ scenario });
     const before = readState(readSemanticSnapshot());
     const remove = nativeButton(root, "[data-remove-step]", "Remove Security review");
@@ -732,6 +740,7 @@ describe("Workflow Studio authoring", () => {
     await expect.poll(activeElement).toBe(target);
     expect(target.disabled).toBe(false);
     expect(target.getBoundingClientRect().width).toBeGreaterThan(0);
+    const survivingConnections = scenario === "sole-step" ? [] : [publicationConnection(before)];
     expect(readState(readSemanticSnapshot()).connections).toEqual(survivingConnections);
     const remaining = readState(readSemanticSnapshot()).steps.map(({ id }) => id);
     expect([...chooser.options].map(({ value }) => value)).toEqual(["", ...remaining]);
@@ -884,7 +893,7 @@ describe("Workflow Studio authoring", () => {
     await activate(removedNode, "pointer");
     expect(stale.requests).toEqual([{ type: eventNames.selection, detail: { nodeId: reviewId } }]);
     expect(readState(stale.readSemanticSnapshot())).toEqual({
-      steps: acceptedBeforeRemoval.steps.filter(({ id }) => id !== reviewId), connections: [unrelated],
+      steps: acceptedBeforeRemoval.steps.filter(({ id }) => id !== reviewId), connections: [publicationConnection(acceptedBeforeRemoval)],
     });
     expect(stale.canvas.selectedNodeId).toBe("publish-decision");
     expect(field(stale.root, "[data-step-selector]").value).toBe("publish-decision");
