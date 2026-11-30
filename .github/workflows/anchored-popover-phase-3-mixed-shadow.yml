@@ -1,0 +1,161 @@
+name: Anchored popover exact mixed Mutation advisory
+
+on:
+  push:
+    branches:
+      - 'ci/036-phase-3-mixed-shadow'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+# Exact Phase 3 full-CI mixed selector.
+env:
+  SOURCE_HEAD: c38b66a5c53b4cff17085ed8d832ee256518f9ef
+  SOURCE_BASE: e7658048a82d24714f8e395d814a396d2db9e0d2
+  SOURCE_TREE: 579196e60ffb075ff04bdae1c9f6c233c33fc26e
+  ELEMENTS_SELECTOR: packages/elements/src/ocelle-anchored-popover.ts:391-419
+  DEFAULT_SELECTOR: storybook/stories/anchored-popover.ts:1-30
+  SOURCE_NODE: '26.13.0'
+  SOURCE_PNPM: '12.16.1'
+  SOURCE_PLAYWRIGHT: '1.64.1'
+  SOURCE_STRYKER: '10.1.1'
+
+jobs:
+  runtime:
+    name: Pin mutation configuration shadow runtime
+    runs-on: ubuntu-24.04
+    outputs:
+      image: ${{ steps.pin.outputs.image }}
+    steps:
+      - id: pin
+        run: |
+          test "$ImageOS" = ubuntu24
+          test "$RUNNER_OS/$RUNNER_ARCH" = Linux/X64
+          [[ "$ImageVersion" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+          echo "image=$ImageOS/$ImageVersion/$RUNNER_OS/$RUNNER_ARCH" >> "$GITHUB_OUTPUT"
+
+  sample:
+    name: Mutation configuration (${{ matrix.arm }})
+    needs: runtime
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [mixed, default, elements]
+    steps:
+      - name: Start measuring setup
+        run: |
+          mkdir "$RUNNER_TEMP/mutation-config-shadow"
+          echo "SAMPLE_START_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ env.SOURCE_HEAD }}
+      - name: Verify the exact Phase 3 checkout
+        env:
+          RUNTIME_IMAGE: ${{ needs.runtime.outputs.image }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_HEAD"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          test "$(git rev-parse "$SOURCE_BASE^{commit}")" = "$SOURCE_BASE"
+          git merge-base --is-ancestor "$SOURCE_BASE" HEAD
+          git diff --quiet HEAD --
+          test "$ImageOS/$ImageVersion/$RUNNER_OS/$RUNNER_ARCH" = "$RUNTIME_IMAGE"
+      - uses: ./.github/actions/setup
+      - name: Run the unchanged standard selection
+        env:
+          ARM: ${{ matrix.arm }}
+          RUNTIME_IMAGE: ${{ needs.runtime.outputs.image }}
+        run: |
+          test "$(node --version)" = "v$SOURCE_NODE"
+          test "$(pnpm --version)" = "$SOURCE_PNPM"
+          test "$(pnpm exec playwright --version)" = "Version $SOURCE_PLAYWRIGHT"
+          test "$(node -p 'require("./node_modules/@stryker-mutator/core/package.json").version')" = "$SOURCE_STRYKER"
+          git diff --quiet HEAD --
+
+          receipt="$RUNNER_TEMP/mutation-config-shadow"
+          mixed="$ELEMENTS_SELECTOR,$DEFAULT_SELECTOR"
+          node gates/bin/mutation.ts --base "$SOURCE_BASE" --plan > "$receipt/standard-plan.json"
+          jq -e --arg selectors "$mixed" '[.[] | select(.files == $selectors and .lines == 59)] | length == 1' "$receipt/standard-plan.json"
+          case "$ARM" in
+            mixed) selectors="$mixed" ;;
+            default) selectors="$DEFAULT_SELECTOR" ;;
+            elements) selectors="$ELEMENTS_SELECTOR" ;;
+            *) exit 2 ;;
+          esac
+
+          setup_ms=$(( $(date +%s%3N) - SAMPLE_START_MS ))
+          verdict=0
+          # With --files, the flag emits receipts. Only the separate --plan mode can group ranges.
+          node gates/bin/mutation.ts --base "$SOURCE_BASE" --shadow-grouped --files "$selectors" \
+            > "$receipt/mutation.log" 2> "$receipt/diagnostics.log" || verdict=$?
+          elapsed_ms=$(( $(date +%s%3N) - SAMPLE_START_MS ))
+          cat "$receipt/mutation.log"
+          git diff --quiet HEAD --
+          sed -n 's/^mutation shadow receipt: //p' "$receipt/diagnostics.log" > "$receipt/configurations.jsonl"
+          runtime="$RUNTIME_IMAGE/Node-$SOURCE_NODE/pnpm-$SOURCE_PNPM/Playwright-$SOURCE_PLAYWRIGHT/Stryker-$SOURCE_STRYKER"
+          jq -n --slurpfile receipts "$receipt/configurations.jsonl" \
+            --arg head "$SOURCE_HEAD" --arg base "$SOURCE_BASE" --arg tree "$SOURCE_TREE" --arg runtime "$runtime" \
+            --arg selectors "$selectors" --argjson verdict "$verdict" --argjson setupMs "$setup_ms" --argjson elapsedMs "$elapsed_ms" \
+            --arg repository "$GITHUB_REPOSITORY" --arg runId "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg arm "$ARM" \
+            --arg wrapperHead "$GITHUB_SHA" \
+            '{pins: {$head, $base, $tree, $runtime}, selectors: ($selectors | split(",")), $verdict, $receipts,
+              timing: {$setupMs, $elapsedMs}, run: {$repository, $runId, $attempt, $arm, $wrapperHead}}' \
+            > "$receipt/receipt.json"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-config-shadow-${{ matrix.arm }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mutation-config-shadow
+          if-no-files-found: error
+
+  compare:
+    name: Compare exact mixed and split receipts
+    needs: [runtime, sample]
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: c38b66a5c53b4cff17085ed8d832ee256518f9ef
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '26.13.0'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: mutation-config-shadow-*-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mutation-config-shadow
+      - name: Compare default and elements outcomes including NoCoverage
+        env:
+          RUNTIME_IMAGE: ${{ needs.runtime.outputs.image }}
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { compareMutationConfigShadow } from './gates/bin/mutation-config-shadow.ts';
+          const e = process.env;
+          const root = join(e.RUNNER_TEMP, 'mutation-config-shadow');
+          const pins = { head: e.SOURCE_HEAD, base: e.SOURCE_BASE, tree: e.SOURCE_TREE,
+            runtime: [e.RUNTIME_IMAGE, 'Node-' + e.SOURCE_NODE, 'pnpm-' + e.SOURCE_PNPM, 'Playwright-' + e.SOURCE_PLAYWRIGHT, 'Stryker-' + e.SOURCE_STRYKER].join('/') };
+          const configurations = [
+            { configuration: 'stryker.config.json', selectors: [e.DEFAULT_SELECTOR], ranges: [e.DEFAULT_SELECTOR] },
+            { configuration: 'stryker.elements.config.json', selectors: [e.ELEMENTS_SELECTOR], ranges: [e.ELEMENTS_SELECTOR] }
+          ];
+          const read = arm => {
+            const r = JSON.parse(readFileSync(join(root, 'mutation-config-shadow-' + arm + '-1', 'receipt.json'), 'utf8'));
+            if (r.run.runId !== e.GITHUB_RUN_ID || r.run.attempt !== '1' || r.run.arm !== arm || r.run.wrapperHead !== e.GITHUB_SHA) throw Error('Unexpected receipt provenance for ' + arm);
+            return { ...r, timing: { ...r.timing, retries: 0, priorAttemptMs: 0 } };
+          };
+          const result = compareMutationConfigShadow({ pins, configurations }, { mixed: read('mixed'), split: [read('default'), read('elements')] });
+          console.log(JSON.stringify(result));
+          JS
