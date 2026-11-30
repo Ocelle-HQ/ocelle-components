@@ -720,6 +720,445 @@ describe("file-missing (exit 2)", () => {
   });
 });
 
+// Phase 3 review round 1 (R1-01): the edges of each rule that the mutation run found untested. Each case plants one
+// defect, or one difference a rule allows, and asserts the exact finding lines. Steps are named here where the plain
+// fixture puts the key a finding names on the step's first line, so that the line of that key is what is tested.
+const pnpmSetup = `pnpm/action-setup@${"a".repeat(40)}`;
+const publishNode = `      - uses: ${setupNode}\n        with:\n          node-version-file: .node-version\n          registry-url: https://registry.npmjs.org\n`;
+const publishCheckout = `      - uses: ${checkout}\n        with:\n          persist-credentials: false\n          sparse-checkout: |\n            .node-version\n            gates/\n          sparse-checkout-cone-mode: false\n`;
+const prepareSetupRelease = "      - uses: ./.github/actions/setup\n      - env:\n          TAG: ${{ github.ref_name }}\n          SHA: ${{ github.sha }}\n        run: node gates/bin/release-step.ts check-tag\n";
+const prepareSetupDryRun = prepareSetupRelease.replace("check-tag\n", "check-tag --no-tag\n");
+const installCheckRun = "      - uses: ./.github/actions/setup\n      - env:\n          TAG: ${{ github.ref_name }}\n        run: node gates/bin/install-check.ts";
+const dryPrepare = dryRun.slice(dryRun.indexOf("  prepare:\n"), dryRun.indexOf("  verdict:\n"));
+const nodePin = (id: string): string => `job ${id} runs node or pnpm before ./.github/actions/setup sets up the pinned Node`;
+const publishPin = "the publish job must set up Node with actions/setup-node, node-version-file: .node-version and registry-url: https://registry.npmjs.org";
+const sparsePin = "the publish job must check out only .node-version and gates/ (sparse-checkout)";
+const verdictStep = "the verdict job's run step must fail unless needs.release-base.result, needs.gates.result and needs.prepare.result are all success";
+
+const edges: readonly Case[] = [
+  {
+    rule: "trigger",
+    name: "the dry run's trigger may be the bare name pull_request",
+    change: () => ({ dryRun: swap(dryRun, "on:\n  pull_request:\n", "on: pull_request\n") }),
+    expected: () => [],
+  },
+  {
+    rule: "id-token-outside-publish",
+    name: "ci.yml grants id-token at the workflow level",
+    change: () => ({ ci: swap(ci, "permissions:\n  contents: read\njobs:", "permissions:\n  contents: read\n  id-token: write\njobs:") }),
+    expected: (c) => [at("ci", c.ci ?? "", "  id-token: write", "id-token-outside-publish", "id-token is granted at the workflow level; only the publish job bound to the npm-publish environment may have it")],
+  },
+  {
+    rule: "id-token-outside-publish",
+    name: "id-token: none grants nothing",
+    change: () => ({ release: swap(release, "  prepare:\n    needs: gates\n", "  prepare:\n    needs: gates\n    permissions:\n      id-token: none\n") }),
+    expected: () => [],
+  },
+  {
+    rule: "id-token-outside-publish",
+    name: "a ci.yml job bound to npm-publish may not hold id-token either",
+    change: () => ({ ci: swap(ci, "    name: Typecheck\n", "    name: Typecheck\n    environment: npm-publish\n    permissions:\n      id-token: write\n") }),
+    expected: (c) => [at("ci", c.ci ?? "", "      id-token: write", "id-token-outside-publish", "job typecheck is granted id-token, but only the publish job bound to the npm-publish environment may be")],
+  },
+  {
+    rule: "publish-not-in-environment",
+    name: "the publish job runs in another environment",
+    change: () => ({ release: swap(release, "    environment: npm-publish\n", "    environment: staging\n") }),
+    expected: (c) => [
+      at("release", c.release ?? "", "environment: staging", "publish-not-in-environment", "the publish job must run in the environment npm-publish, whose approval gates the publish"),
+      at("release", c.release ?? "", "id-token: write", "id-token-outside-publish", "job publish is granted id-token, but only the publish job bound to the npm-publish environment may be"),
+    ],
+  },
+  {
+    rule: "publish-not-in-environment",
+    name: "the publish job names npm-publish in the long form",
+    change: () => ({ release: swap(release, "    environment: npm-publish\n", "    environment:\n      name: npm-publish\n") }),
+    expected: () => [],
+  },
+  {
+    rule: "publish-extra-write",
+    name: "the publish job has no permissions",
+    change: () => ({ release: swap(release, "    permissions:\n      contents: read\n      id-token: write\n", "") }),
+    expected: (c) => [at("release", c.release ?? "", "  publish:", "publish-extra-write", "the publish job's permissions must be exactly contents: read and id-token: write")],
+  },
+  {
+    rule: "publish-extra-write",
+    name: "the publish job's permissions lack contents: read",
+    change: () => ({ release: swap(release, "      contents: read\n      id-token: write\n", "      id-token: write\n") }),
+    expected: (c) => [at("release", c.release ?? "", "    permissions:", "publish-extra-write", "the publish job's permissions lack contents: read")],
+  },
+  {
+    rule: "dry-run-can-publish",
+    name: "a dry-run job is granted write-all",
+    change: () => ({ dryRun: swap(dryRun, "    if: always()\n", "    if: always()\n    permissions: write-all\n") }),
+    expected: (c) => [at("dryRun", c.dryRun ?? "", "permissions: write-all", "dry-run-can-publish", "job verdict of the dry run is granted write-all")],
+  },
+  {
+    rule: "unpinned-action",
+    name: "a named step uses an action by tag, and a ci.yml job calls a remote reusable workflow by tag",
+    change: () => ({
+      action: swap(action, "  steps:\n    - name: Build\n", "  steps:\n    - name: Setup pnpm\n      uses: pnpm/action-setup@v6\n    - name: Build\n"),
+      ci: `${ci}  reuse:\n    uses: octo-org/shared/.github/workflows/check.yml@v1\n`,
+    }),
+    expected: (c) => [
+      at("action", c.action ?? "", "uses: pnpm/action-setup@v6", "unpinned-action", "pnpm/action-setup@v6 is not pinned by a full commit SHA"),
+      at("ci", c.ci ?? "", "uses: octo-org/shared", "unpinned-action", "octo-org/shared/.github/workflows/check.yml@v1 is not pinned by a full commit SHA"),
+    ],
+  },
+  {
+    rule: "persisted-credentials",
+    name: "persist-credentials may be the quoted string false",
+    change: () => ({ release: swap(release, "          persist-credentials: false\n          sparse-checkout:", '          persist-credentials: "false"\n          sparse-checkout:') }),
+    expected: () => [],
+  },
+  {
+    rule: "secret-read",
+    name: "secrets is read with a blank before the dot, and by index",
+    change: () => ({ release: swap(release, publishEnv, `${publishEnv}          ONE: \${{ secrets . REGISTRY_KEY }}\n          TWO: \${{ secrets ['REGISTRY_KEY'] }}\n`) }),
+    expected: (c) => [
+      at("release", c.release ?? "", "ONE:", "secret-read", "reads secrets.REGISTRY_KEY; no secret but GITHUB_TOKEN may be read"),
+      at("release", c.release ?? "", "TWO:", "secret-read", "reads secrets.[...]; no secret but GITHUB_TOKEN may be read"),
+    ],
+  },
+  {
+    rule: "secret-read",
+    name: "a secrets key outside a job's own keys passes no secret: workflow_call's declaration, and a step input",
+    change: () => ({
+      ci: swap(ci, "  workflow_call:\n    inputs:\n", "  workflow_call:\n    secrets: {}\n    inputs:\n"),
+      release: swap(release, "          persist-credentials: false\n          sparse-checkout:", "          persist-credentials: false\n          secrets: none\n          sparse-checkout:"),
+    }),
+    expected: () => [],
+  },
+  {
+    rule: "token-env",
+    name: "a step sets NPM_TOKEN in its env, and a script sets NODE_AUTH_TOKEN with a blank before =",
+    change: () => ({
+      release: swap(release, publishEnv, `${publishEnv}          NPM_TOKEN: none\n`),
+      action: swap(action, "      run: node gates/bin/release-step.ts dry-run\n", '      run: NODE_AUTH_TOKEN ="$X" node gates/bin/release-step.ts dry-run\n'),
+    }),
+    expected: (c) => [
+      at("action", c.action ?? "", "NODE_AUTH_TOKEN =", "token-env", "sets NODE_AUTH_TOKEN or NPM_TOKEN; publishing uses trusted publishing, with no token"),
+      at("release", c.release ?? "", "NPM_TOKEN: none", "token-env", "sets NPM_TOKEN; publishing uses trusted publishing, with no token"),
+    ],
+  },
+  {
+    rule: "destructive-npm",
+    name: "a step runs npm unpublish with two blanks",
+    change: () => ({ release: `${release}      - run: npm  unpublish @ocelle/tokens@1.0.0\n` }),
+    expected: (c) => [at("release", c.release ?? "", "npm  unpublish", "destructive-npm", "runs npm unpublish, deprecate or dist-tag, which no workflow may")],
+  },
+  {
+    rule: "gates-inputs",
+    name: "the dry run has no gates job",
+    change: () => ({ dryRun: swap(dryRun, "  gates:\n    needs: release-base\n    uses: ./.github/workflows/ci.yml\n    with:\n      release: false\n", "") }),
+    expected: (c) => [
+      at("dryRun", c.dryRun ?? "", "jobs:", "gates-inputs", "there is no gates job calling ci.yml"),
+      at("dryRun", c.dryRun ?? "", "jobs:", "dry-run-graph", "job gates is missing from the dry run"),
+    ],
+  },
+  {
+    rule: "gates-inputs",
+    name: "the gates job needs another job besides release-base, in both workflows",
+    change: () => ({
+      release: swap(release, "    needs: release-base\n    uses: ./.github/workflows/ci.yml\n", "    needs: [release-base, prepare]\n    uses: ./.github/workflows/ci.yml\n"),
+      dryRun: swap(dryRun, "    needs: release-base\n    uses: ./.github/workflows/ci.yml\n", "    needs: [release-base, prepare]\n    uses: ./.github/workflows/ci.yml\n"),
+    }),
+    expected: (c) => [
+      at("dryRun", c.dryRun ?? "", "needs: [release-base, prepare]", "gates-inputs", "the gates job must need release-base"),
+      at("release", c.release ?? "", "needs: [release-base, prepare]", "gates-inputs", "the gates job must need release-base"),
+    ],
+  },
+  {
+    rule: "prepare-needs-gates",
+    name: "the dry run has no prepare job",
+    change: () => ({ dryRun: swap(dryRun, dryPrepare, "") }),
+    expected: (c) => [
+      at("dryRun", c.dryRun ?? "", "jobs:", "prepare-needs-gates", "there is no prepare job"),
+      at("dryRun", c.dryRun ?? "", "jobs:", "dry-run-graph", "job prepare is missing from the dry run"),
+    ],
+  },
+  {
+    rule: "publish-order",
+    name: "a named step of another job runs npm publish, and another release-step publish",
+    change: () => ({ release: `${release}      - name: Publish\n        run: npm publish x.tgz\n      - name: Again\n        run: node gates/bin/release-step.ts publish\n` }),
+    expected: (c) => [
+      at("release", c.release ?? "", "run: npm publish x.tgz", "publish-order", "runs npm publish; the only publishing step is release-step publish, whose order is fixed"),
+      at("release", c.release ?? "", "run: node gates/bin/release-step.ts publish", "publish-order", "runs release-step publish outside the publish job", 2),
+    ],
+  },
+  {
+    rule: "publish-builds",
+    name: "named steps of the publish job use the release-prepare action, set up pnpm and run npm ci with two blanks",
+    change: () => ({
+      release: swap(release, `      - uses: ${download}\n`, `      - name: Prepare\n        uses: ./.github/actions/release-prepare\n      - name: Pnpm\n        uses: ${pnpmSetup}\n      - name: Install\n        run: npm  ci\n      - uses: ${download}\n`),
+    }),
+    expected: (c) => [
+      at("release", c.release ?? "", "uses: ./.github/actions/release-prepare", "publish-builds", "the publish job may not build, pack or install; it publishes the tarballs prepare verified", 2),
+      at("release", c.release ?? "", `uses: ${pnpmSetup}`, "publish-builds", "the publish job may not build, pack or install; it publishes the tarballs prepare verified"),
+      at("release", c.release ?? "", "run: npm  ci", "publish-builds", "the publish job may not build, pack or install; it publishes the tarballs prepare verified"),
+    ],
+  },
+  {
+    rule: "publish-node-pin",
+    name: "the publish job sets up Node before its checkout, and lists the sparse paths in another order with trailing blanks",
+    change: () => ({
+      release: swap(release, publishCheckout + publishNode, `      - name: Node\n  ${publishNode.slice(2).replace("- uses:", "  uses:")}      - name: Checkout\n  ${publishCheckout.slice(2).replace("- uses:", "  uses:").replace("            .node-version\n            gates/\n", "            gates/  \n            .node-version\n")}`),
+    }),
+    expected: () => [],
+  },
+  {
+    rule: "publish-node-pin",
+    name: "named steps of the publish job set up Node from another file and check out the whole tree",
+    change: () => ({
+      release: swap(release, publishCheckout + publishNode, `      - name: Checkout\n        uses: ${checkout}\n        with:\n          persist-credentials: false\n      - name: Node\n        uses: ${setupNode}\n        with:\n          node-version-file: .nvmrc\n          registry-url: https://registry.npmjs.org\n`),
+    }),
+    expected: (c) => [
+      at("release", c.release ?? "", `uses: ${checkout}`, "publish-node-pin", sparsePin, 3),
+      at("release", c.release ?? "", `uses: ${setupNode}`, "publish-node-pin", publishPin),
+    ],
+  },
+  {
+    rule: "publish-node-pin",
+    name: "the publish job sets up Node with both node-version-file and node-version",
+    change: () => ({ release: swap(release, "          node-version-file: .node-version\n", "          node-version-file: .node-version\n          node-version: 26\n") }),
+    expected: (c) => [at("release", c.release ?? "", setupNode, "publish-node-pin", publishPin)],
+  },
+  {
+    rule: "publish-node-pin",
+    name: "the publish job's registry-url only starts with npm's",
+    change: () => ({ release: swap(release, "          registry-url: https://registry.npmjs.org\n", "          registry-url: https://registry.npmjs.org.example.net\n") }),
+    expected: (c) => [at("release", c.release ?? "", setupNode, "publish-node-pin", publishPin)],
+  },
+  {
+    rule: "publish-node-pin",
+    name: "the publish job's registry-url only ends with npm's",
+    change: () => ({ release: swap(release, "          registry-url: https://registry.npmjs.org\n", "          registry-url: mirror+https://registry.npmjs.org\n") }),
+    expected: (c) => [at("release", c.release ?? "", setupNode, "publish-node-pin", publishPin)],
+  },
+  {
+    rule: "publish-node-pin",
+    name: "the publish job neither checks out nor sets up Node",
+    change: () => ({ release: swap(release, publishCheckout + publishNode, "") }),
+    expected: (c) => [
+      at("release", c.release ?? "", "    steps:", "publish-node-pin", sparsePin, 3),
+      at("release", c.release ?? "", "    steps:", "publish-node-pin", publishPin, 3),
+      at("release", c.release ?? "", "      - env:", "node-pin", nodePin("publish"), 2),
+    ],
+  },
+  {
+    rule: "node-pin",
+    name: "prepare runs the release-prepare action with no setup step and no node step before it, in both workflows",
+    change: () => ({ release: swap(release, prepareSetupRelease, ""), dryRun: swap(dryRun, prepareSetupDryRun, "") }),
+    expected: (c) => [
+      at("dryRun", c.dryRun ?? "", "      - id: prepare", "node-pin", nodePin("prepare")),
+      at("release", c.release ?? "", "      - id: prepare", "node-pin", nodePin("prepare")),
+    ],
+  },
+  {
+    rule: "node-pin",
+    name: "the install-check job sets up the pinned Node only after it runs node",
+    change: () => ({ release: `${swap(release, installCheckRun, installCheckRun.replace("      - uses: ./.github/actions/setup\n", ""))}      - uses: ./.github/actions/setup\n` }),
+    expected: (c) => [at("release", c.release ?? "", "      - env:", "node-pin", nodePin("install-check"), 3)],
+  },
+  {
+    rule: "node-pin",
+    name: "a release.yml job other than publish sets up Node with setup-node",
+    change: () => ({ release: swap(release, installCheckRun, installCheckRun.replace("      - uses: ./.github/actions/setup\n", `      - uses: ${setupNode}\n        with:\n          node-version-file: .node-version\n`)) }),
+    expected: (c) => [at("release", c.release ?? "", "      - env:", "node-pin", nodePin("install-check"), 3)],
+  },
+  {
+    rule: "node-pin",
+    name: "a dry-run job named publish sets up Node with setup-node",
+    change: () => ({ dryRun: `${dryRun}  publish:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: ${setupNode}\n        with:\n          node-version-file: .node-version\n      - run: node -e 0\n` }),
+    expected: (c) => [
+      at("dryRun", c.dryRun ?? "", "  publish:", "dry-run-graph", "job publish is not in release.yml's pre-approval graph; the dry run's only other job is verdict"),
+      at("dryRun", c.dryRun ?? "", "      - run: node -e 0", "node-pin", nodePin("publish")),
+    ],
+  },
+  {
+    rule: "digest-after-pack",
+    name: "the action's pack, digest and dry-run commands may hold two blanks",
+    change: () => ({
+      action: swap(swap(swap(action, "pnpm pack --pack-destination", "pnpm  pack --pack-destination"), "release-step.ts digest", "release-step.ts  digest"), "release-step.ts dry-run", "release-step.ts  dry-run"),
+    }),
+    expected: () => [],
+  },
+  {
+    rule: "digest-after-pack",
+    name: "the pack is the action's last step",
+    change: () => ({ action: action.slice(0, action.indexOf("    - name: Digest\n")) }),
+    expected: (c) => [
+      at("action", c.action ?? "", "  steps:", "rehearse-in-prepare", "the action does not run install-check --from-tarballs"),
+      at("action", c.action ?? "", "  steps:", "rehearse-in-prepare", "the action does not run install-check --rehearse"),
+      at("action", c.action ?? "", "  steps:", "dry-run-via-release-step", "the action does not run release-step dry-run"),
+      at("action", c.action ?? "", "    - name: Pack", "digest-after-pack", "the step directly after pnpm pack must be release-step digest"),
+    ],
+  },
+  {
+    rule: "dry-run-graph",
+    name: "release.yml has no release-base job",
+    change: () => ({ release: swap(release, release.slice(release.indexOf("  release-base:\n"), release.indexOf("  gates:\n")), "") }),
+    expected: () => [`${dryRunPath}:${String(lineOf(dryRun, "jobs:"))}: release-workflow: dry-run-graph: job release-base is missing from release.yml`],
+  },
+  {
+    rule: "dry-run-graph",
+    name: "the graph ignores the order of needs and of map keys, a job's environment and concurrency, an empty needs or steps list, and needs that are not names",
+    change: () => ({
+      release: swap(release, "  prepare:\n    needs: gates\n", "  prepare:\n    needs: [gates, release-base]\n    environment: build\n    concurrency: prepare\n"),
+      dryRun: swap(
+        swap(
+          swap(
+            swap(dryRun, "  prepare:\n    needs: gates\n", "  prepare:\n    needs: [release-base, gates]\n"),
+            "      sha256-tokens: ${{ steps.prepare.outputs.sha256-tokens }}\n      sha256-styles: ${{ steps.prepare.outputs.sha256-styles }}\n      sha256-elements: ${{ steps.prepare.outputs.sha256-elements }}\n",
+            "      sha256-elements: ${{ steps.prepare.outputs.sha256-elements }}\n      sha256-styles: ${{ steps.prepare.outputs.sha256-styles }}\n      sha256-tokens: ${{ steps.prepare.outputs.sha256-tokens }}\n",
+          ),
+          "  release-base:\n    runs-on: ubuntu-24.04\n",
+          "  release-base:\n    needs: []\n    runs-on: ubuntu-24.04\n",
+        ),
+        "    needs: release-base\n    uses: ./.github/workflows/ci.yml\n",
+        "    needs: release-base\n    steps: []\n    uses: ./.github/workflows/ci.yml\n",
+      ).replace("    needs: [release-base, gates, prepare]\n", "    needs: [release-base, gates, prepare, 7]\n"),
+    }),
+    expected: () => [],
+  },
+  {
+    rule: "dry-run-graph",
+    name: "the dry run's gates job has no with",
+    change: () => ({ dryRun: swap(dryRun, "    with:\n      release: false\n", "") }),
+    expected: (c) => [
+      at("dryRun", c.dryRun ?? "", "  gates:", "dry-run-graph", "gates's with differs from release.yml's"),
+      at("dryRun", c.dryRun ?? "", "  gates:", "release-input-caller", "the gates job must pass release: false"),
+    ],
+  },
+  {
+    rule: "dry-run-graph",
+    name: "the dry run's gates job passes another input",
+    change: () => ({ dryRun: swap(dryRun, "      release: false\n", "      release: false\n      extra: x\n") }),
+    expected: (c) => [at("dryRun", c.dryRun ?? "", "    with:", "dry-run-graph", "gates's with differs from release.yml's", 2)],
+  },
+  {
+    rule: "dry-run-graph",
+    name: "the dry run's prepare has neither runs-on nor outputs: one finding each, in key order",
+    change: () => ({ dryRun: swap(dryRun, dryPrepare, `  prepare:\n    needs: gates\n${dryPrepare.slice(dryPrepare.indexOf("    steps:\n"))}`) }),
+    expected: (c) => [
+      at("dryRun", c.dryRun ?? "", "  prepare:", "dry-run-graph", "prepare's outputs differs from release.yml's"),
+      at("dryRun", c.dryRun ?? "", "  prepare:", "dry-run-graph", "prepare's runs-on differs from release.yml's"),
+    ],
+  },
+  {
+    rule: "dry-run-graph",
+    name: "check-tag may hold two blanks, and both release-prepare steps may pass another input",
+    change: () => ({
+      release: swap(swap(release, "release-step.ts check-tag\n", "release-step.ts  check-tag\n"), "          tag: ${{ github.ref_name }}\n", "          tag: ${{ github.ref_name }}\n          extra: x\n"),
+      dryRun: swap(swap(dryRun, "release-step.ts check-tag --no-tag\n", "release-step.ts  check-tag --no-tag\n"), "        uses: ./.github/actions/release-prepare\n", "        uses: ./.github/actions/release-prepare\n        with:\n          extra: x\n"),
+    }),
+    expected: () => [],
+  },
+  {
+    rule: "dry-run-verdict",
+    name: "the dry run has no verdict job",
+    change: () => ({ dryRun: dryRun.slice(0, dryRun.indexOf("  verdict:\n")) }),
+    expected: (c) => [at("dryRun", c.dryRun ?? "", "jobs:", "dry-run-verdict", "the dry run has no verdict job named Release dry run")],
+  },
+  {
+    rule: "dry-run-verdict",
+    name: "the verdict job's if may be the expression ${{ always() }}",
+    change: () => ({ dryRun: swap(dryRun, "    if: always()\n", "    if: ${{ always() }}\n") }),
+    expected: () => [],
+  },
+  {
+    rule: "dry-run-verdict",
+    name: "the verdict job runs with if: success()",
+    change: () => ({ dryRun: swap(dryRun, "    if: always()\n", "    if: success()\n") }),
+    expected: (c) => [at("dryRun", c.dryRun ?? "", "    if: success()", "dry-run-verdict", "the verdict job must run with if: always(), so a skipped job cannot leave the check green")],
+  },
+  {
+    rule: "dry-run-verdict",
+    name: "the verdict job has a second step that does not compare",
+    change: () => ({ dryRun: `${dryRun}      - run: echo done\n` }),
+    expected: () => [],
+  },
+  {
+    rule: "dry-run-verdict",
+    name: "the verdict job has a step that uses an action",
+    change: () => ({ dryRun: `${dryRun}      - uses: ./.github/actions/setup\n` }),
+    expected: (c) => [at("dryRun", c.dryRun ?? "", "    steps:", "dry-run-verdict", verdictStep, 3)],
+  },
+  {
+    rule: "dry-run-verdict",
+    name: "the verdict job reads the three results but tests none against success",
+    change: () => ({ dryRun: dryRun.replaceAll("\" = success\n", "\" = ok\n") }),
+    expected: (c) => [at("dryRun", c.dryRun ?? "", "    steps:", "dry-run-verdict", verdictStep, 3)],
+  },
+  {
+    rule: "signoff-skip-scope",
+    name: "ci.yml has no signoff job",
+    change: () => ({ ci: ci.slice(0, ci.indexOf("  signoff:\n")) }),
+    expected: (c) => [at("ci", c.ci ?? "", "jobs:", "signoff-skip-scope", "ci.yml has no signoff job")],
+  },
+  {
+    rule: "signoff-skip-scope",
+    name: "the Sign-off job has no if",
+    change: () => ({ ci: swap(ci, "    if: ${{ !inputs.release }}\n", "") }),
+    expected: (c) => [at("ci", c.ci ?? "", "  signoff:", "signoff-skip-scope", "the Sign-off job's only condition must be ${{ !inputs.release }}, so it runs on every pull request")],
+  },
+  {
+    rule: "signoff-skip-scope",
+    name: "the Sign-off step has a condition",
+    change: () => ({ ci: swap(ci, "        run: pnpm run gate:signoff", "        if: always()\n        run: pnpm run gate:signoff") }),
+    expected: (c) => [at("ci", c.ci ?? "", "        if: always()", "signoff-skip-scope", "a step of the Sign-off job has a condition")],
+  },
+  {
+    rule: "signoff-skip-scope",
+    name: "the Sign-off range ends at the pushed commit",
+    change: () => ({ ci: swap(ci, "          HEAD: ${{ github.event.pull_request.head.sha }}\n", "          HEAD: ${{ github.sha }}\n") }),
+    expected: (c) => [at("ci", c.ci ?? "", "      - env:", "signoff-skip-scope", "the Sign-off range must be the pull request's (github.event.pull_request.base.sha to head.sha)", 2)],
+  },
+  {
+    rule: "release-input-caller",
+    name: "release.yml's gates job passes no release input",
+    change: () => ({ release: swap(release, "      release: true\n", "") }),
+    expected: (c) => [at("release", c.release ?? "", "  gates:", "release-input-caller", "the gates job must pass release: true")],
+  },
+  {
+    rule: "release-input-caller",
+    name: "another release.yml job calls ci.yml without the release input",
+    change: () => ({ release: `${release}  lint:\n    uses: ./.github/workflows/ci.yml\n` }),
+    expected: () => [],
+  },
+];
+
+describe("release-workflow rule edges (030 phase 3 review round 1, R1-01)", () => {
+  it.each(edges.map((item) => [item.rule, item.name, item] as const))("%s: %s", (_rule, _name, item) => {
+    const changed = item.change();
+    expect(lines(changed)).toEqual(item.expected(changed));
+  });
+
+  it("reads ci.yml as called by a path without ./, and ignores the release input of a call to another workflow", () => {
+    const text = "on:\n  push:\njobs:\n  bare:\n    uses: .github/workflows/ci.yml\n    with:\n      release: true\n  elsewhere:\n    uses: ./.github/workflows/lint.yml\n    with:\n      release: true\n";
+    expect(lines({ others: [{ path: ".github/workflows/other.yml", text }] })).toEqual([
+      ".github/workflows/other.yml:7: release-workflow: release-input-caller: job bare passes ci.yml's release input; only release.yml (true) and release-dry-run.yml (false) do",
+    ]);
+  });
+
+  it("sorts the findings by file, then line, and counts the findings and the files", () => {
+    // signoff-skip-scope (ci.yml) is found before release-input-caller (release.yml); the file order reverses that.
+    const changed = { ci: ci.slice(0, ci.indexOf("  signoff:\n")), release: swap(release, "      release: true\n", "") };
+    const result = releaseWorkflowVerdict({ ...planned, ...changed });
+    expect(result.exit === 1 ? { findings: result.findings.map(formatFinding), summary: result.summary } : result).toEqual({
+      findings: [at("ci", changed.ci, "jobs:", "signoff-skip-scope", "ci.yml has no signoff job"), at("release", changed.release, "  gates:", "release-input-caller", "the gates job must pass release: true")],
+      summary: "release-workflow: 2 findings in 2 files",
+    });
+  });
+
+  it("names the parser's first error line for a file that does not parse", () => {
+    expect(releaseWorkflowVerdict({ ...planned, action: 'name: x\nruns: ["a"\n' })).toEqual({
+      exit: 2,
+      cause: `release-workflow: could not run: ${actionPath}: file-missing: the file does not parse as YAML (Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 1:)`,
+    });
+  });
+});
+
 // The repository's own files (contracts/release-workflow.md): they pass every rule, and hold what the contract asks
 // beyond the rules: release.yml's concurrency, the artifact of the three tarballs, and the install check's provenance
 // expectations.

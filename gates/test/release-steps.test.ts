@@ -390,6 +390,103 @@ describe("atLeast (npm 11.5.1, research.md R-01)", () => {
   });
 });
 
+// Phase 3 review round 1 (R1-02): the edges the mutation run found untested. A failed command's detail is its first
+// non-blank line of stderr, else of stdout, cut at 200 characters, or the bare exit code; the tag list and npm view's
+// output are trimmed; a tag mismatch is reported only when the versions agree; an expected digest is exactly 64 hex
+// digits; a failing `npm --version` cannot run (exit 2); and a version reads from its start, each part whole.
+describe("release-steps edges (030 phase 3 review round 1, R1-02)", () => {
+  const manifests: Manifest[] = [
+    { dir: "tokens", name: "@ocelle/tokens", version },
+    { dir: "styles", name: "@ocelle/styles", version: "1.0.1" },
+    { dir: "elements", name: "@ocelle/elements", version },
+  ];
+  const noParent = (result: CommandResult): Command => fake([[`rev-parse --verify ${sha}^`, result]]).run;
+
+  it("words a failed command's detail from stderr, else stdout, trimmed, first line only, at most 200 characters, else the exit code", async () => {
+    const long = "e".repeat(250);
+    const results = [
+      await base(sha, first, noParent(fail(128, "", "fatal: from stdout\nsecond line"))),
+      await base(sha, first, noParent(fail(128, "  \n", "fatal: stderr blank, stdout read"))),
+      await base(sha, first, noParent(fail(128, "\n  fatal: after a blank line\nmore"))),
+      await base(sha, first, noParent(fail(128))),
+      await base(sha, first, noParent(fail(128, long))),
+    ];
+    expect(results).toEqual([
+      { exit: 2, lines: [], errors: [`base: ${sha} has no parent commit (exit 128: fatal: from stdout)`], outputs: [] },
+      { exit: 2, lines: [], errors: [`base: ${sha} has no parent commit (exit 128: fatal: stderr blank, stdout read)`], outputs: [] },
+      { exit: 2, lines: [], errors: [`base: ${sha} has no parent commit (exit 128: fatal: after a blank line)`], outputs: [] },
+      { exit: 2, lines: [], errors: [`base: ${sha} has no parent commit (exit 128)`], outputs: [] },
+      { exit: 2, lines: [], errors: [`base: ${sha} has no parent commit (exit 128: ${"e".repeat(200)})`], outputs: [] },
+    ]);
+  });
+
+  it("trims each listed tag", async () => {
+    const git = fake([[`rev-parse --verify ${sha}^`, ok(`${parent}\n`)], [`tag --merged ${parent} --list v*`, ok("  v0.9.0  \n\tv1.0.0\n")]]);
+    expect((await base(sha, first, git.run)).lines).toEqual([`base: ${parent}, the parent of ${sha} (v* tags reachable from it: v0.9.0, v1.0.0)`]);
+  });
+
+  it("exits 2 with no package manifest", async () => {
+    expect(await checkTag({ tag: "v1.0.0", sha, manifests: [] }, fake([]).run)).toEqual({ exit: 2, lines: [], errors: ["check-tag: no package manifest"], outputs: [] });
+  });
+
+  it("reports only the version mismatch when the versions differ and the tag matches none of them", async () => {
+    const result = await checkTag({ tag: "v2.0.0", sha, manifests }, fake([["merge-base", ok()]]).run);
+    expect(result).toEqual({ exit: 1, lines: ["check-tag: version-mismatch: @ocelle/styles has version 1.0.1, @ocelle/tokens 1.0.0"], errors: [], outputs: [] });
+  });
+
+  it("reads npm view's output trimmed, and cuts what it quotes at 200 characters", () => {
+    const junk = "x".repeat(250);
+    const other = JSON.stringify("9".repeat(250));
+    expect([classifyView(ok(`  ${JSON.stringify(version)}  \n`), version), classifyView(ok(`${junk}\n`), version), classifyView(ok(`${other}\n`), version)]).toEqual([
+      { state: "found" },
+      { state: "error", detail: `npm view printed no JSON: ${"x".repeat(200)}` },
+      { state: "error", detail: `npm view printed ${other.slice(0, 200)}, not 1.0.0` },
+    ]);
+  });
+
+  it("exits 2 for dry-run and publish when the tarballs are not one per package, with no npm call", async () => {
+    const npm = fake([npm11, ["view", notFound], ["publish", ok()]]);
+    const results = [await dryRun({ dir, files: files.slice(1) }, npm.run, clock()), await publish({ dir, files: files.slice(1), expected }, npm.run, clock())];
+    expect({ results, calls: npm.calls }).toEqual({
+      results: [
+        { exit: 2, lines: [], errors: ["dry-run: 0 tarballs of @ocelle/elements (expected one ocelle-elements-<version>.tgz)"], outputs: [] },
+        { exit: 2, lines: [], errors: ["publish: 0 tarballs of @ocelle/elements (expected one ocelle-elements-<version>.tgz)"], outputs: [] },
+      ],
+      calls: [],
+    });
+  });
+
+  it("exits 2 for an expected digest with a character before or after its 64 hex digits, or with none at all", async () => {
+    const npm = fake([npm11, ["view", notFound], ["publish", ok()]]);
+    const results = [
+      await publish({ dir, files, expected: { ...expected, "sha256-tokens": `x${expected["sha256-tokens"]}` } }, npm.run, clock()),
+      await publish({ dir, files, expected: { ...expected, "sha256-styles": `${expected["sha256-styles"]}0` } }, npm.run, clock()),
+      await publish({ dir, files, expected: { "sha256-tokens": expected["sha256-tokens"], "sha256-styles": expected["sha256-styles"] } }, npm.run, clock()),
+    ];
+    expect({ results: results.map(({ exit, errors }) => ({ exit, errors })), calls: npm.calls }).toEqual({
+      results: [
+        { exit: 2, errors: ["publish: no expected digest for sha256-tokens (from needs.prepare.outputs)"] },
+        { exit: 2, errors: ["publish: no expected digest for sha256-styles (from needs.prepare.outputs)"] },
+        { exit: 2, errors: ["publish: no expected digest for sha256-elements (from needs.prepare.outputs)"] },
+      ],
+      calls: [],
+    });
+  });
+
+  it("exits 2, publishing nothing, when npm --version fails", async () => {
+    const npm = fake([["--version", fail(127, "npm: command not found")], ["view", notFound], ["publish", ok()]]);
+    const result = await publish({ dir, files, expected }, npm.run, clock());
+    expect({ result, calls: npm.calls }).toEqual({
+      result: { exit: 2, lines: [], errors: ["publish: cannot run npm --version (exit 127: npm: command not found)"], outputs: [] },
+      calls: ["--version"],
+    });
+  });
+
+  it("reads a version from its start, trimmed, with every digit of each part", () => {
+    expect([atLeast(" 11.5.1\n", "11.5.1"), atLeast("v11.5.1", "11.5.1"), atLeast("x12.0.0", "11.5.1"), atLeast("11.5.10", "11.5.9"), atLeast("11.5.9", "11.5.10")]).toEqual([true, false, false, true, false]);
+  });
+});
+
 // Research.md R-10: the publish job runs gates/bin/release-step.ts from a sparse checkout without `pnpm install`, so
 // the entry and every module it reaches import only Node built-ins and repository files under gates/.
 describe("release-step's import graph (research.md R-10)", () => {
