@@ -15,4 +15,12 @@
 - axe: 804 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted) [Accessibility](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46455510222/job/141977284885)
 - visual: 804 captures match their baselines (docker+podman) [Visual regression](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46455510222/job/141977284946)
 - The full Visual control is an exact feature checkout using the approved gate workflow against the audited tooling base. It cannot form the PR observer pair with the draft still conflicted against its advanced stacked base. A qualifying run must identify the actual PR merge parents.
-- Ordinary Mutation and the mixed-selector comparison were running at this evidence checkpoint. [Ordinary run](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46455510222) · [Mixed advisory](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46455911665)
+- The full standard workflow concluded successfully, including the fail-closed ordinary Mutation aggregate. It ran the exact feature tree on a scratch workflow with the original audited pilot base. [Full verification](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46455510222) · [Ordinary Mutation](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46455510222/job/142022900289)
+
+## Mixed Mutation advisory
+
+The live ordinary plan supplied `packages/elements/src/ocelle-anchored-popover.ts:391-419,storybook/stories/anchored-popover.ts:1-30`. The mixed and two split arms used the exact head, audited base, tree and toolchain. The sanctioned comparator matched the 26 default and 47 element mutants and their outcomes, including NoCoverage, at exit 0. The observed slowest job was 3934.929 seconds for mixed and 3734.809 seconds for split. Total runner time was 65.58 and 64.96 minutes, respectively. The ordinary Mutation verdict remains the gate. [Comparator and receipts](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46455911665/job/142023861571)
+
+## Live PR provenance
+
+The draft's current stacked base is `e65bcd2727664849ce0d1cacc7c969edf2367f81`. GitHub reports merge conflicts. The verified source-equivalent capture and full control passed on isolated checkouts. Retarget approval remains open for the live PR capture and observer controls, so T026 and T028 remain open. [Draft PR](https://github.com/Ocelle-HQ/ocelle-components/pull/108)
