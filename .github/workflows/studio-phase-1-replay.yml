@@ -1,0 +1,25 @@
+name: Workflow Studio authoring exact Phase 1 evidence
+on:
+  push:
+    branches: [ci/039-phase-1-replay-803e4e8b]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/039-workflow-studio-compositions
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '803e4e8be7776f521c1bc14f5a75ee397151e399', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "803e4e8be7776f521c1bc14f5a75ee397151e399"
+          .specify/extensions/story/scripts/tdd-check.sh 1 > "$RUNNER_TEMP/exact-replay.json"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          for f in "$dir"/tdd-check.json "$dir"/check-*.log; do base64 -w 2400 "$f" | sed "s/^/EXACT_PHASE_REPLAY $(basename "$f") /"; done
+          jq -e --arg head '803e4e8be7776f521c1bc14f5a75ee397151e399' --arg base 'c2c485e4de87e1a3d615b33999bc77b4b5d53bd4' '.head == $head and .base == $base and .status == "pass" and .head_exit == 0 and (.problems | length == 0) and (.final_tests_on_base_exit == 3 or .final_tests_on_base_exit == 1) and .final_tests_on_scaffold_exit == 1 and (.red_commits[0].evidence.assertions | length == 18) and .focused.fixes[0].evidence.status == "red"' "$RUNNER_TEMP/exact-replay.json" >/dev/null
