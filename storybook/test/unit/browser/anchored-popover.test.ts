@@ -47,8 +47,10 @@ async function mount(render: (host: DemoHost) => HTMLElement, demo: string, menu
   const trigger = required(popover.shadowRoot?.querySelector<HTMLButtonElement>("button[part=trigger]"), "native trigger");
   const panel = required(popover.shadowRoot?.querySelector<HTMLElement>("[part=surface]"), "native surface");
   expect(fixture.dataset.anchoredPopoverDemo).toBe(demo);
+  const initials = popover.querySelector('[slot="trigger"][aria-hidden="true"]')?.textContent.trim() ?? "";
+  const visibleName = demo === "profile" ? `${initials} ${menuName.toLowerCase()}` : menuName;
   expect([trigger.type, trigger.getAttribute("aria-label"), trigger.getAttribute("aria-expanded")])
-    .toEqual(["button", menuName, "false"]);
+    .toEqual(["button", visibleName, "false"]);
   expect(panel.matches(":popover-open")).toBe(false);
   return { popover, trigger, panel };
 }
@@ -114,7 +116,7 @@ it("keeps exactly one fictional appearance pressed while the native panel closes
 
 it("invokes the fictional host's Sign out callback once per native activation", async () => {
   let signOuts = 0;
-  const fixture = await mount((host) => host.renderAnchoredPopoverProfile(() => { signOuts += 1; }), "profile", "AR profile menu");
+  const fixture = await mount((host) => host.renderAnchoredPopoverProfile(() => { signOuts += 1; }), "profile", "Profile menu");
   const signOut = action(fixture, "Sign out");
   expect(signOut.type).toBe("button");
   const initials = fixture.popover.querySelector('[slot="trigger"][aria-hidden="true"]');
