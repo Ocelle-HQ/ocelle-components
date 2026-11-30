@@ -1,0 +1,48 @@
+{
+  "head": "ee0afcd4c60e2322c0c9c794faf2f8e1b6cff7cf",
+  "run": "46518858611",
+  "attempt": "1",
+  "receipts": [
+    {
+      "file": "gates/test/integration/axe.test.ts",
+      "project": "gates-integration",
+      "index": 3,
+      "tests": 4,
+      "artifact": "unit-test-shard-3",
+      "sha256": "3a63f1d8e751511f54c211fb5b039341f798b76612aa513846207bb342230999",
+      "companion": "Accessibility"
+    },
+    {
+      "file": "gates/test/integration/visual.test.ts",
+      "project": "gates-integration",
+      "index": 1,
+      "tests": 1,
+      "artifact": "unit-test-shard-1",
+      "sha256": "6071ff2c03b4018c0553751da52601ccf7c914e326b6c9e61ee27f25bec77c11",
+      "companion": "Visual"
+    },
+    {
+      "file": "gates/test/integration/visual-capture.test.ts",
+      "project": "gates-integration",
+      "index": 2,
+      "tests": 4,
+      "artifact": "unit-test-shard-2",
+      "sha256": "312ac34d270543c60be112657c95baeb8aad3b122b4c6fcc102de33294eaec4b",
+      "companion": "Visual"
+    },
+    {
+      "file": "gates/test/integration/visual-findings.test.ts",
+      "project": "gates-integration",
+      "index": 0,
+      "tests": 1,
+      "artifact": "unit-test-shard-0",
+      "sha256": "fdf7e1307184c7e2f97f9d5b58273fa9687df24a196cb4abee772bd1b7e012c3",
+      "companion": "Visual"
+    }
+  ],
+  "verificationRun": 46538192771,
+  "verificationJob": 142269616921,
+  "unitJob": 142218286903,
+  "visualJob": 142201812453,
+  "accessibilityJob": 142201812745
+}
