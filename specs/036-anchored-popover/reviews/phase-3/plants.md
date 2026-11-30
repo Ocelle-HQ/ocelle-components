@@ -1,7 +1,7 @@
 # Plants of Phase 3
 
 - base: 1c57ea49e366c701ea7f1e72d8c44c4ce143b26d
-- candidate: c38b66a5c53b4cff17085ed8d832ee256518f9ef
+- candidate: 828af9d81e2294ca19ea854c79b21f6e4545c549
 - selector: `pnpm run gate:plants -- --affected 1c57ea49e366c701ea7f1e72d8c44c4ce143b26d --list`
 - selector exit: 0
 
@@ -20,7 +20,7 @@ note: affected: axe/pass-repository, by storybook/baselines/elements-ocelle-anch
 plants: affected since 1c57ea49e366c701ea7f1e72d8c44c4ce143b26d: 11 of 326 plants selected, none judged (--list)
 ```
 
-The standard sharded workflow judged the complete inventory and passed all 326 Plants, including all 11 selected cases, at the same candidate. [Selection](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46456092869/job/141979369278) · [Full Plants verdict](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46455510222/job/141991355378)
+The exact live sharded workflow judged all 326 Plants, including the 11 phase cases selected above. [Exact affected selection](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46474017506/job/142043198602) · [Live full Plants verdict](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46472373608/job/142052060375)
 
 - command: `pnpm run gate:plants -- --verdict storybook/.visual/plant-shards`
 - exit: 0
