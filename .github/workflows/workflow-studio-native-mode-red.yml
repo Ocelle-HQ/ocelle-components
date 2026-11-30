@@ -1,0 +1,27 @@
+name: Prove Workflow Studio native reviewer mode reversal red
+on:
+  push:
+    branches: [ci/039-phase-1-mode-reversal-red]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/039-workflow-studio-compositions
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  red:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '7a00b753e95877fe400b25fc346238508692145d', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Show the real disabled reviewer regression before the correction
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "7a00b753e95877fe400b25fc346238508692145d"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          .specify/extensions/story/scripts/red.sh 1 fix-1 | tee "$RUNNER_TEMP/studio-native-mode-red.json"
+          jq -e --arg head '7a00b753e95877fe400b25fc346238508692145d' '.sha == $head and .tests_only and .red and .recorded and .exit_code == 1 and (.evidence.assertions | length == 1) and (.evidence.assertions[0].test | contains("changes to read-only"))' "$RUNNER_TEMP/studio-native-mode-red.json" >/dev/null
+          grep -Fx 'fix-1 7a00b753e95877fe400b25fc346238508692145d' "$dir/red-commits"
+          for f in red-commits red-fix-1.log; do base64 -w 2400 "$dir/$f" | sed "s/^/STUDIO_MODE_RED $f /"; done
