@@ -97,8 +97,8 @@ const rowModes = [
   { role: "link", tag: "a", href: ' href="#destination"', key: "Enter" },
 ] as const;
 
-async function rowName(driver: Driver): Promise<{ role: string; name: string; description: string }> {
-  const { role, name, description } = await driver.axState("r", rowControl);
+async function rowName(driver: Driver, id = "r"): Promise<{ role: string; name: string; description: string }> {
+  const { role, name, description } = await driver.axState(id, rowControl);
   return { role, name, description };
 }
 
@@ -235,6 +235,30 @@ describe("decorative artwork in the packaged action row (#69)", { timeout: 120_0
       before: fallback,
       withIcon: fallback,
       after: fallback,
+    });
+
+    const named = await visit(browser, served.origin, "action-row.html", ["ocelle-elements.js", "axe.js"]);
+    const namedDriver = fixtureDriver(named.page, named.log);
+    await namedDriver.mount(
+      `<ocelle-action-row id="r"${href}><ocelle-icon slot="icon" name="folder" label="Folder"></ocelle-icon>Open project</ocelle-action-row>` +
+      `<ocelle-action-row id="property-row"${href}><ocelle-icon id="property-icon" slot="icon" name="folder"></ocelle-icon>Open project</ocelle-action-row>`,
+    );
+    const readAccessibility = async (id: string) => ({
+      ...(await rowName(namedDriver, id)),
+      images: (await namedDriver.axSubtree(id)).filter((node) => node.role === "image").map((node) => node.name),
+    });
+    const declarative = await readAccessibility("r");
+    const beforeProperty = await readAccessibility("property-row");
+    await namedDriver.setProperty("property-icon", "label", "Archive");
+    const propertyOnly = await readAccessibility("property-row");
+    const propertyLabelAttribute = await namedDriver.attribute("property-icon", "label");
+    const rowTitle = { role, name: "Open project", description: "", images: [] };
+    expect({ declarative, beforeProperty, propertyOnly, propertyLabelAttribute, recorded: await named.finish() }, "declarative and property-only ocelle-icon labels stay out of the packaged row's name").toEqual({
+      declarative: rowTitle,
+      beforeProperty: rowTitle,
+      propertyOnly: rowTitle,
+      propertyLabelAttribute: null,
+      recorded: clean,
     });
   });
 });
