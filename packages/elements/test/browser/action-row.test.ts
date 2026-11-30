@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { actionRowScenarios } from "../scenarios/action-row.ts";
 import type { Navigation, Outcome } from "../scenarios/link.ts";
 import { rowStateNavigationScenarios, rowStateScenarios } from "../scenarios/row-states.ts";
+import type { Driver } from "../scenarios/driver.ts";
 import { fixtureDriver } from "./driver.ts";
 import { clean, launch, serve, visit } from "./serve.ts";
 import type { Served, Visit } from "./serve.ts";
@@ -83,5 +84,157 @@ describe("ocelle-action-row's link navigation on the strict-CSP fixture with the
     const page = await visit(browser, served.origin, "action-row.html", ["ocelle-elements.js", "axe.js", "link-target.html"]);
     const observed = await run(fixtureDriver(page.page, page.log), navigation(page, served, served.origin));
     expect({ observed, recorded: await page.finish() }).toEqual({ observed: expected, recorded: clean });
+  });
+});
+
+const rowControl = '[part="control"]';
+const rowActivate = "ocelle-action-row-activate";
+const leadingIcon = '<svg id="r-icon" slot="icon" viewBox="0 0 24 24" fill="currentColor"><title>Folder</title><path d="M2 5h7l2 2h11v12H2z"/></svg>';
+const trailingIcon = '<svg slot="trailing" viewBox="0 0 24 24" fill="currentColor"><title>Arrow</title><path d="M4 10h10V6l6 6-6 6v-4H4z"/></svg>';
+const supportingText = '<span id="r-details" slot="description">Due Friday</span>';
+const rowModes = [
+  { role: "button", tag: "button", href: "", key: "Space" },
+  { role: "link", tag: "a", href: ' href="#destination"', key: "Enter" },
+] as const;
+
+async function rowName(driver: Driver): Promise<{ role: string; name: string; description: string }> {
+  const { role, name, description } = await driver.axState("r", rowControl);
+  return { role, name, description };
+}
+
+interface NativeClick {
+  readonly tag: string;
+  readonly trusted: boolean;
+}
+
+type RowClickWindow = Window & { ocelleRowClicks?: NativeClick[] };
+
+describe("decorative artwork in the packaged action row (#69)", { timeout: 120_000 }, () => {
+  it.each(rowModes)("keeps the $role name independent of the icon and preserves moved overrides", async ({ role, href }) => {
+    if (browser === undefined || served === undefined) throw new Error("the suite did not start");
+    const opened = await visit(browser, served.origin, "action-row.html", ["ocelle-elements.js", "axe.js"]);
+    const driver = fixtureDriver(opened.page, opened.log);
+    const title = "Open project";
+    const row = `<ocelle-action-row id="r"${href}`;
+    await driver.mount(`<span id="host-name" hidden>Referenced name</span><span id="host-details" hidden>Referenced description</span>${row} title="Project details">${title}${supportingText}</ocelle-action-row>`);
+    const initial = await rowName(driver);
+    await driver.setProperty("r", "innerHTML", `${leadingIcon}${title}${supportingText}${trailingIcon}`);
+    const decorated = await rowName(driver);
+
+    await driver.setAttribute("r", "label", "Configured name");
+    await driver.setAttribute("r", "aria-label", "Host label");
+    await driver.setAttribute("r", "aria-labelledby", "host-name");
+    await driver.setAttribute("r", "aria-describedby", "host-details");
+    const referenced = await rowName(driver);
+    await driver.setAttribute("r", "aria-labelledby", null);
+    await driver.setAttribute("r", "aria-describedby", null);
+    const afterRemoval = await rowName(driver);
+    await driver.morph("r", `${row} label="Configured name"></ocelle-action-row>`);
+    const afterOmission = await rowName(driver);
+    await driver.setAttribute("r", "aria-labelledby", "");
+    await driver.setAttribute("r", "aria-describedby", " ");
+    const afterClearingReferences = await rowName(driver);
+    await driver.setAttribute("r", "aria-label", "");
+    const configured = await rowName(driver);
+    await driver.setAttribute("r", "label", null);
+    const restored = await rowName(driver);
+
+    await driver.setProperty("r", "innerHTML", title);
+    const tooltip = await rowName(driver);
+    await driver.setAttribute("r", "title", "");
+    const afterClearingTooltip = await rowName(driver);
+    const recorded = await opened.finish();
+    const fallback = { role, name: title, description: "Due Friday" };
+    const explicit = { role, name: "Referenced name", description: "Referenced description" };
+    expect({ initial, referenced, afterRemoval, afterOmission, afterClearingReferences, configured, tooltip, afterClearingTooltip, recorded }).toEqual({
+      initial: fallback,
+      referenced: explicit,
+      afterRemoval: explicit,
+      afterOmission: explicit,
+      afterClearingReferences: { role, name: "Host label", description: "Due Friday" },
+      configured: { role, name: "Configured name", description: "Due Friday" },
+      tooltip: { role, name: title, description: "Project details" },
+      afterClearingTooltip: { role, name: title, description: "" },
+      recorded: clean,
+    });
+    expect({ decorated, restored }, "slotted artwork never participates in the computed fallback name").toEqual({ decorated: fallback, restored: fallback });
+  });
+
+  it.each(rowModes)("has no accessible images for the $role's leading or trailing artwork", async ({ role, href }) => {
+    if (browser === undefined || served === undefined) throw new Error("the suite did not start");
+    const opened = await visit(browser, served.origin, "action-row.html", ["ocelle-elements.js", "axe.js"]);
+    const driver = fixtureDriver(opened.page, opened.log);
+    await driver.mount(`<ocelle-action-row id="r"${href}>${leadingIcon}Open project${supportingText}${trailingIcon}</ocelle-action-row>`);
+    const tree = await driver.axSubtree("r");
+    const controls = tree.filter((node) => node.role === "button" || node.role === "link").map((node) => node.role);
+    const images = tree.filter((node) => node.role === "image").map((node) => node.name);
+    expect({ controls, recorded: await opened.finish() }).toEqual({ controls: [role], recorded: clean });
+    expect(images, "decorative SVGs are absent from the actual accessibility subtree").toEqual([]);
+  });
+
+  it.each(rowModes)("keeps a one-character $role title accessible and preserves the styled whole-row control", async ({ role, tag, href, key }) => {
+    if (browser === undefined || served === undefined) throw new Error("the suite did not start");
+    const opened = await visit(browser, served.origin, "action-row.html", ["ocelle-elements.js", "axe.js"]);
+    const driver = fixtureDriver(opened.page, opened.log);
+    const content = `<span id="r-title">S</span>${supportingText}`;
+    const colour = "rgb(17, 91, 147)";
+    const iconSize = 26;
+    await driver.mount(`<ocelle-action-row id="r" row-id="report"${href}>${content}</ocelle-action-row>`);
+    await driver.rules(`#r::part(control) { color: ${colour}; --ocelle-icon-size: ${String(iconSize)}px; }`);
+    const readAxe = async (): Promise<string[]> =>
+      (await driver.axe("r"))
+        .filter(({ id, impact }) => id === "label-content-name-mismatch" || impact === "serious" || impact === "critical")
+        .map(({ id, kind }) => `${kind} ${id}`);
+    const before = await rowName(driver);
+    const beforeAxe = await readAxe();
+    await driver.setProperty("r", "innerHTML", `${leadingIcon}${content}${trailingIcon}`);
+    const withIcon = await rowName(driver);
+    const withIconAxe = await readAxe();
+    const { width, height } = await driver.box("r-icon");
+    const styles = { title: await driver.computed("r-title", "color"), icon: await driver.computed("r-icon", "color"), width, height };
+
+    await opened.page.locator("#r").locator(rowControl).evaluate((native) => {
+      const clicks: NativeClick[] = [];
+      (window as RowClickWindow).ocelleRowClicks = clicks;
+      native.addEventListener("click", (event) => {
+        clicks.push({ tag: native.localName, trusted: event.isTrusted });
+      });
+    });
+    await driver.events("r", [rowActivate]);
+    const readActivation = async () => ({
+      clicks: await opened.page.evaluate(() => (window as RowClickWindow).ocelleRowClicks?.splice(0) ?? []),
+      details: (await driver.takeEvents()).filter((event) => event.at === "ocelle-action-row#r").map((event) => event.detail),
+    });
+    const pointer = [];
+    for (const target of ["r-icon", "r-title", "r-details"]) {
+      await driver.preventNext(rowActivate);
+      await driver.click(target);
+      pointer.push(await readActivation());
+    }
+    await driver.focus("r");
+    await driver.preventNext(rowActivate);
+    await driver.press(key);
+    const keyboard = await readActivation();
+
+    await driver.setProperty("r", "innerHTML", content);
+    const after = await rowName(driver);
+    const afterAxe = await readAxe();
+    const recorded = await opened.finish();
+    const activation = { clicks: [{ tag, trusted: true }], details: [{ rowId: "report" }] };
+    expect({ beforeAxe, withIconAxe, afterAxe, styles, pointer, keyboard, recorded }).toEqual({
+      beforeAxe: [],
+      withIconAxe: [],
+      afterAxe: [],
+      styles: { title: colour, icon: colour, width: iconSize, height: iconSize },
+      pointer: [activation, activation, activation],
+      keyboard: activation,
+      recorded: clean,
+    });
+    const fallback = { role, name: "S", description: "Due Friday" };
+    expect({ before, withIcon, after }, "the one-character title remains the name through icon insertion and removal").toEqual({
+      before: fallback,
+      withIcon: fallback,
+      after: fallback,
+    });
   });
 });
