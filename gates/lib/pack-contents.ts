@@ -297,7 +297,7 @@ function manifestFindings(packed: Packed, run: PackRun, first: Packed): Finding[
 }
 
 /** Whether an entry-point pattern (a `*` matching any run, `/` included, as Node's subpath patterns do) matches a path. */
-function patternMatch(pattern: string, path: string): boolean {
+export function patternMatch(pattern: string, path: string): boolean {
   return new RegExp(`^${pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`).test(path);
 }
 

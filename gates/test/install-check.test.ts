@@ -268,8 +268,16 @@ describe("provenance: decode and compare on recorded registry responses (FR-031,
     ]);
   });
 
+  // Replaced in the green step (030 phase 4): the red version compared against `ocelle`, whose workflow path is also
+  // .github/workflows/release.yml, so only three values differed. The input now differs in all four, and each line
+  // is asserted in full.
   it("reports each differing value, in the order repository, commit, workflow, ref", () => {
-    expect(returns(() => provenanceFindings("semver", "7.7.2", semverAnswer, ocelle)).map((line) => line.split(": ")[2])).toEqual(["repository-mismatch", "commit-mismatch", "workflow-mismatch", "ref-mismatch"]);
+    expect(returns(() => provenanceFindings("semver", "7.7.2", semverAnswer, { ...ocelle, workflow: ".github/workflows/publish.yml" }))).toEqual([
+      "semver@7.7.2: install-check: repository-mismatch: the provenance names repository npm/node-semver, expected Ocelle-HQ/ocelle-components",
+      `semver@7.7.2: install-check: commit-mismatch: the provenance names commit 281055e7716ef0415a8826972471331989ede58c, expected ${sha}`,
+      "semver@7.7.2: install-check: workflow-mismatch: the provenance names workflow .github/workflows/release.yml, expected .github/workflows/publish.yml",
+      "semver@7.7.2: install-check: ref-mismatch: the provenance names ref refs/heads/main, expected refs/tags/v1.0.0",
+    ]);
   });
 
   it("attestation-missing for lodash@4.17.21, which the registry answers 404", () => {

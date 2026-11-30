@@ -1,0 +1,14 @@
+{
+  "withProvenance": {
+    "name": "semver",
+    "version": "7.7.2",
+    "repository": "npm/node-semver",
+    "commit": "281055e7716ef0415a8826972471331989ede58c",
+    "workflow": ".github/workflows/release.yml",
+    "ref": "refs/heads/main"
+  },
+  "withoutProvenance": {
+    "name": "lodash",
+    "version": "4.17.21"
+  }
+}
