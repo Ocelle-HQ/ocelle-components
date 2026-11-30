@@ -148,13 +148,13 @@ export function renderWorkflowStudioAuthoring({
   root.setAttribute("aria-label", "Workflow authoring");
 
   const commands = document.createElement("div");
-  commands.dataset.workflowActions = "";
+  commands.toggleAttribute("data-workflow-actions");
   const add = action("Add step", () => { void showPalette(); });
-  add.dataset.addStep = "";
+  add.toggleAttribute("data-add-step");
   const inspect = action("Inspect workflow", switchMode);
-  inspect.dataset.inspectWorkflow = "";
+  inspect.toggleAttribute("data-inspect-workflow");
   const selector = document.createElement("ocelle-form-select");
-  selector.dataset.stepSelector = "";
+  selector.toggleAttribute("data-step-selector");
   selector.label = "Select workflow step";
   commands.append(add, inspect, selector);
 
@@ -163,7 +163,7 @@ export function renderWorkflowStudioAuthoring({
   layout.detailOpen = true;
   const palette = document.createElement("section");
   palette.slot = "list";
-  palette.dataset.workflowPalette = "";
+  palette.toggleAttribute("data-workflow-palette");
   palette.setAttribute("aria-label", "Step palette");
   const entry = document.createElement("ocelle-action-row");
   entry.rowId = "security-review";
@@ -177,26 +177,26 @@ export function renderWorkflowStudioAuthoring({
   palette.append(entry, back);
 
   const detail = document.createElement("section");
-  detail.dataset.workflowDetail = "";
+  detail.toggleAttribute("data-workflow-detail");
   detail.setAttribute("aria-label", "Workflow graph");
   const stepActions = document.createElement("div");
-  stepActions.dataset.workflowActions = "";
+  stepActions.toggleAttribute("data-workflow-actions");
   stepActions.setAttribute("role", "group");
   stepActions.setAttribute("aria-label", "Workflow step actions");
   const stepButtons = new Map<string, Button>();
   const finding = action("", () => { void revealReviewer(finding); });
-  finding.dataset.finding = "";
+  finding.toggleAttribute("data-finding");
   const openInspector = action("", () => { void revealReviewer(openInspector); });
-  openInspector.dataset.openInspector = "";
+  openInspector.toggleAttribute("data-open-inspector");
   const remove = action("", () => { void removeSelectedStep(); });
   const status = document.createElement("p");
-  status.dataset.reviewerStatus = "";
+  status.toggleAttribute("data-reviewer-status");
   const indicator = document.createElement("ocelle-status-indicator");
   const statusLabel = document.createTextNode("");
   status.append(indicator, statusLabel);
 
   const canvas = document.createElement("ocelle-workflow-canvas");
-  canvas.dataset.workflowCanvas = "";
+  canvas.toggleAttribute("data-workflow-canvas");
   canvas.mode = mode;
   canvas.selectedNodeId = hasReview() ? reviewId : null;
   canvas.layout = steps.flatMap(({ id }) => {
@@ -206,16 +206,14 @@ export function renderWorkflowStudioAuthoring({
     return [{ nodeId: id, x, y: position.y }];
   });
   const notice = document.createElement("ocelle-notice");
-  notice.dataset.editNotice = "";
   notice.tone = "warning";
   notice.announce = true;
   notice.setAttribute("role", "status");
-  notice.hidden = true;
   detail.append(stepActions, status, canvas, notice);
   layout.append(palette, detail);
 
   const fields = document.createElement("section");
-  fields.dataset.inspectorFields = "";
+  fields.toggleAttribute("data-inspector-fields");
   fields.setAttribute("aria-label", "Reviewer details");
   const field = document.createElement("ocelle-form-select");
   field.label = "Accountable reviewer";
@@ -223,7 +221,6 @@ export function renderWorkflowStudioAuthoring({
   field.append(new Option("Unassigned", ""), new Option(reviewerName, reviewerName));
   fields.append(field);
   const drawer = document.createElement("ocelle-drawer");
-  drawer.dataset.workflowDrawer = "";
   drawer.label = "Reviewer inspector";
   // The native drawer keeps its contents during the close animation.
   let drawerPresented = false;
@@ -367,7 +364,8 @@ export function renderWorkflowStudioAuthoring({
     canvas.layout = canvas.layout.filter(({ nodeId }) => nodeId !== removedId);
     button?.remove();
     stepButtons.delete(removedId);
-    canvas.selectedNodeId = survivor?.id ?? steps[index]?.id ?? steps.at(-1)?.id ?? null;
+    const adjacent = steps.at(Math.min(index, steps.length - 1));
+    canvas.selectedNodeId = (survivor ?? adjacent)?.id ?? null;
     notice.hidden = true;
     updateChooser();
     showGraph();
@@ -388,9 +386,14 @@ export function renderWorkflowStudioAuthoring({
     drawerOpener = opener;
     layout.detailOpen = true;
     placeReviewer();
-    if (layout.narrow) openDrawer();
-    await Promise.all([layout.updateComplete, drawer.updateComplete, field.updateComplete]);
-    if (canvas.selectedNodeId === reviewId && operable(field) && (!layout.narrow || drawer.open)) field.focus();
+    if (layout.narrow) {
+      // The drawer focuses its first operable body control when it opens.
+      openDrawer();
+      return;
+    }
+    await layout.updateComplete;
+    await field.updateComplete;
+    if (fields.parentElement === layout && operable(field)) field.focus();
   }
 
   async function returnDrawerFocus(): Promise<void> {
@@ -399,10 +402,9 @@ export function renderWorkflowStudioAuthoring({
     drawerOpener = undefined;
     placeReviewer();
     await layout.updateComplete;
-    if (!root.isConnected || drawer.open) return;
+    if (drawer.open) return;
     const active = focusedControl(root);
-    const paneFallbacks: readonly Element[] = [layout, root.ownerDocument.body, root.ownerDocument.documentElement];
-    if (active !== null && !paneFallbacks.includes(active) && !drawer.contains(active) && operable(active)) return;
+    if (active !== null && active !== layout && !active.matches("body, html") && operable(active)) return;
     const target = opener !== undefined && operable(opener) ? opener : fallbackControl();
     target.focus();
   }
