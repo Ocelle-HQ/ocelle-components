@@ -137,7 +137,7 @@ async function exerciseAppearance(page: Page, demo: Locator, alreadyOpen: boolea
 }
 
 async function exerciseProfile(page: Page, demo: Locator, alreadyOpen: boolean): Promise<void> {
-  const trigger = demo.getByRole("button", { name: "Profile menu", exact: true });
+  const trigger = demo.getByRole("button", { name: "AR profile menu", exact: true });
   const panel = demo.locator('[part="surface"]');
   const signOut = demo.getByRole("button", { name: "Sign out", exact: true });
   const initials = demo.locator('ocelle-anchored-popover [slot="trigger"][aria-hidden="true"]');

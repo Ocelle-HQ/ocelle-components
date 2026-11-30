@@ -114,11 +114,12 @@ it("keeps exactly one fictional appearance pressed while the native panel closes
 
 it("invokes the fictional host's Sign out callback once per native activation", async () => {
   let signOuts = 0;
-  const fixture = await mount((host) => host.renderAnchoredPopoverProfile(() => { signOuts += 1; }), "profile", "Profile menu");
+  const fixture = await mount((host) => host.renderAnchoredPopoverProfile(() => { signOuts += 1; }), "profile", "AR profile menu");
   const signOut = action(fixture, "Sign out");
   expect(signOut.type).toBe("button");
   const initials = fixture.popover.querySelector('[slot="trigger"][aria-hidden="true"]');
   expect(initials?.textContent.trim()).toMatch(/^[A-Z]{1,3}$/);
+  expect(fixture.trigger.getAttribute("aria-label")).toBe(`${initials?.textContent.trim() ?? ""} profile menu`);
   expect(signOuts).toBe(0);
 
   for (const activation of [1, 2]) {
