@@ -42,7 +42,8 @@ export function renderAnchoredPopoverAppearance(): HTMLElement {
 
 /** The host supplies the fictional Sign out action. */
 export function renderAnchoredPopoverProfile(onSignOut: () => void): HTMLElement {
-  const { demo, popover } = createDemo("profile", "Profile menu", "AR");
+  const initials = "AR";
+  const { demo, popover } = createDemo("profile", `${initials} profile menu`, initials);
   popover.placement = "above";
   const signOut = action("Sign out");
   signOut.addEventListener("click", () => {
