@@ -1,0 +1,29 @@
+name: Bind the four deferred popover files to the exact Unit inventory
+on:
+  push:
+    branches:
+      - 'ci/036-phase-3-unit-inventory-bind'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  bind-unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46455510222
+          name: unit-test-plan
+          path: ${{ runner.temp }}/p3-unit
+      - run: |
+          set -euo pipefail
+          f="$RUNNER_TEMP/p3-unit/unit-test-plan.json"
+          jq -ce --arg head "c38b66a5c53b4cff17085ed8d832ee256518f9ef" '
+            select(.revision == $head) |
+            {revision, inventory: (.inventory | length), assignments: [
+              .shards | to_entries[] | .key as $index |
+              .value[] | select(.project == "gates-integration" and (.file | test("^gates/test/integration/(axe|visual|visual-capture|visual-findings)\\.test\\.ts$"))) |
+              {index: $index, project, file}
+            ]} | select(.assignments | length == 4)
+          ' "$f"
