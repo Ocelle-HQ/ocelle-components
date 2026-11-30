@@ -1,0 +1,20 @@
+name: Anchored popover Phase 3 ordinary host Mutation
+on:
+  push:
+    branches:
+      - 'ci/036-phase-3-host-mutation'
+permissions:
+  contents: read
+jobs:
+  host-mutation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 19b089f72ccf7372cd81167e6f64ca3d7cdbd974
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm --silent run gate:mutation -- --base 1c57ea49e366c701ea7f1e72d8c44c4ce143b26d --plan
+      - run: pnpm run gate:mutation -- --base 1c57ea49e366c701ea7f1e72d8c44c4ce143b26d --files storybook/stories/anchored-popover.ts
