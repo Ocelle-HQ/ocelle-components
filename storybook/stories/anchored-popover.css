@@ -1,0 +1,75 @@
+[data-anchored-popover-demo] {
+  display: flex;
+  align-items: flex-start;
+  box-sizing: border-box;
+  min-block-size: calc(3 * var(--ocelle-space-10) + var(--ocelle-target-min));
+  padding: var(--ocelle-space-5);
+  border-radius: var(--ocelle-radius-row);
+  background-color: var(--ocelle-color-pane);
+}
+
+[data-anchored-popover-demo="profile"] {
+  align-items: flex-end;
+}
+
+[data-anchored-popover-demo="appearance"] ocelle-anchored-popover > [slot="trigger"] {
+  display: block;
+  box-sizing: border-box;
+  inline-size: var(--ocelle-space-4);
+  block-size: var(--ocelle-space-4);
+  border: var(--ocelle-border-width) solid currentColor;
+  border-inline-start-width: var(--ocelle-space-2);
+  border-radius: var(--ocelle-space-2);
+}
+
+[data-anchored-popover-demo] ocelle-anchored-popover::part(surface) {
+  padding: var(--ocelle-space-3);
+}
+
+[data-anchored-popover-demo] button {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--ocelle-target-min);
+  padding: var(--ocelle-space-1) var(--ocelle-space-3);
+  border: var(--ocelle-border-width) solid var(--ocelle-color-control-border);
+  border-radius: var(--ocelle-radius-2);
+  background-color: var(--ocelle-color-sheet);
+  color: var(--ocelle-color-ink);
+  font: inherit;
+  text-align: start;
+}
+
+[data-anchored-popover-demo] button + button {
+  margin-block-start: var(--ocelle-space-2);
+}
+
+[data-anchored-popover-demo] button:hover {
+  background-color: var(--ocelle-color-hover-bg);
+}
+
+[data-anchored-popover-demo] button[aria-pressed="true"] {
+  background-color: var(--ocelle-color-hover-bg);
+  font-weight: var(--ocelle-font-weight-strong);
+}
+
+[data-anchored-popover-demo] button:focus-visible {
+  outline: var(--ocelle-focus-width) solid var(--ocelle-color-focus);
+  outline-offset: var(--ocelle-focus-offset);
+}
+
+@media (forced-colors: active) {
+  [data-anchored-popover-demo] button {
+    border-color: ButtonText;
+    background-color: ButtonFace;
+    color: ButtonText;
+  }
+
+  [data-anchored-popover-demo] button[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+
+  [data-anchored-popover-demo] button:focus-visible {
+    outline-color: CanvasText;
+  }
+}
