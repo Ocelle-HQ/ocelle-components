@@ -317,7 +317,7 @@ describe("record links on the packaged strict-CSP fixture", { timeout: 120_000 }
       expect((await driver.box(`${id}-end`)).width, "link-only end text stays out of fallback buttons").toBe(0);
     }
     await driver.events("disabled", [rowActivate]);
-    await driver.click("disabled-title", { force: true });
+    await driver.click("disabled-title");
     await driver.focus("disabled");
     await driver.press("Enter");
     expect(await driver.takeEvents()).toEqual([]);
