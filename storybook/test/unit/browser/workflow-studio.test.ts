@@ -32,7 +32,7 @@ const styleModules = import.meta.glob<string>("../../../stories/workflow-studio.
 });
 const reviewId = "security-review-1";
 const reviewer = "Avery Example";
-const unrelated: Connection = { sourceId: "publish-decision", outcomeId: "published", destinationId: "record-decision" };
+const unrelated: Connection = { sourceId: "publish-decision", outcomeId: "approved", destinationId: "record-decision" };
 const eventNames = {
   selection: "ocelle-workflow-node-select",
   viewport: "ocelle-workflow-canvas-viewport-request",
@@ -501,6 +501,48 @@ describe("Workflow Studio authoring", () => {
     expect(mountedField.getClientRects().length).toBeGreaterThan(0);
     await expect.poll(activeElement).toBe(opener);
     expect(canvas.selectedNodeId).toBe(reviewId);
+
+    frame.remove();
+    const reopened = await mount({ scenario: "unassigned" }, true);
+    const reopenedLayout = required(reopened.root.querySelector("ocelle-list-detail"), "the narrow work area");
+    const reopenedDrawer = required(reopened.root.querySelector("ocelle-drawer"), "the reopening drawer");
+    const reopenedDialog = required(reopenedDrawer.shadowRoot?.querySelector("dialog"), "the reopening native dialog");
+    const reopenedFinding = nativeButton(reopened.root, "[data-finding]", "Missing reviewer for Security review");
+    const reopen = nativeButton(reopened.root, "[data-open-inspector]", "Open reviewer inspector");
+    const selector = field(reopened.root, "[data-step-selector]");
+    const selectorFocus: FocusEvent[] = [];
+    await activate(reopenedFinding);
+    await expect.poll(activeElement).toBe(field(reopenedDrawer));
+    reopenedLayout.detailOpen = false;
+    await expect.poll(() => reopenedFinding.getClientRects().length).toBe(0);
+    selector.addEventListener("focusin", (event) => selectorFocus.push(event));
+    const reopenRequests: unknown[] = [];
+    reopenedDrawer.addEventListener("ocelle-drawer-close", (event) => {
+      reopenRequests.push((event as CustomEvent<unknown>).detail);
+      reopenedLayout.detailOpen = true;
+      reopen.click();
+    }, { once: true });
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => reopenRequests).toEqual([{ reason: "escape" }]);
+    await expect.poll(() => reopenedDialog.open).toBe(true);
+    await expect.poll(activeElement).toBe(field(reopenedDrawer));
+    expect(selectorFocus).toHaveLength(0);
+    expect(reopened.canvas.selectedNodeId).toBe(reviewId);
+
+    const inspectAgain = nativeButton(reopened.root, "[data-inspect-workflow]", "Inspect workflow");
+    const inspectHost = required(reopened.root.querySelector<HTMLElementTagNameMap["ocelle-button"]>("[data-inspect-workflow]"), "the Inspect action host");
+    const focusAtClose: (Element | null)[] = [];
+    reopenedDrawer.addEventListener("ocelle-drawer-close", () => {
+      inspectAgain.focus();
+      inspectHost.busy = true;
+      inspectHost.setAttribute("aria-disabled", "true");
+      focusAtClose.push(activeElement());
+    }, { once: true });
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => reopenedDialog.open).toBe(false);
+    expect(focusAtClose).toEqual([inspectAgain]);
+    expect(inspectAgain.getAttribute("aria-disabled")).toBe("true");
+    await expect.poll(activeElement).toBe(reopen);
   });
 
   it("moves a named step visually and preserves the exact semantic serialization", async () => {
@@ -564,6 +606,8 @@ describe("Workflow Studio authoring", () => {
     const approved: Connection = { sourceId: reviewId, outcomeId: "approved", destinationId: "publish-decision" };
     expect(requests).toEqual([{ type: eventNames.connection, detail: { ...approved, operation: "connect" } }]);
     await expect.poll(() => readState(readSemanticSnapshot()).connections).toContainEqual(approved);
+    expect(before.connections).toEqual([unrelated]);
+    expect(readState(readSemanticSnapshot()).connections).toEqual([unrelated, approved]);
     await editConnection(canvas, "rejected", "request-changes");
     const rejected: Connection = { sourceId: reviewId, outcomeId: "rejected", destinationId: "request-changes" };
     const state = readState(readSemanticSnapshot());
@@ -915,7 +959,7 @@ describe("Workflow Studio authoring", () => {
       #layout: Element | undefined;
 
       override observe(target: Element, options?: ResizeObserverOptions): void {
-        if (target.localName === "ocelle-list-detail") this.#layout = target;
+        if (target.localName === "ocelle-list-detail" && options?.box === "border-box") this.#layout = target;
         super.observe(target, options);
       }
 

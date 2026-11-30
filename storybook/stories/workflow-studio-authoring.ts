@@ -54,7 +54,7 @@ const publishDecision: AuthoringStep = {
   kind: "Publication",
   accountableRole: "Release lead",
   reviewer: "",
-  outcomes: [{ id: "published", label: "Published" }],
+  outcomes: [{ id: "approved", label: "Published" }],
 };
 const requestChanges: AuthoringStep = {
   id: "request-changes",
@@ -85,7 +85,7 @@ const positions: Readonly<Record<string, WorkflowCanvasPoint>> = {
 
 const publishedEdge: WorkflowCanvasConnection = {
   sourceId: publishDecision.id,
-  outcomeId: "published",
+  outcomeId: "approved",
   destinationId: recordDecision.id,
 };
 
