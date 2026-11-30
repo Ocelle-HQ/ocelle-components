@@ -431,6 +431,84 @@ describe("ocelle-action-row's decorative artwork, in process", () => {
       propertyLabelAttribute: null,
       releasedIcons: [{ images: ["Folder"], hidden: null }, { images: ["Archive"], hidden: "false" }],
     });
+
+    await driver.mount('<p id="ornament-name">Archive folder</p>' +
+      `<ocelle-action-row id="r"${destination}><span id="ownership-title">Open project</span></ocelle-action-row>`);
+    const row = byId("r") as Row;
+    const title = byId("ownership-title");
+    const labels = [["aria-label", "Folder"], ["aria-labelledby", "ornament-name"], ["title", "Folder"]] as const;
+    for (const [attribute, value] of labels) {
+      const ornament = document.createElement("span");
+      ornament.slot = "icon";
+      ornament.setAttribute("role", "img");
+      row.prepend(ornament);
+      await settled(row);
+      ornament.setAttribute(attribute, value);
+      await settled(row);
+      const named = await rowAccessibility();
+      ornament.removeAttribute(attribute);
+      await settled(row);
+      const cleared = await rowAccessibility();
+      ornament.remove();
+      await settled(row);
+      expect({ named, cleared, released: ornament.getAttribute("aria-hidden") }, `changing ${attribute} keeps the ornament decorative and preserves the authored value on release`).toEqual({
+        named: firstName,
+        cleared: firstName,
+        released: null,
+      });
+    }
+
+    row.insertAdjacentHTML("afterbegin", `<img id="stable-ornament" slot="icon" alt="Folder" ${imageSource}>`);
+    await settled(row);
+    const stableIcon = byId("stable-ornament");
+    const visibilityWrites: MutationRecord[] = [];
+    const visibilityObserver = new MutationObserver((records) => {
+      visibilityWrites.push(...records);
+    });
+    visibilityObserver.observe(stableIcon, { attributeFilter: ["aria-hidden"] });
+    stableIcon.title = "Renamed folder";
+    title.textContent = "Inspect project";
+    await settled(row);
+    visibilityObserver.disconnect();
+    expect({ accessibility: await rowAccessibility(), writes: visibilityWrites.length }, "renaming a row and its ornament does not rewrite stable visibility").toEqual({
+      accessibility: { ...firstName, name: "Inspect project" },
+      writes: 0,
+    });
+
+    let disconnections = 0;
+    row.addController({ hostDisconnected() { disconnections += 1; } });
+    stableIcon.setAttribute("aria-hidden", "false");
+    row.remove();
+    const disconnected = stableIcon.getAttribute("aria-hidden");
+    stableIcon.removeAttribute("aria-hidden");
+    title.textContent = "Draft project";
+    await settled(row);
+    const detached = stableIcon.getAttribute("aria-hidden");
+    document.body.append(row);
+    await settled(row);
+    const reconnected = await rowAccessibility();
+    expect({ disconnections, disconnected, detached, reconnected }, "disconnecting releases a same-task authored change, then reconnecting restores decoration").toEqual({
+      disconnections: 1,
+      disconnected: "false",
+      detached: null,
+      reconnected: { ...firstName, name: "Draft project" },
+    });
+
+    stableIcon.remove();
+    await settled(row);
+    const firstRelease = stableIcon.getAttribute("aria-hidden");
+    row.prepend(stableIcon);
+    await settled(row);
+    stableIcon.setAttribute("aria-hidden", "false");
+    await settled(row);
+    const reassigned = await rowAccessibility();
+    stableIcon.remove();
+    await settled(row);
+    expect({ firstRelease, reassigned, releasedAgain: stableIcon.getAttribute("aria-hidden") }, "reassigning the same ornament tracks a new authored visibility value").toEqual({
+      firstRelease: null,
+      reassigned: { ...firstName, name: "Draft project" },
+      releasedAgain: "false",
+    });
   });
 });
 
