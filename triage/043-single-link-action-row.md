@@ -7,7 +7,9 @@ in_scope: [90, 69]
 out_of_scope: [1, 7, 11, 17, 56, 57, 70, 72, 76, 86, 87, 88, 89, 91, 93]
 semver: minor
 spec_prompt: "Build the Ocelle console's optional compact single-link row for fictional file or equipment records (#90, triage/043-single-link-action-row.md), extending or composing ocelle-action-row while preserving the defaults and link contract from mission 012. Keep one native link and one tab stop across the full row. Present title, muted metadata, optional end-aligned plain text, shared hover, a bold current title with an inline-start rule and applicable aria-current, and an optional unread mark with a text equivalent. Verify tokenized, theme-safe spacing and stacked separation, wrapping at 320 px and enlarged text, visible focus and forced colours. Close #69 within the same mission by proving decorative slotted artwork contributes no name or image in either existing row mode, with explicit host names and descriptions preserved. Keep all list and product state with the host and use test-first browser, strict-CSP and pinned Storybook evidence."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-11-30T18:55:20Z
 ---
 
 # Triage 043 — Metadata and state in a single-link action row
