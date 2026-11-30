@@ -1,7 +1,10 @@
 [data-story="workflow-studio-authoring"] {
+  box-sizing: border-box;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
   gap: var(--ocelle-space-3);
+  padding: var(--ocelle-space-2);
 }
 
 [data-story="workflow-studio-authoring"][data-compact] {
@@ -21,6 +24,12 @@
   display: grid;
   min-inline-size: 0;
   gap: var(--ocelle-space-3);
+  padding: var(--ocelle-space-2);
+}
+
+[data-story="workflow-studio-authoring"] [data-workflow-actions] > *,
+[data-story="workflow-studio-authoring"] [data-workflow-palette] > * {
+  max-inline-size: 100%;
 }
 
 [data-story="workflow-studio-authoring"] [data-workflow-canvas] {
