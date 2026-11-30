@@ -1,0 +1,24 @@
+{
+  "name": "semver",
+  "version": "7.7.2",
+  "license": "ISC",
+  "dist": {
+    "shasum": "67d99fdcd35cec21e6f8b87a7fd515a33f982b58",
+    "tarball": "https://registry.npmjs.org/semver/-/semver-7.7.2.tgz",
+    "fileCount": 52,
+    "integrity": "sha512-RF0Fw+rO5AMf9MAyaRXI4AV0Ulj5lMHqVxxdSgiVbixSCXoEmmX/jk0CuJw4+3SqroYO9VoUh+HcuJivvtJemA==",
+    "signatures": [
+      {
+        "sig": "MEQCIBWgpqrE5Kqf9YKjIum5n0B6fPDkhrQ2Uf5DKmopfaS5AiBcu38UXAKlgwXKCiOnWMjRjjo4YSVB/6f2YaHE284k7g==",
+        "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+      }
+    ],
+    "attestations": {
+      "url": "https://registry.npmjs.org/-/npm/v1/attestations/semver@7.7.2",
+      "provenance": {
+        "predicateType": "https://slsa.dev/provenance/v1"
+      }
+    },
+    "unpackedSize": 97420
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "invalid": [
+    {
+      "code": "EINTEGRITYSIGNATURE",
+      "message": "lodash@4.17.21 has an invalid registry signature with keyid: SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA and signature: MEUCIF3Yithbtmy1aEBNAfNWbLswAfPIyQUuNUGARD3Ex2t4AiEA6TlN2ZKJCUpS/Sf2Z6MduF1BNSvayHIpu5wAcICcKXw=",
+      "integrity": "sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg==",
+      "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
+      "location": "node_modules/lodash",
+      "name": "lodash",
+      "registry": "http://127.0.0.1:47913/",
+      "resolved": "http://127.0.0.1:47913/lodash/-/lodash-4.17.21.tgz",
+      "signature": "MEUCIF3Yithbtmy1aEBNAfNWbLswAfPIyQUuNUGARD3Ex2t4AiEA6TlN2ZKJCUpS/Sf2Z6MduF1BNSvayHIpu5wAcICcKXw=",
+      "type": "dependencies",
+      "version": "4.17.21"
+    }
+  ],
+  "missing": []
+}

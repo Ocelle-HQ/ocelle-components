@@ -1,0 +1,8 @@
+# 030 phase 4 (US4): the tests this phase changes. The changed support files are read only by changed tests: the
+# shared fixtures gates/test/install-check-fixtures.ts by install-check.test.ts and integration/install-check.test.ts;
+# the recorded registry responses (gates/test/fixtures/install-check/registry/) by those two through the fixtures and
+# by governance.test.ts; the reference copy (gates/test/fixtures/install-check/provenance-reference.json) by
+# install-check.test.ts.
+gates/test/governance.test.ts
+gates/test/install-check.test.ts
+gates/test/integration/install-check.test.ts

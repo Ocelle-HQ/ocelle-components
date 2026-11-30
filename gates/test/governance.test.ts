@@ -83,4 +83,29 @@ describe("governance files (SC-006)", () => {
     expect(notices).toContain("packages/tokens/fonts/SchibstedGrotesk-wght.woff2");
     expect(notices).toContain("packages/tokens/fonts/OFL.txt");
   });
+
+  // 030 US4 (T051; operator decision A1, reviews/analysis/operator-decisions.md; research.md R-11; constitution
+  // § Technology, Licence and Supply Chain): the recorded registry responses of the install check's tests are other
+  // projects' data that ship in no package. They get the font's treatment: a section of their own in
+  // THIRD_PARTY_NOTICES, naming each file with its package, version and permissive licence.
+  it("THIRD_PARTY_NOTICES has a section for repository-only assets and names every recorded registry response with its package, version and licence (030 T051)", () => {
+    const notices = raw("THIRD_PARTY_NOTICES");
+    const dir = "gates/test/fixtures/install-check/registry/";
+    const files = readdirSync(new URL(dir, root)).sort();
+    const entry = (file: string): { readonly pkg: string; readonly licence: string } | undefined => {
+      const at = notices.indexOf(`  ${dir}${file}\n`);
+      const block = at === -1 ? "" : notices.slice(at).split("\n").slice(1, 6).join("\n");
+      const pkg = /^\s+Package:\s+(.+)$/m.exec(block)?.[1];
+      const licence = /^\s+Licence:\s+(.+)$/m.exec(block)?.[1];
+      return pkg === undefined || licence === undefined ? undefined : { pkg, licence };
+    };
+    expect(notices).toMatch(/^Repository-only third-party assets \(shipped in no package\)$/m);
+    expect(files).toEqual(expect.arrayContaining(["semver-7.7.2.attestations.json", "lodash-4.17.21.attestations.404.json", "audit-signatures-pass.json", "audit-signatures-fail.json"]));
+    expect(files.map(entry)).toEqual(
+      files.map(() => ({
+        pkg: expect.stringMatching(/^[a-z0-9-]+ \d+\.\d+\.\d+(, [a-z0-9-]+ \d+\.\d+\.\d+)*$/) as unknown,
+        licence: expect.stringMatching(/^(MIT|ISC|BSD-2-Clause|BSD-3-Clause|Apache-2\.0)(, (MIT|ISC|BSD-2-Clause|BSD-3-Clause|Apache-2\.0))*$/) as unknown,
+      })),
+    );
+  });
 });
