@@ -22,7 +22,7 @@ function action(label: string): HTMLButtonElement {
 
 /** A fictional host owns the appearance choice in this demo. */
 export function renderAnchoredPopoverAppearance(): HTMLElement {
-  const { demo, popover } = createDemo("appearance", "Appearance menu", "☼");
+  const { demo, popover } = createDemo("appearance", "Appearance menu", "");
   const light = action("Light");
   const dark = action("Dark");
   const choose = (choice: HTMLButtonElement): void => {

@@ -12,6 +12,16 @@
   align-items: flex-end;
 }
 
+[data-anchored-popover-demo="appearance"] ocelle-anchored-popover > [slot="trigger"] {
+  display: block;
+  box-sizing: border-box;
+  inline-size: var(--ocelle-space-4);
+  block-size: var(--ocelle-space-4);
+  border: var(--ocelle-border-width) solid currentColor;
+  border-inline-start-width: var(--ocelle-space-2);
+  border-radius: var(--ocelle-space-2);
+}
+
 [data-anchored-popover-demo] ocelle-anchored-popover::part(surface) {
   padding: var(--ocelle-space-3);
 }
