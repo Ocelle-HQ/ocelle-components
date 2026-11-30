@@ -1,0 +1,63 @@
+name: Verify and stage both measured Workflow Studio authoring baselines
+on:
+  push:
+    branches:
+      - 'ci/039-phase-1-ingest-c6c407c0'
+permissions:
+  actions: read
+  contents: write
+jobs:
+  ingest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: c6c407c0a73adf2b884032594fd53e03e79cdf80
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46509565868
+          name: studio-phase-1-baselines
+          path: ${{ runner.temp }}/studio-authoring-capture
+      - name: Verify the capture manifest and sign off only the two measured baselines
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "Ocelle-HQ/ocelle-components"
+          test "$(git rev-parse HEAD)" = "c6c407c0a73adf2b884032594fd53e03e79cdf80"
+          test "$(git rev-parse 'HEAD^{tree}')" = "efd7d91096a9b835a041097b36ec667eb2230326"
+          test -z "$(git status --porcelain)"
+          node --input-type=module <<'JS'
+          import { createHash } from 'node:crypto';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const folder = join(process.env.RUNNER_TEMP, 'studio-authoring-capture');
+          const receipt = JSON.parse(readFileSync(join(folder, 'capture.json'), 'utf8'));
+          const names = ["workflow-studio-authoring--journey.dark.png","workflow-studio-authoring--journey.light.png"];
+          if (receipt.head !== 'c6c407c0a73adf2b884032594fd53e03e79cdf80' || receipt.tree !== 'efd7d91096a9b835a041097b36ec667eb2230326' || receipt.runId !== '46509565868' || receipt.attempt !== '1' || receipt.engines.join(',') !== 'docker,podman' || JSON.stringify(receipt.files.map(x=>x.name).sort()) !== JSON.stringify(names)) throw Error('Unexpected capture receipt');
+          if (JSON.stringify(receipt.pin) !== JSON.stringify(JSON.parse(readFileSync('storybook/visual/container.json', 'utf8')))) throw Error('Capture runtime pin does not match the tested tree');
+          const previousBlobs = {"workflow-studio-authoring--journey.dark.png":"bf81e790677a5f7f25fbeff7cd636a88e381406b","workflow-studio-authoring--journey.light.png":"5f62b9f17905898b6e4e71f5ffe1b12c1f08f538"};
+          for (const f of receipt.files) {
+            const bytes = readFileSync(join(folder, 'baselines', f.name));
+            const digest = createHash('sha256').update(bytes).digest('hex');
+            const blob = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+            if (digest !== f.sha256 || blob !== f.blob || bytes.readUInt32BE(16) !== f.width || bytes.readUInt32BE(20) !== f.height) throw Error('Baseline bytes do not match the captured receipt: ' + f.name);
+            const destination = join('storybook/baselines', f.name);
+            const previous = readFileSync(destination);
+            const previousBlob = createHash('sha1').update('blob ' + previous.length + '\0').update(previous).digest('hex');
+            if (previousBlob !== previousBlobs[f.name] || previousBlob === blob) throw Error('Unexpected prior baseline bytes: ' + f.name);
+            writeFileSync(destination, bytes);
+          }
+          JS
+          test "$(git status --porcelain --untracked-files=all | wc -l)" = 2
+          git add -- storybook/baselines/workflow-studio-authoring--journey.dark.png storybook/baselines/workflow-studio-authoring--journey.light.png
+          git config --local user.name 'Ocelle hosted baseline capture'
+          git config --local user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -c core.hooksPath=/dev/null commit -s -m 'test(studio): update the measured authoring story baselines'
+          test -z "$(git status --porcelain)"
+          test -z "$(git ls-remote --heads origin refs/heads/ci/039-phase-1-baselines-c6c407c0)"
+          git -c core.hooksPath=/dev/null push origin "HEAD:refs/heads/ci/039-phase-1-baselines-c6c407c0"
+          git rev-parse HEAD
