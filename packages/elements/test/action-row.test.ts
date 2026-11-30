@@ -401,6 +401,36 @@ describe("ocelle-action-row's decorative artwork, in process", () => {
       edited: firstName,
       released: "false",
     });
+
+    await driver.mount(
+      `<ocelle-action-row id="r"${destination}><ocelle-icon slot="icon" name="folder" label="Folder"></ocelle-icon>Open project</ocelle-action-row>` +
+      `<ocelle-action-row id="property-row"${destination}><ocelle-icon slot="icon" name="folder" aria-hidden="false"></ocelle-icon>Open project</ocelle-action-row>` +
+      '<div id="released-icons"></div>',
+    );
+    const [declarativeIcon, propertyIcon] = document.querySelectorAll("ocelle-icon");
+    if (declarativeIcon === undefined || propertyIcon === undefined) throw new Error("Both named icons must be present.");
+    const declarative = await rowAccessibility();
+    const beforeProperty = await rowAccessibility("property-row");
+    propertyIcon.label = "Archive";
+    await propertyIcon.updateComplete;
+    const propertyOnly = await rowAccessibility("property-row");
+    const propertyLabelAttribute = propertyIcon.getAttribute("label");
+
+    declarativeIcon.id = "declarative-icon";
+    propertyIcon.id = "property-icon";
+    byId("released-icons").append(declarativeIcon, propertyIcon);
+    await Promise.all([settled(byId("r") as Row), settled(byId("property-row") as Row)]);
+    const releasedIcons = await Promise.all([declarativeIcon, propertyIcon].map(async (icon) => ({
+      images: (await driver.axSubtree(icon.id)).filter((node) => node.role === "image").map((node) => node.name),
+      hidden: icon.getAttribute("aria-hidden"),
+    })));
+    expect({ declarative, beforeProperty, propertyOnly, propertyLabelAttribute, releasedIcons }, "a named ocelle-icon contributes a name only when released from the decorative slot").toEqual({
+      declarative: firstName,
+      beforeProperty: firstName,
+      propertyOnly: firstName,
+      propertyLabelAttribute: null,
+      releasedIcons: [{ images: ["Folder"], hidden: null }, { images: ["Archive"], hidden: "false" }],
+    });
   });
 });
 
