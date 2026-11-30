@@ -1,0 +1,27 @@
+name: Measure Workflow Studio Axe seed on the exact authoring revision
+on:
+  push:
+    branches: [ci/039-phase-1-axe-seed]
+permissions:
+  contents: read
+jobs:
+  seeded-axe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '22ae697e4d6fde90a5ceaa093e85915504faa875', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Judge the preexisting two-theme negative fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "22ae697e4d6fde90a5ceaa093e85915504faa875"
+          cp 'gates/test/fixtures/axe/unlabelled-button/tree/storybook/stories/unlabelled.stories.ts' storybook/stories/unlabelled.stories.ts
+          code=0
+          pnpm run gate:axe > "$RUNNER_TEMP/studio-axe-seed.log" 2>&1 || code=$?
+          tail -8 "$RUNNER_TEMP/studio-axe-seed.log"
+          test "$code" = 1
+          grep -Fx 'unlabelled--button/light: axe: button-name: critical: #plant-unlabelled' "$RUNNER_TEMP/studio-axe-seed.log"
+          grep -Fx 'unlabelled--button/dark: axe: button-name: critical: #plant-unlabelled' "$RUNNER_TEMP/studio-axe-seed.log"
+          grep -E '^axe: 2 findings in [0-9]+ story-theme runs$' "$RUNNER_TEMP/studio-axe-seed.log"
