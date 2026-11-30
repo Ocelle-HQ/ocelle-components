@@ -575,6 +575,7 @@ describe("Workflow Studio authoring", () => {
     await activate(remove, "pointer");
     await expect.poll(() => readState(readSemanticSnapshot()).steps.some(({ id }) => id === reviewId)).toBe(false);
     expect(activeElement()).toBe(inspect);
+    expect(root.querySelector("[data-reviewer-status]")?.getClientRects().length ?? 0, "removing the final review hides its rendered status").toBe(0);
 
     const request = required(root.querySelector<HTMLElement>('[data-select-step="request-changes"]'), "the Request changes action");
     request.style.visibility = "hidden";
