@@ -190,8 +190,20 @@ function reviewerField(drawer: Locator): Locator {
   return drawer.getByRole("combobox", { name: "Accountable reviewer", exact: true });
 }
 
-function openDrawer(recipe: Locator): Locator {
-  return recipe.locator("ocelle-drawer").getByRole("dialog", { name: "Reviewer inspector", exact: true });
+function reviewerDialog(drawer: Locator): Locator {
+  return drawer.getByRole("dialog", { name: "Reviewer inspector", exact: true });
+}
+
+function isInOpenDialog(reviewer: Locator): Promise<boolean> {
+  return reviewer.evaluate((field) => {
+    let node: Element | null = field;
+    while (node !== null) {
+      if (node instanceof HTMLDialogElement) return node.open;
+      const root = node.getRootNode();
+      node = node.assignedSlot ?? node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+    }
+    return false;
+  });
 }
 
 it("adds and binds the real step by keyboard when a wide viewport contains a narrow recipe", async () => {
@@ -224,9 +236,11 @@ it("adds and binds the real step by keyboard when a wide viewport contains a nar
     const finding = button(recipe, "Missing reviewer for Security review");
     expect(await activate(recipe, finding, "keyboard"), "the keyboard gesture reaches the rendered finding").toBe("keyboard");
 
-    const drawer = openDrawer(recipe);
-    await drawer.waitFor({ state: "visible" });
+    const drawer = recipe.locator("ocelle-drawer");
+    await reviewerDialog(drawer).waitFor({ state: "visible" });
     const reviewer = reviewerField(drawer);
+    await expect.poll(() => reviewer.isVisible()).toBe(true);
+    expect(await isInOpenDialog(reviewer), "the visible reviewer is slotted into the open native dialog").toBe(true);
     await expect.poll(() => deepFocus(reviewer)).toBe(true);
     expect(await reviewer.isEnabled()).toBe(true);
     expect(await reviewer.inputValue()).toBe("");
@@ -278,9 +292,13 @@ it.each(["none", "active"] as const)("uses real tap targets and restores focus f
     }
     const opener = await finding.elementHandle();
     expect(await activate(recipe, finding, "touch"), "a real tap reaches the rendered finding").toBe("touch");
-    const drawer = openDrawer(recipe);
-    await drawer.waitFor({ state: "visible" });
-    await expect.poll(() => deepFocus(reviewerField(drawer))).toBe(true);
+    const drawer = recipe.locator("ocelle-drawer");
+    const dialog = reviewerDialog(drawer);
+    await dialog.waitFor({ state: "visible" });
+    const reviewer = reviewerField(drawer);
+    await expect.poll(() => reviewer.isVisible()).toBe(true);
+    expect(await isInOpenDialog(reviewer), "the visible reviewer is slotted into the open native dialog").toBe(true);
+    await expect.poll(() => deepFocus(reviewer)).toBe(true);
     expect(await selection(recipe)).toEqual({ selected: reviewId, reviewCount: 1 });
 
     await recipe.evaluate((article) => {
@@ -303,7 +321,7 @@ it.each(["none", "active"] as const)("uses real tap targets and restores focus f
 
     await page.keyboard.press("Escape");
     await expect.poll(() => recipe.getAttribute("data-observed-drawer-close")).toBe('{"reason":"escape"}');
-    await drawer.waitFor({ state: "hidden" });
+    await dialog.waitFor({ state: "hidden" });
     expect(await layoutState(recipe)).toEqual({ narrow: true, detailOpen: false });
     const step = recipe.getByRole("combobox", { name: "Select workflow step", exact: true });
     expect(await step.isEnabled()).toBe(true);
