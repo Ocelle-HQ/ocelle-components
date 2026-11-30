@@ -918,6 +918,25 @@ describe("Workflow Studio authoring", () => {
     const acceptedReviewer = readState(resynced.readSemanticSnapshot()).steps.find(({ id }) => id === reviewId)?.reviewer;
     expect(acceptedReviewer, "commits the delivered choice even if capture resynchronized the same selection").toBe(reviewer);
     expect(input.value).toBe(reviewer);
+
+    fixtureFrame?.remove();
+    const touch = await mount({ scenario: "wired" });
+    const touchBefore = touch.readSemanticSnapshot();
+    const touchLayout = structuredClone(touch.canvas.layout);
+    await tap(nativeButton(touch.root, "[data-inspect-workflow]", "Inspect workflow"));
+    await expect.poll(() => touch.canvas.mode).toBe("read-only");
+    const touchStep = required(
+      face(touch.canvas, "collect-evidence").querySelector("ocelle-workflow-node")?.shadowRoot?.querySelector("button"),
+      "the read-only Collect evidence action",
+    );
+    await tap(touchStep);
+    await expect.poll(() => touch.canvas.selectedNodeId).toBe("collect-evidence");
+    await tap(required(touch.canvas.shadowRoot?.querySelector("summary"), "Canvas controls"));
+    await tap(command(touch.canvas, "Pan right"));
+    await expect.poll(() => touch.canvas.viewport.x).toBe(64);
+    expect(touch.requests).toEqual(navigation);
+    expect(touch.readSemanticSnapshot()).toBe(touchBefore);
+    expect(touch.canvas.layout).toEqual(touchLayout);
   });
 
   it("opens the real reviewer drawer and focuses the field at the narrow viewport", async () => {
