@@ -816,6 +816,27 @@ describe("Workflow Studio authoring", () => {
     });
     expect(stale.canvas.selectedNodeId).toBe("publish-decision");
     expect(field(stale.root, "[data-step-selector]").value).toBe("publish-decision");
+
+    fixtureFrame?.remove();
+    const resynced = await mount({ scenario: "unassigned" });
+    const selectReview = nativeButton(resynced.root, `[data-select-step="${reviewId}"]`, "Select Security review");
+    const input = field(resynced.root);
+    const deliveredChoice: unknown[] = [];
+    resynced.root.addEventListener("ocelle-form-select-change", (event) => {
+      selectReview.click();
+      deliveredChoice.push([
+        (event as CustomEvent<{ value: string }>).detail.value,
+        input.value,
+        resynced.canvas.selectedNodeId,
+        resynced.canvas.mode,
+      ]);
+    }, { capture: true, once: true });
+    input.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(deliveredChoice).toEqual([[reviewer, "", reviewId, "author"]]);
+    const acceptedReviewer = readState(resynced.readSemanticSnapshot()).steps.find(({ id }) => id === reviewId)?.reviewer;
+    expect(acceptedReviewer, "commits the delivered choice even if capture resynchronized the same selection").toBe(reviewer);
+    expect(input.value).toBe(reviewer);
   });
 
   it("opens the real reviewer drawer and focuses the field at the narrow viewport", async () => {
