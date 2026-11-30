@@ -1,0 +1,18 @@
+import type { Meta, StoryObj } from "@storybook/html-vite";
+import "../../packages/elements/src/ocelle-action-row.ts";
+import "../../packages/elements/src/ocelle-button.ts";
+import "../../packages/elements/src/ocelle-drawer.ts";
+import "../../packages/elements/src/ocelle-form-select.ts";
+import "../../packages/elements/src/ocelle-list-detail.ts";
+import "../../packages/elements/src/ocelle-notice.ts";
+import "../../packages/elements/src/ocelle-status-indicator.ts";
+import "../../packages/elements/src/ocelle-workflow-canvas.ts";
+import { renderWorkflowStudioAuthoring } from "./workflow-studio-authoring.ts";
+import "./workflow-studio.css";
+
+const meta: Meta = { title: "Workflow Studio/Authoring" };
+export default meta;
+
+export const Journey: StoryObj = {
+  render: () => renderWorkflowStudioAuthoring().root,
+};
