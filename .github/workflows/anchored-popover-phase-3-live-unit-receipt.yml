@@ -1,0 +1,49 @@
+name: Verify exact live Phase 3 deferred Unit results
+on:
+  push:
+    branches: [ci/036-phase-3-live-unit-receipt]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  unit-receipt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46472373608
+          pattern: unit-test-shard-*
+          path: ${{ runner.temp }}/phase3-unit
+      - shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync, readdirSync } from 'node:fs';
+          import { join } from 'node:path';
+          const root = join(process.env.RUNNER_TEMP, 'phase3-unit');
+          const revision = "ebf604fadc775ab83ea24b22faf3a8441e5eb88b";
+          const assignments = [{"index":0,"project":"gates-integration","file":"gates/test/integration/visual-findings.test.ts"},{"index":1,"project":"gates-integration","file":"gates/test/integration/visual.test.ts"},{"index":2,"project":"gates-integration","file":"gates/test/integration/visual-capture.test.ts"},{"index":3,"project":"gates-integration","file":"gates/test/integration/axe.test.ts"}];
+          const folders = readdirSync(root).sort();
+          assert.deepEqual(folders, Array.from({ length: 6 }, (_, i) => `unit-test-shard-${i}`));
+          const results = folders.map((folder, index) => {
+            const r = JSON.parse(readFileSync(join(root, folder, 'result.json'), 'utf8'));
+            assert.equal(r.revision, revision);
+            assert.equal(r.index, index);
+            assert.deepEqual(r.errors, []);
+            return r;
+          });
+          const files = assignments.map(({ index, project, file }) => {
+            const matches = results[index].files.filter(r => r.project === project && r.file === file);
+            assert.equal(matches.length, 1);
+            const [record] = matches;
+            assert.equal(record.state, 'passed');
+            assert.deepEqual(record.errors, []);
+            assert.ok(record.tests.length > 0);
+            assert.ok(record.tests.every(test => test.state === 'passed' && test.errors.length === 0));
+            return { index, project, file, state: record.state, tests: record.tests.length };
+          });
+          console.log('LIVE_UNIT_RESULTS ' + JSON.stringify({ revision, files, shards: results.map(r => ({ index: r.index, files: r.files.length, tests: r.files.reduce((n, file) => n + file.tests.length, 0) })) }));
+          JS
