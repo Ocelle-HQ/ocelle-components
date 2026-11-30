@@ -36,7 +36,7 @@
   block-size: calc(15 * var(--ocelle-target-min));
 }
 
-[data-story="workflow-studio-authoring"] [data-reviewer-status] {
+[data-story="workflow-studio-authoring"] [data-reviewer-status]:not([hidden]) {
   display: flex;
   align-items: center;
   gap: var(--ocelle-space-2);
