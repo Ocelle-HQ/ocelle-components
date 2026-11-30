@@ -1,0 +1,41 @@
+name: Action Row exact focused and ordinary phase proof
+on:
+  push:
+    branches: [ci/043-phase-1-proof-19b0e2e]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/043-single-link-action-row
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '19b0e2e02383355727e29c3caf215116c1a35095', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "19b0e2e02383355727e29c3caf215116c1a35095"
+          .specify/extensions/story/scripts/tdd-check.sh 1 > "$RUNNER_TEMP/exact-replay.json"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          for f in "$dir"/tdd-check.json "$dir"/check-*.log; do base64 -w 2400 "$f" | sed "s/^/EXACT_PHASE_REPLAY $(basename "$f") /"; done
+          jq -e --arg head '19b0e2e02383355727e29c3caf215116c1a35095' --arg base '7faa61e2fda718691d8243b537ee7db66b80e477' '.head == $head and .base == $base and .status == "pass" and .head_exit == 0 and (.problems | length == 0) and .final_tests_on_base_exit == 1 and .final_tests_on_scaffold_exit == null and (.red_commits[0].evidence.assertions | length == 10) and (.focused.fixes | length == 1) and .focused.fixes[0].evidence.status == "red" and (.focused.fixes[0].evidence.assertions | length == 4)' "$RUNNER_TEMP/exact-replay.json" >/dev/null
+  manifest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '19b0e2e02383355727e29c3caf215116c1a35095', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:manifest
+  ordinary-mutation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '19b0e2e02383355727e29c3caf215116c1a35095', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:mutation -- --base 7faa61e2fda718691d8243b537ee7db66b80e477 --files packages/elements/src/ocelle-action-row.ts
