@@ -1,0 +1,28 @@
+name: Prove Workflow Studio reviewer event resync red
+on:
+  push:
+    branches: [ci/039-phase-1-reviewer-resync-red]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/039-workflow-studio-compositions
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  red:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '94ea6cea19009a65d1c0cb12e7fd622f27087033', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Reproduce losing the delivered reviewer choice after resynchronizing
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "94ea6cea19009a65d1c0cb12e7fd622f27087033"
+          test "$(git rev-parse HEAD^)" = "534418c5e7bf7e38a4cb4a72237488b65ddf419b"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          .specify/extensions/story/scripts/red.sh 1 fix-3 | tee "$RUNNER_TEMP/studio-reviewer-resync-red.json"
+          jq -e --arg head '94ea6cea19009a65d1c0cb12e7fd622f27087033' '.sha == $head and .tests_only and .red and .recorded and .exit_code == 1 and (.evidence.assertions | length == 1) and (.evidence.assertions[0].test | contains("changes to read-only while keeping delivered selection")) and (.evidence.assertions[0].source.text | contains("commits the delivered choice even if capture resynchronized the same selection"))' "$RUNNER_TEMP/studio-reviewer-resync-red.json" >/dev/null
+          grep -Fx 'fix-3 94ea6cea19009a65d1c0cb12e7fd622f27087033' "$dir/red-commits"
+          for f in red-commits red-fix-3.log; do base64 -w 2400 "$dir/$f" | sed "s/^/STUDIO_RESYNC_RED $f /"; done
