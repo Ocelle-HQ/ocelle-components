@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 644bc02260df6b9bba31304c954dd123bfd7ec24
+          ref: 72e67b6b54a9a60ee5b5385c307afa0aac6cb648
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup
