@@ -1,0 +1,57 @@
+name: Verify and stage the eight anchored popover baselines
+on:
+  push:
+    branches:
+      - 'ci/036-phase-3-ingest-capture'
+permissions:
+  actions: read
+  contents: write
+jobs:
+  ingest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 72e67b6b54a9a60ee5b5385c307afa0aac6cb648
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46449196133
+          name: popover-phase-3-baselines
+          path: ${{ runner.temp }}/popover-capture
+      - name: Check bytes and sign off only the eight verified baselines
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "Ocelle-HQ/ocelle-components"
+          test "$(git rev-parse HEAD)" = "72e67b6b54a9a60ee5b5385c307afa0aac6cb648"
+          test "$(git rev-parse 'HEAD^{tree}')" = "91cc6d0aaffc901c8676e285a0f2b842bbb87b52"
+          test -z "$(git status --porcelain)"
+          node --input-type=module <<'JS'
+          import { createHash } from 'node:crypto';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const folder = join(process.env.RUNNER_TEMP, 'popover-capture');
+          const receipt = JSON.parse(readFileSync(join(folder, 'capture.json'), 'utf8'));
+          const names = ["elements-ocelle-anchored-popover--appearance-closed.dark.png","elements-ocelle-anchored-popover--appearance-closed.light.png","elements-ocelle-anchored-popover--appearance-open.dark.png","elements-ocelle-anchored-popover--appearance-open.light.png","elements-ocelle-anchored-popover--profile-closed.dark.png","elements-ocelle-anchored-popover--profile-closed.light.png","elements-ocelle-anchored-popover--profile-open.dark.png","elements-ocelle-anchored-popover--profile-open.light.png"];
+          if (receipt.head !== '72e67b6b54a9a60ee5b5385c307afa0aac6cb648' || receipt.tree !== '91cc6d0aaffc901c8676e285a0f2b842bbb87b52' || receipt.runId !== '46449196133' || receipt.attempt !== '1' || receipt.engines.join(',') !== 'docker,podman' || JSON.stringify(receipt.files.map(x=>x.name).sort()) !== JSON.stringify(names)) throw Error('Unexpected capture receipt');
+          for (const f of receipt.files) {
+            const bytes = readFileSync(join(folder, 'baselines', f.name));
+            const digest = createHash('sha256').update(bytes).digest('hex');
+            const blob = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+            if (digest !== f.sha256 || blob !== f.blob || bytes.readUInt32BE(16) !== f.width || bytes.readUInt32BE(20) !== f.height) throw Error('Baseline bytes do not match the captured receipt: ' + f.name);
+            writeFileSync(join('storybook/baselines', f.name), bytes, { flag: 'wx' });
+          }
+          JS
+          test "$(git status --porcelain --untracked-files=all | wc -l)" = 8
+          git add -- storybook/baselines/elements-ocelle-anchored-popover--*.png
+          git config --local user.name 'Ocelle hosted baseline capture'
+          git config --local user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -c core.hooksPath=/dev/null commit -s -m 'test(popover): add eight pinned light and dark story baselines'
+          test -z "$(git status --porcelain)"
+          test -z "$(git ls-remote --heads origin refs/heads/ci/036-phase-3-eight-baselines)"
+          git -c core.hooksPath=/dev/null push origin "HEAD:refs/heads/ci/036-phase-3-eight-baselines"
+          git rev-parse HEAD
