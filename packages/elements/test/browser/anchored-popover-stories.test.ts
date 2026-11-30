@@ -118,7 +118,7 @@ it("runs the exact shared appearance and profile hosts with the packaged popover
     expect(await expanded(appearanceTrigger)).toBe("false");
 
     const profile = page.locator('[data-anchored-popover-demo="profile"]');
-    const profileTrigger = profile.getByRole("button", { name: "Profile menu", exact: true });
+    const profileTrigger = profile.getByRole("button", { name: "AR profile menu", exact: true });
     const signOut = profile.getByRole("button", { name: "Sign out", exact: true });
     const receipt = page.locator("#recipe-host");
     expect(await isNativeButton(profileTrigger)).toBe(true);
