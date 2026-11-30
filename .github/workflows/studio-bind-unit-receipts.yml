@@ -1,0 +1,70 @@
+name: Bind exact Studio Unit receipts
+on:
+  push:
+    branches: [ci/039-phase-1-bind-unit-receipts]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  exact-deferred-receipts:
+    name: Bind authoring count fixtures to required checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'ee0afcd4c60e2322c0c9c794faf2f8e1b6cff7cf', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46518858611
+          name: unit-test-plan
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46518858611
+          pattern: unit-test-shard-*
+          path: ${{ runner.temp }}/unit-test-results
+      - name: Verify exact Unit assignment and all passing assertions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'ee0afcd4c60e2322c0c9c794faf2f8e1b6cff7cf'
+          node gates/bin/test-shards.ts verify "$RUNNER_TEMP/unit-test-plan.json" "$RUNNER_TEMP/unit-test-results"
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          import { join } from 'node:path';
+          const paths = ['axe', 'visual', 'visual-capture', 'visual-findings'].map(name => 'gates/test/integration/' + name + '.test.ts');
+          const temp = process.env.RUNNER_TEMP;
+          const plan = JSON.parse(readFileSync(join(temp, 'unit-test-plan.json'), 'utf8'));
+          const folder = join(temp, 'unit-test-results');
+          const reports = readdirSync(folder).map(name => {
+            const bytes = readFileSync(join(folder, name, 'result.json'));
+            return { report: JSON.parse(bytes), sha256: createHash('sha256').update(bytes).digest('hex'), name };
+          });
+          if (plan.revision !== 'ee0afcd4c60e2322c0c9c794faf2f8e1b6cff7cf') throw Error('Unexpected Unit plan revision');
+          const receipts = paths.map(path => {
+            const inventory = plan.inventory.filter(entry => entry.file === path);
+            if (inventory.length !== 1) throw Error('Expected precisely one Unit inventory entry: ' + path);
+            const matches = reports.flatMap(({report, sha256, name}) => report.files
+              .filter(entry => entry.file === path && entry.project === inventory[0].project)
+              .map(entry => ({entry, sha256, name, index: report.index, revision: report.revision})));
+            if (matches.length !== 1) throw Error('Expected precisely one Unit verdict: ' + path);
+            const {entry, sha256, name, index, revision} = matches[0];
+            if (revision !== plan.revision || !plan.shards[index]?.some(file => file.project === entry.project && file.file === path)) throw Error('Unexpected Unit assignment: ' + path);
+            return { file: path, project: entry.project, index, tests: entry.tests.length, artifact: name, sha256, companion: path.includes('/axe.') ? 'Accessibility' : 'Visual' };
+          });
+          const output = {head: plan.revision, run: '46518858611', attempt: '1', receipts};
+          const body = JSON.stringify(output);
+          writeFileSync(join(temp, 'studio-deferred-proof.json'), body + '\n');
+          console.log('STUDIO_DEFERRED_PROOF ' + body);
+          JS
+          pnpm run gate:plants -- --affected c2c485e4de87e1a3d615b33999bc77b4b5d53bd4 --list | tee "$RUNNER_TEMP/studio-affected-plants.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: studio-deferred-proof
+          path: |
+            ${{ runner.temp }}/studio-deferred-proof.json
+            ${{ runner.temp }}/studio-affected-plants.txt
