@@ -13,6 +13,7 @@ import { base, checkTag, digest, dryRun, firstReleaseBasePath, publish, releaseP
 import type { Clock, Command, Manifest, StepResult, Tarball } from "../lib/release-steps.ts";
 import { runTool } from "../lib/spawn.ts";
 
+// Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "exits 2 for an unknown subcommand and for a missing environment value, naming it"
 const usage = "usage: release-step base | check-tag [--no-tag] | digest | dry-run | publish";
 
 /** A command run in the root with the process environment. */
@@ -81,21 +82,26 @@ async function step(args: readonly string[], root: string, io: Io): Promise<Step
   const npm = command("npm", root, io);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "exits 2 for an unknown subcommand and for a missing environment value, naming it"
   switch (name) {
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "base prints the first-release base on a history without a v* tag, and the parent once a v* tag is reachable from it"
     case "base":
       // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "base prints the first-release base on a history without a v* tag, and the parent once a v* tag is reachable from it"
       return base(required(io, "SHA"), await readFile(join(root, firstReleaseBasePath), "utf8").catch(() => ""), git);
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "check-tag --no-tag says the tag comparison and the ancestor test are skipped, and fails naming origin/main when it does not resolve"
     case "check-tag":
       // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "check-tag --no-tag says the tag comparison and the ancestor test are skipped, and fails naming origin/main when it does not resolve"
       return checkTag({ ...(rest.includes("--no-tag") ? {} : { tag: required(io, "TAG") }), sha: required(io, "SHA"), manifests: await manifests(root) }, git);
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "digest writes the SHA-256 of each tarball to GITHUB_OUTPUT as sha256-tokens, sha256-styles and sha256-elements"
     case "digest":
       // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "digest writes the SHA-256 of each tarball to GITHUB_OUTPUT as sha256-tokens, sha256-styles and sha256-elements"
       return digest(await tarballs(resolve(root, required(io, "TARBALLS"))));
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "dry-run runs npm publish --dry-run for each package the registry does not have"
     case "dry-run": {
       // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "dry-run runs npm publish --dry-run for each package the registry does not have"
       const dir = resolve(root, required(io, "TARBALLS"));
       // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "dry-run runs npm publish --dry-run for each package the registry does not have"
       return dryRun({ dir, files: await tarballs(dir) }, npm, clock);
     }
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "publish stops with digest-mismatch before any npm call when a tarball differs from its expected digest"
     case "publish": {
       // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/release-step.test.ts "publish stops with digest-mismatch before any npm call when a tarball differs from its expected digest"
       const dir = resolve(root, required(io, "TARBALLS"));

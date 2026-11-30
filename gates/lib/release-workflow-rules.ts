@@ -88,10 +88,13 @@ function parse(path: string, content: string | undefined): Source | string {
   const counter = new LineCounter();
   const doc = parseDocument(content, { lineCounter: counter, uniqueKeys: true });
   const [error] = doc.errors;
-  if (error !== undefined) return `${path}: file-missing: the file does not parse as YAML (${error.message.split("\n")[0] ?? ""})`;
+  // A split gives at least one item.
+  if (error !== undefined) return `${path}: file-missing: the file does not parse as YAML (${(error.message.split("\n") as [string, ...string[]])[0]})`;
   const value = object(doc.toJS());
   if (value === undefined) return `${path}: file-missing: the file is not a YAML mapping`;
   const lineAt = (node: Node | null | undefined): number | undefined => (node?.range === undefined || node.range === null ? undefined : counter.linePos(node.range[0]).line);
+  // The line of the deepest key or item of the path that the file has: a path the file holds only in part gives the
+  // line of its last key the file has, so a rule names the key it wants and needs no fallback of its own.
   const line = (keys: Path): number => {
     let node: unknown = doc.contents;
     let at = lineAt(doc.contents) ?? 1;
@@ -103,12 +106,14 @@ function parse(path: string, content: string | undefined): Source | string {
         node = pair.value;
       } else if (isSeq(node) && typeof key === "number") {
         const item = node.items[key];
+        // Stryker disable next-line ConditionalExpression: equivalent, a missing item leaves the line as it is and the node undefined, so every later key also returns that line
         if (item === undefined) return at;
         at = lineAt(item as Node) ?? at;
         node = item;
-      } else {
-        return at;
-      }
+        // A scalar, or a list read by a name, ends the path. The branch is equivalent to going on with the next key, as
+        // a mutation run showed: no later key finds a pair in a scalar or a list, and every path the rules build that
+        // holds a list index reaches that list through maps. It stays for clarity, as one statement with no block.
+      } else return at;
     }
     return at;
   };
@@ -137,6 +142,7 @@ function job(source: Source, id: string): Job | undefined {
 /** The steps of the composite action. */
 function actionSteps(source: Source): Json[] {
   const runs = object(source.value.runs) ?? {};
+  // Stryker disable next-line ArrayDeclaration: equivalent, a placeholder step in place of none is no object, so it reads as an empty step, which no rule of the action matches
   return (Array.isArray(runs.steps) ? runs.steps : []).map((step) => object(step) ?? {});
 }
 
@@ -164,6 +170,18 @@ function keys(value: unknown, path: Path = []): Path[] {
 /** The environment name of a job (`environment: x` or `environment: { name: x }`), if any. */
 function environment(value: Json): string | undefined {
   return text(value.environment) ?? text(object(value.environment)?.name);
+}
+
+/** A step's `run` script, or "" for a step that runs none. */
+function runText(step: Json): string {
+  // Stryker disable next-line StringLiteral: equivalent, every caller only tests the text for a command, an action or a word (npm publish, release-step, node, pnpm, success, gate:signoff), which a missing run matches with no text
+  return text(step.run) ?? "";
+}
+
+/** A step's or job's `uses`, or "" for one that uses none (for callers that only test it for an action's name). */
+function usesText(step: Json): string {
+  // Stryker disable next-line StringLiteral: equivalent, every caller only tests the name for a prefix or a path (actions/checkout@, actions/setup-node@, ci.yml), which a missing uses matches with no text
+  return text(step.uses) ?? "";
 }
 
 function equal(a: unknown, b: unknown): boolean {
@@ -200,7 +218,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
   // trigger: release.yml only on pushed v* tags; the dry run only on pull requests.
   if (!equal(release.value.on, { push: { tags: ["v*"] } })) add(release, ["on"], "trigger", "release.yml must run only on push of tags v* (on: push: tags: [\"v*\"], nothing else)");
   const dryOn = dryRun.value.on;
-  if (!(dryOn === "pull_request" || (object(dryOn) !== undefined && equal(Object.keys(object(dryOn) ?? {}), ["pull_request"])))) {
+  if (!(dryOn === "pull_request" || equal(Object.keys(object(dryOn) ?? {}), ["pull_request"]))) {
     add(dryRun, ["on"], "trigger", "release-dry-run.yml must run only on pull_request");
   }
 
@@ -216,7 +234,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
       const permissions = item.value.permissions;
       const grants = permissions === "write-all" || (object(permissions)?.["id-token"] !== undefined && object(permissions)?.["id-token"] !== "none");
       if (grants && (source !== release || environment(item.value) !== "npm-publish")) {
-        add(source, object(permissions) === undefined ? ["jobs", item.id, "permissions"] : ["jobs", item.id, "permissions", "id-token"], "id-token-outside-publish", `job ${item.id} is granted id-token, but only the publish job bound to the npm-publish environment may be`);
+        add(source, ["jobs", item.id, "permissions", "id-token"], "id-token-outside-publish", `job ${item.id} is granted id-token, but only the publish job bound to the npm-publish environment may be`);
       }
     }
   }
@@ -225,7 +243,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
   if (publishJob === undefined) {
     add(release, ["jobs"], "publish-not-in-environment", "release.yml has no publish job bound to the npm-publish environment");
   } else {
-    if (environment(publishJob.value) !== "npm-publish") add(release, publishJob.value.environment === undefined ? ["jobs", "publish"] : ["jobs", "publish", "environment"], "publish-not-in-environment", "the publish job must run in the environment npm-publish, whose approval gates the publish");
+    if (environment(publishJob.value) !== "npm-publish") add(release, ["jobs", "publish", "environment"], "publish-not-in-environment", "the publish job must run in the environment npm-publish, whose approval gates the publish");
     const permissions = object(publishJob.value.permissions);
     const allowed: Json = { contents: "read", "id-token": "write" };
     if (permissions === undefined) {
@@ -249,14 +267,14 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
     if (item.value.environment !== undefined) add(dryRun, ["jobs", item.id, "environment"], "dry-run-can-publish", `job ${item.id} of the dry run is bound to an environment`);
   }
   for (const { path, step } of allSteps(dryRun)) {
-    if (npmPublish.test(text(step.run) ?? "")) add(dryRun, [...path, "run"], "dry-run-can-publish", "the dry run runs npm publish; its publish dry run is release-step dry-run in the release-prepare action");
+    if (npmPublish.test(runText(step))) add(dryRun, [...path, "run"], "dry-run-can-publish", "the dry run runs npm publish; its publish dry run is release-step dry-run in the release-prepare action");
   }
 
   // unpinned-action, persisted-credentials.
   for (const source of all) {
     const uses = [
       ...allSteps(source).map(({ path, step }) => ({ path: [...path, "uses"], step })),
-      ...jobs(source).filter((item) => item.value.uses !== undefined).map((item) => ({ path: ["jobs", item.id, "uses"] as Path, step: item.value })),
+      ...jobs(source).map((item) => ({ path: ["jobs", item.id, "uses"] as Path, step: item.value })),
     ];
     for (const { path, step } of uses) {
       const name = text(step.uses);
@@ -303,7 +321,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
   const needs = (source: Source, id: string, need: string, rule: string): void => {
     const item = job(source, id);
     if (item === undefined) add(source, ["jobs"], rule, `there is no ${id} job`);
-    else if (!names(item.value.needs).includes(need)) add(source, item.value.needs === undefined ? ["jobs", id] : ["jobs", id, "needs"], rule, `the ${id} job must need ${need}`);
+    else if (!names(item.value.needs).includes(need)) add(source, ["jobs", id, "needs"], rule, `the ${id} job must need ${need}`);
   };
   needs(release, "prepare", "gates", "prepare-needs-gates");
   needs(dryRun, "prepare", "gates", "prepare-needs-gates");
@@ -313,7 +331,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
   // publish-builds, publish-order, publish-verifies-checksums, publish-node-pin.
   for (const item of jobs(release)) {
     item.steps.forEach((step, index) => {
-      const run = text(step.run) ?? "";
+      const run = runText(step);
       if (npmPublish.test(run)) add(release, ["jobs", item.id, "steps", index, "run"], "publish-order", "runs npm publish; the only publishing step is release-step publish, whose order is fixed");
       if (item.id !== "publish" && publishStep.test(run)) add(release, ["jobs", item.id, "steps", index, "run"], "publish-order", "runs release-step publish outside the publish job");
     });
@@ -322,11 +340,11 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
     const steps = publishJob.steps;
     steps.forEach((step, index) => {
       const uses = text(step.uses) ?? "";
-      const run = text(step.run) ?? "";
+      const run = runText(step);
       const builds = uses === setupAction || uses === prepareAction || uses.startsWith("pnpm/") || /\b(?:pnpm|npx|yarn|build|pack)\b|\bnpm\s+(?:ci|install|i|run|run-script|rebuild|exec)\b/.test(run);
       if (builds) add(release, ["jobs", "publish", "steps", index, uses === "" ? "run" : "uses"], "publish-builds", "the publish job may not build, pack or install; it publishes the tarballs prepare verified");
     });
-    const publishing = steps.map((step, index) => ({ step, index })).filter(({ step }) => publishStep.test(text(step.run) ?? ""));
+    const publishing = steps.map((step, index) => ({ step, index })).filter(({ step }) => publishStep.test(runText(step)));
     if (publishing.length !== 1) add(release, ["jobs", "publish", "steps"], "publish-order", `the publish job must have exactly one release-step publish step, not ${String(publishing.length)}`);
     const [first] = publishing;
     if (first !== undefined) {
@@ -335,29 +353,34 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
       const lacking = Object.entries(wanted).filter(([key, pkg]) => env[key] !== `\${{ needs.prepare.outputs.sha256-${pkg} }}`).map(([key]) => key);
       if (lacking.length > 0) add(release, ["jobs", "publish", "steps", first.index, "run"], "publish-verifies-checksums", `release-step publish must receive the digests of prepare's job outputs (${lacking.join(", ")} from needs.prepare.outputs.sha256-*)`);
     }
-    const checkout = steps.findIndex((step) => (text(step.uses) ?? "").startsWith("actions/checkout@"));
-    const sparse = (text(object(steps[checkout]?.with)?.["sparse-checkout"]) ?? "").split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "").sort();
-    if (checkout === -1 || !equal(sparse, [".node-version", "gates/"])) add(release, checkout === -1 ? ["jobs", "publish", "steps"] : ["jobs", "publish", "steps", checkout, "uses"], "publish-node-pin", "the publish job must check out only .node-version and gates/ (sparse-checkout)");
-    const node = steps.findIndex((step) => (text(step.uses) ?? "").startsWith("actions/setup-node@"));
+    // No checkout (-1) reads no sparse list, and its path gives the line of steps.
+    const checkout = steps.findIndex((step) => usesText(step).startsWith("actions/checkout@"));
+    // Stryker disable next-line StringLiteral: equivalent, a missing sparse-checkout gives no path, and a placeholder text in its place gives one path that is neither .node-version nor gates/, so neither list is the two paths
+    const listed = text(object(steps[checkout]?.with)?.["sparse-checkout"]) ?? "";
+    const sparse = listed.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "").sort();
+    if (!equal(sparse, [".node-version", "gates/"])) add(release, ["jobs", "publish", "steps", checkout, "uses"], "publish-node-pin", "the publish job must check out only .node-version and gates/ (sparse-checkout)");
+    const node = steps.findIndex((step) => usesText(step).startsWith("actions/setup-node@"));
     const nodeWith = object(steps[node]?.with) ?? {};
-    const pinned = nodeWith["node-version-file"] === ".node-version" && nodeWith["node-version"] === undefined && /^https:\/\/registry\.npmjs\.org\/?$/.test(text(nodeWith["registry-url"]) ?? "");
-    if (!pinned) add(release, node === -1 ? ["jobs", "publish", "steps"] : ["jobs", "publish", "steps", node, "uses"], "publish-node-pin", "the publish job must set up Node with actions/setup-node, node-version-file: .node-version and registry-url: https://registry.npmjs.org");
+    // Stryker disable next-line StringLiteral: equivalent, a missing registry-url reads as text that is not npm's address, as no text but that address is
+    const registry = text(nodeWith["registry-url"]) ?? "";
+    const pinned = nodeWith["node-version-file"] === ".node-version" && nodeWith["node-version"] === undefined && /^https:\/\/registry\.npmjs\.org\/?$/.test(registry);
+    if (!pinned) add(release, ["jobs", "publish", "steps", node, "uses"], "publish-node-pin", "the publish job must set up Node with actions/setup-node, node-version-file: .node-version and registry-url: https://registry.npmjs.org");
   }
 
   // node-pin: the pinned Node before any node or pnpm.
   for (const source of [release, dryRun]) {
     for (const item of jobs(source)) {
-      const at = item.steps.findIndex((step) => runsNode.test(text(step.run) ?? "") || step.uses === prepareAction);
+      const at = item.steps.findIndex((step) => runsNode.test(runText(step)) || step.uses === prepareAction);
       if (at === -1) continue;
       const before = item.steps.slice(0, at);
-      const pinned = before.some((step) => step.uses === setupAction) || (source === release && item.id === "publish" && before.some((step) => (text(step.uses) ?? "").startsWith("actions/setup-node@")));
+      const pinned = before.some((step) => step.uses === setupAction) || (source === release && item.id === "publish" && before.some((step) => usesText(step).startsWith("actions/setup-node@")));
       if (!pinned) add(source, ["jobs", item.id, "steps", at], "node-pin", `job ${item.id} runs node or pnpm before ${setupAction} sets up the pinned Node`);
     }
   }
 
   // digest-after-pack, rehearse-in-prepare, dry-run-via-release-step: the composite action.
   const steps = actionSteps(action);
-  const runOf = (index: number): string => text(steps[index]?.run) ?? "";
+  const runOf = (index: number): string => runText(steps[index] ?? {});
   const pack = steps.findIndex((_, index) => /\bpnpm\s+pack\b/.test(runOf(index)));
   if (pack === -1) add(action, ["runs", "steps"], "digest-after-pack", "the action has no pnpm pack step");
   else if (!/release-step\.ts\s+digest\b/.test(runOf(pack + 1))) add(action, ["runs", "steps", steps[pack + 1] === undefined ? pack : pack + 1], "digest-after-pack", "the step directly after pnpm pack must be release-step digest");
@@ -397,12 +420,12 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
     const a = shape(theirs.value);
     const b = shape(ours.value);
     for (const key of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
-      if (!equal(a[key], b[key])) add(dryRun, ours.value[key] === undefined ? ["jobs", id] : ["jobs", id, key], "dry-run-graph", `${id}'s ${key} differs from release.yml's`);
+      if (!equal(a[key], b[key])) add(dryRun, ["jobs", id, key], "dry-run-graph", `${id}'s ${key} differs from release.yml's`);
     }
     const expected = theirs.steps.map((step) => {
       const copy: Json = { ...step };
-      const run = text(step.run);
-      if (run !== undefined && checkTagStep.test(run)) copy.run = run.replace(/(release-step\.ts\s+check-tag)\b/, "$1 --no-tag");
+      const run = runText(step);
+      if (checkTagStep.test(run)) copy.run = run.replace(/(release-step\.ts\s+check-tag)\b/, "$1 --no-tag");
       if (step.uses === prepareAction) {
         const inputs: Json = { ...(object(step.with) ?? {}) };
         delete inputs.tag;
@@ -413,8 +436,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
     });
     const at = Array.from({ length: Math.max(expected.length, ours.steps.length) }, (_, index) => index).find((index) => !equal(expected[index], ours.steps[index]));
     if (at !== undefined) {
-      const path: Path = ours.steps[at] === undefined ? ["jobs", id, "steps"] : ["jobs", id, "steps", at];
-      add(dryRun, path, "dry-run-graph", `${id}'s step ${String(at + 1)} differs from release.yml's (the allowed differences: check-tag --no-tag, and no tag for the release-prepare action)`);
+      add(dryRun, ["jobs", id, "steps", at], "dry-run-graph", `${id}'s step ${String(at + 1)} differs from release.yml's (the allowed differences: check-tag --no-tag, and no tag for the release-prepare action)`);
     }
   }
 
@@ -424,11 +446,12 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
     add(dryRun, ["jobs"], "dry-run-verdict", "the dry run has no verdict job named Release dry run");
   } else {
     if (verdict.value.name !== "Release dry run") add(dryRun, ["jobs", "verdict", "name"], "dry-run-verdict", "the verdict job must be named Release dry run");
-    if (!equal(names(verdict.value.needs).sort(), [...graph].sort())) add(dryRun, verdict.value.needs === undefined ? ["jobs", "verdict"] : ["jobs", "verdict", "needs"], "dry-run-verdict", "the verdict job must need exactly release-base, gates and prepare");
-    if (!["always()", "${{ always() }}"].includes(String(verdict.value.if))) add(dryRun, verdict.value.if === undefined ? ["jobs", "verdict"] : ["jobs", "verdict", "if"], "dry-run-verdict", "the verdict job must run with if: always(), so a skipped job cannot leave the check green");
-    const body = verdict.steps.map((step) => JSON.stringify(step)).join("\n");
-    const reads = graph.every((id) => body.includes(`needs.${id}.result`)) && verdict.steps.some((step) => (text(step.run) ?? "").includes("success"));
-    if (verdict.steps.length === 0 || verdict.steps.some((step) => step.uses !== undefined) || !reads) {
+    if (!equal(names(verdict.value.needs).sort(), [...graph].sort())) add(dryRun, ["jobs", "verdict", "needs"], "dry-run-verdict", "the verdict job must need exactly release-base, gates and prepare");
+    if (!["always()", "${{ always() }}"].includes(String(verdict.value.if))) add(dryRun, ["jobs", "verdict", "if"], "dry-run-verdict", "the verdict job must run with if: always(), so a skipped job cannot leave the check green");
+    // With no step, reads is false.
+    const body = JSON.stringify(verdict.steps);
+    const reads = graph.every((id) => body.includes(`needs.${id}.result`)) && verdict.steps.some((step) => runText(step).includes("success"));
+    if (verdict.steps.some((step) => step.uses !== undefined) || !reads) {
       add(dryRun, ["jobs", "verdict", "steps"], "dry-run-verdict", "the verdict job's run step must fail unless needs.release-base.result, needs.gates.result and needs.prepare.result are all success");
     }
   }
@@ -447,11 +470,11 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
   if (signoff === undefined) {
     add(ci, ["jobs"], "signoff-skip-scope", "ci.yml has no signoff job");
   } else {
-    if (signoff.value.if !== "${{ !inputs.release }}") add(ci, signoff.value.if === undefined ? ["jobs", "signoff"] : ["jobs", "signoff", "if"], "signoff-skip-scope", "the Sign-off job's only condition must be ${{ !inputs.release }}, so it runs on every pull request");
+    if (signoff.value.if !== "${{ !inputs.release }}") add(ci, ["jobs", "signoff", "if"], "signoff-skip-scope", "the Sign-off job's only condition must be ${{ !inputs.release }}, so it runs on every pull request");
     signoff.steps.forEach((step, index) => {
       if (step.if !== undefined) add(ci, ["jobs", "signoff", "steps", index, "if"], "signoff-skip-scope", "a step of the Sign-off job has a condition");
       const env = object(step.env);
-      if ((text(step.run) ?? "").includes("gate:signoff") && (env?.BASE !== "${{ github.event.pull_request.base.sha }}" || env.HEAD !== "${{ github.event.pull_request.head.sha }}")) {
+      if (runText(step).includes("gate:signoff") && (env?.BASE !== "${{ github.event.pull_request.base.sha }}" || env.HEAD !== "${{ github.event.pull_request.head.sha }}")) {
         add(ci, ["jobs", "signoff", "steps", index], "signoff-skip-scope", "the Sign-off range must be the pull request's (github.event.pull_request.base.sha to head.sha)");
       }
     });
@@ -467,10 +490,11 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
   const wants = new Map<Source, boolean>([[release, true], [dryRun, false]]);
   for (const source of [...workflows, ...others]) {
     for (const item of jobs(source)) {
-      if (!/(?:^|\/)\.github\/workflows\/ci\.yml(?:@|$)/.test(text(item.value.uses) ?? "")) continue;
+      if (!/(?:^|\/)\.github\/workflows\/ci\.yml(?:@|$)/.test(usesText(item.value))) continue;
       const value = object(item.value.with)?.release;
       const want = item.id === "gates" ? wants.get(source) : undefined;
-      if (want === undefined ? value !== undefined : value !== want) {
+      // A caller other than the two gates jobs wants no value (undefined).
+      if (value !== want) {
         add(source, value === undefined ? ["jobs", item.id] : ["jobs", item.id, "with", "release"], "release-input-caller", want === undefined ? `job ${item.id} passes ci.yml's release input; only release.yml (true) and release-dry-run.yml (false) do` : `the gates job must pass release: ${String(want)}`);
       }
     }
@@ -486,9 +510,11 @@ export function releaseWorkflowVerdict(texts: WorkflowTexts): GateResult {
   const [release, dryRun, ci, action, ...others] = sources as [Source, Source, Source, Source, ...Source[]];
   const findings = check(release, dryRun, ci, action, others).sort((a, b) => {
     const [pa, pb] = [a.location, b.location] as [{ path: string; line: number }, { path: string; line: number }];
-    return pa.path === pb.path ? pa.line - pb.line : pa.path < pb.path ? -1 : 1;
+    if (pa.path === pb.path) return pa.line - pb.line;
+    // Stryker disable next-line EqualityOperator: equivalent, the paths differ here, so < and <= agree
+    return pa.path < pb.path ? -1 : 1;
   });
   if (findings.length === 0) return { exit: 0, summary: `${gate}: ${plural(4 + others.length, "file")} checked against ${plural(workflowRules.length, "rule")}, no finding` };
-  const files = new Set(findings.map((finding) => ("path" in finding.location ? finding.location.path : ""))).size;
+  const files = new Set(findings.map((finding) => (finding.location as { path: string }).path)).size;
   return { exit: 1, findings, summary: `${gate}: ${plural(findings.length, "finding")} in ${plural(files, "file")}` };
 }

@@ -783,6 +783,12 @@ const edges: readonly Case[] = [
   },
   {
     rule: "publish-extra-write",
+    name: "the publish job is granted write-all",
+    change: () => ({ release: swap(release, "    permissions:\n      contents: read\n      id-token: write\n", "    permissions: write-all\n") }),
+    expected: (c) => [at("release", c.release ?? "", "permissions: write-all", "publish-extra-write", "the publish job's permissions must be exactly contents: read and id-token: write")],
+  },
+  {
+    rule: "publish-extra-write",
     name: "the publish job's permissions lack contents: read",
     change: () => ({ release: swap(release, "      contents: read\n      id-token: write\n", "      id-token: write\n") }),
     expected: (c) => [at("release", c.release ?? "", "    permissions:", "publish-extra-write", "the publish job's permissions lack contents: read")],
@@ -1020,6 +1026,12 @@ const edges: readonly Case[] = [
       ).replace("    needs: [release-base, gates, prepare]\n", "    needs: [release-base, gates, prepare, 7]\n"),
     }),
     expected: () => [],
+  },
+  {
+    rule: "dry-run-graph",
+    name: "only release.yml's upload step passes a tag input, which only the release-prepare step may drop",
+    change: () => ({ release: swap(release, "          name: release-tarballs\n          path: ${{ steps.prepare.outputs.tarballs }}/*.tgz\n", "          name: release-tarballs\n          path: ${{ steps.prepare.outputs.tarballs }}/*.tgz\n          tag: x\n") }),
+    expected: () => [`${dryRunPath}:${String(lineOf(dryRun, `      - uses: ${upload}`))}: release-workflow: dry-run-graph: prepare's step 5 differs from release.yml's (the allowed differences: check-tag --no-tag, and no tag for the release-prepare action)`],
   },
   {
     rule: "dry-run-graph",

@@ -82,7 +82,9 @@ function failed(lines: readonly string[]): StepResult {
 
 /** The first line of a command's output, for a message: its stderr, else its stdout, at most 200 characters. */
 function detail(result: CommandResult): string {
-  const text = (result.stderr.trim() === "" ? result.stdout : result.stderr).trim().split(/\r?\n/)[0] ?? "";
+  const source = result.stderr.trim() === "" ? result.stdout : result.stderr;
+  // A split gives at least one item.
+  const [text] = source.trim().split(/\r?\n/) as [string, ...string[]];
   return text === "" ? `exit ${String(result.exitCode)}` : `exit ${String(result.exitCode)}: ${text.slice(0, 200)}`;
 }
 
@@ -241,8 +243,10 @@ export function atLeast(version: string, minimum: string): boolean {
   const have = versionParts(version);
   const need = versionParts(minimum);
   if (have === undefined || need === undefined) return false;
-  for (let index = 0; index < 3; index += 1) {
-    if (have[index] !== need[index]) return Number(have[index]) > Number(need[index]);
+  for (const index of [0, 1, 2] as const) {
+    if (have[index] === need[index]) continue;
+    // Stryker disable next-line EqualityOperator: equivalent, the parts differ here, so > and >= agree
+    return have[index] > need[index];
   }
   return true;
 }
@@ -262,6 +266,7 @@ export async function publish(
 ): Promise<StepResult> {
   const tarballs = packageTarballs(input.files);
   if (typeof tarballs === "string") return cannotRun(`publish: ${tarballs}`);
+  // Stryker disable next-line StringLiteral: equivalent, a missing digest reads as text no 64-hex pattern matches, whatever that text is
   const missing = releasePackages.filter((pkg) => !/^[0-9a-f]{64}$/.test(input.expected[pkg.output] ?? ""));
   if (missing.length > 0) return cannotRun(`publish: no expected digest for ${missing.map((pkg) => pkg.output).join(", ")} (from needs.prepare.outputs)`);
   const mismatches = tarballs
