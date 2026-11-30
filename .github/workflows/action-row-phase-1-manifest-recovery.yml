@@ -1,0 +1,33 @@
+name: Action Row exact replay and manifest recovery
+on:
+  push:
+    branches: [ci/043-phase-1-manifest-c1f20a25]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/043-single-link-action-row
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'c1f20a259e83762af4774524b321229396ac6667', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "c1f20a259e83762af4774524b321229396ac6667"
+          .specify/extensions/story/scripts/tdd-check.sh 1 > "$RUNNER_TEMP/exact-replay.json"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          for f in "$dir"/tdd-check.json "$dir"/check-*.log; do base64 -w 2400 "$f" | sed "s/^/EXACT_PHASE_REPLAY $(basename "$f") /"; done
+          jq -e --arg head 'c1f20a259e83762af4774524b321229396ac6667' --arg base '7faa61e2fda718691d8243b537ee7db66b80e477' '.head == $head and .base == $base and .status == "pass" and .head_exit == 0 and (.problems | length == 0) and .final_tests_on_base_exit == 1 and .final_tests_on_scaffold_exit == null and (.red_commits[0].evidence.assertions | length == 10)' "$RUNNER_TEMP/exact-replay.json" >/dev/null
+  manifest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'c1f20a259e83762af4774524b321229396ac6667', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:manifest
