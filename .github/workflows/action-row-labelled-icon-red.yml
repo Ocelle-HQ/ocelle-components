@@ -1,0 +1,28 @@
+name: Prove Action Row labelled icon red
+on:
+  push:
+    branches: [ci/043-phase-1-labelled-icon-red]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/043-single-link-action-row
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  red:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '001d499d334173f522f5776e45e3658082a5451e', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Reproduce the slotted icon name in both native controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "001d499d334173f522f5776e45e3658082a5451e"
+          test "$(git rev-parse HEAD^)" = "c1f20a259e83762af4774524b321229396ac6667"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          .specify/extensions/story/scripts/red.sh 1 fix-1 | tee "$RUNNER_TEMP/action-row-labelled-icon-red.json"
+          jq -e --arg head '001d499d334173f522f5776e45e3658082a5451e' '.sha == $head and .tests_only and .red and .recorded and .exit_code == 1 and (.evidence.assertions | length == 4) and ([.evidence.assertions[] | select(.file == "packages/elements/test/action-row.test.ts")] | length == 2) and ([.evidence.assertions[] | select(.file == "packages/elements/test/browser/action-row.test.ts")] | length == 2) and all(.evidence.assertions[]; (.diagnostic | contains("Folder Open project")) and (.diagnostic | contains("Archive Open project")))' "$RUNNER_TEMP/action-row-labelled-icon-red.json" >/dev/null
+          grep -Fx 'fix-1 001d499d334173f522f5776e45e3658082a5451e' "$dir/red-commits"
+          for f in red-commits red-fix-1.log; do base64 -w 2400 "$dir/$f" | sed "s/^/ACTION_ROW_ICON_RED $f /"; done
