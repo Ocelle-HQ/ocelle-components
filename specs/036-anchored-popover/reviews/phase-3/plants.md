@@ -1,6 +1,6 @@
 # Plants of Phase 3
 
-- base: 1c57ea49e366c701ea7f1e72d8c44c4ce143b26d
+- base: 46faad87f79ebe83d22366a4f2ecb848d77822bc
 - candidate: 828af9d81e2294ca19ea854c79b21f6e4545c549
 - selector: `pnpm run gate:plants -- --affected 1c57ea49e366c701ea7f1e72d8c44c4ce143b26d --list`
 - selector exit: 0
