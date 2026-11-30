@@ -13,13 +13,13 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           github-token: ${{ github.token }}
-          run-id: 46452156518
+          run-id: 46452937473
           name: anchored-popover-phase-3-replay
           path: ${{ runner.temp }}/p3-phase-replay
       - shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/p3-phase-replay"
-          for key in tdd-check.json check-final-tests-on-base.log check-head.log; do
+          for key in tdd-check.json check-red-phase.log check-final-tests-on-base.log check-head.log; do
             find . -name "$key" -type f -print -exec cat '{}' \;
           done
