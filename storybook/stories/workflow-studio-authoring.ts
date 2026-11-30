@@ -121,8 +121,7 @@ function focusedControl(root: HTMLElement): Element | null {
 }
 
 function operable(control: Element): boolean {
-  return control.isConnected && control.getClientRects().length > 0
-    && getComputedStyle(control).visibility === "visible"
+  return control.checkVisibility({ visibilityProperty: true })
     && !control.matches(":disabled, [disabled], [unavailable], [aria-disabled=true]")
     && control.closest("[inert]") === null;
 }
@@ -142,9 +141,6 @@ export function renderWorkflowStudioAuthoring({
 }: AuthoringOptions = {}): AuthoringFixture {
   let steps = startingSteps(scenario);
   let connections = startingConnections(scenario);
-  let selectedId = steps.some(({ id }) => id === reviewId) ? reviewId : null;
-  let activeMode = mode;
-  let drawerPresented = compact && inspectorOpen && selectedId === reviewId;
   let drawerOpener: Button | undefined;
   const root = document.createElement("article");
   root.dataset.story = "workflow-studio-authoring";
@@ -201,6 +197,8 @@ export function renderWorkflowStudioAuthoring({
 
   const canvas = document.createElement("ocelle-workflow-canvas");
   canvas.dataset.workflowCanvas = "";
+  canvas.mode = mode;
+  canvas.selectedNodeId = hasReview() ? reviewId : null;
   canvas.layout = steps.flatMap(({ id }) => {
     const position = positions[id];
     if (position === undefined) return [];
@@ -227,42 +225,47 @@ export function renderWorkflowStudioAuthoring({
   const drawer = document.createElement("ocelle-drawer");
   drawer.dataset.workflowDrawer = "";
   drawer.label = "Reviewer inspector";
-  drawer.open = drawerPresented;
+  // The native drawer keeps its contents during the close animation.
+  let drawerPresented = false;
+  if (compact && inspectorOpen && canvas.selectedNodeId === reviewId) openDrawer();
   root.append(commands, layout, drawer);
 
   function showGraph(): void {
     canvas.graph = {
-      nodes: steps.map(({ id, label, kind, accountableRole, reviewer, outcomes }) => ({
-        id, label, kind, accountableRole, outcomes, invalid: id === reviewId && reviewer === "",
+      nodes: steps.map(({ reviewer, ...node }) => ({
+        ...node, invalid: node.id === reviewId && reviewer === "",
       })),
       connections,
     };
   }
 
+  function openDrawer(): void {
+    drawerPresented = true;
+    drawer.open = true;
+  }
+
   function placeReviewer(): void {
-    if (selectedId !== reviewId) {
-      if (drawerPresented) drawer.open = false;
-      else fields.remove();
+    const hasReviewer = canvas.selectedNodeId === reviewId;
+    if (drawerPresented && !(hasReviewer && layout.narrow)) {
+      drawer.open = false;
       return;
     }
-    if (layout.narrow) {
-      fields.removeAttribute("slot");
-      if (fields.parentElement !== drawer) drawer.append(fields);
-    } else if (drawerPresented) {
-      drawer.open = false;
-    } else {
-      fields.slot = "inspector";
-      if (fields.parentElement !== layout) layout.append(fields);
+    if (!hasReviewer) {
+      fields.remove();
+      return;
     }
+    const inspector = layout.narrow ? drawer : layout;
+    if (layout.narrow) fields.removeAttribute("slot");
+    else fields.slot = "inspector";
+    if (fields.parentElement !== inspector) inspector.append(fields);
   }
 
   function updateSelection(): void {
-    const selected = steps.find(({ id }) => id === selectedId);
+    const selected = steps.find(({ id }) => id === canvas.selectedNodeId);
     const review = selected?.id === reviewId ? selected : undefined;
     const unassigned = review?.reviewer === "";
-    const authoring = activeMode === "author";
-    canvas.selectedNodeId = selectedId;
-    selector.value = selectedId ?? "";
+    const authoring = canvas.mode === "author";
+    selector.value = canvas.selectedNodeId ?? "";
     status.hidden = review === undefined;
     indicator.tone = unassigned ? "warning" : "success";
     statusLabel.data = unassigned ? "Reviewer unassigned" : "Reviewer assigned";
@@ -274,9 +277,9 @@ export function renderWorkflowStudioAuthoring({
       showStepAction(remove, true, `Remove ${selected.label}`);
     } else remove.remove();
 
-    field.disabled = !authoring;
-    const reviewer = review?.reviewer ?? "";
-    if (field.value !== reviewer) field.value = reviewer;
+    // Set the attribute before rendering so the form-associated disabled callback sees the new mode.
+    field.toggleAttribute("disabled", !authoring);
+    field.value = review?.reviewer ?? "";
     placeReviewer();
   }
 
@@ -289,16 +292,21 @@ export function renderWorkflowStudioAuthoring({
     if (button.textContent !== label) button.textContent = label;
   }
 
-  function selectStep(id: string | null): void {
-    if (id !== null && !steps.some((step) => step.id === id)) return;
-    selectedId = id;
+  function selectStep(id: string): void {
+    if (id !== "" && !steps.some((step) => step.id === id)) return;
+    canvas.selectedNodeId = id || null;
     layout.detailOpen = true;
     updateSelection();
+  }
+
+  function hasReview(): boolean {
+    return steps.some(({ id }) => id === reviewId);
   }
 
   function updateChooser(): void {
     selector.replaceChildren(new Option("Choose a step", ""), ...steps.map(({ label, id }) => new Option(label, id)));
     selector.disabled = steps.length === 0;
+    entry.unavailable = hasReview();
   }
 
   function insertStepAction(step: AuthoringStep, before: Button | undefined): void {
@@ -309,8 +317,7 @@ export function renderWorkflowStudioAuthoring({
   }
 
   function updateMode(): void {
-    const authoring = activeMode === "author";
-    canvas.mode = activeMode;
+    const authoring = canvas.mode === "author";
     inspect.textContent = authoring ? "Inspect workflow" : "Edit workflow";
     add.hidden = !authoring;
     entry.hidden = !authoring;
@@ -319,7 +326,7 @@ export function renderWorkflowStudioAuthoring({
   }
 
   function switchMode(): void {
-    activeMode = activeMode === "author" ? "read-only" : "author";
+    canvas.mode = canvas.mode === "author" ? "read-only" : "author";
     layout.detailOpen = true;
     updateMode();
   }
@@ -331,12 +338,11 @@ export function renderWorkflowStudioAuthoring({
   }
 
   function addReview(): void {
-    if (activeMode !== "author" || steps.some(({ id }) => id === reviewId)) return;
+    if (canvas.mode !== "author" || hasReview()) return;
     const index = steps.findIndex(({ id }) => id === publishDecision.id);
     const insertion = index < 0 ? steps.length : index;
-    steps = [...steps.slice(0, insertion), securityReview, ...steps.slice(insertion)];
+    steps = steps.toSpliced(insertion, 0, securityReview);
     canvas.layout = [...canvas.layout, { nodeId: reviewId, ...reviewPosition }];
-    entry.unavailable = true;
     const before = stepButtons.get(publishDecision.id) ?? (remove.parentElement === stepActions ? remove : undefined);
     insertStepAction(securityReview, before);
     updateChooser();
@@ -345,12 +351,12 @@ export function renderWorkflowStudioAuthoring({
   }
 
   async function removeSelectedStep(): Promise<void> {
-    if (activeMode !== "author" || selectedId === null) return;
-    const removedId = selectedId;
+    const removedId = canvas.selectedNodeId;
+    if (canvas.mode !== "author" || removedId === null) return;
     const index = steps.findIndex(({ id }) => id === removedId);
     const button = stepButtons.get(removedId);
     const active = focusedControl(root);
-    const ownsFocus = active === remove || active === button || active === finding || active === openInspector || active === field;
+    const ownsFocus = [remove, button, finding, openInspector, field].some((control) => control === active);
     const visible = ({ id }: AuthoringStep): boolean => {
       const candidate = stepButtons.get(id);
       return candidate !== undefined && operable(candidate);
@@ -361,28 +367,28 @@ export function renderWorkflowStudioAuthoring({
     canvas.layout = canvas.layout.filter(({ nodeId }) => nodeId !== removedId);
     button?.remove();
     stepButtons.delete(removedId);
-    if (removedId === reviewId) entry.unavailable = false;
-    selectedId = survivor?.id ?? steps[index]?.id ?? steps.at(-1)?.id ?? null;
+    canvas.selectedNodeId = survivor?.id ?? steps[index]?.id ?? steps.at(-1)?.id ?? null;
     notice.hidden = true;
     updateChooser();
     showGraph();
     updateSelection();
     if (ownsFocus && !drawerPresented) {
-      const target = survivor === undefined ? (steps.length === 0 ? add : selector) : stepButtons.get(survivor.id);
-      await target?.updateComplete;
-      target?.focus();
+      const target = (survivor === undefined ? undefined : stepButtons.get(survivor.id)) ?? fallbackControl();
+      await target.updateComplete;
+      target.focus();
     }
   }
 
+  function fallbackControl(): Button | HTMLElementTagNameMap["ocelle-form-select"] {
+    return steps.length > 0 ? selector : add;
+  }
+
   async function revealReviewer(opener: Button): Promise<void> {
-    if (selectedId !== reviewId) return;
+    if (!opener.isConnected) return;
     drawerOpener = opener;
     layout.detailOpen = true;
     placeReviewer();
-    if (layout.narrow) {
-      drawerPresented = true;
-      drawer.open = true;
-    }
+    if (layout.narrow) openDrawer();
     await Promise.all([layout.updateComplete, drawer.updateComplete, field.updateComplete]);
     if (canvas.selectedNodeId === reviewId && operable(field) && (!layout.narrow || drawer.open)) field.focus();
   }
@@ -395,15 +401,15 @@ export function renderWorkflowStudioAuthoring({
     await layout.updateComplete;
     if (!root.isConnected || drawer.open) return;
     const active = focusedControl(root);
-    if (active !== null && active !== layout && active !== root.ownerDocument.body
-      && active !== root.ownerDocument.documentElement && !drawer.contains(active) && operable(active)) return;
-    const target = opener !== undefined && operable(opener) ? opener : steps.length > 0 ? selector : add;
+    const paneFallbacks: readonly Element[] = [layout, root.ownerDocument.body, root.ownerDocument.documentElement];
+    if (active !== null && !paneFallbacks.includes(active) && !drawer.contains(active) && operable(active)) return;
+    const target = opener !== undefined && operable(opener) ? opener : fallbackControl();
     target.focus();
   }
 
-  selector.addEventListener("ocelle-form-select-change", () => { selectStep(selector.value === "" ? null : selector.value); });
+  selector.addEventListener("ocelle-form-select-change", () => { selectStep(selector.value); });
   field.addEventListener("ocelle-form-select-change", () => {
-    if (activeMode !== "author" || selectedId !== reviewId) return;
+    if (canvas.mode !== "author" || canvas.selectedNodeId !== reviewId) return;
     steps = steps.map((step) => step.id === reviewId ? { ...step, reviewer: field.value } : step);
     showGraph();
     updateSelection();
@@ -415,23 +421,23 @@ export function renderWorkflowStudioAuthoring({
     canvas.viewport = (event as CustomEvent<WorkflowCanvasViewportRequestDetail>).detail.viewport;
   });
   canvas.addEventListener("ocelle-workflow-canvas-position-request", (event) => {
-    if (activeMode !== "author") return;
+    if (canvas.mode !== "author") return;
     const { nodeId, position } = (event as CustomEvent<WorkflowCanvasPositionRequestDetail>).detail;
     canvas.layout = canvas.layout.map((item) => item.nodeId === nodeId ? { nodeId, ...position } : item);
   });
   canvas.addEventListener("ocelle-workflow-canvas-connection-request", (event) => {
-    if (activeMode !== "author") return;
+    if (canvas.mode !== "author") return;
     const { sourceId, outcomeId, destinationId, operation } = (event as CustomEvent<WorkflowCanvasConnectionRequestDetail>).detail;
     if (operation !== "disconnect" && destinationId === collectEvidence.id) {
       notice.textContent = "Collect evidence starts this workflow. Choose a later destination.";
       notice.hidden = false;
       return;
     }
-    const chosen = (edge: WorkflowCanvasConnection): boolean => edge.sourceId === sourceId && edge.outcomeId === outcomeId;
-    const accepted = { sourceId, outcomeId, destinationId };
-    if (operation === "disconnect") connections = connections.filter((edge) => !chosen(edge));
-    else if (connections.some(chosen)) connections = connections.map((edge) => chosen(edge) ? accepted : edge);
-    else connections = [...connections, accepted];
+    const current = connections.findIndex((edge) => edge.sourceId === sourceId && edge.outcomeId === outcomeId);
+    const hasConnection = current >= 0;
+    const insertion = hasConnection ? current : connections.length;
+    const replacement = operation === "disconnect" ? [] : [{ sourceId, outcomeId, destinationId }];
+    connections = connections.toSpliced(insertion, Number(hasConnection), ...replacement);
     notice.hidden = true;
     showGraph();
   });
@@ -451,17 +457,13 @@ export function renderWorkflowStudioAuthoring({
     layout.narrow = narrow;
     back.hidden = !narrow;
     placeReviewer();
-    if (carryReviewerFocus) {
-      drawerPresented = true;
-      drawer.open = true;
-    }
+    if (carryReviewerFocus) openDrawer();
   });
   resize.observe(layout, { box: "border-box" });
 
   for (const step of steps) {
     if (scenario !== "clipped" || step.id === reviewId) insertStepAction(step, undefined);
   }
-  entry.unavailable = selectedId === reviewId;
   updateChooser();
   showGraph();
   updateMode();
