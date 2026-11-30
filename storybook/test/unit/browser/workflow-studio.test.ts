@@ -492,7 +492,18 @@ describe("Workflow Studio authoring", () => {
     const mountedField = field(drawer);
     await expect.poll(activeElement).toBe(mountedField);
     expect(nativeDialog.open).toBe(true);
+    frame.style.setProperty("--ocelle-motion-base", "850ms");
     frame.style.inlineSize = "min(76rem, 100%)";
+    await expect.poll(() => [layout.narrow, drawer.open, nativeDialog.open]).toEqual([false, false, true]);
+    const closeDrawer = required(nativeDialog.querySelector<HTMLButtonElement>('[part="close-button"]'), "the native Close button");
+    const inlineRequests: Event[] = [];
+    openerHost.addEventListener("ocelle-button-activate", (event) => inlineRequests.push(event), { once: true });
+    closeDrawer.focus();
+    opener.click();
+    await settle(root);
+    expect(inlineRequests).toHaveLength(1);
+    expect(nativeDialog.open).toBe(true);
+    expect(activeElement()).toBe(closeDrawer);
     await expect.poll(() => closed.slice(4)).toEqual([{ reason: "host" }]);
     await expect.poll(() => [layout.narrow, nativeDialog.open]).toEqual([false, false]);
     await expect.poll(() => layout.querySelector("[data-inspector-fields]")?.getAttribute("slot")).toBe("inspector");
@@ -543,6 +554,23 @@ describe("Workflow Studio authoring", () => {
     expect(focusAtClose).toEqual([inspectAgain]);
     expect(inspectAgain.getAttribute("aria-disabled")).toBe("true");
     await expect.poll(activeElement).toBe(reopen);
+
+    await activate(reopenedFinding);
+    await expect.poll(activeElement).toBe(field(reopenedDrawer));
+    const restoredBeforeCollapse: (Element | null)[] = [];
+    const paneFocus: FocusEvent[] = [];
+    reopenedLayout.addEventListener("focusin", (event) => {
+      if (event.target === reopenedLayout) paneFocus.push(event);
+    });
+    reopened.root.addEventListener("ocelle-drawer-close", () => {
+      restoredBeforeCollapse.push(activeElement());
+      reopenedLayout.detailOpen = false;
+    }, { capture: true, once: true });
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => reopenedDialog.open).toBe(false);
+    await expect.poll(() => restoredBeforeCollapse).toEqual([reopenedFinding]);
+    await expect.poll(activeElement).toBe(selector);
+    expect(paneFocus).toHaveLength(1);
   });
 
   it("moves a named step visually and preserves the exact semantic serialization", async () => {
