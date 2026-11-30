@@ -77,9 +77,10 @@ const reviewPosition: WorkflowCanvasPoint = { x: 16, y: 16 };
 const positions: Readonly<Record<string, WorkflowCanvasPoint>> = {
   "collect-evidence": { x: 16, y: 300 },
   [reviewId]: reviewPosition,
-  "publish-decision": { x: 280, y: 16 },
-  "request-changes": { x: 280, y: 280 },
-  "record-decision": { x: 280, y: 476 },
+  "publish-decision": { x: 252, y: 192 },
+  "request-changes": { x: 252, y: 404 },
+  // The publication edge can reach the record without running through another card.
+  "record-decision": { x: 476, y: 16 },
 };
 
 const publishedEdge: WorkflowCanvasConnection = {
