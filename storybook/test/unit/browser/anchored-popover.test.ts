@@ -81,6 +81,8 @@ function pressed(light: HTMLButtonElement, dark: HTMLButtonElement): (string | n
 
 it("keeps exactly one fictional appearance pressed while the native panel closes and reopens", async () => {
   const fixture = await mount((host) => host.renderAnchoredPopoverAppearance(), "appearance", "Appearance menu");
+  const glyph = fixture.popover.querySelector('[slot="trigger"][aria-hidden="true"]');
+  expect(glyph?.textContent.trim(), "the named appearance trigger shows a decorative glyph").toMatch(/\S/u);
   const light = action(fixture, "Light");
   const dark = action(fixture, "Dark");
   expect([light.type, dark.type]).toEqual(["button", "button"]);
