@@ -18,3 +18,5 @@
 | `elements-ocelle-anchored-popover--profile-closed.dark.png` | `6f60560725b15eca17135461ff2c22497dcada06af1511f8554c4107aab0cca8` |
 | `elements-ocelle-anchored-popover--profile-open.light.png` | `4d0f7a347c8465f93e475f7d1c81ded0d0f2b096e3cbeb71ebb57e03feb73a95` |
 | `elements-ocelle-anchored-popover--profile-open.dark.png` | `79d5bd38ab233208c89bb98e126393fba01106ace02320597707ac00a79aba22` |
+
+The corrected accessible profile label produced byte-identical baselines in a separate scoped run on both pinned engines. [Re-capture comparison](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46452156518/job/141965282477)
