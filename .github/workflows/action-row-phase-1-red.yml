@@ -1,0 +1,54 @@
+name: Action Row Phase 1 tests-only red and pre-change proof
+on:
+  push:
+    branches: [ci/043-phase-1-red-a2623507]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/043-single-link-action-row
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  red:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'a262350763fe6fcfd392742ce20e7e74d3a8d7a7', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Record the canonical assertion red and verify the pre-change base
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "a262350763fe6fcfd392742ce20e7e74d3a8d7a7"
+          test "$(git rev-parse HEAD^)" = "f0b71df254b1eb1c715d6020a51429102d5b8bf2"
+          test -z "$(git status --porcelain)"
+          out="$RUNNER_TEMP/action-row-focused-red"
+          mkdir "$out"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          .specify/extensions/story/scripts/red.sh 1 phase | tee "$out/red.json"
+          cp "$dir/red-phase.log" "$out/"
+          report() { for f in "$out"/*; do base64 -w 2400 "$f" | sed "s/^/ACTION_ROW_RED $(basename "$f") /"; done; }
+          trap report EXIT
+          jq -e --arg head 'a262350763fe6fcfd392742ce20e7e74d3a8d7a7' '.sha == $head and .tests_only and .red and .recorded and .exit_code == 1' "$out/red.json"
+          test "$(cat "$dir/red-commits")" = "phase a262350763fe6fcfd392742ce20e7e74d3a8d7a7"
+          cp "$dir/red-commits" "$out/"
+          .specify/extensions/story/scripts/tdd-check.sh 1 > "$out/base-scaffold.json"
+          cp "$dir"/check-*.log "$out/"
+          jq -e --arg head 'a262350763fe6fcfd392742ce20e7e74d3a8d7a7' '.head == $head and .head_exit == 1 and .final_tests_on_base_exit == 1 and .final_tests_on_scaffold_exit == null and (.red_commits[0].evidence.assertions | length == 10) and (.problems | length == 1) and (.problems[0] | startswith("final tests on HEAD:"))' "$out/base-scaffold.json" >/dev/null
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: action-row-focused-red
+          path: ${{ runner.temp }}/action-row-focused-red/
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'a262350763fe6fcfd392742ce20e7e74d3a8d7a7', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:typecheck
+      - if: success() || failure()
+        run: pnpm run gate:lint
+      - if: success() || failure()
+        run: pnpm run gate:test-lint
