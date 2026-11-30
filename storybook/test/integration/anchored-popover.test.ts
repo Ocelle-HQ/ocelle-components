@@ -137,7 +137,7 @@ async function exerciseAppearance(page: Page, demo: Locator, alreadyOpen: boolea
 }
 
 async function exerciseProfile(page: Page, demo: Locator, alreadyOpen: boolean): Promise<void> {
-  const trigger = demo.getByRole("button", { name: "Profile menu", exact: true });
+  const trigger = demo.getByRole("button", { name: "AR profile menu", exact: true });
   const panel = demo.locator('[part="surface"]');
   const signOut = demo.getByRole("button", { name: "Sign out", exact: true });
   const initials = demo.locator('ocelle-anchored-popover [slot="trigger"][aria-hidden="true"]');
@@ -155,10 +155,16 @@ async function exerciseProfile(page: Page, demo: Locator, alreadyOpen: boolean):
 
   await trigger.click();
   await expectOpen(trigger, panel, true);
+  await signOut.click();
+  expect(await demo.getAttribute("data-sign-out-count"), "a real pointer activation sends exactly one additional host callback").toBe("2");
+  await expectOpen(trigger, panel, false);
+
+  await trigger.click();
+  await expectOpen(trigger, panel, true);
   await trigger.focus();
   await page.keyboard.press("Escape");
   await expectOpen(trigger, panel, false);
-  expect(await demo.getAttribute("data-sign-out-count"), "reopening and dismissing does not invoke the callback").toBe("1");
+  expect(await demo.getAttribute("data-sign-out-count"), "reopening and dismissing does not invoke the callback").toBe("2");
 }
 
 const exercises = { appearance: exerciseAppearance, profile: exerciseProfile };

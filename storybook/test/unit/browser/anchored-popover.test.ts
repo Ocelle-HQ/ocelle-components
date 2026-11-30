@@ -47,8 +47,10 @@ async function mount(render: (host: DemoHost) => HTMLElement, demo: string, menu
   const trigger = required(popover.shadowRoot?.querySelector<HTMLButtonElement>("button[part=trigger]"), "native trigger");
   const panel = required(popover.shadowRoot?.querySelector<HTMLElement>("[part=surface]"), "native surface");
   expect(fixture.dataset.anchoredPopoverDemo).toBe(demo);
+  const initials = popover.querySelector('[slot="trigger"][aria-hidden="true"]')?.textContent.trim() ?? "";
+  const visibleName = demo === "profile" ? `${initials} ${menuName.toLowerCase()}` : menuName;
   expect([trigger.type, trigger.getAttribute("aria-label"), trigger.getAttribute("aria-expanded")])
-    .toEqual(["button", menuName, "false"]);
+    .toEqual(["button", visibleName, "false"]);
   expect(panel.matches(":popover-open")).toBe(false);
   return { popover, trigger, panel };
 }
@@ -119,6 +121,7 @@ it("invokes the fictional host's Sign out callback once per native activation", 
   expect(signOut.type).toBe("button");
   const initials = fixture.popover.querySelector('[slot="trigger"][aria-hidden="true"]');
   expect(initials?.textContent.trim()).toMatch(/^[A-Z]{1,3}$/);
+  expect(fixture.trigger.getAttribute("aria-label")).toBe(`${initials?.textContent.trim() ?? ""} profile menu`);
   expect(signOuts).toBe(0);
 
   for (const activation of [1, 2]) {
