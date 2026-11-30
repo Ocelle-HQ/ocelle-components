@@ -108,7 +108,7 @@ function startingConnections(scenario: Scenario): readonly WorkflowCanvasConnect
   ];
 }
 
-function action(label: string, activate: () => void): Button {
+function action(label: string | null, activate: () => void): Button {
   const button = document.createElement("ocelle-button");
   button.textContent = label;
   button.addEventListener("ocelle-button-activate", activate);
@@ -151,7 +151,7 @@ export function renderWorkflowStudioAuthoring({
   commands.toggleAttribute("data-workflow-actions");
   const add = action("Add step", () => { void showPalette(); });
   add.toggleAttribute("data-add-step");
-  const inspect = action("Inspect workflow", switchMode);
+  const inspect = action(null, switchMode);
   inspect.toggleAttribute("data-inspect-workflow");
   const selector = document.createElement("ocelle-form-select");
   selector.toggleAttribute("data-step-selector");
@@ -184,15 +184,15 @@ export function renderWorkflowStudioAuthoring({
   stepActions.setAttribute("role", "group");
   stepActions.setAttribute("aria-label", "Workflow step actions");
   const stepButtons = new Map<string, Button>();
-  const finding = action("", () => { void revealReviewer(finding); });
+  const finding = action(null, () => { void revealReviewer(finding); });
   finding.toggleAttribute("data-finding");
-  const openInspector = action("", () => { void revealReviewer(openInspector); });
+  const openInspector = action(null, () => { void revealReviewer(openInspector); });
   openInspector.toggleAttribute("data-open-inspector");
-  const remove = action("", () => { void removeSelectedStep(); });
+  const remove = action(null, () => { void removeSelectedStep(); });
   const status = document.createElement("p");
   status.toggleAttribute("data-reviewer-status");
   const indicator = document.createElement("ocelle-status-indicator");
-  const statusLabel = document.createTextNode("");
+  const statusLabel = new Text();
   status.append(indicator, statusLabel);
 
   const canvas = document.createElement("ocelle-workflow-canvas");
@@ -262,6 +262,7 @@ export function renderWorkflowStudioAuthoring({
     const review = selected?.id === reviewId ? selected : undefined;
     const unassigned = review?.reviewer === "";
     const authoring = canvas.mode === "author";
+    entry.unavailable = !authoring || hasReview();
     selector.value = canvas.selectedNodeId ?? "";
     status.hidden = review === undefined;
     indicator.tone = unassigned ? "warning" : "success";
@@ -303,13 +304,12 @@ export function renderWorkflowStudioAuthoring({
   function updateChooser(): void {
     selector.replaceChildren(new Option("Choose a step", ""), ...steps.map(({ label, id }) => new Option(label, id)));
     selector.disabled = steps.length === 0;
-    entry.unavailable = hasReview();
   }
 
-  function insertStepAction(step: AuthoringStep, before: Button | undefined): void {
+  function insertStepAction(step: AuthoringStep, before: Button | null = null): void {
     const select = action(`Select ${step.label}`, () => { selectStep(step.id); });
     select.dataset.selectStep = step.id;
-    stepActions.insertBefore(select, before ?? null);
+    stepActions.insertBefore(select, before);
     stepButtons.set(step.id, select);
   }
 
@@ -335,12 +335,11 @@ export function renderWorkflowStudioAuthoring({
   }
 
   function addReview(): void {
-    if (canvas.mode !== "author" || hasReview()) return;
     const index = steps.findIndex(({ id }) => id === publishDecision.id);
-    const insertion = index < 0 ? steps.length : index;
+    const insertion = index === -1 ? steps.length : index;
     steps = steps.toSpliced(insertion, 0, securityReview);
     canvas.layout = [...canvas.layout, { nodeId: reviewId, ...reviewPosition }];
-    const before = stepButtons.get(publishDecision.id) ?? (remove.parentElement === stepActions ? remove : undefined);
+    const before = stepButtons.get(publishDecision.id) ?? stepActions.querySelector<Button>("[data-remove-step]");
     insertStepAction(securityReview, before);
     updateChooser();
     showGraph();
@@ -423,14 +422,12 @@ export function renderWorkflowStudioAuthoring({
     canvas.viewport = (event as CustomEvent<WorkflowCanvasViewportRequestDetail>).detail.viewport;
   });
   canvas.addEventListener("ocelle-workflow-canvas-position-request", (event) => {
-    if (canvas.mode !== "author") return;
     const { nodeId, position } = (event as CustomEvent<WorkflowCanvasPositionRequestDetail>).detail;
     canvas.layout = canvas.layout.map((item) => item.nodeId === nodeId ? { nodeId, ...position } : item);
   });
   canvas.addEventListener("ocelle-workflow-canvas-connection-request", (event) => {
-    if (canvas.mode !== "author") return;
     const { sourceId, outcomeId, destinationId, operation } = (event as CustomEvent<WorkflowCanvasConnectionRequestDetail>).detail;
-    if (operation !== "disconnect" && destinationId === collectEvidence.id) {
+    if (destinationId === collectEvidence.id) {
       notice.textContent = "Collect evidence starts this workflow. Choose a later destination.";
       notice.hidden = false;
       return;
@@ -464,7 +461,7 @@ export function renderWorkflowStudioAuthoring({
   resize.observe(layout, { box: "border-box" });
 
   for (const step of steps) {
-    if (scenario !== "clipped" || step.id === reviewId) insertStepAction(step, undefined);
+    if (scenario !== "clipped" || step.id === reviewId) insertStepAction(step);
   }
   updateChooser();
   showGraph();
