@@ -1,0 +1,464 @@
+/// <reference types="vite/client" />
+import { afterEach, describe, expect, it } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
+import "../../../../packages/elements/src/ocelle-action-row.ts";
+import "../../../../packages/elements/src/ocelle-button.ts";
+import "../../../../packages/elements/src/ocelle-drawer.ts";
+import "../../../../packages/elements/src/ocelle-form-select.ts";
+import "../../../../packages/elements/src/ocelle-list-detail.ts";
+import "../../../../packages/elements/src/ocelle-notice.ts";
+import "../../../../packages/elements/src/ocelle-status-indicator.ts";
+import "../../../../packages/elements/src/ocelle-workflow-canvas.ts";
+import { css } from "../../../../packages/tokens/src/generate.ts";
+import { source } from "../../../../packages/tokens/src/source.ts";
+import { renderWorkflowStudioAuthoring } from "../../../stories/workflow-studio-authoring.ts";
+
+type AuthoringOptions = NonNullable<Parameters<typeof renderWorkflowStudioAuthoring>[0]>;
+type Canvas = HTMLElementTagNameMap["ocelle-workflow-canvas"];
+type Connection = Canvas["graph"]["connections"][number];
+interface SemanticState {
+  readonly steps: readonly { readonly id: string; readonly reviewer: string }[];
+  readonly connections: readonly Connection[];
+}
+
+const stylePath = "../../../stories/workflow-studio.css";
+const styleModules = import.meta.glob<string>("../../../stories/workflow-studio.css", {
+  eager: true,
+  import: "default",
+  query: "?raw",
+});
+const reviewId = "security-review-1";
+const reviewer = "Avery Example";
+const unrelated: Connection = { sourceId: "publish-decision", outcomeId: "published", destinationId: "record-decision" };
+const eventNames = {
+  selection: "ocelle-workflow-node-select",
+  viewport: "ocelle-workflow-canvas-viewport-request",
+  position: "ocelle-workflow-canvas-position-request",
+  connection: "ocelle-workflow-canvas-connection-request",
+} as const;
+
+interface Observation {
+  readonly type: string;
+  readonly detail: unknown;
+}
+
+const initialSheets = document.adoptedStyleSheets;
+let fixtureFrame: HTMLElement | undefined;
+let viewportChanged = false;
+let mediaChanged = false;
+afterEach(async () => {
+  fixtureFrame?.remove();
+  document.adoptedStyleSheets = initialSheets;
+  if (mediaChanged) await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+  mediaChanged = false;
+  if (viewportChanged) await page.viewport(1280, 800);
+  viewportChanged = false;
+});
+
+function required<T>(element: T | null | undefined, label: string): T {
+  if (element === null || element === undefined) throw new Error(`The authoring fixture did not render ${label}`);
+  return element;
+}
+
+function readState(serialization: string): SemanticState {
+  return JSON.parse(serialization) as SemanticState;
+}
+
+function activeElement(): Element | null {
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement != null) active = active.shadowRoot.activeElement;
+  return active;
+}
+
+async function settle(root: HTMLElement): Promise<void> {
+  const elements = root.querySelectorAll("ocelle-action-row,ocelle-button,ocelle-drawer,ocelle-form-select,ocelle-list-detail,ocelle-notice,ocelle-workflow-canvas");
+  const updates = [...elements] as readonly (Element & { readonly updateComplete: Promise<boolean> })[];
+  await Promise.all(updates.map((element) => element.updateComplete));
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await Promise.all(updates.map((element) => element.updateComplete));
+}
+
+async function mount(options: AuthoringOptions = {}, constrained = false) {
+  const recipe = new CSSStyleSheet();
+  recipe.replaceSync(styleModules[stylePath] ?? "");
+  const tokens = new CSSStyleSheet();
+  tokens.replaceSync(css(source).replace(/@font-face\s*\{[^}]*\}/g, ""));
+  document.adoptedStyleSheets = [...initialSheets, tokens, recipe];
+
+  const fixture = renderWorkflowStudioAuthoring(options);
+  const frame = document.createElement("section");
+  frame.style.inlineSize = constrained ? "32rem" : "min(76rem, 100%)";
+  frame.append(fixture.root);
+  document.body.append(frame);
+  fixtureFrame = frame;
+  await settle(fixture.root);
+  const canvas = required(fixture.root.querySelector("ocelle-workflow-canvas"), "the workflow canvas");
+  const requests: Observation[] = [];
+  for (const type of Object.values(eventNames)) {
+    canvas.addEventListener(type, (event) => {
+      const { detail } = event as CustomEvent<unknown>;
+      requests.push({ type, detail: structuredClone(detail) });
+    }, { capture: true });
+  }
+  return { ...fixture, canvas, frame, requests };
+}
+
+function nativeButton(root: HTMLElement, selector: string, label: string): HTMLButtonElement {
+  const host = required(root.querySelector(selector), label);
+  const button = required(host.shadowRoot?.querySelector<HTMLButtonElement>("button[part=control]"), label);
+  expect(host.textContent?.trim(), "the native control belongs to the named fixture action").toBe(label);
+  return button;
+}
+
+function field(root: HTMLElement, selector = "[data-inspector-fields] ocelle-form-select"): HTMLSelectElement {
+  const host = required(root.querySelector(selector), "the form-select host");
+  return required(host.shadowRoot?.querySelector<HTMLSelectElement>("select[part=control]"), "the actual native select");
+}
+
+function command(canvas: Canvas, name: string): HTMLButtonElement {
+  return required(
+    [...canvas.shadowRoot?.querySelectorAll<HTMLButtonElement>("button") ?? []]
+      .find((button) => button.textContent?.trim() === name),
+    name,
+  );
+}
+
+async function activate(button: HTMLElement, by: "keyboard" | "pointer" = "keyboard"): Promise<void> {
+  const delivered: boolean[] = [];
+  button.addEventListener("click", (event) => delivered.push(event.isTrusted), { once: true });
+  if (by === "keyboard") {
+    button.focus();
+    expect(activeElement(), "the keyboard target can receive focus").toBe(button);
+    await userEvent.keyboard("{Enter}");
+  } else {
+    await userEvent.click(button);
+  }
+  expect(delivered, "the native action received exactly one trusted activation").toEqual([true]);
+}
+
+async function tap(button: HTMLElement): Promise<void> {
+  button.scrollIntoView({ block: "center", inline: "center" });
+  const { left, top, width, height } = button.getBoundingClientRect();
+  let x = left + width / 2;
+  let y = top + height / 2;
+  for (let view: Window = window; view.frameElement !== null; view = view.parent) {
+    const frame = view.frameElement;
+    const rect = frame.getBoundingClientRect();
+    x += rect.left + frame.clientLeft;
+    y += rect.top + frame.clientTop;
+  }
+  const delivered: string[] = [];
+  button.addEventListener("pointerdown", (event) => delivered.push(`${event.pointerType}:${String(event.isTrusted)}`), { once: true });
+  button.addEventListener("click", (event) => delivered.push(`click:${String(event.isTrusted)}`), { once: true });
+  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  try {
+    await cdp().send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await cdp().send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  }
+  await expect.poll(() => delivered).toEqual(["touch:true", "click:true"]);
+}
+
+async function disclose(canvas: Canvas): Promise<void> {
+  const summary = required(canvas.shadowRoot?.querySelector("summary"), "Canvas controls");
+  await activate(summary);
+  await expect.poll(() => summary.parentElement?.hasAttribute("open")).toBe(true);
+  await expect.poll(() => canvas.shadowRoot?.querySelector(".command-panel")).toBeInstanceOf(HTMLElement);
+}
+
+async function editConnection(canvas: Canvas, outcome: string, destination: string): Promise<void> {
+  await activate(command(canvas, "Edit connection"));
+  await canvas.updateComplete;
+  await activate(required(canvas.shadowRoot?.querySelector<HTMLElement>(`[data-source-id="${reviewId}"]`), "Security review source"));
+  await canvas.updateComplete;
+  await activate(required(canvas.shadowRoot?.querySelector<HTMLElement>(`[data-outcome-id="${outcome}"]`), "named outcome"));
+  await canvas.updateComplete;
+  await activate(required(canvas.shadowRoot?.querySelector<HTMLElement>(`[data-destination-id="${destination}"]`), "named destination"));
+  await canvas.updateComplete;
+  await activate(command(canvas, "Apply connection"));
+  await canvas.updateComplete;
+}
+
+function face(canvas: Canvas, id: string): SVGForeignObjectElement {
+  const node = [...canvas.shadowRoot?.querySelectorAll("ocelle-workflow-node") ?? []].find((item) => item.nodeId === id);
+  const element = node?.parentElement?.parentElement;
+  if (!(element instanceof SVGForeignObjectElement)) throw new Error(`No rendered canvas face for ${id}`);
+  return element;
+}
+
+function positionOnMap(canvas: Canvas, id: string): readonly [number, number] {
+  const map = required(canvas.shadowRoot?.querySelector("svg.map"), "the visible map").getBoundingClientRect();
+  const bounds = face(canvas, id).getBoundingClientRect();
+  return [Math.round(bounds.left - map.left), Math.round(bounds.top - map.top)];
+}
+
+function composedParent(element: Element): Element | null {
+  const root = element.getRootNode();
+  return element.assignedSlot ?? element.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+}
+
+function checkFocusOutline(button: HTMLButtonElement): void {
+  const style = getComputedStyle(button);
+  const width = Number.parseFloat(style.outlineWidth);
+  const extent = Math.max(0, width + Number.parseFloat(style.outlineOffset));
+  const rect = button.getBoundingClientRect();
+  const outline = { left: rect.left - extent, right: rect.right + extent, top: rect.top - extent, bottom: rect.bottom + extent };
+  expect([activeElement(), button.matches(":focus-visible"), style.outlineStyle]).toEqual([button, true, "solid"]);
+  expect(width).toBeGreaterThan(0);
+  expect(outline.left).toBeGreaterThanOrEqual(0);
+  expect(outline.right).toBeLessThanOrEqual(window.innerWidth);
+  expect(outline.top).toBeGreaterThanOrEqual(0);
+  expect(outline.bottom).toBeLessThanOrEqual(window.innerHeight);
+  const clipping = new Set(["auto", "scroll", "hidden", "clip"]);
+  const clipped: string[] = [];
+  for (let ancestor = composedParent(button); ancestor !== null; ancestor = composedParent(ancestor)) {
+    const style = getComputedStyle(ancestor);
+    const rect = ancestor.getBoundingClientRect();
+    const left = rect.left + ancestor.clientLeft;
+    const top = rect.top + ancestor.clientTop;
+    if (clipping.has(style.overflowX) && (outline.left < left || outline.right > left + ancestor.clientWidth)) clipped.push(ancestor.localName);
+    if (clipping.has(style.overflowY) && (outline.top < top || outline.bottom > top + ancestor.clientHeight)) clipped.push(ancestor.localName);
+  }
+  expect(clipped, "the visible ring fits inside every composed clipping ancestor").toEqual([]);
+}
+
+function controlTarget(button: HTMLElement, root: HTMLElement): void {
+  const tokenProbe = document.createElement("span");
+  tokenProbe.style.inlineSize = "var(--ocelle-target-min)";
+  tokenProbe.style.display = "block";
+  root.append(tokenProbe);
+  const target = tokenProbe.getBoundingClientRect().width;
+  tokenProbe.remove();
+  expect(target, "the minimum target token resolves to a positive length").toBeGreaterThan(0);
+  const rect = button.getBoundingClientRect();
+  expect(rect.width, "the native target meets the inline minimum").toBeGreaterThanOrEqual(target);
+  expect(rect.height, "the native target meets the block minimum").toBeGreaterThanOrEqual(target);
+}
+
+describe("Workflow Studio authoring", () => {
+  it("adds exactly one palette step through the keyboard and leaves its reviewer unassigned", async () => {
+    const { root, canvas, readSemanticSnapshot } = await mount();
+    const before = readState(readSemanticSnapshot());
+    const palette = nativeButton(root, "[data-workflow-palette] ocelle-action-row", "Add Security review");
+    await activate(palette);
+    await expect.poll(() => readState(readSemanticSnapshot()).steps.map(({ id }) => id))
+      .toEqual(["collect-evidence", reviewId, "publish-decision", "request-changes", "record-decision"]);
+    const state = readState(readSemanticSnapshot());
+    expect(state.steps.find(({ id }) => id === reviewId)?.reviewer).toBe("");
+    expect(state.steps.filter(({ id }) => id !== reviewId)).toEqual(before.steps);
+    expect(state.connections).toEqual(before.connections);
+    expect(root.querySelector("[data-finding]")?.textContent?.trim()).toBe("Missing reviewer for Security review");
+    await activate(nativeButton(root, `[data-select-step="${reviewId}"]`, "Select Security review"));
+    await expect.poll(() => canvas.selectedNodeId).toBe(reviewId);
+    expect(readState(readSemanticSnapshot()).connections).toEqual(before.connections);
+  });
+
+  it("focuses the real inline reviewer field from its finding and commits the named choice", async () => {
+    const { root, canvas, readSemanticSnapshot } = await mount({ scenario: "unassigned" });
+    const finding = nativeButton(root, "[data-finding]", "Missing reviewer for Security review");
+    await activate(finding);
+    await expect.poll(() => activeElement() === field(root)).toBe(true);
+    const native = field(root);
+    expect([native.value, native.selectedOptions.item(0)?.label, native.disabled]).toEqual(["", "Unassigned", false]);
+    const changes: string[] = [];
+    root.addEventListener("ocelle-form-select-change", (event) => {
+      changes.push((event as CustomEvent<{ readonly value: string }>).detail.value);
+    });
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => readState(readSemanticSnapshot()).steps.find(({ id }) => id === reviewId)?.reviewer).toBe(reviewer);
+    expect(changes).toEqual([reviewer]);
+    expect(root.querySelector("[data-finding]")).toBeNull();
+    expect(root.querySelector("[data-reviewer-status]")?.textContent?.trim()).toBe("Reviewer assigned");
+    expect(canvas.selectedNodeId).toBe(reviewId);
+  });
+
+  it("uses the drawer for a constrained recipe container without changing selection", async () => {
+    const { root, canvas, frame } = await mount({ scenario: "unassigned" }, true);
+    expect(window.innerWidth).toBeGreaterThan(frame.getBoundingClientRect().width);
+    const finding = nativeButton(root, "[data-finding]", "Missing reviewer for Security review");
+    controlTarget(finding, root);
+    await tap(finding);
+    await expect.poll(() => root.querySelector("ocelle-drawer")?.open).toBe(true);
+    const drawer = required(root.querySelector("ocelle-drawer"), "the reviewer drawer");
+    const actual = field(drawer);
+    await expect.poll(activeElement).toBe(actual);
+    expect(actual.selectedOptions.item(0)?.label).toBe("Unassigned");
+    expect(canvas.selectedNodeId).toBe(reviewId);
+    const closed: unknown[] = [];
+    drawer.addEventListener("ocelle-drawer-close", (event) => closed.push((event as CustomEvent<unknown>).detail));
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => closed).toEqual([{ reason: "escape" }]);
+    expect(drawer.open).toBe(false);
+    expect(activeElement()).toBe(finding);
+  });
+
+  it("moves a named step visually and preserves the exact semantic serialization", async () => {
+    const { canvas, readSemanticSnapshot, requests } = await mount({ scenario: "wired" });
+    const original = readSemanticSnapshot();
+    const picker = required(canvas.shadowRoot?.querySelector<HTMLSelectElement>(".navigator > label select"), "the canvas Step picker");
+    picker.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(picker.value).toBe(reviewId);
+    await disclose(canvas);
+    const beforePosition = positionOnMap(canvas, reviewId);
+    const x = required(canvas.shadowRoot?.querySelector<HTMLInputElement>('.move-position input[name="x"]'), "X position");
+    const y = required(canvas.shadowRoot?.querySelector<HTMLInputElement>('.move-position input[name="y"]'), "Y position");
+    await page.elementLocator(x).fill("64");
+    await page.elementLocator(y).fill("36");
+    await activate(command(canvas, "Move step"));
+    expect(requests).toEqual([{ type: eventNames.position, detail: { nodeId: reviewId, position: { x: 64, y: 36 } } }]);
+    await expect.poll(() => positionOnMap(canvas, reviewId)).toEqual([beforePosition[0] + 48, beforePosition[1] + 20]);
+    expect(readSemanticSnapshot()).toBe(original);
+  });
+
+  it("accepts a named destination edit without changing the other outcome or steps", async () => {
+    const { canvas, readSemanticSnapshot, requests } = await mount({ scenario: "wired" });
+    const before = readState(readSemanticSnapshot());
+    await disclose(canvas);
+    await editConnection(canvas, "approved", "record-decision");
+    expect(requests).toEqual([{ type: eventNames.connection, detail: { sourceId: reviewId, outcomeId: "approved", destinationId: "record-decision", operation: "reassign" } }]);
+    const expected = before.connections.map((edge) => edge.sourceId === reviewId && edge.outcomeId === "approved"
+      ? { ...edge, destinationId: "record-decision" } : edge);
+    await expect.poll(() => readState(readSemanticSnapshot()).connections).toEqual(expected);
+    expect(readState(readSemanticSnapshot()).steps).toEqual(before.steps);
+    expect(canvas.shadowRoot?.querySelector(".relationships")?.textContent).toContain("Security review · Approved → Record decision");
+    expect(canvas.shadowRoot?.querySelector(".relationships")?.textContent).toContain("Security review · Rejected → Request changes");
+  });
+
+  it("creates two separate named outcome edges without replacing the unrelated edge", async () => {
+    const { canvas, readSemanticSnapshot, requests } = await mount({ scenario: "unassigned" });
+    const before = readState(readSemanticSnapshot());
+    await disclose(canvas);
+    await editConnection(canvas, "approved", "publish-decision");
+    const approved: Connection = { sourceId: reviewId, outcomeId: "approved", destinationId: "publish-decision" };
+    expect(requests).toEqual([{ type: eventNames.connection, detail: { ...approved, operation: "connect" } }]);
+    await expect.poll(() => readState(readSemanticSnapshot()).connections).toContainEqual(approved);
+    await editConnection(canvas, "rejected", "request-changes");
+    const rejected: Connection = { sourceId: reviewId, outcomeId: "rejected", destinationId: "request-changes" };
+    const state = readState(readSemanticSnapshot());
+    expect(requests).toEqual([approved, rejected].map((detail) => ({ type: eventNames.connection, detail: { ...detail, operation: "connect" } })));
+    expect(state.connections).toEqual(expect.arrayContaining([approved, rejected, unrelated]));
+    expect(state.connections).toHaveLength(3);
+    expect(state.steps).toEqual(before.steps);
+  });
+
+  it("retains the accepted edge and announces a delivered rejected destination once", async () => {
+    const { root, canvas, readSemanticSnapshot, requests } = await mount({ scenario: "wired" });
+    const before = readSemanticSnapshot();
+    const notice = required(root.querySelector("ocelle-notice"), "the existing edit notice");
+    const shadow = required(notice.shadowRoot, "the notice live region");
+    const announcements: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        if (!(record.target instanceof Element) || !record.target.matches('[aria-live="polite"]')) continue;
+        for (const node of record.addedNodes) {
+          const value = node.textContent?.trim();
+          if (value) announcements.push(value);
+        }
+      }
+    });
+    observer.observe(shadow, { subtree: true, childList: true });
+    try {
+      await disclose(canvas);
+      await editConnection(canvas, "approved", "collect-evidence");
+      expect(requests).toEqual([{ type: eventNames.connection, detail: { sourceId: reviewId, outcomeId: "approved", destinationId: "collect-evidence", operation: "reassign" } }]);
+      await expect.poll(() => root.querySelector("ocelle-notice")?.hidden).toBe(false);
+      expect(readSemanticSnapshot()).toBe(before);
+      expect(canvas.shadowRoot?.querySelector(".relationships")?.textContent).toContain("Security review · Approved → Publish decision");
+      await expect.poll(() => announcements).toEqual([expect.stringContaining("Collect evidence")]);
+      expect(activeElement()).toBe(command(canvas, "Edit connection"));
+    } finally {
+      observer.disconnect();
+    }
+  });
+
+  it.each([
+    { scenario: "wired", focus: "next", survivingConnections: [unrelated] },
+    { scenario: "previous", focus: "previous", survivingConnections: [unrelated] },
+    { scenario: "clipped", focus: "selector", survivingConnections: [unrelated] },
+    { scenario: "sole-step", focus: "add", survivingConnections: [] },
+  ] as const)("removes only the selected step and restores $focus focus in the $scenario specimen", async ({ scenario, focus, survivingConnections }) => {
+    const { root, canvas, readSemanticSnapshot } = await mount({ scenario });
+    const before = readState(readSemanticSnapshot());
+    const remove = nativeButton(root, "[data-remove-step]", "Remove Security review");
+    await activate(remove);
+    await expect.poll(() => readState(readSemanticSnapshot()).steps).toEqual(before.steps.filter(({ id }) => id !== reviewId));
+    expect(readState(readSemanticSnapshot()).connections).toEqual(before.connections.filter((edge) => ![edge.sourceId, edge.destinationId].includes(reviewId)));
+    expect(canvas.layout.some(({ nodeId }) => nodeId === reviewId)).toBe(false);
+    expect(canvas.selectedNodeId).not.toBe(reviewId);
+    expect(root.querySelector(`[data-select-step="${reviewId}"]`)).toBeNull();
+    const target = focus === "add" ? nativeButton(root, "[data-add-step]", "Add step")
+      : focus === "selector" ? field(root, "[data-step-selector]")
+        : nativeButton(root, '[data-select-step="publish-decision"]', "Select Publish decision");
+    await expect.poll(activeElement).toBe(target);
+    expect(target.disabled).toBe(false);
+    expect(target.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(readState(readSemanticSnapshot()).connections).toEqual(survivingConnections);
+  });
+
+  it("keeps focus on an unaffected control while the remove action is delivered", async () => {
+    const { root, readSemanticSnapshot } = await mount({ scenario: "wired" });
+    const inspect = nativeButton(root, "[data-inspect-workflow]", "Inspect workflow");
+    const remove = nativeButton(root, "[data-remove-step]", "Remove Security review");
+    inspect.focus();
+    expect(activeElement()).toBe(inspect);
+    // Keep the focus owner outside the removal, while exercising the same trusted activation.
+    remove.addEventListener("pointerdown", (event) => event.preventDefault(), { once: true });
+    await activate(remove, "pointer");
+    await expect.poll(() => readState(readSemanticSnapshot()).steps.some(({ id }) => id === reviewId)).toBe(false);
+    expect(activeElement()).toBe(inspect);
+  });
+
+  it("changes to read-only while keeping delivered selection and viewport navigation", async () => {
+    const { root, canvas, readSemanticSnapshot, requests } = await mount({ scenario: "wired" });
+    const before = readSemanticSnapshot();
+    const beforeLayout = structuredClone(canvas.layout);
+    await activate(nativeButton(root, "[data-inspect-workflow]", "Inspect workflow"));
+    await expect.poll(() => canvas.mode).toBe("read-only");
+    const target = required(face(canvas, "collect-evidence").querySelector("ocelle-workflow-node")?.shadowRoot?.querySelector("button"), "the rendered Collect evidence canvas action");
+    await activate(target, "pointer");
+    await expect.poll(() => canvas.selectedNodeId).toBe("collect-evidence");
+    await disclose(canvas);
+    await activate(command(canvas, "Pan right"));
+    await expect.poll(() => canvas.viewport.x).toBe(64);
+    const navigation = [
+      { type: eventNames.selection, detail: { nodeId: "collect-evidence" } },
+      { type: eventNames.viewport, detail: { viewport: { x: 64, y: 0, scale: 1 } } },
+    ];
+    expect(requests).toEqual(navigation);
+    const destination = required(face(canvas, reviewId).querySelector("ocelle-workflow-node")?.shadowRoot?.querySelector("button"), "the rendered Security review canvas action");
+    const delivered: Observation[] = [];
+    target.addEventListener("pointerdown", (event) => delivered.push({ type: "down", detail: event.isTrusted }), { once: true });
+    destination.addEventListener("pointerup", (event) => delivered.push({ type: "up", detail: event.isTrusted }), { once: true });
+    await page.elementLocator(target).dropTo(page.elementLocator(destination));
+    expect(delivered).toEqual([{ type: "down", detail: true }, { type: "up", detail: true }]);
+    expect(requests).toEqual(navigation);
+    expect(readSemanticSnapshot()).toBe(before);
+    expect(canvas.layout).toEqual(beforeLayout);
+    expect(canvas.shadowRoot?.querySelector(".move-position, .connection-trigger, .move-handle, .outcome-handle")).toBeNull();
+  });
+
+  it("opens the real reviewer drawer and focuses the field at the narrow viewport", async () => {
+    await page.viewport(375, 750);
+    viewportChanged = true;
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    mediaChanged = true;
+    expect(window.matchMedia("(prefers-reduced-motion: reduce)").matches).toBe(true);
+    const { root, canvas } = await mount({ scenario: "unassigned", compact: true });
+    const finding = nativeButton(root, "[data-finding]", "Missing reviewer for Security review");
+    controlTarget(finding, root);
+    await userEvent.keyboard("{Tab}");
+    finding.focus();
+    checkFocusOutline(finding);
+    await activate(finding);
+    await expect.poll(() => root.querySelector("ocelle-drawer")?.open).toBe(true);
+    const drawer = required(root.querySelector("ocelle-drawer"), "the narrow reviewer drawer");
+    const actual = field(drawer);
+    await expect.poll(activeElement).toBe(actual);
+    const bounds = actual.getBoundingClientRect();
+    expect(bounds.left).toBeGreaterThanOrEqual(0);
+    expect(bounds.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(canvas.selectedNodeId).toBe(reviewId);
+  });
+});
