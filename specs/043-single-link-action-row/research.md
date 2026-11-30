@@ -6,7 +6,9 @@ The existing action row in mission 012 owns the native button and anchor, curren
 
 ## R2 — Keep decorative image and name proof separate
 
-Issue #69 shows that hiding the slot wrapper removes the image node but can leave the titled SVG in the computed name. Evaluate the same-shadow title reference for the affected fallback path. Op 022 found that a one-character title can have the correct computed name while the pinned Axe gate still reports an incomplete. Keep both name and image observations and the separate short-title Axe check in both native modes. Keep the native content name by placing the decorative wrapper outside the control if the reference route reproduces the blocking result. Preserve the moved host attribute contract so a blank value clears an override and an omitted value leaves it in effect. [Op 022 probe](../../ops/022-focus-trap-details-icon-name/reviews/phase-1/notes.md#L127)
+Issue #69 shows that hiding the slot wrapper removes the image node but can leave the titled SVG in the computed name. Evaluate the same-shadow title reference for the affected fallback path. Op 022 found that a one-character title can have the correct computed name while the pinned Axe gate still reports an incomplete. Keep both name and image observations and the separate short-title Axe check in both native modes. Preserve the moved host attribute contract so a blank value clears an override and an omitted value leaves it in effect. [Op 022 probe](../../ops/022-focus-trap-details-icon-name/reviews/phase-1/notes.md#L127)
+
+The round 3 probe found that moving the leading wrapper beside the native control can fix its name while breaking the inherited color and icon size from the public control part. Treat actual host part styling and native whole-row activation as compatibility conditions for every naming option, including a fallback prompted by Axe. [Round 3 finding](reviews/plan/round-3/lens-fresh.yaml)
 
 ## R3 — Provide independent text for unread state
 
