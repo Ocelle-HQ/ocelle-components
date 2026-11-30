@@ -1058,6 +1058,20 @@ const edges: readonly Case[] = [
     ],
   },
   {
+    // Phase 3 review round 2 (R2-01): a list read by a name ends the path, so the "step 1 differs" finding, whose path
+    // is jobs.prepare.steps.0, names the job's line and not the line of the list's first item.
+    rule: "dry-run-graph",
+    name: "the dry run's prepare is a list, not a mapping: every finding names the job's line",
+    change: () => ({ dryRun: swap(dryRun, dryPrepare, "  prepare:\n    - runs-on: ubuntu-24.04\n") }),
+    expected: (c) => [
+      at("dryRun", c.dryRun ?? "", "  prepare:", "prepare-needs-gates", "the prepare job must need gates"),
+      at("dryRun", c.dryRun ?? "", "  prepare:", "dry-run-graph", "prepare's needs differs from release.yml's"),
+      at("dryRun", c.dryRun ?? "", "  prepare:", "dry-run-graph", "prepare's outputs differs from release.yml's"),
+      at("dryRun", c.dryRun ?? "", "  prepare:", "dry-run-graph", "prepare's runs-on differs from release.yml's"),
+      at("dryRun", c.dryRun ?? "", "  prepare:", "dry-run-graph", "prepare's step 1 differs from release.yml's (the allowed differences: check-tag --no-tag, and no tag for the release-prepare action)"),
+    ],
+  },
+  {
     rule: "dry-run-graph",
     name: "check-tag may hold two blanks, and both release-prepare steps may pass another input",
     change: () => ({

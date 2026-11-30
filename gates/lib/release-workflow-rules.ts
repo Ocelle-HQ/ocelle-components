@@ -105,15 +105,16 @@ function parse(path: string, content: string | undefined): Source | string {
         at = lineAt(pair.key as Node) ?? at;
         node = pair.value;
       } else if (isSeq(node) && typeof key === "number") {
-        const item = node.items[key];
-        // Stryker disable next-line ConditionalExpression: equivalent, a missing item leaves the line as it is and the node undefined, so every later key also returns that line
-        if (item === undefined) return at;
-        at = lineAt(item as Node) ?? at;
+        // A missing item has no line, so the line stays as it is, and the undefined node ends the path at the next key.
+        const item: unknown = node.items[key];
+        at = lineAt(item as Node | undefined) ?? at;
         node = item;
-        // A scalar, or a list read by a name, ends the path. The branch is equivalent to going on with the next key, as
-        // a mutation run showed: no later key finds a pair in a scalar or a list, and every path the rules build that
-        // holds a list index reaches that list through maps. It stays for clarity, as one statement with no block.
-      } else return at;
+      } else {
+        // A scalar, an undefined node, or a list read by a name ends the path. The last is not the same as going on
+        // with the next key: the dry-run-graph path jobs.<id>.steps.<n> of a job written as a list reads that list
+        // by "steps", and must name the job's line, not the line of the list's item n.
+        return at;
+      }
     }
     return at;
   };
