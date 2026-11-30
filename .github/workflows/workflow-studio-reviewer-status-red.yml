@@ -1,0 +1,27 @@
+name: Prove Workflow Studio stale reviewer status red
+on:
+  push:
+    branches: [ci/039-phase-1-reviewer-status-red]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/039-workflow-studio-compositions
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  red:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '121d1fecc851ff9aabb940f4c5775df10e8e5010', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Reproduce the visible status after the final review is removed
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "121d1fecc851ff9aabb940f4c5775df10e8e5010"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          .specify/extensions/story/scripts/red.sh 1 fix-2 | tee "$RUNNER_TEMP/studio-reviewer-status-red.json"
+          jq -e --arg head '121d1fecc851ff9aabb940f4c5775df10e8e5010' '.sha == $head and .tests_only and .red and .recorded and .exit_code == 1 and (.evidence.assertions | length == 1) and (.evidence.assertions[0].test | contains("keeps focus on an unaffected control"))' "$RUNNER_TEMP/studio-reviewer-status-red.json" >/dev/null
+          grep -Fx 'fix-2 121d1fecc851ff9aabb940f4c5775df10e8e5010' "$dir/red-commits"
+          for f in red-commits red-fix-2.log; do base64 -w 2400 "$dir/$f" | sed "s/^/STUDIO_STATUS_RED $f /"; done
