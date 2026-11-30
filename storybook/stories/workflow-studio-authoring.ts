@@ -393,7 +393,7 @@ export function renderWorkflowStudioAuthoring({
     }
     await layout.updateComplete;
     await field.updateComplete;
-    if (fields.parentElement === layout && operable(field)) field.focus();
+    if (fields.parentElement === layout) field.focus();
   }
 
   async function returnDrawerFocus(): Promise<void> {
@@ -410,9 +410,10 @@ export function renderWorkflowStudioAuthoring({
   }
 
   selector.addEventListener("ocelle-form-select-change", () => { selectStep(selector.value); });
-  field.addEventListener("ocelle-form-select-change", () => {
+  field.addEventListener("ocelle-form-select-change", (event) => {
     if (canvas.mode !== "author" || canvas.selectedNodeId !== reviewId) return;
-    steps = steps.map((step) => step.id === reviewId ? { ...step, reviewer: field.value } : step);
+    const { value } = (event as CustomEvent<{ value: string }>).detail;
+    steps = steps.map((step) => step.id === reviewId ? { ...step, reviewer: value } : step);
     showGraph();
     updateSelection();
   });
