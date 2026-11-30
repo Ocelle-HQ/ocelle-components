@@ -1,0 +1,80 @@
+name: Anchored popover Phase 3 implementation proof
+on:
+  push:
+    branches:
+      - 'ci/036-phase-3-green'
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE: 036-anchored-popover-pilot
+  SPECIFY_FEATURE_DIRECTORY: specs/036-anchored-popover
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 19b089f72ccf7372cd81167e6f64ca3d7cdbd974
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Replay all three story and packaged proofs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "19b089f72ccf7372cd81167e6f64ca3d7cdbd974"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-3"
+          .specify/extensions/story/scripts/tdd-check.sh 3 > "$RUNNER_TEMP/phase3-replay.json"
+          jq -c '{head,base,status,head_exit,final_tests_on_base_exit,problems}' "$RUNNER_TEMP/phase3-replay.json"
+          jq -e --arg head 19b089f72ccf7372cd81167e6f64ca3d7cdbd974 '.head == $head and .status == "pass" and .head_exit == 0 and .final_tests_on_base_exit == 1' "$RUNNER_TEMP/phase3-replay.json"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: anchored-popover-phase-3-replay
+          path: |
+            specs/036-anchored-popover/reviews/phase-3/tdd-check.json
+            specs/036-anchored-popover/reviews/phase-3/check-*.log
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 19b089f72ccf7372cd81167e6f64ca3d7cdbd974
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:typecheck
+      - if: success() || failure()
+        run: pnpm run gate:lint
+      - if: success() || failure()
+        run: pnpm run gate:style-lint
+      - if: success() || failure()
+        run: pnpm run gate:test-lint
+      - if: success() || failure()
+        run: node tooling/speckit/bin/component-preflight.ts host --source storybook/stories/anchored-popover.ts --test storybook/test/unit/browser/anchored-popover.test.ts --project storybook-browser
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 19b089f72ccf7372cd81167e6f64ca3d7cdbd974
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: |
+          set -euo pipefail
+          pnpm --filter './packages/*' -r build
+          pnpm --filter @ocelle/storybook run build
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { parseIndex } from './gates/lib/storybook-index.ts';
+          const ids = parseIndex(readFileSync('storybook/dist/index.json', 'utf8')).map(({ id }) => id);
+          const popover = ids.filter(id => id.startsWith('elements-ocelle-anchored-popover--'));
+          console.log(JSON.stringify({ total: ids.length, popover }));
+          const expected = ['appearance-closed','appearance-open','profile-closed','profile-open'].map(id => 'elements-ocelle-anchored-popover--' + id);
+          if (popover.length !== expected.length || expected.some(id => !popover.includes(id))) process.exitCode = 1;
+          JS
