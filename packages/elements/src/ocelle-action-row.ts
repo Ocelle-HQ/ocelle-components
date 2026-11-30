@@ -106,7 +106,7 @@ function claimIcon(icon: Element, owner: symbol): void {
     updateIconVisibility(icon, previous);
     return;
   }
-  const visibility: IconVisibility = {
+  const visibility = {
     owner,
     authored: icon.getAttribute("aria-hidden"),
     managed: false,
@@ -114,7 +114,7 @@ function claimIcon(icon: Element, owner: symbol): void {
       rememberIconVisibility(icon, visibility, records);
       updateIconVisibility(icon, visibility);
     }),
-  };
+  } satisfies IconVisibility;
   iconVisibility.set(icon, visibility);
   visibility.observer.observe(icon, { attributeFilter: ["aria-hidden", "aria-label", "aria-labelledby", "title"] });
   updateIconVisibility(icon, visibility);
