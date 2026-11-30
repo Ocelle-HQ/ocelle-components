@@ -1,0 +1,23 @@
+name: Anchored popover Phase 3 affected Plants selection
+on:
+  push:
+    branches:
+      - 'ci/036-phase-3-plants-scope'
+permissions:
+  contents: read
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: c38b66a5c53b4cff17085ed8d832ee256518f9ef
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "c38b66a5c53b4cff17085ed8d832ee256518f9ef"
+          test "$(cat specs/036-anchored-popover/reviews/phase-3/base.sha)" = "1c57ea49e366c701ea7f1e72d8c44c4ce143b26d"
+          pnpm run gate:plants -- --affected 1c57ea49e366c701ea7f1e72d8c44c4ce143b26d --list
