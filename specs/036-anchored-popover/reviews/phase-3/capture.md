@@ -20,3 +20,5 @@
 | `elements-ocelle-anchored-popover--profile-open.dark.png` | `79d5bd38ab233208c89bb98e126393fba01106ace02320597707ac00a79aba22` |
 
 The corrected accessible profile label produced byte-identical baselines in a separate scoped run on both pinned engines. [Re-capture comparison](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46452156518/job/141965282477)
+
+Image pin `mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0` for `linux/amd64`. The successful capture step took 105 seconds, from 2026-11-30T15:21:00Z through 2026-11-30T15:22:45Z.
