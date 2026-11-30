@@ -1,0 +1,58 @@
+name: Verify and stage both measured Workflow Studio authoring baselines
+on:
+  push:
+    branches:
+      - 'ci/039-phase-1-ingest-1ef54b70'
+permissions:
+  actions: read
+  contents: write
+jobs:
+  ingest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 1ef54b709672dd7f338049c1e9f134ab8c66088d
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46498479273
+          name: studio-phase-1-baselines
+          path: ${{ runner.temp }}/studio-authoring-capture
+      - name: Verify the capture manifest and sign off only the two measured baselines
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "Ocelle-HQ/ocelle-components"
+          test "$(git rev-parse HEAD)" = "1ef54b709672dd7f338049c1e9f134ab8c66088d"
+          test "$(git rev-parse 'HEAD^{tree}')" = "15768a5498d61e8632f5bf113fd12dfe2f0e9a51"
+          test -z "$(git status --porcelain)"
+          node --input-type=module <<'JS'
+          import { createHash } from 'node:crypto';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const folder = join(process.env.RUNNER_TEMP, 'studio-authoring-capture');
+          const receipt = JSON.parse(readFileSync(join(folder, 'capture.json'), 'utf8'));
+          const names = ["workflow-studio-authoring--journey.dark.png","workflow-studio-authoring--journey.light.png"];
+          if (receipt.head !== '1ef54b709672dd7f338049c1e9f134ab8c66088d' || receipt.tree !== '15768a5498d61e8632f5bf113fd12dfe2f0e9a51' || receipt.runId !== '46498479273' || receipt.attempt !== '1' || receipt.engines.join(',') !== 'docker,podman' || JSON.stringify(receipt.files.map(x=>x.name).sort()) !== JSON.stringify(names)) throw Error('Unexpected capture receipt');
+          if (JSON.stringify(receipt.pin) !== JSON.stringify(JSON.parse(readFileSync('storybook/visual/container.json', 'utf8')))) throw Error('Capture runtime pin does not match the tested tree');
+          for (const f of receipt.files) {
+            const bytes = readFileSync(join(folder, 'baselines', f.name));
+            const digest = createHash('sha256').update(bytes).digest('hex');
+            const blob = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+            if (digest !== f.sha256 || blob !== f.blob || bytes.readUInt32BE(16) !== f.width || bytes.readUInt32BE(20) !== f.height) throw Error('Baseline bytes do not match the captured receipt: ' + f.name);
+            writeFileSync(join('storybook/baselines', f.name), bytes, { flag: 'wx' });
+          }
+          JS
+          test "$(git status --porcelain --untracked-files=all | wc -l)" = 2
+          git add -- storybook/baselines/workflow-studio-authoring--journey.dark.png storybook/baselines/workflow-studio-authoring--journey.light.png
+          git config --local user.name 'Ocelle hosted baseline capture'
+          git config --local user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -c core.hooksPath=/dev/null commit -s -m 'test(studio): add the measured authoring story baselines'
+          test -z "$(git status --porcelain)"
+          test -z "$(git ls-remote --heads origin refs/heads/ci/039-phase-1-baselines-1ef54b70)"
+          git -c core.hooksPath=/dev/null push origin "HEAD:refs/heads/ci/039-phase-1-baselines-1ef54b70"
+          git rev-parse HEAD
