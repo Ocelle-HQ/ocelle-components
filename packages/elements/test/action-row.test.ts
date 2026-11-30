@@ -290,6 +290,77 @@ describe("ocelle-action-row's name and description sources, in process", () => {
   });
 });
 
+const rowModes = [
+  { role: "button", destination: "", key: " " },
+  { role: "link", destination: ' href="#project"', key: "Enter" },
+] as const;
+
+const folderIcon = '<svg id="folder-icon" slot="icon" viewBox="0 0 16 16"><title>Folder</title><path d="M2 2h12v12H2z"/></svg>';
+const trailingIcon = '<svg slot="trailing" viewBox="0 0 16 16"><title>Arrow</title><path d="M2 2h12v12H2z"/></svg>';
+
+async function rowAccessibility() {
+  const { role, name, description } = await driver.axState("r", '[part="control"]');
+  const images = (await driver.axSubtree("r")).filter((node) => node.role === "image").map((node) => node.name);
+  return { role, name, description, images };
+}
+
+describe("ocelle-action-row's decorative artwork, in process", () => {
+  it.each(rowModes)("keeps titled SVGs out of the native $role's name and subtree while retaining keyboard activation", async ({ role, destination, key }) => {
+    await driver.mount(
+      `<ocelle-action-row id="r" row-id="project"${destination}>${folderIcon}Open project` +
+      `<span slot="description">Due Friday</span>${trailingIcon}</ocelle-action-row>`,
+    );
+    const accessibility = await rowAccessibility();
+    await driver.events("r", ["click", "ocelle-action-row-activate"]);
+    await driver.focus("r");
+    await driver.press(key);
+    const events = (await driver.takeEvents()).filter((event) => event.at === "ocelle-action-row#r");
+    expect({
+      accessibility,
+      clicks: events.filter((event) => event.type === "click").map((event) => event.isTrusted),
+      activations: events.filter((event) => event.type === "ocelle-action-row-activate").map((event) => event.detail),
+    }).toEqual({
+      accessibility: { role, name: "Open project", description: "Due Friday", images: [] },
+      clicks: [true],
+      activations: [{ rowId: "project" }],
+    });
+  });
+
+  it.each(rowModes)("preserves the $role's name and description precedence as the title and its decorative artwork change", async ({ role, destination }) => {
+    await driver.mount(
+      '<p id="owner">Project owner</p><p id="due">Review tomorrow</p>' +
+      `<ocelle-action-row id="r"${destination} label="Open record" aria-label="Inspect project" aria-labelledby="owner" aria-describedby="due">` +
+      `${folderIcon}<span id="row-title">Open project</span><span slot="description">Due Friday</span>${trailingIcon}</ocelle-action-row>`,
+    );
+    const references = await rowAccessibility();
+    await driver.setAttribute("r", "aria-labelledby", " ");
+    const hostLabel = await rowAccessibility();
+    await driver.setAttribute("r", "aria-label", "");
+    const configuredLabel = await rowAccessibility();
+    await driver.batch([
+      { op: "attribute", id: "r", name: "label", value: null },
+      { op: "attribute", id: "r", name: "aria-describedby", value: "" },
+    ]);
+    const titleFallback = await rowAccessibility();
+    await driver.batch([{ op: "text", id: "row-title", text: "S" }]);
+    const changedTitle = await rowAccessibility();
+    await driver.batch([{ op: "remove", id: "folder-icon" }]);
+    const clearedIcon = await rowAccessibility();
+    await driver.batch([{ op: "insert", container: "r", markup: folderIcon.replace("Folder", "Archive") }]);
+    const reinsertedIcon = await rowAccessibility();
+
+    expect({ references, hostLabel, configuredLabel, titleFallback, changedTitle, clearedIcon, reinsertedIcon }).toEqual({
+      references: { role, name: "Project owner", description: "Review tomorrow", images: [] },
+      hostLabel: { role, name: "Inspect project", description: "Review tomorrow", images: [] },
+      configuredLabel: { role, name: "Open record", description: "Review tomorrow", images: [] },
+      titleFallback: { role, name: "Open project", description: "Due Friday", images: [] },
+      changedTitle: { role, name: "S", description: "Due Friday", images: [] },
+      clearedIcon: { role, name: "S", description: "Due Friday", images: [] },
+      reinsertedIcon: { role, name: "S", description: "Due Friday", images: [] },
+    });
+  });
+});
+
 describe("ocelle-action-row's end group takes no space when empty", () => {
   afterEach(() => {
     document.body.innerHTML = "";
