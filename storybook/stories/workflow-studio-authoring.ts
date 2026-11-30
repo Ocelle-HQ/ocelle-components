@@ -265,8 +265,13 @@ export function renderWorkflowStudioAuthoring({
     entry.unavailable = !authoring || hasReview();
     selector.value = canvas.selectedNodeId ?? "";
     status.hidden = review === undefined;
-    indicator.tone = unassigned ? "warning" : "success";
-    statusLabel.data = unassigned ? "Reviewer unassigned" : "Reviewer assigned";
+    if (review !== undefined) {
+      indicator.tone = unassigned ? "warning" : "success";
+      statusLabel.data = unassigned ? "Reviewer unassigned" : "Reviewer assigned";
+      // Set the attribute before rendering so the form-associated disabled callback sees the new mode.
+      field.toggleAttribute("disabled", !authoring);
+      field.value = review.reviewer;
+    }
 
     showStepAction(finding, authoring && unassigned, "Missing reviewer for Security review");
     showStepAction(openInspector, review !== undefined, "Open reviewer inspector");
@@ -275,9 +280,6 @@ export function renderWorkflowStudioAuthoring({
       showStepAction(remove, true, `Remove ${selected.label}`);
     } else remove.remove();
 
-    // Set the attribute before rendering so the form-associated disabled callback sees the new mode.
-    field.toggleAttribute("disabled", !authoring);
-    field.value = review?.reviewer ?? "";
     placeReviewer();
   }
 
@@ -384,7 +386,6 @@ export function renderWorkflowStudioAuthoring({
     if (!opener.isConnected) return;
     drawerOpener = opener;
     layout.detailOpen = true;
-    placeReviewer();
     if (layout.narrow) {
       // The drawer focuses its first operable body control when it opens.
       openDrawer();
