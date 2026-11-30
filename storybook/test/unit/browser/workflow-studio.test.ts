@@ -171,10 +171,10 @@ async function disclose(canvas: Canvas): Promise<void> {
   await expect.poll(() => canvas.shadowRoot?.querySelector(".command-panel")).toBeInstanceOf(HTMLElement);
 }
 
-async function editConnection(canvas: Canvas, outcome: string, destination: string | null): Promise<void> {
+async function editConnection(canvas: Canvas, outcome: string, destination: string | null, source: string = reviewId): Promise<void> {
   await activate(command(canvas, "Edit connection"));
   await canvas.updateComplete;
-  await activate(required(canvas.shadowRoot?.querySelector<HTMLElement>(`[data-source-id="${reviewId}"]`), "Security review source"));
+  await activate(required(canvas.shadowRoot?.querySelector<HTMLElement>(`[data-source-id="${source}"]`), "the named connection source"));
   await canvas.updateComplete;
   await activate(required(canvas.shadowRoot?.querySelector<HTMLElement>(`[data-outcome-id="${outcome}"]`), "named outcome"));
   await canvas.updateComplete;
@@ -254,6 +254,10 @@ describe("Workflow Studio authoring", () => {
   it("adds exactly one palette step through the keyboard and leaves its reviewer unassigned", async () => {
     const { root, canvas, readSemanticSnapshot } = await mount();
     const before = readState(readSemanticSnapshot());
+    const paletteRequests: unknown[] = [];
+    root.addEventListener("ocelle-action-row-activate", (event) => {
+      paletteRequests.push((event as CustomEvent<unknown>).detail);
+    });
     const palette = nativeButton(root, "[data-workflow-palette] ocelle-action-row", "Add Security review");
     await activate(palette);
     await expect.poll(() => readState(readSemanticSnapshot()).steps.map(({ id }) => id))
@@ -286,6 +290,17 @@ describe("Workflow Studio authoring", () => {
       invalid: true, selected: true,
     });
     expect(root.querySelector<HTMLElementTagNameMap["ocelle-status-indicator"]>("[data-reviewer-status] ocelle-status-indicator")?.tone).toBe("warning");
+    const status = required(root.querySelector<HTMLElement>("[data-reviewer-status]"), "the reviewer status");
+    expect(status.innerText).toBe("Reviewer unassigned");
+    expect(status.getClientRects().length).toBeGreaterThan(0);
+    expect(paletteRequests).toEqual([{ rowId: "security-review" }]);
+    expect(before.connections).toEqual([unrelated]);
+    const actionGroup = required(root.querySelector('[role="group"][aria-label="Workflow step actions"]'), "the named step actions");
+    expect([...actionGroup.querySelectorAll("ocelle-button")].slice(0, 5).map((button) => button.textContent.trim())).toEqual([
+      "Select Collect evidence", "Select Security review", "Select Publish decision", "Select Request changes", "Select Record decision",
+    ]);
+    expect(getComputedStyle(actionGroup).flexWrap).toBe("wrap");
+    expect(face(canvas, reviewId).getBoundingClientRect().height).toBeGreaterThan(0);
 
     chooser.focus();
     await userEvent.keyboard("{Home}");
@@ -331,10 +346,25 @@ describe("Workflow Studio authoring", () => {
     await expect.poll(() => layout.querySelector("[data-inspector-fields]")?.getAttribute("slot")).toBe("inspector");
     expect(field(layout).value).toBe(reviewer);
     expect(readSemanticSnapshot()).toBe(accepted);
+
+    const form = document.createElement("form");
+    frame.append(form);
+    form.append(root);
+    expect([...new FormData(form)]).toEqual([["reviewer", reviewer]]);
+
+    const recipeInsets = frame.getBoundingClientRect().width - layout.getBoundingClientRect().width;
+    frame.style.setProperty("--ocelle-list-detail-collapse", "560px");
+    frame.style.inlineSize = String(560 + recipeInsets) + "px";
+    await settle(root);
+    expect(layout.getBoundingClientRect().width).toBe(560);
+    expect(layout.narrow).toBe(false);
+    frame.style.inlineSize = String(559 + recipeInsets) + "px";
+    await expect.poll(() => layout.narrow).toBe(true);
+    expect(field(drawer).value).toBe(reviewer);
   });
 
   it("uses the drawer for a constrained recipe container without changing selection", async () => {
-    const { root, canvas, frame } = await mount({ scenario: "unassigned" }, true);
+    const { root, canvas, frame, readSemanticSnapshot } = await mount({ scenario: "unassigned" }, true);
     expect(window.innerWidth).toBeGreaterThan(frame.getBoundingClientRect().width);
     const finding = nativeButton(root, "[data-finding]", "Missing reviewer for Security review");
     controlTarget(finding, root);
@@ -365,6 +395,31 @@ describe("Workflow Studio authoring", () => {
     await expect.poll(() => closed).toHaveLength(2);
     await expect.poll(activeElement).toBe(field(root, "[data-step-selector]"));
     expect(canvas.selectedNodeId).toBe(reviewId);
+
+    await activate(nativeButton(root, "[data-workflow-palette] ocelle-button", "Back to workflow"));
+    const opener = nativeButton(root, "[data-open-inspector]", "Open reviewer inspector");
+    await activate(opener);
+    await expect.poll(activeElement).toBe(field(drawer));
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => readState(readSemanticSnapshot()).steps.find(({ id }) => id === reviewId)?.reviewer).toBe(reviewer);
+    expect(drawer.open).toBe(true);
+    expect(field(drawer).value).toBe(reviewer);
+    const openerHost = required(root.querySelector<HTMLElement>("[data-open-inspector]"), "the connected inspector opener");
+    openerHost.inert = true;
+    expect(opener.getClientRects().length).toBeGreaterThan(0);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => closed).toHaveLength(3);
+    await expect.poll(activeElement).toBe(field(root, "[data-step-selector]"));
+
+    openerHost.inert = false;
+    await activate(opener);
+    await expect.poll(activeElement).toBe(field(drawer));
+    const inspect = nativeButton(root, "[data-inspect-workflow]", "Inspect workflow");
+    drawer.addEventListener("ocelle-drawer-close", () => { inspect.focus(); }, { once: true });
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => closed).toHaveLength(4);
+    await settle(root);
+    expect(activeElement()).toBe(inspect);
   });
 
   it("moves a named step visually and preserves the exact semantic serialization", async () => {
@@ -400,6 +455,12 @@ describe("Workflow Studio authoring", () => {
     expect(readState(readSemanticSnapshot()).steps).toEqual(before.steps);
     expect(canvas.shadowRoot?.querySelector(".relationships")?.textContent).toContain("Security review · Approved → Record decision");
     expect(canvas.shadowRoot?.querySelector(".relationships")?.textContent).toContain("Security review · Rejected → Request changes");
+    expect(canvas.shadowRoot?.querySelector(".relationships")?.textContent).toContain("Collect evidence · Collected → Security review");
+    await editConnection(canvas, "collected", "record-decision", "collect-evidence");
+    const reassigned = { sourceId: "collect-evidence", outcomeId: "collected", destinationId: "record-decision" };
+    expect(requests.at(-1)).toEqual({ type: eventNames.connection, detail: { ...reassigned, operation: "reassign" } });
+    expect(readState(readSemanticSnapshot()).connections).toEqual([reassigned, ...expected.slice(1)]);
+    expect(canvas.shadowRoot?.querySelector(".relationships")?.textContent).toContain("Collect evidence · Collected → Record decision");
   });
 
   it("creates two separate named outcome edges without replacing the unrelated edge", async () => {
@@ -457,17 +518,22 @@ describe("Workflow Studio authoring", () => {
       expect(canvas.graph.connections).toEqual(disconnected);
       expect(notice.hidden).toBe(true);
       expect(announcements).toHaveLength(1);
+      await editConnection(canvas, "rejected", "collect-evidence");
+      expect(notice.hidden).toBe(false);
+      await activate(nativeButton(root, "[data-inspect-workflow]", "Inspect workflow"));
+      expect(notice.hidden).toBe(true);
+      expect(readState(readSemanticSnapshot()).connections).toEqual(disconnected);
     } finally {
       observer.disconnect();
     }
   });
 
   it.each([
-    { scenario: "wired", focus: "next", survivingConnections: [unrelated] },
-    { scenario: "previous", focus: "previous", survivingConnections: [unrelated] },
-    { scenario: "clipped", focus: "selector", survivingConnections: [unrelated] },
-    { scenario: "sole-step", focus: "add", survivingConnections: [] },
-  ] as const)("removes only the selected step and restores $focus focus in the $scenario specimen", async ({ scenario, focus, survivingConnections }) => {
+    { scenario: "wired", focus: "next", survivingConnections: [unrelated], selected: "publish-decision", beforeLast: "record-decision" },
+    { scenario: "previous", focus: "previous", survivingConnections: [unrelated], selected: "publish-decision", beforeLast: reviewId },
+    { scenario: "clipped", focus: "selector", survivingConnections: [unrelated], selected: "publish-decision", beforeLast: "record-decision" },
+    { scenario: "sole-step", focus: "add", survivingConnections: [], selected: null, beforeLast: reviewId },
+  ] as const)("removes only the selected step and restores $focus focus in the $scenario specimen", async ({ scenario, focus, survivingConnections, selected, beforeLast }) => {
     const { root, canvas, readSemanticSnapshot } = await mount({ scenario });
     const before = readState(readSemanticSnapshot());
     const remove = nativeButton(root, "[data-remove-step]", "Remove Security review");
@@ -489,11 +555,17 @@ describe("Workflow Studio authoring", () => {
     expect([...chooser.options].map(({ value }) => value)).toEqual(["", ...remaining]);
     expect([chooser.disabled, chooser.value]).toEqual([remaining.length === 0, canvas.selectedNodeId ?? ""]);
     expect(canvas.graph.nodes.map(({ id }) => id)).toEqual(remaining);
+    expect(canvas.layout.map(({ nodeId }) => nodeId)).toEqual(remaining);
+    expect([...canvas.shadowRoot?.querySelectorAll("ocelle-workflow-node") ?? []]
+      .filter((node) => node.shadowRoot?.querySelector("button")?.getAttribute("aria-pressed") === "true")
+      .map(({ nodeId }) => nodeId)).toEqual(selected === null ? [] : [selected]);
     expect(root.querySelector<HTMLElementTagNameMap["ocelle-action-row"]>("[data-workflow-palette] ocelle-action-row")?.unavailable).toBe(false);
+    expect(canvas.selectedNodeId).toBe(selected);
+    expect(before.steps.at(-1)?.id).toBe(beforeLast);
   });
 
   it("keeps focus on an unaffected control while the remove action is delivered", async () => {
-    const { root, readSemanticSnapshot } = await mount({ scenario: "wired" });
+    const { root, canvas, readSemanticSnapshot } = await mount({ scenario: "wired" });
     const inspect = nativeButton(root, "[data-inspect-workflow]", "Inspect workflow");
     const remove = nativeButton(root, "[data-remove-step]", "Remove Security review");
     inspect.focus();
@@ -503,6 +575,33 @@ describe("Workflow Studio authoring", () => {
     await activate(remove, "pointer");
     await expect.poll(() => readState(readSemanticSnapshot()).steps.some(({ id }) => id === reviewId)).toBe(false);
     expect(activeElement()).toBe(inspect);
+
+    const request = required(root.querySelector<HTMLElement>('[data-select-step="request-changes"]'), "the Request changes action");
+    request.style.visibility = "hidden";
+    const record = required(root.querySelector<HTMLElement>('[data-select-step="record-decision"]'), "the Record decision action");
+    record.inert = true;
+    await activate(nativeButton(root, "[data-remove-step]", "Remove Publish decision"));
+    const collect = nativeButton(root, '[data-select-step="collect-evidence"]', "Select Collect evidence");
+    await expect.poll(activeElement).toBe(collect);
+    expect(canvas.selectedNodeId).toBe("collect-evidence");
+    const layout = required(root.querySelector("ocelle-list-detail"), "the authoring work area");
+    await activate(nativeButton(root, "[data-add-step]", "Add step"));
+    const palette = nativeButton(root, "[data-workflow-palette] ocelle-action-row", "Add Security review");
+    await expect.poll(activeElement).toBe(palette);
+    expect(layout.detailOpen).toBe(false);
+    await activate(palette);
+    expect(layout.detailOpen).toBe(true);
+    expect(canvas.selectedNodeId).toBe(reviewId);
+    expect(readState(readSemanticSnapshot()).steps.map(({ id }) => id)).toEqual(["collect-evidence", "request-changes", "record-decision", reviewId]);
+    expect(canvas.graph.connections).toEqual([]);
+
+    const collectHost = required(root.querySelector<HTMLElement>('[data-select-step="collect-evidence"]'), "the Collect evidence action");
+    collectHost.inert = true;
+    await activate(nativeButton(root, "[data-remove-step]", "Remove Security review"));
+    await expect.poll(activeElement).toBe(field(root, "[data-step-selector]"));
+    expect(canvas.selectedNodeId).toBe("record-decision");
+    expect(field(root, "[data-step-selector]").value).toBe("record-decision");
+    expect(canvas.layout.map(({ nodeId }) => nodeId)).toEqual(["collect-evidence", "request-changes", "record-decision"]);
   });
 
   it("changes to read-only while keeping delivered selection and viewport navigation", async () => {
@@ -543,6 +642,11 @@ describe("Workflow Studio authoring", () => {
     await expect.poll(() => field(root).disabled).toBe(false);
     expect(nativeButton(root, "[data-add-step]", "Add step").getClientRects().length).toBeGreaterThan(0);
     expect(readSemanticSnapshot()).toBe(before);
+    const reviewerInput = field(root);
+    reviewerInput.focus();
+    await userEvent.keyboard("{Home}");
+    await expect.poll(() => [reviewerInput.value, canvas.graph.nodes.find(({ id }) => id === reviewId)?.invalid]).toEqual(["", true]);
+    expect(root.querySelector("[data-finding]")?.textContent.trim()).toBe("Missing reviewer for Security review");
   });
 
   it("opens the real reviewer drawer and focuses the field at the narrow viewport", async () => {
@@ -577,5 +681,41 @@ describe("Workflow Studio authoring", () => {
     await activate(back);
     expect(layout.detailOpen).toBe(true);
     await expect.poll(activeElement).toBe(field(root, "[data-step-selector]"));
+
+    const add = nativeButton(root, "[data-add-step]", "Add step");
+    await activate(add);
+    expect(layout.detailOpen).toBe(false);
+    expect(activeElement()).toBe(add);
+    await activate(nativeButton(root, "[data-inspect-workflow]", "Inspect workflow"));
+    await expect.poll(() => [canvas.mode, layout.detailOpen]).toEqual(["read-only", true]);
+
+    fixtureFrame?.remove();
+    const resumed = await mount({ scenario: "wired", compact: true, inspectorOpen: true });
+    const resumedDrawer = required(resumed.root.querySelector("ocelle-drawer"), "the resumed reviewer drawer");
+    await expect.poll(() => resumedDrawer.shadowRoot?.querySelector("dialog")?.open).toBe(true);
+    expect(resumed.canvas.selectedNodeId).toBe(reviewId);
+    const dialog = required(resumedDrawer.shadowRoot?.querySelector("dialog"), "the resumed native dialog");
+    const resumedField = field(resumedDrawer);
+    expect(dialog.contains(activeElement()) || activeElement() === resumedField).toBe(true);
+    expect([resumedField.value, resumedField.disabled]).toEqual([reviewer, false]);
+    resumedField.focus();
+    expect(activeElement()).toBe(resumedField);
+    await userEvent.keyboard("{Home}");
+    await expect.poll(() => readState(resumed.readSemanticSnapshot()).steps.find(({ id }) => id === reviewId)?.reviewer).toBe("");
+
+    fixtureFrame?.remove();
+    const emptySelection = await mount({ scenario: "palette", compact: true, inspectorOpen: true });
+    const idleDrawer = required(emptySelection.root.querySelector("ocelle-drawer"), "the unused inspector drawer");
+    expect(idleDrawer.shadowRoot?.querySelector("dialog")?.open).toBe(false);
+    expect(emptySelection.canvas.selectedNodeId).toBeNull();
+    expect(emptySelection.root.querySelector("[data-inspector-fields]")).toBeNull();
+
+    const idle = emptySelection.root;
+    await activate(nativeButton(idle, "[data-add-step]", "Add step"));
+    await activate(nativeButton(idle, "[data-workflow-palette] ocelle-action-row", "Add Security review"));
+    await activate(nativeButton(idle, "[data-remove-step]", "Remove Security review"));
+    const next = nativeButton(idle, '[data-select-step="publish-decision"]', "Select Publish decision");
+    await expect.poll(activeElement).toBe(next);
+    expect(emptySelection.canvas.selectedNodeId).toBe("publish-decision");
   });
 });

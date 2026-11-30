@@ -1397,6 +1397,10 @@
     {
       "location": "elements-ocelle-metric--row/light",
       "rule": "differs"
+    },
+    {
+      "location": "workflow-studio-authoring--journey/light",
+      "rule": "differs"
     }
   ]
 }
