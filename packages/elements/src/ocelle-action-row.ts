@@ -74,7 +74,6 @@ function texted(element: Element): boolean {
 interface IconVisibility {
   owner: symbol;
   authored: string | null;
-  managed: boolean;
   readonly observer: MutationObserver;
 }
 
@@ -92,24 +91,20 @@ function writeIconVisibility(icon: Element, hidden: string | null): void {
 }
 
 function updateIconVisibility(icon: Element, visibility: IconVisibility): void {
-  const managed = icon.matches("svg, img, ocelle-icon, [aria-label], [aria-labelledby], [title]");
-  if (managed || visibility.managed) writeIconVisibility(icon, managed ? "true" : visibility.authored);
-  visibility.managed = managed;
+  const hidden = icon.matches("svg, img, ocelle-icon, [aria-label], [aria-labelledby], [title]") ? "true" : visibility.authored;
+  writeIconVisibility(icon, hidden);
   visibility.observer.takeRecords();
 }
 
 function claimIcon(icon: Element, owner: symbol): void {
   const previous = iconVisibility.get(icon);
   if (previous !== undefined) {
-    rememberIconVisibility(icon, previous, previous.observer.takeRecords());
     previous.owner = owner;
-    updateIconVisibility(icon, previous);
     return;
   }
   const visibility = {
     owner,
     authored: icon.getAttribute("aria-hidden"),
-    managed: false,
     observer: new MutationObserver((records) => {
       rememberIconVisibility(icon, visibility, records);
       updateIconVisibility(icon, visibility);
@@ -125,7 +120,7 @@ function releaseIcon(icon: Element, owner: symbol): void {
   if (visibility?.owner !== owner) return;
   rememberIconVisibility(icon, visibility, visibility.observer.takeRecords());
   visibility.observer.disconnect();
-  if (visibility.managed) writeIconVisibility(icon, visibility.authored);
+  writeIconVisibility(icon, visibility.authored);
   iconVisibility.delete(icon);
 }
 
