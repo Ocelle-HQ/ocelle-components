@@ -6,69 +6,13 @@ on:
 permissions:
   contents: read
 jobs:
-  capture:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    env:
-      POPOVER_IDS: elements-ocelle-anchored-popover--appearance-closed,elements-ocelle-anchored-popover--appearance-open,elements-ocelle-anchored-popover--profile-closed,elements-ocelle-anchored-popover--profile-open
-      POPOVER_PHASE_HEAD: 72e67b6b54a9a60ee5b5385c307afa0aac6cb648
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 72e67b6b54a9a60ee5b5385c307afa0aac6cb648
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - name: Generate both themes on both pinned engines
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$POPOVER_PHASE_HEAD"
-          pnpm run visual:update -- --engine both --stories "$POPOVER_IDS" --remove-docker-image
-          node --input-type=module <<'JS'
-          import { execFileSync } from 'node:child_process';
-          import { createHash } from 'node:crypto';
-          import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-          import { join } from 'node:path';
-          import { baselineName, storyThemes, themes } from './gates/lib/visual-verdict.ts';
-          const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
-          const out = join(process.env.RUNNER_TEMP, 'phase3-capture');
-          mkdirSync(join(out, 'baselines'), { recursive: true });
-          const stories = process.env.POPOVER_IDS.split(',');
-          const files = storyThemes({ stories, themes }).map(({ story, theme }) => {
-            const name = baselineName(story, theme);
-            const path = join('storybook/baselines', name);
-            const bytes = readFileSync(path);
-            writeFileSync(join(out, 'baselines', name), bytes, { flag: 'wx' });
-            return { name, sha256: createHash('sha256').update(bytes).digest('hex'), blob: git('hash-object', path), width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
-          });
-          const names = new Set(files.map(({ name }) => 'storybook/baselines/' + name));
-          const changed = git('status','--porcelain','--untracked-files=all').split('\n').filter(Boolean);
-          if (files.length !== 8 || changed.length !== 8 || changed.some(line => !names.has(line.slice(3)))) throw Error('The scoped update did not change only the eight requested baselines');
-          const receipt = {
-            head: git('rev-parse','HEAD'),
-            tree: git('rev-parse','HEAD^{tree}'),
-            runId: process.env.GITHUB_RUN_ID,
-            attempt: process.env.GITHUB_RUN_ATTEMPT,
-            pin: JSON.parse(readFileSync('storybook/visual/container.json', 'utf8')),
-            engines: ['docker','podman'],
-            files
-          };
-          writeFileSync(join(out, 'capture.json'), JSON.stringify(receipt, null, 2) + '\n');
-          console.log(JSON.stringify(receipt));
-          JS
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: popover-phase-3-baselines
-          path: ${{ runner.temp }}/phase3-capture/
-          if-no-files-found: error
   behavior:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 72e67b6b54a9a60ee5b5385c307afa0aac6cb648
+          ref: 1cbe5f8d2647670e426fcf21c9711fde8631d11d
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -79,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 72e67b6b54a9a60ee5b5385c307afa0aac6cb648
+          ref: 1cbe5f8d2647670e426fcf21c9711fde8631d11d
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup
