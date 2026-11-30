@@ -1,0 +1,95 @@
+name: Workflow Studio Phase 1 strengthened Mutation and replay
+on:
+  push:
+    branches: [ci/039-phase-1-verify-82dfc377]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/039-workflow-studio-compositions
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  mutation-plan:
+    name: Mutation plan
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: '82dfc377a50e377ef4bf253b43f6d62755bec7fa'
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - id: plan
+        env:
+          BASE: 'c2c485e4de87e1a3d615b33999bc77b4b5d53bd4'
+        run: |
+          shards="$(pnpm --silent run gate:mutation -- --base "$BASE" --plan)"
+          echo "$shards"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+  mutation-shard:
+    name: Mutation shard
+    needs: mutation-plan
+    if: needs.mutation-plan.outputs.shards != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ contains(matrix.shard.files, 'packages/elements/src/') && 75 || 10 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.mutation-plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: '82dfc377a50e377ef4bf253b43f6d62755bec7fa'
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      # Values reach the script through the environment, never pasted into it (a shard's file list comes from the pull request).
+      - env:
+          BASE: 'c2c485e4de87e1a3d615b33999bc77b4b5d53bd4'
+          FILES: ${{ matrix.shard.files }}
+        run: pnpm run gate:mutation -- --base "$BASE" --files "$FILES"
+  mutation:
+    name: Mutation testing
+    needs: [mutation-plan, mutation-shard]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: '82dfc377a50e377ef4bf253b43f6d62755bec7fa'
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Passes only when the plan succeeded and the shards succeeded, or were skipped because the plan had none.
+      - env:
+          PLAN: ${{ needs.mutation-plan.result }}
+          SHARDS: ${{ needs.mutation-shard.result }}
+          PLANNED: ${{ needs.mutation-plan.outputs.shards }}
+        run: |
+          echo "mutation-plan: $PLAN; mutation-shard: $SHARDS; shards: $PLANNED"
+          test "$PLAN" = success
+          test "$SHARDS" = success || { test "$SHARDS" = skipped && test "$PLANNED" = "[]"; }
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '82dfc377a50e377ef4bf253b43f6d62755bec7fa', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "82dfc377a50e377ef4bf253b43f6d62755bec7fa"
+          node tooling/speckit/bin/component-preflight.ts host --source storybook/stories/workflow-studio-authoring.ts --test storybook/test/unit/browser/workflow-studio.test.ts --project storybook-browser
+          .specify/extensions/story/scripts/tdd-check.sh 1 > "$RUNNER_TEMP/exact-replay.json"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          for f in "$dir"/tdd-check.json "$dir"/check-*.log; do base64 -w 2400 "$f" | sed "s/^/EXACT_PHASE_REPLAY $(basename "$f") /"; done
+          jq -e --arg head '82dfc377a50e377ef4bf253b43f6d62755bec7fa' --arg base 'c2c485e4de87e1a3d615b33999bc77b4b5d53bd4' '.head == $head and .base == $base and .status == "pass" and .head_exit == 0 and (.problems | length == 0) and (.final_tests_on_base_exit == 3 or .final_tests_on_base_exit == 1) and .final_tests_on_scaffold_exit == 1 and (.red_commits[0].evidence.assertions | length == 18) and .focused.fixes[0].evidence.status == "red" and .focused.fixes[1].evidence.status == "red" and (.focused.fixes | length == 2) and (.deferred_ci | length == 4)' "$RUNNER_TEMP/exact-replay.json" >/dev/null
+  ordinary-mutation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '82dfc377a50e377ef4bf253b43f6d62755bec7fa', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:mutation -- --base c2c485e4de87e1a3d615b33999bc77b4b5d53bd4 --files storybook/stories/workflow-studio-authoring.ts
