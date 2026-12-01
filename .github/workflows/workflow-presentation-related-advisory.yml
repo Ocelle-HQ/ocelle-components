@@ -1,0 +1,15 @@
+name: Diagnose workflow presentation related Mutation coverage
+on:
+  push:
+    branches: [ci/045-related-advisory-8d505928]
+permissions:
+  contents: read
+jobs:
+  related-advisory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '8d50592801f380a9d070c69973c33f0ace1ee72c', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:mutation -- --base 438248384d1fffa00103859808550187064d674b --shadow-grouped --shadow-related-elements --files packages/elements/src/ocelle-workflow-canvas.ts
