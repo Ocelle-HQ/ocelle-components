@@ -1,0 +1,55 @@
+name: Verify and stage two measured run inspection baselines
+on:
+  push:
+    branches: [ci/039-phase-2-ingest-df030f73]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  ingest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'df030f73ab3ecba797de672cb1e824b7069da58a', fetch-depth: 0, persist-credentials: true}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46552470191
+          name: workflow-studio-phase-2-baselines
+          path: ${{ runner.temp }}/run-inspection-capture
+      - name: Compare exact captured receipt and Git blob identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "Ocelle-HQ/ocelle-components"
+          test "$(git rev-parse HEAD)" = "df030f73ab3ecba797de672cb1e824b7069da58a"
+          test "$(git rev-parse 'HEAD^{tree}')" = "cf4937750a9304e6170fe9d7f4b8cdb72ade569e"
+          test -z "$(git status --porcelain)"
+          node --input-type=module <<'JS'
+          import {createHash} from 'node:crypto';
+          import {readFileSync, readdirSync, writeFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          const expected = {"head":"df030f73ab3ecba797de672cb1e824b7069da58a","tree":"cf4937750a9304e6170fe9d7f4b8cdb72ade569e","runId":"46552470191","attempt":"1","pin":{"image":"mcr.microsoft.com/playwright","digest":"sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0","platform":"linux/amd64","tag":"v1.64.1-noble","node":"26.13.0","browser":"chromium_headless_shell-1248"},"engines":["docker","podman"],"captureDriver":"34c2fe11f9a68d1fde43b3f9d5dff13a29782bd5","files":[{"name":"workflow-studio-run-inspection--journey.light.png","sha256":"8a56b053aba13439382fc6c52809eb79687d23375654dcae8c03f66713d1f786","blob":"14adc5a7c6f3f9e59d156d31da58aaf3965eee78","width":1280,"height":947},{"name":"workflow-studio-run-inspection--journey.dark.png","sha256":"ac17bf51e411364a0f657956954c64ece8186093c60b2cf6dd52112a606bc57d","blob":"d8f94c407439086b50bb998cfb438a6ff893c0b7","width":1280,"height":947}]};
+          const folder = join(process.env.RUNNER_TEMP, 'run-inspection-capture');
+          const captured = JSON.parse(readFileSync(join(folder, 'capture.json'), 'utf8'));
+          if (JSON.stringify(captured) !== JSON.stringify(expected) || JSON.stringify(captured.pin) !== JSON.stringify(JSON.parse(readFileSync('storybook/visual/container.json', 'utf8')))) throw Error('Capture receipt or image pin mismatch');
+          const imageFolder = join(folder, 'baselines');
+          if (JSON.stringify(readdirSync(imageFolder).sort()) !== JSON.stringify(expected.files.map(f => f.name).sort())) throw Error('Captured image names differ');
+          for (const f of expected.files) {
+            const bytes = readFileSync(join(imageFolder, f.name));
+            const digest = createHash('sha256').update(bytes).digest('hex');
+            const blob = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+            if (digest !== f.sha256 || blob !== f.blob || bytes.subarray(0,8).toString('hex') !== '89504e470d0a1a0a' || bytes.readUInt32BE(16) !== f.width || bytes.readUInt32BE(20) !== f.height) throw Error('Captured PNG mismatch: ' + f.name);
+            writeFileSync(join('storybook/baselines', f.name), bytes, {flag: 'w'});
+          }
+          JS
+          test "$(git status --porcelain --untracked-files=all | wc -l)" = 2
+          git add -- storybook/baselines/workflow-studio-run-inspection--journey.{dark,light}.png
+          git config --local user.name 'Ocelle hosted baseline capture'
+          git config --local user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -c core.hooksPath=/dev/null commit -s -m 'test(studio): replace the two measured run inspection baselines'
+          test -z "$(git status --porcelain)"
+          test -z "$(git ls-remote --heads origin refs/heads/ci/039-phase-2-run-baselines-df030f73)"
+          git -c core.hooksPath=/dev/null push origin "HEAD:refs/heads/ci/039-phase-2-run-baselines-df030f73"
+          git rev-parse HEAD
