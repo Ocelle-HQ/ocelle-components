@@ -118,7 +118,6 @@ export function renderWorkflowStudioRunInspection({ compact = false } = {}) {
   const dialog = document.createElement("ocelle-dialog");
   dialog.toggleAttribute("data-interview-dialog");
   dialog.label = "Planning interview";
-  opener.addEventListener("ocelle-button-activate", () => { dialog.open = true; });
 
   const form = document.createElement("form");
   form.toggleAttribute("data-interview-form");
@@ -127,7 +126,10 @@ export function renderWorkflowStudioRunInspection({ compact = false } = {}) {
   answer.label = "Interview answer";
   answer.name = "answer";
   answer.required = true;
-  answer.toggleAttribute("autofocus");
+  opener.addEventListener("ocelle-button-activate", () => {
+    dialog.open = true;
+    void Promise.all([dialog.updateComplete, answer.updateComplete]).then(() => { answer.focus(); });
+  });
   const save = document.createElement("button");
   save.type = "submit";
   save.toggleAttribute("data-save-answer");
