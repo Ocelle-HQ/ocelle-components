@@ -3456,7 +3456,7 @@ it("renders and activates the five compact workflow types in the built preview",
         const control = card.locator("button");
         expect(await control.count()).toBe(1);
 
-        const typeText = card.getByText(new RegExp(`^${type}$`, "i"));
+        const typeText = card.getByText(new RegExp(`^${type}$`, "i")).filter({ visible: true });
         const titleText = control.getByText(title, { exact: true });
         expect(await typeText.innerText()).toBe(type.toUpperCase());
         expect(await titleText.isVisible()).toBe(true);
