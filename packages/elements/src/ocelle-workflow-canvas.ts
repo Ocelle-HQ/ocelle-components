@@ -117,6 +117,20 @@ function faceAnchor(face: CanvasBounds, side: FaceSide, fraction = 0.5): Workflo
     : { x: face[side], y: face.top + (face.bottom - face.top) * fraction };
 }
 
+function exteriorAnchors(source: CanvasBounds, from: FaceSide, destination: CanvasBounds, to: FaceSide): readonly [WorkflowCanvasPoint, WorkflowCanvasPoint] {
+  const start = faceAnchor(source, from);
+  const tip = faceAnchor(destination, to);
+  return start.x === tip.x && start.y === tip.y
+    ? [faceAnchor(source, from, 0.25), faceAnchor(destination, to, 0.75)]
+    : [start, tip];
+}
+
+function pointBounds(points: readonly WorkflowCanvasPoint[]): CanvasBounds {
+  const xs = points.map(({ x }) => x);
+  const ys = points.map(({ y }) => y);
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+}
+
 function separatedRoute(source: CanvasBounds, destination: CanvasBounds, from: FaceSide, gap: number, arrowSize: number): EdgeRoute {
   const to = oppositeSide[from];
   const start = faceAnchor(source, from);
@@ -144,11 +158,7 @@ function exteriorRoute(source: CanvasBounds, destination: CanvasBounds, arrowSiz
   const to = destination[from] === union[from] ? from : faceSides.find((side) => destination[side] === union[side]);
   if (to === undefined) return undefined;
 
-  const centeredStart = faceAnchor(source, from);
-  const centeredTip = faceAnchor(destination, to);
-  const coincident = centeredStart.x === centeredTip.x && centeredStart.y === centeredTip.y;
-  const start = coincident ? faceAnchor(source, from, 0.25) : centeredStart;
-  const tip = coincident ? faceAnchor(destination, to, 0.75) : centeredTip;
+  const [start, tip] = exteriorAnchors(source, from, destination, to);
   const exit = offsetPoint(start, outward[from], margin);
   const approach = offsetPoint(tip, outward[to], margin);
 
@@ -161,31 +171,31 @@ function exteriorRoute(source: CanvasBounds, destination: CanvasBounds, arrowSiz
   const waypoints = (exteriorCorners[from][to] ?? []).map((corner) => corners[corner]);
   const preferred = [start, exit, ...waypoints, approach, tip];
   const route = { path: `M ${preferred.map(svgPoint).join(" L ")}`, tip, side: to, clearance: margin };
-  const insideMap = ({ x, y }: WorkflowCanvasPoint): boolean => x >= 0 && x <= mapSize.width && y >= 0 && y <= mapSize.height;
-  if ([...preferred, ...arrowVertices(route, arrowSize)].every(insideMap)) return route;
+  const insideMap = (points: readonly WorkflowCanvasPoint[]): boolean => {
+    const { left, top, right, bottom } = pointBounds(points);
+    return Math.min(left, top, mapSize.width - right, mapSize.height - bottom) >= 0;
+  };
+  if (insideMap([...preferred, ...arrowVertices(route, arrowSize)])) return route;
 
   // If the preferred route is clipped, try a shared perimeter corridor inside the map.
   for (const side of faceSides) {
     const normal = outward[side];
     const verticalRay = normal.x === 0;
-    const first = faceAnchor(source, side);
-    const last = faceAnchor(destination, side);
-    const sharedAnchor = first.x === last.x && first.y === last.y;
-    const fromFace = sharedAnchor ? faceAnchor(source, side, 0.25) : first;
-    const toFace = sharedAnchor ? faceAnchor(destination, side, 0.75) : last;
+    const [fromFace, toFace] = exteriorAnchors(source, side, destination, side);
     const corridor = union[side] + (normal.x + normal.y) * margin;
-    const rayClear = (anchor: WorkflowCanvasPoint, face: CanvasBounds, other: CanvasBounds): boolean => {
-      if (face[side] === union[side]) return true;
-      const tangent = verticalRay ? anchor.x : anchor.y;
-      const lower = verticalRay ? other.left : other.top;
-      const upper = verticalRay ? other.right : other.bottom;
-      return tangent + arrowSize / 2 <= lower || tangent - arrowSize / 2 >= upper;
-    };
-    if (!rayClear(fromFace, source, destination) || !rayClear(toFace, destination, source)) continue;
     const bendAt = (anchor: WorkflowCanvasPoint): WorkflowCanvasPoint => verticalRay ? { x: anchor.x, y: corridor } : { x: corridor, y: anchor.y };
-    const points = [fromFace, bendAt(fromFace), bendAt(toFace), toFace];
+    const firstBend = bendAt(fromFace);
+    const lastBend = bendAt(toFace);
+    // The arrow needs the whole approach strip, including its sides, to clear the other card.
+    const sideways = { x: normal.y, y: normal.x };
+    const halfArrow = arrowSize / 2;
+    const rayBounds = (anchor: WorkflowCanvasPoint, bend: WorkflowCanvasPoint) =>
+      pointBounds([offsetPoint(anchor, sideways, halfArrow), offsetPoint(bend, sideways, -halfArrow)]);
+    if (canvasBoundsOverlap(rayBounds(fromFace, firstBend), destination)
+      || canvasBoundsOverlap(rayBounds(toFace, lastBend), source)) continue;
+    const points = [fromFace, firstBend, lastBend, toFace];
     const candidate = { path: `M ${points.map(svgPoint).join(" L ")}`, tip: toFace, side, clearance: margin };
-    if ([...points, ...arrowVertices(candidate, arrowSize)].every(insideMap)) return candidate;
+    if (insideMap([...points, ...arrowVertices(candidate, arrowSize)])) return candidate;
   }
   return route;
 }
