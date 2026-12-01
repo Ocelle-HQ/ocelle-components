@@ -1,0 +1,15 @@
+name: Record the Action Row Phase 2 manifest base
+on:
+  push:
+    branches: [ci/043-phase-2-manifest-baseline]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '68a89d7550243abaae079166cbbf7bebb87e53f7', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: node tooling/speckit/bin/component-preflight.ts manifest --base 68a89d7550243abaae079166cbbf7bebb87e53f7
