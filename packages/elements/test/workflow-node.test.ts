@@ -815,6 +815,17 @@ describe("ocelle-workflow-node compact presentation in process", () => {
     expect(await description()).toBe(workflowDescription);
   });
 
+  it("keeps compact visible cues outside the native control's computed label", async () => {
+    await mountWorkflowNodes("references");
+    const node = reviewNode();
+    node.setAttribute("type-label", "Release governance");
+    node.waiting = true;
+    node.invalid = true;
+    await changeCardAttribute(node, "presentation", "compact");
+    expect(await commands.axState("review", "button")).toMatchObject({ name: "Security review Release workspace Stage two" });
+    expect((await commands.axe()).filter(({ id }) => id === "label-content-name-mismatch")).toEqual([]);
+  });
+
   it.each(["light", "dark", "forced"] as const)("shows separate compact selection, focus and independent validation in %s colors", async (mode) => {
     await mountWorkflowNodes();
     document.documentElement.dataset.theme = mode === "dark" ? "dark" : "light";
