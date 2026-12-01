@@ -8,25 +8,25 @@ const initialSpacing = { pitch: 32, arrow: 8 };
 const viewport = { x: 20, y: 14, scale: 1.25 };
 const fixtureId = "workflow-canvas-grid-fixture";
 
-function hostStyles(width: number, { pitch, arrow }: typeof initialSpacing): string {
+function hostStyles(width: number, { pitch, arrow }: typeof initialSpacing, height = 430): string {
   return `
     ocelle-workflow-canvas {
       display: block;
       inline-size: ${String(width)}px;
-      block-size: 430px;
+      block-size: ${String(height)}px;
       --ocelle-space-6: ${String(pitch)}px;
       --ocelle-space-2: ${String(arrow)}px;
     }
   `;
 }
 
-async function mount() {
+async function mount(height = 430) {
   await driver.mount("");
   const host = document.createElement("section");
   host.id = fixtureId;
   const frame = host.attachShadow({ mode: "open" });
   const hostSheet = new CSSStyleSheet();
-  hostSheet.replaceSync(hostStyles(720, initialSpacing));
+  hostSheet.replaceSync(hostStyles(720, initialSpacing, height));
   frame.adoptedStyleSheets = [hostSheet];
 
   const canvas = document.createElement("ocelle-workflow-canvas");
@@ -47,10 +47,10 @@ async function mount() {
   const map = root?.querySelector("svg.map");
   if (root === null || !(map instanceof SVGSVGElement)) throw new Error("Missing mounted workflow canvas map");
 
-  // Keep the cards at the same measured size so their resize cannot request a render on the grid's behalf.
-  const cardSheet = new CSSStyleSheet();
-  cardSheet.replaceSync(`ocelle-workflow-node { --ocelle-space-2: ${String(initialSpacing.arrow)}px; }`);
-  root.adoptedStyleSheets = [...root.adoptedStyleSheets, cardSheet];
+  // Stabilize the cards and surrounding controls so only the tested change can repaint the map.
+  const geometrySheet = new CSSStyleSheet();
+  geometrySheet.replaceSync(`ocelle-workflow-node, .navigator, .relationships { --ocelle-space-2: ${String(initialSpacing.arrow)}px; }`);
+  root.adoptedStyleSheets = [...root.adoptedStyleSheets, geometrySheet];
   return { canvas, map, hostSheet, graph, layout };
 }
 
@@ -144,6 +144,99 @@ it.each([
   const arrow = readArrow(map);
   expect(arrow).toEqual({ width: spacing.arrow, height: spacing.arrow, end: beforeArrow.end, tip: beforeArrow.tip, painted: true });
   expect(faceGeometry(map)).toEqual(beforeFaces);
+  expect(canvas.graph).toBe(graph);
+  expect(canvas.layout).toBe(layout);
+  expect(canvas.viewport).toBe(viewport);
+});
+
+function routeFaces(map: SVGSVGElement) {
+  return [...map.querySelectorAll("foreignObject")].map(({ x, y, width, height }) => ({
+    x: x.baseVal.value,
+    y: y.baseVal.value,
+    width: width.baseVal.value,
+    height: height.baseVal.value,
+  }));
+}
+
+it("repaints the preferred exterior route after widening the canvas alone", async () => {
+  const height = 620;
+  const { canvas, map, hostSheet, graph } = await mount(height);
+  await expect.poll(() => readArrow(map).painted).toBe(true);
+  const [source, destination] = routeFaces(map);
+  if (source === undefined || destination === undefined) throw new Error("The route needs two measured card faces");
+
+  const { clientWidth: narrowWidth, clientHeight: mapHeight } = map;
+  const x = (narrowWidth - source.width - viewport.x) / viewport.scale;
+  const destinationY = (destination.y - viewport.y) / viewport.scale;
+  const sourceY = destinationY + destination.height / viewport.scale;
+  const layout = [{ nodeId: "review", x, y: sourceY }, { nodeId: "publish", x, y: destinationY }];
+  canvas.layout = layout;
+
+  const leftEdge = narrowWidth - source.width;
+  const destinationCenterY = destination.y + destination.height / 2;
+  await expect.poll(() => readArrow(map).tip).toEqual([leftEdge, destinationCenterY]);
+  expect(routeFaces(map)).toEqual([
+    { ...source, x: leftEdge, y: destination.y + destination.height },
+    { ...destination, x: leftEdge },
+  ]);
+  const touchingFaces = faceGeometry(map);
+  const grid = readGrid(map);
+  const arrow = readArrow(map);
+  const path = map.querySelector<SVGPathElement>("path.edge");
+  if (path === null) throw new Error("The touching cards need a painted path");
+  const fallback = path.getBBox();
+  expect(fallback.x).toBeGreaterThan(0);
+  expect(fallback.x + fallback.width).toBe(leftEdge);
+  expect(arrow).toMatchObject({ painted: true, end: arrow.tip });
+
+  // Both cards stay put. Only the map gains room for the original right-hand route.
+  const wideWidth = narrowWidth + 32;
+  hostSheet.replaceSync(hostStyles(wideWidth, initialSpacing, height));
+  const rightTip = [narrowWidth, destinationCenterY];
+  await expect.poll(() => ({
+    mapWidth: map.clientWidth,
+    direction: readArrow(map),
+  }), "the arrow and path reach the right edge of the fixed destination after widening")
+    .toEqual({ mapWidth: wideWidth, direction: { ...arrow, end: rightTip, tip: rightTip } });
+
+  const preferred = path.getBBox();
+  expect(preferred.x).toBe(narrowWidth);
+  expect(preferred.x + preferred.width).toBeLessThan(wideWidth);
+  expect(map.clientHeight).toBe(mapHeight);
+  expect(faceGeometry(map)).toEqual(touchingFaces);
+  expect(readGrid(map)).toEqual(grid);
+  expect(canvas.graph).toBe(graph);
+  expect(canvas.layout).toBe(layout);
+  expect(canvas.viewport).toBe(viewport);
+});
+
+it.each([
+  { changed: "grid pitch", spacing: { pitch: 48, arrow: 8 } },
+  { changed: "arrow size", spacing: { pitch: 32, arrow: 18 } },
+])("repaints $changed when the host changes only a spacing token", async ({ spacing }) => {
+  const { canvas, map, hostSheet, graph, layout } = await mount();
+  await expect.poll(() => ({ grid: readGrid(map).tile.width, arrow: readArrow(map).width }))
+    .toEqual({ grid: initialSpacing.pitch, arrow: initialSpacing.arrow });
+  const mapSize = [map.clientWidth, map.clientHeight];
+  const faces = faceGeometry(map);
+  const arrow = readArrow(map);
+  const grid = readGrid(map);
+
+  hostSheet.insertRule(`ocelle-workflow-canvas.new-spacing {
+    --ocelle-space-6: ${String(spacing.pitch)}px;
+    --ocelle-space-2: ${String(spacing.arrow)}px;
+  }`);
+  canvas.classList.add("new-spacing");
+  await expect.poll(() => ({
+    gridPeriod: readGrid(map).period,
+    arrowWidth: readArrow(map).width,
+  }), "the painted geometry adopts the CSS spacing before any resize")
+    .toEqual({ gridPeriod: [spacing.pitch * viewport.scale, spacing.pitch * viewport.scale], arrowWidth: spacing.arrow });
+
+  expect([map.clientWidth, map.clientHeight]).toEqual(mapSize);
+  expect(faceGeometry(map)).toEqual(faces);
+  expect(readGrid(map)).toMatchObject({ anchor: grid.anchor, painted: true });
+  expect(readArrow(map)).toEqual({ ...arrow, width: spacing.arrow, height: spacing.arrow });
   expect(canvas.graph).toBe(graph);
   expect(canvas.layout).toBe(layout);
   expect(canvas.viewport).toBe(viewport);
