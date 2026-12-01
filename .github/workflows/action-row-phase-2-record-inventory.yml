@@ -1,0 +1,24 @@
+name: Measure Action Row record Storybook and Axe inventory
+on:
+  push:
+    branches: [ci/043-phase-2-record-inventory]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'f4d6c041a5eb5b81b8105ae586ffe4041c2c306a', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:storybook-build
+      - run: pnpm run gate:manifest
+  axe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'f4d6c041a5eb5b81b8105ae586ffe4041c2c306a', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:axe
