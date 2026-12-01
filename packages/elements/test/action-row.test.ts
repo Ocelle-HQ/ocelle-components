@@ -707,6 +707,7 @@ describe("ocelle-action-row's record presentation, in process", () => {
     const before = await observation();
     await driver.setAttribute("r", "unread-label", "Unread file");
     const on = await observation();
+    const activeReferences = control.ariaDescribedByElements?.map((reference) => reference.textContent);
     await driver.setAttribute("r", "unread-label", "Updated file");
     const changed = await observation();
     await driver.setAttribute("r", "unread-label", null);
@@ -724,6 +725,8 @@ describe("ocelle-action-row's record presentation, in process", () => {
       cleared: expected(description),
       restoredReferences: 0,
     });
+    const expectedReferences = description === "" ? ["Unread file"] : [description, "Unread file"];
+    expect(activeReferences, "only the effective description and unread text are referenced").toEqual(expectedReferences);
   });
 
   it("adds current emphasis to the title alone without changing how supporting text is rendered", async () => {
