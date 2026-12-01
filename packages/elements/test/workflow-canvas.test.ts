@@ -4,6 +4,7 @@ import type { OcelleWorkflowCanvas } from "../src/ocelle-workflow-canvas.ts";
 import { OcelleWorkflowNode } from "../src/ocelle-workflow-node.ts";
 import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry, WorkflowCanvasNode, WorkflowCanvasViewport, WorkflowCanvasViewportRequestDetail } from "../src/workflow-canvas-types.ts";
 import { inProcessDriver } from "./in-process.ts";
+import { workflowContrast } from "./scenarios/workflow-node.ts";
 
 const tag = "test-workflow-canvas";
 // With no source module on the phase base, mount the same unregistered tag.
@@ -4139,6 +4140,36 @@ async function observeRouteUpdate(canvas: OcelleWorkflowCanvas, update: () => vo
 }
 
 describe("workflow canvas directional presentation in process", () => {
+  it("keeps visible detailed card text auditable over the directional map", async () => {
+    const { canvas, sheet, requests } = await mount();
+    await prepareDirectionalRoute(canvas, sheet, { nodeId: "review", x: 220, y: 15 }, { nodeId: "publish", x: 260, y: 270 });
+    const node = getNode(canvas, "review");
+    const details = node?.shadowRoot?.querySelector(".details");
+    if (node === undefined || details === undefined || details === null) throw new Error("The audit needs the rendered detailed card");
+    const clip = mapOf(canvas).getBoundingClientRect();
+    const text = [...details.querySelectorAll("dt, dd, li")];
+    const terms = text.map((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const bounds = range.getBoundingClientRect();
+      return { text: element.textContent.trim(), visible: element.checkVisibility({ visibilityProperty: true })
+        && bounds.width > 0 && bounds.height > 0 && bounds.left >= clip.left && bounds.right <= clip.right
+        && bounds.top >= clip.top && bounds.bottom <= clip.bottom };
+    });
+    expect(node.parentElement?.inert).toBe(false);
+    expect(terms).toEqual(["Kind", "Approval", "Role", "Reviewer", "Approved", "Rejected"].map((text) => ({ text, visible: true })));
+    const ground = getComputedStyle(node).backgroundColor;
+    expect(Math.min(...workflowContrast(text.map((element) => [getComputedStyle(element).color, ground])))).toBeGreaterThanOrEqual(4.5);
+    expect(paintedGrid(canvas)).toMatchObject({ column: expect.any(Number), row: expect.any(Number) });
+    expect(paintedEdges(canvas)).toHaveLength(1);
+    expect(paintedArrows(canvas)).toHaveLength(1);
+    const audit = await commands.axe("workflow-canvas-host");
+    const contrast = audit.filter(({ id }) => id === "color-contrast").flatMap(({ kind, targets }) =>
+      targets.filter((target) => target.includes("ocelle-workflow-node")).map((target) => `${kind}: ${target}`));
+    expect(requests).toEqual([]);
+    expect(contrast, "Axe resolves contrast for painted workflow card text, including incomplete results").toEqual([]);
+  });
+
   it.each(["accept", "decline", "cancel"] as const)("keeps dots and routes on the held pan frame and restores or settles them on %s", async (decision) => {
     const { canvas, pane, requests } = await arranging();
     const { graph, layout, viewport: initial } = canvas;
