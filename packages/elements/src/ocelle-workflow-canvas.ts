@@ -85,7 +85,7 @@ type FaceSide = keyof CanvasBounds;
 interface EdgeRoute {
   readonly path: string;
   readonly tip: WorkflowCanvasPoint;
-  readonly approach: WorkflowCanvasPoint;
+  readonly side: FaceSide;
   readonly clearance: number;
 }
 
@@ -93,8 +93,15 @@ const faceSides = ["top", "right", "bottom", "left"] as const;
 const outward: Readonly<Record<FaceSide, WorkflowCanvasPoint>> = {
   top: { x: 0, y: -1 }, right: { x: 1, y: 0 }, bottom: { x: 0, y: 1 }, left: { x: -1, y: 0 },
 };
-const clockwiseSide: Readonly<Record<FaceSide, FaceSide>> = { top: "right", right: "bottom", bottom: "left", left: "top" };
-const counterclockwiseSide: Readonly<Record<FaceSide, FaceSide>> = { top: "left", right: "top", bottom: "right", left: "bottom" };
+const oppositeSide: Readonly<Record<FaceSide, FaceSide>> = { top: "bottom", right: "left", bottom: "top", left: "right" };
+// When the anchors use different sides, the upper card owns the top of the union.
+// The corner names identify the clockwise end of each perimeter side.
+const exteriorCorners: Readonly<Record<FaceSide, Partial<Record<FaceSide, readonly FaceSide[]>>>> = {
+  top: { right: ["top"], bottom: ["top", "right"], left: ["left"] },
+  right: { top: ["top"] },
+  bottom: { top: ["bottom", "left"] },
+  left: { top: ["left"] },
+};
 
 function svgPoint({ x, y }: WorkflowCanvasPoint): string {
   return `${String(x)} ${String(y)}`;
@@ -110,12 +117,8 @@ function faceAnchor(face: CanvasBounds, side: FaceSide, fraction = 0.5): Workflo
     : { x: face[side], y: face.top + (face.bottom - face.top) * fraction };
 }
 
-function curvedRoute(start: WorkflowCanvasPoint, first: WorkflowCanvasPoint, approach: WorkflowCanvasPoint,
-  tip: WorkflowCanvasPoint, clearance: number): EdgeRoute {
-  return { path: `M ${svgPoint(start)} C ${svgPoint(first)}, ${svgPoint(approach)}, ${svgPoint(tip)}`, tip, approach, clearance };
-}
-
-function separatedRoute(source: CanvasBounds, destination: CanvasBounds, from: FaceSide, to: FaceSide, gap: number, arrowSize: number): EdgeRoute {
+function separatedRoute(source: CanvasBounds, destination: CanvasBounds, from: FaceSide, gap: number, arrowSize: number): EdgeRoute {
+  const to = oppositeSide[from];
   const start = faceAnchor(source, from);
   const tip = faceAnchor(destination, to);
   const bend = gap / 2;
@@ -125,7 +128,7 @@ function separatedRoute(source: CanvasBounds, destination: CanvasBounds, from: F
   // Keep the terminal segment perpendicular to the destination even when the faces are close or offset.
   return {
     path: `M ${svgPoint(start)} C ${svgPoint(first)}, ${svgPoint(second)}, ${svgPoint(approach)} L ${svgPoint(tip)}`,
-    tip, approach, clearance: gap,
+    tip, side: to, clearance: gap,
   };
 }
 
@@ -147,30 +150,22 @@ function exteriorRoute(source: CanvasBounds, destination: CanvasBounds, margin: 
   const tip = coincident ? faceAnchor(destination, to, 0.75) : centeredTip;
   const exit = offsetPoint(start, outward[from], margin);
   const approach = offsetPoint(tip, outward[to], margin);
-  if (from === to) return { path: `M ${[start, exit, approach, tip].map(svgPoint).join(" L ")}`, tip, approach, clearance: margin };
 
-  // Walk the shorter perimeter of the expanded union, then approach the destination from its exterior.
   const corners: Readonly<Record<FaceSide, WorkflowCanvasPoint>> = {
     top: { x: union.right + margin, y: union.top - margin },
     right: { x: union.right + margin, y: union.bottom + margin },
     bottom: { x: union.left - margin, y: union.bottom + margin },
     left: { x: union.left - margin, y: union.top - margin },
   };
-  const clockwise = (faceSides.indexOf(to) - faceSides.indexOf(from) + faceSides.length) % faceSides.length <= 2;
-  const steps = clockwise ? clockwiseSide : counterclockwiseSide;
-  const waypoints = [exit];
-  for (let side = from; side !== to; side = steps[side]) waypoints.push(corners[clockwise ? side : steps[side]]);
-  return { path: `M ${svgPoint(start)} L ${[...waypoints, approach, tip].map(svgPoint).join(" L ")}`, tip, approach, clearance: margin };
+  const waypoints = (exteriorCorners[from][to] ?? []).map((corner) => corners[corner]);
+  return { path: `M ${[start, exit, ...waypoints, approach, tip].map(svgPoint).join(" L ")}`, tip, side: to, clearance: margin };
 }
 
-function arrowPoints({ tip, approach, clearance }: EdgeRoute, size: number): string {
-  const dx = tip.x - approach.x;
-  const dy = tip.y - approach.y;
-  const distance = Math.hypot(dx, dy) || 1;
+function arrowPoints({ tip, side, clearance }: EdgeRoute, size: number): string {
+  const normal = outward[side];
   const length = Math.min(size, clearance);
-  const direction = { x: dx / distance, y: dy / distance };
-  const base = offsetPoint(tip, direction, -length);
-  const perpendicular = { x: -direction.y, y: direction.x };
+  const base = offsetPoint(tip, normal, length);
+  const perpendicular = { x: normal.y, y: -normal.x };
   return [tip, offsetPoint(base, perpendicular, length / 2), offsetPoint(base, perpendicular, -length / 2)].map(svgPoint).join(" ");
 }
 
@@ -718,11 +713,14 @@ export class OcelleWorkflowCanvas extends LitElement {
       const start = faceAnchor(source, "right", 0.25);
       const tip = faceAnchor(source, "right", 0.75);
       const bend = (source.bottom - source.top) / 2;
-      return curvedRoute(start, offsetPoint(start, outward.right, bend), offsetPoint(tip, outward.right, bend), tip, bend);
+      const first = offsetPoint(start, outward.right, bend);
+      const approach = offsetPoint(tip, outward.right, bend);
+      return { path: `M ${svgPoint(start)} C ${svgPoint(first)}, ${svgPoint(approach)}, ${svgPoint(tip)}`, tip, side: "right", clearance: bend };
     }
     // Sharing a border does not expose a destination painted underneath the source.
+    const paintIndex = (id: string): number => painted.findIndex((node) => node.id === id);
     if (isInsideCanvasClip(source, destination)
-      && painted.find(({ id }) => id === sourceId || id === destinationId)?.id === destinationId) return undefined;
+      && paintIndex(destinationId) < paintIndex(sourceId)) return undefined;
 
     const rightward = destination.left - source.right;
     const leftward = source.left - destination.right;
@@ -731,17 +729,11 @@ export class OcelleWorkflowCanvas extends LitElement {
     const horizontalGap = Math.max(rightward, leftward);
     const verticalGap = Math.max(downward, upward);
     const { arrowSize } = this.#paintSizes;
-    const minimumGap = arrowSize / 2;
+    const gap = Math.max(horizontalGap, verticalGap);
     // Keep an exterior approach when painting an arrow in the gap would make it too small to read.
-    if (horizontalGap > 0 && horizontalGap >= verticalGap && horizontalGap >= minimumGap) {
-      return rightward > 0 ? separatedRoute(source, destination, "right", "left", rightward, arrowSize)
-        : separatedRoute(source, destination, "left", "right", leftward, arrowSize);
-    }
-    if (verticalGap > 0 && verticalGap >= minimumGap) {
-      return downward > 0 ? separatedRoute(source, destination, "bottom", "top", downward, arrowSize)
-        : separatedRoute(source, destination, "top", "bottom", upward, arrowSize);
-    }
-    return exteriorRoute(source, destination, arrowSize * 2);
+    if (gap <= 0 || gap < arrowSize / 2) return exteriorRoute(source, destination, arrowSize * 2);
+    const from = gap === horizontalGap ? (gap === rightward ? "right" : "left") : (gap === downward ? "bottom" : "top");
+    return separatedRoute(source, destination, from, gap, arrowSize);
   }
 
   #renderEdge(sourceId: string, destinationId: string, view: WorkflowCanvasViewport, painted: readonly WorkflowCanvasNode[]): unknown {
