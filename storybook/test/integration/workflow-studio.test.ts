@@ -328,6 +328,23 @@ it.each(["none", "active"] as const)("uses real tap targets and restores focus f
     expect(await step.isVisible()).toBe(true);
     await expect.poll(() => deepFocus(step), { message: "closing settles focus on the operable Step fallback" }).toBe(true);
     expect(await selection(recipe)).toEqual({ selected: reviewId, reviewCount: 1 });
+
+    expect(await activate(recipe, button(recipe, "Back to workflow"), "touch"), "a real tap reopens the workflow pane").toBe("touch");
+    await expect.poll(() => layoutState(recipe)).toEqual({ narrow: true, detailOpen: true });
+    expect(await tabTo(page, remove), "the reopened Remove Security review action can take focus").toBe(true);
+    const canvas = recipe.locator("ocelle-workflow-canvas");
+    const readGraph = () => canvas.evaluate((element: HTMLElementTagNameMap["ocelle-workflow-canvas"]) => ({ graph: element.graph, layout: element.layout }));
+    const before = await readGraph();
+    expect(await activate(recipe, remove, "touch"), "a real tap reaches Remove Security review").toBe("touch");
+    await expect.poll(() => selection(recipe)).toEqual({ selected: "publish-decision", reviewCount: 0 });
+    expect(await readGraph(), "removal preserves every unrelated node, connection and position").toEqual({
+      graph: {
+        nodes: before.graph.nodes.filter(({ id }) => id !== reviewId),
+        connections: before.graph.connections.filter(({ sourceId, destinationId }) => sourceId !== reviewId && destinationId !== reviewId),
+      },
+      layout: before.layout.filter(({ nodeId }) => nodeId !== reviewId),
+    });
+    await expect.poll(() => deepFocus(button(recipe, "Select Publish decision")), { message: "removal settles focus on the surviving Publish decision action" }).toBe(true);
   });
   expect(audit.inlineMarkup, "the rendered recipe uses no inline scripts, styles or event handlers").toEqual([]);
   expect(audit.outside, "all requests from navigation through interaction remain on the Storybook origin").toEqual([]);

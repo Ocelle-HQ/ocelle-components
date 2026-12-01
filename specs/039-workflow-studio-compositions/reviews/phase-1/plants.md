@@ -32,3 +32,5 @@ plants: affected since c2c485e4de87e1a3d615b33999bc77b4b5d53bd4: 11 of 326 plant
 ```
 
 The hosted job checked out `ee0afcd4c60e2322c0c9c794faf2f8e1b6cff7cf` and selected 11 Plants. The independent list reports the same set. [Affected run](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46519832280/job/142205279431) · [Independent list](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46519832280/job/142205279033)
+
+The touch-coverage update `f8b63d17e1824cc5870b3c693ffbc21dbeb99c12` changes only two test files and review records. An independent list on that exact head matched all eleven output lines above, and all 326 Plants passed in its standard CI. [Latest selection](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46539103489/job/142287826565) · [Latest standard Plants](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46539103489/job/142284872057)
