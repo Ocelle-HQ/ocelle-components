@@ -1,0 +1,46 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: correctness
+findings:
+  - id: PLAN-CORRECTNESS-1-001
+    severity: 3
+    title: The preserved lateral route can hide its arrow inside the destination card
+    evidence:
+      - artifact: "plan.md Phase 1 preserves lateral routes and adds terminal-tangent arrowheads. spec.md FR-002 requires a visible arrowhead on every displayed directional route and preserves lateral edges."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:580–601 always uses the source right and destination left for non-loop lateral edges. Lines 731–735 draw those paths before the node faces. For 176px faces at source x=400 and destination x=100 with the same y, the existing last control lies at x=338 and the path terminates at x=100 from the right, inside the destination's x=100–276 rectangle."
+    claim: |
+      Keeping that geometry for a right-to-left edge places the arrow just before the terminal point under the painted destination. An overlapping or touching pair can also leave no exterior approach or a zero-length tangent. The plan's downward and left-to-right observations could pass while a valid graph or node drag loses its direction cue.
+    remedies:
+      - "Use the measured separation and order of both faces to select exterior lateral as well as vertical anchors. Define a visible fallback for touching or overlapping boxes and draw the arrow from a nonzero exterior approach. Prove a reverse lateral edge and a valid touching or overlapping case, including after host positioning or drag."
+  - id: PLAN-CORRECTNESS-1-002
+    severity: 2
+    title: The grid can detach from the graph during a live pan preview
+    evidence:
+      - artifact: "plan.md Phase 1 derives the grid from viewport offset and effective scale but only lists pan alongside host updates. quickstart.md verifies accepted viewport and node positions. spec.md FR-001 requires graph-space anchoring."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:522–525 and 570–587 project faces and edges through #displayViewport, which includes the temporary pan proposal. Lines 985–1005 update the proposal during pointer motion, and lines 1014–1018 clear it before emitting the final request. specs/029-workflow-canvas/contracts/workflow-canvas.md lines 26 and 30 keep viewport acceptance and preview cancellation separate."
+    claim: |
+      A grid derived from the supplied viewport alone passes the listed accepted-viewport observations. During a real pointer pan, the cards and edges would slide over stationary dots, then the dots could jump on host acceptance. Rejection or cancellation must restore the same shared graph-space alignment without a new request.
+    remedies:
+      - "State that the grid and the graph derive map coordinates from the same displayed viewport during an in-progress pan and revert together when the preview ends. Verify actual translation while a real pointer is held, the supplied-state result after rejection or cancellation, and the final accepted update without altering host ownership."
+  - id: PLAN-CORRECTNESS-1-003
+    severity: 3
+    title: Fit availability and extent can disagree with the viewport the button can propose
+    evidence:
+      - artifact: "plan.md Phase 2 declares only a no-target Fit unavailable and reserves a dock region beside the map. FR-004 also requires Fit unavailable when a fitted viewport cannot be determined. FR-002 requires readable routing and correct arrow placement after Fit."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:545–558 and 865–880 position outcome targets below the card, but Fit currently includes only card height and rightward reach. packages/elements/src/workflow-canvas-viewport.ts:476–495 returns null for missing or non-fitting extents. An exact canvasFitViewport probe with two 176×112 faces at y=0 and y=120 in a 260px-high map returns viewport y=14 and scale 1. The last face ends at y=246, and its first 44px outcome target reaches y=295.5."
+    claim: |
+      Positioned cards alone do not guarantee that Fit can issue a request. A reserved toolbar can further reduce the measured map area. Reusing the existing narrow footprint can also report that the graph fits while lower route or gesture geometry is clipped. Separate availability and dispatch calculations can drift as data or layout settles.
+    remedies:
+      - "Specify the same measured usable map geometry and pure fit result for toolbar availability and the proposal. Account for the new route and arrow extents and the required authoring footprint before reporting a fit. Verify positioned but unmeasured or unfit cases, transition to a fitting viewport, and that accepted Fit retains usable geometry once the dock reserves space."
+  - id: PLAN-CORRECTNESS-1-004
+    severity: 2
+    title: The compact projection needs an explicit compatibility and release decision
+    evidence:
+      - artifact: "plan.md Technical context and Phase 3 allow additive per-node display data and call for checking semver. data-model.md anticipates presentation metadata while contracts/canvas-presentation.md leaves the graph contract unchanged. triage/045-workflow-canvas-presentation.md requires revisiting semver for a new public input."
+      - code: "packages/elements/src/workflow-canvas-types.ts:8–19 exposes kind and role but no presentation or icon field. packages/elements/src/ocelle-workflow-canvas.ts:522–535 instantiates the node from those fields. Constitution Principles I and VII govern documentation and classification of public additions."
+    claim: |
+      The plan correctly waits for the real #117 contract, but neither the phase nor its verification coverage says how the accepted public projection will be documented or how old callers without the extra fields are proven unchanged. Treating the projection as an internal story adapter and exporting optional graph data are materially different release outcomes.
+    remedies:
+      - "At the existing #117 dependency boundary, record the exact chosen projection in the model and consumer contract. If it adds public data or a canvas property, revise the provisional patch classification and capture the documented API, applicable generated surface and release note. Prove callers without compact data still get the detailed default and unchanged events."
