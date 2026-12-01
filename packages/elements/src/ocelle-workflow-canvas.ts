@@ -134,7 +134,7 @@ function exteriorRoute(source: CanvasBounds, destination: CanvasBounds, margin: 
     left: Math.min(source.left, destination.left), top: Math.min(source.top, destination.top),
     right: Math.max(source.right, destination.right), bottom: Math.max(source.bottom, destination.bottom),
   };
-  // An entirely covered face contributes no exposed boundary. Its named relationship still works.
+  // A face strictly inside the union has no exterior anchor. Its named relationship still works.
   const from = faceSides.find((side) => source[side] === union[side]);
   if (from === undefined) return undefined;
   const to = destination[from] === union[from] ? from : faceSides.find((side) => destination[side] === union[side]);
@@ -706,7 +706,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     return { left: x, top: y, right: x + (size?.width ?? 1), bottom: y + (size?.height ?? 1) };
   }
 
-  #edgeRoute(sourceId: string, destinationId: string, view: WorkflowCanvasViewport): EdgeRoute | undefined {
+  #edgeRoute(sourceId: string, destinationId: string, view: WorkflowCanvasViewport, painted: readonly WorkflowCanvasNode[]): EdgeRoute | undefined {
     const source = this.#displayFace(sourceId, view);
     const destination = this.#displayFace(destinationId, view);
     if (source === undefined || destination === undefined) return undefined;
@@ -716,6 +716,9 @@ export class OcelleWorkflowCanvas extends LitElement {
       const bend = (source.bottom - source.top) / 2;
       return curvedRoute(start, offsetPoint(start, outward.right, bend), offsetPoint(tip, outward.right, bend), tip, bend);
     }
+    // Sharing a border does not expose a destination painted underneath the source.
+    if (isInsideCanvasClip(source, destination)
+      && painted.find(({ id }) => id === sourceId || id === destinationId)?.id === destinationId) return undefined;
 
     const rightward = destination.left - source.right;
     const leftward = source.left - destination.right;
@@ -724,19 +727,21 @@ export class OcelleWorkflowCanvas extends LitElement {
     const horizontalGap = Math.max(rightward, leftward);
     const verticalGap = Math.max(downward, upward);
     const { arrowSize } = this.#paintSizes;
-    if (horizontalGap > 0 && horizontalGap >= verticalGap) {
+    const minimumGap = arrowSize / 2;
+    // Keep an exterior approach when painting an arrow in the gap would make it too small to read.
+    if (horizontalGap > 0 && horizontalGap >= verticalGap && horizontalGap >= minimumGap) {
       return rightward > 0 ? separatedRoute(source, destination, "right", "left", rightward, arrowSize)
         : separatedRoute(source, destination, "left", "right", leftward, arrowSize);
     }
-    if (verticalGap > 0) {
+    if (verticalGap > 0 && verticalGap >= minimumGap) {
       return downward > 0 ? separatedRoute(source, destination, "bottom", "top", downward, arrowSize)
         : separatedRoute(source, destination, "top", "bottom", upward, arrowSize);
     }
     return exteriorRoute(source, destination, arrowSize * 2);
   }
 
-  #renderEdge(sourceId: string, destinationId: string, view: WorkflowCanvasViewport): unknown {
-    const route = this.#edgeRoute(sourceId, destinationId, view);
+  #renderEdge(sourceId: string, destinationId: string, view: WorkflowCanvasViewport, painted: readonly WorkflowCanvasNode[]): unknown {
+    const route = this.#edgeRoute(sourceId, destinationId, view, painted);
     if (route === undefined) return nothing;
     return svg`<path class="edge" d=${route.path}></path>
       <polygon class="edge-arrow" points=${arrowPoints(route, this.#paintSizes.arrowSize)}></polygon>`;
@@ -884,7 +889,7 @@ export class OcelleWorkflowCanvas extends LitElement {
           @pointercancel=${this.#loseGesture} @lostpointercapture=${this.#loseGesture}>
           ${this.#renderGrid(view)}
           <g aria-hidden="true">
-            ${drawableConnections.map(({ source, destination }) => this.#renderEdge(source.id, destination.id, view))}
+            ${drawableConnections.map(({ source, destination }) => this.#renderEdge(source.id, destination.id, view, painted))}
             ${this.#renderConnectionPreview()}
           </g>
           ${repeat(painted, ({ id }) => id, (node) => this.#renderNode(node, nameContext(node), view))}
