@@ -96,7 +96,7 @@ export function renderWorkflowStudioRunInspection({ compact = false } = {}) {
   canvas.graph = graph;
   canvas.layout = [
     { nodeId: interviewId, x: 16, y: 16 },
-    { nodeId: reviewId, x: 16, y: 320 },
+    { nodeId: reviewId, x: 252, y: 16 },
   ];
 
   const status = document.createElement("p");
