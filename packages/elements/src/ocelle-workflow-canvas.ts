@@ -475,6 +475,8 @@ export class OcelleWorkflowCanvas extends LitElement {
 
       .face {
         inline-size: calc(4 * var(--ocelle-target-min));
+        /* Keep the map grid out of the card text's compositing context. */
+        isolation: isolate;
       }
 
       @media (forced-colors: active) {
