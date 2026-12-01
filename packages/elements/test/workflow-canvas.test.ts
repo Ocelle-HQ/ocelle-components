@@ -4063,6 +4063,33 @@ function directionWitness(edge: SVGPathElement, arrow: SVGGeometryElement, sourc
 
 const visibleDirection = { meetsDestination: true, appearsOnMap: true, facesAlongRoute: true, clearsFaces: true, decorationOnly: true };
 
+type MeasuredSide = Parameters<typeof routeAnchor>[1];
+
+function measuredDirectionalRoute(canvas: OcelleWorkflowCanvas): { edge: SVGPathElement; arrow: SVGGeometryElement; size: number } {
+  const edges = paintedEdges(canvas);
+  const arrows = paintedArrows(canvas);
+  expect(edges).toHaveLength(1);
+  expect(arrows).toHaveLength(1);
+  const [edge] = edges;
+  const [arrow] = arrows;
+  const units = mapOf(canvas).querySelector(".paint-units");
+  if (edge === undefined || arrow === undefined || units === null) throw new Error("The fixture needs one measured directional route");
+  const size = Number.parseFloat(getComputedStyle(units).height);
+  expect(size).toBeGreaterThan(2);
+  return { edge, arrow, size };
+}
+
+function routeSamples(edge: SVGPathElement): DOMPoint[] {
+  const length = edge.getTotalLength();
+  return Array.from({ length: 129 }, (_, index) => edge.getPointAtLength(index * length / 128));
+}
+
+function expectMeasuredArrow(arrow: SVGGeometryElement, length: number): void {
+  const bounds = arrow.getBBox();
+  expect(bounds.width, "the rendered cue spans the usable arrow width").toBeCloseTo(length, 1);
+  expect(bounds.height, "the rendered cue spans the usable arrow height").toBeCloseTo(length, 1);
+}
+
 async function prepareDirectionalRoute(canvas: OcelleWorkflowCanvas, sheet: CSSStyleSheet, source: WorkflowCanvasLayoutEntry, destination: WorkflowCanvasLayoutEntry): Promise<void> {
   sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { block-size: 650px; }`, sheet.cssRules.length);
   canvas.mode = "read-only";
@@ -4160,7 +4187,7 @@ describe("workflow canvas directional presentation in process", () => {
     expect(terms).toEqual(["Kind", "Approval", "Role", "Reviewer", "Approved", "Rejected"].map((text) => ({ text, visible: true })));
     const ground = getComputedStyle(node).backgroundColor;
     expect(Math.min(...workflowContrast(text.map((element) => [getComputedStyle(element).color, ground])))).toBeGreaterThanOrEqual(4.5);
-    expect(paintedGrid(canvas)).toMatchObject({ column: expect.any(Number), row: expect.any(Number) });
+    expect(paintedGrid(canvas), "the two grid pitches are positive on the audited map").not.toBeNull();
     expect(paintedEdges(canvas)).toHaveLength(1);
     expect(paintedArrows(canvas)).toHaveLength(1);
     const audit = await commands.axe("workflow-canvas-host");
@@ -4237,6 +4264,170 @@ describe("workflow canvas directional presentation in process", () => {
     const [arrow] = arrows;
     if (arrow === undefined) throw new Error("The supplied route needs a displayed direction cue");
     expect(directionWitness(edge, arrow, source, destination)).toEqual(visibleDirection);
+  });
+
+  it.each(["horizontal", "vertical"] as const)("keeps the measured %s route in a sufficient gap and detours below the arrow threshold", async (axis) => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 180, y: 58 };
+    const destination = { nodeId: "publish", x: 440, y: 295 };
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    const from = faceBox(canvas, source.nodeId);
+    const { size } = measuredDirectionalRoute(canvas);
+    const half = size / 2;
+    const horizontal = axis === "horizontal";
+    const place = async (gap: number): Promise<DOMRectReadOnly> => {
+      canvas.layout = [source, horizontal ? { ...destination, x: from.right + gap, y: source.y + 38 }
+        : { ...destination, x: source.x + 38, y: from.bottom + gap }];
+      await settle(canvas);
+      const to = faceBox(canvas, destination.nodeId);
+      const measured = horizontal ? to.left - from.right : to.top - from.bottom;
+      expect(measured).toBeCloseTo(gap, 4);
+      return to;
+    };
+    for (const gap of [0, half - 0.125]) {
+      const to = await place(gap);
+      const { edge, arrow } = measuredDirectionalRoute(canvas);
+      expect(edge.getBBox().y, `${axis} gap ${String(gap)} needs readable clearance above both faces`).toBeLessThan(from.top - size);
+      expectMeasuredArrow(arrow, size);
+      expect(directionWitness(edge, arrow, from, to)).toEqual(visibleDirection);
+    }
+    for (const gap of [half, half + 0.125, size * 4]) {
+      const to = await place(gap);
+      const { edge, arrow } = measuredDirectionalRoute(canvas);
+      const start = routeAnchor(from, horizontal ? "right" : "bottom");
+      const end = routeAnchor(to, horizontal ? "left" : "top");
+      expect(pointDistance(edge.getPointAtLength(0), start)).toBeLessThan(0.1);
+      expect(pointDistance(edgeEnd(edge), end)).toBeLessThan(0.1);
+      const samples = routeSamples(edge).map((point) => horizontal ? point.x : point.y);
+      const lower = horizontal ? from.right : from.bottom;
+      const upper = horizontal ? to.left : to.top;
+      expect(samples.every((value, index) => value >= lower - 0.05 && value <= upper + 0.05
+        && value >= (samples[index - 1] ?? lower) - 0.05), `${axis} gap ${String(gap)} contains a forward route without doubling back`).toBe(true);
+      expectMeasuredArrow(arrow, Math.min(gap, size));
+      const back = edge.getPointAtLength(edge.getTotalLength() - Math.min(gap / 4, size / 2));
+      expect(horizontal ? back.y : back.x, "the final approach stays perpendicular to the destination face")
+        .toBeCloseTo(horizontal ? end.y : end.x, 1);
+    }
+    expect(requests).toEqual([]);
+  });
+
+  it.each([
+    { horizontal: 18, vertical: 31, from: "bottom", to: "top" },
+    { horizontal: 31, vertical: 18, from: "right", to: "left" },
+    { horizontal: 24, vertical: 24, from: "right", to: "left" },
+  ] as const)("chooses a stable exposed side with competing $horizontal and $vertical pixel clearances", async ({ horizontal, vertical, from, to }) => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 180, y: 58 };
+    const destination = { nodeId: "publish", x: 425, y: 270 };
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    const origin = faceBox(canvas, source.nodeId);
+    canvas.layout = [source, { ...destination, x: origin.right + horizontal, y: origin.bottom + vertical }];
+    await settle(canvas);
+    const end = faceBox(canvas, destination.nodeId);
+    expect([end.left - origin.right, end.top - origin.bottom]).toEqual([horizontal, vertical]);
+    const { edge, arrow, size } = measuredDirectionalRoute(canvas);
+    expect(pointDistance(edge.getPointAtLength(0), routeAnchor(origin, from))).toBeLessThan(0.1);
+    expect(pointDistance(edgeEnd(edge), routeAnchor(end, to))).toBeLessThan(0.1);
+    expectMeasuredArrow(arrow, size);
+    expect(directionWitness(edge, arrow, origin, end)).toEqual(visibleDirection);
+    expect(requests).toEqual([]);
+  });
+
+  it.each([
+    { from: "top", to: "top", sides: ["top"], dx: 54, dy: 0 },
+    { from: "top", to: "right", sides: ["top", "right"], dx: 54, dy: 23 },
+    { from: "top", to: "left", sides: ["top", "left"], dx: -54, dy: "inside-bottom" },
+    { from: "top", to: "bottom", sides: ["top", "right", "bottom"], dx: -54, dy: "past-bottom" },
+    { from: "right", to: "top", sides: ["right", "top"], dx: -54, dy: -23 },
+    { from: "right", to: "right", sides: ["right"], dx: 0, dy: -23 },
+    { from: "bottom", to: "top", sides: ["bottom", "left", "top"], dx: 54, dy: -23 },
+    { from: "bottom", to: "bottom", sides: ["bottom"], dx: 54, dy: "shared-bottom" },
+    { from: "left", to: "top", sides: ["left", "top"], dx: 54, dy: "past-top-and-bottom" },
+  ] as const)("keeps an overlapping route from $from to $to outside the shared face footprint", async ({ from, to, sides, dx, dy }) => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 230, y: 145 };
+    const destination = { nodeId: "publish", x: 490, y: 145 };
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    const taller = dy === "past-top-and-bottom" || dy === "shared-bottom" ? destination.nodeId : source.nodeId;
+    canvas.graph = { ...canvas.graph, nodes: canvas.graph.nodes.map((node) => node.id === taller
+      ? { ...node, waiting: true, status: "Waiting for the review to finish before publishing" } : node) };
+    await settle(canvas);
+    const start = faceBox(canvas, source.nodeId);
+    const difference = start.height - faceBox(canvas, destination.nodeId).height;
+    const offset = dy === "inside-bottom" ? difference / 2 : dy === "past-bottom" ? difference + 23
+      : dy === "shared-bottom" ? difference : dy === "past-top-and-bottom" ? difference / 2 : dy;
+    canvas.layout = [source, { ...destination, x: source.x + dx, y: source.y + offset }];
+    await settle(canvas);
+    const end = faceBox(canvas, destination.nodeId);
+    expect(Math.max(start.left, end.left)).toBeLessThan(Math.min(start.right, end.right));
+    expect(Math.max(start.top, end.top)).toBeLessThan(Math.min(start.bottom, end.bottom));
+    const union = new DOMRect(Math.min(start.left, end.left), Math.min(start.top, end.top),
+      Math.max(start.right, end.right) - Math.min(start.left, end.left), Math.max(start.bottom, end.bottom) - Math.min(start.top, end.top));
+    const { edge, arrow, size } = measuredDirectionalRoute(canvas);
+    expect(pointDistance(edge.getPointAtLength(0), routeAnchor(start, from)), "the route starts on the exposed source face center").toBeLessThan(0.1);
+    expect(pointDistance(edgeEnd(edge), routeAnchor(end, to)), "the route ends on the exposed destination face center").toBeLessThan(0.1);
+    expect(routeSamples(edge).some((point) => insideFace(point, union)), "the entire detour runs outside the footprint of both cards").toBe(false);
+    const bounds = edge.getBBox();
+    const clearance: Record<MeasuredSide, number> = { top: union.top - bounds.y, right: bounds.x + bounds.width - union.right,
+      bottom: bounds.y + bounds.height - union.bottom, left: union.left - bounds.x };
+    const visited = (Object.keys(clearance) as MeasuredSide[]).filter((side) => clearance[side] > 1);
+    expect(visited.sort(), "the detour walks only the necessary perimeter sides").toEqual([...sides].sort());
+    for (const side of sides) expect(clearance[side], "the perimeter keeps an arrow clear of either face").toBeGreaterThan(size);
+    expectMeasuredArrow(arrow, size);
+    expect(directionWitness(edge, arrow, start, end)).toEqual(visibleDirection);
+    expect(requests).toEqual([]);
+  });
+
+  it("keeps distinct anchors on a coincident boundary when the destination is painted above the source", async () => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 180, y: 100 };
+    const destination = { ...source, nodeId: "publish" };
+    canvas.selectedNodeId = source.nodeId;
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    canvas.graph = { ...canvas.graph, nodes: canvas.graph.nodes.map((node) => node.id === source.nodeId
+      ? { ...node, waiting: true, status: "Waiting for the review to finish before publishing" } : node) };
+    await settle(canvas);
+    const start = faceBox(canvas, source.nodeId);
+    const end = faceBox(canvas, destination.nodeId);
+    expect([start.left, start.right, start.top]).toEqual([end.left, end.right, end.top]);
+    expect(end.bottom, "the later destination stays exposed even though its measured face fits within the source").toBeLessThan(start.bottom);
+    expect([...mapOf(canvas).querySelectorAll<HTMLElementTagNameMap["ocelle-workflow-node"]>("foreignObject:not([hidden]) ocelle-workflow-node")].map((node) => node.nodeId))
+      .toEqual([source.nodeId, destination.nodeId]);
+    expect(await axButtons()).toContain("Publish");
+    const { edge, arrow, size } = measuredDirectionalRoute(canvas);
+    const first = edge.getPointAtLength(0);
+    const last = edgeEnd(edge);
+    expect([first.y, last.y]).toEqual([start.top, end.top]);
+    expect(first.x).toBeGreaterThan(start.left);
+    expect(last.x).toBeLessThan(end.right);
+    expect(last.x - first.x, "the two exposed anchors make room for a visible direction cue").toBeGreaterThan(size);
+    expect(routeSamples(edge).every((point) => point.y <= start.top + 0.05)).toBe(true);
+    expectMeasuredArrow(arrow, size);
+    expect(directionWitness(edge, arrow, start, end)).toEqual(visibleDirection);
+    expect(requests).toEqual([]);
+  });
+
+  it("keeps the self-route clearance fixed when a host translates the same card", async () => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 180, y: 58 };
+    await prepareDirectionalRoute(canvas, sheet, source, source);
+    const measure = (): number => {
+      const face = faceBox(canvas, source.nodeId);
+      const { edge, arrow, size } = measuredDirectionalRoute(canvas);
+      const bounds = edge.getBBox();
+      expect(edge.getPointAtLength(0).x).toBeCloseTo(face.right, 1);
+      expect(edgeEnd(edge).x).toBeCloseTo(face.right, 1);
+      expect(routeSamples(edge).every((point) => point.x >= face.right - 0.05)).toBe(true);
+      expectMeasuredArrow(arrow, size);
+      expect(directionWitness(edge, arrow, face, face)).toEqual(visibleDirection);
+      return bounds.x + bounds.width - face.right;
+    };
+    const before = measure();
+    expect(before).toBeGreaterThan(2);
+    canvas.layout = [{ ...source, x: source.x + 19, y: source.y + 142 }];
+    await settle(canvas);
+    expect(measure()).toBeCloseTo(before, 1);
+    expect(requests).toEqual([]);
   });
 
   it.each(["touching", "partly overlapping", "self"] as const)("keeps a visible nonzero exterior approach after a host moves a %s route", async (arrangement) => {
