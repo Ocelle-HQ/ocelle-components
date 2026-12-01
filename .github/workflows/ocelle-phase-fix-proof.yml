@@ -1,0 +1,32 @@
+name: Prove and record the exact assertion red
+on:
+  push:
+    branches: [ci/044-phase-1-fix-1-25e6a680-scope-a3020176]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/044-workflow-node-presentation
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  fix-red:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '25e6a68008cac96ea1dd858033345e883a88f2f8', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '25e6a68008cac96ea1dd858033345e883a88f2f8'
+          test -z "$(git status --porcelain)"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          printf '%s' 'aW1wbGVtZW50YXRpb24tc3Rvcnkgc3Rvcnlib29rL3N0b3JpZXMvd29ya2Zsb3ctbm9kZS5zdG9yaWVzLnRzCiMgVGhlIG1peGVkIGZpeHR1cmUgaGFzIG9uZSBhZGRpdGlvbmFsIHJ1bm5hYmxlIGNvbnN1bWVyLiBPdGhlciBjaGFuZ2VkIHRlc3RzIGFyZSBkaXNjb3ZlcmVkIGJ5IHRoZSBydW5uZXIuCnBhY2thZ2VzL2VsZW1lbnRzL3Rlc3QvYnJvd3Nlci93b3JrZmxvdy1jYW52YXMudGVzdC50cwojIFBhY2thZ2VkIGZpeHR1cmVzIGFyZSB0ZXN0IHN1cHBvcnQgdW5kZXIgdGVzdC8qKiBhbmQgYXJlIG92ZXJsYWlkIGJ5IHRoZSBmb2N1c2VkIHJ1bm5lci4KIyBwYWNrYWdlcy9lbGVtZW50cy90ZXN0L2Jyb3dzZXIvZml4dHVyZXMvd29ya2Zsb3ctbm9kZS5odG1sCiMgcGFja2FnZXMvZWxlbWVudHMvdGVzdC9icm93c2VyL2ZpeHR1cmVzL3dvcmtmbG93LWNhbnZhcy1taXhlZC5odG1sCmNpLW9ubHkgZ2F0ZXMvdGVzdC9pbnRlZ3JhdGlvbi92aXN1YWwtY2FwdHVyZS50ZXN0LnRzCmNpLW9ubHkgZ2F0ZXMvdGVzdC9pbnRlZ3JhdGlvbi92aXN1YWwtZmluZGluZ3MudGVzdC50cwpjaS1vbmx5IGdhdGVzL3Rlc3QvaW50ZWdyYXRpb24vdmlzdWFsLnRlc3QudHMK' | base64 -d > "$dir/test-scope.txt"
+          test "$(git diff --name-only)" = "$dir/test-scope.txt"
+          test -z "$(git diff --cached --name-only)"
+          echo 'Replay selection from a30201760601e3ac5889bdc3b76301f9eaf6e9e7'
+          .specify/extensions/story/scripts/red.sh 1 fix-1 | tee "$RUNNER_TEMP/red.json"
+          for f in "$RUNNER_TEMP/red.json" "$dir"/red-commits "$dir"/red-fix-1.log; do
+            if [[ -f "$f" ]]; then base64 -w 2400 "$f" | sed "s/^/OCELLE_FIX_RED $(basename "$f") /"; fi
+          done
+          jq -e --arg head '25e6a68008cac96ea1dd858033345e883a88f2f8' --arg label 'fix-1' '.sha == $head and .label == $label and .tests_only and .red and .recorded and .exit_code == 1 and (.evidence.assertions | length > 0)' "$RUNNER_TEMP/red.json" >/dev/null
