@@ -1,0 +1,149 @@
+name: Prove and capture the Workflow Studio run inspection journey
+on:
+  push:
+    branches: [ci/039-phase-2-horizontal-df030f73]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/039-workflow-studio-compositions
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  storybook:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'df030f73ab3ecba797de672cb1e824b7069da58a', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:storybook-build
+      - run: pnpm exec vitest run --project storybook-integration storybook/test/integration/workflow-studio.test.ts --reporter=verbose --no-file-parallelism
+  host-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'df030f73ab3ecba797de672cb1e824b7069da58a', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: node tooling/speckit/bin/component-preflight.ts host --source storybook/stories/workflow-studio-run-inspection.ts --test storybook/test/unit/browser/workflow-studio.test.ts --project storybook-browser
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'df030f73ab3ecba797de672cb1e824b7069da58a', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -uo pipefail
+          test "$(git rev-parse HEAD)" = 'df030f73ab3ecba797de672cb1e824b7069da58a' || exit 2
+          .specify/extensions/story/scripts/tdd-check.sh 2 > "$RUNNER_TEMP/replay.json"
+          result=$?
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-2"
+          for f in "$dir"/tdd-check.json "$dir"/check-*.log; do base64 -w 2400 "$f" | sed "s/^/STUDIO_2_REPLAY $(basename "$f") /"; done
+          test "$result" = 0 || exit "$result"
+          jq -e --arg head 'df030f73ab3ecba797de672cb1e824b7069da58a' --arg base 'a65a4b1dc2416b088cf861e5bcf4b08273bc7013' '.head == $head and .base == $base and .status == "pass" and .head_exit == 0 and (.problems | length == 0) and .final_tests_on_base_exit == 3 and .final_tests_on_scaffold_exit == 1 and (.red_commits[0].evidence.assertions | length == 10)' "$RUNNER_TEMP/replay.json" >/dev/null
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      RECORD_IDS: workflow-studio-run-inspection--journey
+      RECORD_PHASE_HEAD: df030f73ab3ecba797de672cb1e824b7069da58a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: df030f73ab3ecba797de672cb1e824b7069da58a
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Generate both themes on both pinned engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RECORD_PHASE_HEAD"
+          # Use the merged scoped capture driver on this older mission base.
+          git diff 34c2fe11f9a68d1fde43b3f9d5dff13a29782bd5^ 34c2fe11f9a68d1fde43b3f9d5dff13a29782bd5 -- gates/bin/baselines.ts gates/lib/visual-host.ts gates/lib/visual-verdict.ts | git apply
+          pnpm run visual:update -- --engine both --stories "$RECORD_IDS" --remove-docker-image
+          git restore -- gates/bin/baselines.ts gates/lib/visual-host.ts gates/lib/visual-verdict.ts
+          node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
+          import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { baselineName, storyThemes, themes } from './gates/lib/visual-verdict.ts';
+          const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
+          const out = join(process.env.RUNNER_TEMP, 'workflow-studio-phase-2-capture');
+          mkdirSync(join(out, 'baselines'), { recursive: true });
+          const stories = process.env.RECORD_IDS.split(',');
+          const files = storyThemes({ stories, themes }).map(({ story, theme }) => {
+            const name = baselineName(story, theme);
+            const path = join('storybook/baselines', name);
+            const bytes = readFileSync(path);
+            writeFileSync(join(out, 'baselines', name), bytes, { flag: 'wx' });
+            if (bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' || bytes.readUInt32BE(16) < 1 || bytes.readUInt32BE(20) < 1) throw Error('Invalid PNG: ' + name);
+            return { name, sha256: createHash('sha256').update(bytes).digest('hex'), blob: git('hash-object', path), width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+          });
+          const names = new Set(files.map(({ name }) => 'storybook/baselines/' + name));
+          const changed = git('status','--porcelain','--untracked-files=all').split('\n').filter(Boolean);
+          if (files.length !== 2 || changed.length !== 2 || changed.some(line => !line.startsWith(' M ') || !names.has(line.slice(3)))) throw Error('Only the two prior run inspection baselines may change');
+          const receipt = {
+            head: git('rev-parse','HEAD'),
+            tree: git('rev-parse','HEAD^{tree}'),
+            runId: process.env.GITHUB_RUN_ID,
+            attempt: process.env.GITHUB_RUN_ATTEMPT,
+            pin: JSON.parse(readFileSync('storybook/visual/container.json', 'utf8')),
+            engines: ['docker','podman'],
+            captureDriver: '34c2fe11f9a68d1fde43b3f9d5dff13a29782bd5',
+            files
+          };
+          writeFileSync(join(out, 'capture.json'), JSON.stringify(receipt, null, 2) + '\n');
+          console.log(JSON.stringify(receipt));
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: workflow-studio-phase-2-baselines
+          path: ${{ runner.temp }}/workflow-studio-phase-2-capture/
+          if-no-files-found: error
+  contrast-both-themes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'df030f73ab3ecba797de672cb1e824b7069da58a', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:storybook-build
+      - shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import {createRequire} from 'node:module';
+          import {resolve} from 'node:path';
+          import {chromium} from 'playwright';
+          import {axeContext} from './gates/lib/axe-rules.ts';
+          import {contextOptions} from './gates/lib/capture-plan.ts';
+          import {openStory, waitForRender, settle, scrollBack} from './gates/lib/story-page.ts';
+          import {serve} from './gates/lib/storybook-serve.ts';
+          const axePath = createRequire(resolve('package.json')).resolve('axe-core/axe.min.js');
+          const dist = resolve('storybook/dist');
+          const server = await serve(dist);
+          const browser = await chromium.launch();
+          try {
+            for (const theme of ['light','dark']) {
+              const options = contextOptions(theme);
+              const context = await browser.newContext(options);
+              const {page} = await openStory(context, server.origin, dist, 'workflow-studio-run-inspection--journey', theme);
+              const ready = await waitForRender(page);
+              if (!ready.ready) throw Error(JSON.stringify(ready));
+              await scrollBack(page);
+              await settle(page);
+              await page.addScriptTag({path:axePath});
+              const results = await page.evaluate(async (scope) => {
+                const tested = await globalThis.axe.run(scope,{runOnly:{type:'rule',values:['color-contrast']}});
+                return [...tested.violations,...tested.incomplete].flatMap(({id,nodes}) => nodes.map(n => ({id,target:n.target,
+                  data:[...n.any,...n.all,...n.none].map(c=>({id:c.id,data:c.data,related:c.relatedNodes?.map(x=>x.target)}))}))); 
+              },axeContext());
+              console.log('RUN_AXE_PROBE '+JSON.stringify({theme,findings:results}));
+              if (results.length) process.exitCode=1;
+              await context.close();
+            }
+          } finally { await Promise.all([browser.close(),server.close()]); }
+          JS
