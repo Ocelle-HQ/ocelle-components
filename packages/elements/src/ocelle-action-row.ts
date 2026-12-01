@@ -71,13 +71,12 @@ function texted(element: Element): boolean {
   return element.textContent.trim() !== "";
 }
 
-/** Whether the default slot contains title text available to the link. */
+/** Whether the default slot contains title text available to the link's name, even when painting is deferred. */
 function hasVisibleText(node: Node): boolean {
   if (node instanceof Text) return node.data.trim() !== "";
   if (!(node instanceof Element) || node.ariaHidden === "true") return false;
-  const { display, visibility, contentVisibility } = getComputedStyle(node);
-  return display !== "none" && visibility === "visible" && contentVisibility !== "hidden"
-    && Array.from(node.childNodes).some(hasVisibleText);
+  const { display, visibility } = getComputedStyle(node);
+  return display !== "none" && visibility === "visible" && Array.from(node.childNodes).some(hasVisibleText);
 }
 
 /** A naming reference can supply text even when the referenced element is hidden. */
@@ -707,9 +706,8 @@ export class OcelleActionRow extends LitElement {
   /** The elements each moved ID reference names, resolved when it is set and when the element is connected. */
   readonly #resolved: Record<(typeof references)[number], Element[]> = { "aria-labelledby": [], "aria-describedby": [] };
 
-  /** Assigned icons and trailing artwork, and the elements holding supporting text. */
-  #slots: { readonly icon: boolean; readonly trailing: boolean; readonly description: readonly Element[]; readonly tags: readonly Element[] } =
-    { icon: false, trailing: false, description: [], tags: [] };
+  /** What the slots hold: whether an element is assigned to the icon and trailing slots, and the texted description and tags elements. */
+  #slots: { readonly icon: boolean; readonly trailing: boolean; readonly description: readonly Element[]; readonly tags: readonly Element[] } = { icon: false, trailing: false, description: [], tags: [] };
 
   /** Meaningful text in the record-only trailing slot. */
   #endText: readonly Element[] = [];
@@ -822,8 +820,8 @@ export class OcelleActionRow extends LitElement {
 
   #hasNameBeforeTitle(labelledBy: readonly Element[]): boolean {
     if (this.#name() !== undefined || labelledBy.some(hasReferenceText)) return true;
-    const titleSlots = this.renderRoot.querySelectorAll<HTMLSlotElement>(".title slot");
-    return [...titleSlots].some((slot) => slot.assignedNodes({ flatten: true }).some(hasVisibleText));
+    const titleSlot = this.renderRoot.querySelector<HTMLSlotElement>(".title slot");
+    return Boolean(titleSlot?.assignedNodes({ flatten: true }).find(hasVisibleText));
   }
 
   protected override render(): unknown {
