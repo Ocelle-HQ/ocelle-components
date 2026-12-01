@@ -1955,6 +1955,28 @@ describe("Workflow Studio catalog upgrades", () => {
     expect(firstAction.getClientRects().length).toBeGreaterThan(0);
   });
 
+  it("falls back when the visible Compare opener cannot receive focus because it is inert", async () => {
+    const fixture = await mountCatalog({ seeded: true, compact: true });
+    const { root, panel, reasons, readSemanticSnapshot } = fixture;
+    const before = readSemanticSnapshot();
+    const layout = required(root.querySelector("ocelle-list-detail"), "the compact catalog layout");
+    const opener = await openComparison(fixture);
+    const host = required(root.querySelector<HTMLElementTagNameMap["ocelle-button"]>("[data-compare-upgrade]"), "the comparison opener");
+    host.inert = true;
+    expect([host.inert, host.isConnected, host.checkVisibility({ visibilityProperty: true }), host.busy]).toEqual([true, true, true, false]);
+    expect(opener.getClientRects().length).toBeGreaterThan(0);
+    const fallback = nativeButton(root, `[data-select-instance="${first}"]`, "Select Security review 1");
+    expect(fallback.getClientRects().length).toBe(0);
+
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => reasons).toEqual(["escape"]);
+    expect(panel.open).toBe(false);
+    await expect.poll(() => [layout.detailOpen, activeElement() === fallback], { message: "an inert opener yields focus to the selected instance" })
+      .toEqual([false, true]);
+    expect(fallback.getClientRects().length).toBeGreaterThan(0);
+    expect(readSemanticSnapshot()).toBe(before);
+  });
+
   it.each(["close", "pane"] as const)("preserves unrelated focus chosen by the host during %s settlement", async (when) => {
     const fixture = await mountCatalog({ seeded: true, compact: true });
     const { root, dialog, reasons } = fixture;

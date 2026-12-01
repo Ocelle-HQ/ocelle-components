@@ -124,7 +124,7 @@ export function renderWorkflowStudioCatalogUpgrades({ seeded = false, compact = 
 
   function canRestoreFocus(): boolean {
     const active = deepActive();
-    return !dialog.open && (active === null || active === layout.shadowRoot?.activeElement
+    return !dialog.open && (active === null || active.getRootNode() === layout.shadowRoot
       || compare.matches(":focus-within") || dialog.matches(":focus-within"));
   }
 
