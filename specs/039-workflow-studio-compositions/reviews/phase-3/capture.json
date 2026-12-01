@@ -1,0 +1,35 @@
+{
+  "head": "3c4b3cc7968ad45abe4489f39f0f97be8bcc2528",
+  "tree": "7d7139f8c16b22aabae34320ae3a63936fbccdbd",
+  "runId": "46651665851",
+  "attempt": "1",
+  "pin": {
+    "image": "mcr.microsoft.com/playwright",
+    "digest": "sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0",
+    "platform": "linux/amd64",
+    "tag": "v1.64.1-noble",
+    "node": "26.13.0",
+    "browser": "chromium_headless_shell-1248"
+  },
+  "engines": [
+    "docker",
+    "podman"
+  ],
+  "captureDriver": "34c2fe11f9a68d1fde43b3f9d5dff13a29782bd5",
+  "files": [
+    {
+      "name": "workflow-studio-catalog-upgrades--journey.light.png",
+      "sha256": "7c1937c3ee934a0285109afcdf551854cce4944d5374c4f3d277bf0228c5dfa2",
+      "blob": "6b2ddbdeb20a0d1fb5060849f4c68ac4e3eb7b5c",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "workflow-studio-catalog-upgrades--journey.dark.png",
+      "sha256": "fe6af26bf4efedef7d62ef869aecd3f565c7bde68b92674904576d36303f45d8",
+      "blob": "a0fb033e2c58373a435b87b2c1a89d31dee35374",
+      "width": 1280,
+      "height": 800
+    }
+  ]
+}
