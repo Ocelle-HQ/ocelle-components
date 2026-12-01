@@ -4,6 +4,23 @@ The base styles of the Ocelle component library: one external stylesheet, `base.
 consistent base from the design tokens of `@ocelle/tokens`. Every value in it is an `--ocelle-*` token, it has no
 class and no utility, and it adds no motion.
 
+## Install
+
+```bash
+pnpm add @ocelle/styles @ocelle/tokens
+```
+
+The package declares `@ocelle/tokens` as a peer dependency at a caret range of the shared release version,
+`"@ocelle/tokens": "^1.0.0"`, so a host adds both. Serve `tokens.css` (with the tokens' `fonts/` directory beside it)
+and `base.css`, and link them in the order and under the policy that [Link order](#link-order) and
+[Content Security Policy](#content-security-policy) describe.
+
+After installing, `npm audit signatures` verifies the registry signatures of the installed packages and the
+provenance attestations of those that have one: every version of `@ocelle/tokens`, `@ocelle/styles` and
+`@ocelle/elements` from 1.0.0 is published with provenance by this repository's release workflow.
+
+How a release is made and checked is in [RELEASING.md](https://github.com/Ocelle-HQ/ocelle-components/blob/main/RELEASING.md).
+
 ## Use
 
 ### Link order

@@ -51,6 +51,11 @@ pnpm test               # every test
 Every merge gate runs as `pnpm run gate:<id>`; `gates/README.md` lists them and what each checks. A pull request
 merges only when every gate passes. Changes reach `main` through pull requests, which the operator merges.
 
+## Releases
+
+The packages are released by the operator, from a `v*` tag, through the release workflow. The procedure, with every
+step only the operator takes, is in [RELEASING.md](RELEASING.md).
+
 ## Reporting a vulnerability
 
 Do not open an issue. See `SECURITY.md`.

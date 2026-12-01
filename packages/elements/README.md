@@ -33,6 +33,23 @@ element's entry point also defines the elements it owns as children, and the cop
 Examples shows each selection and input element built into a screen, with no ARIA, `ResizeObserver` or clipboard code
 of the host's own.
 
+## Install
+
+```bash
+pnpm add @ocelle/elements @ocelle/tokens
+```
+
+The package declares `@ocelle/tokens` as a peer dependency at a caret range of the shared release version,
+`"@ocelle/tokens": "^1.0.0"`, so a host adds both. Link `tokens.css` first, with the tokens' `fonts/` directory served
+beside it, as [Tokens](#tokens) describes, then load the elements from the module build or the browser build, as
+[Builds](#builds) describes.
+
+After installing, `npm audit signatures` verifies the registry signatures of the installed packages and the
+provenance attestations of those that have one: every version of `@ocelle/tokens`, `@ocelle/styles` and
+`@ocelle/elements` from 1.0.0 is published with provenance by this repository's release workflow.
+
+How a release is made and checked is in [RELEASING.md](https://github.com/Ocelle-HQ/ocelle-components/blob/main/RELEASING.md).
+
 ## Entry points
 
 | Specifier | File | Defines |

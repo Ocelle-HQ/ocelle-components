@@ -5,6 +5,23 @@ themes, as an external stylesheet (`@ocelle/tokens/tokens.css`), a JSON export f
 (`@ocelle/tokens/tokens.json`) and typed token names (`@ocelle/tokens`: `TokenName`, `tokenNames`, `tokens`,
 `cssName()`). The values come from issue #5 (spec `specs/002-design-tokens/spec.md`, Appendix A).
 
+## Install
+
+```bash
+pnpm add @ocelle/tokens
+```
+
+`@ocelle/styles` and `@ocelle/elements` declare it as a peer dependency at a caret range of the shared release
+version, `"@ocelle/tokens": "^1.0.0"`, so a host that uses either adds it beside them. Serve `tokens.css` with its
+`fonts/` directory beside it and load it once on the document, as [Loading](#loading),
+[Content Security Policy](#content-security-policy) and [Font](#font) describe.
+
+After installing, `npm audit signatures` verifies the registry signatures of the installed packages and the
+provenance attestations of those that have one: every version of `@ocelle/tokens`, `@ocelle/styles` and
+`@ocelle/elements` from 1.0.0 is published with provenance by this repository's release workflow.
+
+How a release is made and checked is in [RELEASING.md](https://github.com/Ocelle-HQ/ocelle-components/blob/main/RELEASING.md).
+
 ## Host contract
 
 ### Loading
