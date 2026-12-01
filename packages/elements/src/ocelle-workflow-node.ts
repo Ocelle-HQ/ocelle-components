@@ -6,15 +6,6 @@ import { iconOf } from "./icons.ts";
 
 const hostContext = ["aria-label", "aria-labelledby", "aria-describedby", "aria-current"];
 
-/** Read the authored text of the status while excluding hidden light DOM. */
-function statusText(node: Node): string {
-  if (node instanceof Text) return node.data;
-  if (!(node instanceof Element) || node.hasAttribute("hidden") || node.getAttribute("aria-hidden") === "true") return "";
-  const { display, visibility, contentVisibility } = getComputedStyle(node);
-  if (display === "none" || visibility !== "visible" || contentVisibility === "hidden") return "";
-  return Array.from(node.childNodes, statusText).join("");
-}
-
 /**
  * A workflow step with one native selection action and descriptive kind, role and outcomes.
  *
@@ -144,6 +135,7 @@ export class OcelleWorkflowNode extends LitElement {
         font-size: var(--ocelle-font-size-xs);
       }
 
+      /* Keep the native description target rendered so the browser can resolve its slotted content live. */
       .compact-status-source {
         position: absolute;
         inset-block-start: 0;
@@ -325,8 +317,6 @@ export class OcelleWorkflowNode extends LitElement {
   /** The compact icon tint: neutral, accent, info, success or warning. Neutral is the fallback. @default null */
   declare iconTint: string | null;
 
-  readonly #statusObserver = new MutationObserver(() => { this.#refreshCompactStatus(); });
-
   constructor() {
     super();
     this.nodeId = "";
@@ -347,11 +337,6 @@ export class OcelleWorkflowNode extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.requestUpdate();
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.#statusObserver.disconnect();
   }
 
   override attributeChangedCallback(name: string, previous: string | null, value: string | null): void {
@@ -402,32 +387,19 @@ export class OcelleWorkflowNode extends LitElement {
         ${compact ? nothing : html`<slot name="status"></slot>`}
       </div>
       ${compact ? html`
-        <div class="compact-status-source" aria-hidden="true"><slot name="status"></slot></div>
         <span id="compact-description" hidden>
           Kind ${kind} ${suppliedType === kind ? nothing : suppliedType}
           Role ${this.accountableRole}
           ${this.outcomes.length > 0 ? html`Outcomes ${this.outcomes.join(" ")}` : nothing}
           ${this.selected ? "Selected" : nothing} ${this.waiting ? "Waiting" : nothing} ${this.invalid ? "Invalid" : nothing}
         </span>
-        <span id="compact-status" hidden></span>
+        <div id="compact-status" class="compact-status-source"><slot name="status"></slot></div>
       ` : nothing}
     `;
   }
 
-  #refreshCompactStatus(): void {
-    const description = this.renderRoot.querySelector("#compact-status");
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>("slot[name=status]");
-    if (description !== null && slot !== null) description.textContent = slot.assignedElements().map(statusText).join(" ");
-  }
-
   protected override updated(): void {
     const compact = this.presentation === "compact";
-    if (compact) {
-      this.#statusObserver.observe(this, { childList: true, characterData: true, attributes: true, subtree: true });
-      this.#refreshCompactStatus();
-    } else {
-      this.#statusObserver.disconnect();
-    }
     const naming = resolveIds(this, this.getAttribute("aria-labelledby") ?? undefined);
     if (naming.length === 0) naming.push(...this.renderRoot.querySelectorAll("#name-context:not(:empty)"));
     for (const action of this.renderRoot.querySelectorAll("button")) {
