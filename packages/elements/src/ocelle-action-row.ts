@@ -92,8 +92,9 @@ function hasNamingNode(node: Node, context: NamingContext, titleReferences?: Set
 function hasGeneratedText(element: Element, pseudo: "::before" | "::after"): boolean {
   const { content, display, visibility } = getComputedStyle(element, pseudo);
   if (display === "none" || visibility !== "visible") return false;
-  const parts: readonly string[] = content.match(/url\("(?:\\.|[^"\\])*"\)|"(?:\\.|[^"\\])*"|\//g) ?? [];
-  return parts.slice(parts.indexOf("/") + 1).some((part) => part.startsWith('"') && part.slice(1, -1).trim() !== "");
+  const parts = Array.from(content.matchAll(/url\("(?:\\.|[^"\\])*"\)|"((?:\\.|[^"\\])*)"|(\/)/g));
+  const alternative = parts.findIndex(([, , slash]) => slash === "/");
+  return parts.slice(alternative + 1).some(([, text]) => Boolean(text?.trim()));
 }
 
 function hasNamingContent(element: Element, context: NamingContext, titleReferences?: Set<Element>): boolean {

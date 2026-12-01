@@ -951,6 +951,8 @@ describe("ocelle-action-row's record presentation, in process", () => {
     await settled(row);
     const replaced = updates.mock.calls.length;
     row.remove();
+    row.setAttribute("unread-label", "Updated unread");
+    await settled(row);
     updates.mockClear();
     newReference.textContent = "Disconnected";
     await settled(row);
