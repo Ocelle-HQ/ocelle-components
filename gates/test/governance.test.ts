@@ -109,3 +109,72 @@ describe("governance files (SC-006)", () => {
     );
   });
 });
+
+// 030 US5 (T059; FR-043, Story 5 scenario 3, data-model.md § Operator step, research.md R-01 (D1), R-15, R-16): the
+// release procedure lives in RELEASING.md at the root, linked from CONTRIBUTING.md. It lists the operator-only steps O1
+// to O8 in order, each marked operator-only with where, when and how the operator confirms it; names the release's
+// settings and checks; states what the agents' GitHub identity is not; gives the D1 bootstrap with no stored token,
+// the pre-tag pull request; and names the re-run and `1.0.1` in its failure procedure.
+describe("the release procedure, RELEASING.md (030 US5)", () => {
+  const releasing = raw("RELEASING.md");
+  const flatReleasing = releasing.replace(/\s+/g, " ");
+  /** The body of the heading that `heading` matches, up to the next heading of the same or a higher level. */
+  const section = (heading: RegExp, level: number): string => {
+    const hashes = "#".repeat(level);
+    return new RegExp(`^${hashes} ${heading.source}.*\\n([\\s\\S]*?)(?=^#{1,${String(level)}} |(?![\\s\\S]))`, "m").exec(releasing)?.[1] ?? "";
+  };
+  const steps = ["O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8"];
+
+  it("CONTRIBUTING.md links RELEASING.md", () => {
+    expect(raw("CONTRIBUTING.md")).toContain("](RELEASING.md)");
+  });
+
+  it("RELEASING.md exists at the root", () => {
+    expect(readdirSync(root)).toContain("RELEASING.md");
+  });
+
+  it("lists O1 to O8 in this order, each marked operator-only with where, when and how the operator confirms it", () => {
+    const listed = [...releasing.matchAll(/^### (O\d)\. /gm)].map((match) => match[1]);
+    const marks = ["**Operator only.**", "**Where:**", "**When:**", "**Confirm:**"];
+    const unmarked = steps.flatMap((step) => marks.filter((mark) => !section(new RegExp(`${step}\\. `), 3).includes(mark)).map((mark) => `${step} ${mark}`));
+    expect({ listed, unmarked }).toEqual({ listed: steps, unmarked: [] });
+  });
+
+  it("keeps O1 listed and records it as already done by the operator", () => {
+    expect(section(/O1\. /, 3).replace(/\s+/g, " ")).toContain("**Confirm:** Done: the operator claimed the npm org `ocelle` before triage");
+  });
+
+  it("names the environment, the workflow, the tag pattern, the new required checks and the Release dry run check", () => {
+    const names = ["`npm-publish`", "`release.yml`", "`v*`", "Pack contents", "Release readiness", "Release workflow", "Release dry run"];
+    expect(names.filter((name) => !flatReleasing.includes(name))).toEqual([]);
+  });
+
+  it("states that the agents' GitHub identity is not the operator's account, not a reviewer of the environment and not on the tag ruleset's bypass list, and O4 and O5 record how the operator confirmed it", () => {
+    expect({
+      statement: flatReleasing.includes(
+        "The GitHub identity agents use is not the operator's account, is not a required reviewer of the `npm-publish` environment and is not on the bypass list of the `v*` tag ruleset.",
+      ),
+      confirmed: ["O4", "O5"].filter((step) => section(new RegExp(`${step}\\. `), 3).replace(/\s+/g, " ").includes("the agents' GitHub identity")),
+    }).toEqual({ statement: true, confirmed: ["O4", "O5"] });
+  });
+
+  it("gives the D1 bootstrap from an interactive npm login, with no stored publish token", () => {
+    const fragments = ["`0.0.0-bootstrap.0`", "--tag bootstrap", "npm login", "npm logout", "within 2 days"];
+    expect({
+      missing: fragments.filter((fragment) => !flatReleasing.includes(fragment)),
+      stored: ["NPM_TOKEN", "NODE_AUTH_TOKEN"].filter((name) => releasing.includes(name)),
+    }).toEqual({ missing: [], stored: [] });
+  });
+
+  it("gives the pre-tag pull request: the release date, an empty Unreleased, the first-release base and a green Release dry run", () => {
+    const pretag = section(/Pre-tag pull request/, 2).replace(/\s+/g, " ");
+    const fragments = ["`gates/release/first-release-base`", "\"Unreleased\"", "**Release dry run**"];
+    expect({ section: pretag !== "", missing: fragments.filter((fragment) => !pretag.includes(fragment)) }).toEqual({ section: true, missing: [] });
+  });
+
+  it("names \"Re-run failed jobs\" and `1.0.1` in its failure procedure, with the version-bump pull request's files", () => {
+    const failure = section(/Failure procedure/, 2).replace(/\s+/g, " ");
+    const fragments = ["\"Re-run failed jobs\"", "`1.0.1`", "`pnpm-lock.yaml`", "`storybook/package.json`"];
+    expect({ section: failure !== "", missing: fragments.filter((fragment) => !failure.includes(fragment)) }).toEqual({ section: true, missing: [] });
+  });
+});

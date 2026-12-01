@@ -2221,3 +2221,33 @@ describe("THIRD_PARTY_NOTICES: the Lit entry (FR-029)", () => {
     expect(read("licenses/lit-BSD-3-Clause.txt")).toContain("BSD 3-Clause License");
   });
 });
+
+// 030 US5 (T058; FR-042, Story 5 scenario 2, research.md R-15): the README's `## Install` section gives the registry
+// install command, the `@ocelle/tokens` peer range `^<v>` (<v> read from the tokens package.json, so a version bump
+// changes no test), a reference to the README's existing section on linking `tokens.css` first (which serves the
+// font), how to verify signatures and provenance, and a link to the root RELEASING.md; no `workspace:` specifier is
+// left.
+describe("packages/elements/README.md: the install section (030 US5)", () => {
+  const text = read("README.md");
+  const install = /^## Install\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text)?.[1] ?? "";
+  const version = (JSON.parse(read("../tokens/package.json")) as { version: string }).version;
+  const slugs = [...text.matchAll(/^#{2,6} (.+)$/gm)].map((match) => (match[1] ?? "").toLowerCase().replace(/[^a-z0-9 -]/g, "").replace(/ /g, "-"));
+
+  it("gives the registry install command, and the README holds no workspace: specifier", () => {
+    expect({ command: /^pnpm add @ocelle\/elements @ocelle\/tokens$/m.test(install), workspace: text.includes("workspace:") }).toEqual({ command: true, workspace: false });
+  });
+
+  it("states the @ocelle/tokens peer range ^<version>", () => {
+    const sentences = ["declares `@ocelle/tokens` as a peer dependency", `\`"@ocelle/tokens": "^${version}"\``];
+    expect(sentences.filter((sentence) => !flat(install).includes(sentence))).toEqual([]);
+  });
+
+  it("refers to the README's existing sections on linking tokens.css first and on the builds", () => {
+    const anchors = ["tokens", "builds"];
+    expect({ links: anchors.filter((anchor) => install.includes(`](#${anchor})`)), headings: anchors.filter((anchor) => slugs.includes(anchor)) }).toEqual({ links: anchors, headings: anchors });
+  });
+
+  it("names `npm audit signatures` as the way to verify signatures and provenance, and links the root RELEASING.md", () => {
+    expect({ audit: install.includes("`npm audit signatures`"), releasing: install.includes("](https://github.com/Ocelle-HQ/ocelle-components/blob/main/RELEASING.md)") }).toEqual({ audit: true, releasing: true });
+  });
+});
