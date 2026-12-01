@@ -1,0 +1,51 @@
+name: Measure compact workflow node inventory and seeded visual findings
+on:
+  push:
+    branches: [ci/044-presentation-inventory-0fb90523]
+permissions:
+  contents: read
+jobs:
+  storybook-inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '0fb90523520d18ab4e86daae449319dd66fceff0', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:storybook-build
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "0fb90523520d18ab4e86daae449319dd66fceff0"
+          node --input-type=module <<'JS'
+          import {execFileSync} from 'node:child_process';
+          import {readFileSync} from 'node:fs';
+          const index = JSON.parse(readFileSync('storybook/dist/index.json', 'utf8'));
+          const stories = Object.values(index.entries).filter(entry => entry.type === 'story');
+          if (stories.filter(entry => entry.id.startsWith('elements-ocelle-workflow-node--compact-')).length !== 6) throw Error('Expected exactly six compact node stories in the built index');
+          const paths = execFileSync('git', ['ls-files', '-z', 'storybook/baselines/*.png'], {encoding: 'utf8'}).split('\0').filter(Boolean);
+          const captures = paths.filter(path => path.startsWith('storybook/baselines/elements-ocelle-workflow-node--compact-'));
+          if (captures.length !== 12) throw Error('Expected all twelve pinned compact node captures in Git');
+          console.log('OCELLE_COMPACT_NODE_INVENTORY ' + JSON.stringify({head: '0fb90523520d18ab4e86daae449319dd66fceff0', stories: stories.length, baselines: paths.length, captures}));
+          JS
+  token-plant:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '0fb90523520d18ab4e86daae449319dd66fceff0', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "0fb90523520d18ab4e86daae449319dd66fceff0"
+          export OCELLE_STUDIO_PLANT_TREE="$(mktemp -d "$RUNNER_TEMP/studio-token-plant.XXXXXX")"
+          node --input-type=module <<'JS'
+          import { buildRepoTree } from './gates/lib/plant-repo.ts';
+          await buildRepoTree(process.cwd(), 'gates/plants/visual/fail-token-changed', process.env.OCELLE_STUDIO_PLANT_TREE);
+          JS
+          code=0
+          node gates/bin/visual.ts --root "$OCELLE_STUDIO_PLANT_TREE" --engine both > "$RUNNER_TEMP/studio-token-plant.log" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/studio-token-plant.log"
+          test "$code" = 1
+          grep -E '^visual: [0-9]+ findings in [0-9]+ story-themes' "$RUNNER_TEMP/studio-token-plant.log"
