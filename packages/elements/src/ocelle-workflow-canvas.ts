@@ -165,7 +165,7 @@ function arrowPoints({ tip, side, clearance }: EdgeRoute, size: number): string 
   const normal = outward[side];
   const length = Math.min(size, clearance);
   const base = offsetPoint(tip, normal, length);
-  const perpendicular = { x: normal.y, y: -normal.x };
+  const perpendicular = { x: normal.y, y: normal.x };
   return [tip, offsetPoint(base, perpendicular, length / 2), offsetPoint(base, perpendicular, -length / 2)].map(svgPoint).join(" ");
 }
 
@@ -718,9 +718,8 @@ export class OcelleWorkflowCanvas extends LitElement {
       return { path: `M ${svgPoint(start)} C ${svgPoint(first)}, ${svgPoint(approach)}, ${svgPoint(tip)}`, tip, side: "right", clearance: bend };
     }
     // Sharing a border does not expose a destination painted underneath the source.
-    const paintIndex = (id: string): number => painted.findIndex((node) => node.id === id);
     if (isInsideCanvasClip(source, destination)
-      && paintIndex(destinationId) < paintIndex(sourceId)) return undefined;
+      && painted.find(({ id }) => id === sourceId || id === destinationId)?.id === destinationId) return undefined;
 
     const rightward = destination.left - source.right;
     const leftward = source.left - destination.right;
@@ -730,8 +729,9 @@ export class OcelleWorkflowCanvas extends LitElement {
     const verticalGap = Math.max(downward, upward);
     const { arrowSize } = this.#paintSizes;
     const gap = Math.max(horizontalGap, verticalGap);
-    // Keep an exterior approach when painting an arrow in the gap would make it too small to read.
-    if (gap <= 0 || gap < arrowSize / 2) return exteriorRoute(source, destination, arrowSize * 2);
+    // A straight approach needs a positive gap, even before the arrow token is measured.
+    const minimumGap = Math.max(Number.MIN_VALUE, arrowSize / 2);
+    if (gap < minimumGap) return exteriorRoute(source, destination, arrowSize * 2);
     const from = gap === horizontalGap ? (gap === rightward ? "right" : "left") : (gap === downward ? "bottom" : "top");
     return separatedRoute(source, destination, from, gap, arrowSize);
   }
