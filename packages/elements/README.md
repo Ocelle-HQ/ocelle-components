@@ -2949,6 +2949,19 @@ The workflow node shows the supplied step title (`label`), `kind`, `accountable-
 `accountableRole`) and ordered labels in the `outcomes` array property. Set `node-id`
 (`nodeId`) to the step's stable identifier. The host owns the step data and `selected` state.
 
+Set `presentation="compact"` for a single card-sized button with the title and an uppercase type line.
+The detailed presentation is the default. `type-label` (`typeLabel`) supplies the compact type or provider
+label. A blank or omitted label uses a nonblank `kind`. If both are blank or absent, the type line is omitted.
+`icon` accepts an exact name from the [icon registry](#ocelle-icon). A supported icon draws a decorative
+glyph inside a tinted square. An absent or unsupported icon omits the square. `icon-tint` (`iconTint`)
+accepts `neutral`, `accent`, `info`, `success` and `warning` and uses `neutral` for blank, omitted or
+unsupported values. Directional icons follow the card's writing direction.
+
+All four inputs accept strings or `null` and default to `null`. Setting a property to `null` clears the
+input. Property writes for `presentation` reflect to the attribute. Type, icon and tint property writes
+apply locally. Switching presentation or changing the compact inputs keeps the same native button, focus
+and host-managed tab order.
+
 The native button has one Tab stop and supports pointer, Enter and Space activation. Its `control` part has a
 token focus ring. Calling `focus(options)` on the host focuses that same button after render. A host that
 coordinates Tab navigation sets the `selectionTabIndex` property to `-1` to skip the button and `0` to restore it.
@@ -2971,10 +2984,13 @@ ID, insert the replacement, remove the corresponding reference attribute from th
 `node.updateComplete`. Then reapply the reference attribute using the desired ID. The button retains its
 title and built-in description throughout the refresh.
 
-For read-only run inspection, pass readable, noninteractive content as a child with `slot="status"`. It appears
-outside the selection button and adds its text to the button's accessible description. Host edits and replacements
-update that text, and an empty slot adds no status text. The reviewer uses the same button and selection request
-to inspect the step. Outcome labels remain descriptive, and the host retains ownership of the step data.
+For read-only run inspection, pass readable, noninteractive content as a child with `slot="status"`. In detailed
+presentation it appears outside the selection button and adds its text to the button's accessible description.
+Compact presentation includes eligible status in the description, after the kind, distinct type or provider,
+role, ordered outcomes and active states. Host description references follow the status in both presentations.
+Host edits and replacements update the description. Compact presentation excludes hidden and accessibility-hidden
+status and omits blank text. The reviewer uses the same button and selection request to inspect the step.
+Outcome labels remain descriptive, and the host retains ownership of the step data.
 
 An activation dispatches one `ocelle-workflow-node-select` request from the element with detail
 `{ nodeId: string }`. The request bubbles, crosses shadow boundaries and is noncancelable. It reaches ancestor
