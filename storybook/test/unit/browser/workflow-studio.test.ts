@@ -1455,6 +1455,40 @@ describe("Workflow Studio run inspection", () => {
     await expect.poll(() => activeElement() === selector, { message: "Step receives focus after a close listener hides the interview opener" }).toBe(true);
   });
 
+  it.each(["disabled", "inert"] as const)("returns focus to Step when a later public interview close listener makes the visible opener %s", async (state) => {
+    await page.viewport(375, 750);
+    viewportChanged = true;
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    mediaChanged = true;
+    const fixture = await mountRun(true);
+    const { root, dialog, panel, readSemanticSnapshot } = fixture;
+    const before = readSemanticSnapshot();
+    const layout = required(root.querySelector("ocelle-list-detail"), "the compact run layout");
+    const selector = field(root, "[data-step-selector]");
+    const host = required(root.querySelector<HTMLElementTagNameMap["ocelle-button"]>("[data-open-interview]"), "the interview opener");
+    const opener = await openInterview(fixture);
+    expect([layout.detailOpen, opener.disabled, host.inert]).toEqual([true, false, false]);
+    const trustedKeys: boolean[] = [];
+    panel.addEventListener("keydown", (event) => trustedKeys.push(event.isTrusted && event.key === "Escape"), { capture: true, once: true });
+    const atClose: { reason: string; restoredOpener: boolean }[] = [];
+    dialog.addEventListener("ocelle-dialog-close", (event) => {
+      atClose.push({ reason: (event as CustomEvent<{ reason: string }>).detail.reason, restoredOpener: activeElement() === opener });
+      if (state === "disabled") host.disabled = true;
+      else host.inert = true;
+    }, { once: true });
+
+    await userEvent.keyboard("{Escape}");
+    expect(trustedKeys).toEqual([true]);
+    await expect.poll(() => atClose).toEqual([{ reason: "escape", restoredOpener: true }]);
+    expect(panel.open).toBe(false);
+    await expect.poll(() => [opener.disabled, host.inert]).toEqual([state === "disabled", state === "inert"]);
+    expect([layout.detailOpen, opener.isConnected, opener.getClientRects().length > 0]).toEqual([true, true, true]);
+    expect(selector.getClientRects().length).toBeGreaterThan(0);
+    expect(selector.disabled).toBe(false);
+    expect(readSemanticSnapshot()).toBe(before);
+    await expect.poll(() => activeElement() === selector, { message: "Step receives focus after a close listener makes the visible interview opener unavailable" }).toBe(true);
+  });
+
   it("uses the step chooser and Back action to navigate a constrained recipe", async () => {
     const fixture = await mountRun();
     const { root, canvas, readSemanticSnapshot } = fixture;
