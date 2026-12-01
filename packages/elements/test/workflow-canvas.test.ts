@@ -4291,7 +4291,7 @@ describe("workflow canvas directional presentation in process", () => {
     expect([to.left, to.right, to.top], "the measured destination shares the taller face's top and side boundaries")
       .toEqual([from.left, from.right, from.top]);
     expect(to.bottom).toBeLessThan(from.bottom);
-    expect([...mapOf(canvas).querySelectorAll("foreignObject ocelle-workflow-node")].map((node) => node.nodeId).slice(-2))
+    expect([...mapOf(canvas).querySelectorAll<HTMLElementTagNameMap["ocelle-workflow-node"]>("foreignObject ocelle-workflow-node")].map((node) => node.nodeId).slice(-2))
       .toEqual([destination.nodeId, source.nodeId]);
     expect(getNode(canvas, destination.nodeId)?.parentElement?.inert).toBe(true);
     expect(await axButtons()).not.toContain("Publish");
