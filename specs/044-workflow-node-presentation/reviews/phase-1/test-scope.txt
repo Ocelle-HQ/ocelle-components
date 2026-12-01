@@ -1,0 +1,7 @@
+implementation-story storybook/stories/workflow-node.stories.ts
+packages/elements/test/workflow-node.test.ts
+packages/elements/test/browser/workflow-node.test.ts
+packages/elements/test/browser/workflow-canvas.test.ts
+packages/elements/test/browser/fixtures/workflow-node.html
+packages/elements/test/browser/fixtures/workflow-canvas-mixed.html
+storybook/test/integration/elements-stories.test.ts
