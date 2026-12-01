@@ -820,8 +820,9 @@ export class OcelleActionRow extends LitElement {
 
   #hasNameBeforeTitle(labelledBy: readonly Element[]): boolean {
     if (this.#name() !== undefined || labelledBy.some(hasReferenceText)) return true;
-    const titleSlot = this.renderRoot.querySelector<HTMLSlotElement>(".title slot");
-    return Boolean(titleSlot?.assignedNodes({ flatten: true }).find(hasVisibleText));
+    const titleNodes = Array.from(this.renderRoot.querySelectorAll<HTMLSlotElement>(".title slot"))
+      .flatMap((slot) => slot.assignedNodes({ flatten: true }));
+    return Boolean(titleNodes.find(hasVisibleText));
   }
 
   protected override render(): unknown {
