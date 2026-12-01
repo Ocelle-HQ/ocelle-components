@@ -80,6 +80,124 @@ interface NodeSize {
   readonly height: number;
 }
 
+type FaceSide = keyof CanvasBounds;
+
+interface EdgeRoute {
+  readonly path: string;
+  readonly tip: WorkflowCanvasPoint;
+  readonly side: FaceSide;
+  readonly clearance: number;
+}
+
+const faceSides = ["top", "right", "bottom", "left"] as const;
+const outward: Readonly<Record<FaceSide, WorkflowCanvasPoint>> = {
+  top: { x: 0, y: -1 }, right: { x: 1, y: 0 }, bottom: { x: 0, y: 1 }, left: { x: -1, y: 0 },
+};
+const oppositeSide: Readonly<Record<FaceSide, FaceSide>> = { top: "bottom", right: "left", bottom: "top", left: "right" };
+// When the anchors use different sides, the upper card owns the top of the union.
+// The corner names identify the clockwise end of each perimeter side.
+const exteriorCorners: Readonly<Record<FaceSide, Partial<Record<FaceSide, readonly FaceSide[]>>>> = {
+  top: { right: ["top"], bottom: ["top", "right"], left: ["left"] },
+  right: { top: ["top"] },
+  bottom: { top: ["bottom", "left"] },
+  left: { top: ["left"] },
+};
+
+function svgPoint({ x, y }: WorkflowCanvasPoint): string {
+  return `${String(x)} ${String(y)}`;
+}
+
+function offsetPoint(point: WorkflowCanvasPoint, direction: WorkflowCanvasPoint, distance: number): WorkflowCanvasPoint {
+  return { x: point.x + direction.x * distance, y: point.y + direction.y * distance };
+}
+
+function faceAnchor(face: CanvasBounds, side: FaceSide, fraction = 0.5): WorkflowCanvasPoint {
+  return side === "top" || side === "bottom"
+    ? { x: face.left + (face.right - face.left) * fraction, y: face[side] }
+    : { x: face[side], y: face.top + (face.bottom - face.top) * fraction };
+}
+
+function separatedRoute(source: CanvasBounds, destination: CanvasBounds, from: FaceSide, gap: number, arrowSize: number): EdgeRoute {
+  const to = oppositeSide[from];
+  const start = faceAnchor(source, from);
+  const tip = faceAnchor(destination, to);
+  const bend = gap / 2;
+  const first = offsetPoint(start, outward[from], bend);
+  const second = offsetPoint(tip, outward[to], bend);
+  const approach = offsetPoint(tip, outward[to], Math.min(bend, arrowSize));
+  // Keep the terminal segment perpendicular to the destination even when the faces are close or offset.
+  return {
+    path: `M ${svgPoint(start)} C ${svgPoint(first)}, ${svgPoint(second)}, ${svgPoint(approach)} L ${svgPoint(tip)}`,
+    tip, side: to, clearance: gap,
+  };
+}
+
+function exteriorRoute(source: CanvasBounds, destination: CanvasBounds, arrowSize: number, mapSize: NodeSize): EdgeRoute | undefined {
+  const margin = arrowSize * 2;
+  const union = {
+    left: Math.min(source.left, destination.left), top: Math.min(source.top, destination.top),
+    right: Math.max(source.right, destination.right), bottom: Math.max(source.bottom, destination.bottom),
+  };
+  // A face strictly inside the union has no exterior anchor. Its named relationship still works.
+  const from = faceSides.find((side) => source[side] === union[side]);
+  if (from === undefined) return undefined;
+  const to = destination[from] === union[from] ? from : faceSides.find((side) => destination[side] === union[side]);
+  if (to === undefined) return undefined;
+
+  const centeredStart = faceAnchor(source, from);
+  const centeredTip = faceAnchor(destination, to);
+  const coincident = centeredStart.x === centeredTip.x && centeredStart.y === centeredTip.y;
+  const start = coincident ? faceAnchor(source, from, 0.25) : centeredStart;
+  const tip = coincident ? faceAnchor(destination, to, 0.75) : centeredTip;
+  const exit = offsetPoint(start, outward[from], margin);
+  const approach = offsetPoint(tip, outward[to], margin);
+
+  const corners: Readonly<Record<FaceSide, WorkflowCanvasPoint>> = {
+    top: { x: union.right + margin, y: union.top - margin },
+    right: { x: union.right + margin, y: union.bottom + margin },
+    bottom: { x: union.left - margin, y: union.bottom + margin },
+    left: { x: union.left - margin, y: union.top - margin },
+  };
+  const waypoints = (exteriorCorners[from][to] ?? []).map((corner) => corners[corner]);
+  const preferred = [start, exit, ...waypoints, approach, tip];
+  const route = { path: `M ${preferred.map(svgPoint).join(" L ")}`, tip, side: to, clearance: margin };
+  const insideMap = ({ x, y }: WorkflowCanvasPoint): boolean => x >= 0 && x <= mapSize.width && y >= 0 && y <= mapSize.height;
+  if ([...preferred, ...arrowVertices(route, arrowSize)].every(insideMap)) return route;
+
+  // If the preferred route is clipped, try a shared perimeter corridor inside the map.
+  for (const side of faceSides) {
+    const normal = outward[side];
+    const verticalRay = normal.x === 0;
+    const first = faceAnchor(source, side);
+    const last = faceAnchor(destination, side);
+    const sharedAnchor = first.x === last.x && first.y === last.y;
+    const fromFace = sharedAnchor ? faceAnchor(source, side, 0.25) : first;
+    const toFace = sharedAnchor ? faceAnchor(destination, side, 0.75) : last;
+    const corridor = union[side] + (normal.x + normal.y) * margin;
+    const rayClear = (anchor: WorkflowCanvasPoint, face: CanvasBounds, other: CanvasBounds): boolean => {
+      if (face[side] === union[side]) return true;
+      const tangent = verticalRay ? anchor.x : anchor.y;
+      const lower = verticalRay ? other.left : other.top;
+      const upper = verticalRay ? other.right : other.bottom;
+      return tangent + arrowSize / 2 <= lower || tangent - arrowSize / 2 >= upper;
+    };
+    if (!rayClear(fromFace, source, destination) || !rayClear(toFace, destination, source)) continue;
+    const bendAt = (anchor: WorkflowCanvasPoint): WorkflowCanvasPoint => verticalRay ? { x: anchor.x, y: corridor } : { x: corridor, y: anchor.y };
+    const points = [fromFace, bendAt(fromFace), bendAt(toFace), toFace];
+    const candidate = { path: `M ${points.map(svgPoint).join(" L ")}`, tip: toFace, side, clearance: margin };
+    if ([...points, ...arrowVertices(candidate, arrowSize)].every(insideMap)) return candidate;
+  }
+  return route;
+}
+
+function arrowVertices({ tip, side, clearance }: EdgeRoute, size: number): readonly WorkflowCanvasPoint[] {
+  const normal = outward[side];
+  const length = Math.min(size, clearance);
+  const base = offsetPoint(tip, normal, length);
+  const perpendicular = { x: normal.y, y: normal.x };
+  return [tip, offsetPoint(base, perpendicular, length / 2), offsetPoint(base, perpendicular, -length / 2)];
+}
+
 interface NodeAction {
   readonly node: OcelleWorkflowNode;
   readonly button: HTMLButtonElement;
@@ -247,6 +365,20 @@ export class OcelleWorkflowCanvas extends LitElement {
         touch-action: none;
       }
 
+      .paint-units {
+        width: var(--ocelle-space-6);
+        height: var(--ocelle-space-2);
+      }
+
+      .grid, .edge-arrow {
+        pointer-events: none;
+      }
+
+      .grid-dot {
+        fill: var(--ocelle-color-rule);
+        r: var(--ocelle-border-width);
+      }
+
       .relationships, .empty {
         box-sizing: border-box;
         margin: 0;
@@ -263,6 +395,8 @@ export class OcelleWorkflowCanvas extends LitElement {
         max-block-size: calc(4 * var(--ocelle-target-min));
         overflow: auto;
         list-style: none;
+        /* Keep nearby SVG cards out of the list text's compositing context. */
+        isolation: isolate;
       }
 
       .relationship {
@@ -278,9 +412,13 @@ export class OcelleWorkflowCanvas extends LitElement {
 
       .edge {
         fill: none;
-        stroke: var(--ocelle-color-control-border);
+        stroke: var(--ocelle-color-ink-muted);
         stroke-width: var(--ocelle-border-width);
         pointer-events: none;
+      }
+
+      .edge-arrow {
+        fill: var(--ocelle-color-ink-muted);
       }
 
       .move-handle, .outcome-handle {
@@ -363,6 +501,8 @@ export class OcelleWorkflowCanvas extends LitElement {
 
       .face {
         inline-size: calc(4 * var(--ocelle-target-min));
+        /* Keep the map grid out of the card text's compositing context. */
+        isolation: isolate;
       }
 
       @media (forced-colors: active) {
@@ -377,6 +517,14 @@ export class OcelleWorkflowCanvas extends LitElement {
 
         .edge, .outcome-mark, .connection-preview {
           stroke: CanvasText;
+        }
+
+        .edge-arrow {
+          fill: CanvasText;
+        }
+
+        .grid {
+          display: none;
         }
 
         .command-panel, .move-handle, .outcome-handle {
@@ -407,6 +555,8 @@ export class OcelleWorkflowCanvas extends LitElement {
 
   #projection = projectWorkflowCanvasGraph({ nodes: [], connections: [] }, []);
   #sizes = new Map<string, NodeSize>();
+  #paintSizes = { gridPitch: 0, arrowSize: 0 };
+  #mapSize: NodeSize = { width: 0, height: 0 };
   #raisedId: string | null = null;
   #namedId: string | null = null;
   #generation = 0;
@@ -519,9 +669,9 @@ export class OcelleWorkflowCanvas extends LitElement {
     void Promise.all([...nodes].map((node) => node.updateComplete)).then(this.#onGeometryChange);
   }
 
-  #renderNode(node: WorkflowCanvasNode, context: string): unknown {
+  #renderNode(node: WorkflowCanvasNode, context: string, view: WorkflowCanvasViewport): unknown {
     const position = this.#displayPosition(node.id);
-    const point = position === undefined ? { x: 0, y: 0 } : canvasViewportPoint(position, this.#displayViewport);
+    const point = position === undefined ? { x: 0, y: 0 } : canvasViewportPoint(position, view);
     const size = this.#sizes.get(node.id);
     return svg`
       <foreignObject x=${point.x} y=${point.y} width=${size?.width ?? 1} height=${size?.height ?? 1}
@@ -577,28 +727,62 @@ export class OcelleWorkflowCanvas extends LitElement {
     return this.#gesture?.nodeId === id && this.#preview !== null ? this.#preview : this.#projection.positions.get(id);
   }
 
-  #edgePath(sourceId: string, destinationId: string): string {
-    const source = this.#displayPosition(sourceId);
-    const destination = this.#displayPosition(destinationId);
-    // Stryker disable next-line StringLiteral: drawable connections come from the same private map with both endpoints present.
-    if (source === undefined || destination === undefined) return "";
-    const view = this.#displayViewport;
-    const start = canvasViewportPoint(source, view);
-    const end = canvasViewportPoint(destination, view);
-    const startSize = this.#sizes.get(sourceId);
-    const endSize = this.#sizes.get(destinationId);
-    const x = start.x + (startSize?.width ?? 1);
-    const height = startSize?.height ?? 1;
-    const y = start.y + height / 2;
+  #displayFace(id: string, view: WorkflowCanvasViewport): CanvasBounds | undefined {
+    const position = this.#displayPosition(id);
+    if (position === undefined) return undefined;
+    const { x, y } = canvasViewportPoint(position, view);
+    const size = this.#sizes.get(id);
+    return { left: x, top: y, right: x + (size?.width ?? 1), bottom: y + (size?.height ?? 1) };
+  }
+
+  #edgeRoute(sourceId: string, destinationId: string, view: WorkflowCanvasViewport, painted: readonly WorkflowCanvasNode[]): EdgeRoute | undefined {
+    const source = this.#displayFace(sourceId, view);
+    const destination = this.#displayFace(destinationId, view);
+    if (source === undefined || destination === undefined) return undefined;
     if (sourceId === destinationId) {
-      const bend = x + height / 2;
-      const upper = y - height / 4;
-      const lower = y + height / 4;
-      return `M ${String(x)} ${String(upper)} C ${String(bend)} ${String(upper)}, ${String(bend)} ${String(lower)}, ${String(x)} ${String(lower)}`;
+      const start = faceAnchor(source, "right", 0.25);
+      const tip = faceAnchor(source, "right", 0.75);
+      const bend = (source.bottom - source.top) / 2;
+      const first = offsetPoint(start, outward.right, bend);
+      const approach = offsetPoint(tip, outward.right, bend);
+      return { path: `M ${svgPoint(start)} C ${svgPoint(first)}, ${svgPoint(approach)}, ${svgPoint(tip)}`, tip, side: "right", clearance: bend };
     }
-    const endY = end.y + (endSize?.height ?? 1) / 2;
-    const middle = (x + end.x) / 2;
-    return `M ${String(x)} ${String(y)} C ${String(middle)} ${String(y)}, ${String(middle)} ${String(endY)}, ${String(end.x)} ${String(endY)}`;
+    // Sharing a border does not expose a destination painted underneath the source.
+    if (isInsideCanvasClip(source, destination)
+      && painted.find(({ id }) => id === sourceId || id === destinationId)?.id === destinationId) return undefined;
+
+    const rightward = destination.left - source.right;
+    const leftward = source.left - destination.right;
+    const downward = destination.top - source.bottom;
+    const upward = source.top - destination.bottom;
+    const horizontalGap = Math.max(rightward, leftward);
+    const verticalGap = Math.max(downward, upward);
+    const { arrowSize } = this.#paintSizes;
+    const gap = Math.max(horizontalGap, verticalGap);
+    // A straight approach needs a positive gap, even before the arrow token is measured.
+    const minimumGap = Math.max(Number.MIN_VALUE, arrowSize / 2);
+    if (gap < minimumGap) return exteriorRoute(source, destination, arrowSize, this.#mapSize);
+    const from = gap === horizontalGap ? (gap === rightward ? "right" : "left") : (gap === downward ? "bottom" : "top");
+    return separatedRoute(source, destination, from, gap, arrowSize);
+  }
+
+  #renderEdge(sourceId: string, destinationId: string, view: WorkflowCanvasViewport, painted: readonly WorkflowCanvasNode[]): unknown {
+    const route = this.#edgeRoute(sourceId, destinationId, view, painted);
+    if (route === undefined) return nothing;
+    return svg`<path class="edge" d=${route.path}></path>
+      <polygon class="edge-arrow" points=${arrowVertices(route, this.#paintSizes.arrowSize).map(svgPoint).join(" ")}></polygon>`;
+  }
+
+  #renderGrid(view: WorkflowCanvasViewport): unknown {
+    const { gridPitch } = this.#paintSizes;
+    return svg`<defs>
+      <rect class="paint-units"></rect>
+      <pattern id="workflow-grid" patternUnits="userSpaceOnUse" width=${gridPitch} height=${gridPitch}
+        patternTransform=${`translate(${svgPoint(view)}) scale(${String(view.scale)})`}>
+        <circle class="grid-dot" cx=${gridPitch / 2} cy=${gridPitch / 2}></circle>
+      </pattern>
+    </defs>
+    <rect class="grid" aria-hidden="true" width="100%" height="100%" fill="url(#workflow-grid)"></rect>`;
   }
 
   #renderCommands(nameContext: (node: WorkflowCanvasNode) => string): unknown {
@@ -705,6 +889,7 @@ export class OcelleWorkflowCanvas extends LitElement {
   protected override render(): unknown {
     this.#renderedViewport = this.viewport;
     const { nodes, drawableConnections } = this.#projection;
+    const view = this.#displayViewport;
     const labelCounts = new Map<string, number>();
     for (const { label } of nodes) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
     const nameContext = (node: WorkflowCanvasNode, prefix = "") => (labelCounts.get(node.label) ?? 0) > 1
@@ -728,11 +913,12 @@ export class OcelleWorkflowCanvas extends LitElement {
         <svg class="map"
           @pointerdown=${this.#startGesture} @pointermove=${this.#moveGesture} @pointerup=${this.#finishGesture}
           @pointercancel=${this.#loseGesture} @lostpointercapture=${this.#loseGesture}>
+          ${this.#renderGrid(view)}
           <g aria-hidden="true">
-            ${drawableConnections.map(({ source, destination }) => svg`<path class="edge" d=${this.#edgePath(source.id, destination.id)}></path>`)}
+            ${drawableConnections.map(({ source, destination }) => this.#renderEdge(source.id, destination.id, view, painted))}
             ${this.#renderConnectionPreview()}
           </g>
-          ${repeat(painted, ({ id }) => id, (node) => this.#renderNode(node, nameContext(node)))}
+          ${repeat(painted, ({ id }) => id, (node) => this.#renderNode(node, nameContext(node), view))}
         </svg>
         ${this.#renderRelationships(nameContext)}
       </div>`;
@@ -1238,6 +1424,21 @@ export class OcelleWorkflowCanvas extends LitElement {
     if (!this.isConnected) return;
     const map = this.renderRoot.querySelector("svg");
     if (map === null) return;
+    const { clientWidth: width, clientHeight: height } = map;
+    if (this.#mapSize.width !== width || this.#mapSize.height !== height) {
+      this.#mapSize = { width, height };
+      this.requestUpdate();
+    }
+    const units = map.querySelector(".paint-units");
+    if (units !== null) {
+      const size = getComputedStyle(units);
+      const gridPitch = Number.parseFloat(size.width) || 0;
+      const arrowSize = Number.parseFloat(size.height) || 0;
+      if (gridPitch !== this.#paintSizes.gridPitch || arrowSize !== this.#paintSizes.arrowSize) {
+        this.#paintSizes = { gridPitch, arrowSize };
+        this.requestUpdate();
+      }
+    }
     const actions = this.#actions();
     this.#watchGeometry(map, actions);
     const focused = this.#focusedAction();
