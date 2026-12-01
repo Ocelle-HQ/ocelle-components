@@ -70,7 +70,7 @@
 
 [data-story="workflow-studio-run-inspection"] [data-workflow-canvas] {
   inline-size: 100%;
-  block-size: calc(12 * var(--ocelle-target-min));
+  block-size: calc(15 * var(--ocelle-target-min));
 }
 
 [data-story="workflow-studio-run-inspection"] [data-interview-form] {
