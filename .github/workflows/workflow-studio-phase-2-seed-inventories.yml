@@ -1,0 +1,56 @@
+name: Measure the corrected run inspection visual and accessibility inventories
+on:
+  push:
+    branches: [ci/039-phase-2-seed-inventories-ec7d799c]
+permissions:
+  contents: read
+jobs:
+  accessibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'ec7d799cc1f2f040ad7ba84d751548391cb76743', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:axe
+  seeded-axe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'ec7d799cc1f2f040ad7ba84d751548391cb76743', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          export OCELLE_STUDIO_AXE_TREE="$(mktemp -d "$RUNNER_TEMP/studio-axe-plant.XXXXXX")"
+          node --input-type=module <<'JS'
+          import { buildRepoTree } from './gates/lib/plant-repo.ts';
+          await buildRepoTree(process.cwd(), 'gates/plants/axe/fail-unlabelled-button', process.env.OCELLE_STUDIO_AXE_TREE);
+          JS
+          code=0
+          node gates/bin/axe.ts --root "$OCELLE_STUDIO_AXE_TREE" > "$RUNNER_TEMP/seeded-axe.log" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/seeded-axe.log"
+          test "$code" = 1
+          grep -E '^axe: [0-9]+ findings in [0-9]+ story-theme runs' "$RUNNER_TEMP/seeded-axe.log"
+  token-plant:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'ec7d799cc1f2f040ad7ba84d751548391cb76743', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "ec7d799cc1f2f040ad7ba84d751548391cb76743"
+          export OCELLE_STUDIO_PLANT_TREE="$(mktemp -d "$RUNNER_TEMP/studio-token-plant.XXXXXX")"
+          node --input-type=module <<'JS'
+          import { buildRepoTree } from './gates/lib/plant-repo.ts';
+          await buildRepoTree(process.cwd(), 'gates/plants/visual/fail-token-changed', process.env.OCELLE_STUDIO_PLANT_TREE);
+          JS
+          code=0
+          node gates/bin/visual.ts --root "$OCELLE_STUDIO_PLANT_TREE" --engine both > "$RUNNER_TEMP/studio-token-plant.log" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/studio-token-plant.log"
+          test "$code" = 1
+          grep -E '^visual: [0-9]+ findings in [0-9]+ story-themes' "$RUNNER_TEMP/studio-token-plant.log"
