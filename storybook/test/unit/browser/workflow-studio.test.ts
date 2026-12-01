@@ -1421,6 +1421,42 @@ describe("Workflow Studio run inspection", () => {
     await expect.poll(activeElement).toBe(next);
   });
 
+  it("restores the visible opener after a pointer activation that did not focus it", async () => {
+    const { root, panel, dialog } = await mountRun();
+    const opener = nativeButton(root, "[data-open-interview]", "Open planning interview");
+    const beforeOpening: (Element | null)[] = [];
+    // Keep the trusted click while preventing its usual pointer focus transfer.
+    opener.addEventListener("mousedown", (event) => { event.preventDefault(); }, { once: true });
+    opener.addEventListener("click", () => { beforeOpening.push(activeElement()); }, { capture: true, once: true });
+    await activate(opener, "pointer");
+    expect(beforeOpening).toEqual([document.body]);
+    await expect.poll(() => panel.open).toBe(true);
+
+    const afterNativeClose: (Element | null)[] = [];
+    dialog.addEventListener("ocelle-dialog-close", () => { afterNativeClose.push(activeElement()); }, { once: true });
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => afterNativeClose).toEqual([document.body]);
+    await expect.poll(activeElement, { message: "the visible planning interview opener receives focus" }).toBe(opener);
+  });
+
+  it("focuses Step when a returned opener becomes invisible while close settles", async () => {
+    const fixture = await mountRun();
+    const { root, panel, dialog } = fixture;
+    const opener = await openInterview(fixture);
+    const host = required(root.querySelector<HTMLElementTagNameMap["ocelle-button"]>("[data-open-interview]"), "the interview opener");
+    const selector = field(root, "[data-step-selector]");
+    const afterNativeClose: (Element | null)[] = [];
+    dialog.addEventListener("ocelle-dialog-close", () => {
+      afterNativeClose.push(activeElement());
+      host.style.visibility = "hidden";
+    }, { once: true });
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => afterNativeClose).toEqual([opener]);
+    expect(panel.open).toBe(false);
+    expect(host.checkVisibility({ visibilityProperty: true })).toBe(false);
+    await expect.poll(activeElement, { message: "Step receives focus after the returned opener becomes invisible" }).toBe(selector);
+  });
+
   it.each(["disabled", "busy", "visibility", "inert", "removed"] as const)(
     "returns dialog focus to Step after the opener becomes %s",
     async (unavailable) => {
@@ -1508,9 +1544,10 @@ describe("Workflow Studio run inspection", () => {
       }
 
       override observe(target: Element, options?: ResizeObserverOptions): void {
-        if (target.localName === "ocelle-list-detail") {
+        // The canvas also observes the same ancestor with the default box.
+        if (target.localName === "ocelle-list-detail" && options?.box === "border-box") {
           this.#target = target;
-          observations.push({ target, box: options?.box });
+          observations.push({ target, box: options.box });
         }
         super.observe(target, options);
       }
@@ -1532,12 +1569,17 @@ describe("Workflow Studio run inspection", () => {
       await mounting;
       await expect.poll(() => connected).toEqual([false]);
       expect(disconnected).toEqual([]);
+      expect([layout.narrow, back.hidden]).toEqual([false, true]);
 
       frame.style.inlineSize = "24rem";
       document.body.append(frame);
       await expect.poll(() => [connected.at(-1), layout.narrow, back.hidden]).toEqual([true, true, false]);
+      frame.style.inlineSize = "min(76rem, 100%)";
+      await expect.poll(() => [layout.narrow, back.hidden]).toEqual([false, true]);
       frame.remove();
+      await expect.poll(() => connected.at(-1)).toBe(false);
       await expect.poll(() => disconnected).toEqual([layout]);
+      expect([layout.narrow, back.hidden]).toEqual([false, true]);
     } finally {
       globalThis.ResizeObserver = NativeResizeObserver;
     }
