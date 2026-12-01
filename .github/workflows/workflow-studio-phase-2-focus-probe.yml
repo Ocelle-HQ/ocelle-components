@@ -1,0 +1,53 @@
+name: Diagnose native and shadow focus in the run inspection iframe
+on:
+  push:
+    branches: [ci/039-phase-2-dialog-focus-probe-605b6e62]
+permissions:
+  contents: read
+jobs:
+  native-focus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '605b6e6209c4f89edda3bf3ce92160afb820aa3c', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path=Path('storybook/test/integration/workflow-studio.test.ts')
+          src=path.read_text()
+          before='    await expect.poll(() => deepFocus(answer)).toBe(true);'
+          assert src.count(before)==3
+          patch='''    console.log("FOCUS_PROBE", await answer.evaluate((field) => {
+                const describe = (element) => element ? [element.localName, element.id, element.getAttribute("part"), element.getAttribute("data-interview-answer")] : null;
+                const chain = [];
+                let active = document.activeElement;
+                while (active) { chain.push(describe(active)); active = active.shadowRoot?.activeElement; }
+                const textarea = field.getRootNode();
+                const dialog = document.querySelector("ocelle-dialog[data-interview-dialog]");
+                const panel = dialog?.shadowRoot?.querySelector("dialog");
+                const snapshot = () => ({chain, target: describe(field), focused: field.matches(":focus"), host: describe(textarea.host),
+                  hostFocused: describe(textarea.activeElement), panelFocused: describe(dialog?.shadowRoot?.activeElement),
+                  expectedOpen: panel?.open, documentFocus: document.hasFocus(), fieldVisible: field.getClientRects().length > 0,
+                  markers: dialog?.dataset.focusProbe});
+                const state = snapshot();
+                field.focus();
+                return JSON.stringify({state, afterNative: {root: describe(document.activeElement), inner: describe(textarea.activeElement)}});
+              }));
+              await expect.poll(() => deepFocus(answer)).toBe(true);'''
+          path.write_text(src.replace(before,patch,1))
+          host=Path('storybook/stories/workflow-studio-run-inspection.ts')
+          src=host.read_text()
+          before='void Promise.all([dialog.updateComplete, answer.updateComplete]).then(() => { answer.focus(); });'
+          assert src.count(before)==1
+          host.write_text(src.replace(before,'''void Promise.all([dialog.updateComplete, answer.updateComplete]).then(() => {
+                answer.focus();
+                dialog.dataset.focusProbe = JSON.stringify({
+                  active: document.activeElement?.outerHTML.slice(0,200), inner: answer.shadowRoot?.activeElement?.outerHTML.slice(0,200),
+                });
+              });'''))
+          PY
+          pnpm exec vitest run --project storybook-integration storybook/test/integration/workflow-studio.test.ts -t 'inspects the built run and retries the one-line answer' --reporter=verbose --no-file-parallelism
