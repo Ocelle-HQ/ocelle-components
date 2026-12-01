@@ -673,6 +673,21 @@ describe("ocelle-action-row's record presentation, in process", () => {
       supporting: expected("File record", "Verified 3 files Unread file", null),
       cleared: expected("File record", "Verified 3 files", null),
     });
+
+    const tooltipRows = [
+      { id: "hidden-title", attributes: "", content: "<span hidden>Invisible</span>", name: "Tooltip", description: "Unread" },
+      { id: "decorative-title", attributes: "", content: '<span aria-hidden="true">Invisible to AT</span>', name: "Tooltip", description: "Unread" },
+      { id: "nested-hidden-title", attributes: "", content: "<span><span hidden>Invisible</span></span>", name: "Tooltip", description: "Unread" },
+      { id: "blank-name-reference", attributes: 'aria-labelledby="blank-ref"', content: "", name: "Tooltip", description: "Unread" },
+      { id: "hidden-name-reference", attributes: 'aria-labelledby="hidden-ref"', content: "", name: "Referenced name", description: "Tooltip Unread" },
+    ];
+    await driver.mount(
+      '<p id="blank-ref"></p><p id="hidden-ref" hidden>Referenced name</p>' +
+        tooltipRows.map(({ id, attributes, content }) =>
+          `<ocelle-action-row id="${id}" layout="record" href="#record" title="Tooltip" unread-label="Unread" ${attributes}>${content}</ocelle-action-row>`).join(""),
+    );
+    expect(await Promise.all(tooltipRows.map(({ id }) => rowAccessibility(id))), "only a tooltip that does not supply the actual accessible name precedes unread")
+      .toEqual(tooltipRows.map(({ name, description }) => ({ role: "link", name, description, images: [] })));
   });
 
   it.each([
