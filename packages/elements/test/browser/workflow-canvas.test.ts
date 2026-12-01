@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Browser, Locator, Page } from "playwright";
 import { build } from "vite";
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vitest";
+import { contrastRatio } from "../../../../gates/lib/wcag.ts";
 import type { OcelleWorkflowCanvas } from "../../src/ocelle-workflow-canvas.ts";
 import type { OcelleWorkflowNode } from "../../src/ocelle-workflow-node.ts";
 import type { WorkflowCanvasGraph, WorkflowCanvasViewportRequestDetail } from "../../src/workflow-canvas-types.ts";
@@ -1918,5 +1919,346 @@ describe("workflow canvas run inspection in the strict-CSP aggregate", () => {
     expect(await requests(page)).toEqual([{ type: viewport, detail: { viewport: supplied.viewport } }]);
     expect(supplied.selectedNodeId).toBe("publish");
     expect(await finish()).toEqual(clean);
+  });
+});
+
+async function packagedCanvasPresentation(canvas: Locator) {
+  return canvas.evaluate(async (element: OcelleWorkflowCanvas) => {
+    await element.updateComplete;
+    await document.fonts.ready;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => { resolve(); }));
+    const map = element.shadowRoot?.querySelector<SVGSVGElement>("svg.map");
+    const transform = map?.getScreenCTM();
+    if (map == null || transform == null) throw new Error("The existing rendered map must be measurable");
+    const inverse = transform.inverse();
+    const geometry = (path: SVGGeometryElement, length: number) => {
+      const point = path.getPointAtLength(length);
+      const screen = path.getScreenCTM();
+      const position = screen === null ? point : point.matrixTransform(screen).matrixTransform(inverse);
+      return [position.x, position.y] as const;
+    };
+    const faces = [...map.querySelectorAll("foreignObject")].map((face) => {
+      const bounds = face.getBoundingClientRect();
+      const near = new DOMPoint(bounds.left, bounds.top).matrixTransform(inverse);
+      const far = new DOMPoint(bounds.right, bounds.bottom).matrixTransform(inverse);
+      return { id: face.querySelector("ocelle-workflow-node")?.nodeId, box: [near.x, near.y, far.x, far.y] as const };
+    });
+    const arrows = [...map.querySelectorAll<SVGGeometryElement>(".edge-arrow")];
+    const edges = [...map.querySelectorAll<SVGPathElement>("path.edge")].map((path, index) => {
+      const length = path.getTotalLength();
+      const arrow = arrows[index];
+      return {
+        start: geometry(path, 0),
+        end: geometry(path, length),
+        approach: geometry(path, Math.max(0, length - 2)),
+        arrow: arrow === undefined ? null : {
+          tip: geometry(arrow, 0),
+          wing: geometry(arrow, arrow.getTotalLength() * 0.25),
+          length: arrow.getTotalLength(),
+        },
+      };
+    });
+    const tiles = [...map.querySelectorAll<SVGPatternElement>("pattern")];
+    const surfaces = [...map.querySelectorAll<SVGGraphicsElement>("rect, path")];
+    const tile = tiles.find((item) => item.getAttribute("patternUnits") === "userSpaceOnUse"
+      && surfaces.some((surface) => getComputedStyle(surface).fill.includes(`#${item.id}`)));
+    const shape = tile?.querySelector<SVGGraphicsElement>("circle, ellipse, path, rect");
+    if (tile == null || shape == null) return { faces, edges, grid: null };
+    const dot = shape.getBBox();
+    const matrix = new DOMMatrix();
+    for (let index = 0; index < tile.patternTransform.baseVal.numberOfItems; index += 1) {
+      matrix.multiplySelf(tile.patternTransform.baseVal.getItem(index).matrix);
+    }
+    const center = new DOMPoint(tile.x.baseVal.value + dot.x + dot.width / 2, tile.y.baseVal.value + dot.y + dot.height / 2)
+      .matrixTransform(matrix);
+    return {
+      faces,
+      edges,
+      grid: {
+        origin: [center.x, center.y] as const,
+        pitch: [tile.width.baseVal.value * Math.hypot(matrix.a, matrix.b), tile.height.baseVal.value * Math.hypot(matrix.c, matrix.d)] as const,
+        painted: dot.width > 0 && dot.height > 0 && getComputedStyle(shape).fill !== "none",
+      },
+    };
+  });
+}
+
+type CanvasSample = Awaited<ReturnType<typeof packagedCanvasPresentation>>;
+type CanvasEdge = CanvasSample["edges"][number];
+type CanvasPoint = CanvasEdge["start"];
+
+function roundedCanvasPoint(point: CanvasPoint) {
+  return point.map((coordinate) => Math.round(coordinate * 2) / 2);
+}
+
+function arrowFollowsEdge(edge: CanvasEdge) {
+  const { arrow, end, approach } = edge;
+  if (arrow === null || arrow.length <= 0) return false;
+  const dx = end[0] - approach[0];
+  const dy = end[1] - approach[1];
+  return Math.hypot(arrow.tip[0] - end[0], arrow.tip[1] - end[1]) <= 2
+    && dx * (arrow.tip[0] - arrow.wing[0]) + dy * (arrow.tip[1] - arrow.wing[1]) > 0;
+}
+
+async function packagedRouteFixture(canvas: Locator, sideways = false) {
+  await canvas.evaluate(async (element: OcelleWorkflowCanvas, lateral) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("#pane { block-size: 720px; } #canvas { block-size: 650px; }");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    element.mode = "read-only";
+    element.layout = lateral
+      ? [{ nodeId: "review", x: 410, y: 35 }, { nodeId: "publish", x: 25, y: 35 }, { nodeId: "revise", x: 25, y: 290 }]
+      : [{ nodeId: "review", x: 230, y: 20 }, { nodeId: "publish", x: 25, y: 275 }, { nodeId: "revise", x: 430, y: 275 }];
+    if (lateral) element.graph = { ...element.graph, connections: [
+      { sourceId: "review", outcomeId: "approved", destinationId: "publish" },
+      { sourceId: "review", outcomeId: "rejected", destinationId: "review" },
+    ] };
+    await element.updateComplete;
+  }, sideways);
+}
+
+describe("workflow canvas direction and graph grid in the strict-CSP aggregate", () => {
+  it("draws two downward routes and terminal arrows against the measured destination faces after a host moves a step", async () => {
+    const { page, finish } = await mount();
+    const canvas = page.locator("#canvas");
+    await packagedRouteFixture(canvas);
+    const before = await packagedCanvasPresentation(canvas);
+    await canvas.evaluate(async (element: OcelleWorkflowCanvas) => {
+      element.layout = element.layout.map((position) => position.nodeId === "publish" ? { ...position, x: position.x + 36, y: position.y + 24 } : position);
+      await element.updateComplete;
+    });
+    const moved = await packagedCanvasPresentation(canvas);
+    const relationships = canvas.getByRole("list", { name: "Outcome connections" });
+    const names = await Promise.all([
+      relationships.getByRole("button", { name: "Follow Publish from Initial review via Approved", exact: true }).count(),
+      relationships.getByRole("button", { name: "Follow Revise from Initial review via Rejected", exact: true }).count(),
+    ]);
+    const delivered = await requests(page);
+    expect(await finish()).toEqual(clean);
+    const summarize = (snapshot: CanvasSample) => {
+      const boxes = new Map(snapshot.faces.map(({ id, box }) => [id, box]));
+      const source = boxes.get("review");
+      if (source === undefined) throw new Error("The detailed source face must be rendered");
+      return ["publish", "revise"].map((id, index) => {
+        const destination = boxes.get(id);
+        const edge = snapshot.edges[index];
+        if (destination === undefined || edge === undefined) throw new Error("The existing directed relation must be rendered");
+        return {
+          start: roundedCanvasPoint(edge.start),
+          sourceBottom: roundedCanvasPoint([(source[0] + source[2]) / 2, source[3]]),
+          end: roundedCanvasPoint(edge.end),
+          destinationTop: roundedCanvasPoint([(destination[0] + destination[2]) / 2, destination[1]]),
+          downward: edge.approach[1] < edge.end[1],
+          arrow: arrowFollowsEdge(edge),
+        };
+      });
+    };
+    expect({ names, delivered }).toEqual({ names: [1, 1], delivered: [] });
+    expect(moved.edges[0]?.end, "the rendered branch follows the moved destination").not.toEqual(before.edges[0]?.end);
+    for (const observed of [...summarize(before), ...summarize(moved)]) {
+      expect({ start: observed.start, end: observed.end, downward: observed.downward, arrow: observed.arrow },
+        "a downward branch leaves the bottom center and enters the top center with a visible directional arrow").toEqual({
+        start: observed.sourceBottom, end: observed.destinationTop, downward: true, arrow: true,
+      });
+    }
+  });
+
+  it("approaches a reverse lateral destination from the exterior and keeps a directional self-return", async () => {
+    const { page, finish } = await mount();
+    const canvas = page.locator("#canvas");
+    await packagedRouteFixture(canvas, true);
+    const sample = await packagedCanvasPresentation(canvas);
+    expect(await finish()).toEqual(clean);
+    const source = sample.faces.find(({ id }) => id === "review")?.box;
+    const destination = sample.faces.find(({ id }) => id === "publish")?.box;
+    const [reverse, loop] = sample.edges;
+    if (source === undefined || destination === undefined || reverse === undefined || loop === undefined) throw new Error("The existing lateral relation and self-loop must render");
+    const onFace = ([x, y]: CanvasPoint) => {
+      const near = Math.min(Math.abs(x - source[0]), Math.abs(x - source[2]));
+      const vertical = Math.min(Math.abs(y - source[1]), Math.abs(y - source[3]));
+      return (near <= 1 && y >= source[1] && y <= source[3]) || (vertical <= 1 && x >= source[0] && x <= source[2]);
+    };
+    expect({
+      source: roundedCanvasPoint(reverse.start),
+      destination: roundedCanvasPoint(reverse.end),
+      approachingFromRight: reverse.approach[0] > reverse.end[0],
+      reverseArrow: arrowFollowsEdge(reverse),
+      selfReturn: onFace(loop.start) && onFace(loop.end) && Math.hypot(loop.start[0] - loop.end[0], loop.start[1] - loop.end[1]) > 1,
+      selfArrow: arrowFollowsEdge(loop),
+    }, "the reverse route and self-return carry actual arrows pointed into their exterior destination boundaries").toEqual({
+      source: roundedCanvasPoint([source[0], (source[1] + source[3]) / 2]),
+      destination: roundedCanvasPoint([destination[2], (destination[1] + destination[3]) / 2]),
+      approachingFromRight: true,
+      reverseArrow: true,
+      selfReturn: true,
+      selfArrow: true,
+    });
+  });
+});
+
+describe("workflow canvas viewport projection in the strict-CSP aggregate", () => {
+  it("moves painted dots, face and routes together through native preview, rejection, accepted zoom and Fit", async () => {
+    const { page, finish } = await mount();
+    const canvas = page.locator("#canvas");
+    await packagedRouteFixture(canvas);
+    const initial = await packagedCanvasPresentation(canvas);
+    const box = await canvas.locator("svg.map").boundingBox();
+    if (box === null) throw new Error("The existing rendered map must be measurable");
+    await canvas.evaluate((element) => {
+      const map = element.shadowRoot?.querySelector("svg.map");
+      map?.addEventListener("pointerdown", (event) => {
+        if (!(event instanceof PointerEvent)) return;
+        element.dataset.gridPanInput = JSON.stringify({
+          trusted: event.isTrusted, map: event.target === map,
+          captured: map.hasPointerCapture(event.pointerId),
+        });
+      }, { once: true });
+    });
+    const down = { x: box.x + box.width - 45, y: box.y + box.height - 45 };
+    const delta = { x: -26, y: 30, scale: 1 };
+    await page.mouse.move(down.x, down.y);
+    await page.mouse.down();
+    await page.mouse.move(down.x + delta.x, down.y + delta.y);
+    const held = await packagedCanvasPresentation(canvas);
+    const captured = await canvas.getAttribute("data-grid-pan-input");
+    const whileHeld = await requests(page);
+    await page.mouse.up();
+    const rejected = await packagedCanvasPresentation(canvas);
+
+    const recorded = await requests(page) as readonly { type: string; detail: WorkflowCanvasViewportRequestDetail }[];
+    const acceptedPan = recorded[0]?.detail.viewport;
+    if (acceptedPan === undefined) throw new Error("The existing canvas background pan must propose a viewport");
+    const accept = async (position: WorkflowCanvasViewportRequestDetail["viewport"]) => {
+      await canvas.evaluate(async (element: OcelleWorkflowCanvas, next) => {
+        element.viewport = next;
+        await element.updateComplete;
+      }, position);
+      return packagedCanvasPresentation(canvas);
+    };
+    const panned = await accept(acceptedPan);
+    const afterCommands = [];
+    for (const name of ["Zoom in", "Fit graph"]) {
+      const command = canvas.getByRole("button", { name, exact: true });
+      if (!await command.isVisible()) await canvas.locator("summary").click();
+      await command.click();
+      const proposals = await requests(page) as readonly { type: string; detail: WorkflowCanvasViewportRequestDetail }[];
+      const position = proposals.at(-1)?.detail.viewport;
+      if (position === undefined) throw new Error("The existing native viewport control must produce a viewport");
+      afterCommands.push({ position, sample: await accept(position) });
+    }
+    await canvas.evaluate(async (element: OcelleWorkflowCanvas) => {
+      element.layout = element.layout.map((item) => item.nodeId === "publish" ? { ...item, x: item.x + 19 } : item);
+      await element.updateComplete;
+    });
+    const moved = await packagedCanvasPresentation(canvas);
+    const finalRequests = await requests(page);
+    expect(await finish()).toEqual(clean);
+
+    const fixedOrigin = (observed: CanvasSample, position: WorkflowCanvasViewportRequestDetail["viewport"]) => {
+      const base = initial.grid;
+      const next = observed.grid;
+      if (base === null || next === null || next.pitch.some((pitch) => !(pitch > 0))) return false;
+      const expected = [base.origin[0] * position.scale + position.x, base.origin[1] * position.scale + position.y] as const;
+      const pitchMatches = next.pitch.every((pitch, axis) => Math.abs(pitch - (base.pitch[axis] ?? 0) * position.scale) <= 0.1);
+      const originMatches = next.origin.every((coordinate, axis) => {
+        const pitch = next.pitch[axis] ?? 1;
+        const offset = coordinate - (expected[axis] ?? 0);
+        return Math.abs(offset - Math.round(offset / pitch) * pitch) <= 0.5;
+      });
+      return next.painted && pitchMatches && originMatches;
+    };
+    const shift = (snapshot: CanvasSample) => {
+      const beforeFace = initial.faces.find(({ id }) => id === "review")?.box;
+      const afterFace = snapshot.faces.find(({ id }) => id === "review")?.box;
+      const beforeEdge = initial.edges[0]?.start;
+      const afterEdge = snapshot.edges[0]?.start;
+      if (beforeFace === undefined || afterFace === undefined || beforeEdge === undefined || afterEdge === undefined) return null;
+      return {
+        face: roundedCanvasPoint([afterFace[0] - beforeFace[0], afterFace[1] - beforeFace[1]]),
+        edge: roundedCanvasPoint([afterEdge[0] - beforeEdge[0], afterEdge[1] - beforeEdge[1]]),
+      };
+    };
+    const last = afterCommands.at(-1);
+    expect({ captured, whileHeld, acceptedPan, count: Array.isArray(finalRequests) ? finalRequests.length : 0 }).toEqual({
+      captured: '{"trusted":true,"map":true,"captured":true}', whileHeld: [], acceptedPan: delta, count: 3,
+    });
+    expect({ held: shift(held), rejected: shift(rejected), accepted: shift(panned) }).toEqual({
+      held: { face: [delta.x, delta.y], edge: [delta.x, delta.y] },
+      rejected: { face: [0, 0], edge: [0, 0] },
+      accepted: { face: [delta.x, delta.y], edge: [delta.x, delta.y] },
+    });
+    expect(moved.edges[0]?.end, "independent movement changes the rendered branch endpoint").not.toEqual(last?.sample.edges[0]?.end);
+    expect({
+      held: fixedOrigin(held, delta),
+      rejected: fixedOrigin(rejected, { x: 0, y: 0, scale: 1 }),
+      accepted: fixedOrigin(panned, delta),
+      commands: afterCommands.map(({ position, sample }) => fixedOrigin(sample, position)),
+      moved: last !== undefined && fixedOrigin(moved, last.position),
+    }, "the painted grid follows the projected origin and spacing through all viewport states, including held and rejected pan").toEqual({
+      held: true, rejected: true, accepted: true, commands: [true, true], moved: true,
+    });
+  });
+});
+
+describe("workflow canvas directional paint in the strict-CSP aggregate", () => {
+  it.each(["light", "dark", "forced"] as const)("keeps functional route and arrow paint legible in %s", async (theme) => {
+    const { page, finish } = await mount();
+    const canvas = page.locator("#canvas");
+    await packagedRouteFixture(canvas);
+    await page.emulateMedia({ colorScheme: theme === "light" ? "light" : "dark", forcedColors: theme === "forced" ? "active" : "none" });
+    await page.evaluate((theme) => { document.documentElement.dataset.theme = theme === "light" ? "light" : "dark"; }, theme);
+    const paint = await canvas.evaluate((element) => {
+      const map = element.shadowRoot?.querySelector("svg.map");
+      const layer = new OffscreenCanvas(1, 1).getContext("2d");
+      if (map == null || layer == null) throw new Error("The existing map paint must be readable");
+      const mapStyle = getComputedStyle(map);
+      const background = mapStyle.backgroundColor;
+      const rgb = (ground: string, color = "transparent", alpha = 1) => {
+        layer.clearRect(0, 0, 1, 1);
+        layer.globalAlpha = 1;
+        layer.fillStyle = ground;
+        layer.fillRect(0, 0, 1, 1);
+        layer.globalAlpha = alpha;
+        layer.fillStyle = color;
+        layer.fillRect(0, 0, 1, 1);
+        const channels = [...layer.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+      };
+      const paintOf = (element: Element, ground: string) => {
+        const style = getComputedStyle(element);
+        const fill = style.fill !== "none";
+        const stroke = style.stroke !== "none";
+        const color = fill ? style.fill : stroke ? style.stroke : "transparent";
+        const opacity = Number(style.opacity) * Number(fill ? style.fillOpacity : style.strokeOpacity);
+        return {
+          shown: (fill || stroke) && opacity > 0 && style.display !== "none" && style.visibility === "visible",
+          color: rgb(ground, color, opacity),
+        };
+      };
+      const base = rgb(background);
+      const dot = map.querySelector("pattern circle, pattern ellipse, pattern path, pattern rect");
+      const dotGround = dot === null ? base : paintOf(dot, base).color;
+      const marks = [...map.querySelectorAll("path.edge, .edge-arrow")];
+      return {
+        paths: map.querySelectorAll("path.edge").length,
+        arrows: map.querySelectorAll(".edge-arrow").length,
+        marks: marks.map((mark) => ({
+          normal: paintOf(mark, base), dot: paintOf(mark, dotGround),
+        })),
+        base,
+        dotGround,
+      };
+    });
+    const clip = await canvas.getByRole("list", { name: "Outcome connections" })
+      .getByRole("button", { name: "Follow Revise from Initial review via Rejected", exact: true }).count();
+    expect(await requests(page)).toEqual([]);
+    expect(await finish()).toEqual(clean);
+    const contrast = paint.marks.map(({ normal, dot }) => normal.shown
+      && contrastRatio(normal.color, paint.base) >= 3
+      && (theme === "forced" || contrastRatio(dot.color, paint.dotGround) >= 3));
+    expect({ paths: paint.paths, arrows: paint.arrows, contrast, relationship: clip },
+      "the real route and arrow marks meet functional contrast beside the named relationship").toEqual({
+      paths: 2, arrows: 2, contrast: [true, true, true, true], relationship: 1,
+    });
   });
 });
