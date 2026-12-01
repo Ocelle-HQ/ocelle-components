@@ -401,6 +401,8 @@ export function renderWorkflowStudioAuthoring({
     const opener = drawerOpener;
     drawerOpener = undefined;
     placeReviewer();
+    // Let synchronous close listeners schedule their pane and opener updates.
+    await Promise.resolve();
     await layout.updateComplete;
     if (drawer.open) return;
     const active = focusedControl(root);
