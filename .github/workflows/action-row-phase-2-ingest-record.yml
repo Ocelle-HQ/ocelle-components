@@ -1,0 +1,55 @@
+name: Verify and stage eight measured record baselines
+on:
+  push:
+    branches: [ci/043-phase-2-ingest-record-baselines]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  ingest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '147b916c4788952755d1c2e3a34839ea30ef3c14', fetch-depth: 0, persist-credentials: true}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46545185635
+          name: action-row-phase-2-baselines
+          path: ${{ runner.temp }}/record-capture
+      - name: Compare exact captured receipt and Git blob identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "Ocelle-HQ/ocelle-components"
+          test "$(git rev-parse HEAD)" = "147b916c4788952755d1c2e3a34839ea30ef3c14"
+          test "$(git rev-parse 'HEAD^{tree}')" = "a0c4ea61148f2521428dfe5569f245d0c1989298"
+          test -z "$(git status --porcelain)"
+          node --input-type=module <<'JS'
+          import {createHash} from 'node:crypto';
+          import {readFileSync, readdirSync, writeFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          const expected = {"head":"147b916c4788952755d1c2e3a34839ea30ef3c14","tree":"a0c4ea61148f2521428dfe5569f245d0c1989298","runId":"46545185635","attempt":"1","pin":{"image":"mcr.microsoft.com/playwright","digest":"sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0","platform":"linux/amd64","tag":"v1.64.1-noble","node":"26.13.0","browser":"chromium_headless_shell-1248"},"engines":["docker","podman"],"files":[{"name":"elements-ocelle-action-row--record-default.light.png","sha256":"0fdb223b85aa13faff8b0717b78f3ddcdf781393c2437af6e9aa373344d75641","blob":"8fa00e7a24f867533f6d7ddcb482135e14d3c76f","width":1280,"height":800},{"name":"elements-ocelle-action-row--record-default.dark.png","sha256":"87bb2022aefdc82941fd3a6fc40dc25d4ab573d65b3aaf0cf8302af79d6e54da","blob":"d102f7d7bd34ebe12d6c78b1b29f44747d366c50","width":1280,"height":800},{"name":"elements-ocelle-action-row--record-current.light.png","sha256":"b9def088daebd277d51ab5e78d99f797485951117f47ebbf031053756ecf6148","blob":"3c9eed19a4fb563f206ad9425f0a0cb50e3901ff","width":1280,"height":800},{"name":"elements-ocelle-action-row--record-current.dark.png","sha256":"78c684bea686ce87ead8094f6818d40314925bc82c2bc6ec66c8197231898603","blob":"394b5588ca7bbf58560ea566822f5a5f875fdf8a","width":1280,"height":800},{"name":"elements-ocelle-action-row--record-unread.light.png","sha256":"a48f4208d1cd76ddc49943ed8a31ae132ca030d1035e11c8a0ffbb09d6b2a21e","blob":"27eeebfd7ca6153b1f9f70b654cc40261a33754d","width":1280,"height":800},{"name":"elements-ocelle-action-row--record-unread.dark.png","sha256":"b0c1ff9970acaa9a8d46e9f12e9e52b9a4dda3e6d8b832cd77738092deeea776","blob":"92db7f5c2be418fb0551e64454f7d336136e1ce2","width":1280,"height":800},{"name":"elements-ocelle-action-row--record-current-unread.light.png","sha256":"0f40731daed3ea6bab34aecacf0dc6820212c99988c665d352a0089b53e29d10","blob":"91020ce5211cc1caa897285b7db6f29cf891b400","width":1280,"height":800},{"name":"elements-ocelle-action-row--record-current-unread.dark.png","sha256":"72f6cb8db6524092097abe34392230a9d4e6a044e97ae0102fa36e09d9941d09","blob":"e998079bc9c90a4cbf898a01c98c84f740247198","width":1280,"height":800}]};
+          const folder = join(process.env.RUNNER_TEMP, 'record-capture');
+          const captured = JSON.parse(readFileSync(join(folder, 'capture.json'), 'utf8'));
+          if (JSON.stringify(captured) !== JSON.stringify(expected) || JSON.stringify(captured.pin) !== JSON.stringify(JSON.parse(readFileSync('storybook/visual/container.json', 'utf8')))) throw Error('Capture receipt or image pin mismatch');
+          const imageFolder = join(folder, 'baselines');
+          if (JSON.stringify(readdirSync(imageFolder).sort()) !== JSON.stringify(expected.files.map(f => f.name).sort())) throw Error('Captured image names differ');
+          for (const f of expected.files) {
+            const bytes = readFileSync(join(imageFolder, f.name));
+            const digest = createHash('sha256').update(bytes).digest('hex');
+            const blob = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+            if (digest !== f.sha256 || blob !== f.blob || bytes.subarray(0,8).toString('hex') !== '89504e470d0a1a0a' || bytes.readUInt32BE(16) !== f.width || bytes.readUInt32BE(20) !== f.height) throw Error('Captured PNG mismatch: ' + f.name);
+            writeFileSync(join('storybook/baselines', f.name), bytes, {flag: 'wx'});
+          }
+          JS
+          test "$(git status --porcelain --untracked-files=all | wc -l)" = 8
+          git add -- storybook/baselines/elements-ocelle-action-row--record-*.png
+          git config --local user.name 'Ocelle hosted baseline capture'
+          git config --local user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -c core.hooksPath=/dev/null commit -s -m 'test(action-row): add the eight measured record baselines'
+          test -z "$(git status --porcelain)"
+          test -z "$(git ls-remote --heads origin refs/heads/ci/043-phase-2-record-baselines)"
+          git -c core.hooksPath=/dev/null push origin "HEAD:refs/heads/ci/043-phase-2-record-baselines"
+          git rev-parse HEAD
