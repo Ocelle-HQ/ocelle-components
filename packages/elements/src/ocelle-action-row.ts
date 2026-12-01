@@ -708,8 +708,11 @@ export class OcelleActionRow extends LitElement {
   readonly #resolved: Record<(typeof references)[number], Element[]> = { "aria-labelledby": [], "aria-describedby": [] };
 
   /** Assigned icons and trailing artwork, and the elements holding supporting text. */
-  #slots: { readonly icon: boolean; readonly trailing: boolean; readonly description: readonly Element[]; readonly tags: readonly Element[]; readonly endText: readonly Element[] } =
-    { icon: false, trailing: false, description: [], tags: [], endText: [] };
+  #slots: { readonly icon: boolean; readonly trailing: boolean; readonly description: readonly Element[]; readonly tags: readonly Element[] } =
+    { icon: false, trailing: false, description: [], tags: [] };
+
+  /** Meaningful text in the record-only trailing slot. */
+  #endText: readonly Element[] = [];
 
   readonly #iconOwner = Symbol();
   #decorativeIcons = new Set<Element>();
@@ -764,8 +767,8 @@ export class OcelleActionRow extends LitElement {
       trailing: assigned("trailing").length > 0,
       description: assigned("description").filter(texted),
       tags: assigned("tags").filter(texted),
-      endText: assigned("trailing-text").filter(texted),
     };
+    this.#endText = assigned("trailing-text").filter(texted);
     this.#updateDecorativeIcons(this.isConnected ? icons : []);
     this.requestUpdate();
   }
@@ -819,8 +822,8 @@ export class OcelleActionRow extends LitElement {
 
   #hasNameBeforeTitle(labelledBy: readonly Element[]): boolean {
     if (this.#name() !== undefined || labelledBy.some(hasReferenceText)) return true;
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>(".title slot");
-    return slot?.assignedNodes({ flatten: true }).some(hasVisibleText) ?? false;
+    const titleSlots = this.renderRoot.querySelectorAll<HTMLSlotElement>(".title slot");
+    return [...titleSlots].some((slot) => slot.assignedNodes({ flatten: true }).some(hasVisibleText));
   }
 
   protected override render(): unknown {
@@ -829,7 +832,7 @@ export class OcelleActionRow extends LitElement {
     const tags = slots.tags.length > 0;
     const href = linkHref(this.href, document.baseURI);
     const record = this.#isRecord(href);
-    const endText = record && slots.endText.length > 0;
+    const endText = record && this.#endText.length > 0;
     const unread = record ? this.unreadLabel?.trim() : undefined;
     const unreadMark = unread ? html`<span class="unread-mark" aria-hidden="true"></span>` : nothing;
     const current = this.#current();
@@ -864,7 +867,7 @@ export class OcelleActionRow extends LitElement {
     inner.ariaLabelledByElements = labelledBy.length === 0 ? null : labelledBy;
     const record = this.#isRecord(linkHref(this.href, document.baseURI));
     const describedBy = this.#moved.get("aria-describedby") === undefined
-      ? [...this.#slots.description, ...this.#slots.tags, ...(record ? this.#slots.endText : [])]
+      ? [...this.#slots.description, ...this.#slots.tags, ...(record ? this.#endText : [])]
       : [...this.#resolved["aria-describedby"]];
     const unread = this.renderRoot.querySelector(".unread-description");
     if (unread !== null) {
