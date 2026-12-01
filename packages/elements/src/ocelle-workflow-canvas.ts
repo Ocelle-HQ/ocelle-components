@@ -132,7 +132,8 @@ function separatedRoute(source: CanvasBounds, destination: CanvasBounds, from: F
   };
 }
 
-function exteriorRoute(source: CanvasBounds, destination: CanvasBounds, margin: number): EdgeRoute | undefined {
+function exteriorRoute(source: CanvasBounds, destination: CanvasBounds, arrowSize: number, mapSize: NodeSize): EdgeRoute | undefined {
+  const margin = arrowSize * 2;
   const union = {
     left: Math.min(source.left, destination.left), top: Math.min(source.top, destination.top),
     right: Math.max(source.right, destination.right), bottom: Math.max(source.bottom, destination.bottom),
@@ -158,15 +159,42 @@ function exteriorRoute(source: CanvasBounds, destination: CanvasBounds, margin: 
     left: { x: union.left - margin, y: union.top - margin },
   };
   const waypoints = (exteriorCorners[from][to] ?? []).map((corner) => corners[corner]);
-  return { path: `M ${[start, exit, ...waypoints, approach, tip].map(svgPoint).join(" L ")}`, tip, side: to, clearance: margin };
+  const route = { path: `M ${[start, exit, ...waypoints, approach, tip].map(svgPoint).join(" L ")}`, tip, side: to, clearance: margin };
+  const insideMap = ({ x, y }: WorkflowCanvasPoint): boolean => x >= 0 && x <= mapSize.width && y >= 0 && y <= mapSize.height;
+  if (arrowVertices(route, arrowSize).every(insideMap)) return route;
+
+  // If the preferred direction cue is clipped, try a shared perimeter corridor inside the map.
+  for (const side of faceSides) {
+    const normal = outward[side];
+    const verticalRay = normal.x === 0;
+    const first = faceAnchor(source, side);
+    const last = faceAnchor(destination, side);
+    const sharedAnchor = first.x === last.x && first.y === last.y;
+    const fromFace = sharedAnchor ? faceAnchor(source, side, 0.25) : first;
+    const toFace = sharedAnchor ? faceAnchor(destination, side, 0.75) : last;
+    const corridor = union[side] + (normal.x + normal.y) * margin;
+    const rayClear = (anchor: WorkflowCanvasPoint, face: CanvasBounds, other: CanvasBounds): boolean => {
+      if (face[side] === union[side]) return true;
+      const tangent = verticalRay ? anchor.x : anchor.y;
+      const lower = verticalRay ? other.left : other.top;
+      const upper = verticalRay ? other.right : other.bottom;
+      return tangent + arrowSize / 2 <= lower || tangent - arrowSize / 2 >= upper;
+    };
+    if (!rayClear(fromFace, source, destination) || !rayClear(toFace, destination, source)) continue;
+    const bendAt = (anchor: WorkflowCanvasPoint): WorkflowCanvasPoint => verticalRay ? { x: anchor.x, y: corridor } : { x: corridor, y: anchor.y };
+    const points = [fromFace, bendAt(fromFace), bendAt(toFace), toFace];
+    const candidate = { path: `M ${points.map(svgPoint).join(" L ")}`, tip: toFace, side, clearance: margin };
+    if ([...points, ...arrowVertices(candidate, arrowSize)].every(insideMap)) return candidate;
+  }
+  return route;
 }
 
-function arrowPoints({ tip, side, clearance }: EdgeRoute, size: number): string {
+function arrowVertices({ tip, side, clearance }: EdgeRoute, size: number): readonly WorkflowCanvasPoint[] {
   const normal = outward[side];
   const length = Math.min(size, clearance);
   const base = offsetPoint(tip, normal, length);
   const perpendicular = { x: normal.y, y: normal.x };
-  return [tip, offsetPoint(base, perpendicular, length / 2), offsetPoint(base, perpendicular, -length / 2)].map(svgPoint).join(" ");
+  return [tip, offsetPoint(base, perpendicular, length / 2), offsetPoint(base, perpendicular, -length / 2)];
 }
 
 interface NodeAction {
@@ -527,6 +555,7 @@ export class OcelleWorkflowCanvas extends LitElement {
   #projection = projectWorkflowCanvasGraph({ nodes: [], connections: [] }, []);
   #sizes = new Map<string, NodeSize>();
   #paintSizes = { gridPitch: 0, arrowSize: 0 };
+  #mapSize: NodeSize = { width: 0, height: 0 };
   #raisedId: string | null = null;
   #namedId: string | null = null;
   #generation = 0;
@@ -731,7 +760,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     const gap = Math.max(horizontalGap, verticalGap);
     // A straight approach needs a positive gap, even before the arrow token is measured.
     const minimumGap = Math.max(Number.MIN_VALUE, arrowSize / 2);
-    if (gap < minimumGap) return exteriorRoute(source, destination, arrowSize * 2);
+    if (gap < minimumGap) return exteriorRoute(source, destination, arrowSize, this.#mapSize);
     const from = gap === horizontalGap ? (gap === rightward ? "right" : "left") : (gap === downward ? "bottom" : "top");
     return separatedRoute(source, destination, from, gap, arrowSize);
   }
@@ -740,7 +769,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     const route = this.#edgeRoute(sourceId, destinationId, view, painted);
     if (route === undefined) return nothing;
     return svg`<path class="edge" d=${route.path}></path>
-      <polygon class="edge-arrow" points=${arrowPoints(route, this.#paintSizes.arrowSize)}></polygon>`;
+      <polygon class="edge-arrow" points=${arrowVertices(route, this.#paintSizes.arrowSize).map(svgPoint).join(" ")}></polygon>`;
   }
 
   #renderGrid(view: WorkflowCanvasViewport): unknown {
@@ -1394,6 +1423,11 @@ export class OcelleWorkflowCanvas extends LitElement {
     if (!this.isConnected) return;
     const map = this.renderRoot.querySelector("svg");
     if (map === null) return;
+    const { clientWidth: width, clientHeight: height } = map;
+    if (this.#mapSize.width !== width || this.#mapSize.height !== height) {
+      this.#mapSize = { width, height };
+      this.requestUpdate();
+    }
     const units = map.querySelector(".paint-units");
     if (units !== null) {
       const size = getComputedStyle(units);
