@@ -1,0 +1,90 @@
+name: Prove integrated Workflow Studio landing fixes
+on:
+  push:
+    branches: [ci/039-landing-integrated-4e03b21f]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/039-workflow-studio-compositions
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+  SOURCE: 4e03b21f177f77f0ed578ca03fb105bbbe5bf51d
+  UPSTREAM: f44991a3c626614aa9ff20adc5128c7112a4e699
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { phase: 1, original: 18, fixes: 4 }
+          - { phase: 2, original: 10, fixes: 3 }
+          - { phase: 3, original: 9, fixes: 1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '4e03b21f177f77f0ed578ca03fb105bbbe5bf51d', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Replay phased assertions against resolved upstream snapshots
+        env:
+          PHASE: ${{ matrix.phase }}
+          ORIGINAL: ${{ matrix.original }}
+          FIXES: ${{ matrix.fixes }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git merge-base HEAD origin/main)" = "$UPSTREAM"
+          test "$(cat "$SPECIFY_FEATURE_DIRECTORY/reviews/phase-$PHASE/replay-upstream.sha")" = "$UPSTREAM"
+          printf '%s' 'IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwoiIiJSZXNvbHZlIG9ubHkgZ2VuZXJhdGVkIGludmVudG9yeSBjb25mbGljdHMgaW4gaGlzdG9yaWNhbCBTdHVkaW8gcmVwbGF5IHRyZWVzLiIiIgoKaW1wb3J0IGFyZ3BhcnNlCmltcG9ydCBqc29uCmltcG9ydCBvcwpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKaW1wb3J0IHJlCmltcG9ydCBzdWJwcm9jZXNzCmltcG9ydCB0ZW1wZmlsZQoKClNQRUNTID0gUGF0aCgnc3BlY3MvMDM5LXdvcmtmbG93LXN0dWRpby1jb21wb3NpdGlvbnMvcmV2aWV3cycpCklOVEVHUkFUSU9OID0gJ2dhdGVzL3Rlc3QvaW50ZWdyYXRpb24vJwpQTEFOVCA9ICdnYXRlcy9wbGFudHMvdmlzdWFsL2ZhaWwtdG9rZW4tY2hhbmdlZC9wbGFudC5qc29uJwpSVU5TX0lOREVYID0gJ2tub3dsZWRnZS9zcGVja2l0LWZsb3dzL3J1bnMvaW5kZXgubWQnCkJBU0VMSU5FUyA9ICdzdG9yeWJvb2svYmFzZWxpbmVzLycKQ0FQVFVSRV9DT1VOVFMgPSB7CiAgICAnYXhlJzogWygiYXVkaXRzIHRoZSByZXBvc2l0b3J5J3Mge30gc3RvcnktdGhlbWVzIiwgJ2NhcHR1cmVzJyksCiAgICAgICAgICAgICgnYXhlOiB7fSBzdG9yeS10aGVtZSBydW5zLCcsICdjYXB0dXJlcycpLAogICAgICAgICAgICAoJ2F4ZTogMiBmaW5kaW5ncyBpbiB7fSBzdG9yeS10aGVtZSBydW5zJywgJ3NlZWRlZF9heGUnKV0sCiAgICAncGxhbnQtcmVwbyc6IFsoJ2V4cGVjdChyZXBvc2l0b3J5KS50b0hhdmVMZW5ndGgoe30pJywgJ2NhcHR1cmVzJyldLAogICAgJ3N0b3J5Ym9vay1idWlsZCc6IFsoJ3N0b3J5Ym9vay1idWlsZDogYnVpbHQge30gc3RvcmllcycsICdzdG9yaWVzJyldLAogICAgJ3Zpc3VhbCc6IFsoImNhcHR1cmVzIHRoZSByZXBvc2l0b3J5J3Mge30gc3RvcnktdGhlbWVzIiwgJ2NhcHR1cmVzJyksCiAgICAgICAgICAgICAgICgndmlzdWFsOiB7fSBjYXB0dXJlcyBtYXRjaCB0aGVpciBiYXNlbGluZXMnLCAnY2FwdHVyZXMnKV0sCiAgICAndmlzdWFsLWNhcHR1cmUnOiBbKCdleHBlY3QoYmVmb3JlLnNpemUpLnRvQmUoe30pJywgJ2NhcHR1cmVzJyldLAogICAgJ3Zpc3VhbC1maW5kaW5ncyc6IFsoJ3Zpc3VhbDogMiBmaW5kaW5ncyBpbiB7fSBzdG9yeS10aGVtZXMnLCAnY2FwdHVyZXMnKV0sCn0KSU5WRU5UT1JZID0ge2Yne0lOVEVHUkFUSU9OfXtmaWxlfS50ZXN0LnRzJzogcGF0dGVybnMgZm9yIGZpbGUsIHBhdHRlcm5zIGluIENBUFRVUkVfQ09VTlRTLml0ZW1zKCl9ClZBTElEX0NPTkZMSUNUUyA9IHsqSU5WRU5UT1JZLCBQTEFOVCwgUlVOU19JTkRFWH0KU1RVRElPX05BTUVTID0geydhdXRob3JpbmcnLCAncnVuLWluc3BlY3Rpb24nLCAnY2F0YWxvZy11cGdyYWRlcyd9ClJFRkVSRU5DRV9DT1VOVCA9IHJlLmNvbXBpbGUocidkaWZmZXJzIG9uIFthLXowLTkgLV0rIGxpZ2h0IHN0b3J5LXRoZW1lcyBtZWFzdXJlZCBpbiB0aGUgcGlubmVkIGNvbnRhaW5lcicpCgoKZGVmIHJlcXVpcmUoY29uZGl0aW9uLCBkZXRhaWwpOgogICAgaWYgbm90IGNvbmRpdGlvbjoKICAgICAgICByYWlzZSBWYWx1ZUVycm9yKGRldGFpbCkKCgpkZWYgZ2l0KCphcmdzLCBlbnY9Tm9uZSwgZGF0YT1Ob25lKToKICAgIHJldHVybiBzdWJwcm9jZXNzLmNoZWNrX291dHB1dCgoJ2dpdCcsICphcmdzKSwgaW5wdXQ9ZGF0YSwgZW52PWVudikKCgpkZWYgY291bnRzKG9pZCk6CiAgICBuYW1lcyA9IGdpdCgnbHMtdHJlZScsICctcicsICcteicsICctLW5hbWUtb25seScsIG9pZCwgJy0tJywgQkFTRUxJTkVTKS5kZWNvZGUoKS5zcGxpdCgnXDAnKVs6LTFdCiAgICBjYXB0dXJlcyA9IGxlbihuYW1lcykKICAgIHJlcXVpcmUoY2FwdHVyZXMgPiAwIGFuZCBjYXB0dXJlcyAlIDIgPT0gMCwgZidVbnBhaXJlZCBjYXB0dXJlIGludmVudG9yeSBvbiB7b2lkfScpCiAgICBmb3Igc3VmZml4IGluICgnLmxpZ2h0LnBuZycsICcuZGFyay5wbmcnKToKICAgICAgICByZXF1aXJlKHN1bShuYW1lLmVuZHN3aXRoKHN1ZmZpeCkgZm9yIG5hbWUgaW4gbmFtZXMpID09IGNhcHR1cmVzIC8vIDIsIGYnVW5iYWxhbmNlZCB7c3VmZml4fSBjYXB0dXJlcyBvbiB7b2lkfScpCiAgICByZXR1cm4geydjYXB0dXJlcyc6IGNhcHR1cmVzLCAnc3Rvcmllcyc6IGNhcHR1cmVzIC8vIDIsICdzZWVkZWRfYXhlJzogY2FwdHVyZXMgKyAyfQoKCmRlZiBhZGp1c3RfY291bnRzKGJsb2IsIHBhdHRlcm5zLCBvbGQsIHVwZGF0ZWQpOgogICAgcmVzdWx0ID0gYmxvYi5kZWNvZGUoKQogICAgZm9yIHBhdHRlcm4sIGtpbmQgaW4gcGF0dGVybnM6CiAgICAgICAgc291cmNlID0gcGF0dGVybi5mb3JtYXQob2xkW2tpbmRdKQogICAgICAgIHJlcXVpcmUocmVzdWx0LmNvdW50KHNvdXJjZSkgPT0gMSwgZidNaXNzaW5nIHByZWNpc2UgY3VycmVudC1tYWluIGNvdW50IHdpdG5lc3Mge3NvdXJjZX0nKQogICAgICAgIHJlc3VsdCA9IHJlc3VsdC5yZXBsYWNlKHNvdXJjZSwgcGF0dGVybi5mb3JtYXQodXBkYXRlZFtraW5kXSksIDEpCiAgICByZXR1cm4gcmVzdWx0LmVuY29kZSgpCgoKZGVmIHJlc29sdmVfcGxhbnQoYmFzZV9ieXRlcywgb2xkX2J5dGVzLCB1cHN0cmVhbV9ieXRlcywgdHJlZSk6CiAgICBiYXNlLCBvbGQsIGN1cnJlbnQgPSBbanNvbi5sb2Fkcyhib2R5KSBmb3IgYm9keSBpbiAoYmFzZV9ieXRlcywgb2xkX2J5dGVzLCB1cHN0cmVhbV9ieXRlcyldCiAgICByZXF1aXJlKHtrOiB2IGZvciBrLCB2IGluIGJhc2UuaXRlbXMoKSBpZiBrIG5vdCBpbiAoJ2ZpbmRpbmdzJywgJ3doeScpfQogICAgICAgICAgICA9PSB7azogdiBmb3IgaywgdiBpbiBvbGQuaXRlbXMoKSBpZiBrIG5vdCBpbiAoJ2ZpbmRpbmdzJywgJ3doeScpfSwgJ0hpc3RvcmljYWwgU3R1ZGlvIGNoYW5nZWQgVmlzdWFsIFBsYW50IGlucHV0cycpCiAgICByZXF1aXJlKG9sZFsnZmluZGluZ3MnXVs6bGVuKGJhc2VbJ2ZpbmRpbmdzJ10pXSA9PSBiYXNlWydmaW5kaW5ncyddLCAnSGlzdG9yaWNhbCBTdHVkaW8gY2hhbmdlZCBhbiBleGlzdGluZyBWaXN1YWwgUGxhbnQgZmluZGluZycpCiAgICBsb2NhdGlvbnMgPSB7ZmluZGluZ1snbG9jYXRpb24nXSBmb3IgZmluZGluZyBpbiBjdXJyZW50WydmaW5kaW5ncyddfQogICAgZm9yIGZpbmRpbmcgaW4gb2xkWydmaW5kaW5ncyddW2xlbihiYXNlWydmaW5kaW5ncyddKTpdOgogICAgICAgIGxvY2F0aW9uID0gZmluZGluZ1snbG9jYXRpb24nXQogICAgICAgIG1hdGNoID0gcmUuZnVsbG1hdGNoKHInd29ya2Zsb3ctc3R1ZGlvLShbYS16LV0rKS0tam91cm5leS9saWdodCcsIGxvY2F0aW9uKQogICAgICAgIHJlcXVpcmUobWF0Y2ggYW5kIG1hdGNoWzFdIGluIFNUVURJT19OQU1FUyBhbmQgZmluZGluZyA9PSB7J2xvY2F0aW9uJzogbG9jYXRpb24sICdydWxlJzogJ2RpZmZlcnMnfQogICAgICAgICAgICAgICAgYW5kIGxvY2F0aW9uIG5vdCBpbiBsb2NhdGlvbnMsICdVbmV4cGVjdGVkIGhpc3RvcmljYWwgU3R1ZGlvIFZpc3VhbCBQbGFudCBmaW5kaW5nJykKICAgICAgICBpbWFnZSA9IGYie0JBU0VMSU5FU317bG9jYXRpb24ucmVwbGFjZSgnLycsICcuJyl9LnBuZyIKICAgICAgICByZXF1aXJlKGdpdCgnbHMtdHJlZScsIHRyZWUsICctLScsIGltYWdlKSwgZidNaXNzaW5nIGV4cGVjdGVkIGhpc3RvcmljYWwgY2FwdHVyZSB7aW1hZ2V9JykKICAgICAgICBsb2NhdGlvbnMuYWRkKGxvY2F0aW9uKQogICAgICAgIGN1cnJlbnRbJ2ZpbmRpbmdzJ10uYXBwZW5kKGZpbmRpbmcpCiAgICBjdXJyZW50Wyd3aHknXSwgbWF0Y2hlZCA9IFJFRkVSRU5DRV9DT1VOVC5zdWJuKAogICAgICAgIGYiZGlmZmVycyBvbiB7bGVuKGN1cnJlbnRbJ2ZpbmRpbmdzJ10pfSBsaWdodCBzdG9yeS10aGVtZXMgbWVhc3VyZWQgaW4gdGhlIHBpbm5lZCBjb250YWluZXIiLCBjdXJyZW50Wyd3aHknXSkKICAgIHJlcXVpcmUobWF0Y2hlZCA9PSAxLCAnTWlzc2luZyBjdXJyZW50LW1haW4gVmlzdWFsIFBsYW50IGZpbmRpbmdzIGNvdW50JykKICAgIHJldHVybiAoanNvbi5kdW1wcyhjdXJyZW50LCBpbmRlbnQ9MiwgZW5zdXJlX2FzY2lpPUZhbHNlKSArICdcbicpLmVuY29kZSgpCgoKZGVmIHJlc29sdmVfaW5kZXgoYmFzZV9ieXRlcywgb2xkX2J5dGVzLCB1cHN0cmVhbV9ieXRlcywgdHJlZSk6CiAgICByb3cgPSByZS5jb21waWxlKHJiJ15cKiBcWzAzOS13b3JrZmxvdy1zdHVkaW8tY29tcG9zaXRpb25zXF1cKDAzOS13b3JrZmxvdy1zdHVkaW8tY29tcG9zaXRpb25zXC5tZFwpIC0gLitcbiQnKQogICAgYXJjaGl2ZWQgPSBvbGRfYnl0ZXMuc3BsaXRsaW5lcyhrZWVwZW5kcz1UcnVlKQogICAgYWRkaXRpb25zID0gW2xpbmUgZm9yIGxpbmUgaW4gYXJjaGl2ZWQgaWYgcm93LmZ1bGxtYXRjaChsaW5lKV0KICAgIHJlcXVpcmUobGVuKGFkZGl0aW9ucykgPT0gMSBhbmQgYicnLmpvaW4obGluZSBmb3IgbGluZSBpbiBhcmNoaXZlZCBpZiBsaW5lICE9IGFkZGl0aW9uc1swXSkgPT0gYmFzZV9ieXRlcywKICAgICAgICAgICAgJ0hpc3RvcmljYWwgU3R1ZGlvIHJ1biBpbmRleCBjaGFuZ2VkIG91dHNpZGUgaXRzIG93biByb3cnKQogICAgY3VycmVudCA9IHVwc3RyZWFtX2J5dGVzLnNwbGl0bGluZXMoa2VlcGVuZHM9VHJ1ZSkKICAgIHJlcXVpcmUobm90IGFueShyb3cuZnVsbG1hdGNoKGxpbmUpIGZvciBsaW5lIGluIGN1cnJlbnQpLCAnU3R1ZGlvIGFscmVhZHkgaW5kZXhlZCBvbiBjdXJyZW50IG1haW4nKQogICAgcmVxdWlyZShnaXQoJ2xzLXRyZWUnLCB0cmVlLCAnLS0nLCBzdHIoUGF0aChSVU5TX0lOREVYKS53aXRoX25hbWUoJzAzOS13b3JrZmxvdy1zdHVkaW8tY29tcG9zaXRpb25zLm1kJykpKSwKICAgICAgICAgICAgJ1N0dWRpbyBzdW1tYXJ5IGlzIG1pc3NpbmcgZnJvbSBpbnRlZ3JhdGVkIHRyZWUnKQogICAgZm9yIGksIGxpbmUgaW4gZW51bWVyYXRlKGN1cnJlbnQpOgogICAgICAgIGlmIHJlLm1hdGNoKHJiJ15cKiBcW1swLTldKy0nLCBsaW5lKSBhbmQgbGluZSA+IGFkZGl0aW9uc1swXToKICAgICAgICAgICAgY3VycmVudC5pbnNlcnQoaSwgYWRkaXRpb25zWzBdKQogICAgICAgICAgICBicmVhawogICAgZWxzZToKICAgICAgICBjdXJyZW50LmFwcGVuZChhZGRpdGlvbnNbMF0pCiAgICByZXR1cm4gYicnLmpvaW4oY3VycmVudCkKCgpkZWYgcmVzb2x2ZShvbGQsIHVwc3RyZWFtKToKICAgIG9yaWdpbmFsID0gc3VicHJvY2Vzcy5ydW4oKCdnaXQnLCAnbWVyZ2UtdHJlZScsICctLXdyaXRlLXRyZWUnLCAnLXonLCBvbGQsIHVwc3RyZWFtKSwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgc3Rkb3V0PXN1YnByb2Nlc3MuUElQRSwgY2hlY2s9RmFsc2UpCiAgICByZXF1aXJlKG9yaWdpbmFsLnJldHVybmNvZGUgaW4gKDAsIDEpLCBmJ0NvdWxkIG5vdCBmb3JtIGNvbWJpbmVkIGhpc3RvcnkgYXQge29sZH0nKQogICAgcmF3X3RyZWUsICpyZWNvcmRzID0gb3JpZ2luYWwuc3Rkb3V0LmRlY29kZSgpLnNwbGl0KCdcMCcpCiAgICBpZiBvcmlnaW5hbC5yZXR1cm5jb2RlID09IDA6CiAgICAgICAgcmV0dXJuIHJhd190cmVlLCBbXQogICAgc3RhZ2VzID0ge30KICAgIGZvciBsaW5lIGluIHJlY29yZHNbOnJlY29yZHMuaW5kZXgoJycpXToKICAgICAgICBmaWVsZHMsIHBhdGggPSBsaW5lLnNwbGl0KCdcdCcsIDEpCiAgICAgICAgbW9kZSwgb2lkLCBzdGFnZSA9IGZpZWxkcy5zcGxpdCgpCiAgICAgICAgcmVxdWlyZShwYXRoIGluIFZBTElEX0NPTkZMSUNUUyBhbmQgbW9kZSA9PSAnMTAwNjQ0JywgZidOb24taW52ZW50b3J5IGNvbmZsaWN0IGZvciB7cGF0aH0nKQogICAgICAgIHN0YWdlcy5zZXRkZWZhdWx0KHBhdGgsIHt9KVtpbnQoc3RhZ2UpXSA9IG9pZAogICAgcmVxdWlyZShzdGFnZXMgYW5kIGFsbChzZXQoZW50cmllcykgPT0gezEsIDIsIDN9IGZvciBlbnRyaWVzIGluIHN0YWdlcy52YWx1ZXMoKSksICdJbnZhbGlkIGhpc3RvcmljYWwgY29uZmxpY3Qgc3RhZ2VzJykKICAgIHJlcXVpcmUoZ2l0KCdtZXJnZS1iYXNlJywgJy0tYWxsJywgb2xkLCB1cHN0cmVhbSkuZGVjb2RlKCkuc3BsaXQoKSBhbmQKICAgICAgICAgICAgbGVuKGdpdCgnbWVyZ2UtYmFzZScsICctLWFsbCcsIG9sZCwgdXBzdHJlYW0pLmRlY29kZSgpLnNwbGl0KCkpID09IDEsICdFeHBlY3RlZCBvbmUgaGlzdG9yaWNhbCBtZXJnZSBiYXNlJykKICAgIHVwc3RyZWFtX2NvdW50cyA9IGNvdW50cyh1cHN0cmVhbSkKICAgIGludGVncmF0ZWRfY291bnRzID0gY291bnRzKHJhd190cmVlKQogICAgd2l0aCB0ZW1wZmlsZS5UZW1wb3JhcnlEaXJlY3RvcnkocHJlZml4PSdvY2VsbGUtMDM5LXJlcGxheS1pbmRleC0nKSBhcyB0ZW1wOgogICAgICAgIGVudiA9IGRpY3Qob3MuZW52aXJvbiwgR0lUX0lOREVYX0ZJTEU9c3RyKFBhdGgodGVtcCkgLyAnaW5kZXgnKSkKICAgICAgICBnaXQoJ3JlYWQtdHJlZScsIHJhd190cmVlLCBlbnY9ZW52KQogICAgICAgIGZvciBwYXRoLCBlbnRyaWVzIGluIHNvcnRlZChzdGFnZXMuaXRlbXMoKSk6CiAgICAgICAgICAgIGJhc2UsIGhpc3RvcmljYWwsIGN1cnJlbnQgPSAoZ2l0KCdjYXQtZmlsZScsICdibG9iJywgZW50cmllc1tzdGFnZV0pIGZvciBzdGFnZSBpbiAoMSwgMiwgMykpCiAgICAgICAgICAgIHJlcXVpcmUoZW50cmllc1syXSA9PSBnaXQoJ3Jldi1wYXJzZScsIGYne29sZH06e3BhdGh9JykuZGVjb2RlKCkuc3RyaXAoKQogICAgICAgICAgICAgICAgICAgIGFuZCBlbnRyaWVzWzNdID09IGdpdCgncmV2LXBhcnNlJywgZid7dXBzdHJlYW19OntwYXRofScpLmRlY29kZSgpLnN0cmlwKCksCiAgICAgICAgICAgICAgICAgICAgZidDb25mbGljdCBzdGFnZXMgZGlmZmVyIGZyb20gcGlubmVkIGlucHV0cyBhdCB7cGF0aH0nKQogICAgICAgICAgICBpZiBwYXRoIGluIElOVkVOVE9SWToKICAgICAgICAgICAgICAgICMgUmVhbCBiZWhhdmlvciBhbmQgZmluYWwgaW50ZWdyYXRlZCBDSSB0ZXN0cyBhcmUgdW50b3VjaGVkLiBGb3IgcGFzdAogICAgICAgICAgICAgICAgIyBmaXh0dXJlIHNuYXBzaG90cyBrZWVwIGN1cnJlbnQgbWFpbiBhc3NlcnRpb25zIHdpdGggdGhlaXIgYWN0dWFsIGNvdW50cy4KICAgICAgICAgICAgICAgIHJlc29sdmVkID0gYWRqdXN0X2NvdW50cyhjdXJyZW50LCBJTlZFTlRPUllbcGF0aF0sIHVwc3RyZWFtX2NvdW50cywgaW50ZWdyYXRlZF9jb3VudHMpCiAgICAgICAgICAgIGVsaWYgcGF0aCA9PSBQTEFOVDoKICAgICAgICAgICAgICAgIHJlc29sdmVkID0gcmVzb2x2ZV9wbGFudChiYXNlLCBoaXN0b3JpY2FsLCBjdXJyZW50LCByYXdfdHJlZSkKICAgICAgICAgICAgZWxzZToKICAgICAgICAgICAgICAgIHJlc29sdmVkID0gcmVzb2x2ZV9pbmRleChiYXNlLCBoaXN0b3JpY2FsLCBjdXJyZW50LCByYXdfdHJlZSkKICAgICAgICAgICAgYmxvYiA9IGdpdCgnaGFzaC1vYmplY3QnLCAnLXcnLCAnLS1zdGRpbicsIGRhdGE9cmVzb2x2ZWQpLmRlY29kZSgpLnN0cmlwKCkKICAgICAgICAgICAgZ2l0KCd1cGRhdGUtaW5kZXgnLCAnLS1jYWNoZWluZm8nLCBmJzEwMDY0NCx7YmxvYn0se3BhdGh9JywgZW52PWVudikKICAgICAgICBjb21iaW5lZCA9IGdpdCgnd3JpdGUtdHJlZScsIGVudj1lbnYpLmRlY29kZSgpLnN0cmlwKCkKICAgIG5hbWVzID0gZ2l0KCdkaWZmJywgJy0tbmFtZS1vbmx5JywgJy16JywgcmF3X3RyZWUsIGNvbWJpbmVkKS5kZWNvZGUoKS5zcGxpdCgnXDAnKVs6LTFdCiAgICByZXF1aXJlKHNldChuYW1lcykgPD0gc3RhZ2VzLmtleXMoKSwgJ1Jlc29sdmVkIHRyZWUgY2hhbmdlZCBhIG5vbmNvbmZsaWN0aW5nIHBhdGgnKQogICAgcmV0dXJuIGNvbWJpbmVkLCBzb3J0ZWQoc3RhZ2VzKQoKCmRlZiBtYWluKCk6CiAgICBwYXJzZXIgPSBhcmdwYXJzZS5Bcmd1bWVudFBhcnNlcihkZXNjcmlwdGlvbj1fX2RvY19fKQogICAgcGFyc2VyLmFkZF9hcmd1bWVudCgndXBzdHJlYW0nKQogICAgcGFyc2VyLmFkZF9hcmd1bWVudCgncGhhc2UnLCB0eXBlPWludCwgY2hvaWNlcz0oMSwgMiwgMykpCiAgICBhcmdzID0gcGFyc2VyLnBhcnNlX2FyZ3MoKQogICAgcmVxdWlyZShyZS5mdWxsbWF0Y2gocidbYS1mMC05XXs0MH0nLCBhcmdzLnVwc3RyZWFtKSwgJ1VzZSB0aGUgZXhhY3QgdXBzdHJlYW0gU0hBJykKICAgIGRpcmVjdG9yeSA9IFNQRUNTIC8gZidwaGFzZS17YXJncy5waGFzZX0nCiAgICBwaW5zID0gWyhuYW1lLCAoZGlyZWN0b3J5IC8gZid7bmFtZX0uc2hhJykucmVhZF90ZXh0KCkuc3RyaXAoKSkgZm9yIG5hbWUgaW4gKCdiYXNlJywgJ3NjYWZmb2xkJyldCiAgICBmb3IgbGluZSBpbiAoZGlyZWN0b3J5IC8gJ3JlZC1jb21taXRzJykucmVhZF90ZXh0KCkuc3BsaXRsaW5lcygpOgogICAgICAgIGxhYmVsLCBzaGEgPSBsaW5lLnNwbGl0KCkKICAgICAgICBpZiBsYWJlbC5zdGFydHN3aXRoKCdmaXgtJyk6CiAgICAgICAgICAgIHBpbnMuYXBwZW5kKChsYWJlbCwgZ2l0KCdyZXYtcGFyc2UnLCBmJ3tzaGF9XicpLmRlY29kZSgpLnN0cmlwKCkpKQogICAgbWFwcGluZ3MgPSB7fQogICAgZm9yIGxhYmVsLCBvbGQgaW4gcGluczoKICAgICAgICB0cmVlLCBwYXRocyA9IHJlc29sdmUob2xkLCBhcmdzLnVwc3RyZWFtKQogICAgICAgIG1hcHBpbmdzW29sZF0gPSB7J25hbWUnOiBsYWJlbCwgJ3RyZWUnOiB0cmVlLCAncGF0aHMnOiBwYXRoc30KICAgIHByaW50KGpzb24uZHVtcHMoeydwaGFzZSc6IGFyZ3MucGhhc2UsICd1cHN0cmVhbSc6IGFyZ3MudXBzdHJlYW0sICdtYXBwaW5ncyc6IG1hcHBpbmdzfSwgaW5kZW50PTIpKQoKCmlmIF9fbmFtZV9fID09ICdfX21haW5fXyc6CiAgICB0cnk6CiAgICAgICAgbWFpbigpCiAgICBleGNlcHQgKFZhbHVlRXJyb3IsIEtleUVycm9yLCBzdWJwcm9jZXNzLkNhbGxlZFByb2Nlc3NFcnJvcikgYXMgZXJyb3I6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdChmJ1N0dWRpbyBoaXN0b3JpY2FsIHJlcGxheSBzdG9wcGVkOiB7ZXJyb3J9JykgZnJvbSBOb25lCg==' | base64 -d > "$RUNNER_TEMP/resolve-replay.py"
+          python3 "$RUNNER_TEMP/resolve-replay.py" "$UPSTREAM" "$PHASE" > "$RUNNER_TEMP/snapshots.json"
+          jq -c . "$RUNNER_TEMP/snapshots.json" | sed 's/^/OCELLE_STUDIO_SNAPSHOTS /'
+          export OCELLE_REAL_GIT="$(command -v git)" OCELLE_REPLAY_UPSTREAM="$UPSTREAM" OCELLE_REPLAY_MAP="$RUNNER_TEMP/snapshots.json"
+          mkdir "$RUNNER_TEMP/replay-bin"
+          cat > "$RUNNER_TEMP/replay-bin/git" <<'WRAPPER'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          if [[ $# = 4 && $1 = merge-tree && $2 = --write-tree && $4 = "$OCELLE_REPLAY_UPSTREAM" ]]; then
+            tree=$(jq -er --arg old "$3" '.mappings[$old].tree // empty' "$OCELLE_REPLAY_MAP")
+            [[ "$tree" =~ ^[a-f0-9]{40}$ ]]
+            test "$("$OCELLE_REAL_GIT" cat-file -t "$tree")" = tree
+            printf '%s\n' "$tree"
+            exit 0
+          fi
+          exec "$OCELLE_REAL_GIT" "$@"
+          WRAPPER
+          chmod +x "$RUNNER_TEMP/replay-bin/git"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-$PHASE"
+          report() {
+            for f in "$dir"/tdd-check.json "$dir"/check-*.log; do
+              if [[ -f "$f" ]]; then base64 -w 2400 "$f" | sed "s/^/OCELLE_PHASE_REPLAY $(basename "$f") /"; fi
+            done
+          }
+          trap report EXIT
+          PATH="$RUNNER_TEMP/replay-bin:$PATH" .specify/extensions/story/scripts/tdd-check.sh "$PHASE" > "$RUNNER_TEMP/receipt.json"
+          jq -e --arg head "$SOURCE" --arg upstream "$UPSTREAM" --argjson reds "$ORIGINAL" --argjson fixes "$FIXES" '.head == $head and .replay_upstream == $upstream and .status == "pass" and .head_exit == 0 and (.problems | length == 0) and (.red_commits[] | select(.label == "phase").evidence.assertions | length == $reds) and (.focused.fixes | length == $fixes) and all(.focused.fixes[]; .evidence.status == "red")' "$RUNNER_TEMP/receipt.json" >/dev/null
+  changed-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { base: 'c2c485e4de87e1a3d615b33999bc77b4b5d53bd4', file: authoring }
+          - { base: 'e7bca600c4ab618c279397fe2276f13603284401', file: run-inspection }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '4e03b21f177f77f0ed578ca03fb105bbbe5bf51d', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - env:
+          BASE: ${{ matrix.base }}
+          FILE: ${{ matrix.file }}
+        run: pnpm run gate:mutation -- --base "$BASE" --files "storybook/stories/workflow-studio-$FILE.ts"
+  built-and-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '4e03b21f177f77f0ed578ca03fb105bbbe5bf51d', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:unit-tests --project storybook-integration storybook/test/integration/workflow-studio.test.ts
+      - run: pnpm run gate:unit-tests --project elements-browser packages/elements/test/browser/workflow-studio.test.ts
