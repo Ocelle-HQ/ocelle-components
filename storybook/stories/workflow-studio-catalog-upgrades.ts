@@ -171,7 +171,8 @@ export function renderWorkflowStudioCatalogUpgrades({ seeded = false, compact = 
   dialog.addEventListener("ocelle-dialog-close", () => {
     const instance = compared;
     compared = undefined;
-    if (instance !== undefined) void restoreComparisonFocus(instance);
+    // Let synchronous close listeners schedule their pane changes before reading updateComplete.
+    if (instance !== undefined) queueMicrotask(() => { void restoreComparisonFocus(instance); });
   });
 
   layout.append(list, detail);
