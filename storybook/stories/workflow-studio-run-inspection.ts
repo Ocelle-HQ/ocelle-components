@@ -5,6 +5,10 @@ import type { WorkflowCanvasGraph, WorkflowCanvasViewportRequestDetail } from ".
 const interviewId = "planning-interview";
 const reviewId = "plan-revision-review";
 
+function recordedStepStatus(id: string): string {
+  return id === interviewId ? "Answer recorded" : "Reviewed";
+}
+
 interface RunEvent {
   readonly time: string;
   readonly title: string;
@@ -159,6 +163,10 @@ export function renderWorkflowStudioRunInspection({ compact = false } = {}) {
       evidence: `${run.revision} · Approved for initial review`,
     });
     timeline.append(...events.map(timelineEntry));
+    canvas.graph = {
+      nodes: graph.nodes.map((node) => ({ ...node, waiting: false, status: recordedStepStatus(node.id) })),
+      connections: graph.connections,
+    };
     showStepStatus(selector.value);
   });
   dialog.append(form);
@@ -171,10 +179,11 @@ export function renderWorkflowStudioRunInspection({ compact = false } = {}) {
     const recorded = events.length > 0;
     if (recorded) {
       indicator.tone = "success";
-      statusText.textContent = interview ? "Answer recorded" : "Reviewed";
+      statusText.textContent = recordedStepStatus(id);
       decision.textContent = "Approved for initial review";
     } else {
-      indicator.tone = interview ? "warning" : "neutral";
+      if (interview) indicator.tone = "warning";
+      else indicator.removeAttribute("tone");
       statusText.textContent = interview ? "Awaiting answer" : "Pending";
       decision.textContent = "Engineering review follows the planning interview";
     }
