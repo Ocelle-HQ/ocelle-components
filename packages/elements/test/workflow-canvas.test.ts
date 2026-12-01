@@ -4382,13 +4382,18 @@ describe("workflow canvas directional presentation in process", () => {
     const { canvas, sheet, requests } = await mount(true);
     const source = { nodeId: "review", x: 180, y: 100 };
     const destination = { ...source, nodeId: "publish" };
-    canvas.selectedNodeId = destination.nodeId;
+    canvas.selectedNodeId = source.nodeId;
     await prepareDirectionalRoute(canvas, sheet, source, destination);
+    canvas.graph = { ...canvas.graph, nodes: canvas.graph.nodes.map((node) => node.id === source.nodeId
+      ? { ...node, waiting: true, status: "Waiting for the review to finish before publishing" } : node) };
+    await settle(canvas);
     const start = faceBox(canvas, source.nodeId);
     const end = faceBox(canvas, destination.nodeId);
     expect([start.left, start.right, start.top]).toEqual([end.left, end.right, end.top]);
+    expect(end.bottom, "the later destination stays exposed even though its measured face fits within the source").toBeLessThan(start.bottom);
     expect([...mapOf(canvas).querySelectorAll<HTMLElementTagNameMap["ocelle-workflow-node"]>("foreignObject:not([hidden]) ocelle-workflow-node")].map((node) => node.nodeId))
       .toEqual([source.nodeId, destination.nodeId]);
+    expect(await axButtons()).toContain("Publish");
     const { edge, arrow, size } = measuredDirectionalRoute(canvas);
     const first = edge.getPointAtLength(0);
     const last = edgeEnd(edge);
