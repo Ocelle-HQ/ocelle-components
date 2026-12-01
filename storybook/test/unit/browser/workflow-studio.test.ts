@@ -1793,4 +1793,32 @@ describe("Workflow Studio catalog upgrades", () => {
     expect(displayed.previousElementSibling?.textContent.trim()).toBe(offeredPin.version);
     await checkNarrowUpgradeControls();
   });
+
+  it("returns focus to the instance after a public close listener synchronously changes the pane", async () => {
+    await page.viewport(320, 760);
+    viewportChanged = true;
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    mediaChanged = true;
+    const fixture = await mountCatalog({ seeded: true, compact: true });
+    const { root, dialog, panel, reasons, readSemanticSnapshot } = fixture;
+    const before = readSemanticSnapshot();
+    const layout = required(root.querySelector("ocelle-list-detail"), "the compact catalog layout");
+    const opener = await openComparison(fixture);
+    const atClose: (Element | null)[] = [];
+    dialog.addEventListener("ocelle-dialog-close", () => {
+      atClose.push(activeElement());
+      layout.detailOpen = false;
+    }, { once: true });
+
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => reasons).toEqual(["escape"]);
+    expect(atClose).toEqual([opener]);
+    expect(panel.open).toBe(false);
+    await expect.poll(() => [layout.detailOpen, opener.getClientRects().length]).toEqual([false, 0]);
+    expect(opener.isConnected).toBe(true);
+    const fallback = nativeButton(root, `[data-select-instance="${first}"]`, "Select Security review 1");
+    expect(fallback.getClientRects().length).toBeGreaterThan(0);
+    expect(readSemanticSnapshot()).toBe(before);
+    await expect.poll(activeElement, { message: "the selected instance receives focus after the same-task pane change" }).toBe(fallback);
+  });
 });
