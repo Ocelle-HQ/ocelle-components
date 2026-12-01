@@ -1,0 +1,40 @@
+name: Verify the exact catalog host before Storybook registration
+on:
+  push:
+    branches: [ci/039-phase-3-host-green-e903114f]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'e903114f24507e36ced9ff6663a2f4c0073e658e', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = 'e903114f24507e36ced9ff6663a2f4c0073e658e'
+      - run: pnpm exec vitest run --project "storybook-browser (chromium)" storybook/test/unit/browser/workflow-studio.test.ts --reporter=verbose --no-file-parallelism
+      - if: success() || failure()
+        run: pnpm exec vitest run --project elements-browser packages/elements/test/browser/workflow-studio.test.ts --reporter=verbose --no-file-parallelism
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'e903114f24507e36ced9ff6663a2f4c0073e658e', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: node tooling/speckit/bin/component-preflight.ts host --source storybook/stories/workflow-studio-catalog-upgrades.ts --test storybook/test/unit/browser/workflow-studio.test.ts --project storybook-browser
+      - if: success() || failure()
+        run: pnpm run gate:typecheck
+      - if: success() || failure()
+        run: pnpm run gate:lint
+      - if: success() || failure()
+        run: pnpm run gate:test-lint
+  ordinary-mutation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'e903114f24507e36ced9ff6663a2f4c0073e658e', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:mutation -- --base b11caa3e089edda94896b30014c112947297a57b --files storybook/stories/workflow-studio-catalog-upgrades.ts
