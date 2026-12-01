@@ -1,0 +1,59 @@
+name: Diagnose the exact run inspection contrast findings
+on:
+  push:
+    branches: [ci/039-phase-2-axe-probe-bee1c785]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'bee1c78577b1cc6558a85725d232a0952e962fe5', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:storybook-build
+      - shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import {createRequire} from 'node:module';
+          import {resolve} from 'node:path';
+          import {chromium} from 'playwright';
+          import {axeContext} from './gates/lib/axe-rules.ts';
+          import {contextOptions} from './gates/lib/capture-plan.ts';
+          import {openStory, waitForRender, settle, scrollBack} from './gates/lib/story-page.ts';
+          import {serve} from './gates/lib/storybook-serve.ts';
+          const axePath = createRequire(resolve('package.json')).resolve('axe-core/axe.min.js');
+          const dist = resolve('storybook/dist');
+          const server = await serve(dist);
+          const browser = await chromium.launch();
+          try {
+            for (const variant of ['unchanged','without-edge','diagonal','horizontal','tall-viewport','canvas-first']) {
+              const options = contextOptions('light');
+              if (variant === 'tall-viewport') options.viewport.height = 1100;
+              const context = await browser.newContext(options);
+              const {page} = await openStory(context, server.origin, dist, 'workflow-studio-run-inspection--journey', 'light');
+              const ready = await waitForRender(page);
+              if (!ready.ready) throw Error(JSON.stringify(ready));
+              await page.evaluate(async (variant) => {
+                const canvas = document.querySelector('[data-workflow-canvas]');
+                if (variant === 'without-edge') canvas.graph = {...canvas.graph, connections: []};
+                if (variant === 'diagonal') canvas.layout = canvas.layout.map((p,i) => i ? {...p, x:100} : p);
+                if (variant === 'horizontal') canvas.layout = canvas.layout.map((p,i) => i ? {...p, x:252, y:16} : p);
+                if (variant === 'canvas-first') canvas.parentElement.prepend(canvas);
+                await canvas.updateComplete;
+              },variant);
+              await scrollBack(page);
+              await settle(page);
+              await page.addScriptTag({path:axePath});
+              const results = await page.evaluate(async (scope) => {
+                const tested = await globalThis.axe.run(scope,{runOnly:{type:'rule',values:['color-contrast']}});
+                return [...tested.violations,...tested.incomplete].flatMap(({id,nodes}) => nodes.map(n => ({id,target:n.target,
+                  data:[...n.any,...n.all,...n.none].map(c=>({id:c.id,data:c.data,related:c.relatedNodes?.map(x=>x.target)}))}))); 
+              },axeContext());
+              console.log('RUN_AXE_PROBE '+JSON.stringify({variant,results:results.filter(x=>JSON.stringify(x.target).includes('ocelle-workflow-canvas'))}));
+              await context.close();
+            }
+          } finally { await Promise.all([browser.close(),server.close()]); }
+          JS
