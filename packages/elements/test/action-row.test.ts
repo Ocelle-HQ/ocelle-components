@@ -865,7 +865,7 @@ describe("ocelle-action-row's record presentation, in process", () => {
     const row = byId("r") as Row;
     const title = byId("record-title") as HTMLImageElement;
     const states = [];
-    for (const [attribute, value] of [["style", "display:none"], ["class", "record-title-hidden"], ["aria-hidden", "true"], ["alt", ""], ["alt", "  "]]) {
+    for (const [attribute, value] of [["style", "display:none"], ["class", "record-title-hidden"], ["aria-hidden", "true"], ["alt", ""], ["alt", "  "]] as const) {
       title.setAttribute(attribute, value);
       await settled(row);
       const { name, description } = await rowAccessibility();
