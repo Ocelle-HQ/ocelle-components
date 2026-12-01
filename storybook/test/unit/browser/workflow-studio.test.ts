@@ -31,10 +31,11 @@ const authoringPath = "../../../stories/workflow-studio-authoring.ts";
 const authoringModules = import.meta.glob<AuthoringModule>("../../../stories/workflow-studio-authoring.ts", { eager: true });
 const runInspectionPath = "../../../stories/workflow-studio-run-inspection.ts";
 const runInspectionModules = import.meta.glob<RunInspectionModule>("../../../stories/workflow-studio-run-inspection.ts", { eager: true });
-const runInspection = runInspectionModules[runInspectionPath];
-// Name the absent scaffold before registering any tests during replay of the phase base.
-if (runInspection === undefined) throw new Error(`Cannot find module '${runInspectionPath}'`);
-const { renderWorkflowStudioRunInspection } = runInspection;
+function requireRunInspection(): RunInspectionModule {
+  const runInspection = runInspectionModules[runInspectionPath];
+  if (runInspection === undefined) throw new Error(`Cannot find module '${runInspectionPath}'`);
+  return runInspection;
+}
 const stylePath = "../../../stories/workflow-studio.css";
 const styleModules = import.meta.glob<string>("../../../stories/workflow-studio.css", {
   eager: true,
@@ -266,6 +267,8 @@ describe("Workflow Studio authoring", () => {
   // can be diagnosed directly, before any tests are registered on the pre-scaffold base.
   const authoring = authoringModules[authoringPath];
   if (authoring === undefined) throw new Error(`Cannot find module '${authoringPath}'`);
+  // Diagnose an absent Phase 2 host during suite collection, before either suite registers tests.
+  requireRunInspection();
   const mount = (options?: AuthoringOptions, constrained?: boolean) => mountAuthoring(authoring.renderWorkflowStudioAuthoring, options, constrained);
 
   it("adds exactly one palette step through the keyboard and leaves its reviewer unassigned", async () => {
@@ -1076,6 +1079,7 @@ describe("Workflow Studio authoring", () => {
 });
 
 describe("Workflow Studio run inspection", () => {
+  const { renderWorkflowStudioRunInspection } = requireRunInspection();
   const interviewId = "planning-interview";
   const revisionReviewId = "plan-revision-review";
   const saveError = "Answer could not be saved. Try again.";
