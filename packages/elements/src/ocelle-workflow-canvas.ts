@@ -371,6 +371,8 @@ export class OcelleWorkflowCanvas extends LitElement {
         max-block-size: calc(4 * var(--ocelle-target-min));
         overflow: auto;
         list-style: none;
+        /* Keep nearby SVG cards out of the list text's compositing context. */
+        isolation: isolate;
       }
 
       .relationship {
