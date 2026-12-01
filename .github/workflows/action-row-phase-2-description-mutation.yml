@@ -1,0 +1,50 @@
+name: Prove the Action Row description references and replay the affected Mutation shard
+on:
+  push:
+    branches: [ci/043-phase-2-description-mutation-6433310c]
+permissions:
+  contents: read
+jobs:
+  witness:
+    strategy:
+      fail-fast: false
+      matrix:
+        replacement: [original, true-condition, changed-string]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '6433310c9e6c05b7dc9ebc7065873a6220a26840', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - env:
+          MUTANT: ${{ matrix.replacement }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          kind=os.environ['MUTANT']
+          if kind != 'original':
+           path=Path('packages/elements/src/ocelle-action-row.ts')
+           before='title.textContent !== ""'
+           source=path.read_text()
+           assert source.count(before)==1
+           after='true' if kind=='true-condition' else 'title.textContent !== "Stryker was here!"'
+           path.write_text(source.replace(before,after))
+          PY
+          code=0
+          pnpm exec vitest run --project 'elements (chromium)' packages/elements/test/action-row.test.ts -t 'composes and clears unread while the record' --reporter=verbose --no-file-parallelism > "$RUNNER_TEMP/witness.log" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/witness.log"
+          if [[ "$MUTANT" = original ]]; then test "$code" = 0; else
+            test "$code" = 1
+            grep -F 'only the effective description and unread text are referenced' "$RUNNER_TEMP/witness.log"
+          fi
+  mutation-shard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '6433310c9e6c05b7dc9ebc7065873a6220a26840', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:mutation -- --base 68a89d7550243abaae079166cbbf7bebb87e53f7 --files packages/elements/src/ocelle-action-row.ts:870-879
