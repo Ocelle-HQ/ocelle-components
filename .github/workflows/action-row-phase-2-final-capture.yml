@@ -1,0 +1,24 @@
+name: Verify the final four Action Row record captures
+on:
+  push:
+    branches: [ci/043-phase-2-final-capture-662434d1]
+permissions:
+  contents: read
+jobs:
+  pixels:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RECORD_IDS: elements-ocelle-action-row--record-default,elements-ocelle-action-row--record-current,elements-ocelle-action-row--record-unread,elements-ocelle-action-row--record-current-unread
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '662434d198924b00b40ba69f88fe17dd9e865c48', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Confirm the same eight images from both pinned engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '662434d198924b00b40ba69f88fe17dd9e865c48'
+          pnpm run visual:update -- --engine both --stories "$RECORD_IDS" --remove-docker-image
+          git diff --exit-code -- storybook/baselines
+          test -z "$(git status --porcelain --untracked-files=all -- storybook/baselines)"
