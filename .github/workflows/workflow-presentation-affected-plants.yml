@@ -1,0 +1,53 @@
+name: Workflow presentation exact affected Plants proof
+on:
+  push:
+    branches: [ci/045-phase-1-affected-f53dd3f7]
+permissions:
+  contents: read
+jobs:
+  selection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'f53dd3f74874cca8d75f5d0698928339ba1711e0', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Independently list the exact affected set
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "f53dd3f74874cca8d75f5d0698928339ba1711e0"
+          pnpm run gate:plants -- --affected 438248384d1fffa00103859808550187064d674b --list | tee "$RUNNER_TEMP/affected-list.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: affected-plants-selection
+          path: ${{ runner.temp }}/affected-list.txt
+  affected-plants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      OCELLE_VISUAL_ENGINE: both
+    steps:
+      - run: df -h /
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'f53dd3f74874cca8d75f5d0698928339ba1711e0', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Run the exact affected Plants command
+        shell: bash
+        run: |
+          set -uo pipefail
+          test "$(git rev-parse HEAD)" = "f53dd3f74874cca8d75f5d0698928339ba1711e0" || exit 2
+          record="$RUNNER_TEMP/affected-plants"
+          mkdir -p "$record"
+          printf '%s\n' 'f53dd3f74874cca8d75f5d0698928339ba1711e0' > "$record/source.sha"
+          printf '%s\n' 'pnpm run gate:plants -- --affected 438248384d1fffa00103859808550187064d674b' > "$record/command.txt"
+          pnpm run gate:plants -- --affected 438248384d1fffa00103859808550187064d674b 2>&1 | tee "$record/output.log"
+          code=${PIPESTATUS[0]}
+          printf '%s\n' "$code" > "$record/exit.txt"
+          exit "$code"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: affected-plants-proof
+          path: ${{ runner.temp }}/affected-plants/
