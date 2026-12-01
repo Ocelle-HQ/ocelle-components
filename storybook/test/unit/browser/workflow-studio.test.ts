@@ -1276,7 +1276,13 @@ describe("Workflow Studio run inspection", () => {
 
   it("records one answer on retry and shows the later plan revision review as distinct evidence", async () => {
     const fixture = await mountRun();
-    const { root, answer, answerHost, save, submissions, readSubmissions, readSemanticSnapshot } = fixture;
+    const { root, canvas, answer, answerHost, save, submissions, readSubmissions, readSemanticSnapshot } = fixture;
+    const stepStates = () => [interviewId, revisionReviewId].map((id) => {
+      const step = required(face(canvas, id).querySelector("ocelle-workflow-node"), `the rendered ${id} step`);
+      return [step.querySelector('[slot="status"]')?.textContent, step.waiting];
+    });
+    const initialStates = stepStates();
+    const initialGraph = structuredClone(canvas.graph);
     const before = readSemanticSnapshot();
     const initialAttempts = readSubmissions();
     await openInterview(fixture);
@@ -1284,6 +1290,7 @@ describe("Workflow Studio run inspection", () => {
     await activate(save);
     expect(readSemanticSnapshot()).toBe(before);
     expect(runEvents(fixture)).toEqual([]);
+    expect(stepStates()).toEqual(initialStates);
     await activate(save);
     expect(submissions).toEqual([[true, true, "one hour"], [true, true, "one hour"]]);
     expect(readSubmissions()).toEqual(["one hour", "one hour"]);
@@ -1322,6 +1329,11 @@ describe("Workflow Studio run inspection", () => {
     await page.elementLocator(field(root, "[data-step-selector]")).selectOptions(revisionReviewId);
     await expect.poll(() => root.querySelector("[data-run-status]")?.textContent).toBe("Reviewed");
     expect(readSemanticSnapshot()).toBe(accepted);
+    expect(initialStates).toEqual([["Awaiting answer", true], ["Pending", false]]);
+    await expect.poll(stepStates, { message: "the visible recorded cards reflect the accepted answer and the reviewed revision" })
+      .toEqual([["Answer recorded", false], ["Reviewed", false]]);
+    expect(canvas.graph.connections).toEqual(initialGraph.connections);
+    expect(JSON.parse(accepted) as unknown).toMatchObject({ graph: initialGraph });
   });
 
   it("returns dialog focus to the visible opener or to Step after a narrow pane hides the opener", async () => {
