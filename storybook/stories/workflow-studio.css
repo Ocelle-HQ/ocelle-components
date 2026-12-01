@@ -113,3 +113,41 @@
     outline-color: Highlight;
   }
 }
+
+[data-story="workflow-studio-catalog-upgrades"] {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: var(--ocelle-space-3);
+  padding: var(--ocelle-space-2);
+}
+
+[data-story="workflow-studio-catalog-upgrades"] [data-catalog-instances],
+[data-story="workflow-studio-catalog-upgrades"] [data-catalog-detail]:not([hidden]) {
+  display: grid;
+  justify-items: start;
+  min-inline-size: 0;
+  gap: var(--ocelle-space-3);
+  padding: var(--ocelle-space-2);
+}
+
+[data-story="workflow-studio-catalog-upgrades"] [data-catalog-instances] > *,
+[data-story="workflow-studio-catalog-upgrades"] [data-catalog-detail] > * {
+  max-inline-size: 100%;
+}
+
+[data-story="workflow-studio-catalog-upgrades"] [data-catalog-version] {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--ocelle-space-2);
+}
+
+[data-story="workflow-studio-catalog-upgrades"] [data-catalog-version] > :is(h3, p) {
+  margin: 0;
+}
+
+[data-story="workflow-studio-catalog-upgrades"] [data-upgrade-comparison]::part(body) {
+  display: grid;
+  gap: var(--ocelle-space-3);
+}
