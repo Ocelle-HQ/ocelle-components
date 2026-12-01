@@ -1,0 +1,44 @@
+name: Prove exact run inspection Visual and seeded token behavior
+on:
+  push:
+    branches: [ci/039-phase-2-visual-proof-7f15daa0]
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '7f15daa0dfc4e55568851bbf247a2267e4d17853', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:visual -- --engine both --remove-docker-image
+  selection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '7f15daa0dfc4e55568851bbf247a2267e4d17853', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:plants -- --affected a65a4b1dc2416b088cf861e5bcf4b08273bc7013 --list
+  token-plant:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '7f15daa0dfc4e55568851bbf247a2267e4d17853', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "7f15daa0dfc4e55568851bbf247a2267e4d17853"
+          export OCELLE_STUDIO_PLANT_TREE="$(mktemp -d "$RUNNER_TEMP/studio-token-plant.XXXXXX")"
+          node --input-type=module <<'JS'
+          import { buildRepoTree } from './gates/lib/plant-repo.ts';
+          await buildRepoTree(process.cwd(), 'gates/plants/visual/fail-token-changed', process.env.OCELLE_STUDIO_PLANT_TREE);
+          JS
+          code=0
+          node gates/bin/visual.ts --root "$OCELLE_STUDIO_PLANT_TREE" --engine both > "$RUNNER_TEMP/studio-token-plant.log" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/studio-token-plant.log"
+          test "$code" = 1
+          grep -E '^visual: [0-9]+ findings in [0-9]+ story-themes' "$RUNNER_TEMP/studio-token-plant.log"
