@@ -8,7 +8,7 @@
 // not import package test code), the signature adapter (`npm audit signatures --json` in the installed project, and the
 // registry's attestations endpoint), and the wall clock. The browser adapter is tested in process with real Chromium
 // (gates/test/install-check.test.ts); the entry by gates/test/integration/install-check.test.ts.
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -24,13 +24,20 @@ import { runTool } from "../lib/spawn.ts";
 const policy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'";
 
 /** The page's path on the server. */
+// Stryker disable next-line StringLiteral: equivalent, the server answers the page at this path and the browser opens this same path, so any name loads the page
 const pagePath = "install-check.html";
 
+/** The host the server listens on and the page's origin names. */
+const host = "127.0.0.1";
+
+/** The Content-Type of each kind of file the page loads. */
 const types: Readonly<Record<string, string>> = {
+  // Stryker disable next-line StringLiteral: equivalent in Chromium, which sniffs a response with an empty Content-Type and finds the page's HTML
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  // Stryker disable next-line StringLiteral: equivalent in Chromium, which applies a stylesheet whose response has an empty Content-Type as it does text/css; covered by gates/test/install-check.test.ts "the token and base stylesheets apply before the browser build runs"
   ".css": "text/css; charset=utf-8",
-  ".json": "application/json",
+  // Stryker disable next-line StringLiteral: equivalent in Chromium, which loads a font whatever its Content-Type
   ".woff2": "font/woff2",
 };
 
@@ -38,56 +45,61 @@ const types: Readonly<Record<string, string>> = {
  * Loads the page of `pageHtml(assets)` in Chromium, served from 127.0.0.1 with the installed `@ocelle/` packages of
  * `root` (a node_modules directory) and nothing else, every response under the strict policy. Every request off the
  * page's origin is recorded and aborted; every CSP violation is recorded with its directive, blocked resource and source
- * file; then whether ocelle-button is defined. `OCELLE_CHROMIUM_PATH` overrides the executable, as in the test suites.
+ * file; then whether ocelle-button is defined. `OCELLE_CHROMIUM_PATH` overrides the executable, as in the test suites
+ * (Playwright launches its own Chromium for an empty value). Chromium and the server are closed before it returns.
  */
 export async function browserCheck(root: string, assets: readonly string[]): Promise<BrowserReport> {
   const page = pageHtml(assets);
   const server = createServer((request, response) => {
-    const path = normalize(new URL(request.url ?? "/", "http://localhost").pathname).replace(/^[/\\]+/, "");
+    // A URL's pathname starts with one /, which normalize() keeps single.
+    const path = normalize(new URL(String(request.url), "http://localhost").pathname).slice(1);
     const headers = { "Content-Security-Policy": policy };
-    if (path === pagePath) {
-      response.writeHead(200, { ...headers, "Content-Type": types[".html"] }).end(page);
-      return;
-    }
-    let body: Buffer;
-    try {
-      if (!path.startsWith("@ocelle/")) throw new Error("outside the served packages");
-      body = readFileSync(join(root, path));
-    } catch {
-      response.writeHead(404, headers).end();
-      return;
-    }
-    response.writeHead(200, { ...headers, "Content-Type": types[extname(path)] ?? "application/octet-stream" }).end(body);
+    const file = join(root, path);
+    if (path === pagePath) response.writeHead(200, { ...headers, "Content-Type": types[".html"] }).end(page);
+    else if (path.startsWith("@ocelle/") && existsSync(file) && statSync(file).isFile()) {
+      // Stryker disable next-line StringLiteral: equivalent in Chromium, which refuses a module script or a stylesheet served as either type, and no other load of the page reads it
+      response.writeHead(200, { ...headers, "Content-Type": types[extname(path)] ?? "application/octet-stream" }).end(readFileSync(file));
+    } else response.writeHead(404, headers).end();
   });
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const origin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
-  const executablePath = process.env.OCELLE_CHROMIUM_PATH;
-  const browser = await chromium.launch(executablePath === undefined || executablePath === "" ? {} : { executablePath });
+  await new Promise<void>((done) => server.listen(0, host, done));
+  const origin = `http://${host}:${String((server.address() as AddressInfo).port)}`;
   try {
-    const context = await browser.newContext();
-    const opened = await context.newPage();
-    const requests: string[] = [];
-    const offOrigin = (url: string): boolean => !url.startsWith(`${origin}/`);
-    opened.on("request", (request) => {
-      const url = request.url();
-      if (offOrigin(url) && !requests.includes(url)) requests.push(url);
-    });
-    await opened.route("**/*", async (route) => {
-      await (offOrigin(route.request().url()) ? route.abort() : route.continue());
-    });
-    await opened.addInitScript(() => {
-      const list: { directive: string; blocked: string; source: string }[] = [];
-      Object.defineProperty(window, "__ocelleInstallCheck", { value: list });
-      document.addEventListener("securitypolicyviolation", (event) => {
-        list.push({ directive: event.violatedDirective, blocked: event.blockedURI, source: event.sourceFile });
+    const browser = await chromium.launch({ executablePath: process.env.OCELLE_CHROMIUM_PATH ?? "" });
+    try {
+      const context = await browser.newContext();
+      const opened = await context.newPage();
+      const requests: string[] = [];
+      const offOrigin = (url: string): boolean => !url.startsWith(`${origin}/`);
+      opened.on("request", (request) => {
+        const url = request.url();
+        if (offOrigin(url) && !requests.includes(url)) requests.push(url);
       });
-    });
-    await opened.goto(`${origin}/${pagePath}`, { waitUntil: "networkidle" });
-    const violations = await opened.evaluate(() => [...((window as unknown as { __ocelleInstallCheck: Violation[] }).__ocelleInstallCheck)]);
-    const defined = await opened.evaluate(() => customElements.get("ocelle-button") !== undefined);
-    return { defined, violations, requests };
+      // Stryker disable next-line StringLiteral: equivalent, under the page's policy (default-src 'none') Chromium blocks every load off the origin itself, so a request the route lets through fails as an aborted one does, and the request event above records it either way
+      await opened.route("**/*", async (route) => {
+        await (offOrigin(route.request().url()) ? route.abort() : route.continue());
+      });
+      // Stryker disable next-line all: process boundary, run in the page by Chromium, where Stryker's instrumentation does not exist; covered by gates/test/install-check.test.ts "csp-violation for a browser build that adds an inline style" and "a good browser build defines ocelle-button with no violation and no request off the origin"
+      await opened.addInitScript(() => {
+        // Stryker disable next-line all: process boundary, run in the page by Chromium, where Stryker's instrumentation does not exist; covered by gates/test/install-check.test.ts "csp-violation for a browser build that adds an inline style" and "a good browser build defines ocelle-button with no violation and no request off the origin"
+        const list: { directive: string; blocked: string; source: string }[] = [];
+        // Stryker disable next-line all: process boundary, run in the page by Chromium, where Stryker's instrumentation does not exist; covered by gates/test/install-check.test.ts "csp-violation for a browser build that adds an inline style" and "a good browser build defines ocelle-button with no violation and no request off the origin"
+        Object.defineProperty(window, "__ocelleInstallCheck", { value: list });
+        // Stryker disable next-line all: process boundary, run in the page by Chromium, where Stryker's instrumentation does not exist; covered by gates/test/install-check.test.ts "csp-violation for a browser build that adds an inline style" and "a good browser build defines ocelle-button with no violation and no request off the origin"
+        document.addEventListener("securitypolicyviolation", (event) => {
+          // Stryker disable next-line all: process boundary, run in the page by Chromium, where Stryker's instrumentation does not exist; covered by gates/test/install-check.test.ts "csp-violation for a browser build that adds an inline style" and "a good browser build defines ocelle-button with no violation and no request off the origin"
+          list.push({ directive: event.violatedDirective, blocked: event.blockedURI, source: event.sourceFile });
+        });
+      });
+      await opened.goto(`${origin}/${pagePath}`, { waitUntil: "networkidle" });
+      // Stryker disable next-line all: process boundary, run in the page by Chromium, where Stryker's instrumentation does not exist; covered by gates/test/install-check.test.ts "csp-violation for a browser build that adds an inline style"
+      const violations = await opened.evaluate(() => [...((window as unknown as { __ocelleInstallCheck: Violation[] }).__ocelleInstallCheck)]);
+      // Stryker disable next-line all: process boundary, run in the page by Chromium, where Stryker's instrumentation does not exist; covered by gates/test/install-check.test.ts "element-undefined for a browser build that defines nothing" and "a good browser build defines ocelle-button with no violation and no request off the origin"
+      const defined = await opened.evaluate(() => customElements.get("ocelle-button") !== undefined);
+      return { defined, violations, requests };
+    } finally {
+      await browser.close();
+    }
   } finally {
-    await browser.close();
     await new Promise<void>((done) => {
       server.close(() => {
         done();
@@ -130,6 +142,7 @@ export function realPorts(registry: string): Ports {
 }
 
 /** gates/release/provenance-reference.json, which `--rehearse` reads. */
+// Stryker disable next-line all: process boundary (--rehearse needs the public registry and Sigstore's TUF CDN); proven by install-check --rehearse in the release dry run
 const referencePath = new URL("../release/provenance-reference.json", import.meta.url);
 
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/install-check.test.ts "exits 2 naming the missing value of a registry run"
@@ -140,14 +153,13 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   const work = mkdtempSync(join(tmpdir(), "ocelle-install-check-"));
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/install-check.test.ts "--from-tarballs exits 0 on good tarballs with the one summary line"
   const ports = realPorts(options.registry);
-  let outcome: CheckResult;
-  try {
-    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/install-check.test.ts "--from-tarballs exits 0 on good tarballs with the one summary line"
-    outcome = options.mode === "rehearse" ? await rehearse(parseReference(readFileSync(referencePath, "utf8")), options.registry, io.env, work, ports) : await installCheck(options.mode === "tarballs" ? { ...options, dir: resolve(io.cwd, options.dir) } : options, io.env, work, ports);
-  } finally {
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/install-check.test.ts "--from-tarballs exits 0 on good tarballs with the one summary line"
+  const check = async (): Promise<CheckResult> => (options.mode === "rehearse" ? rehearse(parseReference(readFileSync(referencePath, "utf8")), options.registry, io.env, work, ports) : installCheck(options.mode === "tarballs" ? { ...options, dir: resolve(io.cwd, options.dir) } : options, io.env, work, ports));
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/install-check.test.ts "--from-tarballs exits 0 on good tarballs with the one summary line"
+  const outcome = await check().finally(() => {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/install-check.test.ts "--from-tarballs exits 0 on good tarballs with the one summary line"
     rmSync(work, { recursive: true, force: true });
-  }
+  });
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/install-check.test.ts "--from-tarballs exits 1 with the finding line on a tarball that lacks a declared export"
   for (const line of outcome.lines) io.out(line);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/install-check.test.ts "--from-tarballs exits 1 with the finding line on a tarball that lacks a declared export"

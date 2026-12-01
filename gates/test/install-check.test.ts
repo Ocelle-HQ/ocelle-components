@@ -22,6 +22,7 @@ import {
   attestationBody,
   audit,
   cleanPage,
+  defineButton,
   fakeBrowser,
   fakeClock,
   fakeVerifier,
@@ -147,6 +148,8 @@ interface Seen {
   readonly home: readonly string[];
   /** The text of the child's npm user and global configs. */
   readonly configs: readonly string[];
+  /** The entries of npm's cache directory. */
+  readonly cache: readonly string[];
 }
 
 /**
@@ -161,7 +164,7 @@ function fakeNpm(install: Install): { readonly run: Ports["run"]; readonly calls
     run: (command, args, cwd, env) => {
       const line = [command, ...args].join(" ");
       const configs = [env.npm_config_userconfig, env.npm_config_globalconfig].map((file) => readFileSync(String(file), "utf8"));
-      calls.push({ line, cwd, entries: readdirSync(cwd).sort(), home: readdirSync(String(env.HOME)), configs });
+      calls.push({ line, cwd, entries: readdirSync(cwd).sort(), home: readdirSync(String(env.HOME)), configs, cache: readdirSync(String(env.npm_config_cache)) });
       if (line.startsWith("npm view")) return Promise.resolve({ exitCode: 0, stdout: `"${version}"\n`, stderr: "" });
       if (!line.startsWith("npm install")) return Promise.resolve(ok);
       const answer = install(args.filter((arg) => arg.startsWith("@ocelle/")));
@@ -372,6 +375,10 @@ describe("provenance: decode and compare on recorded registry responses (FR-031,
     expect(returns(() => provenanceFindings("semver", "7.7.2", { status: 200, body: publishOnly }, semverExpected))).toEqual([
       "semver@7.7.2: install-check: attestation-missing: the registry's attestations hold no SLSA provenance v1 statement",
     ]);
+  });
+
+  it("attestation-missing for a response that is JSON null", () => {
+    expect(returns(() => decodeProvenance("semver", "7.7.2", "null"))).toBe("the registry's attestations hold no SLSA provenance v1 statement");
   });
 
   it("attestation-missing when the statement is for another package", () => {
@@ -696,6 +703,7 @@ describe("registry mode with a fake npm: the projects, the peer step, entry-poin
     expect(installs.map((call) => readFileSync(join(call.cwd, "package.json"), "utf8"))).toEqual(['{"private": true}\n', '{"private": true}\n']);
     expect(npm.calls.map((call) => call.home)).toEqual(npm.calls.map(() => []));
     expect(npm.calls.map((call) => call.configs)).toEqual(npm.calls.map(() => ["", ""]));
+    expect(npm.calls.map((call) => call.cache)).toEqual(npm.calls.map(() => []));
   });
 
   it("peer-unresolved when the lone install of elements leaves tokens out (Story 4 scenario 4)", async () => {
@@ -909,6 +917,78 @@ describe("the browser load under the strict CSP, in Chromium (FR-030; Constituti
         "@ocelle/elements@1.0.0: install-check: element-undefined: ocelle-button is not defined after the page loaded browser.js",
         "install-check: 1 finding",
       ]);
+    },
+    slow,
+  );
+
+  it(
+    "the token and base stylesheets apply before the browser build runs",
+    async () => {
+      const applied =
+        'const space = getComputedStyle(document.documentElement).getPropertyValue("--ocelle-space-1").trim();\n' +
+        "const margin = getComputedStyle(document.body).marginTop;\n" +
+        'if (space === "4px" && margin === "0px") customElements.define("ocelle-button", class extends HTMLElement {});\n';
+      expect(await load((packages) => ({ ...packages, elements: { ...packages.elements, "dist/browser/ocelle-elements.js": applied } }))).toEqual([expect.stringMatching(/: no finding/)]);
+    },
+    slow,
+  );
+
+  it(
+    "csp-violation for an inline style added after the page's load event",
+    async () => {
+      const late = `${defineButton}setTimeout(() => {\n  const sheet = document.createElement("style");\n  sheet.textContent = "p { margin: 0; }";\n  document.head.append(sheet);\n}, 300);\n`;
+      expect(await load((packages) => ({ ...packages, elements: { ...packages.elements, "dist/browser/ocelle-elements.js": late } }))).toEqual([
+        "@ocelle/elements@1.0.0: install-check: csp-violation: style-src-elem blocked inline",
+        "install-check: 1 finding",
+      ]);
+    },
+    slow,
+  );
+
+  /** The server and child-process handles of this process, once pending closes have settled. */
+  async function handles(): Promise<string[]> {
+    await new Promise((done) => setTimeout(done, 100));
+    return process.getActiveResourcesInfo().filter((kind) => kind === "TCPServerWrap" || kind === "ProcessWrap");
+  }
+
+  /** A node_modules directory holding `files`, by path below it. */
+  function served(files: Readonly<Record<string, string>>): string {
+    const root = join(workDir(), "node_modules");
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
+    return root;
+  }
+
+  it(
+    "serves only the files of the @ocelle packages: anything else, a missing file and a directory are answered 404; Chromium and the server are closed after",
+    async () => {
+      const probe =
+        'const outcome = (url) => import(url).then(() => "loaded", () => "refused");\n' +
+        'const seen = await Promise.all(["/other/x.js", "/@ocelle/elements/missing.js", "/@ocelle/elements/dist/", "/@ocelle/elements/dist/ok.js"].map(outcome));\n' +
+        'if (seen.join(" ") === "refused refused refused loaded") customElements.define("ocelle-button", class extends HTMLElement {});\n';
+      const root = served({ "@ocelle/elements/probe.js": probe, "@ocelle/elements/dist/ok.js": "export {};\n", "other/x.js": "export {};\n" });
+      const before = await handles();
+      expect(await browserCheck(root, ["@ocelle/elements/probe.js"])).toEqual({ defined: true, violations: [], requests: [] });
+      expect(await handles()).toEqual(before);
+    },
+    slow,
+  );
+
+  it(
+    "launches the Chromium OCELLE_CHROMIUM_PATH names, and closes the server when it cannot",
+    async () => {
+      const saved = process.env.OCELLE_CHROMIUM_PATH;
+      cleanups.push(() => {
+        if (saved === undefined) delete process.env.OCELLE_CHROMIUM_PATH;
+        else process.env.OCELLE_CHROMIUM_PATH = saved;
+      });
+      const missing = join(workDir(), "no-chromium");
+      process.env.OCELLE_CHROMIUM_PATH = missing;
+      const before = await handles();
+      await expect(browserCheck(served({}), [])).rejects.toThrow(missing);
+      expect(await handles()).toEqual(before);
     },
     slow,
   );

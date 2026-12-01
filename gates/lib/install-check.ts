@@ -233,6 +233,7 @@ function ownerRepo(url: string): string {
 
 /** Whether a statement subject names the package: `pkg:npm/<name>@<version>`, the scope's `@` purl-escaped or not. */
 function namesPackage(subject: string, name: string, version: string): boolean {
+  // Stryker disable next-line Regex: equivalent, an npm name and a version hold no ":" or "%", so a subject that can equal pkg:npm/<name>@<version> holds pkg:npm/%40 only at its start, anchored or not
   return subject.replace(/^pkg:npm\/%40/, "pkg:npm/@") === `pkg:npm/${name}@${version}`;
 }
 
@@ -242,6 +243,7 @@ function namesPackage(subject: string, name: string, version: string): boolean {
  */
 export function decodeProvenance(name: string, version: string, body: string): Expected | string {
   const value: unknown = JSON.parse(body);
+  // Stryker disable next-line ArrayDeclaration: equivalent, a placeholder item in place of no attestations is no object, so find() below finds no statement either way
   const attestations = isObject(value) && Array.isArray(value.attestations) ? (value.attestations as unknown[]) : [];
   const provenance = attestations.find((item) => isObject(item) && item.predicateType === provenanceType);
   const payload = isObject(provenance) && isObject(provenance.bundle) && isObject(provenance.bundle.dsseEnvelope) ? text(provenance.bundle.dsseEnvelope.payload) : undefined;
@@ -342,7 +344,7 @@ export function peerFindings(
   const peers = elementsManifest?.peerDependencies;
   const declared = isObject(peers) ? peers[tokens] : undefined;
   if (declared === undefined) return [at(`declares no peer ${tokens}; expected ${range}`)];
-  if (declared !== range) return [at(`declares the peer ${tokens} at ${JSON.stringify(declared).replace(/^"(.*)"$/, "$1")}, not ${range}`)];
+  if (declared !== range) return [at(`declares the peer ${tokens} at ${typeof declared === "string" ? declared : JSON.stringify(declared)}, not ${range}`)];
   if (declaredOnly) return [];
   if (tokensManifest === undefined) return [at(`${tokens} is not installed beside it`)];
   const installed = String(tokensManifest.version);
@@ -372,6 +374,7 @@ export function browserFindings(version: string, report: BrowserReport): string[
 /** The first line of a command's output, for a message: its stderr, else its stdout, at most 200 characters. */
 function detail(result: CommandResult): string {
   const source = result.stderr.trim() === "" ? result.stdout : result.stderr;
+  // Stryker disable next-line StringLiteral: equivalent, split() returns at least one item, so the fallback after ?? is never taken
   const first = source.trim().split(/\r?\n/)[0] ?? "";
   return first === "" ? `exit ${String(result.exitCode)}` : `exit ${String(result.exitCode)}: ${first.slice(0, 200)}`;
 }
@@ -379,7 +382,9 @@ function detail(result: CommandResult): string {
 /** The temporary directories and empty npm configs of one run, under `work`; returns the child environment. */
 function prepare(work: string, parent: Readonly<Record<string, string | undefined>>, registry: string): Record<string, string> {
   const dirs: Dirs = { home: join(work, "home"), userconfig: join(work, "npmrc-user"), globalconfig: join(work, "npmrc-global"), cache: join(work, "cache") };
+  // Stryker disable next-line BooleanLiteral, ObjectLiteral: equivalent, the home is a new directory directly under the existing work directory, which a non-recursive mkdir makes as well
   mkdirSync(dirs.home, { recursive: true });
+  // Stryker disable next-line BooleanLiteral, ObjectLiteral: equivalent, the cache is a new directory directly under the existing work directory, which a non-recursive mkdir makes as well
   mkdirSync(dirs.cache, { recursive: true });
   writeFileSync(dirs.userconfig, "");
   writeFileSync(dirs.globalconfig, "");
@@ -389,6 +394,7 @@ function prepare(work: string, parent: Readonly<Record<string, string | undefine
 /** A fresh `{"private": true}` project under `work`. */
 function project(work: string, name: string): string {
   const dir = join(work, name);
+  // Stryker disable next-line BooleanLiteral, ObjectLiteral: equivalent, the project is a new directory directly under the existing work directory, which a non-recursive mkdir makes as well
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "package.json"), '{"private": true}\n');
   return dir;
@@ -398,7 +404,9 @@ function project(work: string, name: string): string {
 function installedManifest(dir: string, name: string): Record<string, unknown> | undefined {
   try {
     return JSON.parse(readFileSync(join(dir, "node_modules", name, "package.json"), "utf8")) as Record<string, unknown>;
-  } catch {
+  }
+  // Stryker disable next-line BlockStatement: equivalent, an empty catch block returns undefined as the catch's own return does
+  catch {
     return undefined;
   }
 }
@@ -429,6 +437,7 @@ function assets(manifests: ReadonlyMap<string, Readonly<Record<string, unknown>>
     const exported = manifests.get(name)?.exports;
     const target = isObject(exported) ? text(exported[key]) : undefined;
     if (target === undefined) return finding(name, version, "entry-point-unresolved", `exports "${key}" is not declared; the browser load needs it`);
+    // Stryker disable next-line Regex: equivalent, Node accepts only an exports target that starts with ./ (ERR_INVALID_PACKAGE_TARGET), so its first ./ is at its start, anchored or not
     found.push(`${name}/${target.replace(/^\.\//, "")}`);
   }
   return found;
@@ -459,10 +468,14 @@ async function visibility(version: string, registry: string, timeout: number, en
   return lines;
 }
 
+/** The result of a run with findings: exit 1 with the findings and their count. */
+function failed(findings: readonly string[]): CheckResult {
+  return { exit: 1, lines: [...findings, `${gate}: ${plural(findings.length, "finding")}`], errors: [] };
+}
+
 /** The result of a run: exit 1 with the findings and their count, or exit 0 with `summary`. */
 function result(findings: readonly string[], summary: string): CheckResult {
-  if (findings.length > 0) return { exit: 1, lines: [...findings, `${gate}: ${plural(findings.length, "finding")}`], errors: [] };
-  return { exit: 0, lines: [summary], errors: [] };
+  return findings.length > 0 ? failed(findings) : { exit: 0, lines: [summary], errors: [] };
 }
 
 /** The version of the three tarballs in `dir` (one per package, pnpm pack's names), or throws naming the problem. */
@@ -481,16 +494,14 @@ function tarballSpecs(dir: string): { readonly version: string; readonly specs: 
 export async function installCheck(options: Options, parent: Readonly<Record<string, string | undefined>>, work: string, ports: Ports): Promise<CheckResult> {
   if (options.mode === "rehearse") throw new Error("installCheck: --rehearse runs through rehearse()");
   const env = prepare(work, parent, options.registry);
-  const tarballs = options.mode === "tarballs" ? tarballSpecs(options.dir) : undefined;
-  const version = tarballs?.version ?? (options.mode === "registry" ? options.version : "");
+  const { version, specs } = options.mode === "tarballs" ? tarballSpecs(options.dir) : { version: options.version, specs: ocellePackages.map((name) => `${name}@${options.version}`) };
   const dir = project(work, "project");
   if (options.mode === "registry") {
     const missing = await visibility(version, options.registry, options.timeout, env, dir, ports);
-    if (missing.length > 0) return result(missing, "");
+    if (missing.length > 0) return failed(missing);
   }
-  const specs = tarballs?.specs ?? ocellePackages.map((name) => `${name}@${version}`);
-  const installed = await ports.run("npm", [...installFlags, ...(tarballs === undefined ? [] : ["--legacy-peer-deps"]), ...specs], dir, env);
-  if (installed.exitCode !== 0) return result(failedInstall(installed, ocellePackages, version), "");
+  const installed = await ports.run("npm", [...installFlags, ...(options.mode === "tarballs" ? ["--legacy-peer-deps"] : []), ...specs], dir, env);
+  if (installed.exitCode !== 0) return failed(failedInstall(installed, ocellePackages, version));
   const manifests = new Map(ocellePackages.map((name) => [name, installedManifest(dir, name) ?? {}]));
   const findings = ocellePackages.flatMap((name) => entryPointFindings(dir, name, version, manifests.get(name) ?? {}));
   // The error's own message, first: Node's uncaught-error report starts with the file and line, not the cause.
@@ -523,7 +534,7 @@ interface RehearseCase {
 
 /** The rule of a finding line. */
 function ruleOf(line: string): string {
-  return line.split(": ")[2] ?? "";
+  return String(line.split(": ")[2]);
 }
 
 /**
@@ -543,18 +554,30 @@ export async function rehearse(reference: Reference, registry: string, parent: R
   const answers = new Map<string, AttestationAnswer>();
   for (const pkg of [good, bare]) answers.set(`${pkg.name}@${pkg.version}`, await ports.verifier.attestations(pkg.name, pkg.version));
   const expected: Expected = { repository: good.repository, commit: good.commit, workflow: good.workflow, ref: good.ref };
+  // The planted values of the wrong-value cases, each different from the reference's own. No case's line prints them.
+  // Stryker disable next-line StringLiteral: equivalent, an empty commit differs from the reference's 40-character commit as forty zeros do
+  const zeros = "0".repeat(40);
+  // Stryker disable next-line StringLiteral: equivalent, an empty repository differs from the reference's owner/repo as the planted one does
+  const wrongRepository = `${expected.repository}-planted`;
+  // Stryker disable next-line StringLiteral: equivalent, an empty commit differs from the reference's 40-character commit as forty ones do
+  const wrongCommit = expected.commit === zeros ? "1".repeat(40) : zeros;
+  // Stryker disable next-line StringLiteral: equivalent, an empty workflow path differs from the reference's workflow path as the planted one does
+  const wrongWorkflow = ".github/workflows/planted.yml";
+  // Stryker disable next-line StringLiteral: equivalent, an empty ref differs from the reference's ref as the planted one does
+  const wrongRef = "refs/tags/planted";
   const cases: RehearseCase[] = [
     { name: "pass case", pkg: good, expected, rule: "pass" },
-    { name: "wrong repository", pkg: good, expected: { ...expected, repository: `${expected.repository}-planted` }, rule: "repository-mismatch" },
-    { name: "wrong commit", pkg: good, expected: { ...expected, commit: expected.commit === "0".repeat(40) ? "1".repeat(40) : "0".repeat(40) }, rule: "commit-mismatch" },
-    { name: "wrong workflow", pkg: good, expected: { ...expected, workflow: ".github/workflows/planted.yml" }, rule: "workflow-mismatch" },
-    { name: "wrong ref", pkg: good, expected: { ...expected, ref: "refs/tags/planted" }, rule: "ref-mismatch" },
+    { name: "wrong repository", pkg: good, expected: { ...expected, repository: wrongRepository }, rule: "repository-mismatch" },
+    { name: "wrong commit", pkg: good, expected: { ...expected, commit: wrongCommit }, rule: "commit-mismatch" },
+    { name: "wrong workflow", pkg: good, expected: { ...expected, workflow: wrongWorkflow }, rule: "workflow-mismatch" },
+    { name: "wrong ref", pkg: good, expected: { ...expected, ref: wrongRef }, rule: "ref-mismatch" },
     { name: "no provenance", pkg: bare, expected, rule: "attestation-missing" },
   ];
   let behaving = 0;
   const lines = cases.map((one) => {
     const label = `${one.pkg.name}@${one.pkg.version}`;
     const own = signatures.filter((line) => line.startsWith(`${label}: `));
+    // Stryker disable next-line StringLiteral: equivalent, the loop above sets an answer for both packages, so the fallback after ?? is never taken
     const rules = [...own, ...provenanceFindings(one.pkg.name, one.pkg.version, answers.get(label) ?? { status: 404, body: "" }, one.expected)].map(ruleOf);
     const actual = rules.length === 0 ? "pass" : rules.join(", ");
     const behaves = actual === one.rule;
