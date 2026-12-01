@@ -4512,6 +4512,51 @@ describe("workflow canvas directional presentation in process", () => {
       .toEqual({ arrowReachesVisibleDestination: true, arrowHasVisibleArea: true, routeHasVisibleExteriorSegment: true });
   });
 
+  it.each(["top", "right"] as const)("keeps the visible arrow connected to its source near the %s clip", async (boundary) => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 340, y: 58 };
+    const destination = { nodeId: "publish", x: 80, y: source.y };
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    const from = faceBox(canvas, source.nodeId);
+    const to = faceBox(canvas, destination.nodeId);
+    canvas.layout = boundary === "top"
+      ? [{ ...source, x: to.right }, destination]
+      : [{ ...source, x: destination.x, y: to.bottom }, destination];
+    await settle(canvas);
+
+    const clip = mapOf(canvas).getBoundingClientRect();
+    const { size } = measuredDirectionalRoute(canvas);
+    const inset = 1.25 * size;
+    canvas.viewport = boundary === "top"
+      ? { ...canvas.viewport, y: inset - from.top }
+      : { ...canvas.viewport, x: clip.width - inset - to.right };
+    await settle(canvas);
+    const start = faceBox(canvas, source.nodeId);
+    const end = faceBox(canvas, destination.nodeId);
+    const clearances = boundary === "top"
+      ? [start.top, end.top, start.left - end.right]
+      : [clip.width - start.right, clip.width - end.right, start.top - end.bottom];
+    expect(clearances, "the measured faces touch just inside the map clip").toEqual([inset, inset, 0]);
+    expect(await axButtons()).toEqual(expect.arrayContaining(["Initial review", "Publish"]));
+    const follow = followAction("Follow Publish from Initial review via Approved");
+    expect(visibleRelationship(canvas, ["Initial review", "Approved", "Publish"], follow)).toBeInstanceOf(HTMLElement);
+    await keyboardActivate(follow);
+    await settle(canvas);
+    expect(active()).toBe(action(canvas, destination.nodeId));
+    expect(requests, "following the available named destination needs no pan or edit").toEqual([]);
+
+    const { edge, arrow } = measuredDirectionalRoute(canvas);
+    expect(directionWitness(edge, arrow, start, end)).toEqual(visibleDirection);
+    const cue = arrow.getBoundingClientRect();
+    expect(cue.left > clip.left && cue.right < clip.right && cue.top > clip.top && cue.bottom < clip.bottom,
+      "the full arrow is already visible at the destination").toBe(true);
+    const matrix = edge.getScreenCTM();
+    if (matrix === null) throw new Error("The route needs a displayed coordinate frame");
+    const samples = routeSamples(edge).map((point) => point.matrixTransform(matrix));
+    const displayed = samples.filter(({ x, y }) => x >= clip.left && x <= clip.right && y >= clip.top && y <= clip.bottom);
+    expect(displayed.length, "the whole path connecting the visible faces and arrow stays in the map").toBe(samples.length);
+  });
+
   it("keeps a visible exterior arrow between measured faces with a subpixel gap", async () => {
     const { canvas, sheet, requests } = await mount(true);
     const source = { nodeId: "review", x: 180, y: 58 };
