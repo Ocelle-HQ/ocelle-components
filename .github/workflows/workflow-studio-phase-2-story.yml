@@ -1,0 +1,52 @@
+name: Prove and capture the Workflow Studio run inspection journey
+on:
+  push:
+    branches: [ci/039-phase-2-recovered-behavior-87466d58]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/039-workflow-studio-compositions
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  storybook:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '87466d5865ecaa6ac51e3843a63f7c255e59dd74', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:storybook-build
+      - run: pnpm exec vitest run --project storybook-integration storybook/test/integration/workflow-studio.test.ts --reporter=verbose --no-file-parallelism
+  host-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '87466d5865ecaa6ac51e3843a63f7c255e59dd74', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: node tooling/speckit/bin/component-preflight.ts host --source storybook/stories/workflow-studio-run-inspection.ts --test storybook/test/unit/browser/workflow-studio.test.ts --project storybook-browser
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '87466d5865ecaa6ac51e3843a63f7c255e59dd74', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -uo pipefail
+          test "$(git rev-parse HEAD)" = '87466d5865ecaa6ac51e3843a63f7c255e59dd74' || exit 2
+          .specify/extensions/story/scripts/tdd-check.sh 2 > "$RUNNER_TEMP/replay.json"
+          result=$?
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-2"
+          for f in "$dir"/tdd-check.json "$dir"/check-*.log; do base64 -w 2400 "$f" | sed "s/^/STUDIO_2_REPLAY $(basename "$f") /"; done
+          test "$result" = 0 || exit "$result"
+          jq -e --arg head '87466d5865ecaa6ac51e3843a63f7c255e59dd74' --arg base 'a65a4b1dc2416b088cf861e5bcf4b08273bc7013' '.head == $head and .base == $base and .status == "pass" and .head_exit == 0 and (.problems | length == 0) and .final_tests_on_base_exit == 3 and .final_tests_on_scaffold_exit == 1 and (.red_commits[0].evidence.assertions | length == 10)' "$RUNNER_TEMP/replay.json" >/dev/null
+  accessibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '87466d5865ecaa6ac51e3843a63f7c255e59dd74', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:axe
