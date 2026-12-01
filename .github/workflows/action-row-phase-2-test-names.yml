@@ -1,0 +1,35 @@
+name: Inspect actual Phase 2 test names
+on:
+  push:
+    branches: [ci/043-phase-2-diagnose-test-names]
+permissions:
+  contents: read
+jobs:
+  names:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '3c83e128695a40a14da5a87117d4f938a7512eac', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Record actual Vitest assertion identities
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { testFile, testRun, withVitest } from './gates/lib/vitest-run.ts';
+          const root = process.cwd();
+          const files = ['packages/elements/test/action-row.test.ts','packages/elements/test/browser/action-row.test.ts','storybook/test/integration/action-row.test.ts'];
+          await withVitest(root, async (context) => {
+            const selected = (await context.globTestSpecifications()).filter(s => files.includes(testFile(root, s).file));
+            const run = await context.runTestSpecifications(selected);
+            const result = testRun(root, run.testModules, run.unhandledErrors, true);
+            for (const f of result.files) {
+              const counts = new Map();
+              for (const t of f.tests) counts.set(t.name, (counts.get(t.name) ?? 0) + 1);
+              console.log('PHASE2_TEST_IDENTITIES ' + JSON.stringify({
+                project: f.project, file: f.file, duplicate: [...counts].filter(([,n]) => n > 1),
+                failures: f.tests.filter(t => t.state === 'failed').map(t => [t.name, t.errors.map(e => [e.name,e.line])]),
+              }));
+            }
+          });
+          JS
