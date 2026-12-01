@@ -527,7 +527,7 @@ it("inspects the built run and retries the one-line answer with the keyboard", a
     expect(before.selected).toBe(planningStep);
     const requests = await observeRunRequests(canvas);
     expect(await tabTo(page, planning), "the current graph action is reachable by Tab").toBe(true);
-    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
     await expect.poll(() => deepFocus(revision)).toBe(true);
     expect(await activate(recipe, revision, "keyboard"), "Enter reaches the native revision action").toBe("keyboard");
     await expect.poll(async () => (await runCanvasState(canvas)).selected).toBe(revisionStep);

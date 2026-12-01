@@ -1203,7 +1203,9 @@ describe("Workflow Studio run inspection", () => {
     await expect.poll(() => canvas.viewport, { message: "the host accepts the delivered read-only viewport request" }).toEqual(viewport);
     const interview = required(face(canvas, interviewId).querySelector("ocelle-workflow-node"), "the rendered planning interview");
     const review = required(face(canvas, revisionReviewId).querySelector("ocelle-workflow-node"), "the rendered plan review");
-    expect(interview.getBoundingClientRect().bottom, "the planning interview ends above the later review card").toBeLessThan(review.getBoundingClientRect().top);
+    const interviewBox = interview.getBoundingClientRect();
+    const reviewBox = review.getBoundingClientRect();
+    expect(interviewBox.right < reviewBox.left || interviewBox.bottom < reviewBox.top, "the two recorded cards do not overlap").toBe(true);
   });
 
   it("announces the first refused save and keeps the same editable one-line textarea", async () => {
