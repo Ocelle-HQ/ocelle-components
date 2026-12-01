@@ -42,3 +42,74 @@
   gap: var(--ocelle-space-2);
   margin: 0;
 }
+
+[data-story="workflow-studio-run-inspection"] {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: var(--ocelle-space-3);
+  padding: var(--ocelle-space-2);
+}
+
+[data-story="workflow-studio-run-inspection"] [data-run-steps],
+[data-story="workflow-studio-run-inspection"] [data-workflow-detail] {
+  display: grid;
+  justify-items: start;
+  min-inline-size: 0;
+  gap: var(--ocelle-space-3);
+  padding: var(--ocelle-space-2);
+}
+
+[data-story="workflow-studio-run-inspection"] [data-run-status] {
+  display: flex;
+  align-items: center;
+  gap: var(--ocelle-space-2);
+  margin: 0;
+}
+
+[data-story="workflow-studio-run-inspection"] [data-workflow-canvas] {
+  inline-size: 100%;
+  block-size: calc(12 * var(--ocelle-target-min));
+}
+
+[data-story="workflow-studio-run-inspection"] [data-interview-form] {
+  display: grid;
+  justify-items: start;
+  gap: var(--ocelle-space-3);
+}
+
+[data-story="workflow-studio-run-inspection"] [data-interview-answer] {
+  inline-size: 100%;
+}
+
+[data-story="workflow-studio-run-inspection"] [data-save-answer] {
+  min-inline-size: var(--ocelle-target-min);
+  min-block-size: var(--ocelle-target-min);
+  padding-inline: var(--ocelle-space-3);
+  border: var(--ocelle-border-width) solid currentColor;
+  border-radius: var(--ocelle-radius-2);
+  background: var(--ocelle-color-sheet);
+  color: var(--ocelle-color-ink);
+  font: inherit;
+}
+
+[data-story="workflow-studio-run-inspection"] [data-save-answer]:focus-visible {
+  outline: var(--ocelle-focus-width) solid var(--ocelle-color-focus);
+  outline-offset: var(--ocelle-focus-offset);
+}
+
+[data-story="workflow-studio-run-inspection"] [data-interview-form] [role="status"] {
+  margin: 0;
+}
+
+[data-story="workflow-studio-run-inspection"] [data-run-timeline] ocelle-timeline-event p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+@media (forced-colors: active) {
+  [data-story="workflow-studio-run-inspection"] [data-save-answer]:focus-visible {
+    outline-color: Highlight;
+  }
+}
