@@ -4608,6 +4608,41 @@ describe("workflow canvas directional presentation in process", () => {
     expect(requests).toEqual([]);
   });
 
+  it("keeps the only visible perimeter route when its approach just clears the neighboring face", async () => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 0, y: 0 };
+    const destination = { nodeId: "publish", x: 340, y: 0 };
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    const from = faceBox(canvas, source.nodeId);
+    const initialDestination = faceBox(canvas, destination.nodeId);
+    const { size } = measuredDirectionalRoute(canvas);
+    const destinationY = Math.ceil(from.height / 2 + size / 2);
+    const width = from.width + initialDestination.width + size * 6;
+    sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: ${String(width)}px; }`, sheet.cssRules.length);
+    canvas.layout = [source, { ...destination, x: from.right, y: destinationY }];
+    await settle(canvas);
+
+    const map = mapOf(canvas);
+    const to = faceBox(canvas, destination.nodeId);
+    const bottom = Math.max(from.bottom, to.bottom);
+    const height = canvas.clientHeight - map.clientHeight + bottom + size - 1;
+    sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { block-size: ${String(height)}px; }`, sheet.cssRules.length);
+    await settle(canvas);
+    const approachClearance = to.top - routeAnchor(from, "right").y;
+    expect(approachClearance).toBeGreaterThanOrEqual(size / 2);
+    expect(approachClearance).toBeLessThan(size);
+    expect([from.top, from.left, from.right, map.clientHeight - bottom]).toEqual([0, 0, to.left, size - 1]);
+    expect(await axButtons()).toEqual(expect.arrayContaining(["Initial review", "Publish"]));
+
+    const { edge, arrow } = measuredDirectionalRoute(canvas);
+    const points = routeSamples(edge);
+    expect(points.every(({ x, y }) => x >= 0 && x <= map.clientWidth && y >= 0 && y <= map.clientHeight),
+      "the full route fits through the only available corridor").toBe(true);
+    expect(points.some((sample) => insideFace(sample, from) || insideFace(sample, to))).toBe(false);
+    expect(directionWitness(edge, arrow, from, to)).toEqual(visibleDirection);
+    expect(requests).toEqual([]);
+  });
+
   it("keeps the named branch usable when none of the perimeter corridors fit", async () => {
     const { canvas, sheet, requests } = await mount(true);
     const source = { nodeId: "review", x: 0, y: 0 };
