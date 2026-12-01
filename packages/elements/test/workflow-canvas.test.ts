@@ -4557,6 +4557,86 @@ describe("workflow canvas directional presentation in process", () => {
     expect(displayed.length, "the whole path connecting the visible faces and arrow stays in the map").toBe(samples.length);
   });
 
+  it.each(["source", "destination"] as const)("keeps the alternate route outside both faces when the right approach crosses the %s", async (blocked) => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 80, y: 0 };
+    const destination = { nodeId: "publish", x: 420, y: 0 };
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    const left = blocked === "source" ? destination : source;
+    const right = blocked === "source" ? source : destination;
+    canvas.layout = [{ ...left, x: source.x }, { ...right, x: source.x + faceBox(canvas, left.nodeId).width }];
+    await settle(canvas);
+
+    const from = faceBox(canvas, source.nodeId);
+    const to = faceBox(canvas, destination.nodeId);
+    expect(faceBox(canvas, right.nodeId).left).toBe(faceBox(canvas, left.nodeId).right);
+    expect(await axButtons()).toEqual(expect.arrayContaining(["Initial review", "Publish"]));
+    const { edge, arrow } = measuredDirectionalRoute(canvas);
+    const points = routeSamples(edge);
+    const map = mapOf(canvas);
+    expect(points.every(({ x, y }) => x >= 0 && x <= map.clientWidth && y >= 0 && y <= map.clientHeight),
+      "the entire alternate route is visible").toBe(true);
+    expect(points.some((sample) => insideFace(sample, from) || insideFace(sample, to)),
+      "the alternate route does not run under either face").toBe(false);
+    expect(directionWitness(edge, arrow, from, to)).toEqual(visibleDirection);
+    expect(requests).toEqual([]);
+  });
+
+  it.each(["top", "right"] as const)("keeps a visible perimeter route when its bend meets the %s edge exactly", async (boundary) => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 80, y: 58 };
+    const destination = { nodeId: "publish", x: 420, y: source.y };
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    const map = mapOf(canvas);
+    const { size } = measuredDirectionalRoute(canvas);
+    const room = size * 2;
+    canvas.layout = boundary === "top"
+      ? [{ ...source, y: room }, { ...destination, x: faceBox(canvas, source.nodeId).right, y: room }]
+      : [{ ...source, x: map.clientWidth - faceBox(canvas, source.nodeId).width - room, y: 250 },
+        { ...destination, x: map.clientWidth - faceBox(canvas, destination.nodeId).width - room,
+          y: 250 - faceBox(canvas, destination.nodeId).height }];
+    await settle(canvas);
+
+    const from = faceBox(canvas, source.nodeId);
+    const to = faceBox(canvas, destination.nodeId);
+    const { edge, arrow } = measuredDirectionalRoute(canvas);
+    const bounds = edge.getBBox();
+    expect(pointDistance(edge.getPointAtLength(0), routeAnchor(from, boundary))).toBeLessThan(0.1);
+    expect(pointDistance(edgeEnd(edge), routeAnchor(to, boundary))).toBeLessThan(0.1);
+    expect(boundary === "top" ? bounds.y : bounds.x + bounds.width).toBe(boundary === "top" ? 0 : map.clientWidth);
+    expect(directionWitness(edge, arrow, from, to)).toEqual(visibleDirection);
+    expect(requests).toEqual([]);
+  });
+
+  it("keeps the named branch usable when none of the perimeter corridors fit", async () => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 0, y: 0 };
+    const destination = { nodeId: "publish", x: 340, y: 0 };
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    const sourceWidth = faceBox(canvas, source.nodeId).width;
+    const width = sourceWidth + faceBox(canvas, destination.nodeId).width;
+    sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: ${String(width)}px; }`, sheet.cssRules.length);
+    canvas.layout = [source, { ...destination, x: sourceWidth }];
+    await settle(canvas);
+
+    const map = mapOf(canvas);
+    const { size } = measuredDirectionalRoute(canvas);
+    const bottom = Math.max(faceBox(canvas, source.nodeId).bottom, faceBox(canvas, destination.nodeId).bottom);
+    const height = canvas.clientHeight - map.clientHeight + bottom + size;
+    sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { block-size: ${String(height)}px; }`, sheet.cssRules.length);
+    await settle(canvas);
+    expect([faceBox(canvas, source.nodeId).left, faceBox(canvas, destination.nodeId).right]).toEqual([0, map.clientWidth]);
+    expect(map.clientHeight - bottom).toBe(size);
+    expect(visibleArrowCount(canvas, 0), "the viewport has no room for a visible perimeter detour").toBe(0);
+    expect(await axButtons()).toEqual(expect.arrayContaining(["Initial review", "Publish"]));
+
+    const follow = followAction("Follow Publish from Initial review via Approved");
+    await keyboardActivate(follow);
+    await settle(canvas);
+    expect(active()).toBe(action(canvas, destination.nodeId));
+    expect(requests).toEqual([]);
+  });
+
   it("keeps a visible exterior arrow between measured faces with a subpixel gap", async () => {
     const { canvas, sheet, requests } = await mount(true);
     const source = { nodeId: "review", x: 180, y: 58 };
