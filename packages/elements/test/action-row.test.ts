@@ -1009,7 +1009,7 @@ describe("ocelle-action-row's record presentation, in process", () => {
     await driver.mount(`${head}<ocelle-action-row id="r" layout="record" href="/files" title="File tooltip"${input}>${title}</ocelle-action-row>`);
     const row = byId("r") as Row;
     const control = controlOf(row);
-    control.focus();
+    row.focus();
     const before = await rowAccessibility();
     await driver.setAttribute("r", "unread-label", "Unread");
     const unread = await rowAccessibility();
@@ -1022,6 +1022,56 @@ describe("ocelle-action-row's record presentation, in process", () => {
     ]);
     expect(control.getAttribute("title")).toBe("File tooltip");
     expect(row.shadowRoot?.activeElement).toBe(control);
+  });
+
+  it("tracks the slotted title's current same-tree references and does not follow a reference chain", async () => {
+    await driver.mount(
+      '<span id="empty"></span><span id="cycle" aria-labelledby="picture"></span>' +
+      '<span id="external" aria-labelledby="other">External name</span><span id="other">Other name</span>' +
+      '<ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread">' +
+      '<img id="picture" alt="" aria-labelledby="missing empty cycle external"></ocelle-action-row>',
+    );
+    const row = byId("r") as Row;
+    const read = async () => {
+      const { name, description } = await rowAccessibility();
+      return [name, description];
+    };
+    const initial = await read();
+    byId("external").textContent = "";
+    await settled(row);
+    const cleared = await read();
+    byId("picture").setAttribute("aria-labelledby", "other cycle");
+    await settled(row);
+    const reassigned = await read();
+    byId("picture").setAttribute("aria-labelledby", "picture cycle");
+    await settled(row);
+    const cycled = await read();
+    expect({ initial, cleared, reassigned, cycled }).toEqual({
+      initial: ["External name", "Tooltip Unread"],
+      cleared: ["Tooltip", "Unread"],
+      reassigned: ["Other name", "Tooltip Unread"],
+      cycled: ["Tooltip", "Unread"],
+    });
+  });
+
+  it("uses only rendered generated text and honors the CSS text alternative for the record name", async () => {
+    const image = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E")';
+    const cases = [
+      { id: "after", pseudo: "after", css: 'content:"Generated after"', name: "Generated after" },
+      { id: "alternative", pseudo: "before", css: `content:${image} / "Text alternative"`, name: "Text alternative" },
+      { id: "empty-alternative", pseudo: "before", css: 'content:"Visual text" / ""', name: "Tooltip" },
+      { id: "whitespace", pseudo: "before", css: 'content:" "', name: "Tooltip" },
+      { id: "image", pseudo: "before", css: `content:${image}`, name: "Tooltip" },
+      { id: "display-none", pseudo: "before", css: 'content:"Visual text";display:none', name: "Tooltip" },
+      { id: "visibility-hidden", pseudo: "before", css: 'content:"Visual text";visibility:hidden', name: "Tooltip" },
+      { id: "hidden-reference", pseudo: "before", css: 'content:"Visual text"', name: "Tooltip", hidden: true },
+    ];
+    await driver.mount(`<style>${cases.map(({ id, pseudo, css }) => `#source-${id}::${pseudo}{${css}}`).join("")}</style>` + cases.map(({ id, hidden }) =>
+      `<span id="source-${id}"${hidden ? " hidden" : ""}></span><ocelle-action-row id="${id}" layout="record" href="/files" title="Tooltip" unread-label="Unread" aria-labelledby="source-${id}"></ocelle-action-row>`).join(""));
+    for (const { id, name } of cases) {
+      const observed = await rowAccessibility(id);
+      expect({ [id]: [observed.name, observed.description] }).toEqual({ [id]: [name, name === "Tooltip" ? "Unread" : "Tooltip Unread"] });
+    }
   });
 
   it("adds current emphasis to the title alone without changing how supporting text is rendered", async () => {

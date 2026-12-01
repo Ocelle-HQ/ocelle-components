@@ -74,7 +74,7 @@ function texted(element: Element): boolean {
 type NamingContext = "title" | "reference" | "hidden-reference";
 
 /** Changes to name sources that do not necessarily fire slotchange or alter text nodes. */
-const namingAttributes = ["hidden", "aria-hidden", "class", "style", "aria-label", "alt", "title"];
+const namingAttributes = ["hidden", "aria-hidden", "class", "style", "aria-label", "aria-labelledby", "alt", "title"];
 
 /** Deferred painting can leave text available to the native name. */
 function hiddenFromName(element: Element): boolean {
@@ -82,12 +82,28 @@ function hiddenFromName(element: Element): boolean {
   return element.ariaHidden === "true" || display === "none" || visibility !== "visible";
 }
 
-function hasNamingNode(node: Node, context: NamingContext): boolean {
+function hasNamingNode(node: Node, context: NamingContext, titleReferences?: Set<Element>): boolean {
   if (node instanceof Text) return node.data.trim() !== "";
-  return node instanceof Element && (context === "hidden-reference" || !hiddenFromName(node)) && hasNamingContent(node, context);
+  return node instanceof Element && (context === "hidden-reference" || !hiddenFromName(node))
+    && hasNamingContent(node, context, titleReferences);
 }
 
-function hasNamingContent(element: Element, context: NamingContext): boolean {
+/** Names can include rendered CSS strings, with any slash alternative replacing the visual content. */
+function hasGeneratedText(element: Element, pseudo: "::before" | "::after"): boolean {
+  const { content, display, visibility } = getComputedStyle(element, pseudo);
+  if (display === "none" || visibility !== "visible") return false;
+  const parts: readonly string[] = content.match(/url\("(?:\\.|[^"\\])*"\)|"(?:\\.|[^"\\])*"|\//g) ?? [];
+  return parts.slice(parts.indexOf("/") + 1).some((part) => part.startsWith('"') && part.slice(1, -1).trim() !== "");
+}
+
+function hasNamingContent(element: Element, context: NamingContext, titleReferences?: Set<Element>): boolean {
+  // A slotted descendant may name itself by reference. In that traversal, the native name ignores
+  // further aria-labelledby attributes, so a self-reference or cycle cannot recurse indefinitely.
+  if (titleReferences !== undefined) {
+    const labels = resolveIds(element, element.getAttribute("aria-labelledby") ?? undefined);
+    for (const label of labels) titleReferences.add(label);
+    if (labels.some(hasReferenceText)) return true;
+  }
   // Empty alt makes an image decorative; absence of alt allows its title as a fallback.
   const alternative = element instanceof HTMLImageElement
     ? (element.getAttribute("alt") ?? element.title)
@@ -95,7 +111,8 @@ function hasNamingContent(element: Element, context: NamingContext): boolean {
   // An ID reference normalizes whitespace even when a native slotted image does not.
   const alternativeName = context === "title" ? alternative : alternative?.trim();
   return Boolean(element.ariaLabel?.trim()) || Boolean(alternativeName)
-    || Array.from(element.childNodes).some((child) => hasNamingNode(child, context));
+    || Array.from(element.childNodes).some((child) => hasNamingNode(child, context, titleReferences))
+    || (context !== "hidden-reference" && (hasGeneratedText(element, "::before") || hasGeneratedText(element, "::after")));
 }
 
 /** A directly referenced hidden root may supply its subtree's name despite its visibility. */
@@ -780,8 +797,13 @@ export class OcelleActionRow extends LitElement {
   /** Resolves the moved ID references in the host's own tree (research.md R-04). */
   #resolve(): void {
     for (const name of references) this.#resolved[name] = resolveIds(this, this.#moved.get(name));
+  }
+
+  /** Observes current host and slotted naming references without retaining external targets after disconnect. */
+  #watchNamingReferences(labelledBy: ReadonlySet<Element>): void {
     this.#referenceText.disconnect();
-    for (const reference of this.#resolved["aria-labelledby"]) {
+    if (!this.isConnected) return;
+    for (const reference of labelledBy) {
       this.#referenceText.observe(reference, {
         characterData: true, childList: true, subtree: true, attributeFilter: namingAttributes,
       });
@@ -850,11 +872,11 @@ export class OcelleActionRow extends LitElement {
     return this.layout === "record" && href !== undefined;
   }
 
-  #hasNameBeforeTitle(labelledBy: readonly Element[]): boolean {
+  #hasNameBeforeTitle(labelledBy: readonly Element[], titleReferences: Set<Element>): boolean {
     if (this.#name() !== undefined || labelledBy.some(hasReferenceText)) return true;
     const titleNodes = Array.from(this.renderRoot.querySelectorAll<HTMLSlotElement>(".title slot"))
       .flatMap((slot) => slot.assignedNodes({ flatten: true }));
-    return Boolean(titleNodes.find((node) => hasNamingNode(node, "title")));
+    return Boolean(titleNodes.find((node) => hasNamingNode(node, "title", titleReferences)));
   }
 
   protected override render(): unknown {
@@ -895,6 +917,7 @@ export class OcelleActionRow extends LitElement {
     const inner = this.#control();
     if (inner === null) return;
     const labelledBy = this.#resolved["aria-labelledby"];
+    const namingReferences = new Set(labelledBy);
     inner.ariaLabelledByElements = labelledBy.length === 0 ? null : labelledBy;
     const record = this.#isRecord(linkHref(this.href, document.baseURI));
     const describedBy = this.#moved.get("aria-describedby") === undefined
@@ -905,12 +928,13 @@ export class OcelleActionRow extends LitElement {
       const title = this.renderRoot.querySelector(".title-description");
       // Supplying unread creates a description relationship, which takes precedence over the native tooltip.
       // Restore the tooltip's text in that relationship only when the tooltip did not provide the name.
-      if (describedBy.length === 0 && title !== null && title.textContent !== "" && this.#hasNameBeforeTitle(labelledBy)) {
+      if (describedBy.length === 0 && title !== null && title.textContent !== "" && this.#hasNameBeforeTitle(labelledBy, namingReferences)) {
         describedBy.push(title);
       }
       describedBy.push(unread);
     }
     inner.ariaDescribedByElements = describedBy.length === 0 ? null : describedBy;
+    this.#watchNamingReferences(namingReferences);
   }
 }
 
