@@ -774,7 +774,7 @@ describe("ocelle-action-row's record presentation, in process", () => {
     await driver.mount(cases.map(({ id, html }) =>
       `<ocelle-action-row id="${id}" layout="record" href="/files" title="Tooltip" unread-label="Unread">${html}</ocelle-action-row>`).join(""));
     for (const { id, name, description } of cases) {
-      expect(await rowAccessibility(id), id).toEqual({ role: "link", name, description, images: [] });
+      expect({ [id]: await rowAccessibility(id) }).toEqual({ [id]: { role: "link", name, description, images: [] } });
     }
   });
 
@@ -795,7 +795,7 @@ describe("ocelle-action-row's record presentation, in process", () => {
     await driver.mount(cases.map(({ id, html }) =>
       `${html}<ocelle-action-row id="${id}" layout="record" href="/files" title="Tooltip" unread-label="Unread" aria-labelledby="${id}-ref"></ocelle-action-row>`).join(""));
     for (const { id, name, description } of cases) {
-      expect(await rowAccessibility(id), id).toEqual({ role: "link", name, description, images: [] });
+      expect({ [id]: await rowAccessibility(id) }).toEqual({ [id]: { role: "link", name, description, images: [] } });
     }
   });
 
