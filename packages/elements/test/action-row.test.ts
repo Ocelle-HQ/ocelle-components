@@ -950,7 +950,11 @@ describe("ocelle-action-row's record presentation, in process", () => {
     oldReference.textContent = "Replaced";
     await settled(row);
     const replaced = updates.mock.calls.length;
+    updates.mockClear();
     row.remove();
+    newReference.textContent = "Removed";
+    await settled(row);
+    expect(updates).not.toHaveBeenCalled();
     row.setAttribute("unread-label", "Updated unread");
     await settled(row);
     updates.mockClear();
