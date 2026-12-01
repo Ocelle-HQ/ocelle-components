@@ -1,0 +1,43 @@
+name: Prove Workflow Studio Phase 2 exact scaffold and final test overlay
+on:
+  push:
+    branches: [ci/039-phase-2-overlay-ea7707af]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/039-workflow-studio-compositions
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  red-overlay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'ea7707af4c5d94fc74b4821818335ac429caae79', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'ea7707af4c5d94fc74b4821818335ac429caae79'
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-2"
+          printf '%s\n' 'phase 497be2ad33fb2637ea06bd368a4f74a0d9409d74' > "$dir/red-commits"
+          report() {
+            for f in "$dir"/red-commits "$dir"/tdd-check.json "$dir"/check-*.log; do
+              [[ -f "$f" ]] && base64 -w 2400 "$f" | sed "s/^/STUDIO_2_OVERLAY $(basename "$f") /"
+            done
+          }
+          trap report EXIT
+          .specify/extensions/story/scripts/tdd-check.sh 2 > "$RUNNER_TEMP/receipt.json"
+          jq -e --arg head 'ea7707af4c5d94fc74b4821818335ac429caae79' --arg red '497be2ad33fb2637ea06bd368a4f74a0d9409d74' '.head == $head and .head_exit == 1 and .final_tests_on_base_exit == 3 and .final_tests_on_scaffold_exit == 1 and .red_commits[0].sha == $red and (.red_commits[0].evidence.assertions | length == 10) and (.focused.scaffold.evidence.assertions | length == 10) and (.problems | length == 1) and (.problems[0] | startswith("final tests on HEAD:"))' "$RUNNER_TEMP/receipt.json" >/dev/null
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'ea7707af4c5d94fc74b4821818335ac429caae79', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:typecheck
+      - if: success() || failure()
+        run: pnpm run gate:lint
+      - if: success() || failure()
+        run: pnpm run gate:test-lint
