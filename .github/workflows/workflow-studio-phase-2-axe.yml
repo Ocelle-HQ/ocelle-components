@@ -1,0 +1,35 @@
+name: Audit the run inspection Storybook journey
+on:
+  push:
+    branches: [ci/039-phase-2-axe-4b39d152]
+permissions:
+  contents: read
+jobs:
+  accessibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '4b39d1524572b4ba4acca0f3fa8237a07f32e088', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:axe
+  seeded-axe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '4b39d1524572b4ba4acca0f3fa8237a07f32e088', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          export OCELLE_STUDIO_AXE_TREE="$(mktemp -d "$RUNNER_TEMP/studio-axe-plant.XXXXXX")"
+          node --input-type=module <<'JS'
+          import { buildRepoTree } from './gates/lib/plant-repo.ts';
+          await buildRepoTree(process.cwd(), 'gates/plants/axe/fail-unlabelled-button', process.env.OCELLE_STUDIO_AXE_TREE);
+          JS
+          code=0
+          node gates/bin/axe.ts --root "$OCELLE_STUDIO_AXE_TREE" > "$RUNNER_TEMP/seeded-axe.log" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/seeded-axe.log"
+          test "$code" = 1
+          grep -E '^axe: [0-9]+ findings in [0-9]+ story-theme runs' "$RUNNER_TEMP/seeded-axe.log"
