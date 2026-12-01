@@ -205,15 +205,20 @@ export function renderWorkflowStudioRunInspection({ compact = false } = {}) {
   canvas.addEventListener("ocelle-workflow-canvas-viewport-request", (event) => {
     canvas.viewport = (event as CustomEvent<WorkflowCanvasViewportRequestDetail>).detail.viewport;
   });
+  async function restoreInterviewFocus(): Promise<void> {
+    await layout.updateComplete;
+    const active = deepActive();
+    if (active !== null && active.getRootNode() !== layout.shadowRoot
+      && !opener.matches(":focus-within") && !dialog.matches(":focus-within")) return;
+    if (opener.checkVisibility({ visibilityProperty: true }) && !opener.busy) {
+      opener.focus();
+      if (opener.matches(":focus-within")) return;
+    }
+    selector.focus();
+  }
   dialog.addEventListener("ocelle-dialog-close", () => {
-    void layout.updateComplete.then(() => {
-      if (deepActive() !== null && !opener.matches(":focus-within") && !dialog.matches(":focus-within")) return;
-      if (opener.checkVisibility({ visibilityProperty: true }) && !opener.busy) {
-        opener.focus();
-        if (opener.matches(":focus-within")) return;
-      }
-      selector.focus();
-    });
+    // Let synchronous close listeners schedule their pane changes before reading updateComplete.
+    queueMicrotask(() => { void restoreInterviewFocus(); });
   });
 
   detail.append(back, status, facts, opener, canvas, timeline);
