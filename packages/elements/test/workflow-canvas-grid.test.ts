@@ -196,7 +196,7 @@ it("repaints the preferred exterior route after widening the canvas alone", asyn
   await expect.poll(() => ({
     mapWidth: map.clientWidth,
     direction: readArrow(map),
-  }), "the arrow and path reach the right edge of the fixed destination after widening")
+  }), { message: "the arrow and path reach the right edge of the fixed destination after widening" })
     .toEqual({ mapWidth: wideWidth, direction: { ...arrow, end: rightTip, tip: rightTip } });
 
   const preferred = path.getBBox();
@@ -230,7 +230,7 @@ it.each([
   await expect.poll(() => ({
     gridPeriod: readGrid(map).period,
     arrowWidth: readArrow(map).width,
-  }), "the painted geometry adopts the CSS spacing before any resize")
+  }), { message: "the painted geometry adopts the CSS spacing before any resize" })
     .toEqual({ gridPeriod: [spacing.pitch * viewport.scale, spacing.pitch * viewport.scale], arrowWidth: spacing.arrow });
 
   expect([map.clientWidth, map.clientHeight]).toEqual(mapSize);
