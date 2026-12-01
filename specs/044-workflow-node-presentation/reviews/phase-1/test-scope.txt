@@ -2,6 +2,10 @@ implementation-story storybook/stories/workflow-node.stories.ts
 packages/elements/test/workflow-node.test.ts
 packages/elements/test/browser/workflow-node.test.ts
 packages/elements/test/browser/workflow-canvas.test.ts
-packages/elements/test/browser/fixtures/workflow-node.html
-packages/elements/test/browser/fixtures/workflow-canvas-mixed.html
 storybook/test/integration/elements-stories.test.ts
+# Packaged fixtures are test support under test/** and are overlaid by the focused runner.
+# packages/elements/test/browser/fixtures/workflow-node.html
+# packages/elements/test/browser/fixtures/workflow-canvas-mixed.html
+ci-only gates/test/integration/visual-capture.test.ts
+ci-only gates/test/integration/visual-findings.test.ts
+ci-only gates/test/integration/visual.test.ts
