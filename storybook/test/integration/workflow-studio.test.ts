@@ -115,6 +115,7 @@ async function activate(
   control: Locator,
   gesture: "keyboard" | "touch",
   cdp?: CDPSession,
+  hitLayer?: Locator,
 ): Promise<string | null> {
   await recipe.evaluate((article) => { delete article.dataset.observedActivation; });
   const article = await recipe.elementHandle();
@@ -132,7 +133,26 @@ async function activate(
     await control.scrollIntoViewIfNeeded();
     const target = await control.boundingBox();
     if (target === null) throw new Error("The native touch target did not have a painted box");
-    const touchPoints = [{ x: target.x + target.width / 2, y: target.y + target.height / 2 }];
+    let point = { x: target.x + target.width / 2, y: target.y + target.height / 2 };
+    if (hitLayer !== undefined) {
+      const layer = await hitLayer.boundingBox();
+      if (layer === null) throw new Error("The whole-row touch target did not have a painted box");
+      point = { x: layer.x + layer.width / 2, y: layer.y + 3 };
+      if (point.y >= target.y || point.y >= layer.y + layer.height) {
+        throw new Error("The touch point must be inside the hit layer and above the native content box");
+      }
+      const hitsLayer = await hitLayer.evaluate((layerElement, { x, y }) => {
+        let hit = document.elementFromPoint(x, y);
+        while (hit !== null && hit.shadowRoot !== null) {
+          const inner = hit.shadowRoot.elementFromPoint(x, y);
+          if (inner === hit) break;
+          hit = inner;
+        }
+        return hit === layerElement;
+      }, point);
+      if (!hitsLayer) throw new Error("The row hit layer must receive the edge tap before browser touch adjustment");
+    }
+    const touchPoints = [point];
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   }
@@ -160,7 +180,6 @@ function narrowTarget(control: Locator, outlineWithin = "") {
     const minimum = Number.parseFloat(token) * (token.endsWith("rem") ? rootFont : 1);
     const outlineWidth = Number.parseFloat(style.outlineWidth);
     const outset = Math.max(0, outlineWidth + Number.parseFloat(style.outlineOffset));
-    const rect = element.getBoundingClientRect();
     const layer = outlined.getBoundingClientRect();
     const ring = { left: layer.left - outset, top: layer.top - outset, right: layer.right + outset, bottom: layer.bottom + outset };
     const parentOf = (node: Element): Element | null => {
@@ -181,8 +200,8 @@ function narrowTarget(control: Locator, outlineWithin = "") {
     }
     return {
       minimum,
-      width: rect.width,
-      height: rect.height,
+      width: layer.width,
+      height: layer.height,
       focus: {
         focused: element.matches(":focus-visible"),
         outline: style.outlineStyle !== "none" && outlineWidth > 0 && style.outlineColor !== "rgba(0, 0, 0, 0)",
@@ -801,7 +820,7 @@ it.each(["none", "active"] as const)("reaches real catalog tap targets and the h
     await add.waitFor({ state: "visible" });
     expect(await tabTo(page, add), "Tab reaches the compact Add action").toBe(true);
     expectUnclippedRunTarget(await narrowTarget(add, ".hit"), "Add Security review");
-    expect(await activate(recipe, add, "touch", cdp), "a CDP tap reaches the real catalog placement control").toBe("touch");
+    expect(await activate(recipe, add, "touch", cdp, add.locator(".hit")), "a CDP tap on the outer row edge reaches the real placement control").toBe("touch");
     await expect.poll(() => catalogInstances(recipe)).toEqual(["security-review-1"]);
     await showCatalogList(recipe);
 
