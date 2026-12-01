@@ -1,0 +1,105 @@
+{
+  "head": "756320e475f59a37955bdfbe74a941338bb92fea",
+  "tree": "94ed083a0b8ec395b096521a735acfd014d481d0",
+  "runId": "46721277027",
+  "attempt": "1",
+  "pin": {
+    "image": "mcr.microsoft.com/playwright",
+    "digest": "sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0",
+    "platform": "linux/amd64",
+    "tag": "v1.64.1-noble",
+    "node": "26.13.0",
+    "browser": "chromium_headless_shell-1248"
+  },
+  "engines": [
+    "docker",
+    "podman"
+  ],
+  "captureDriver": "34c2fe11f9a68d1fde43b3f9d5dff13a29782bd5",
+  "files": [
+    {
+      "name": "elements-ocelle-workflow-node--compact-types.light.png",
+      "sha256": "ea413a54f86739ca1be8d8bdc8ef7d85a4f98d7851ba1cccd4368cb308715ed4",
+      "blob": "4ea2158ed201b4a0608effe9fe54afc3f97144b1",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "elements-ocelle-workflow-node--compact-types.dark.png",
+      "sha256": "dea8356f3e18ca0d3fab4b328c44a9c2c22765df2e52d8bc7af14c9d3f619382",
+      "blob": "de199273e06178d13422d95e41dc09543d107f6c",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "elements-ocelle-workflow-node--compact-selected.light.png",
+      "sha256": "b0fb4b37e5bfade09398c595cc8c88b4f9729733e6351ec44dcefc05b6be361f",
+      "blob": "803b3f098d440b87cc5dac4637bc151dfbfd466f",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "elements-ocelle-workflow-node--compact-selected.dark.png",
+      "sha256": "3241a037c0bb0f6e17e653468b07852066da5381a70761f547f99c0ea27faeb1",
+      "blob": "33421309c8f1fbba2d25d7f10d6b19d68f643fb2",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "elements-ocelle-workflow-node--compact-focused.light.png",
+      "sha256": "2e2b15917d01ff2e77a487243c51de4ba06c7670f83d612528a9a071051987cd",
+      "blob": "97237a46fac1c9fc8b2681808188aab2cb31cb01",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "elements-ocelle-workflow-node--compact-focused.dark.png",
+      "sha256": "50b93c83b04d76278adc482e027451bbc46be96dcf900d78340fbec116334359",
+      "blob": "dc2222e73236e13af932af5fb2f41436b959898e",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "elements-ocelle-workflow-node--compact-waiting.light.png",
+      "sha256": "3d9097fd56c5f55ec7189e560efd3a12d3be4066ba3e6cf6a82eadd03f63a6da",
+      "blob": "5bb17ebce033bacb9d7a861f8a70b3e7a99a330b",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "elements-ocelle-workflow-node--compact-waiting.dark.png",
+      "sha256": "db99fe190f826cff74493019b987441c3a99a387c7f9957ca5867292201c4a48",
+      "blob": "b6daf619a1045da3161a11b817c5641c0f14d2a8",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "elements-ocelle-workflow-node--compact-invalid.light.png",
+      "sha256": "85b7c5e2747096e2739bec8d33ee5e84f065575da1a90788b718cc3b778ead5f",
+      "blob": "fc4c96bde1f52a85fa0b26ceba0bed69ea5cf214",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "elements-ocelle-workflow-node--compact-invalid.dark.png",
+      "sha256": "bd9a14b15222168171ee5012743ab3e72cf17450102290d6d0133369ec15b786",
+      "blob": "de758f30a9921b5ae9767a96185f9f0092ec7611",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "elements-ocelle-workflow-node--compact-selected-focused.light.png",
+      "sha256": "81c8788e038907a614e4a7c7118824d3fe39068d26a808e8ac30b36583ebcf9f",
+      "blob": "46eac7c95a07d1e1daf66c09ecafb8421df743e7",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "elements-ocelle-workflow-node--compact-selected-focused.dark.png",
+      "sha256": "c824f029743af4f79d3e6191b55b25916e2cbaf8ba2d186352cf04f5e4b9f1c7",
+      "blob": "c03af0713e0da618c5839c58cf2393be9e81a335",
+      "width": 1280,
+      "height": 800
+    }
+  ]
+}
