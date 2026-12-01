@@ -484,8 +484,13 @@ async function expectRunTimeline(recipe: Locator, answer: string): Promise<void>
   const review = events.nth(1);
   expect(await recorded.isVisible()).toBe(true);
   expect(await review.isVisible()).toBe(true);
-  const recordedText = await recorded.innerText();
-  const reviewText = await review.innerText();
+  const [recordedText, reviewText] = await events.evaluateAll((items) => items.map((item) => {
+    const assigned = item.querySelector("slot")?.assignedElements()[0];
+    if (!(assigned instanceof HTMLElement) || assigned.getClientRects().length === 0) {
+      throw new Error("Each accessible timeline item must display its assigned run event");
+    }
+    return assigned.innerText;
+  }));
   expect(recordedText).toContain("Mira Example");
   expect(recordedText).toMatch(/data owner/i);
   expect(recordedText).toContain("Answer recorded");
