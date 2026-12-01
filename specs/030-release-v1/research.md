@@ -555,8 +555,10 @@ procedure below).
   off; "Prevent self-review" off (the operator pushes the tag and is the only reviewer, so with it on the release
   could never be approved); no environment secrets. The implementation re-checks GitHub's exact labels.
 - **O5 settings**: a tag ruleset on `refs/tags/v*` restricting creation, update, deletion and force pushes; bypass
-  list: the operator's account only (no app, team, role or agent identity; an empty list would block the operator
-  too).
+  list: the Repository admin role only (no other role, team, app, deploy key or agent identity; an empty list would
+  block the operator too), with the operator as the repository's only admin and the agents' GitHub identity, and
+  any app it acts through, holding no admin role (amended by the operator decision in
+  `reviews/phase-5/operator-o5-bypass-decision.md`).
 - **Identities** (PLAN-A11Y-SECURITY-1-001, R-16): O4 and O5 each record how the operator confirmed the agents'
   GitHub identity, and O8 re-confirms every setting of O4 and O5.
 

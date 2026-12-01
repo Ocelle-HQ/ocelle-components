@@ -1,22 +1,3 @@
-<!--
-Sync Impact Report (2026-12-01, mission 030-release-v1, tasks.md T061)
-- Version change: 1.3.1 -> 1.4.0 (MINOR: materially expanded guidance, a new exception to a
-  supply-chain rule; operator decision PLAN-CORRECTNESS-1-007 (b))
-- Modified principles: none
-- Modified sections: Technology, Licence and Supply Chain
-  - Packages: the repository has been public since 2026-11, before 1.0.0 (was: internal until
-    1.0.0, public with it); publishing is by the release workflow's OIDC identity, with provenance
-  - Stack: a peer range on a workspace package (`@ocelle/tokens` at `^<version>`) is the one
-    exception to exact pins
-  - Secrets: no long-lived publish credential in the repository or CI secrets (was: the npm
-    publish token lives only in CI secrets); a one-time bootstrap credential, if any, is held by
-    the operator only, never reaches CI and is revoked after use
-  - `SECURITY.md` exists (present tense; it was in place before the repository went public)
-- Added sections: none
-- Removed sections: none
-- Templates: none read these lines (plan, spec and tasks templates unchanged)
-- Follow-up TODOs: none
--->
 # Ocelle Components Constitution
 
 ## Core Principles

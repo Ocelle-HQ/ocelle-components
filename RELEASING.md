@@ -16,9 +16,11 @@ No agent takes one, and no workflow takes one on the operator's behalf. Agents w
 names (the pre-tag pull request, a version-bump pull request); the operator merges them.
 
 The GitHub identity agents use is not the operator's account, is not a required reviewer of the `npm-publish`
-environment and is not on the bypass list of the `v*` tag ruleset. These two GitHub settings are the barrier between
-an agent and a release: an agent cannot push a `v*` tag, and cannot approve the deployment that publishes. O4 and O5
-record how the operator confirms it.
+environment and is not on the bypass list of the `v*` tag ruleset. The bypass list is the Repository admin role
+only, and the operator is the repository's only admin: the agents' GitHub identity, and any app it acts through,
+holds no admin role. These two GitHub settings are the barrier between an agent and a release: an agent cannot push
+a `v*` tag, and cannot approve the deployment that publishes. O4 and O5 record how the operator confirms it, and O8
+re-confirms it.
 
 ## Readiness check
 
@@ -71,10 +73,12 @@ to the release workflow.
 **Where:** the operator's machine (a terminal outside any checkout of this repository) and each package's
 "Settings" page on npmjs.com.
 
-**Values:** placeholder version `0.0.0-bootstrap.0` under the dist-tag `bootstrap` (never `latest`); trusted
-publisher "GitHub Actions" with organization or user `Ocelle-HQ`, repository `ocelle-components`, workflow filename
-`release.yml`, environment name `npm-publish`; publishing access "Require two-factor authentication and disallow
-tokens".
+**Values:** placeholder version `0.0.0-bootstrap.0` under the dist-tag `bootstrap`. npm gives every package a
+`latest` dist-tag, so on this first publish it also points `latest` at the placeholder, and `latest` stays there
+until the workflow publishes `1.0.0`; anyone who installs the placeholder in that window reads in its README to
+install 1.0.0. Trusted publisher "GitHub Actions" with organization or user `Ocelle-HQ`, repository
+`ocelle-components`, workflow filename `release.yml`, environment name `npm-publish`; publishing access "Require
+two-factor authentication and disallow tokens".
 
 **When:** before the release, after O4 and O5, and at most 2 days before the tag: a trusted-publisher configuration
 that no publish has used within 2 days expires.
@@ -100,8 +104,9 @@ that no publish has used within 2 days expires.
 5. Push the tag (O7) within 2 days.
 
 **Confirm:** `npm view @ocelle/tokens dist-tags` (and the same for styles and elements) shows `bootstrap:
-0.0.0-bootstrap.0` and no `latest`; each package's settings page shows the trusted publisher with the four values
-above and "disallow tokens"; `npm whoami` answers that the operator is not logged in.
+0.0.0-bootstrap.0` and `latest: 0.0.0-bootstrap.0`, and no other dist-tag (`latest` moves to `1.0.0` when the
+workflow publishes, see O8); each package's settings page shows the trusted publisher with the four values above and
+"disallow tokens"; `npm whoami` answers that the operator is not logged in.
 
 ### O4. Create the protected environment `npm-publish`
 
@@ -118,9 +123,9 @@ tags" with one tag rule, `v*`; no environment secrets and no environment variabl
 **When:** before the release.
 
 **Confirm:** the environment's page shows the values above, and the operator checks that the agents' GitHub identity
-is not among the required reviewers: the operator compares the login agents use (the author of their commits and
-pull requests) with the reviewer list and with the operator's own login, and records both logins in the release
-issue (#11).
+is not among the required reviewers: the operator compares the login agents use (the account that opens their pull
+requests, the pull request's author) with the reviewer list and with the operator's own login, and records both
+logins in the release issue (#11).
 
 ### O5. Protect release tags with a ruleset, and add the agent-side deny rules
 
@@ -130,17 +135,20 @@ issue (#11).
 (`.claude/settings.json`), which agents do not change themselves.
 
 **Values:** target tags matching `v*` (`refs/tags/v*`); enforcement "Active"; rules "Restrict creations", "Restrict
-updates", "Restrict deletions" and "Block force pushes"; bypass list: the operator's account only (no app, team, role
-or agent identity; an empty list would block the operator too). Agent-side deny rules, a convenience on top of the
-ruleset: `git push` of `refs/tags/*` and of `v*` refs, `git push --tags`, `git push --follow-tags`, `git tag`,
-`gh release`, `gh workflow run release.yml`, and the npm verbs `login`, `adduser`, `token`, `trust`, `deprecate`,
-`dist-tag`, `unpublish`, `access` and `owner`.
+updates", "Restrict deletions" and "Block force pushes"; bypass list: the Repository admin role only (no other
+role, team, app, deploy key or agent identity; an empty list would block the operator too), with the operator as the
+repository's only admin (operator decision, `specs/030-release-v1/reviews/phase-5/operator-o5-bypass-decision.md`).
+Agent-side deny rules, a convenience on top of the ruleset: `git push` of `refs/tags/*` and of `v*` refs,
+`git push --tags`, `git push --follow-tags`, `git tag`, `gh release`, `gh workflow run release.yml`, and the npm
+verbs `login`, `adduser`, `token`, `trust`, `deprecate`, `dist-tag`, `unpublish`, `access` and `owner`.
 
 **When:** before the release.
 
-**Confirm:** the ruleset's page shows the values above, and the operator checks that the agents' GitHub identity is
-not the operator's account and is not on the bypass list (the same two logins as in O4), and records it in the
-release issue (#11). The deny rules show in the agent permission settings.
+**Confirm:** the ruleset's page shows the values above. In the repository's Settings, "Collaborators and teams"
+(and, for apps, "GitHub Apps" under "Integrations"), the operator checks that the operator is the repository's only
+admin, and that the agents' GitHub identity (the same two logins as in O4), and any app it acts through, holds no
+admin role, so is not on the bypass list. The operator records it in the release issue (#11). The deny rules show in
+the agent permission settings.
 
 ### O6. Add the new required checks to the `main` ruleset
 
@@ -199,7 +207,8 @@ environment. The operator opens "Review deployments", checks that the run is the
 2. Confirm that no credential remains: `npm whoami` answers that the operator is not logged in; the operator's
    npm "Access Tokens" page lists no token that can publish an `@ocelle` package; the repository and the
    `npm-publish` environment have no secret.
-3. Re-confirm every setting of O4 and O5, the agents' GitHub identity included.
+3. Re-confirm every setting of O4 and O5, the agents' GitHub identity included: the operator is still the
+   repository's only admin, and neither the agents' identity nor any app it acts through holds an admin role.
 4. Close #11 with the run's URL and the result of the install check.
 
 **Confirm:** `npm view @ocelle/tokens dist-tags` (and styles and elements) shows `latest: 1.0.0` and no

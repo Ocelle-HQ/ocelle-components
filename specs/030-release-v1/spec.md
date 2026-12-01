@@ -268,7 +268,9 @@ of FR-040 to FR-045 against them.
   gate; otherwise it fails before approval.
 - **Someone other than the operator pushes a `v*` tag.** The tag ruleset (O5) blocks it; the environment approval
   (O4) is a second barrier. This includes an agent: the GitHub identity agents use is not the operator's account, is
-  not on the tag ruleset's bypass list and is not a reviewer of the environment (O4, O5, FR-043).
+  not on the tag ruleset's bypass list (the Repository admin role, which neither it nor any app it acts through
+  holds) and is not a reviewer of the environment (O4, O5, FR-043; amended by the operator decision in
+  `reviews/phase-5/operator-o5-bypass-decision.md`).
 - **A fork's pull request.** The publish path does not run on pull requests at all. The dry-run path (FR-027) and
   the workflow's static check run on pull requests, including from forks, without any secret, identity token or
   publish job, so a fork cannot reach a publish.
@@ -434,7 +436,9 @@ of FR-040 to FR-045 against them.
   is never moved; lockstep `x.y.z+1` through a version-bump pull request whose contents the procedure lists); and "a
   wrong tarball means 1.0.1", by the same version-bump pull request (research.md R-15). It MUST state that the GitHub identity agents use is not the operator's account, is not on the `v*` tag
   ruleset's bypass list and is not a reviewer of the protected environment, and O4 and O5 MUST record how the
-  operator confirmed it.
+  operator confirmed it. The bypass list is the Repository admin role only; the operator is the repository's only
+  admin, and the agents' GitHub identity, and any app it acts through, holds no admin role; O5 confirms it and O8
+  re-confirms it (amended by the operator decision in `reviews/phase-5/operator-o5-bypass-decision.md`).
 - **FR-044**: Spec 001's FR-020 and `contracts/ci-checks.md` MUST gain the new gates (pack contents, release
   readiness, release workflow static check) by amendment, in op 023's style, and spec 001's `contracts/plants.md`
   MUST gain the plant-form changes the plan needs for them; FR-032 is not touched. `contracts/ci-checks.md` MUST also
@@ -454,7 +458,7 @@ procedure lists them, FR-043):
 | O2 | Private vulnerability reporting on | done per op 023 decision Q3 (a); re-confirm in settings before the tag |
 | O3 | Configure the trusted publisher for each package on the registry (after the bootstrap the plan defines, if one is needed); hold and revoke any bootstrap credential | before the release |
 | O4 | Create the protected environment the publish job uses: the operator's account as the only required reviewer, deployments limited to `v*` tags, administrator bypass off, "Prevent self-review" off (the operator is both the tag pusher and the only reviewer), no environment secrets; confirm the agents' GitHub identity is not a reviewer | before the release |
-| O5 | Add a ruleset protecting release tags (`v*`): creation, update, deletion and force push restricted, bypass list naming only the operator's account; confirm the agents' GitHub identity is not the operator's and is not on the bypass list; add the agent-side deny rules for tag pushes, `gh release` and the npm account verbs to the agent permission settings (the plan lists them; the ruleset is the barrier, the deny rules a convenience) | before the release |
+| O5 | Add a ruleset protecting release tags (`v*`): creation, update, deletion and force push restricted, bypass list naming only the Repository admin role; confirm the operator is the repository's only admin, and that the agents' GitHub identity is not the operator's and, with any app it acts through, holds no admin role, so is not on the bypass list (operator decision `reviews/phase-5/operator-o5-bypass-decision.md`; O8 re-confirms it); add the agent-side deny rules for tag pushes, `gh release` and the npm account verbs to the agent permission settings (the plan lists them; the ruleset is the barrier, the deny rules a convenience) | before the release |
 | O6 | Add the new required checks (FR-006, FR-014, FR-026) to the `main` ruleset | after this mission merges |
 | O7 | Push the `v1.0.0` tag on the release commit and approve the environment deployment | at release |
 | O8 | After the install check passes, revoke any bootstrap credential, confirm none remains, close #11 | after release |

@@ -109,9 +109,12 @@ uncovered token names, grouped by first name segment; research.md R-09). Then th
 ## Release tag
 
 `v<semver>` on a commit of `main`; its push is the only trigger of `release.yml`. Protected by a tag ruleset (O5) on
-`refs/tags/v*`: creation, update, deletion and force pushes restricted; bypass list: the operator's account only (no
-app, team, role or agent identity; an empty list would block the operator too). The GitHub identity agents use is
-not the operator's account and is not on the bypass list; O5 records how the operator confirmed it, O8 re-confirms.
+`refs/tags/v*`: creation, update, deletion and force pushes restricted; bypass list: the Repository admin role only
+(no other role, team, app, deploy key or agent identity; an empty list would block the operator too), with the
+operator as the repository's only admin (operator decision `reviews/phase-5/operator-o5-bypass-decision.md`: a
+ruleset's bypass list may not take a single user account). The GitHub identity agents use is not the operator's
+account and, with any app it acts through, holds no admin role, so is not on the bypass list; O5 records how the
+operator confirmed it, O8 re-confirms.
 The operator moves a release tag (delete and re-push through the bypass) only while no package of its version is on
 the registry, and records it in the release issue; once any package of the version is published, the tag is never
 moved and the fix ships as lockstep `x.y.z+1` (research.md R-15, failure procedure).

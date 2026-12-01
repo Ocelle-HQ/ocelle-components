@@ -9,15 +9,18 @@ $ node gates/bin/plants.ts -- --affected c4abe0f92155da7a2d9e2a6baf45b88f14c8752
 plants: affected since c4abe0f92155da7a2d9e2a6baf45b88f14c87520: no plant selected, 0 of 408 plants judged; not the Plants check
 ```
 
-The selection, listed first with `pnpm run gate:plants -- --affected c4abe0f9 --list` (exit 0):
+The selection, listed first with `pnpm run gate:plants -- --affected c4abe0f92155da7a2d9e2a6baf45b88f14c87520 --list`
+(exit 0):
 
 ```text
-$ node gates/bin/plants.ts -- --affected c4abe0f9 --list
-plants: affected since c4abe0f9: 0 of 408 plants selected, none judged (--list)
+$ node gates/bin/plants.ts -- --affected c4abe0f92155da7a2d9e2a6baf45b88f14c87520 --list
+plants: affected since c4abe0f92155da7a2d9e2a6baf45b88f14c87520: 0 of 408 plants selected, none judged (--list)
 ```
 
-Both ran with the working tree equal to the green commit's content (the changes staged for it, `RELEASING.md`
-included). No plant was selected, so none was judged; this is "no plant selected", not "plants passed". CI's
+Both were re-run for review round 1's fixes, with the working tree equal to the fix commit's content (the
+constitution without its Sync Impact Report, `RELEASING.md` O3, O4, O5 and O8, and the `spec.md`, `data-model.md`,
+`research.md` and `tasks.md` amendments). The fix changes documents only, so the selection is the same as the green
+commit's. No plant was selected, so none was judged; this is "no plant selected", not "plants passed". CI's
 required Plants check still judges every plant.
 
 **No gate or plant in this phase (T066).** Phase 5 changes documents only: `RELEASING.md` (new), `CONTRIBUTING.md`,
