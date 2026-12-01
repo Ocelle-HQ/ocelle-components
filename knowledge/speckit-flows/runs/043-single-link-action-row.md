@@ -21,7 +21,7 @@ sources:
 
 | Phase | Title | Tasks done | Rounds | Blocking per round | Verdict | TDD check | Red commits | Disputed | Accepted |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | User Story 1 — Hear one accurate action name | 5/5 | 1 | 0 | approved | red | 2 | 0 | no |
-| 2 | User Story 2 — Scan and open a record | 8/8 | 1 | 0 | approved | red | 4 | 0 | no |
+| 1 | User Story 1 — Hear one accurate action name | 5/5 | 1 | 0 | approved | pass | 2 | 0 | no |
+| 2 | User Story 2 — Scan and open a record | 8/8 | 1 | 0 | approved | pass | 4 | 0 | no |
 
 Review files: `specs/043-single-link-action-row/reviews/`.
