@@ -150,22 +150,25 @@ async function selection(recipe: Locator): Promise<{ selected: string | null; re
   }, reviewId);
 }
 
-function narrowTarget(control: Locator) {
-  return control.evaluate((element) => {
-    const style = getComputedStyle(element);
-    const token = style.getPropertyValue("--ocelle-target-min").trim();
+function narrowTarget(control: Locator, outlineWithin = "") {
+  return control.evaluate((element, selector) => {
+    const outlined = selector === "" ? element : element.querySelector(selector);
+    if (outlined === null) throw new Error("The focused control did not render its outline layer");
+    const style = getComputedStyle(outlined);
+    const token = getComputedStyle(element).getPropertyValue("--ocelle-target-min").trim();
     const rootFont = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
     const minimum = Number.parseFloat(token) * (token.endsWith("rem") ? rootFont : 1);
     const outlineWidth = Number.parseFloat(style.outlineWidth);
     const outset = Math.max(0, outlineWidth + Number.parseFloat(style.outlineOffset));
     const rect = element.getBoundingClientRect();
-    const ring = { left: rect.left - outset, top: rect.top - outset, right: rect.right + outset, bottom: rect.bottom + outset };
+    const layer = outlined.getBoundingClientRect();
+    const ring = { left: layer.left - outset, top: layer.top - outset, right: layer.right + outset, bottom: layer.bottom + outset };
     const parentOf = (node: Element): Element | null => {
       const root = node.getRootNode();
       return node.assignedSlot ?? node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
     };
     const clippedBy: string[] = [];
-    for (let ancestor = parentOf(element); ancestor !== null; ancestor = parentOf(ancestor)) {
+    for (let ancestor = parentOf(outlined); ancestor !== null; ancestor = parentOf(ancestor)) {
       const parentStyle = getComputedStyle(ancestor);
       const box = ancestor.getBoundingClientRect();
       const left = box.left + ancestor.clientLeft;
@@ -187,7 +190,7 @@ function narrowTarget(control: Locator) {
         clippedBy,
       },
     };
-  });
+  }, outlineWithin);
 }
 
 function layoutOf(recipe: Locator): Locator {
@@ -659,4 +662,192 @@ it.each(["none", "active"] as const)("retains a multiline built run draft throug
   });
   expect(audit.inlineMarkup, "the rendered narrow run uses no inline scripts, styles or event handlers").toEqual([]);
   expect(audit.outside, "all requests during the narrow run stay on the Storybook origin").toEqual([]);
+}, 60_000);
+
+const catalogStory = "workflow-studio-catalog-upgrades--journey";
+const catalogRecipe = '[data-story="workflow-studio-catalog-upgrades"]';
+const currentCatalogDigest = "sha256:" + "0123456789abcdef".repeat(4);
+const offeredCatalogDigest = "sha256:" + "fedcba9876543210".repeat(4);
+const defaultCatalogReviewer = "Rowan Example";
+
+function catalogDialog(recipe: Locator): Locator {
+  return recipe.getByRole("dialog", { name: "Compare Security review versions", exact: true });
+}
+
+function catalogInstances(recipe: Locator): Promise<(string | null)[]> {
+  return recipe.locator("[data-select-instance]").evaluateAll((actions) => actions.map((action) => action.getAttribute("data-select-instance")));
+}
+
+async function expectCatalogVersion(digestControl: Locator, version: string, digest: string): Promise<void> {
+  const code = digestControl.locator('[part~="code"]');
+  await expect.poll(() => code.textContent()).toBe(digest);
+  expect(await code.isVisible(), "the version digest is visibly rendered in the code block").toBe(true);
+  expect(await digestControl.locator("..").getByText(version, { exact: true }).isVisible(), "the version is visible alongside its digest").toBe(true);
+}
+
+async function expectCatalogOffer(recipe: Locator): Promise<void> {
+  const comparison = recipe.locator("ocelle-dialog[data-upgrade-comparison]");
+  const groups = await comparison.locator("[data-pinned-digest], [data-offered-digest]").evaluateAll((digests) =>
+    digests.map((digest) => digest.parentElement?.querySelector("h3")?.textContent)
+  );
+  expect(groups, "the current version precedes the offered version in the rendered comparison").toEqual(["Previous", "New"]);
+  await expectCatalogVersion(comparison.locator("[data-pinned-digest]"), "1.0.0", currentCatalogDigest);
+  await expectCatalogVersion(comparison.locator("[data-offered-digest]"), "1.1.0", offeredCatalogDigest);
+  expect(await comparison.locator("[data-upgrade-capabilities]").getByText("metrics:write", { exact: true }).isVisible(),
+    "the offer shows the added outbound capability").toBe(true);
+}
+
+async function observeCatalogClose(recipe: Locator): Promise<void> {
+  await recipe.evaluate((article) => {
+    delete article.dataset.observedCatalogClose;
+    article.addEventListener("ocelle-dialog-close", (event) => {
+      if (!(event instanceof CustomEvent) || !(event.target instanceof HTMLElement) || !event.target.matches("ocelle-dialog[data-upgrade-comparison]")) return;
+      const { reason } = event.detail as { readonly reason: string };
+      article.dataset.observedCatalogClose = reason;
+    }, { once: true });
+  });
+}
+
+async function showCatalogList(recipe: Locator): Promise<void> {
+  await layoutOf(recipe).evaluate(async (layout: HTMLElementTagNameMap["ocelle-list-detail"]) => {
+    layout.detailOpen = false;
+    await layout.updateComplete;
+  });
+}
+
+it("uses the built catalog by keyboard to compare, dismiss and explicitly upgrade only one placed instance", async () => {
+  const { out } = inject("storybook");
+  expect(builtStoryIds(out), `built Storybook index contains ${catalogStory}`).toContain(catalogStory);
+
+  const audit = await withStudio(out, { width: wide, forcedColors: "none", reducedMotion: "no-preference" }, { id: catalogStory, selector: catalogRecipe }, async (page, recipe) => {
+    const add = button(recipe, "Add Security review");
+    await add.waitFor({ state: "visible" });
+    expect(await catalogInstances(recipe)).toEqual([]);
+    expect(await tabTo(page, add), "the catalog entry is reachable by Tab").toBe(true);
+    expect(await activate(recipe, add, "keyboard"), "Enter reaches the first placement control").toBe("keyboard");
+    await expect.poll(() => catalogInstances(recipe)).toEqual(["security-review-1"]);
+    expect(await activate(recipe, add, "keyboard"), "Enter reaches the same entry for a second placement").toBe("keyboard");
+    await expect.poll(() => catalogInstances(recipe)).toEqual(["security-review-1", "security-review-2"]);
+
+    const first = button(recipe, "Select Security review 1");
+    const second = button(recipe, "Select Security review 2");
+    const reviewer = recipe.getByRole("combobox", { name: "Accountable reviewer", exact: true });
+    const pin = recipe.locator("[data-current-digest]");
+    expect(await activate(recipe, first, "keyboard"), "Enter selects the first rendered instance").toBe("keyboard");
+    await expectCatalogVersion(pin, "1.0.0", currentCatalogDigest);
+    await reviewer.waitFor({ state: "visible" });
+    expect(await reviewer.inputValue()).toBe(defaultCatalogReviewer);
+    expect(await tabTo(page, reviewer), "Tab reaches the first instance's native reviewer field").toBe(true);
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => reviewer.inputValue()).toBe(reviewerName);
+
+    expect(await activate(recipe, second, "keyboard"), "Enter selects the second rendered instance").toBe("keyboard");
+    await expect.poll(() => reviewer.inputValue()).toBe(defaultCatalogReviewer);
+    await expectCatalogVersion(pin, "1.0.0", currentCatalogDigest);
+    expect(await activate(recipe, first, "keyboard")).toBe("keyboard");
+    await expect.poll(() => reviewer.inputValue()).toBe(reviewerName);
+
+    const opener = button(recipe, "Compare available version");
+    expect(await tabTo(page, opener), "Tab reaches the comparison opener").toBe(true);
+    expect(await activate(recipe, opener, "keyboard"), "Enter reaches the native comparison opener").toBe("keyboard");
+    const dialog = catalogDialog(recipe);
+    await dialog.waitFor({ state: "visible" });
+    await expectCatalogOffer(recipe);
+    await expectCatalogVersion(pin, "1.0.0", currentCatalogDigest);
+    await observeCatalogClose(recipe);
+    expect(await activate(recipe, button(dialog, "Close"), "keyboard"), "Enter reaches the native dismissal action").toBe("keyboard");
+    await expect.poll(() => recipe.getAttribute("data-observed-catalog-close")).toBe("close-button");
+    await dialog.waitFor({ state: "hidden" });
+    await expect.poll(() => deepFocus(opener), { message: "dismissal restores focus to the visible comparison opener" }).toBe(true);
+    await expectCatalogVersion(pin, "1.0.0", currentCatalogDigest);
+    expect(await activate(recipe, second, "keyboard")).toBe("keyboard");
+    await expectCatalogVersion(pin, "1.0.0", currentCatalogDigest);
+    expect(await activate(recipe, first, "keyboard")).toBe("keyboard");
+
+    expect(await activate(recipe, opener, "keyboard")).toBe("keyboard");
+    await dialog.waitFor({ state: "visible" });
+    const accept = button(recipe, "Accept upgrade");
+    expect(await tabTo(page, accept), "Tab reaches the actual Accept action in the open dialog").toBe(true);
+    expect(await isInOpenDialog(accept)).toBe(true);
+    expect(await activate(recipe, accept, "keyboard"), "Enter reaches the explicit Accept action").toBe("keyboard");
+    await expectCatalogVersion(pin, "1.1.0", offeredCatalogDigest);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    expect(await reviewer.inputValue()).toBe(reviewerName);
+    expect(await activate(recipe, second, "keyboard")).toBe("keyboard");
+    await expectCatalogVersion(pin, "1.0.0", currentCatalogDigest);
+    await expect.poll(() => reviewer.inputValue()).toBe(defaultCatalogReviewer);
+    expect(await activate(recipe, first, "keyboard")).toBe("keyboard");
+    await expectCatalogVersion(pin, "1.1.0", offeredCatalogDigest);
+    await expect.poll(() => reviewer.inputValue()).toBe(reviewerName);
+  });
+  expect(audit.inlineMarkup, "the rendered catalog uses no inline scripts, styles or event handlers").toEqual([]);
+  expect(audit.outside, "all requests from navigation through the catalog journey stay on the Storybook origin").toEqual([]);
+}, 60_000);
+
+it.each(["none", "active"] as const)("reaches real catalog tap targets and the hidden-opener fallback at 320px with forced colours %s", async (forcedColors) => {
+  const { out } = inject("storybook");
+  expect(builtStoryIds(out), `built Storybook index contains ${catalogStory}`).toContain(catalogStory);
+
+  const audit = await withStudio(out, { width: narrow, forcedColors, reducedMotion: "reduce" }, { id: catalogStory, selector: catalogRecipe }, async (page, recipe) => {
+    expect(await page.evaluate(() => ({
+      width: innerWidth,
+      colours: matchMedia("(forced-colors: active)").matches,
+      reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    }))).toEqual({ width: narrow, colours: forcedColors === "active", reduced: true });
+
+    const cdp = await page.context().newCDPSession(page);
+    const add = button(recipe, "Add Security review");
+    await add.waitFor({ state: "visible" });
+    expect(await tabTo(page, add), "Tab reaches the compact Add action").toBe(true);
+    expectUnclippedRunTarget(await narrowTarget(add, ".hit"), "Add Security review");
+    expect(await activate(recipe, add, "touch", cdp), "a CDP tap reaches the real catalog placement control").toBe("touch");
+    await expect.poll(() => catalogInstances(recipe)).toEqual(["security-review-1"]);
+    await showCatalogList(recipe);
+
+    const first = button(recipe, "Select Security review 1");
+    await first.waitFor({ state: "visible" });
+    expect(await activate(recipe, first, "touch", cdp), "a CDP tap reaches the actual instance selection action").toBe("touch");
+    const opener = button(recipe, "Compare available version");
+    await opener.waitFor({ state: "visible" });
+    expect((await layoutState(recipe)).detailOpen).toBe(true);
+    expect(await first.isVisible(), "the rendered compact detail route hides the list action").toBe(false);
+    await page.keyboard.press("Tab");
+    expect(await tabTo(page, opener), "Tab reaches the narrow comparison opener").toBe(true);
+    expectUnclippedRunTarget(await narrowTarget(opener), "Compare available version");
+
+    const openerNode = await opener.elementHandle();
+    expect(await activate(recipe, opener, "touch", cdp), "a CDP tap reaches the actual narrow comparison opener").toBe("touch");
+    const dialog = catalogDialog(recipe);
+    await dialog.waitFor({ state: "visible" });
+    const accept = button(recipe, "Accept upgrade");
+    await page.keyboard.press("Tab");
+    expect(await tabTo(page, accept), "Tab reaches the narrow Accept action inside the dialog").toBe(true);
+    expect(await isInOpenDialog(accept)).toBe(true);
+    expectUnclippedRunTarget(await narrowTarget(accept), "Accept upgrade");
+
+    await observeCatalogClose(recipe);
+    await showCatalogList(recipe);
+    expect(await openerNode.evaluate((control) => ({
+      connected: control.isConnected,
+      visible: control.getClientRects().length > 0,
+    })), "the same opener remains connected while the compact pane hides it").toEqual({ connected: true, visible: false });
+    await page.keyboard.press("Escape");
+    await expect.poll(() => recipe.getAttribute("data-observed-catalog-close")).toBe("escape");
+    await dialog.waitFor({ state: "hidden" });
+    expect((await layoutState(recipe)).detailOpen).toBe(false);
+    expect(await first.isEnabled()).toBe(true);
+    expect(await first.isVisible()).toBe(true);
+    await expect.poll(() => deepFocus(first), { message: "closing settles focus on the operable selected-instance fallback" }).toBe(true);
+
+    expect(await activate(recipe, first, "touch", cdp), "a CDP tap on the focused instance reopens its details").toBe("touch");
+    const pin = recipe.locator("[data-current-digest]");
+    await expectCatalogVersion(pin, "1.0.0", currentCatalogDigest);
+    expect(await activate(recipe, opener, "touch", cdp)).toBe("touch");
+    await dialog.waitFor({ state: "visible" });
+    expect(await activate(recipe, accept, "touch", cdp), "a CDP tap reaches the actual Accept action").toBe("touch");
+    await expectCatalogVersion(pin, "1.1.0", offeredCatalogDigest);
+  });
+  expect(audit.inlineMarkup, "the rendered compact catalog uses no inline scripts, styles or event handlers").toEqual([]);
+  expect(audit.outside, "all requests during the compact catalog journey stay on the Storybook origin").toEqual([]);
 }, 60_000);

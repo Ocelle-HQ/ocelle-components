@@ -6,6 +6,7 @@ import type { Browser, Locator, Page } from "playwright";
 import { build } from "vite";
 import { expect, inject, it } from "vitest";
 import { renderWorkflowStudioAuthoring } from "../../../../storybook/stories/workflow-studio-authoring.ts";
+import { renderWorkflowStudioCatalogUpgrades } from "../../../../storybook/stories/workflow-studio-catalog-upgrades.ts";
 import { renderWorkflowStudioRunInspection } from "../../../../storybook/stories/workflow-studio-run-inspection.ts";
 import { clean, launch, policy, serve, visit, type Served } from "./serve.ts";
 
@@ -266,6 +267,114 @@ it("navigates the read-only run and retains the refused interview answer with a 
       viewport: { x: 64, y: 0, scale: 1 },
       answerState: { sameField: true, value: "one hour", invalid: "true", error: "Answer could not be saved. Try again.", visibleError: true },
     });
+  } finally {
+    await browser?.close();
+    await server?.close();
+    await rm(temporary, { recursive: true, force: true });
+  }
+}, 45_000);
+
+const catalogSource = fileURLToPath(new URL("../../../../storybook/stories/workflow-studio-catalog-upgrades.ts", import.meta.url));
+
+async function stageCatalogUpgrades(temporary: string): Promise<string> {
+  const entry = join(temporary, "mount.ts");
+  const staged = join(temporary, "staged");
+  await writeFile(entry, `
+    import { renderWorkflowStudioCatalogUpgrades } from ${JSON.stringify(catalogSource)};
+    const { root, readSemanticSnapshot } = renderWorkflowStudioCatalogUpgrades({ seeded: true, compact: true });
+    root.addEventListener("ocelle-dialog-close", (event) => { root.dataset.catalogDismissal = event.detail.reason; });
+    globalThis.readStudioCatalog = readSemanticSnapshot;
+    document.getElementById("recipe-host").append(root);
+  `);
+  await build({
+    configFile: false,
+    root: temporary,
+    logLevel: "error",
+    build: { outDir: staged, lib: { entry, formats: ["es"], fileName: () => script } },
+  });
+  await copyFile(stylesheetSource, join(staged, stylesheet));
+  return staged;
+}
+
+function readCatalog(page: Page): Promise<string> {
+  return page.evaluate(() => (globalThis as typeof globalThis & { readStudioCatalog(): string }).readStudioCatalog());
+}
+
+it("dismisses the packaged catalog comparison and restores the visible instance action under strict CSP", async () => {
+  expect(renderWorkflowStudioCatalogUpgrades).toBeTypeOf("function");
+  const temporary = await mkdtemp(join(tmpdir(), "ocelle-studio-catalog-csp-"));
+  let server: Served | undefined;
+  let browser: Browser | undefined;
+  try {
+    const staged = await stageCatalogUpgrades(temporary);
+    server = await serve(built);
+    browser = await launch();
+    const { page, finish } = await visit(browser, server.origin, "workflow-studio.html", ["ocelle-elements.js", script, stylesheet]);
+    const response = await page.request.get(page.url());
+    expect(response.headers()["content-security-policy"]).toBe(policy);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const [asset, contentType] of [[script, "text/javascript"], [stylesheet, "text/css"]] as const) {
+      await page.route(`${server.origin}/${asset}`, (route) => route.fulfill({
+        path: join(staged, asset),
+        contentType: `${contentType}; charset=utf-8`,
+        headers: { "Content-Security-Policy": policy },
+      }));
+    }
+    await page.addStyleTag({ url: `${server.origin}/${stylesheet}` });
+    await page.addScriptTag({ type: "module", url: `${server.origin}/${script}` });
+
+    await page.getByRole("article", { name: "Catalog upgrades", exact: true }).waitFor({ state: "visible" });
+    const recipe = page.locator('article[data-story="workflow-studio-catalog-upgrades"]');
+    const layout = recipe.locator("ocelle-list-detail");
+    const openerHost = recipe.locator("[data-compare-upgrade]");
+    const opener = openerHost.getByRole("button", { name: "Compare available version", exact: true });
+    const initial = await readCatalog(page);
+    await opener.waitFor({ state: "visible" });
+    await trustedRunGesture(opener, "Compare available version", () => opener.press("Enter"));
+
+    const comparison = recipe.locator("[data-upgrade-comparison]");
+    const modal = comparison.getByRole("dialog", { name: "Compare Security review versions", exact: true });
+    await modal.waitFor({ state: "visible" });
+    expect(await modal.evaluate((element) => element.matches(":modal"))).toBe(true);
+    expect(await comparison.locator("[data-pinned-digest]").textContent()).toBe("sha256:" + "0123456789abcdef".repeat(4));
+    expect(await comparison.locator("[data-offered-digest]").textContent()).toBe("sha256:" + "fedcba9876543210".repeat(4));
+    expect(await readCatalog(page)).toBe(initial);
+
+    // The host switches the compact pane while the modal owns focus, leaving the opener mounted.
+    await layout.evaluate(async (element: HTMLElementTagNameMap["ocelle-list-detail"]) => {
+      element.detailOpen = false;
+      await element.updateComplete;
+    });
+    await openerHost.waitFor({ state: "hidden" });
+    expect(await openerHost.evaluate((element) => element.isConnected)).toBe(true);
+    const fallback = recipe.locator('[data-select-instance="security-review-1"]').locator("button");
+    await fallback.waitFor({ state: "visible" });
+    expect(await fallback.isEnabled()).toBe(true);
+
+    const close = modal.getByRole("button", { name: "Close", exact: true });
+    await trustedRunGesture(close, "Close catalog comparison", () => close.press("Enter"));
+    await expect.poll(() => recipe.getAttribute("data-catalog-dismissal")).toBe("close-button");
+    await modal.waitFor({ state: "hidden" });
+    expect(await readCatalog(page)).toBe(initial);
+    const selection = recipe.getByRole("button", { name: "Select Security review 1", exact: true });
+    const returnedToSelectedInstance = await selection.evaluate(async (target) => {
+      for (let frame = 0; frame < 24; frame += 1) {
+        let active = document.activeElement;
+        let nested = active?.shadowRoot?.activeElement;
+        while (nested !== null && nested !== undefined) {
+          active = nested;
+          nested = active.shadowRoot?.activeElement;
+        }
+        if (active === target) return true;
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => { resolve(); });
+        });
+      }
+      return false;
+    });
+    expect(await finish()).toEqual(clean);
+    expect(returnedToSelectedInstance).toBe(true);
   } finally {
     await browser?.close();
     await server?.close();
