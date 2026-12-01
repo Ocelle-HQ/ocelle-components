@@ -458,10 +458,15 @@ function reviewAction(node: WorkflowNode): HTMLButtonElement {
 }
 
 function visibleTextElement(root: ParentNode, text: string): Element | undefined {
-  return Array.from(root.querySelectorAll("*")).find((element) => {
+  const tree = root instanceof HTMLButtonElement ? root.getRootNode() : root;
+  const scope = tree instanceof ShadowRoot ? tree : root;
+  const face = root instanceof HTMLButtonElement ? root.getBoundingClientRect() : undefined;
+  return Array.from(scope.querySelectorAll("*")).find((element) => {
     const { visibility, opacity } = getComputedStyle(element);
     const ownText = Array.from(element.childNodes).filter((child) => child.nodeType === Node.TEXT_NODE).map((child) => child.textContent).join("");
-    return ownText.trim().replace(/\s+/gu, " ") === text && element.getBoundingClientRect().height > 0 && visibility === "visible" && Number(opacity) > 0;
+    const bounds = element.getBoundingClientRect();
+    const onFace = face === undefined || (bounds.top >= face.top && bounds.bottom <= face.bottom && bounds.left >= face.left && bounds.right <= face.right);
+    return ownText.trim().replace(/\s+/gu, " ") === text && bounds.height > 0 && onFace && visibility === "visible" && Number(opacity) > 0;
   });
 }
 
