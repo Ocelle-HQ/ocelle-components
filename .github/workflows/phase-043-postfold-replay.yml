@@ -1,0 +1,28 @@
+name: Verify exact green Action Row Phase 2
+on:
+  push:
+    branches: [ci/043-phase-2-final-replay-f820e3f3]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/043-single-link-action-row
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'f820e3f333c2ebb1667fabc6a4cdf54248b6d59d', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Replay the canonical Phase 2 red on the green candidate
+        shell: bash
+        run: |
+          set -uo pipefail
+          test "$(git rev-parse HEAD)" = 'f820e3f333c2ebb1667fabc6a4cdf54248b6d59d' || exit 2
+          .specify/extensions/story/scripts/tdd-check.sh 2 > "$RUNNER_TEMP/replay.json"
+          result=$?
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-2"
+          for f in "$dir"/tdd-check.json "$dir"/check-*.log; do base64 -w 2400 "$f" | sed "s/^/POSTFOLD_REPLAY $(basename "$f") /"; done
+          test "$result" = 0 || exit "$result"
+          jq -e --arg head 'f820e3f333c2ebb1667fabc6a4cdf54248b6d59d' --arg base '68a89d7550243abaae079166cbbf7bebb87e53f7' '.head == $head and .base == $base and .status == "pass" and .head_exit == 0 and (.problems | length == 0) and (.red_commits[0].evidence.assertions | length == 22) and (.focused.fixes | length == 0) and all(.focused.fixes[]; .evidence.status == "red") and ((.deferred_ci // []) | length == 4)' "$RUNNER_TEMP/replay.json" >/dev/null
