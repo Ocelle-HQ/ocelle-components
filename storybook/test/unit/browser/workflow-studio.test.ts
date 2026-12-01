@@ -1174,7 +1174,10 @@ describe("Workflow Studio run inspection", () => {
       events: [],
     });
     expect(root.querySelector("h2")?.textContent).toBe("Northbridge planning run");
+    expect(root.dataset.story).toBe("workflow-studio-run-inspection");
     expect([root.getAttribute("aria-label"), canvas.getAttribute("aria-label")]).toEqual(["Run inspection", "Run workflow"]);
+    expect([...root.querySelectorAll("section")].map((section) => section.getAttribute("aria-label"))).toEqual(["Run steps", "Run details"]);
+    expect(root.querySelector("ocelle-form-select")?.label).toBe("Select workflow step");
     expect([...root.querySelectorAll("ocelle-fact")].map((fact) => [fact.label, fact.textContent])).toEqual([
       ["Plan revision", "PLAN-007"], ["Decision", "Engineering review follows the planning interview"],
     ]);
@@ -1232,6 +1235,7 @@ describe("Workflow Studio run inspection", () => {
     expect(answer.getAttribute("aria-invalid")).toBe("true");
     expect(answer.getAttribute("aria-describedby")?.split(" ")).toContain(error.id);
     await expect.poll(() => answerHost.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(saveError);
+    expect(answer.required).toBe(true);
   });
 
   it("retains the exact multiline draft through the narrow pane transition and resubmits the edit", async () => {
@@ -1311,6 +1315,12 @@ describe("Workflow Studio run inspection", () => {
     save.form?.requestSubmit();
     expect(readSubmissions()).toEqual(["one hour", "one hour"]);
     expect(initialAttempts).toEqual([]);
+    expect(readSemanticSnapshot()).toBe(accepted);
+
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => fixture.panel.open).toBe(false);
+    await page.elementLocator(field(root, "[data-step-selector]")).selectOptions(revisionReviewId);
+    await expect.poll(() => root.querySelector("[data-run-status]")?.textContent).toBe("Reviewed");
     expect(readSemanticSnapshot()).toBe(accepted);
   });
 
