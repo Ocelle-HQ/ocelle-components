@@ -336,3 +336,115 @@ describe("ocelle-workflow-node recorded run inspection on built output under str
     expect(await finish()).toEqual(clean);
   });
 });
+
+
+describe("ocelle-workflow-node compact presentation on built output under strict CSP", () => {
+  it("uses the full narrow compact face as the trusted native selection target", async () => {
+    const { page, driver, finish } = await workflow("references");
+    await page.setViewportSize({ width: 320, height: 800 });
+    const face = await page.evaluate(async () => {
+      const node = document.querySelector<HTMLElementTagNameMap["ocelle-workflow-node"]>("#review");
+      const pane = node?.parentElement;
+      if (node == null || pane == null) throw new Error("the packaged review node must be mounted");
+      pane.id = "compact-test-pane";
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync("#compact-test-pane { inline-size: 248px; overflow: hidden; }");
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      node.setAttribute("presentation", "compact");
+      node.setAttribute("icon", "inbox");
+      node.setAttribute("type-label", "Repository integration and review");
+      node.setAttribute("label", "Review the complete evidence for the next software release");
+      await node.updateComplete;
+      await document.fonts.ready;
+      const button = node.shadowRoot?.querySelector("button");
+      if (button == null) throw new Error("the existing native selection button must render");
+      const box = node.getBoundingClientRect();
+      const action = button.getBoundingClientRect();
+      const clipping = pane.getBoundingClientRect();
+      const target = document.createElement("span");
+      sheet.insertRule("#compact-target-probe { display: block; inline-size: var(--ocelle-target-min); }");
+      target.id = "compact-target-probe";
+      pane.append(target);
+      const minimum = target.getBoundingClientRect().width;
+      target.remove();
+      return {
+        gap: Math.max(Math.abs(action.left - box.left), Math.abs(action.right - box.right),
+          Math.abs(action.top - box.top), Math.abs(action.bottom - box.bottom)),
+        fits: action.left >= clipping.left && action.right <= clipping.right && action.right <= innerWidth,
+        target: [action.width >= minimum, action.height >= minimum],
+        points: [
+          { x: box.left + 3, y: box.top + box.height / 2 },
+          { x: box.right - 3, y: box.top + box.height / 2 },
+          { x: box.left + box.width / 2, y: box.top + 3 },
+          { x: box.left + box.width / 2, y: box.bottom - 3 },
+        ],
+      };
+    });
+    for (const point of face.points) await page.mouse.click(point.x, point.y);
+    const pointerActivity = await page.evaluate(readWorkflowActivity);
+    const pointerFocus = await page.evaluate(readWorkflowFocus);
+    await page.keyboard.press("Enter");
+    await page.evaluate(updateWorkflowNode, "rename" as const);
+    await page.keyboard.press("Space");
+    const finalActivity = await page.evaluate(readWorkflowActivity);
+    const nameAfterRename = (await driver.axState("review", "button")).name;
+    expect(await finish()).toEqual(clean);
+    const request = selectionActivity("review", "review-12");
+    expect({ gap: face.gap, fits: face.fits, target: face.target, pointerActivity, pointerFocus, finalActivity, nameAfterRename },
+      "the native action covers the measured face and receives every trusted edge and keyboard gesture").toEqual({
+      gap: 0,
+      fits: true,
+      target: [true, true],
+      pointerActivity: [...request, ...request, ...request, ...request],
+      pointerFocus: "review >> button",
+      finalActivity: [...request, ...request, ...request, ...request, ...request, ...request],
+      nameAfterRename: "Final security review Release workspace Stage two",
+    });
+  });
+
+  it("retains the computed title, ordered compact context and only eligible status", async () => {
+    const { page, driver, finish } = await workflow("references");
+    await page.evaluate(async () => {
+      const node = document.querySelector<HTMLElementTagNameMap["ocelle-workflow-node"]>("#review");
+      if (node == null) throw new Error("the packaged review node must be mounted");
+      node.setAttribute("presentation", "compact");
+      node.setAttribute("type-label", "Repository integration");
+      node.setAttribute("icon", "inbox");
+      node.setAttribute("selected", "");
+      node.setAttribute("waiting", "");
+      node.setAttribute("invalid", "");
+      await node.updateComplete;
+      node.focus();
+    });
+    await page.evaluate(changeRecordedStatus, ["add", recordedStatus] as const);
+    await page.evaluate(() => {
+      const status = document.getElementById("recorded-status");
+      if (status == null) throw new Error("the recorded status must be assigned");
+      const hidden = document.createElement("span");
+      hidden.setAttribute("aria-hidden", "true");
+      hidden.textContent = " Hidden status detail";
+      status.append(hidden);
+    });
+    const revealed = await driver.axState("review", "button");
+    await page.evaluate(changeRecordedStatus, ["hide"] as const);
+    const hidden = await driver.axState("review", "button");
+    await page.evaluate(changeRecordedStatus, ["reveal"] as const);
+    const restored = await driver.axState("review", "button");
+    const focus = await page.evaluate(readWorkflowFocus);
+    const requests = await page.evaluate(readWorkflowRequests);
+    expect(await finish()).toEqual(clean);
+    expect({ revealed, hidden, restored, focus, requests }).toMatchObject({
+      revealed: {
+        role: "button", name: "Security review Release workspace Stage two",
+        description: vitestExpect.stringMatching(/^Kind Approval .*Repository integration.* Role Reviewer Outcomes Approved Rejected Selected Waiting Invalid Passed in the recorded run Review the security findings Policy applies$/) as unknown,
+      },
+      hidden: {
+        role: "button", name: "Security review Release workspace Stage two",
+        description: vitestExpect.stringMatching(/^Kind Approval .*Repository integration.* Role Reviewer Outcomes Approved Rejected Selected Waiting Invalid Review the security findings Policy applies$/) as unknown,
+      },
+      restored: revealed,
+      focus: "review >> button",
+      requests: [],
+    });
+  });
+});
