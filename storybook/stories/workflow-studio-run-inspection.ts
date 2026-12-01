@@ -210,7 +210,8 @@ export function renderWorkflowStudioRunInspection({ compact = false } = {}) {
     const active = deepActive();
     if (active !== null && active.getRootNode() !== layout.shadowRoot
       && !opener.matches(":focus-within") && !dialog.matches(":focus-within")) return;
-    if (opener.checkVisibility({ visibilityProperty: true }) && !opener.busy) {
+    // Native focus can lag a close listener that disables the opener or makes it inert.
+    if (opener.checkVisibility({ visibilityProperty: true }) && !opener.disabled && !opener.busy && opener.closest("[inert]") === null) {
       opener.focus();
       if (opener.matches(":focus-within")) return;
     }
