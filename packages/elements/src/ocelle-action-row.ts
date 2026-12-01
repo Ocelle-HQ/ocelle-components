@@ -71,12 +71,15 @@ function texted(element: Element): boolean {
   return element.textContent.trim() !== "";
 }
 
-/** Whether the default slot contains title text available to the link's name, even when painting is deferred. */
+/** Whether the default slot contains content available to the link's name, even when painting is deferred. */
 function hasVisibleText(node: Node): boolean {
   if (node instanceof Text) return node.data.trim() !== "";
   if (!(node instanceof Element) || node.ariaHidden === "true") return false;
   const { display, visibility } = getComputedStyle(node);
-  return display !== "none" && visibility === "visible" && Array.from(node.childNodes).some(hasVisibleText);
+  if (display === "none" || visibility !== "visible") return false;
+  // Empty alt makes an image decorative; absence of alt allows its title as a fallback.
+  const imageName = node instanceof HTMLImageElement ? (node.getAttribute("alt") ?? node.title) : "";
+  return Boolean(node.ariaLabel?.trim()) || Boolean(imageName) || Array.from(node.childNodes).some(hasVisibleText);
 }
 
 /** A naming reference can supply text even when the referenced element is hidden. */
@@ -716,12 +719,16 @@ export class OcelleActionRow extends LitElement {
   #decorativeIcons = new Set<Element>();
 
   /**
-   * Reads the slots again when text or children inside the element change, which fire no `slotchange` (plan decision
-   * 25). It observes the element for its lifetime: an observer holds its target only weakly, so it needs no
-   * disconnecting.
+   * Reads the slots again when their text, descendants or title visibility change without firing `slotchange`.
+   * It observes the element for its lifetime: an observer holds its target only weakly.
    */
   readonly #text = new MutationObserver(() => {
     this.#readSlots();
+  });
+
+  /** A change to a resolved naming reference can change whether the tooltip is used for the name. */
+  readonly #referenceText = new MutationObserver(() => {
+    this.requestUpdate();
   });
 
   constructor() {
@@ -729,7 +736,9 @@ export class OcelleActionRow extends LitElement {
     this.unavailable = false;
     this.busy = false;
     guardHost(this, () => this.#control(), () => !this.unavailable);
-    this.#text.observe(this, { characterData: true, childList: true, subtree: true });
+    this.#text.observe(this, {
+      characterData: true, childList: true, subtree: true, attributeFilter: ["hidden", "aria-hidden", "class", "style", "aria-label", "alt", "title"],
+    });
   }
 
   override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
@@ -747,6 +756,7 @@ export class OcelleActionRow extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#referenceText.disconnect();
     this.#updateDecorativeIcons([]);
     super.disconnectedCallback();
   }
@@ -754,6 +764,12 @@ export class OcelleActionRow extends LitElement {
   /** Resolves the moved ID references in the host's own tree (research.md R-04). */
   #resolve(): void {
     for (const name of references) this.#resolved[name] = resolveIds(this, this.#moved.get(name));
+    this.#referenceText.disconnect();
+    for (const reference of this.#resolved["aria-labelledby"]) {
+      this.#referenceText.observe(reference, {
+        characterData: true, childList: true, subtree: true, attributeFilter: ["aria-label", "alt", "title"],
+      });
+    }
   }
 
   /** Reads what each slot holds (FR-031, FR-034). */

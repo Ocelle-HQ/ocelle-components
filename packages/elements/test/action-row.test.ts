@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands } from "vitest/browser";
 import "../src/ocelle-action-row.ts";
 import "../src/ocelle-icon.ts";
@@ -858,6 +858,113 @@ describe("ocelle-action-row's record presentation, in process", () => {
   it("keeps the tooltip in the unread description when default-slot artwork names the row", async () => {
     await driver.mount('<ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread"><img alt="Authored icon name"></ocelle-action-row>');
     expect(await rowAccessibility()).toMatchObject({ role: "link", name: "Authored icon name", description: "Tooltip Unread" });
+  });
+
+  it("recalculates the title fallback after authored light-DOM visibility and image alt changes", async () => {
+    await driver.mount('<style>.record-title-hidden { visibility: hidden; }</style><ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread"><img id="record-title" alt="File icon"></ocelle-action-row>');
+    const row = byId("r") as Row;
+    const title = byId("record-title") as HTMLImageElement;
+    const states = [];
+    for (const [attribute, value] of [["style", "display:none"], ["class", "record-title-hidden"], ["aria-hidden", "true"], ["alt", ""], ["alt", "  "]] as const) {
+      title.setAttribute(attribute, value);
+      await settled(row);
+      const { name, description } = await rowAccessibility();
+      states.push([attribute, name, description]);
+      title.removeAttribute(attribute);
+      title.alt = "File icon";
+      await settled(row);
+    }
+    expect(states).toEqual([
+      ["style", "Tooltip", "Unread"],
+      ["class", "Tooltip", "Unread"],
+      ["aria-hidden", "Tooltip", "Unread"],
+      ["alt", "Tooltip", "Unread"],
+      ["alt", "  ", "Tooltip Unread"],
+    ]);
+  });
+
+  it("uses authored light-DOM names only when the native link uses them", async () => {
+    await driver.mount('<ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread"><img id="image"><span id="label"></span></ocelle-action-row>');
+    const row = byId("r") as Row;
+    const image = byId("image");
+    const label = byId("label");
+    image.title = "Art title";
+    await settled(row);
+    const titled = await rowAccessibility();
+    image.setAttribute("alt", "");
+    await settled(row);
+    const decorative = await rowAccessibility();
+    label.setAttribute("aria-label", "Authored name");
+    await settled(row);
+    const labelled = await rowAccessibility();
+    label.setAttribute("aria-label", "  ");
+    await settled(row);
+    const blank = await rowAccessibility();
+    expect({ titled, decorative, labelled, blank }).toMatchObject({
+      titled: { name: "Art title", description: "Tooltip Unread" },
+      decorative: { name: "Tooltip", description: "Unread" },
+      labelled: { name: "Authored name", description: "Tooltip Unread" },
+      blank: { name: "Tooltip", description: "Unread" },
+    });
+  });
+
+  it("refreshes the unread fallback when naming-reference descendants or alternative text change", async () => {
+    await driver.mount('<p id="record-name" hidden><span>Reference text</span></p><img id="record-alt" hidden><ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread" aria-labelledby="record-name"></ocelle-action-row>');
+    const row = byId("r") as Row;
+    const reference = byId("record-name");
+    const image = byId("record-alt");
+    const text = reference.firstElementChild?.firstChild as Text;
+    text.data = "";
+    await settled(row);
+    const cleared = await rowAccessibility();
+    reference.setAttribute("aria-label", "ARIA reference");
+    await settled(row);
+    const labelled = await rowAccessibility();
+    reference.removeAttribute("aria-label");
+    await settled(row);
+    reference.title = "Tooltip reference";
+    await settled(row);
+    const titled = await rowAccessibility();
+    row.setAttribute("aria-labelledby", "record-alt");
+    await settled(row);
+    image.setAttribute("alt", "Image reference");
+    await settled(row);
+    const alternate = await rowAccessibility();
+    expect({ cleared, labelled, titled, alternate }).toMatchObject({
+      cleared: { name: "Tooltip", description: "Unread" },
+      labelled: { name: "ARIA reference", description: "Tooltip Unread" },
+      titled: { name: "Tooltip reference", description: "Tooltip Unread" },
+      alternate: { name: "Image reference", description: "Tooltip Unread" },
+    });
+  });
+
+  it("stops observing replaced references and leaves detached rows idle", async () => {
+    await driver.mount('<p id="old-ref">Old name</p><p id="new-ref">New name</p><ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread" aria-labelledby="old-ref"></ocelle-action-row>');
+    const row = byId("r") as Row;
+    const oldReference = byId("old-ref");
+    const newReference = byId("new-ref");
+    const updates = vi.spyOn(row, "requestUpdate");
+    row.setAttribute("aria-labelledby", "new-ref");
+    await settled(row);
+    updates.mockClear();
+    oldReference.textContent = "Replaced";
+    await settled(row);
+    const replaced = updates.mock.calls.length;
+    row.remove();
+    updates.mockClear();
+    newReference.textContent = "Disconnected";
+    await settled(row);
+    const disconnected = updates.mock.calls.length;
+    const owner = document.createElement("div").attachShadow({ mode: "open" });
+    owner.append(oldReference, row);
+    row.setAttribute("aria-labelledby", "old-ref");
+    await settled(row);
+    updates.mockClear();
+    oldReference.textContent = "Still disconnected";
+    await settled(row);
+    const detached = updates.mock.calls.length;
+    updates.mockRestore();
+    expect({ replaced, disconnected, detached }).toEqual({ replaced: 0, disconnected: 0, detached: 0 });
   });
 
   it("adds current emphasis to the title alone without changing how supporting text is rendered", async () => {
