@@ -772,6 +772,23 @@ describe("ocelle-workflow-node compact presentation in process", () => {
     expect(readWorkflowRequests()).toEqual([]);
   });
 
+  it("omits empty compact kind and outcomes without repeating a matching type", async () => {
+    await mountWorkflowNodes();
+    const node = reviewNode();
+    node.setAttribute("kind", "  Approval  ");
+    node.setAttribute("type-label", " Approval ");
+    await changeCardAttribute(node, "presentation", "compact");
+    const description = async () => (await commands.axState("review", "button")).description;
+    expect(await description(), "a type equal to the trimmed kind adds no duplicate description").toBe(workflowDescription);
+
+    node.removeAttribute("type-label");
+    await changeCardAttribute(node, "kind", null);
+    expect(await description(), "an omitted kind contributes no placeholder text").toBe("Kind Role Reviewer Outcomes Approved Rejected");
+    node.outcomes = [];
+    await node.updateComplete;
+    expect(await description(), "empty outcomes contribute no heading").toBe("Kind Role Reviewer");
+  });
+
   it("refreshes compact status when an enclosing class changes its computed visibility", async () => {
     await mountWorkflowNodes();
     const node = reviewNode();
