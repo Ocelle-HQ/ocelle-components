@@ -1,8 +1,6 @@
 implementation-story storybook/stories/workflow-node.stories.ts
-packages/elements/test/workflow-node.test.ts
-packages/elements/test/browser/workflow-node.test.ts
+# The mixed fixture has one additional runnable consumer. Other changed tests are discovered by the runner.
 packages/elements/test/browser/workflow-canvas.test.ts
-storybook/test/integration/elements-stories.test.ts
 # Packaged fixtures are test support under test/** and are overlaid by the focused runner.
 # packages/elements/test/browser/fixtures/workflow-node.html
 # packages/elements/test/browser/fixtures/workflow-canvas-mixed.html
