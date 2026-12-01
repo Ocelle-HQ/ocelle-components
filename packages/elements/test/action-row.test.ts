@@ -992,8 +992,13 @@ describe("ocelle-action-row's record presentation, in process", () => {
   });
 
   it("still uses the text of a directly referenced hidden naming subtree", async () => {
-    await driver.mount('<p id="record-reference" hidden><span>Directly referenced text</span></p><ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread" aria-labelledby="record-reference"></ocelle-action-row>');
+    await driver.mount('<p id="record-reference" hidden><span hidden>Directly referenced text</span></p><ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread" aria-labelledby="record-reference"></ocelle-action-row>');
     expect(await rowAccessibility()).toMatchObject({ role: "link", name: "Directly referenced text", description: "Tooltip Unread" });
+  });
+
+  it("uses the row tooltip for the name when a default-slot span has only its own tooltip", async () => {
+    await driver.mount('<ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread"><span title="Slotted tooltip"></span></ocelle-action-row>');
+    expect(await rowAccessibility()).toEqual({ role: "link", name: "Tooltip", description: "Unread", images: [] });
   });
 
   it("adds current emphasis to the title alone without changing how supporting text is rendered", async () => {
