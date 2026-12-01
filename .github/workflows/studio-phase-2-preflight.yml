@@ -1,0 +1,16 @@
+name: Verify the exact Workflow Studio host preflight
+on:
+  push:
+    branches: [ci/039-phase-2-host-a8029be0]
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'a8029be04d804e623c78eecb6b7497a86c038809', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = 'a8029be04d804e623c78eecb6b7497a86c038809'
+      - run: node tooling/speckit/bin/component-preflight.ts host --source storybook/stories/workflow-studio-run-inspection.ts --test storybook/test/unit/browser/workflow-studio.test.ts --project storybook-browser
