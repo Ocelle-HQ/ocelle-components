@@ -767,6 +767,54 @@ describe("ocelle-workflow-node compact presentation in process", () => {
     expect(readWorkflowRequests()).toEqual([]);
   });
 
+  it("refreshes compact status when an enclosing class changes its computed visibility", async () => {
+    await mountWorkflowNodes();
+    const node = reviewNode();
+    const container = node.parentElement;
+    if (container === null) throw new Error("the review node must have a host container");
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(".hide-recorded-status > ocelle-workflow-node > [slot=status] { display: none; }");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    await changeCardAttribute(node, "presentation", "compact");
+    await changeRecordedStatus(["add", recordedStatus]);
+    const status = document.getElementById("recorded-status");
+    if (status === null) throw new Error("the recorded status must be assigned");
+    const description = async () => (await commands.axState("review", "button")).description;
+    expect(await description()).toBe(`${workflowDescription} ${recordedStatus}`);
+
+    container.classList.add("hide-recorded-status");
+    await new Promise<void>((resolve) => requestAnimationFrame(() => { resolve(); }));
+    expect(getComputedStyle(status).display).toBe("none");
+    expect(await description(), "the native action drops status that host CSS now hides").toBe(workflowDescription);
+
+    container.classList.remove("hide-recorded-status");
+    await new Promise<void>((resolve) => requestAnimationFrame(() => { resolve(); }));
+    expect(getComputedStyle(status).display).toBe("block");
+    expect(await description()).toBe(`${workflowDescription} ${recordedStatus}`);
+  });
+
+  it("keeps a named slotted status indicator in the computed description in both presentations", async () => {
+    await mountWorkflowNodes();
+    const node = reviewNode();
+    const status = document.createElement("ocelle-status-indicator");
+    status.slot = "status";
+    status.setAttribute("label", "Waiting for signoff");
+    node.append(status);
+    await status.updateComplete;
+    const description = async () => (await commands.axState("review", "button")).description;
+    const expected = `${workflowDescription} Waiting for signoff`;
+    expect(await description(), "the detailed action speaks the assigned indicator's accessible name").toBe(expected);
+
+    await changeCardAttribute(node, "presentation", "compact");
+    expect(await description(), "the compact action speaks the same assigned indicator's accessible name").toBe(expected);
+
+    status.setAttribute("label", "Signoff recorded");
+    await status.updateComplete;
+    expect(await description()).toBe(`${workflowDescription} Signoff recorded`);
+    status.setAttribute("aria-hidden", "true");
+    expect(await description()).toBe(workflowDescription);
+  });
+
   it.each(["light", "dark", "forced"] as const)("shows separate compact selection, focus and independent validation in %s colors", async (mode) => {
     await mountWorkflowNodes();
     document.documentElement.dataset.theme = mode === "dark" ? "dark" : "light";
