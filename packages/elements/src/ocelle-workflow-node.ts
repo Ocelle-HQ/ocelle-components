@@ -133,6 +133,10 @@ export class OcelleWorkflowNode extends LitElement {
         margin-block-end: calc(var(--ocelle-space-3) + var(--ocelle-border-width));
       }
 
+      .compact-states:empty {
+        display: none;
+      }
+
       .compact-icon {
         display: grid;
         grid-area: face-block-start / face-inline-start / face-block-end / text-column;
@@ -397,11 +401,10 @@ export class OcelleWorkflowNode extends LitElement {
           <span id="title">${this.label}</span>
         </button>
         ${displayedType ? html`<span class="compact-type" aria-hidden="true">${displayedType}</span>` : nothing}
-        ${compact && (this.waiting || this.invalid) ? html`
-          <span class="compact-states" aria-hidden="true">
-            ${this.waiting ? html`<span class="compact-state compact-waiting">Waiting</span>` : nothing}
-            ${this.invalid ? html`<span class="compact-state compact-invalid">Invalid</span>` : nothing}
-          </span>
+        ${compact ? html`
+          <span class="compact-states" aria-hidden="true">${this.waiting
+            ? html`<span class="compact-state compact-waiting">Waiting</span> ` : nothing}${this.invalid
+            ? html`<span class="compact-state compact-invalid">Invalid</span>` : nothing}</span>
         ` : nothing}
       </div>
       <span id="name-context" hidden>${this.getAttribute("aria-label")?.trim()}</span>
