@@ -1,0 +1,5 @@
+# Catalog journey capture
+
+Docker and Podman produced the same two 1280 × 800 baseline PNGs for `workflow-studio-catalog-upgrades--journey`. The capture ran against `3c4b3cc7968ad45abe4489f39f0f97be8bcc2528` with the pinned scoped capture driver. The verified transport compared both PNGs, their SHA-256 digests, Git blob IDs and dimensions against the capture receipt before publishing the two assets. [Pinned capture](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46651665851/job/142657210063) · [Artifact verification](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46652135870)
+
+The catalog inherits Action Row's whole-row pointer layer. The compact test measures that layer and sends a trusted touch near its edge outside the smaller native content rectangle. It checks the composed hit target and the resulting placement. Compare and Accept still use their native target sizes. [Initial built run](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46651665851/job/142657209670)
