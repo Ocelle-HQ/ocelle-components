@@ -491,6 +491,7 @@ async function expectRunTimeline(recipe: Locator, answer: string): Promise<void>
     }
     return assigned.innerText;
   }));
+  if (recordedText === undefined || reviewText === undefined) throw new Error("The timeline must contain both rendered run events");
   expect(recordedText).toContain("Mira Example");
   expect(recordedText).toMatch(/data owner/i);
   expect(recordedText).toContain("Answer recorded");
