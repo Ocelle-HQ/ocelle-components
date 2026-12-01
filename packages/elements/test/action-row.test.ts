@@ -819,6 +819,47 @@ describe("ocelle-action-row's record presentation, in process", () => {
     expect(await read()).toEqual({ attribute: null, marker: false, description: "" });
   });
 
+  it("moves the tooltip out of the unread description when a slotted title becomes hidden", async () => {
+    await driver.mount('<ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread"><span id="record-title">Visible title</span></ocelle-action-row>');
+    const row = byId("r") as Row;
+    const title = byId("record-title");
+    const before = await rowAccessibility();
+    title.hidden = true;
+    await settled(row);
+    const after = await rowAccessibility();
+    title.hidden = false;
+    await settled(row);
+    const restored = await rowAccessibility();
+    expect({ before, after, restored }).toEqual({
+      before: { role: "link", name: "Visible title", description: "Tooltip Unread", images: [] },
+      after: { role: "link", name: "Tooltip", description: "Unread", images: [] },
+      restored: { role: "link", name: "Visible title", description: "Tooltip Unread", images: [] },
+    });
+  });
+
+  it("updates the unread description as an external naming reference loses and regains its text", async () => {
+    await driver.mount('<p id="record-name">Referenced title</p><ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread" aria-labelledby="record-name"></ocelle-action-row>');
+    const row = byId("r") as Row;
+    const reference = byId("record-name");
+    const before = await rowAccessibility();
+    reference.textContent = "";
+    await settled(row);
+    const after = await rowAccessibility();
+    reference.textContent = "Updated title";
+    await settled(row);
+    const restored = await rowAccessibility();
+    expect({ before, after, restored }).toEqual({
+      before: { role: "link", name: "Referenced title", description: "Tooltip Unread", images: [] },
+      after: { role: "link", name: "Tooltip", description: "Unread", images: [] },
+      restored: { role: "link", name: "Updated title", description: "Tooltip Unread", images: [] },
+    });
+  });
+
+  it("keeps the tooltip in the unread description when default-slot artwork names the row", async () => {
+    await driver.mount('<ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread"><img alt="Authored icon name"></ocelle-action-row>');
+    expect(await rowAccessibility()).toMatchObject({ role: "link", name: "Authored icon name", description: "Tooltip Unread" });
+  });
+
   it("adds current emphasis to the title alone without changing how supporting text is rendered", async () => {
     await driver.mount(
       '<ocelle-action-row id="r" layout="record" href="/files/42" unread-label="Unread file">' +
