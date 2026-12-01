@@ -1,0 +1,5 @@
+# Compact workflow node contract
+
+Consumers opt in with `presentation="compact"` and can provide their human-readable type or provider wording through `type-label`, which falls back to the existing `kind`. The optional `icon` is a registered library icon name. The optional `icon-tint` accepts `neutral`, `accent`, `info`, `success` and `warning` using inherited design tokens. An absent, invalid or blank icon omits the square. A missing or unrecognized tint uses neutral when an icon is rendered. A missing or blank type label and kind omit the visible type line.
+
+The entire face is the original native selection action. Its accessible name starts with the visible full title and preserves joined host naming context. Role, kind, ordered outcomes, status and state participate in its description. An explicit provider label different from kind adds descriptive context. Its request remains `ocelle-workflow-node-select` with `{ nodeId }`. The host supplies identity, data, focus order and accepted selection independently of presentation.
