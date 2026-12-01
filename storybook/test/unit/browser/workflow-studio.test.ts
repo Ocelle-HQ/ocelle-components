@@ -1408,4 +1408,126 @@ describe("Workflow Studio run inspection", () => {
     await expect.poll(() => panel.open).toBe(false);
     await expect.poll(activeElement).toBe(next);
   });
+
+  it.each(["disabled", "busy", "visibility", "inert", "removed"] as const)(
+    "returns dialog focus to Step after the opener becomes %s",
+    async (unavailable) => {
+      const fixture = await mountRun();
+      const opener = await openInterview(fixture);
+      const host = required(fixture.root.querySelector<HTMLElementTagNameMap["ocelle-button"]>("[data-open-interview]"), "the interview opener");
+      const selector = field(fixture.root, "[data-step-selector]");
+      const closed = new Promise<Event>((resolve) => { fixture.dialog.addEventListener("ocelle-dialog-close", resolve, { once: true }); });
+      if (unavailable === "disabled") host.disabled = true;
+      if (unavailable === "busy") host.busy = true;
+      if (unavailable === "visibility") host.style.visibility = "hidden";
+      if (unavailable === "inert") host.inert = true;
+      if (unavailable === "removed") host.remove();
+      await host.updateComplete;
+      expect(statusOf(opener, host)).toEqual({
+        present: unavailable !== "removed",
+        visible: unavailable !== "visibility" && unavailable !== "removed",
+        disabled: unavailable === "disabled",
+        busy: unavailable === "busy",
+        inert: unavailable === "inert",
+      });
+
+      await userEvent.keyboard("{Escape}");
+      await closed;
+      expect(fixture.panel.open).toBe(false);
+      expect(selector.getClientRects().length).toBeGreaterThan(0);
+      await expect.poll(activeElement, { message: "the unavailable opener falls back to the visible Step" }).toBe(selector);
+    },
+  );
+
+  function statusOf(opener: HTMLButtonElement, host: HTMLElementTagNameMap["ocelle-button"]) {
+    return {
+      present: host.isConnected,
+      visible: host.checkVisibility({ visibilityProperty: true }),
+      disabled: opener.disabled,
+      busy: host.busy,
+      inert: host.inert,
+    };
+  }
+
+  it("ignores an unknown selection request and keeps the pending interview selected", async () => {
+    const { root, canvas, requests, readSemanticSnapshot } = await mountRun();
+    const before = readSemanticSnapshot();
+    const selector = field(root, "[data-step-selector]");
+    canvas.dispatchEvent(new CustomEvent(eventNames.selection, { detail: { nodeId: "outside-the-run" }, bubbles: true }));
+    expect(requests).toEqual([{ type: eventNames.selection, detail: { nodeId: "outside-the-run" } }]);
+    expect([selector.value, canvas.selectedNodeId]).toEqual([interviewId, interviewId]);
+    expect(root.querySelector("ocelle-status-indicator")?.tone).toBe("warning");
+    expect(root.querySelector("[data-run-status]")?.textContent).toBe("Awaiting answer");
+    expect(readSemanticSnapshot()).toBe(before);
+  });
+
+  it("uses the host font size for the relative collapse token and stays wide at the threshold", async () => {
+    const { root, readSemanticSnapshot } = await mountRun();
+    const before = readSemanticSnapshot();
+    const frame = required(root.parentElement, "the rendered recipe container");
+    const layout = required(root.querySelector("ocelle-list-detail"), "the run list-detail");
+    const back = nativeButton(root, "[data-workflow-detail] > ocelle-button", "Back to run steps");
+    layout.style.setProperty("--ocelle-list-detail-collapse", "40em");
+    layout.style.fontSize = "14px";
+    const padding = frame.getBoundingClientRect().width - layout.getBoundingClientRect().width;
+    frame.style.inlineSize = `${String(559 + padding)}px`;
+    await expect.poll(() => [layout.getBoundingClientRect().width, layout.narrow]).toEqual([559, true]);
+    await expect.poll(() => back.getClientRects().length).toBeGreaterThan(0);
+
+    frame.style.inlineSize = `${String(560 + padding)}px`;
+    await expect.poll(() => [layout.getBoundingClientRect().width, layout.narrow]).toEqual([560, false]);
+    expect(back.getClientRects().length).toBe(0);
+    expect(readSemanticSnapshot()).toBe(before);
+  });
+
+  it("keeps the run layout observation until its first mounted measurement and then releases it on detachment", async () => {
+    const NativeResizeObserver = globalThis.ResizeObserver;
+    const observations: { target: Element; box: ResizeObserverBoxOptions | undefined }[] = [];
+    const connected: boolean[] = [];
+    const disconnected: Element[] = [];
+    class ObservedRunLayout extends NativeResizeObserver {
+      #target: Element | undefined;
+
+      constructor(callback: ResizeObserverCallback) {
+        super((entries, observer) => {
+          if (this.#target !== undefined) connected.push(this.#target.isConnected);
+          callback(entries, observer);
+        });
+      }
+
+      override observe(target: Element, options?: ResizeObserverOptions): void {
+        if (target.localName === "ocelle-list-detail") {
+          this.#target = target;
+          observations.push({ target, box: options?.box });
+        }
+        super.observe(target, options);
+      }
+
+      override disconnect(): void {
+        if (this.#target !== undefined) disconnected.push(this.#target);
+        super.disconnect();
+      }
+    }
+    globalThis.ResizeObserver = ObservedRunLayout;
+    try {
+      const mounting = mountRun();
+      const frame = required(fixtureFrame, "the rendered recipe container");
+      const layout = required(frame.querySelector("ocelle-list-detail"), "the run list-detail");
+      const back = required(layout.querySelector<HTMLElement>('[data-workflow-detail] > ocelle-button'), "Back to run steps");
+      expect(back.hidden).toBe(true);
+      expect(observations).toEqual([{ target: layout, box: "border-box" }]);
+      frame.remove();
+      await mounting;
+      await expect.poll(() => connected).toEqual([false]);
+      expect(disconnected).toEqual([]);
+
+      frame.style.inlineSize = "24rem";
+      document.body.append(frame);
+      await expect.poll(() => [connected.at(-1), layout.narrow, back.hidden]).toEqual([true, true, false]);
+      frame.remove();
+      await expect.poll(() => disconnected).toEqual([layout]);
+    } finally {
+      globalThis.ResizeObserver = NativeResizeObserver;
+    }
+  });
 });
