@@ -3956,6 +3956,412 @@ function checkConnectionEndpoint(edge: SVGPathElement, x: number): void {
   expect(edge.getPointAtLength(edge.getTotalLength()).x).toBeCloseTo(x);
 }
 
+interface GridFrame {
+  readonly x: number;
+  readonly y: number;
+  readonly column: number;
+  readonly row: number;
+}
+
+function paintedGrid(canvas: OcelleWorkflowCanvas): GridFrame | null {
+  const map = mapOf(canvas);
+  const pattern = map.querySelector("pattern");
+  if (!(pattern instanceof SVGPatternElement) || pattern.getAttribute("patternUnits") !== "userSpaceOnUse") return null;
+  const rectangle = [...map.querySelectorAll("rect")].find((rect) => getComputedStyle(rect).fill.includes(`#${pattern.id}`));
+  const dot = pattern.querySelector<SVGGraphicsElement>("circle, ellipse");
+  if (rectangle === undefined || dot === null) return null;
+  const paint = getComputedStyle(rectangle);
+  const surface = rectangle.getBoundingClientRect();
+  const dotBounds = dot.getBBox();
+  if (paint.display === "none" || paint.visibility !== "visible" || paint.pointerEvents !== "none"
+    || surface.width <= 0 || surface.height <= 0 || dotBounds.width <= 0 || dotBounds.height <= 0) return null;
+
+  const transforms = pattern.patternTransform.baseVal;
+  let matrix = new DOMMatrix();
+  for (let index = 0; index < transforms.numberOfItems; index += 1) matrix = matrix.multiply(transforms.getItem(index).matrix);
+  const { x, y } = new DOMPoint(pattern.x.baseVal.value + dotBounds.x + dotBounds.width / 2,
+    pattern.y.baseVal.value + dotBounds.y + dotBounds.height / 2).matrixTransform(matrix);
+  const column = matrix.a * pattern.width.baseVal.value;
+  const row = matrix.d * pattern.height.baseVal.value;
+  return column > 0 && row > 0 ? { x, y, column, row } : null;
+}
+
+function phaseError(actual: number, expected: number, period: number): number {
+  return Math.abs(actual - expected - Math.round((actual - expected) / period) * period);
+}
+
+function gridTracksViewport(before: GridFrame | null, after: GridFrame | null, oldView: WorkflowCanvasViewport, newView: WorkflowCanvasViewport): boolean {
+  if (before === null || after === null) return false;
+  const ratio = newView.scale / oldView.scale;
+  const x = (before.x - oldView.x) * ratio + newView.x;
+  const y = (before.y - oldView.y) * ratio + newView.y;
+  return Math.abs(after.column - before.column * ratio) < 0.02 && Math.abs(after.row - before.row * ratio) < 0.02
+    && phaseError(after.x, x, after.column) < 0.02 && phaseError(after.y, y, after.row) < 0.02;
+}
+
+function paintedEdges(canvas: OcelleWorkflowCanvas): SVGPathElement[] {
+  return [...mapOf(canvas).querySelectorAll<SVGPathElement>("path.edge")];
+}
+
+function paintedArrows(canvas: OcelleWorkflowCanvas): SVGGeometryElement[] {
+  return [...mapOf(canvas).querySelectorAll(".edge-arrow")].filter((part) => part instanceof SVGGeometryElement);
+}
+
+function edgeEnd(edge: SVGPathElement): DOMPoint {
+  return edge.getPointAtLength(edge.getTotalLength());
+}
+
+function pointDistance(first: DOMPointReadOnly, second: DOMPointReadOnly): number {
+  return Math.hypot(first.x - second.x, first.y - second.y);
+}
+
+function faceBox(canvas: OcelleWorkflowCanvas, id: string): DOMRectReadOnly {
+  const node = getNode(canvas, id);
+  const face = node?.parentElement;
+  if (face === null || face === undefined) throw new Error(`Missing measured canvas face for ${id}`);
+  const [x, y] = displayedOrigin(canvas, id);
+  return new DOMRect(x, y, face.offsetWidth, face.offsetHeight);
+}
+
+function insideFace(point: DOMPointReadOnly, face: DOMRectReadOnly): boolean {
+  return point.x > face.left + 0.6 && point.x < face.right - 0.6 && point.y > face.top + 0.6 && point.y < face.bottom - 0.6;
+}
+
+function routeAnchor(box: DOMRectReadOnly, side: "top" | "right" | "bottom" | "left"): DOMPoint {
+  if (side === "top" || side === "bottom") return new DOMPoint(box.x + box.width / 2, box[side]);
+  return new DOMPoint(box[side], box.y + box.height / 2);
+}
+
+function directionWitness(edge: SVGPathElement, arrow: SVGGeometryElement, source: DOMRectReadOnly, destination: DOMRectReadOnly): object {
+  const length = edge.getTotalLength();
+  const end = edgeEnd(edge);
+  const approach = edge.getPointAtLength(length - Math.min(5, length / 4));
+  const tip = arrow.getPointAtLength(0);
+  const box = arrow.getBoundingClientRect();
+  const style = getComputedStyle(arrow);
+  const arrowLength = arrow.getTotalLength();
+  const samples = [1, 2, 3, 4, 5].map((step) => arrow.getPointAtLength(step * arrowLength / 6));
+  const dx = end.x - approach.x;
+  const dy = end.y - approach.y;
+  const sides = samples.map((sample) => (sample.x - tip.x) * dy - (sample.y - tip.y) * dx);
+  const behind = samples.every((sample) => (sample.x - tip.x) * dx + (sample.y - tip.y) * dy < 0.15);
+  const onDestinationBoundary = end.x >= destination.left - 1 && end.x <= destination.right + 1
+    && end.y >= destination.top - 1 && end.y <= destination.bottom + 1
+    && Math.min(Math.abs(end.x - destination.left), Math.abs(end.x - destination.right),
+      Math.abs(end.y - destination.top), Math.abs(end.y - destination.bottom)) < 1;
+
+  return {
+    meetsDestination: onDestinationBoundary && pointDistance(tip, end) < 1.1,
+    appearsOnMap: box.width > 1 && box.height > 1 && style.display !== "none" && style.visibility === "visible"
+      && (style.fill !== "none" || style.stroke !== "none"),
+    facesAlongRoute: pointDistance(end, approach) > 1 && behind && Math.min(...sides) < -0.5 && Math.max(...sides) > 0.5,
+    clearsFaces: [approach, ...samples].every((sample) => !insideFace(sample, source) && !insideFace(sample, destination)),
+    decorationOnly: style.pointerEvents === "none" && arrow.closest("[aria-hidden='true']") !== null,
+  };
+}
+
+const visibleDirection = { meetsDestination: true, appearsOnMap: true, facesAlongRoute: true, clearsFaces: true, decorationOnly: true };
+
+async function prepareDirectionalRoute(canvas: OcelleWorkflowCanvas, sheet: CSSStyleSheet, source: WorkflowCanvasLayoutEntry, destination: WorkflowCanvasLayoutEntry): Promise<void> {
+  sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { block-size: 650px; }`, sheet.cssRules.length);
+  canvas.mode = "read-only";
+  canvas.graph = { nodes: namedSteps, connections: [{ sourceId: source.nodeId, outcomeId: "approved", destinationId: destination.nodeId }] };
+  canvas.layout = source.nodeId === destination.nodeId ? [source] : [source, destination];
+  canvas.viewport = { x: 0, y: 0, scale: 1 };
+  await settle(canvas);
+}
+
+function relativeEdge(canvas: OcelleWorkflowCanvas, index: number, edge: "start" | "end"): readonly [number, number] {
+  const path = paintedEdges(canvas)[index];
+  if (path === undefined) throw new Error(`Missing rendered route ${String(index)}`);
+  const point = edge === "start" ? path.getPointAtLength(0) : edgeEnd(path);
+  return [point.x, point.y];
+}
+
+function visibleArrowCount(canvas: OcelleWorkflowCanvas, index: number): number {
+  const map = mapOf(canvas);
+  const clip = map.getBoundingClientRect();
+  const path = paintedEdges(canvas)[index];
+  if (path === undefined) throw new Error(`Missing rendered branch ${String(index)}`);
+  const transform = path.getScreenCTM();
+  if (transform === null) throw new Error("The branch needs a visible map coordinate frame");
+  const end = edgeEnd(path).matrixTransform(transform);
+  return paintedArrows(canvas).filter((arrow) => {
+    const matrix = arrow.getScreenCTM();
+    if (matrix === null) return false;
+    const tip = arrow.getPointAtLength(0).matrixTransform(matrix);
+    const paint = getComputedStyle(arrow);
+    return tip.x > clip.left && tip.x < clip.right && tip.y > clip.top && tip.y < clip.bottom
+      && paint.visibility === "visible" && paint.display !== "none" && pointDistance(tip, end) < 1.1;
+  }).length;
+}
+
+function renderedRouteFrame(canvas: OcelleWorkflowCanvas): number[] {
+  const edge = paintedEdges(canvas)[0];
+  const node = getNode(canvas, "publish");
+  const matrix = edge?.getScreenCTM();
+  if (edge === undefined || node === undefined || matrix === undefined || matrix === null) throw new Error("The viewport fixture needs a rendered route and destination");
+  const first = edge.getPointAtLength(0).matrixTransform(matrix);
+  const last = edgeEnd(edge).matrixTransform(matrix);
+  const box = node.getBoundingClientRect();
+  return [first.x, first.y, last.x, last.y, box.x, box.y];
+}
+
+async function observeRouteUpdate(canvas: OcelleWorkflowCanvas, update: () => void | Promise<void>) {
+  const map = mapOf(canvas);
+  const before = renderedRouteFrame(canvas);
+  const sampled: number[][] = [];
+  const animations: string[] = [];
+  const listeners = new AbortController();
+  const note = (event: Event): void => { animations.push(event.type); };
+  map.addEventListener("animationstart", note, { capture: true, signal: listeners.signal });
+  map.addEventListener("transitionrun", note, { capture: true, signal: listeners.signal });
+  let animationFrame = requestAnimationFrame(sample);
+  function sample(): void {
+    sampled.push(renderedRouteFrame(canvas));
+    if (map.getAnimations({ subtree: true }).length > 0) animations.push("animation frame");
+    animationFrame = requestAnimationFrame(sample);
+  }
+  try {
+    await update();
+    await settle(canvas);
+    const after = renderedRouteFrame(canvas);
+    const beforeKey = JSON.stringify(before);
+    const afterKey = JSON.stringify(after);
+    return { before, after, sampled: sampled.length, interpolated: sampled.filter((item) => {
+      const key = JSON.stringify(item);
+      return key !== beforeKey && key !== afterKey;
+    }), animations };
+  } finally {
+    listeners.abort();
+    cancelAnimationFrame(animationFrame);
+  }
+}
+
+describe("workflow canvas directional presentation in process", () => {
+  it.each(["accept", "decline", "cancel"] as const)("keeps dots and routes on the held pan frame and restores or settles them on %s", async (decision) => {
+    const { canvas, pane, requests } = await arranging();
+    const { graph, layout, viewport: initial } = canvas;
+    canvas.mode = "read-only";
+    await settle(canvas);
+    const initialDots = paintedGrid(canvas);
+    const initialEdge = relativeEdge(canvas, 0, "start");
+    const map = mapOf(canvas);
+    const { right, bottom } = map.getBoundingClientRect();
+    const down = { x: right - 8, y: bottom - 55 };
+    const end = { x: down.x - 32, y: down.y + 24 };
+    const intended = { x: initial.x - 32, y: initial.y + 24, scale: initial.scale };
+    let pointerId = -1;
+    const delivered: boolean[] = [];
+    map.addEventListener("pointerdown", (event) => {
+      pointerId = event.pointerId;
+      delivered.push(event.isTrusted && event.composedPath()[0] === map);
+    }, { once: true });
+    if (decision === "accept") pane.addEventListener(viewport, (event) => {
+      canvas.viewport = (event as CustomEvent<WorkflowCanvasViewportRequestDetail>).detail.viewport;
+    }, { once: true });
+
+    await commands.pointerPath([{ ...down, down: true }, end]);
+    await settle(canvas);
+    const heldDots = paintedGrid(canvas);
+    expect(delivered, "the real press is delivered to the map rather than the decorative dots").toEqual([true]);
+    expect(map.hasPointerCapture(pointerId)).toBe(true);
+    expect(displayedOrigin(canvas, "publish")).toEqual([256, 118]);
+    expect(relativeEdge(canvas, 0, "start")).toEqual([initialEdge[0] - 32, initialEdge[1] + 24]);
+    expect(requests).toEqual([]);
+    expect(canvas.viewport).toBe(initial);
+
+    if (decision === "cancel") await commands.press("Escape");
+    await commands.pointerPath([{ ...end, up: true }]);
+    await settle(canvas);
+    const final = decision === "accept" ? intended : initial;
+    expect(canvas.viewport).toEqual(final);
+    expect(requests).toEqual(decision === "cancel" ? [] : [presentationRequest(viewport, { viewport: intended })]);
+    expect(map.hasPointerCapture(pointerId)).toBe(false);
+    expect(relativeEdge(canvas, 0, "start")).toEqual([initialEdge[0] + final.x - initial.x, initialEdge[1] + final.y - initial.y]);
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.layout).toBe(layout);
+    expect({ held: gridTracksViewport(initialDots, heldDots, initial, intended), final: gridTracksViewport(initialDots, paintedGrid(canvas), initial, final) },
+      "the rendered dot lattice follows the held graph and its eventual accepted or restored frame").toEqual({ held: true, final: true });
+  });
+
+  it.each([
+    { direction: "down", x: 220, y: 15, toX: 260, toY: 235, from: "bottom", to: "top" },
+    { direction: "up", x: 235, y: 245, toX: 205, toY: 25, from: "top", to: "bottom" },
+    { direction: "right", x: 36, y: 45, toX: 390, toY: 70, from: "right", to: "left" },
+    { direction: "left", x: 420, y: 65, toX: 44, toY: 40, from: "left", to: "right" },
+  ] as const)("draws an exterior arrow into the measured $direction destination", async ({ x, y, toX, toY, from, to }) => {
+    const { canvas, sheet, requests } = await mount(true);
+    await prepareDirectionalRoute(canvas, sheet, { nodeId: "review", x, y }, { nodeId: "publish", x: toX, y: toY });
+    const [edge] = paintedEdges(canvas);
+    if (edge === undefined) throw new Error("The supplied graph needs one real painted route");
+    const source = faceBox(canvas, "review");
+    const destination = faceBox(canvas, "publish");
+    expect(requests).toEqual([]);
+    expect({ start: pointDistance(edge.getPointAtLength(0), routeAnchor(source, from)) < 0.6,
+      end: pointDistance(edgeEnd(edge), routeAnchor(destination, to)) < 0.6 },
+    "route centers follow the measured separation and order of both faces").toEqual({ start: true, end: true });
+    const arrows = paintedArrows(canvas);
+    expect(arrows, "one real directional arrow is painted for the visible route").toHaveLength(1);
+    const [arrow] = arrows;
+    if (arrow === undefined) throw new Error("The supplied route needs a displayed direction cue");
+    expect(directionWitness(edge, arrow, source, destination)).toEqual(visibleDirection);
+  });
+
+  it.each(["touching", "partly overlapping", "self"] as const)("keeps a visible nonzero exterior approach after a host moves a %s route", async (arrangement) => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 180, y: 58 };
+    const destination = arrangement === "self" ? source : { nodeId: "publish", x: 450, y: 62 };
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    const before = relativeEdge(canvas, 0, "end");
+    const face = faceBox(canvas, "review");
+    const moved = arrangement === "touching" ? { ...destination, x: face.right, y: face.top }
+      : arrangement === "partly overlapping" ? { ...destination, x: face.left + face.width / 2, y: face.top + face.height / 2 }
+        : { ...source, x: source.x + 45, y: source.y + 25 };
+    const graph = canvas.graph;
+    canvas.layout = arrangement === "self" ? [moved] : [source, moved];
+    await settle(canvas);
+    const [edge] = paintedEdges(canvas);
+    if (edge === undefined) throw new Error("The updated position needs a route painted on the real map");
+    expect(relativeEdge(canvas, 0, "end")).not.toEqual(before);
+    expect(displayedOrigin(canvas, moved.nodeId)).toEqual([moved.x, moved.y]);
+    expect(canvas.graph).toBe(graph);
+    expect(requests).toEqual([]);
+    const arrows = paintedArrows(canvas);
+    expect(arrows, "the measured route keeps a directional arrow after the host moves a step").toHaveLength(1);
+    const [arrow] = arrows;
+    if (arrow === undefined) throw new Error("The moved route needs a displayed direction cue");
+    expect(directionWitness(edge, arrow, faceBox(canvas, "review"), faceBox(canvas, moved.nodeId))).toEqual(visibleDirection);
+  });
+
+  it("keeps the graph-space grid fixed through a delivered move and its accepted request", async () => {
+    const { canvas, pane, requests } = await arranging();
+    const { graph, layout, viewport: supplied, selectedNodeId } = canvas;
+    const startGrid = paintedGrid(canvas);
+    const startRoute = relativeEdge(canvas, 0, "end");
+    const map = mapOf(canvas);
+    const handle = moveHandle(canvas, "publish");
+    const down = elementCenter(handle);
+    const end = { x: down.x + 40, y: down.y - 20 };
+    const delivered: boolean[] = [];
+    let pointerId = -1;
+    handle.addEventListener("pointerdown", (event) => {
+      pointerId = event.pointerId;
+      delivered.push(event.isTrusted && event.composedPath()[0] === handle);
+    }, { once: true });
+    const expected = { nodeId: "publish", position: { x: 155, y: 25 } };
+    pane.addEventListener(position, (event) => {
+      const detail = (event as CustomEvent<typeof expected>).detail;
+      canvas.layout = layout.map((entry) => entry.nodeId === detail.nodeId ? { ...entry, ...detail.position } : entry);
+    }, { once: true });
+
+    await commands.pointerPath([{ ...down, down: true }, end]);
+    await settle(canvas);
+    const heldGrid = paintedGrid(canvas);
+    expect(delivered).toEqual([true]);
+    expect(map.hasPointerCapture(pointerId)).toBe(true);
+    expect(displayedOrigin(canvas, "publish")).toEqual([328, 74]);
+    expect(relativeEdge(canvas, 0, "end")).not.toEqual(startRoute);
+    expect(requests).toEqual([]);
+    expect(canvas.layout).toBe(layout);
+
+    await commands.pointerPath([{ ...end, up: true }]);
+    await settle(canvas);
+    expect(requests).toEqual([presentationRequest(position, expected)]);
+    expect(displayedOrigin(canvas, "publish")).toEqual([328, 74]);
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.viewport).toBe(supplied);
+    expect(canvas.selectedNodeId).toBe(selectedNodeId);
+    expect({ held: gridTracksViewport(startGrid, heldGrid, supplied, supplied), committed: gridTracksViewport(startGrid, paintedGrid(canvas), supplied, supplied) },
+      "a move updates the card and its route without moving the rendered dot lattice").toEqual({ held: true, committed: true });
+  });
+
+  it("shows one arrow at an eligible branch and the revealed branch without editing the graph", async () => {
+    const { canvas, requests } = await mount(true);
+    canvas.mode = "read-only";
+    await settle(canvas);
+    const { graph, layout, viewport: supplied, selectedNodeId } = canvas;
+    const publish = followAction(/\b(?:follow|reveal)\b.*\bPublish\b/i);
+    const revise = followAction(/\b(?:follow|reveal)\b.*\bRevise\b/i);
+    expect(visibleRelationship(canvas, ["Initial review", "Approved", "Publish"], publish)).toBeInstanceOf(HTMLElement);
+    expect(visibleRelationship(canvas, ["Initial review", "Rejected", "Revise"], revise)).toBeInstanceOf(HTMLElement);
+    expect(await axButtons()).not.toContain("Revise");
+    const before = [visibleArrowCount(canvas, 0), visibleArrowCount(canvas, 1)];
+
+    await keyboardActivate(revise);
+    await settle(canvas);
+    const requested = lastViewport(requests);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: requested })]);
+    expect(canvas.viewport).toBe(supplied);
+    expect(active()).toBe(revise);
+    canvas.viewport = requested;
+    await settle(canvas);
+
+    expect(focusId(canvas)).toBe("revise");
+    expect(await axButtons()).toContain("Revise");
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.layout).toBe(layout);
+    expect(canvas.selectedNodeId).toBe(selectedNodeId);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: requested })]);
+    expect({ before, revealed: visibleArrowCount(canvas, 1) }, "each eligible destination has exactly one visible direction cue on its own branch").toEqual({ before: [1, 0], revealed: 1 });
+  });
+
+  it.each(["no-preference", "reduce"] as const)("projects the same committed grid through native zoom and Fit with %s motion", async (motion) => {
+    const { canvas, pane, sheet, requests } = await arranging();
+    await commands.emulateReducedMotion(motion);
+    try {
+      sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: 430px; block-size: 560px; }`, sheet.cssRules.length);
+      canvas.layout = [{ nodeId: "review", x: 25, y: 20 }, { nodeId: "publish", x: 435, y: 30 }, { nodeId: "revise", x: 260, y: 180 }];
+      canvas.viewport = { x: 18, y: 24, scale: 1 };
+      const { viewport: supplied, graph, layout } = canvas;
+      pane.addEventListener(viewport, (event) => {
+        canvas.viewport = (event as CustomEvent<WorkflowCanvasViewportRequestDetail>).detail.viewport;
+      });
+      await settle(canvas);
+      await openCommands(canvas);
+      const before = paintedGrid(canvas);
+      const map = mapOf(canvas);
+      const x = map.clientWidth / 2;
+      const y = map.clientHeight / 2;
+      const expected = { x: x - (x - supplied.x) * 1.25, y: y - (y - supplied.y) * 1.25, scale: 1.25 };
+      const zoom = commandButton(canvas, "Zoom in");
+      const zoomMotion = await observeRouteUpdate(canvas, () => keyboardActivate(zoom));
+      const zoomDots = paintedGrid(canvas);
+      expect(canvas.viewport).toEqual(expected);
+      expect(requests).toEqual([presentationRequest(viewport, { viewport: expected })]);
+      expect(active()).toBe(zoom);
+
+      const routeMotion = await observeRouteUpdate(canvas, () => {
+        canvas.layout = layout.map((entry) => entry.nodeId === "publish" ? { ...entry, x: entry.x + 25 } : entry);
+      });
+      const movedDots = paintedGrid(canvas);
+      expect(zoomMotion.sampled).toBeGreaterThan(0);
+      expect(routeMotion.sampled).toBeGreaterThan(0);
+      expect(zoomMotion.after).not.toEqual(zoomMotion.before);
+      expect(routeMotion.after).not.toEqual(routeMotion.before);
+      const observedMotion = [zoomMotion, routeMotion].flatMap(({ interpolated, animations }) => [...interpolated, ...animations]);
+      expect(motion === "no-preference" || observedMotion.length === 0,
+        "reduced motion avoids intermediate geometry and animation during the viewport and route updates").toBe(true);
+      expect(matchMedia("(prefers-reduced-motion: reduce)").matches).toBe(motion === "reduce");
+      expect(active()).toBe(zoom);
+
+      const fit = commandButton(canvas, "Fit graph");
+      await keyboardActivate(fit);
+      await settle(canvas);
+      const fitted = lastViewport(requests);
+      expect(fitted.scale).toBeLessThan(expected.scale);
+      expect(requests).toEqual([presentationRequest(viewport, { viewport: expected }), presentationRequest(viewport, { viewport: fitted })]);
+      expect(canvas.viewport).toEqual(fitted);
+      expect(canvas.graph).toBe(graph);
+      expect({ zoom: gridTracksViewport(before, zoomDots, supplied, expected), move: gridTracksViewport(zoomDots, movedDots, expected, expected),
+        fit: gridTracksViewport(movedDots, paintedGrid(canvas), expected, fitted) },
+      "dot spacing and graph-space alignment follow each accepted viewport projection").toEqual({ zoom: true, move: true, fit: true });
+    } finally {
+      await commands.emulateReducedMotion("no-preference");
+    }
+  });
+});
+
 function connectionHandles(canvas: OcelleWorkflowCanvas, outcomeId = "approved"): SVGRectElement {
   const handle = mapOf(canvas).querySelector(`rect.outcome-handle[data-node-id="review"][data-outcome-id="${outcomeId}"]`);
   expect(handle, "the named outcome has a pointer-only handle").toBeInstanceOf(SVGRectElement);
