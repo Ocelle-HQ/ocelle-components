@@ -54,7 +54,7 @@ container, are given only as an indication; they are **local, not CI**, and they
 | --- | ---: | --- |
 | `pnpm --filter "./packages/*" -r build` (the three packages, after an earlier build in the same checkout) | 4.7 s | the reference for pack-contents |
 | `pnpm run gate:pack-contents` (builds the three packages itself, then packs and checks them) | 5.2 s | under the build time plus 30 s |
-| `pnpm run gate:release-readiness` (full history, 149 commits on `HEAD`) | 4.6 s | under 60 s |
+| `pnpm run gate:release-readiness` (full history, 149 non-merge commits on `HEAD`) | 4.6 s | under 60 s |
 | `pnpm run gate:release-readiness -- --tag v1.0.0` | 4.5 s | (not a goal; quickstart § 2) |
 
 Locally both goals hold with a wide margin. Whether they hold in CI is pending (below).
