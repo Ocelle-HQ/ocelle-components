@@ -17,10 +17,11 @@ names (the pre-tag pull request, a version-bump pull request); the operator merg
 
 The GitHub identity agents use is not the operator's account, is not a required reviewer of the `npm-publish`
 environment and is not on the bypass list of the `v*` tag ruleset. The bypass list is the Repository admin role
-only, and the operator is the repository's only admin: the agents' GitHub identity, and any app it acts through,
-holds no admin role. These two GitHub settings are the barrier between an agent and a release: an agent cannot push
-a `v*` tag, and cannot approve the deployment that publishes. O4 and O5 record how the operator confirms it, and O8
-re-confirms it.
+only, and the operator is the repository's only admin: the agents' GitHub identity holds no admin role on the
+repository and is not an owner of the organisation (an organisation owner holds admin access to every repository),
+and no GitHub App installed on the repository has write access to its "Administration" permission. These two GitHub
+settings are the barrier between an agent and a release: an agent cannot push a `v*` tag, and cannot approve the
+deployment that publishes. O4 and O5 record how the operator confirms it, and O8 re-confirms it.
 
 ## Readiness check
 
@@ -144,11 +145,18 @@ verbs `login`, `adduser`, `token`, `trust`, `deprecate`, `dist-tag`, `unpublish`
 
 **When:** before the release.
 
-**Confirm:** the ruleset's page shows the values above. In the repository's Settings, "Collaborators and teams"
-(and, for apps, "GitHub Apps" under "Integrations"), the operator checks that the operator is the repository's only
-admin, and that the agents' GitHub identity (the same two logins as in O4), and any app it acts through, holds no
-admin role, so is not on the bypass list. The operator records it in the release issue (#11). The deny rules show in
-the agent permission settings.
+**Confirm:** the ruleset's page shows the values above. Then the operator checks, in three places, that nobody but
+the operator holds the Repository admin role, so nobody else is on the bypass list:
+
+1. the repository's Settings, "Collaborators and teams": the operator is the repository's only admin, and the
+   agents' GitHub identity (the same two logins as in O4) holds no admin role;
+2. the organisation's "People" page, filtered by role to "Owner": the agents' GitHub identity is not listed (an
+   organisation owner holds admin access to every repository of the organisation, so would be on the bypass list);
+3. the repository's Settings, "GitHub Apps" under "Integrations", and for each app installed on the repository, its
+   permissions: no app has write access to the "Administration" permission (read access or none).
+
+The operator records the three results in the release issue (#11). The deny rules show in the agent permission
+settings.
 
 ### O6. Add the new required checks to the `main` ruleset
 
@@ -207,8 +215,10 @@ environment. The operator opens "Review deployments", checks that the run is the
 2. Confirm that no credential remains: `npm whoami` answers that the operator is not logged in; the operator's
    npm "Access Tokens" page lists no token that can publish an `@ocelle` package; the repository and the
    `npm-publish` environment have no secret.
-3. Re-confirm every setting of O4 and O5, the agents' GitHub identity included: the operator is still the
-   repository's only admin, and neither the agents' identity nor any app it acts through holds an admin role.
+3. Re-confirm every setting of O4 and O5, the agents' GitHub identity included, with the three checks of O5's
+   confirmation: the operator is still the repository's only admin; the organisation's "People" page, filtered by
+   role to "Owner", does not list the agents' identity; and no GitHub App installed on the repository has write
+   access to the "Administration" permission.
 4. Close #11 with the run's URL and the result of the install check.
 
 **Confirm:** `npm view @ocelle/tokens dist-tags` (and styles and elements) shows `latest: 1.0.0` and no
