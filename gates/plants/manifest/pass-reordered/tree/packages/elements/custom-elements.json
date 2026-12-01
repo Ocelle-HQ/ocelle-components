@@ -977,6 +977,18 @@
               "attribute": "disabled"
             },
             {
+              "attribute": "initials",
+              "default": "undefined",
+              "description": "Decorative one- or two-grapheme initials for a named button without a slotted icon or label. Reflected.",
+              "kind": "field",
+              "name": "initials",
+              "privacy": "public",
+              "reflects": true,
+              "type": {
+                "text": "string | undefined"
+              }
+            },
+            {
               "type": {
                 "text": "boolean"
               },
@@ -1260,6 +1272,15 @@
               "fieldName": "disabled",
               "description": "Disabled: out of the tab order, reported disabled and not activated (no `click`, no `ocelle-button-activate`).\nReflected.",
               "default": "false"
+            },
+            {
+              "default": "undefined",
+              "description": "Decorative one- or two-grapheme initials for a named button without a slotted icon or label. Reflected.",
+              "fieldName": "initials",
+              "name": "initials",
+              "type": {
+                "text": "string | undefined"
+              }
             },
             {
               "type": {
@@ -1606,6 +1627,28 @@
             },
             {
               "type": {
+                "text": "boolean"
+              },
+              "privacy": "public",
+              "name": "grouped",
+              "kind": "field",
+              "description": "Shows identifiers with a separate prefix and groups of four Unicode code points. Values containing internal\nwhitespace use plain rendering. The Copy action still requests the original value.",
+              "default": "false",
+              "attribute": "grouped"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "public",
+              "name": "compact",
+              "kind": "field",
+              "description": "Shows the ends of a grouped identifier with at least three body groups, with a control that toggles the full\ndisplay. Changing the value restores the preview.",
+              "default": "false",
+              "attribute": "compact"
+            },
+            {
+              "type": {
                 "text": "string"
               },
               "privacy": "public",
@@ -1677,6 +1720,24 @@
               "fieldName": "copyLabel",
               "description": "The Copy control's accessible name, trimmed; empty or whitespace-only gives the default. Not reflected.",
               "default": "\"Copy\""
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "name": "grouped",
+              "fieldName": "grouped",
+              "description": "Shows identifiers with a separate prefix and groups of four Unicode code points. Values containing internal\nwhitespace use plain rendering. The Copy action still requests the original value.",
+              "default": "false"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "name": "compact",
+              "fieldName": "compact",
+              "description": "Shows the ends of a grouped identifier with at least three body groups, with a control that toggles the full\ndisplay. Changing the value restores the preview.",
+              "default": "false"
             }
           ]
         }
@@ -4283,7 +4344,7 @@
           "members": [
             {
               "type": {
-                "text": "\"chevron-start\" | \"chevron-end\" | \"chevron-up\" | \"chevron-down\" | \"arrow-start\" | \"arrow-end\" | \"menu\" | \"close\" | \"folder\" | \"file\" | \"search\" | \"table\" | \"copy\" | undefined"
+                "text": "\"chevron-start\" | \"chevron-end\" | \"chevron-up\" | \"chevron-down\" | \"arrow-start\" | \"arrow-end\" | \"menu\" | \"close\" | \"folder\" | \"file\" | \"search\" | \"table\" | \"copy\" | \"inbox\" | \"history\" | \"settings\" | \"notifications\" | \"appearance\" | undefined"
               },
               "reflects": true,
               "privacy": "public",
@@ -4314,7 +4375,7 @@
           "attributes": [
             {
               "type": {
-                "text": "\"chevron-start\" | \"chevron-end\" | \"chevron-up\" | \"chevron-down\" | \"arrow-start\" | \"arrow-end\" | \"menu\" | \"close\" | \"folder\" | \"file\" | \"search\" | \"table\" | \"copy\" | undefined"
+                "text": "\"chevron-start\" | \"chevron-end\" | \"chevron-up\" | \"chevron-down\" | \"arrow-start\" | \"arrow-end\" | \"menu\" | \"close\" | \"folder\" | \"file\" | \"search\" | \"table\" | \"copy\" | \"inbox\" | \"history\" | \"settings\" | \"notifications\" | \"appearance\" | undefined"
               },
               "name": "name",
               "fieldName": "name",
