@@ -1,0 +1,16 @@
+name: Verify the Workflow Studio catalog upgrade journey
+on:
+  push:
+    branches: [ci/039-phase-3-built-890921d7]
+permissions:
+  contents: read
+jobs:
+  built-journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '890921d7a363201c718add64055ff7b583558611', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:storybook-build
+      - run: pnpm exec vitest run --project storybook-integration storybook/test/integration/workflow-studio.test.ts --reporter=verbose --no-file-parallelism
