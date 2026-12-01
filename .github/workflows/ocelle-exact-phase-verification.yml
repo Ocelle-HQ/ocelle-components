@@ -1,0 +1,52 @@
+name: Prove exact phase replay and changed-source Mutation
+on:
+  push:
+    branches: [ci/045-phase-1-verify-f53dd3f7]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/045-workflow-canvas-presentation
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'f53dd3f74874cca8d75f5d0698928339ba1711e0', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'f53dd3f74874cca8d75f5d0698928339ba1711e0'
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          report() {
+            for f in "$dir"/tdd-check.json "$dir"/check-*.log; do
+              if [[ -f "$f" ]]; then base64 -w 2400 "$f" | sed "s/^/OCELLE_PHASE_REPLAY $(basename "$f") /"; fi
+            done
+          }
+          trap report EXIT
+          .specify/extensions/story/scripts/tdd-check.sh 1 > "$RUNNER_TEMP/receipt.json"
+          jq -e --arg head 'f53dd3f74874cca8d75f5d0698928339ba1711e0' --arg base '438248384d1fffa00103859808550187064d674b' --argjson reds 20 --argjson fixes 4 '.head == $head and .base == $base and .status == "pass" and .head_exit == 0 and (.problems | length == 0) and (.red_commits[] | select(.label == "phase").evidence.assertions | length == $reds) and (.focused.fixes | length == $fixes) and all(.focused.fixes[]; .evidence.status == "red")' "$RUNNER_TEMP/receipt.json" >/dev/null
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'f53dd3f74874cca8d75f5d0698928339ba1711e0', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:typecheck
+      - if: success() || failure()
+        run: pnpm run gate:lint
+      - if: success() || failure()
+        run: pnpm --filter "./packages/*" -r build && pnpm run gate:csp
+      - if: success() || failure()
+        run: pnpm run gate:manifest
+  ordinary-mutation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'f53dd3f74874cca8d75f5d0698928339ba1711e0', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:mutation -- --base 438248384d1fffa00103859808550187064d674b --files packages/elements/src/ocelle-workflow-canvas.ts
