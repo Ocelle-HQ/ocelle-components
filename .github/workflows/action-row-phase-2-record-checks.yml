@@ -1,0 +1,46 @@
+name: Prove Action Row record interaction and token finding inventories
+on:
+  push:
+    branches: [ci/043-phase-2-record-checks]
+permissions:
+  contents: read
+jobs:
+  behavior:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {project: 'elements (chromium)', file: 'packages/elements/test/action-row.test.ts'}
+          - {project: 'elements-browser', file: 'packages/elements/test/browser/action-row.test.ts'}
+          - {project: 'storybook-integration', file: 'storybook/test/integration/action-row.test.ts'}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '4d5dcf269578168fa1a0bc11bd45c3c223faee91', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - env:
+          TEST_PROJECT: ${{ matrix.project }}
+          TEST_FILE: ${{ matrix.file }}
+        run: pnpm exec vitest run --project "$TEST_PROJECT" "$TEST_FILE" --reporter=verbose --no-file-parallelism
+  token-plant:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '4d5dcf269578168fa1a0bc11bd45c3c223faee91', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '4d5dcf269578168fa1a0bc11bd45c3c223faee91'
+          export OCELLE_ACTION_PLANT_TREE="$(mktemp -d "$RUNNER_TEMP/action-token-plant.XXXXXX")"
+          node --input-type=module <<'JS'
+          import { buildRepoTree } from './gates/lib/plant-repo.ts';
+          await buildRepoTree(process.cwd(), 'gates/plants/visual/fail-token-changed', process.env.OCELLE_ACTION_PLANT_TREE);
+          JS
+          code=0
+          node gates/bin/visual.ts --root "$OCELLE_ACTION_PLANT_TREE" --engine both > "$RUNNER_TEMP/token-plant.log" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/token-plant.log"
+          test "$code" = 1
+          grep -E '^visual: [0-9]+ findings in [0-9]+ story-themes' "$RUNNER_TEMP/token-plant.log"
