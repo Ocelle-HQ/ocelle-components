@@ -256,7 +256,7 @@ it("navigates the read-only run and retains the refused interview answer with a 
         sameField: element === original,
         value: element.value,
         invalid: element.getAttribute("aria-invalid"),
-        error: error?.textContent?.trim() ?? "",
+        error: error?.textContent.trim() ?? "",
         visibleError: (error?.getBoundingClientRect().height ?? 0) > 0,
       };
     }, originalField);
