@@ -266,7 +266,7 @@ the amended files.
 
 - [ ] T067 Run `pnpm run gate:plants -- --affected <mission base>` and the fast gates on the whole branch; confirm in CI that the three new required checks and the full plant job are green, and that "Release dry run" is green on the pull request's latest commit. Read the gate-step durations of the "Pack contents" and "Release readiness" jobs from that CI run (and the build step's duration) and record them in `specs/030-release-v1/verification.md` against the plan's performance goals (pack-contents under the build time plus 30 s; release-readiness under 60 s on the full history); report a missed goal to the orchestrator.
 - [ ] T068 Walk `specs/030-release-v1/quickstart.md` § 1 to § 4 and record each result in `specs/030-release-v1/verification.md`, including the two durations of T067 (§ 5 is the operator's release, listed as pending).
-- [ ] T069 Check that no new or changed file holds a sandbox path or a credential-shaped value (`gate:sandbox-paths`, `gate:release-readiness`); report any repository-wide problem found to the orchestrator instead of fixing it here.
+- [X] T069 Check that no new or changed file holds a sandbox path or a credential-shaped value (`gate:sandbox-paths`, `gate:release-readiness`); report any repository-wide problem found to the orchestrator instead of fixing it here.
 
 ---
 
