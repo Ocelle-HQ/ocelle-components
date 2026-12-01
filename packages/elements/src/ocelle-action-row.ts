@@ -71,20 +71,36 @@ function texted(element: Element): boolean {
   return element.textContent.trim() !== "";
 }
 
-/** Whether the default slot contains content available to the link's name, even when painting is deferred. */
-function hasVisibleText(node: Node): boolean {
-  if (node instanceof Text) return node.data.trim() !== "";
-  if (!(node instanceof Element) || node.ariaHidden === "true") return false;
-  const { display, visibility } = getComputedStyle(node);
-  if (display === "none" || visibility !== "visible") return false;
-  // Empty alt makes an image decorative; absence of alt allows its title as a fallback.
-  const imageName = node instanceof HTMLImageElement ? (node.getAttribute("alt") ?? node.title) : "";
-  return Boolean(node.ariaLabel?.trim()) || Boolean(imageName) || Array.from(node.childNodes).some(hasVisibleText);
+type NamingContext = "title" | "reference" | "hidden-reference";
+
+/** Changes to name sources that do not necessarily fire slotchange or alter text nodes. */
+const namingAttributes = ["hidden", "aria-hidden", "class", "style", "aria-label", "alt", "title"];
+
+/** Deferred painting can leave text available to the native name. */
+function hiddenFromName(element: Element): boolean {
+  const { display, visibility } = getComputedStyle(element);
+  return element.ariaHidden === "true" || display === "none" || visibility !== "visible";
 }
 
-/** A naming reference can supply text even when the referenced element is hidden. */
+function hasNamingNode(node: Node, context: NamingContext): boolean {
+  if (node instanceof Text) return node.data.trim() !== "";
+  return node instanceof Element && (context === "hidden-reference" || !hiddenFromName(node)) && hasNamingContent(node, context);
+}
+
+function hasNamingContent(element: Element, context: NamingContext): boolean {
+  // Empty alt makes an image decorative; absence of alt allows its title as a fallback.
+  const alternative = element instanceof HTMLImageElement
+    ? (element.getAttribute("alt") ?? element.title)
+    : context === "title" ? "" : element.getAttribute("title");
+  // An ID reference normalizes whitespace even when a native slotted image does not.
+  const alternativeName = context === "title" ? alternative : alternative?.trim();
+  return Boolean(element.ariaLabel?.trim()) || Boolean(alternativeName)
+    || Array.from(element.childNodes).some((child) => hasNamingNode(child, context));
+}
+
+/** A directly referenced hidden root may supply its subtree's name despite its visibility. */
 function hasReferenceText(element: Element): boolean {
-  return texted(element) || ["aria-label", "alt", "title"].some((attribute) => Boolean(element.getAttribute(attribute)?.trim()));
+  return hasNamingContent(element, hiddenFromName(element) ? "hidden-reference" : "reference");
 }
 
 interface IconVisibility {
@@ -737,7 +753,7 @@ export class OcelleActionRow extends LitElement {
     this.busy = false;
     guardHost(this, () => this.#control(), () => !this.unavailable);
     this.#text.observe(this, {
-      characterData: true, childList: true, subtree: true, attributeFilter: ["hidden", "aria-hidden", "class", "style", "aria-label", "alt", "title"],
+      characterData: true, childList: true, subtree: true, attributeFilter: namingAttributes,
     });
   }
 
@@ -767,7 +783,7 @@ export class OcelleActionRow extends LitElement {
     this.#referenceText.disconnect();
     for (const reference of this.#resolved["aria-labelledby"]) {
       this.#referenceText.observe(reference, {
-        characterData: true, childList: true, subtree: true, attributeFilter: ["aria-label", "alt", "title"],
+        characterData: true, childList: true, subtree: true, attributeFilter: namingAttributes,
       });
     }
   }
@@ -838,7 +854,7 @@ export class OcelleActionRow extends LitElement {
     if (this.#name() !== undefined || labelledBy.some(hasReferenceText)) return true;
     const titleNodes = Array.from(this.renderRoot.querySelectorAll<HTMLSlotElement>(".title slot"))
       .flatMap((slot) => slot.assignedNodes({ flatten: true }));
-    return Boolean(titleNodes.find(hasVisibleText));
+    return Boolean(titleNodes.find((node) => hasNamingNode(node, "title")));
   }
 
   protected override render(): unknown {
