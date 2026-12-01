@@ -11,3 +11,5 @@ The first capture exposed an overlap of the two workflow cards. Chromium reprodu
 The later run isolated the remaining contrast findings to the vertical connector's overlap with the card. The horizontal arrangement kept the same read-only edge and moved the connector beside both cards. A dedicated built audit found zero color-contrast violations or incomplete checks in both themes. All six built iframe cases and the ten original assertion identities cleared on the same captured source.
 
 [Connector diagnosis](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46552124566) · [Both themes and behavior](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46552470191)
+
+The full repository Axe run passed with zero serious or critical findings across 842 story-theme runs and retained all 132 existing exceptions. The separately seeded audit reported exactly the two expected unlabelled-button findings across 844 runs. [Repository and seeded Axe](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46552559132)
