@@ -1,0 +1,46 @@
+name: Prove Workflow Studio Phase 2 host and changed-source Mutation
+on:
+  push:
+    branches: [ci/039-phase-2-host-423f7057]
+permissions:
+  contents: read
+jobs:
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {project: 'storybook-browser (chromium)', file: 'storybook/test/unit/browser/workflow-studio.test.ts'}
+          - {project: 'elements-browser', file: 'packages/elements/test/browser/workflow-studio.test.ts'}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '423f7057fb81e86e41ebae2683846a7998433245', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - env:
+          TEST_PROJECT: ${{ matrix.project }}
+          TEST_FILE: ${{ matrix.file }}
+        run: pnpm exec vitest run --project "$TEST_PROJECT" "$TEST_FILE" --reporter=verbose --no-file-parallelism
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '423f7057fb81e86e41ebae2683846a7998433245', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:typecheck
+      - if: success() || failure()
+        run: pnpm run gate:lint
+      - if: success() || failure()
+        run: pnpm run gate:style-lint
+      - if: success() || failure()
+        run: pnpm run gate:csp
+  ordinary-mutation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 105
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '423f7057fb81e86e41ebae2683846a7998433245', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:mutation -- --base a65a4b1dc2416b088cf861e5bcf4b08273bc7013 --files storybook/stories/workflow-studio-run-inspection.ts
