@@ -1,0 +1,5 @@
+# Landing finding L1-01
+
+The focused Chromium cases read the native name and description before, during and after unread. They cover a title descendant named by reference, an image named by reference despite empty alt, and generated text in a naming reference. The tests-only commit `f17dbd79ba9c44d1551c8adf13ee285a0860d0c7` reproduced all three missing tooltip descriptions. The native name and eligibility of the tooltip were unchanged. [Hosted assertion reds](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46685561458/job/142778448737)
+
+The implementation at `797cd1f5919995d92f6afb91eb03cf6156da3744` follows slotted title references in their own tree and observes the current targets. It honors the native rule that ID references already being traversed use their own content without following another reference. It accounts for rendered generated text and CSS text alternatives when testing tooltip eligibility. The original cases and two added compatibility tests passed in the focused Chromium run. Scoped TypeScript, code lint and test lint also passed. The final hosted replay and ordinary Mutation are tracked separately.
