@@ -42,7 +42,7 @@ export class OcelleWorkflowNode extends LitElement {
     selectionTabIndex: { attribute: false },
     presentation: { type: String, reflect: true },
     typeLabel: { type: String, attribute: "type-label" },
-    icon: { type: String },
+    icon: {},
     iconTint: { type: String, attribute: "icon-tint" },
   };
 
@@ -212,6 +212,10 @@ export class OcelleWorkflowNode extends LitElement {
           background-color: var(--ocelle-color-accent-low);
         }
 
+        :host([presentation="compact"]) .control:hover:not([aria-pressed="true"]) {
+          border-color: var(--ocelle-color-hover-border);
+        }
+
         .compact-icon {
           color: var(--ocelle-color-neutral);
           background-color: var(--ocelle-color-neutral-bg);
@@ -255,6 +259,10 @@ export class OcelleWorkflowNode extends LitElement {
 
         :host([presentation="compact"]) .control {
           forced-color-adjust: none;
+        }
+
+        :host([presentation="compact"]) .control:hover:not([aria-pressed="true"]) {
+          border-color: ButtonText;
         }
 
         :host([presentation="compact"]) .control[aria-pressed="true"] {
