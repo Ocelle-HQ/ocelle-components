@@ -1,4 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -515,6 +517,12 @@ describe("the peer (Story 4 scenario 4; research.md R-11, R-12)", () => {
     expect(returns(() => beside("1.0.0", "v1.0.0"))).toEqual(refused("1.0.0", "v1.0.0"));
   });
 
+  it("names a declared peer that is a string as it is, quotes, backslashes and control characters included", () => {
+    expect(returns(() => peerFindings(version, elements({ "@ocelle/tokens": '^1.0.0 "x" \\\t' }), undefined, true))).toEqual([
+      '@ocelle/elements@1.0.0: install-check: peer-unresolved: declares the peer @ocelle/tokens at ^1.0.0 "x" \\\t, not ^1.0.0',
+    ]);
+  });
+
   it("names a declared peer that is not a string as its JSON", () => {
     expect(returns(() => peerFindings(version, elements({ "@ocelle/tokens": { range: "^1.0.0" } }), undefined, true))).toEqual([
       '@ocelle/elements@1.0.0: install-check: peer-unresolved: declares the peer @ocelle/tokens at {"range":"^1.0.0"}, not ^1.0.0',
@@ -972,6 +980,53 @@ describe("the browser load under the strict CSP, in Chromium (FR-030; Constituti
       const before = await handles();
       expect(await browserCheck(root, ["@ocelle/elements/probe.js"])).toEqual({ defined: true, violations: [], requests: [] });
       expect(await handles()).toEqual(before);
+    },
+    slow,
+  );
+
+  it(
+    "serves a file of a type it does not know as application/octet-stream, which Chromium refuses as a stylesheet or a module script",
+    async () => {
+      const probe =
+        // Chromium fires load on a <link> whose stylesheet it refused for its type, so the probe reads the computed style.
+        "const sheet = (href) => new Promise((done) => {\n" +
+        '  const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href });\n' +
+        '  link.addEventListener("load", done);\n' +
+        '  link.addEventListener("error", done);\n' +
+        "  document.head.append(link);\n" +
+        "});\n" +
+        'await Promise.all([sheet("/@ocelle/elements/dist/known.css"), sheet("/@ocelle/elements/dist/unknown.style")]);\n' +
+        'const script = await import("/@ocelle/elements/dist/unknown.mjs").then(() => "loaded", () => "refused");\n' +
+        "const style = getComputedStyle(document.body);\n" +
+        'if (script === "refused" && style.paddingTop === "3px" && style.marginTop === "8px") customElements.define("ocelle-button", class extends HTMLElement {});\n';
+      const root = served({
+        "@ocelle/elements/probe.js": probe,
+        "@ocelle/elements/dist/known.css": "body { padding-top: 3px; }\n",
+        "@ocelle/elements/dist/unknown.style": "body { margin-top: 7px; }\n",
+        "@ocelle/elements/dist/unknown.mjs": "export {};\n",
+      });
+      expect(await browserCheck(root, ["@ocelle/elements/probe.js"])).toEqual({ defined: true, violations: [], requests: [] });
+    },
+    slow,
+  );
+
+  it(
+    "aborts a request off the page's origin, so a navigation to another local server never reaches it, and records it",
+    async () => {
+      let hits = 0;
+      const other = createServer((_request, response) => {
+        hits += 1;
+        response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end("<!doctype html><title>other</title>\n");
+      });
+      await new Promise<void>((done) => other.listen(0, "127.0.0.1", done));
+      cleanups.push(() => {
+        other.close();
+      });
+      const url = `http://127.0.0.1:${String((other.address() as AddressInfo).port)}/away`;
+      const root = served({ "@ocelle/elements/probe.js": `${defineButton}location.href = ${JSON.stringify(url)};\n` });
+      // The aborted navigation leaves the page on Chromium's error page, so only the request record and the hits count.
+      expect((await browserCheck(root, ["@ocelle/elements/probe.js"])).requests).toEqual([url]);
+      expect(hits).toBe(0);
     },
     slow,
   );

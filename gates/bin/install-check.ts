@@ -57,7 +57,6 @@ export async function browserCheck(root: string, assets: readonly string[]): Pro
     const file = join(root, path);
     if (path === pagePath) response.writeHead(200, { ...headers, "Content-Type": types[".html"] }).end(page);
     else if (path.startsWith("@ocelle/") && existsSync(file) && statSync(file).isFile()) {
-      // Stryker disable next-line StringLiteral: equivalent in Chromium, which refuses a module script or a stylesheet served as either type, and no other load of the page reads it
       response.writeHead(200, { ...headers, "Content-Type": types[extname(path)] ?? "application/octet-stream" }).end(readFileSync(file));
     } else response.writeHead(404, headers).end();
   });
@@ -74,7 +73,7 @@ export async function browserCheck(root: string, assets: readonly string[]): Pro
         const url = request.url();
         if (offOrigin(url) && !requests.includes(url)) requests.push(url);
       });
-      // Stryker disable next-line StringLiteral: equivalent, under the page's policy (default-src 'none') Chromium blocks every load off the origin itself, so a request the route lets through fails as an aborted one does, and the request event above records it either way
+      // Stryker disable next-line StringLiteral: equivalent, Playwright (1.64.1, urlMatches) matches every URL for an empty pattern as it does for "**/*", so the route still sees every request
       await opened.route("**/*", async (route) => {
         await (offOrigin(route.request().url()) ? route.abort() : route.continue());
       });
