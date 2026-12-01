@@ -4234,6 +4234,85 @@ describe("workflow canvas directional presentation in process", () => {
     expect(directionWitness(edge, arrow, faceBox(canvas, "review"), faceBox(canvas, moved.nodeId))).toEqual(visibleDirection);
   });
 
+  it("keeps a visible exterior arrow between measured faces with a subpixel gap", async () => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 180, y: 58 };
+    const destination = { nodeId: "publish", x: 450, y: 58 };
+    canvas.selectedNodeId = source.nodeId;
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    const gap = 0.125;
+    canvas.layout = [source, { ...destination, x: faceBox(canvas, source.nodeId).right + gap }];
+    await settle(canvas);
+    const { graph, layout, viewport: supplied } = canvas;
+    const from = faceBox(canvas, source.nodeId);
+    const to = faceBox(canvas, destination.nodeId);
+    expect(to.left - from.right, "the actual measured faces are separated by a positive subpixel gap").toBeCloseTo(gap, 4);
+    expect(await axButtons()).toEqual(expect.arrayContaining(["Initial review", "Publish"]));
+
+    const follow = followAction("Follow Publish from Initial review via Approved");
+    expect(visibleRelationship(canvas, ["Initial review", "Approved", "Publish"], follow)).toBeInstanceOf(HTMLElement);
+    await keyboardActivate(follow);
+    await settle(canvas);
+    expect(active()).toBe(action(canvas, destination.nodeId));
+    expect(requests, "revealing the already visible destination requests no viewport or edit").toEqual([]);
+    await commands.press("Enter");
+    await settle(canvas);
+    expect(requests).toEqual([selectRequest(destination.nodeId)]);
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.layout).toBe(layout);
+    expect(canvas.viewport).toBe(supplied);
+    expect(canvas.selectedNodeId).toBe(source.nodeId);
+
+    const edges = paintedEdges(canvas);
+    const arrows = paintedArrows(canvas);
+    expect(edges).toHaveLength(1);
+    expect(arrows).toHaveLength(1);
+    const [edge] = edges;
+    const [arrow] = arrows;
+    if (edge === undefined || arrow === undefined) throw new Error("The near-touch branch needs a painted route and arrow");
+    const { width, height } = arrow.getBoundingClientRect();
+    expect(Math.min(width, height), "the painted arrow stays visibly sized despite the subpixel clearance").toBeGreaterThan(1);
+    expect(directionWitness(edge, arrow, from, to)).toEqual(visibleDirection);
+  });
+
+  it("keeps the named relationship without a misleading route to a fully covered destination", async () => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 180, y: 58 };
+    const destination = { ...source, nodeId: "publish" };
+    canvas.selectedNodeId = source.nodeId;
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    // Both cards start at the same origin. The shorter destination is painted first.
+    canvas.graph = { ...canvas.graph, nodes: [...canvas.graph.nodes].reverse().map((node) => node.id === source.nodeId
+      ? { ...node, waiting: true, status: "Waiting for the review to finish before publishing" } : node) };
+    await settle(canvas);
+    const { graph, layout, viewport: supplied } = canvas;
+    const from = faceBox(canvas, source.nodeId);
+    const to = faceBox(canvas, destination.nodeId);
+    expect([to.left, to.right, to.top], "the measured destination shares the taller face's top and side boundaries")
+      .toEqual([from.left, from.right, from.top]);
+    expect(to.bottom).toBeLessThan(from.bottom);
+    expect([...mapOf(canvas).querySelectorAll("foreignObject ocelle-workflow-node")].map((node) => node.nodeId).slice(-2))
+      .toEqual([destination.nodeId, source.nodeId]);
+    expect(getNode(canvas, destination.nodeId)?.parentElement?.inert).toBe(true);
+    expect(await axButtons()).not.toContain("Publish");
+    const before = { routes: paintedEdges(canvas).length, arrows: paintedArrows(canvas).length };
+
+    const follow = followAction("Follow Publish from Initial review via Approved");
+    expect(visibleRelationship(canvas, ["Initial review", "Approved", "Publish"], follow)).toBeInstanceOf(HTMLElement);
+    await keyboardActivate(follow);
+    const target = action(canvas, destination.nodeId);
+    await expect.poll(active).toBe(target);
+    expect(await axButtons()).toContain("Publish");
+    expect(requests, "the named reveal raises the contained target without requesting a new viewport").toEqual([]);
+    await commands.press("Enter");
+    expect(requests).toEqual([selectRequest(destination.nodeId)]);
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.layout).toBe(layout);
+    expect(canvas.viewport).toBe(supplied);
+    expect(canvas.selectedNodeId).toBe(source.nodeId);
+    expect(before, "a fully obscured destination supplies a named relationship without painting an apparent self-route").toEqual({ routes: 0, arrows: 0 });
+  });
+
   it("keeps the graph-space grid fixed through a delivered move and its accepted request", async () => {
     const { canvas, pane, requests } = await arranging();
     const { graph, layout, viewport: supplied, selectedNodeId } = canvas;
