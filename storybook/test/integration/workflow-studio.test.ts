@@ -377,8 +377,12 @@ function runDialog(recipe: Locator): Locator {
   return recipe.getByRole("dialog", { name: "Planning interview", exact: true });
 }
 
-function runAnswer(dialog: Locator): Locator {
-  return dialog.getByRole("textbox", { name: "Interview answer", exact: true });
+function runForm(recipe: Locator): Locator {
+  return recipe.locator("form[data-interview-form]");
+}
+
+function runAnswer(recipe: Locator): Locator {
+  return runForm(recipe).getByRole("textbox", { name: "Interview answer", exact: true });
 }
 
 function runCanvasState(canvas: Locator) {
@@ -428,7 +432,7 @@ async function dragBetweenSteps(page: Page, source: Locator, destination: Locato
   expect(await destination.getAttribute("data-observed-drag-end"), "the attempted edit reaches the native destination").toBe("true");
 }
 
-async function saveRunAnswer(recipe: Locator, dialog: Locator, value: string, cdp?: CDPSession): Promise<void> {
+async function saveRunAnswer(recipe: Locator, value: string, cdp?: CDPSession): Promise<void> {
   await recipe.evaluate((article) => {
     const form = article.querySelector<HTMLFormElement>("form[data-interview-form]");
     if (form === null) throw new Error("The run fixture must supply a native interview form");
@@ -439,7 +443,9 @@ async function saveRunAnswer(recipe: Locator, dialog: Locator, value: string, cd
     }, { capture: true, once: true });
   });
   const gesture = cdp === undefined ? "keyboard" : "touch";
-  expect(await activate(recipe, button(dialog, "Save answer"), gesture, cdp), "the gesture reaches the native Save answer button").toBe(gesture);
+  const save = button(runForm(recipe), "Save answer");
+  expect(await isInOpenDialog(save), "the Save answer button is slotted into the open native modal").toBe(true);
+  expect(await activate(recipe, save, gesture, cdp), "the gesture reaches the native Save answer button").toBe(gesture);
   await expect.poll(() => recipe.getAttribute("data-observed-run-submission"), { message: "the real submit event carries the exact FormData answer" }).toBe(value);
 }
 
@@ -542,12 +548,12 @@ it("inspects the built run and retries the one-line answer with the keyboard", a
     expect(await activate(recipe, opener, "keyboard")).toBe("keyboard");
     const dialog = runDialog(recipe);
     await dialog.waitFor({ state: "visible" });
-    const answer = runAnswer(dialog);
+    const answer = runAnswer(recipe);
     await expect.poll(() => deepFocus(answer)).toBe(true);
     expect(await isInOpenDialog(answer)).toBe(true);
     const original = await answer.elementHandle();
     await page.keyboard.insertText("one hour");
-    await saveRunAnswer(recipe, dialog, "one hour");
+    await saveRunAnswer(recipe, "one hour");
     await expectRetainedAnswer(answer, original, "one hour");
     expect(await recipe.locator("[data-run-timeline] ocelle-timeline-event").count(), "a refused answer leaves accepted history empty").toBe(0);
 
@@ -560,7 +566,7 @@ it("inspects the built run and retries the one-line answer with the keyboard", a
     expect(await activate(recipe, opener, "keyboard")).toBe("keyboard");
     await dialog.waitFor({ state: "visible" });
     expect(await answer.inputValue()).toBe("one hour");
-    await saveRunAnswer(recipe, dialog, "one hour");
+    await saveRunAnswer(recipe, "one hour");
     await observeRunClose(recipe);
     await page.keyboard.press("Escape");
     await expect.poll(() => recipe.getAttribute("data-observed-run-close")).toBe("escape");
@@ -591,18 +597,19 @@ it.each(["none", "active"] as const)("retains a multiline built run draft throug
     expect(await activate(recipe, opener, "touch", cdp), "a CDP tap reaches the real narrow interview opener").toBe("touch");
     const dialog = runDialog(recipe);
     await dialog.waitFor({ state: "visible" });
-    const answer = runAnswer(dialog);
+    const answer = runAnswer(recipe);
     await expect.poll(() => deepFocus(answer)).toBe(true);
+    expect(await isInOpenDialog(answer)).toBe(true);
     const original = await answer.elementHandle();
     const draft = "one hour\nfor the initial review";
     await page.keyboard.insertText("one hour");
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("for the initial review");
     expect(await answer.inputValue()).toBe(draft);
-    const save = button(dialog, "Save answer");
+    const save = button(runForm(recipe), "Save answer");
     expect(await tabTo(page, save), "the narrow save action is reachable by Tab inside the modal").toBe(true);
     expectUnclippedRunTarget(await narrowTarget(save), "Save answer");
-    await saveRunAnswer(recipe, dialog, draft, cdp);
+    await saveRunAnswer(recipe, draft, cdp);
     await expectRetainedAnswer(answer, original, draft);
     expect(await recipe.locator("[data-run-timeline] ocelle-timeline-event").count(), "a refused draft leaves accepted history empty").toBe(0);
 
@@ -637,7 +644,7 @@ it.each(["none", "active"] as const)("retains a multiline built run draft throug
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("for the follow-up review");
     const edited = "one hour\nfor the follow-up review";
-    await saveRunAnswer(recipe, dialog, edited, cdp);
+    await saveRunAnswer(recipe, edited, cdp);
     await observeRunClose(recipe);
     await page.keyboard.press("Escape");
     await expect.poll(() => recipe.getAttribute("data-observed-run-close")).toBe("escape");
