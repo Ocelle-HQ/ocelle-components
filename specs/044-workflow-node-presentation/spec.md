@@ -17,10 +17,11 @@ A workflow author can scan by type and choose a step from the whole face of a co
 2. **Given** a keyboard user moves between compact cards, **when** the host retains selection on the previous card, **then** the selected outline and current keyboard focus are distinguishable. Waiting and validation cues remain readable.
 3. **Given** a host renames a step while retaining its ID, **when** a person chooses it again, **then** the event carries the original ID, the button announces the new title, and the same host role and outcome metadata is available.
 4. **Given** a host uses the detailed mode or omits presentation, **when** the node renders, **then** it shows the existing detailed presentation and behavior.
+5. **Given** the compact card's optional inputs are varied independently, **when** it renders, **then** a blank label falls back to the supplied kind, an absent label and kind leave no type text, an absent or unsupported icon leaves no icon square, and an available icon with an absent or unsupported tint uses a neutral library tint.
 
 ### Edge Cases
 
-- A missing decorative icon, blank optional label, or missing optional tint still leaves a usable face. A supplied kind can provide the visible type fallback.
+- A missing or unsupported decorative icon leaves the full card selectable. Blank optional text leaves no empty label line, and a neutral icon tint keeps the optional icon discernible.
 - Long titles and type labels wrap in a constrained card. The full title remains accessible and the effective target meets the repository minimum.
 - Host-provided naming and description context, explicit tab order and dynamic state updates work in either presentation. Multiple simultaneous states remain understandable in forced colors.
 
@@ -29,13 +30,13 @@ A workflow author can scan by type and choose a step from the whole face of a co
 ### Functional Requirements
 
 - **FR-001.** Offer an opt-in compact presentation. Preserve the existing detailed default and its current public behavior.
-- **FR-002.** Present one leading icon in a softly tinted square, a smaller uppercase type or provider label when supplied, and a prominent step title. Use supported library tokens and present type with text as well as color.
-- **FR-003.** Accept host-supplied icon, type or provider label and an optional token-backed tint. Present distinct, labeled Trigger, Integration, Governance, Execution and State examples. Use a safe neutral presentation when optional data is absent or unsupported.
+- **FR-002.** Present the supported leading icon in a softly tinted square, a smaller uppercase type or provider label above the prominent full step title. Use the host label when nonblank. Otherwise show the supplied nonblank kind in the same position, or omit the type line when both are blank or absent. Present type with text as well as color.
+- **FR-003.** Accept host-supplied decorative artwork, type or provider text and an optional token-backed icon tint. Omit the icon square when the icon is absent or unsupported. Use a neutral library tint for a provided, supported icon when its tint is absent or unsupported. The five-card Storybook specimen uses a distinct icon and token-based tint for each of Trigger, Integration, Governance, Execution and State.
 - **FR-004.** Use one native selection action across the compact face. Pointer, Enter and Space each produce one existing selection request with the stable step ID. Host focus, accepted selection and data updates keep their documented behavior.
 - **FR-005.** Preserve the full title as the action name with existing host naming context. Keep kind, role, outcomes, status and relevant state text available in the accessible description and keep host-supplied data available to its inspector.
 - **FR-006.** Show a full-card selected accent and a distinct visible keyboard focus indicator. Keep waiting and invalid information identifiable in light, dark and forced colors. Keep decorative content out of the action name and tab order.
 - **FR-007.** Support long labels and narrow widths with a target meeting the library minimum. Keep the compact face and its focus indicator usable at supported widths.
-- **FR-008.** Ship a standalone Storybook example with Feature request, Plan feature, Ratify plan, Implement changes and Complete. Add light and dark pinned visual evidence and exercise real pointer and keyboard selection, accessible context, target geometry, and strict CSP.
+- **FR-008.** Ship one standalone Storybook specimen with Feature request (Trigger), Plan feature (Integration), Ratify plan (Governance), Implement changes (Execution) and Complete (State). Each card displays its type text, title and its distinct icon and token-based tint. Add light and dark pinned visual evidence and exercise real pointer and keyboard selection, accessible context, target geometry and strict CSP.
 
 ### Key Entities
 
@@ -44,11 +45,11 @@ A workflow author can scan by type and choose a step from the whole face of a co
 
 ## Success Criteria
 
-- **SC-001.** Five named reference cards visibly share the same type-and-title hierarchy and each exposes exactly one named action.
+- **SC-001.** The five named reference cards visibly show their matching Trigger, Integration, Governance, Execution and State type text above the title. Each card has an icon and token-based tint distinct from those of the other four cards and exposes exactly one named action.
 - **SC-002.** Real pointer activation across the card face and Enter or Space each produce one request for the same stable step ID before and after a rename.
 - **SC-003.** Light, dark, and forced-colors checks distinguish selected and focused instances and report waiting and invalid states.
 - **SC-004.** At narrow width, a long-title card meets the project minimum in both target dimensions and exposes its full title and supporting context.
-- **SC-005.** The standalone Storybook example renders all five roles and matches its pinned light and dark captures. Existing detailed coverage and applicable gates pass.
+- **SC-005.** The standalone Storybook specimen renders all five types and matches its pinned light and dark captures, including the visible type labels, icons and tints. Existing detailed coverage and applicable gates pass.
 
 ## Assumptions
 
