@@ -549,3 +549,186 @@ describe("ocelle-action-row's modifier clicks in button mode", { timeout: 60_000
     expect(found).toEqual({ Control: once, Meta: once, Shift: once, Alt: once });
   });
 });
+
+describe("ocelle-action-row's record presentation, in process", () => {
+  it("limits record presentation to native links and preserves busy and unavailable activation", async () => {
+    await driver.mount(
+      '<ocelle-action-row id="r" row-id="record" layout="record" href="/files/42?view=history#notes" target="_self" rel="next">Record<span id="record-end" slot="trailing-text">3 files</span></ocelle-action-row>' +
+      '<ocelle-action-row id="invalid" layout="record" href="http://[">Invalid<span id="invalid-end" slot="trailing-text">3 files</span></ocelle-action-row>' +
+      '<ocelle-action-row id="missing" layout="record">Missing<span id="missing-end" slot="trailing-text">3 files</span></ocelle-action-row>' +
+      '<ocelle-action-row id="legacy" layout="card" href="/files/43" unread-label="Unread file">Legacy<span id="legacy-end" slot="trailing-text">3 files</span></ocelle-action-row>',
+    );
+    const row = byId("r") as Row;
+    const fallback = { tag: "button", type: "button" };
+    expect(inner(byId("invalid") as Row)).toEqual(fallback);
+    expect(inner(byId("missing") as Row)).toEqual(fallback);
+    expect(await rowAccessibility("legacy")).toEqual({ role: "link", name: "Legacy", description: "", images: [] });
+
+    row.addEventListener("ocelle-action-row-activate", (event) => { event.preventDefault(); });
+    await driver.events("r", ["ocelle-action-row-activate"]);
+    await driver.setAttribute("r", "busy", "");
+    expect(inner(row)).toEqual({
+      tag: "a", href: "/files/42?view=history#notes", target: "_self", rel: "next", "aria-busy": "true",
+    });
+    expect(row.shadowRoot?.querySelectorAll('a, button, [tabindex]').length).toBe(1);
+    await driver.focus("r");
+    await driver.press("Enter");
+    expect((await driver.takeEvents()).filter((event) => event.at === "ocelle-action-row#r").map(({ detail }) => detail)).toEqual([{ rowId: "record" }]);
+    const availableEnd = byId("record-end").getBoundingClientRect().width > 0;
+
+    await driver.setAttribute("r", "unavailable", "");
+    const control = controlOf(row);
+    expect(inner(row)).toEqual({ tag: "a", "aria-busy": "true" });
+    expect([control.getAttribute("role"), control.getAttribute("tabindex"), control.getAttribute("aria-disabled")]).toEqual(["link", "0", "true"]);
+    await driver.focus("r");
+    expect(row.shadowRoot?.activeElement).toBe(control);
+    await driver.press("Enter");
+    expect((await driver.takeEvents()).filter((event) => event.at === "ocelle-action-row#r")).toEqual([]);
+    const unavailableEnd = byId("record-end").getBoundingClientRect().width > 0;
+    await driver.setAttribute("r", "unavailable", null);
+    expect(controlOf(row)).toBe(control);
+    expect(control.getAttribute("href")).toBe("/files/42?view=history#notes");
+    const fallbackEnds = ["invalid-end", "missing-end", "legacy-end"].map((id) => byId(id).getBoundingClientRect().width > 0);
+
+    expect({ availableEnd, unavailableEnd, fallbackEnds }, "record end text is rendered only with a valid destination and record layout")
+      .toEqual({ availableEnd: true, unavailableEnd: true, fallbackEnds: [false, false, false] });
+  });
+
+  it("inserts, replaces and removes plain end text after existing supporting text", async () => {
+    await driver.mount(
+      '<ocelle-action-row id="r" layout="record" href="/files/42" title="File tooltip">File record' +
+      '<span slot="description">Due Friday</span><span slot="tags">Verified</span>' +
+      '<span id="end-text" slot="trailing-text"> </span></ocelle-action-row>',
+    );
+    const observation = async () => ({
+      accessibility: await rowAccessibility(),
+      endVisible: byId("end-text").getBoundingClientRect().width > 0,
+    });
+    const before = await observation();
+    await driver.batch([{ op: "text", id: "end-text", text: "3 files" }]);
+    const inserted = await observation();
+    await driver.batch([{ op: "text", id: "end-text", text: "5 files" }]);
+    const replaced = await observation();
+    await driver.batch([{ op: "text", id: "end-text", text: "   " }]);
+    const blank = await observation();
+    await driver.batch([{ op: "remove", id: "end-text" }]);
+    const without = await rowAccessibility();
+    expect(controlOf(byId("r")).getAttribute("title")).toBe("File tooltip");
+
+    const named = { role: "link", name: "File record", images: [] };
+    const supporting = { accessibility: { ...named, description: "Due Friday Verified" }, endVisible: false };
+    expect({ before, inserted, replaced, blank, without }, "record end text renders and follows existing descriptions as its text changes").toEqual({
+      before: supporting,
+      inserted: { accessibility: { ...named, description: "Due Friday Verified 3 files" }, endVisible: true },
+      replaced: { accessibility: { ...named, description: "Due Friday Verified 5 files" }, endVisible: true },
+      blank: supporting,
+      without: supporting.accessibility,
+    });
+  });
+
+  it("keeps naming and description overrides while current and unread change independently on the focused link", async () => {
+    await driver.mount(
+      '<p id="owner">Team record</p><p id="override">Owner review</p>' +
+      '<ocelle-action-row id="r" layout="record" href="/files/42" label="File action" aria-label="Inspect file" aria-labelledby="owner"' +
+      ' aria-describedby="override" title="File tooltip">File record<span slot="description">Verified</span><span slot="trailing-text">3 files</span></ocelle-action-row>',
+    );
+    const row = byId("r");
+    const control = controlOf(row);
+    await driver.focus("r");
+    const observation = async () => ({
+      accessibility: await rowAccessibility(),
+      current: control.getAttribute("aria-current"),
+      tooltip: control.getAttribute("title"),
+      sameFocus: controlOf(row) === control && row.shadowRoot?.activeElement === control,
+    });
+    const ordinary = await observation();
+    await driver.setAttribute("r", "unread-label", " Unread file ");
+    const unread = await observation();
+    await driver.setAttribute("r", "current", "page");
+    const combined = await observation();
+    await driver.setAttribute("r", "aria-labelledby", " ");
+    await driver.setAttribute("r", "unread-label", "Updated file");
+    const replaced = await observation();
+    await driver.setAttribute("r", "aria-label", "");
+    await driver.setAttribute("r", "unread-label", "   ");
+    const currentOnly = await observation();
+    await driver.setAttribute("r", "label", null);
+    await driver.setAttribute("r", "aria-describedby", " ");
+    await driver.setAttribute("r", "unread-label", "Unread file");
+    await driver.setAttribute("r", "current", null);
+    const supporting = await observation();
+    await driver.setAttribute("r", "unread-label", null);
+    const cleared = await observation();
+
+    const expected = (name: string, description: string, current: string | null) => ({
+      accessibility: { role: "link", name, description, images: [] },
+      current, tooltip: "File tooltip", sameFocus: true,
+    });
+    expect({ ordinary, unread, combined, replaced, currentOnly, supporting, cleared }, "unread follows the effective description independently of current and preserves name, tooltip and focus").toEqual({
+      ordinary: expected("Team record", "Owner review", null),
+      unread: expected("Team record", "Owner review Unread file", null),
+      combined: expected("Team record", "Owner review Unread file", "page"),
+      replaced: expected("Inspect file", "Owner review Updated file", "page"),
+      currentOnly: expected("File action", "Owner review", "page"),
+      supporting: expected("File record", "Verified 3 files Unread file", null),
+      cleared: expected("File record", "Verified 3 files", null),
+    });
+  });
+
+  it.each([
+    { source: "comes from the title fallback", content: "File record", title: ' title="File tooltip"', name: "File record", description: "File tooltip" },
+    { source: "uses the title for the name", content: "", title: ' title="File tooltip"', name: "File tooltip", description: "" },
+    { source: "has no description source", content: "File record", title: "", name: "File record", description: "" },
+  ])("composes and clears unread while the record $source", async ({ content, title, name, description }) => {
+    await driver.mount(`<ocelle-action-row id="r" layout="record" href="/files/42"${title}>${content}</ocelle-action-row>`);
+    const row = byId("r");
+    const control = controlOf(row);
+    await driver.focus("r");
+    const observation = async () => ({
+      accessibility: await rowAccessibility(),
+      tooltip: control.getAttribute("title"),
+      sameFocus: controlOf(row) === control && row.shadowRoot?.activeElement === control,
+    });
+    const before = await observation();
+    await driver.setAttribute("r", "unread-label", "Unread file");
+    const on = await observation();
+    await driver.setAttribute("r", "unread-label", "Updated file");
+    const changed = await observation();
+    await driver.setAttribute("r", "unread-label", null);
+    const cleared = await observation();
+    const prefix = description === "" ? "" : `${description} `;
+    const expected = (value: string) => ({
+      accessibility: { role: "link", name, description: value, images: [] },
+      tooltip: title === "" ? null : "File tooltip", sameFocus: true,
+    });
+    expect({ before, on, changed, cleared, restoredReferences: control.ariaDescribedByElements?.length ?? 0 },
+      "unread supplements only an eligible title description, then restores native precedence").toEqual({
+      before: expected(description),
+      on: expected(`${prefix}Unread file`),
+      changed: expected(`${prefix}Updated file`),
+      cleared: expected(description),
+      restoredReferences: 0,
+    });
+  });
+
+  it("adds current emphasis to the title alone without changing how supporting text is rendered", async () => {
+    await driver.mount(
+      '<ocelle-action-row id="r" layout="record" href="/files/42" unread-label="Unread file">' +
+      '<span id="record-title">File record</span><span id="record-meta" slot="description">Verified</span>' +
+      '<span id="record-tail" slot="trailing-text">3 files</span></ocelle-action-row>',
+    );
+    const row = byId("r");
+    const control = controlOf(row);
+    await driver.focus("r");
+    const weights = () => ["record-title", "record-meta", "record-tail"].map((id) => Number(getComputedStyle(byId(id)).fontWeight));
+    const [regularTitle, regularMeta, regularTail] = weights();
+    await driver.setAttribute("r", "current", "true");
+    const [currentTitle, currentMeta, currentTail] = weights();
+    expect(control.getAttribute("aria-current")).toBe("true");
+    expect(row.shadowRoot?.activeElement).toBe(control);
+    expect({ titleIsBolder: Number(currentTitle) > Number(regularTitle), currentMeta, currentTail },
+      "current record emphasis increases only the visible title weight").toEqual({
+      titleIsBolder: true, currentMeta: regularMeta, currentTail: regularTail,
+    });
+  });
+});
