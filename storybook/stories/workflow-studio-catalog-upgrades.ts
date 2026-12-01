@@ -3,7 +3,6 @@ import { deepActive } from "../../packages/elements/src/focusable.ts";
 const current = { version: "1.0.0", digest: "sha256:" + "0123456789abcdef".repeat(4) };
 const offered = { version: "1.1.0", digest: "sha256:" + "fedcba9876543210".repeat(4) };
 const defaultReviewer = "Rowan Example";
-const reviewOffer = "Review the outbound capability before upgrading.";
 
 interface CatalogInstance {
   readonly id: string;
@@ -48,9 +47,9 @@ export function renderWorkflowStudioCatalogUpgrades({ seeded = false, compact = 
   const root = document.createElement("article");
   root.dataset.story = "workflow-studio-catalog-upgrades";
   root.toggleAttribute("data-compact", compact);
-  root.setAttribute("aria-label", "Catalog upgrades");
   const title = document.createElement("h2");
   title.textContent = "Catalog upgrades";
+  root.setAttribute("aria-label", title.textContent);
 
   const layout = document.createElement("ocelle-list-detail");
   // The list-detail measures its own container. The compact fixture forces that same one-pane route.
@@ -73,7 +72,7 @@ export function renderWorkflowStudioCatalogUpgrades({ seeded = false, compact = 
   const reviewer = document.createElement("ocelle-form-select");
   reviewer.toggleAttribute("data-catalog-reviewer");
   reviewer.label = "Accountable reviewer";
-  reviewer.append(new Option(defaultReviewer, defaultReviewer), new Option("Avery Example", "Avery Example"));
+  reviewer.append(new Option(defaultReviewer), new Option("Avery Example"));
   const pin = versionSection("Current pin", "data-current-digest");
   const compare = button("Compare available version", "data-compare-upgrade");
   detail.append(back, reviewer, pin.section, compare);
@@ -125,7 +124,7 @@ export function renderWorkflowStudioCatalogUpgrades({ seeded = false, compact = 
 
   function canRestoreFocus(): boolean {
     const active = deepActive();
-    return !dialog.open && (active === null || active === layout.shadowRoot?.activeElement
+    return !dialog.open && (active === null || active.getRootNode() === layout.shadowRoot
       || compare.matches(":focus-within") || dialog.matches(":focus-within"));
   }
 
@@ -156,7 +155,7 @@ export function renderWorkflowStudioCatalogUpgrades({ seeded = false, compact = 
     previous.show(compared);
     accept.disabled = false;
     notice.tone = "info";
-    notice.textContent = reviewOffer;
+    notice.textContent = "Review the outbound capability before upgrading.";
     dialog.open = true;
   });
   accept.addEventListener("ocelle-button-activate", () => {
@@ -171,7 +170,8 @@ export function renderWorkflowStudioCatalogUpgrades({ seeded = false, compact = 
   dialog.addEventListener("ocelle-dialog-close", () => {
     const instance = compared;
     compared = undefined;
-    if (instance !== undefined) void restoreComparisonFocus(instance);
+    // Let synchronous close listeners schedule their pane changes before reading updateComplete.
+    if (instance !== undefined) queueMicrotask(() => { void restoreComparisonFocus(instance); });
   });
 
   layout.append(list, detail);

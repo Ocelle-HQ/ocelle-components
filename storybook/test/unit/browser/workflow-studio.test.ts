@@ -1821,4 +1821,202 @@ describe("Workflow Studio catalog upgrades", () => {
     expect(readSemanticSnapshot()).toBe(before);
     await expect.poll(activeElement, { message: "the selected instance receives focus after the same-task pane change" }).toBe(fallback);
   });
+
+  it("labels the empty catalog and exposes readable, announced comparison evidence", async () => {
+    const empty = await mountCatalog();
+    expect([empty.root.dataset.story, empty.root.getAttribute("aria-label"), empty.root.querySelector("h2")?.textContent]).toEqual([
+      "workflow-studio-catalog-upgrades", "Catalog upgrades", "Catalog upgrades",
+    ]);
+    const list = required(empty.root.querySelector("[data-catalog-instances]"), "catalog instances");
+    const detail = required(empty.root.querySelector<HTMLElement>("[data-catalog-detail]"), "instance details");
+    expect([list.getAttribute("aria-label"), detail.getAttribute("aria-label"), detail.hidden]).toEqual(["Catalog instances", "Instance details", true]);
+    expect(nativeButton(empty.root, "[data-place-catalog-entry]", "Add Security review").getClientRects().length).toBeGreaterThan(0);
+
+    fixtureFrame?.remove();
+    const fixture = await mountCatalog({ seeded: true });
+    const { dialog, root } = fixture;
+    expect(root.querySelector("[data-catalog-detail] h3")?.textContent).toBe("Current pin");
+    expect([...field(root, "[data-catalog-reviewer]").options].map(({ text, value }) => [text, value])).toEqual([
+      [originalReviewer, originalReviewer], [reviewer, reviewer],
+    ]);
+    await openComparison(fixture);
+    const changes = required(dialog.querySelector("ocelle-facts"), "capability facts");
+    const capability = required(changes.querySelector("ocelle-fact"), "added capability");
+    expect([changes.layout, capability.label, capability.textContent]).toEqual(["stacked", "Added outbound capability", "metrics:write"]);
+    const accept = nativeButton(root, "[data-accept-upgrade]", "Accept upgrade");
+    const acceptHost = required(root.querySelector("[data-accept-upgrade]"), "the acceptance host");
+    expect(acceptHost.assignedSlot?.name).toBe("footer");
+    expect(accept.getClientRects().length).toBeGreaterThan(0);
+
+    for (const [selector, digest] of [["[data-pinned-digest]", originalPin.digest], ["[data-offered-digest]", offeredPin.digest]] as const) {
+      const code = required(dialog.querySelector<HTMLElementTagNameMap["ocelle-code-block"]>(selector), "a grouped version digest");
+      await code.updateComplete;
+      const segments = [...code.shadowRoot?.querySelectorAll('[part~="code"] span') ?? []].map((span) => span.textContent);
+      expect(segments).toEqual(["sha256:", ...(digest.slice("sha256:".length).match(/.{4}/g) ?? [])]);
+    }
+    const notice = required(dialog.querySelector("ocelle-notice"), "the comparison notice");
+    const live = required(notice.shadowRoot?.querySelector('[aria-live="polite"]'), "the polite comparison announcement");
+    expect(notice.tone).toBe("info");
+    expect(notice.textContent).toBe("Review the outbound capability before upgrading.");
+    await expect.poll(() => live.textContent).toBe(notice.textContent);
+  });
+
+  it("focuses the current selection on Back and maintains exactly one current instance", async () => {
+    const { root, readSemanticSnapshot } = await mountCatalog({ seeded: true, compact: true });
+    const before = readSemanticSnapshot();
+    const layout = required(root.querySelector("ocelle-list-detail"), "the compact catalog layout");
+    const firstAction = nativeButton(root, `[data-select-instance="${first}"]`, "Select Security review 1");
+    const secondAction = nativeButton(root, `[data-select-instance="${second}"]`, "Select Security review 2");
+    const back = nativeButton(root, "[data-back-to-instances]", "Back to catalog instances");
+    const currentActions = () => [firstAction, secondAction].map((action) => action.getAttribute("aria-current"));
+    expect(currentActions()).toEqual(["true", null]);
+    expect(layout.detailOpen).toBe(true);
+    await activate(back);
+    await expect.poll(() => [layout.detailOpen, activeElement() === firstAction]).toEqual([false, true]);
+    await tap(secondAction);
+    await expect.poll(() => [layout.detailOpen, currentActions()]).toEqual([true, [null, "true"]]);
+    await activate(back);
+    await expect.poll(() => [layout.detailOpen, activeElement() === secondAction]).toEqual([false, true]);
+    expect(readSemanticSnapshot()).toBe(before);
+  });
+
+  it("sticks to the reviewed instance and commits a duplicate delivered acceptance only once", async () => {
+    const fixture = await mountCatalog({ seeded: true });
+    const { root, dialog, panel, read } = fixture;
+    await changeFirstReviewer(fixture);
+    await openComparison(fixture);
+    const secondAction = nativeButton(root, `[data-select-instance="${second}"]`, "Select Security review 2");
+    const acceptHost = required(root.querySelector("[data-accept-upgrade]"), "the acceptance host");
+    const accept = nativeButton(root, "[data-accept-upgrade]", "Accept upgrade");
+    const currentDigest = required(root.querySelector("[data-current-digest]"), "the currently selected pin");
+    const notice = required(dialog.querySelector("ocelle-notice"), "the outcome notice");
+
+    // A host can route its own selection while the native modal blocks user input outside it.
+    secondAction.click();
+    await expect.poll(() => field(root, "[data-catalog-reviewer]").value).toBe(originalReviewer);
+    expect(currentDigest.textContent).toBe(originalPin.digest);
+    await activate(accept);
+    acceptHost.dispatchEvent(new CustomEvent("ocelle-button-activate", { bubbles: true, composed: true }));
+    expect(read()).toEqual({ instances: [{ ...firstInstance, reviewer, ...offeredPin }, secondInstance], acceptedUpgrades: [first] });
+    expect(currentDigest.textContent).toBe(originalPin.digest);
+    await expect.poll(() => accept.disabled).toBe(true);
+    expect([notice.tone, notice.textContent]).toEqual(["success", "Upgrade accepted."]);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => panel.open).toBe(false);
+
+    await activate(nativeButton(root, `[data-select-instance="${first}"]`, "Select Security review 1"));
+    await expect.poll(() => currentDigest.textContent).toBe(offeredPin.digest);
+    const compareHost = required(root.querySelector<HTMLElement>("[data-compare-upgrade]"), "comparison action for the upgraded instance");
+    expect(compareHost.hidden).toBe(true);
+    compareHost.dispatchEvent(new CustomEvent("ocelle-button-activate", { bubbles: true, composed: true }));
+    await dialog.updateComplete;
+    expect(panel.open).toBe(false);
+
+    await activate(secondAction);
+    await openComparison(fixture);
+    expect([accept.disabled, notice.tone, notice.textContent]).toEqual([false, "info", "Review the outbound capability before upgrading."]);
+  });
+
+  it("recovers the visible Compare after a trusted pointer activation without focus transfer", async () => {
+    const { root, dialog, panel } = await mountCatalog({ seeded: true });
+    const compare = nativeButton(root, "[data-compare-upgrade]", "Compare available version");
+    const atClick: (Element | null)[] = [];
+    compare.addEventListener("mousedown", (event) => { event.preventDefault(); }, { once: true });
+    compare.addEventListener("click", () => { atClick.push(activeElement()); }, { capture: true, once: true });
+    await activate(compare, "pointer");
+    expect(atClick).toEqual([document.body]);
+    await expect.poll(() => panel.open).toBe(true);
+    const atClose: (Element | null)[] = [];
+    dialog.addEventListener("ocelle-dialog-close", () => { atClose.push(activeElement()); }, { once: true });
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => atClose).toEqual([document.body]);
+    await expect.poll(activeElement).toBe(compare);
+  });
+
+  it.each(["visibility", "busy"] as const)("reveals and focuses the selected instance when Compare becomes %s", async (state) => {
+    const fixture = await mountCatalog({ seeded: true, compact: true });
+    const { root, dialog, reasons } = fixture;
+    const layout = required(root.querySelector("ocelle-list-detail"), "the compact catalog layout");
+    const opener = await openComparison(fixture);
+    const host = required(root.querySelector<HTMLElementTagNameMap["ocelle-button"]>("[data-compare-upgrade]"), "the comparison opener");
+    const firstAction = nativeButton(root, `[data-select-instance="${first}"]`, "Select Security review 1");
+    const atClose: (Element | null)[] = [];
+    dialog.addEventListener("ocelle-dialog-close", () => {
+      atClose.push(activeElement());
+      if (state === "visibility") host.style.visibility = "hidden";
+      else host.busy = true;
+    }, { once: true });
+    expect(layout.detailOpen).toBe(true);
+    expect(firstAction.getClientRects().length).toBe(0);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => reasons).toEqual(["escape"]);
+    expect(atClose).toEqual([opener]);
+    await expect.poll(() => [layout.detailOpen, activeElement() === firstAction]).toEqual([false, true]);
+    expect(firstAction.getClientRects().length).toBeGreaterThan(0);
+  });
+
+  it("falls back when the visible Compare opener cannot receive focus because it is inert", async () => {
+    const fixture = await mountCatalog({ seeded: true, compact: true });
+    const { root, panel, reasons, readSemanticSnapshot } = fixture;
+    const before = readSemanticSnapshot();
+    const layout = required(root.querySelector("ocelle-list-detail"), "the compact catalog layout");
+    const opener = await openComparison(fixture);
+    const host = required(root.querySelector<HTMLElementTagNameMap["ocelle-button"]>("[data-compare-upgrade]"), "the comparison opener");
+    host.inert = true;
+    expect([host.inert, host.isConnected, host.checkVisibility({ visibilityProperty: true }), host.busy]).toEqual([true, true, true, false]);
+    expect(opener.getClientRects().length).toBeGreaterThan(0);
+    const fallback = nativeButton(root, `[data-select-instance="${first}"]`, "Select Security review 1");
+    expect(fallback.getClientRects().length).toBe(0);
+
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => reasons).toEqual(["escape"]);
+    expect(panel.open).toBe(false);
+    await expect.poll(() => [layout.detailOpen, activeElement() === fallback], { message: "an inert opener yields focus to the selected instance" })
+      .toEqual([false, true]);
+    expect(fallback.getClientRects().length).toBeGreaterThan(0);
+    expect(readSemanticSnapshot()).toBe(before);
+  });
+
+  it.each(["close", "pane"] as const)("preserves unrelated focus chosen by the host during %s settlement", async (when) => {
+    const fixture = await mountCatalog({ seeded: true, compact: true });
+    const { root, dialog, reasons } = fixture;
+    const layout = required(root.querySelector("ocelle-list-detail"), "the compact catalog layout");
+    const frame = required(root.parentElement, "the rendered recipe container");
+    const next = document.createElement("button");
+    next.textContent = "Continue reviewing";
+    frame.append(next);
+    await openComparison(fixture);
+    if (when === "close") {
+      dialog.addEventListener("ocelle-dialog-close", () => { next.focus(); }, { once: true });
+    } else {
+      const opener = required(root.querySelector<HTMLElementTagNameMap["ocelle-button"]>("[data-compare-upgrade]"), "the comparison opener");
+      opener.busy = true;
+      layout.addEventListener("focusin", (event) => {
+        const [target] = event.composedPath();
+        if (target instanceof Element && target.getRootNode() === layout.shadowRoot) next.focus();
+      });
+    }
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => reasons).toEqual(["escape"]);
+    await expect.poll(activeElement).toBe(next);
+    expect(layout.detailOpen).toBe(when === "close");
+  });
+
+  it("leaves a freshly reopened comparison and its underlying detail pane intact", async () => {
+    const fixture = await mountCatalog({ seeded: true, compact: true });
+    const { root, close, dialog, panel, readSemanticSnapshot, reasons } = fixture;
+    const before = readSemanticSnapshot();
+    const layout = required(root.querySelector("ocelle-list-detail"), "the compact catalog layout");
+    const opener = await openComparison(fixture);
+    const host = required(root.querySelector<HTMLElementTagNameMap["ocelle-button"]>("[data-compare-upgrade]"), "the comparison opener");
+    dialog.addEventListener("ocelle-dialog-close", () => {
+      opener.click();
+      host.busy = true;
+    }, { once: true });
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => reasons).toEqual(["escape"]);
+    await expect.poll(() => [panel.open, activeElement() === close]).toEqual([true, true]);
+    expect(layout.detailOpen).toBe(true);
+    expect(readSemanticSnapshot()).toBe(before);
+  });
 });
