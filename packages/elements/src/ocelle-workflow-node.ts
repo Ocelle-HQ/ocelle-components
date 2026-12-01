@@ -55,14 +55,17 @@ export class OcelleWorkflowNode extends LitElement {
         line-height: var(--ocelle-line-height-normal);
       }
 
-      :host([hidden]) {
-        display: none;
-      }
-
       :host([presentation="compact"]) {
         position: relative;
+        display: grid;
+        grid-template-columns: [face-inline-start] max-content [text-column] minmax(0, 1fr) [face-inline-end];
+        grid-template-rows: [face-block-start] auto [title-row] auto [states-row] auto [face-block-end];
         padding: 0;
         border: 0;
+      }
+
+      :host([hidden]) {
+        display: none;
       }
 
       .control {
@@ -80,10 +83,13 @@ export class OcelleWorkflowNode extends LitElement {
         cursor: pointer;
       }
 
+      /* The button spans the face. The sibling type and states share its tracks without becoming label text. */
       :host([presentation="compact"]) .control {
-        display: flex;
-        align-items: flex-start;
-        gap: var(--ocelle-space-3);
+        display: grid;
+        grid-area: face-block-start / face-inline-start / face-block-end / face-inline-end;
+        grid-template-columns: subgrid;
+        grid-template-rows: subgrid;
+        align-items: start;
         padding: var(--ocelle-space-3) var(--ocelle-space-4);
         border-radius: var(--ocelle-radius-row);
       }
@@ -93,24 +99,36 @@ export class OcelleWorkflowNode extends LitElement {
       }
 
       :host([presentation="compact"]) #title {
-        display: block;
+        grid-area: title-row / text-column / states-row / face-inline-end;
         font-size: var(--ocelle-font-size-md);
       }
 
-      .compact-text {
-        min-inline-size: 0;
+      .compact-type, .compact-states {
+        z-index: 1;
+        margin-inline-end: calc(var(--ocelle-space-4) + var(--ocelle-border-width));
+        font-weight: var(--ocelle-font-weight-strong);
+        overflow-wrap: anywhere;
+        pointer-events: none;
       }
 
       .compact-type {
-        display: block;
+        grid-area: face-block-start / text-column / title-row / face-inline-end;
+        align-self: end;
+        margin-block-start: calc(var(--ocelle-space-3) + var(--ocelle-border-width));
         color: var(--ocelle-color-eyebrow);
         font-size: var(--ocelle-font-size-eyebrow);
         text-transform: uppercase;
       }
 
+      .compact-states {
+        grid-area: states-row / text-column / face-block-end / face-inline-end;
+        margin-block-end: calc(var(--ocelle-space-3) + var(--ocelle-border-width));
+      }
+
       .compact-icon {
         display: grid;
-        flex: none;
+        grid-area: face-block-start / face-inline-start / face-block-end / text-column;
+        margin-inline-end: var(--ocelle-space-3);
         place-items: center;
         inline-size: var(--ocelle-space-8);
         block-size: var(--ocelle-space-8);
@@ -367,13 +385,15 @@ export class OcelleWorkflowNode extends LitElement {
     return html`
       <button class="control" part="control" type="button" tabindex=${this.selectionTabIndex === -1 ? -1 : 0} aria-pressed=${String(this.selected)} aria-current=${this.getAttribute("aria-current") ?? nothing} @click=${this.#requestSelection}>
         ${artwork ? html`<span class="compact-icon" data-tint=${this.iconTint}>${iconSvg(artwork)}</span>` : nothing}
-        <span class="compact-text">
-          ${displayedType ? html`<span class="compact-type">${displayedType}</span>` : nothing}
-          <span id="title">${this.label}</span>
-          ${compact && this.waiting ? html`<span class="compact-state compact-waiting">Waiting</span>` : nothing}
-          ${compact && this.invalid ? html`<span class="compact-state compact-invalid">Invalid</span>` : nothing}
-        </span>
+        <span id="title">${this.label}</span>
       </button>
+      ${displayedType ? html`<span class="compact-type" aria-hidden="true">${displayedType}</span>` : nothing}
+      ${compact && (this.waiting || this.invalid) ? html`
+        <span class="compact-states" aria-hidden="true">
+          ${this.waiting ? html`<span class="compact-state compact-waiting">Waiting</span>` : nothing}
+          ${this.invalid ? html`<span class="compact-state compact-invalid">Invalid</span>` : nothing}
+        </span>
+      ` : nothing}
       <span id="name-context" hidden>${this.getAttribute("aria-label")?.trim()}</span>
       <div id="details" class="details" ?hidden=${compact}>
         <dl><dt>Kind</dt><dd>${this.kind}</dd><dt>Role</dt><dd>${this.accountableRole}</dd></dl>

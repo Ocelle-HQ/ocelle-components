@@ -3447,15 +3447,16 @@ it("renders and activates the five compact workflow types in the built preview",
       const cards = page.locator("#storybook-root ocelle-workflow-node");
       expect(await cards.count()).toBe(compactNodeTypes.length);
       expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+      expect((await focusableNodes(page)).filter(({ role }) => role === "button").map(({ name }) => name),
+        "the native actions expose the exact step titles").toEqual(compactNodeTypes.map(({ title }) => title));
       const displayedTints: string[] = [];
 
       for (const [position, { title, type, icon, tint }] of compactNodeTypes.entries()) {
         const card = cards.nth(position);
-        const control = card.getByRole("button", { name: title, exact: true });
-        expect(await card.getByRole("button").count()).toBe(1);
-        expect(await control.count(), "the native action exposes the exact step title").toBe(1);
+        const control = card.locator("button");
+        expect(await control.count()).toBe(1);
 
-        const typeText = control.getByText(new RegExp(`^${type}$`, "i"));
+        const typeText = card.getByText(new RegExp(`^${type}$`, "i")).filter({ visible: true });
         const titleText = control.getByText(title, { exact: true });
         expect(await typeText.innerText()).toBe(type.toUpperCase());
         expect(await titleText.isVisible()).toBe(true);
@@ -3523,7 +3524,7 @@ it("renders and activates the five compact workflow types in the built preview",
       if (face === null) throw new Error("The compact card did not have a painted face");
       await page.mouse.click(face.x + face.width - 3, face.y + face.height / 2);
       await page.keyboard.press("Tab");
-      const next = cards.nth(1).getByRole("button", { name: "Plan feature", exact: true });
+      const next = cards.nth(1).locator("button");
       expect(await next.evaluate((button) => (button.getRootNode() as ShadowRoot).activeElement === button)).toBe(true);
       await page.keyboard.press("Enter");
       await page.keyboard.press("Space");
