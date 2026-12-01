@@ -680,6 +680,8 @@ describe("ocelle-action-row's record presentation, in process", () => {
       { id: "nested-hidden-title", attributes: "", content: "<span><span hidden>Invisible</span></span>", name: "Tooltip", description: "Unread" },
       { id: "blank-name-reference", attributes: 'aria-labelledby="blank-ref"', content: "", name: "Tooltip", description: "Unread" },
       { id: "hidden-name-reference", attributes: 'aria-labelledby="hidden-ref"', content: "", name: "Referenced name", description: "Tooltip Unread" },
+      { id: "host-aria-name", attributes: 'aria-label="Explicit record name"', content: "", name: "Explicit record name", description: "Tooltip Unread" },
+      { id: "configured-name", attributes: 'label="Configured record name"', content: "", name: "Configured record name", description: "Tooltip Unread" },
     ];
     await driver.mount(
       '<p id="blank-ref"></p><p id="hidden-ref" hidden>Referenced name</p>' +
@@ -727,6 +729,39 @@ describe("ocelle-action-row's record presentation, in process", () => {
     });
     const expectedReferences = description === "" ? ["Unread file"] : [description, "Unread file"];
     expect(activeReferences, "only the effective description and unread text are referenced").toEqual(expectedReferences);
+  });
+
+  it("keeps blank end text and unread labels out of the visible record", async () => {
+    await driver.mount('<ocelle-action-row id="r" layout="record" href="/files/42" unread-label="   ">Record<span id="end-text" slot="trailing-text"> </span></ocelle-action-row>');
+    const row = byId("r");
+    const end = row.shadowRoot?.querySelector<HTMLElement>(".end-text");
+    const endText = document.getElementById("end-text");
+    expect(end?.hidden, "blank optional end text contributes no rendered metadata").toBe(true);
+    expect(row.shadowRoot?.querySelector(".unread-mark"), "whitespace is not an unread state").toBeNull();
+    expect(await rowAccessibility()).toEqual({ role: "link", name: "Record", description: "", images: [] });
+
+    if (endText === null) throw new Error("The test record must supply slotted end text");
+    endText.textContent = "30 Nov";
+    await driver.setAttribute("r", "unread-label", "  Unread record  ");
+    const unread = row.shadowRoot?.querySelector(".unread-mark");
+    expect(end?.hidden).toBe(false);
+    expect(unread?.getAttribute("aria-hidden"), "the visible marker is decorative").toBe("true");
+    expect(unread?.getBoundingClientRect().width, "a nonblank unread input paints the marker").toBeGreaterThan(0);
+    expect(await rowAccessibility()).toEqual({ role: "link", name: "Record", description: "30 Nov Unread record", images: [] });
+  });
+
+  it("keeps the native tooltip as the description when the visible title is forwarded through another slot", async () => {
+    await driver.mount('<div id="container">Forwarded record title</div>');
+    const container = document.getElementById("container");
+    if (container === null) throw new Error("The consumer slot container must be mounted");
+    const root = container.attachShadow({ mode: "open" });
+    root.innerHTML = '<ocelle-action-row id="r" layout="record" href="/files/42" title="Additional context" unread-label="Unread"><slot></slot></ocelle-action-row>';
+    const row = root.querySelector("ocelle-action-row");
+    if (row === null) throw new Error("The slotted action row must be mounted");
+    await settled(row);
+    expect(await rowAccessibility(), "the name comes from text assigned through the consumer's slot").toEqual({
+      role: "link", name: "Forwarded record title", description: "Additional context Unread", images: [],
+    });
   });
 
   it("adds current emphasis to the title alone without changing how supporting text is rendered", async () => {
