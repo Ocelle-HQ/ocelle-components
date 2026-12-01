@@ -1,0 +1,16 @@
+name: Verify the current-main canvas visual integration
+on:
+  push:
+    branches: [ci/045-integrated-visual-70778d9e]
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '70778d9e8cd2ac585621dfb126b8924092af2200', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = '70778d9e8cd2ac585621dfb126b8924092af2200'
+      - run: pnpm run gate:visual -- --engine both --remove-docker-image
