@@ -58,14 +58,22 @@ export class OcelleWorkflowNode extends LitElement {
       :host([presentation="compact"]) {
         position: relative;
         display: grid;
-        grid-template-columns: [face-inline-start] max-content [text-column] minmax(0, 1fr) [face-inline-end];
-        grid-template-rows: [face-block-start] auto [title-row] auto [states-row] auto [face-block-end];
         padding: 0;
         border: 0;
       }
 
       :host([hidden]) {
         display: none;
+      }
+
+      .face {
+        display: contents;
+      }
+
+      :host([presentation="compact"]) .face {
+        display: grid;
+        grid-template-columns: [face-inline-start] max-content [text-column] minmax(0, 1fr) [face-inline-end];
+        grid-template-rows: [face-block-start] auto [title-row] auto [states-row] auto [face-block-end];
       }
 
       .control {
@@ -123,6 +131,10 @@ export class OcelleWorkflowNode extends LitElement {
       .compact-states {
         grid-area: states-row / text-column / face-block-end / face-inline-end;
         margin-block-end: calc(var(--ocelle-space-3) + var(--ocelle-border-width));
+      }
+
+      .compact-states:empty {
+        display: none;
       }
 
       .compact-icon {
@@ -383,17 +395,18 @@ export class OcelleWorkflowNode extends LitElement {
     const displayedType = compact ? suppliedType || kind : "";
     const artwork = compact ? iconOf(this.icon) : undefined;
     return html`
-      <button class="control" part="control" type="button" tabindex=${this.selectionTabIndex === -1 ? -1 : 0} aria-pressed=${String(this.selected)} aria-current=${this.getAttribute("aria-current") ?? nothing} @click=${this.#requestSelection}>
-        ${artwork ? html`<span class="compact-icon" data-tint=${this.iconTint}>${iconSvg(artwork)}</span>` : nothing}
-        <span id="title">${this.label}</span>
-      </button>
-      ${displayedType ? html`<span class="compact-type" aria-hidden="true">${displayedType}</span>` : nothing}
-      ${compact && (this.waiting || this.invalid) ? html`
-        <span class="compact-states" aria-hidden="true">
-          ${this.waiting ? html`<span class="compact-state compact-waiting">Waiting</span>` : nothing}
-          ${this.invalid ? html`<span class="compact-state compact-invalid">Invalid</span>` : nothing}
-        </span>
-      ` : nothing}
+      <div class="face">
+        <button class="control" part="control" type="button" tabindex=${this.selectionTabIndex === -1 ? -1 : 0} aria-pressed=${String(this.selected)} aria-current=${this.getAttribute("aria-current") ?? nothing} @click=${this.#requestSelection}>
+          ${artwork ? html`<span class="compact-icon" data-tint=${this.iconTint}>${iconSvg(artwork)}</span>` : nothing}
+          <span id="title">${this.label}</span>
+        </button>
+        ${displayedType ? html`<span class="compact-type" aria-hidden="true">${displayedType}</span>` : nothing}
+        ${compact ? html`
+          <span class="compact-states" aria-hidden="true">${this.waiting
+            ? html`<span class="compact-state compact-waiting">Waiting</span> ` : nothing}${this.invalid
+            ? html`<span class="compact-state compact-invalid">Invalid</span>` : nothing}</span>
+        ` : nothing}
+      </div>
       <span id="name-context" hidden>${this.getAttribute("aria-label")?.trim()}</span>
       <div id="details" class="details" ?hidden=${compact}>
         <dl><dt>Kind</dt><dd>${this.kind}</dd><dt>Role</dt><dd>${this.accountableRole}</dd></dl>
