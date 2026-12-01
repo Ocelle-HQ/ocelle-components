@@ -1,8 +1,19 @@
 import { LitElement, css, html, nothing } from "lit";
 import { controlStyles, resolveIds } from "./control.ts";
 import { define } from "./define.ts";
+import { iconSvg } from "./icon-svg.ts";
+import { iconOf } from "./icons.ts";
 
 const hostContext = ["aria-label", "aria-labelledby", "aria-describedby", "aria-current"];
+
+/** Read the authored text of the status while excluding hidden light DOM. */
+function statusText(node: Node): string {
+  if (node instanceof Text) return node.data;
+  if (!(node instanceof Element) || node.hasAttribute("hidden") || node.getAttribute("aria-hidden") === "true") return "";
+  const { display, visibility, contentVisibility } = getComputedStyle(node);
+  if (display === "none" || visibility !== "visible" || contentVisibility === "hidden") return "";
+  return Array.from(node.childNodes, statusText).join("");
+}
 
 /**
  * A workflow step with one native selection action and descriptive kind, role and outcomes.
@@ -29,6 +40,10 @@ export class OcelleWorkflowNode extends LitElement {
     waiting: { type: Boolean, reflect: true },
     invalid: { type: Boolean, reflect: true },
     selectionTabIndex: { attribute: false },
+    presentation: { type: String, reflect: true },
+    typeLabel: { type: String, attribute: "type-label" },
+    icon: {},
+    iconTint: { type: String, attribute: "icon-tint" },
   };
 
   static override get observedAttributes(): string[] {
@@ -53,6 +68,12 @@ export class OcelleWorkflowNode extends LitElement {
         display: none;
       }
 
+      :host([presentation="compact"]) {
+        position: relative;
+        padding: 0;
+        border: 0;
+      }
+
       .control {
         box-sizing: border-box;
         inline-size: 100%;
@@ -66,6 +87,72 @@ export class OcelleWorkflowNode extends LitElement {
         text-align: start;
         overflow-wrap: anywhere;
         cursor: pointer;
+      }
+
+      :host([presentation="compact"]) .control {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--ocelle-space-3);
+        padding: var(--ocelle-space-3) var(--ocelle-space-4);
+        border-radius: var(--ocelle-radius-row);
+      }
+
+      :host([presentation="compact"]) .control:focus-visible {
+        outline-offset: var(--ocelle-focus-offset-inset);
+      }
+
+      :host([presentation="compact"]) #title {
+        display: block;
+        font-size: var(--ocelle-font-size-md);
+      }
+
+      .compact-text {
+        min-inline-size: 0;
+      }
+
+      .compact-type {
+        display: block;
+        color: var(--ocelle-color-eyebrow);
+        font-size: var(--ocelle-font-size-eyebrow);
+        text-transform: uppercase;
+      }
+
+      .compact-icon {
+        display: grid;
+        flex: none;
+        place-items: center;
+        inline-size: var(--ocelle-space-8);
+        block-size: var(--ocelle-space-8);
+        border-radius: var(--ocelle-radius-2);
+      }
+
+      .compact-icon svg {
+        inline-size: var(--ocelle-icon-size);
+        block-size: var(--ocelle-icon-size);
+      }
+
+      :host(:dir(rtl)) .compact-icon .mirror {
+        scale: -1 1;
+      }
+
+      .compact-state {
+        display: inline-block;
+        margin-block-start: var(--ocelle-space-1);
+        margin-inline-end: var(--ocelle-space-2);
+        padding-inline: var(--ocelle-space-2);
+        border-radius: var(--ocelle-radius-2);
+        font-size: var(--ocelle-font-size-xs);
+      }
+
+      .compact-status-source {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: 0;
+        inline-size: var(--ocelle-size-visually-hidden);
+        block-size: var(--ocelle-size-visually-hidden);
+        overflow: hidden;
+        opacity: 0;
+        pointer-events: none;
       }
 
       .details {
@@ -124,6 +211,40 @@ export class OcelleWorkflowNode extends LitElement {
         .control[aria-pressed="true"] {
           background-color: var(--ocelle-color-accent-low);
         }
+
+        :host([presentation="compact"]) .control:hover:not([aria-pressed="true"]) {
+          border-color: var(--ocelle-color-hover-border);
+        }
+
+        .compact-icon {
+          color: var(--ocelle-color-neutral);
+          background-color: var(--ocelle-color-neutral-bg);
+        }
+
+        .compact-icon[data-tint="accent"] {
+          color: var(--ocelle-color-ink);
+          background-color: var(--ocelle-color-accent-low);
+        }
+
+        .compact-icon[data-tint="info"] {
+          color: var(--ocelle-color-info);
+          background-color: var(--ocelle-color-info-bg);
+        }
+
+        .compact-icon[data-tint="success"] {
+          color: var(--ocelle-color-success);
+          background-color: var(--ocelle-color-success-bg);
+        }
+
+        .compact-icon[data-tint="warning"], .compact-waiting {
+          color: var(--ocelle-color-warning);
+          background-color: var(--ocelle-color-warning-bg);
+        }
+
+        .compact-invalid {
+          color: var(--ocelle-color-danger);
+          background-color: var(--ocelle-color-danger-bg);
+        }
       }
 
       @media (forced-colors: active) {
@@ -134,6 +255,31 @@ export class OcelleWorkflowNode extends LitElement {
 
         .control {
           background-color: ButtonFace;
+        }
+
+        :host([presentation="compact"]) .control {
+          forced-color-adjust: none;
+        }
+
+        :host([presentation="compact"]) .control:hover:not([aria-pressed="true"]) {
+          border-color: ButtonText;
+        }
+
+        :host([presentation="compact"]) .control[aria-pressed="true"] {
+          border-color: Highlight;
+        }
+
+        :host([presentation="compact"]) .control:focus-visible {
+          outline-color: CanvasText;
+        }
+
+        .compact-type {
+          color: ButtonText;
+        }
+
+        .compact-icon, .compact-state {
+          color: CanvasText;
+          background-color: Canvas;
         }
       }
     `,
@@ -167,6 +313,20 @@ export class OcelleWorkflowNode extends LitElement {
   /** Set to -1 to exclude the native action from Tab navigation while keeping direct focus. @default 0 */
   declare selectionTabIndex: 0 | -1;
 
+  /** Set to "compact" to paint and select the whole card. Reflected. @default null */
+  declare presentation: string | null;
+
+  /** The compact type or provider text. Blank or omitted text uses the step kind. @default null */
+  declare typeLabel: string | null;
+
+  /** The exact name of a decorative compact icon from the Ocelle registry. @default null */
+  declare icon: string | null;
+
+  /** The compact icon tint: neutral, accent, info, success or warning. Neutral is the fallback. @default null */
+  declare iconTint: string | null;
+
+  readonly #statusObserver = new MutationObserver(() => { this.#refreshCompactStatus(); });
+
   constructor() {
     super();
     this.nodeId = "";
@@ -178,11 +338,20 @@ export class OcelleWorkflowNode extends LitElement {
     this.waiting = false;
     this.invalid = false;
     this.selectionTabIndex = 0;
+    this.presentation = null;
+    this.typeLabel = null;
+    this.icon = null;
+    this.iconTint = null;
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.requestUpdate();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#statusObserver.disconnect();
   }
 
   override attributeChangedCallback(name: string, previous: string | null, value: string | null): void {
@@ -205,12 +374,23 @@ export class OcelleWorkflowNode extends LitElement {
   }
 
   protected override render(): unknown {
+    const compact = this.presentation === "compact";
+    const suppliedType = this.typeLabel?.trim() ?? "";
+    const kind = (this.kind || "").trim();
+    const displayedType = compact ? suppliedType || kind : "";
+    const artwork = compact ? iconOf(this.icon) : undefined;
     return html`
       <button class="control" part="control" type="button" tabindex=${this.selectionTabIndex === -1 ? -1 : 0} aria-pressed=${String(this.selected)} aria-current=${this.getAttribute("aria-current") ?? nothing} @click=${this.#requestSelection}>
-        <span id="title">${this.label}</span>
+        ${artwork ? html`<span class="compact-icon" data-tint=${this.iconTint}>${iconSvg(artwork)}</span>` : nothing}
+        <span class="compact-text">
+          ${displayedType ? html`<span class="compact-type">${displayedType}</span>` : nothing}
+          <span id="title">${this.label}</span>
+          ${compact && this.waiting ? html`<span class="compact-state compact-waiting">Waiting</span>` : nothing}
+          ${compact && this.invalid ? html`<span class="compact-state compact-invalid">Invalid</span>` : nothing}
+        </span>
       </button>
       <span id="name-context" hidden>${this.getAttribute("aria-label")?.trim()}</span>
-      <div id="details" class="details">
+      <div id="details" class="details" ?hidden=${compact}>
         <dl><dt>Kind</dt><dd>${this.kind}</dd><dt>Role</dt><dd>${this.accountableRole}</dd></dl>
         ${this.outcomes.length === 0 ? nothing : html`
           <div class="outcome-label">Outcomes</div>
@@ -219,18 +399,41 @@ export class OcelleWorkflowNode extends LitElement {
         ${this.selected ? html`<div class="state">Selected</div>` : nothing}
         ${this.waiting ? html`<div class="state">Waiting</div>` : nothing}
         ${this.invalid ? html`<div class="state">Invalid</div>` : nothing}
-        <slot name="status"></slot>
+        ${compact ? nothing : html`<slot name="status"></slot>`}
       </div>
+      ${compact ? html`
+        <div class="compact-status-source" aria-hidden="true"><slot name="status"></slot></div>
+        <span id="compact-description" hidden>
+          Kind ${kind} ${suppliedType === kind ? nothing : suppliedType}
+          Role ${this.accountableRole}
+          ${this.outcomes.length > 0 ? html`Outcomes ${this.outcomes.join(" ")}` : nothing}
+          ${this.selected ? "Selected" : nothing} ${this.waiting ? "Waiting" : nothing} ${this.invalid ? "Invalid" : nothing}
+        </span>
+        <span id="compact-status" hidden></span>
+      ` : nothing}
     `;
   }
 
+  #refreshCompactStatus(): void {
+    const description = this.renderRoot.querySelector("#compact-status");
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>("slot[name=status]");
+    if (description !== null && slot !== null) description.textContent = slot.assignedElements().map(statusText).join(" ");
+  }
+
   protected override updated(): void {
+    const compact = this.presentation === "compact";
+    if (compact) {
+      this.#statusObserver.observe(this, { childList: true, characterData: true, attributes: true, subtree: true });
+      this.#refreshCompactStatus();
+    } else {
+      this.#statusObserver.disconnect();
+    }
     const naming = resolveIds(this, this.getAttribute("aria-labelledby") ?? undefined);
     if (naming.length === 0) naming.push(...this.renderRoot.querySelectorAll("#name-context:not(:empty)"));
     for (const action of this.renderRoot.querySelectorAll("button")) {
       action.ariaLabelledByElements = [...this.renderRoot.querySelectorAll("#title"), ...naming];
       action.ariaDescribedByElements = [
-        ...this.renderRoot.querySelectorAll("#details"),
+        ...this.renderRoot.querySelectorAll(compact ? "#compact-description, #compact-status" : "#details"),
         ...resolveIds(this, this.getAttribute("aria-describedby") ?? undefined),
       ];
     }

@@ -7599,6 +7599,42 @@
               "type": {
                 "text": "boolean"
               }
+            },
+            {
+              "default": "null",
+              "description": "Set to \"compact\" to paint and select the whole card. Reflected.",
+              "fieldName": "presentation",
+              "name": "presentation",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "default": "null",
+              "description": "The compact type or provider text. Blank or omitted text uses the step kind.",
+              "fieldName": "typeLabel",
+              "name": "type-label",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "default": "null",
+              "description": "The exact name of a decorative compact icon from the Ocelle registry.",
+              "fieldName": "icon",
+              "name": "icon",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "default": "null",
+              "description": "The compact icon tint: neutral, accent, info, success or warning. Neutral is the fallback.",
+              "fieldName": "iconTint",
+              "name": "icon-tint",
+              "type": {
+                "text": "string | null"
+              }
             }
           ],
           "cssParts": [
@@ -7719,6 +7755,51 @@
               "privacy": "public",
               "type": {
                 "text": "0 | -1"
+              }
+            },
+            {
+              "attribute": "presentation",
+              "default": "null",
+              "description": "Set to \"compact\" to paint and select the whole card. Reflected.",
+              "kind": "field",
+              "name": "presentation",
+              "privacy": "public",
+              "reflects": true,
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "attribute": "type-label",
+              "default": "null",
+              "description": "The compact type or provider text. Blank or omitted text uses the step kind.",
+              "kind": "field",
+              "name": "typeLabel",
+              "privacy": "public",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "attribute": "icon",
+              "default": "null",
+              "description": "The exact name of a decorative compact icon from the Ocelle registry.",
+              "kind": "field",
+              "name": "icon",
+              "privacy": "public",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "attribute": "icon-tint",
+              "default": "null",
+              "description": "The compact icon tint: neutral, accent, info, success or warning. Neutral is the fallback.",
+              "kind": "field",
+              "name": "iconTint",
+              "privacy": "public",
+              "type": {
+                "text": "string | null"
               }
             },
             {
