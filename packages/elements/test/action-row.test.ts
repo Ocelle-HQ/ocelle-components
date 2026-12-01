@@ -967,6 +967,35 @@ describe("ocelle-action-row's record presentation, in process", () => {
     expect({ replaced, disconnected, detached }).toEqual({ replaced: 0, disconnected: 0, detached: 0 });
   });
 
+  it("moves the tooltip out of unread when a visible naming reference loses its visible descendant", async () => {
+    await driver.mount('<style>.record-reference-hidden { visibility: hidden; }</style><p id="record-reference"><span id="reference-title">Referenced title</span></p><ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread" aria-labelledby="record-reference"></ocelle-action-row>');
+    const row = byId("r") as Row;
+    const title = byId("reference-title");
+    const before = await rowAccessibility();
+    const hiddenStates = [];
+    for (const [attribute, value] of [["hidden", ""], ["aria-hidden", "true"], ["style", "display:none"], ["class", "record-reference-hidden"]] as const) {
+      title.setAttribute(attribute, value);
+      await settled(row);
+      hiddenStates.push(await rowAccessibility());
+      title.removeAttribute(attribute);
+      await settled(row);
+    }
+    const restored = await rowAccessibility();
+    const visible = { role: "link", name: "Referenced title", description: "Tooltip Unread", images: [] };
+    const hidden = { role: "link", name: "Tooltip", description: "Unread", images: [] };
+    expect({ before, hiddenStates, restored }).toEqual({ before: visible, hiddenStates: [hidden, hidden, hidden, hidden], restored: visible });
+  });
+
+  it("keeps the tooltip in the unread description when a naming reference contains image alt text", async () => {
+    await driver.mount('<p id="record-reference"><img alt="Reference image name"></p><ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread" aria-labelledby="record-reference"></ocelle-action-row>');
+    expect(await rowAccessibility()).toMatchObject({ role: "link", name: "Reference image name", description: "Tooltip Unread" });
+  });
+
+  it("still uses the text of a directly referenced hidden naming subtree", async () => {
+    await driver.mount('<p id="record-reference" hidden><span>Directly referenced text</span></p><ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread" aria-labelledby="record-reference"></ocelle-action-row>');
+    expect(await rowAccessibility()).toMatchObject({ role: "link", name: "Directly referenced text", description: "Tooltip Unread" });
+  });
+
   it("adds current emphasis to the title alone without changing how supporting text is rendered", async () => {
     await driver.mount(
       '<ocelle-action-row id="r" layout="record" href="/files/42" unread-label="Unread file">' +
