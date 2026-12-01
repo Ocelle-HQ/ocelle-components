@@ -159,11 +159,12 @@ function exteriorRoute(source: CanvasBounds, destination: CanvasBounds, arrowSiz
     left: { x: union.left - margin, y: union.top - margin },
   };
   const waypoints = (exteriorCorners[from][to] ?? []).map((corner) => corners[corner]);
-  const route = { path: `M ${[start, exit, ...waypoints, approach, tip].map(svgPoint).join(" L ")}`, tip, side: to, clearance: margin };
+  const preferred = [start, exit, ...waypoints, approach, tip];
+  const route = { path: `M ${preferred.map(svgPoint).join(" L ")}`, tip, side: to, clearance: margin };
   const insideMap = ({ x, y }: WorkflowCanvasPoint): boolean => x >= 0 && x <= mapSize.width && y >= 0 && y <= mapSize.height;
-  if (arrowVertices(route, arrowSize).every(insideMap)) return route;
+  if ([...preferred, ...arrowVertices(route, arrowSize)].every(insideMap)) return route;
 
-  // If the preferred direction cue is clipped, try a shared perimeter corridor inside the map.
+  // If the preferred route is clipped, try a shared perimeter corridor inside the map.
   for (const side of faceSides) {
     const normal = outward[side];
     const verticalRay = normal.x === 0;
