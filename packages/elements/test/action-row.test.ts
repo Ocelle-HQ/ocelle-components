@@ -1001,6 +1001,29 @@ describe("ocelle-action-row's record presentation, in process", () => {
     expect(await rowAccessibility()).toEqual({ role: "link", name: "Tooltip", description: "Unread", images: [] });
   });
 
+  it.each([
+    { source: "a labelled title descendant", head: '<span id="external">External title</span>', input: "", title: '<span aria-labelledby="external"></span>', name: "External title" },
+    { source: "a labelled image with empty alt", head: '<span id="external">External title</span>', input: "", title: '<img aria-labelledby="external" alt="">', name: "External title" },
+    { source: "generated text in a naming reference", head: '<style>.generated-title::before { content: "Generated title"; }</style><span id="external" class="generated-title"></span>', input: ' aria-labelledby="external"', title: "", name: "Generated title" },
+  ])("preserves the native tooltip and name from $source when unread changes", async ({ head, input, title, name }) => {
+    await driver.mount(`${head}<ocelle-action-row id="r" layout="record" href="/files" title="File tooltip"${input}>${title}</ocelle-action-row>`);
+    const row = byId("r") as Row;
+    const control = controlOf(row);
+    control.focus();
+    const before = await rowAccessibility();
+    await driver.setAttribute("r", "unread-label", "Unread");
+    const unread = await rowAccessibility();
+    await driver.setAttribute("r", "unread-label", null);
+    const cleared = await rowAccessibility();
+    expect([before, unread, cleared].map((state) => [state.name, state.description])).toEqual([
+      [name, "File tooltip"],
+      [name, "File tooltip Unread"],
+      [name, "File tooltip"],
+    ]);
+    expect(control.getAttribute("title")).toBe("File tooltip");
+    expect(row.shadowRoot?.activeElement).toBe(control);
+  });
+
   it("adds current emphasis to the title alone without changing how supporting text is rendered", async () => {
     await driver.mount(
       '<ocelle-action-row id="r" layout="record" href="/files/42" unread-label="Unread file">' +
