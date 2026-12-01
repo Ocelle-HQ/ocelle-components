@@ -1576,6 +1576,44 @@ describe("Workflow Studio run inspection", () => {
     await expect.poll(activeElement, { message: "Step receives focus after the returned opener becomes invisible" }).toBe(selector);
   });
 
+  it("focuses Step when the visible interview opener's native control cannot receive focus", async () => {
+    await page.viewport(375, 750);
+    viewportChanged = true;
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    mediaChanged = true;
+    const fixture = await mountRun(true);
+    const { root, dialog, panel, readSemanticSnapshot } = fixture;
+    const before = readSemanticSnapshot();
+    const opener = await openInterview(fixture);
+    const host = required(root.querySelector<HTMLElementTagNameMap["ocelle-button"]>("[data-open-interview]"), "the interview opener");
+    const selector = field(root, "[data-step-selector]");
+    const styles = new CSSStyleSheet();
+    styles.replaceSync("[data-open-interview]::part(control) { visibility: hidden; }");
+    const previousStyles = [...document.adoptedStyleSheets];
+    document.adoptedStyleSheets = [...previousStyles, styles];
+    try {
+      expect([host.isConnected, host.disabled, host.busy, host.closest("[inert]")]).toEqual([true, false, false, null]);
+      expect(host.checkVisibility({ visibilityProperty: true })).toBe(true);
+      expect(opener.getClientRects().length).toBeGreaterThan(0);
+      expect(opener.checkVisibility({ visibilityProperty: true })).toBe(false);
+
+      const trustedKeys: boolean[] = [];
+      panel.addEventListener("keydown", (event) => trustedKeys.push(event.isTrusted && event.key === "Escape"), { capture: true, once: true });
+      const reasons: string[] = [];
+      dialog.addEventListener("ocelle-dialog-close", (event) => { reasons.push((event as CustomEvent<{ reason: string }>).detail.reason); }, { once: true });
+      await userEvent.keyboard("{Escape}");
+      expect(trustedKeys).toEqual([true]);
+      await expect.poll(() => reasons).toEqual(["escape"]);
+      expect(panel.open).toBe(false);
+      expect(selector.getClientRects().length).toBeGreaterThan(0);
+      expect(selector.disabled).toBe(false);
+      expect(readSemanticSnapshot()).toBe(before);
+      await expect.poll(() => activeElement() === selector, { message: "a failed native focus attempt on a visible opener yields focus to Step" }).toBe(true);
+    } finally {
+      document.adoptedStyleSheets = previousStyles;
+    }
+  });
+
   it.each(["disabled", "busy", "visibility", "inert", "removed"] as const)(
     "returns dialog focus to Step after the opener becomes %s",
     async (unavailable) => {
