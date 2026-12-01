@@ -7,7 +7,9 @@ in_scope: [117]
 out_of_scope: [1, 7, 17, 72, 73, 76, 92, 95, 118]
 semver: minor
 spec_prompt: "From issue #117 and triage/044-workflow-node-presentation.md, add an opt-in compact presentation to ocelle-workflow-node with a host-supplied icon and type or provider label, token-based icon tints, a full-card native selection action, and a distinct selected outline and keyboard focus. Preserve the existing detailed presentation and node selection, metadata, accessibility and host ownership contracts. Prove Trigger, Integration, Governance, Execution and State in a standalone Storybook specimen using the five named Software delivery steps, with long-title, pointer, keyboard, stable identity, effective target, contrast, forced-colours, strict-CSP and pinned light and dark evidence. Keep canvas integration and combined Software delivery proof in #118."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-01T18:26:45Z
 ---
 
 # Triage 044 — Compact typed workflow node cards (#117)
