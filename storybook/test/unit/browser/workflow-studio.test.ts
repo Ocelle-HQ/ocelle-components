@@ -1084,14 +1084,14 @@ describe("Workflow Studio run inspection", () => {
   const revisionReviewId = "plan-revision-review";
   const saveError = "Answer could not be saved. Try again.";
 
-  async function mountRun(compact = false) {
+  async function mountRun(compact?: boolean) {
     const tokens = new CSSStyleSheet();
     tokens.replaceSync(css(source).replace(/@font-face\s*\{[^}]*\}/g, ""));
     const recipe = new CSSStyleSheet();
     recipe.replaceSync(styleModules[stylePath] ?? "");
     document.adoptedStyleSheets = [...initialSheets, tokens, recipe];
 
-    const fixture = renderWorkflowStudioRunInspection({ compact });
+    const fixture = renderWorkflowStudioRunInspection(compact === undefined ? undefined : { compact });
     const frame = document.createElement("section");
     frame.style.inlineSize = "min(76rem, 100%)";
     frame.append(fixture.root);
@@ -1272,6 +1272,7 @@ describe("Workflow Studio run inspection", () => {
     const fixture = await mountRun();
     const { root, answer, answerHost, save, submissions, readSubmissions, readSemanticSnapshot } = fixture;
     const before = readSemanticSnapshot();
+    const initialAttempts = readSubmissions();
     await openInterview(fixture);
     await page.elementLocator(answer).fill("one hour");
     await activate(save);
@@ -1304,6 +1305,11 @@ describe("Workflow Studio run inspection", () => {
       { actor: "Mira Example", title: "Answer recorded", evidence: "one hour" },
       { actor: "Rowan Example", title: "Plan revision reviewed", evidence: "PLAN-007 · Approved for initial review" },
     ] });
+    const accepted = readSemanticSnapshot();
+    save.form?.requestSubmit();
+    expect(readSubmissions()).toEqual(["one hour", "one hour"]);
+    expect(initialAttempts).toEqual([]);
+    expect(readSemanticSnapshot()).toBe(accepted);
   });
 
   it("returns dialog focus to the visible opener or to Step after a narrow pane hides the opener", async () => {
@@ -1371,5 +1377,23 @@ describe("Workflow Studio run inspection", () => {
     expect([canvas.selectedNodeId, selector.value]).toEqual([interviewId, interviewId]);
     expect(root.querySelector("ocelle-status-indicator")?.tone).toBe("warning");
     expect(readSemanticSnapshot()).toBe(before);
+  });
+
+  it("leaves focus with an unaffected control chosen while the compact dialog closes", async () => {
+    const fixture = await mountRun(true);
+    const { root, dialog, panel } = fixture;
+    const frame = required(root.parentElement, "the rendered recipe container");
+    const layout = required(root.querySelector("ocelle-list-detail"), "the run list-detail");
+    const next = document.createElement("button");
+    next.textContent = "Continue reviewing";
+    frame.append(next);
+    expect(layout.narrow).toBe(true);
+    expect(root.hasAttribute("data-compact")).toBe(true);
+
+    await openInterview(fixture);
+    dialog.addEventListener("ocelle-dialog-close", () => { next.focus(); }, { once: true });
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => panel.open).toBe(false);
+    await expect.poll(activeElement).toBe(next);
   });
 });
