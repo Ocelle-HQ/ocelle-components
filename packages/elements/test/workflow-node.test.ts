@@ -442,3 +442,502 @@ describe("ocelle-workflow-node recorded run inspection in process", () => {
     expect(readWorkflowActivity()).toEqual([]);
   });
 });
+
+type WorkflowNode = HTMLElementTagNameMap["ocelle-workflow-node"];
+
+function reviewNode(): WorkflowNode {
+  const node = document.querySelector<WorkflowNode>("#review");
+  if (node === null) throw new Error("the review node must be mounted");
+  return node;
+}
+
+function reviewAction(node: WorkflowNode): HTMLButtonElement {
+  const action = node.shadowRoot?.querySelector<HTMLButtonElement>("button[part=control]");
+  if (action === undefined || action === null) throw new Error("the native selection action must be mounted");
+  return action;
+}
+
+function visibleTextElement(root: ParentNode, text: string): Element | undefined {
+  const tree = root instanceof HTMLButtonElement ? root.getRootNode() : root;
+  const scope = tree instanceof ShadowRoot ? tree : root;
+  const face = root instanceof HTMLButtonElement ? root.getBoundingClientRect() : undefined;
+  return Array.from(scope.querySelectorAll("*")).find((element) => {
+    const { visibility, opacity } = getComputedStyle(element);
+    const ownText = Array.from(element.childNodes).filter((child) => child.nodeType === Node.TEXT_NODE).map((child) => child.textContent).join("");
+    const bounds = element.getBoundingClientRect();
+    const onFace = face === undefined || (bounds.top >= face.top && bounds.bottom <= face.bottom && bounds.left >= face.left && bounds.right <= face.right);
+    return ownText.trim().replace(/\s+/gu, " ") === text && bounds.height > 0 && onFace && visibility === "visible" && Number(opacity) > 0;
+  });
+}
+
+function resolvedLengthToken(node: HTMLElement, token: string): number {
+  const swatch = document.createElement("span");
+  swatch.style.cssText = `display:block;inline-size:var(${token})`;
+  node.append(swatch);
+  const width = swatch.getBoundingClientRect().width;
+  swatch.remove();
+  return width;
+}
+
+function resolvedTint(node: WorkflowNode, token: string): string {
+  const swatch = document.createElement("span");
+  swatch.style.backgroundColor = `var(${token})`;
+  node.before(swatch);
+  const color = getComputedStyle(swatch).backgroundColor;
+  swatch.remove();
+  return color;
+}
+
+async function changeCardAttribute(node: WorkflowNode, name: string, value: string | null): Promise<void> {
+  if (value === null) node.removeAttribute(name);
+  else node.setAttribute(name, value);
+  await node.updateComplete;
+}
+
+describe("ocelle-workflow-node compact presentation in process", () => {
+  beforeEach(async () => {
+    const sheets = [...document.adoptedStyleSheets];
+    const theme = document.documentElement.dataset.theme;
+    await driver.mount("");
+    return () => {
+      document.adoptedStyleSheets = sheets;
+      if (theme === undefined) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = theme;
+    };
+  });
+
+  it("routes trusted pointer and key gestures across the whole narrow painted card to the stable ID after rename", async () => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    await driver.viewport(320, 800);
+    try {
+      await mountWorkflowNodes();
+      const node = reviewNode();
+      const clip = document.createElement("div");
+      clip.style.cssText = "box-sizing:border-box;inline-size:248px;overflow:hidden";
+      node.before(clip);
+      clip.append(node);
+      node.setAttribute("presentation", "compact");
+      node.setAttribute("type-label", "Independent approval and identity governance");
+      node.setAttribute("icon", "inbox");
+      await makeLongWorkflowStep(longWorkflowStep);
+      const action = reviewAction(node);
+      const face = node.getBoundingClientRect();
+      const target = action.getBoundingClientRect();
+      const edges = [[face.left + 4, face.top + face.height / 2], [face.right - 4, face.top + face.height / 2], [face.left + face.width / 2, face.top + 4], [face.left + face.width / 2, face.bottom - 4]];
+      const reached: { trusted: boolean; action: boolean }[] = [];
+      const keys: string[] = [];
+      node.addEventListener("pointerdown", (event) => { reached.push({ trusted: event.isTrusted, action: event.composedPath().includes(action) }); });
+      action.addEventListener("keydown", (event) => { if (event.isTrusted) keys.push(event.key); });
+      for (const [x = 0, y = 0] of edges) await commands.pointerPath([{ x, y, down: true }, { x, y, up: true }]);
+      expect(reached, "trusted presses at each painted edge reached the actual button").toEqual(edges.map(() => ({ trusted: true, action: true })));
+      const edgeDifferences = [face.left - target.left, face.right - target.right, face.top - target.top, face.bottom - target.bottom];
+      expect(Math.max(...edgeDifferences.map(Math.abs))).toBeLessThanOrEqual(1);
+      const minimum = resolvedLengthToken(clip, "--ocelle-target-min");
+      expect(minimum).toBeGreaterThan(0);
+      expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(minimum);
+      const title = visibleTextElement(action, longWorkflowStep.label);
+      const range = document.createRange();
+      range.selectNodeContents(title ?? action);
+      expect(range.getClientRects().length).toBeGreaterThan(1);
+      expect(clip.scrollWidth).toBe(clip.clientWidth);
+      expect(await commands.axState("review", "button")).toMatchObject({ name: longWorkflowStep.label });
+
+      document.getElementById("before")?.focus();
+      await commands.press("Tab");
+      expect(node.shadowRoot?.activeElement).toBe(action);
+      const focus = getComputedStyle(action);
+      const extension = Math.max(0, parseFloat(focus.outlineWidth) + parseFloat(focus.outlineOffset));
+      const bounds = clip.getBoundingClientRect();
+      expect(focus.outlineStyle).toBe("solid");
+      expect(parseFloat(focus.outlineWidth)).toBeGreaterThan(0);
+      expect(target.left - extension).toBeGreaterThanOrEqual(Math.max(0, bounds.left));
+      expect(target.right + extension).toBeLessThanOrEqual(Math.min(innerWidth, bounds.right));
+      expect(target.top - extension).toBeGreaterThanOrEqual(Math.max(0, bounds.top));
+      expect(target.bottom + extension).toBeLessThanOrEqual(Math.min(innerHeight, bounds.bottom));
+      await commands.press("Enter");
+      await commands.press("Space");
+      await updateWorkflowNode("rename");
+      expect(await commands.axState("review", "button")).toMatchObject({ name: "Final security review" });
+      expect(node.shadowRoot?.activeElement).toBe(action);
+      await commands.pointer("click", "review", inner);
+      await commands.press("Enter");
+      await commands.press("Space");
+      expect(keys).toEqual(["Enter", " ", "Enter", " "]);
+      const [request] = selectionActivity("review", "review-12");
+      expect(readWorkflowRequests()).toEqual(Array.from({ length: 9 }, () => request));
+    } finally {
+      await driver.viewport(viewport.width, viewport.height);
+    }
+  });
+
+  it("renders an uppercase type above the title and falls back independently of the icon", async () => {
+    await mountWorkflowNodes();
+    const node = reviewNode();
+    node.setAttribute("type-label", "  Release governance  ");
+    await changeCardAttribute(node, "presentation", "compact");
+    const action = reviewAction(node);
+    const type = visibleTextElement(action, "Release governance");
+    const title = visibleTextElement(action, "Security review");
+    expect(type?.checkVisibility(), "the supplied type is visible inside the native action").toBe(true);
+    expect(title?.checkVisibility()).toBe(true);
+    expect(getComputedStyle(type ?? action).textTransform).toBe("uppercase");
+    expect(parseFloat(getComputedStyle(type ?? action).fontSize)).toBeLessThan(parseFloat(getComputedStyle(title ?? action).fontSize));
+    expect(type?.getBoundingClientRect().bottom ?? Infinity).toBeLessThanOrEqual(title?.getBoundingClientRect().top ?? -Infinity);
+    expect(action.querySelector("svg")).toBeNull();
+    for (const input of ["", "   ", null]) {
+      await changeCardAttribute(node, "type-label", input);
+      expect(visibleTextElement(action, "Approval")?.checkVisibility(), `kind fallback for ${JSON.stringify(input)}`).toBe(true);
+      expect(visibleTextElement(action, "Release governance")).toBeUndefined();
+    }
+    for (const kind of ["", "  ", null]) {
+      await changeCardAttribute(node, "kind", kind);
+      expect(action.innerText.trim()).toBe("Security review");
+      expect(visibleTextElement(action, "Approval")).toBeUndefined();
+    }
+    await changeCardAttribute(node, "type-label", "Integration");
+    expect(visibleTextElement(action, "Integration")?.checkVisibility()).toBe(true);
+  });
+
+  it("draws the decorative icon with every supported and fallback tint and removes its footprint without a valid icon", async () => {
+    await mountWorkflowNodes();
+    const node = reviewNode();
+    node.setAttribute("presentation", "compact");
+    await changeCardAttribute(node, "icon", "inbox");
+    const action = reviewAction(node);
+    const glyph = action.querySelector("svg");
+    expect(glyph?.getBoundingClientRect().width ?? 0, "the authored supported icon paints a real SVG").toBeGreaterThan(0);
+    expect(glyph?.getBoundingClientRect().height ?? 0).toBeGreaterThan(0);
+    expect(glyph?.getAttribute("aria-hidden")).toBe("true");
+    expect(glyph?.getAttribute("focusable")).toBe("false");
+    expect(Array.from(glyph?.querySelectorAll<SVGGeometryElement>("path, line, polyline, circle, rect") ?? []).some((shape) => shape.getTotalLength() > 0)).toBe(true);
+    const square = glyph?.parentElement ?? action;
+    const { width, height } = square.getBoundingClientRect();
+    expect(width).toBeCloseTo(height, 0);
+    expect(width).toBeGreaterThan(0);
+    const tints = [
+      [null, "neutral-bg"], ["", "neutral-bg"], ["custom", "neutral-bg"], ["neutral", "neutral-bg"],
+      ["accent", "accent-low"], ["info", "info-bg"], ["warning", "warning-bg"], ["success", "success-bg"],
+    ] as const;
+    for (const [tint, token] of tints) {
+      await changeCardAttribute(node, "icon-tint", tint);
+      const background = resolvedTint(node, `--ocelle-color-${token}`);
+      expect(background).not.toBe("rgba(0, 0, 0, 0)");
+      expect(getComputedStyle(square).backgroundColor, `resolved tint for ${tint ?? "omitted"}`).toBe(background);
+    }
+    const titleLeft = visibleTextElement(action, "Security review")?.getBoundingClientRect().left ?? 0;
+    const iconlessPositions: number[] = [];
+    for (const icon of ["unsupported-icon", "", "  inbox  ", null]) {
+      await changeCardAttribute(node, "icon", icon);
+      expect(action.querySelector("svg")).toBeNull();
+      expect(square.isConnected).toBe(false);
+      iconlessPositions.push(visibleTextElement(action, "Security review")?.getBoundingClientRect().left ?? Infinity);
+    }
+    expect(new Set(iconlessPositions).size).toBe(1);
+    expect(iconlessPositions[0]).toBeLessThan(titleLeft);
+    expect(await commands.axState("review", "button")).toMatchObject({ name: "Security review" });
+  });
+
+  it("keeps the original focused action and native tab order through compact data and mode changes", async () => {
+    await mountWorkflowNodes();
+    const node = reviewNode();
+    const action = reviewAction(node);
+    const fields = ["presentation", "typeLabel", "icon", "iconTint"] as const;
+    const initial = fields.map((field): unknown => Reflect.get(node, field));
+    expect(node.hasAttribute("presentation")).toBe(false);
+    node.selectionTabIndex = -1;
+    await node.updateComplete;
+    node.focus();
+    node.setAttribute("type-label", "Release governance");
+    node.setAttribute("icon", "inbox");
+    node.setAttribute("icon-tint", "info");
+    await changeCardAttribute(node, "presentation", "compact");
+    expect(visibleTextElement(action, "Release governance")?.checkVisibility(), "live attribute switch renders the compact type").toBe(true);
+    expect(initial).toEqual([null, null, null, null]);
+    const focused = () => ({ sameAction: reviewAction(node) === action, focus: node.shadowRoot?.activeElement === action, tabIndex: action.tabIndex });
+    expect(focused()).toEqual({ sameAction: true, focus: true, tabIndex: -1 });
+    expect(fields.map((field): unknown => Reflect.get(node, field))).toEqual(["compact", "Release governance", "inbox", "info"]);
+    Reflect.set(node, "typeLabel", "Integration");
+    Reflect.set(node, "icon", "search");
+    Reflect.set(node, "iconTint", "warning");
+    await node.updateComplete;
+    expect(visibleTextElement(action, "Integration")?.checkVisibility()).toBe(true);
+    expect(action.querySelector("svg circle")).not.toBeNull();
+    expect(getComputedStyle(action.querySelector("svg")?.parentElement ?? action).backgroundColor).toBe(resolvedTint(node, "--ocelle-color-warning-bg"));
+    expect([node.getAttribute("type-label"), node.getAttribute("icon"), node.getAttribute("icon-tint")]).toEqual(["Release governance", "inbox", "info"]);
+    expect(focused()).toEqual({ sameAction: true, focus: true, tabIndex: -1 });
+    Reflect.set(node, "typeLabel", null);
+    Reflect.set(node, "icon", null);
+    Reflect.set(node, "iconTint", null);
+    await node.updateComplete;
+    expect(visibleTextElement(action, "Approval")?.checkVisibility()).toBe(true);
+    expect(action.querySelector("svg")).toBeNull();
+    for (const mode of ["detailed", "compact", "unsupported", "", null]) {
+      Reflect.set(node, "presentation", mode);
+      await node.updateComplete;
+      expect(node.getAttribute("presentation")).toBe(mode);
+      expect(focused()).toEqual({ sameAction: true, focus: true, tabIndex: -1 });
+      expect(visibleTextElement(action, "Approval")?.checkVisibility() ?? false).toBe(mode === "compact");
+      expect(node.shadowRoot?.querySelector("#details")?.checkVisibility()).toBe(mode !== "compact");
+    }
+    document.getElementById("before")?.focus();
+    await commands.press("Tab");
+    expect(readWorkflowFocus()).toBe("planning >> button");
+    node.selectionTabIndex = 0;
+    await changeCardAttribute(node, "presentation", "compact");
+    await commands.press("Tab", ["Shift"]);
+    expect(focused()).toEqual({ sameAction: true, focus: true, tabIndex: 0 });
+    await changeCardAttribute(node, "presentation", null);
+    expect(focused()).toEqual({ sameAction: true, focus: true, tabIndex: 0 });
+    expect(readWorkflowRequests()).toEqual([]);
+  });
+
+  it("keeps compact Chromium context ordered and reactive to visible and excluded status", async () => {
+    await mountWorkflowNodes("references");
+    const node = reviewNode();
+    node.setAttribute("type-label", "Release governance");
+    node.setAttribute("icon", "inbox");
+    node.selected = true;
+    node.waiting = true;
+    node.invalid = true;
+    node.selectionTabIndex = -1;
+    await changeCardAttribute(node, "presentation", "compact");
+    const action = reviewAction(node);
+    node.focus();
+    const name = "Security review Release workspace Stage two";
+    const hostDescription = "Review the security findings Policy applies";
+    const support = ["Kind Approval", "Role Reviewer", "Outcomes Approved Rejected", "Selected", "Waiting", "Invalid"] as const;
+    const checkContext = async (status: string) => {
+      const ax = await commands.axState("review", "button");
+      expect(ax).toMatchObject({ role: "button", name, pressed: "true" });
+      const description = ax.description;
+      const segments = [support[0], "Release governance", ...support.slice(1), status, hostDescription].filter(Boolean);
+      const order = segments.map((segment) => description.indexOf(segment));
+      expect(order.every((index, at) => index > (order[at - 1] ?? -1)), description).toBe(true);
+      expect(description.slice(description.indexOf("Invalid") + "Invalid".length, description.indexOf(hostDescription)).trim()).toBe(status);
+      expect(node.shadowRoot?.activeElement).toBe(action);
+      expect(action.tabIndex).toBe(-1);
+    };
+    await checkContext("");
+    const distinctType = async (type: string | null) => {
+      await changeCardAttribute(node, "type-label", type);
+      return (await commands.axState("review", "button")).description;
+    };
+    const withoutDistinctType = [...support, hostDescription].join(" ");
+    expect(await distinctType("  Approval  ")).toBe(withoutDistinctType);
+    expect(await distinctType("  ")).toBe(withoutDistinctType);
+    expect(await distinctType(null)).toBe(withoutDistinctType);
+    await distinctType("  Release governance  ");
+    const changes = [
+      { change: ["add", recordedStatus], visible: recordedStatus },
+      { change: ["replace", replacementStatus], visible: replacementStatus },
+      { change: ["edit", editedStatus], visible: editedStatus },
+      { change: ["hide"], visible: "" },
+      { change: ["reveal"], visible: editedStatus },
+      { change: ["hide"], visible: "" },
+      { change: ["reveal"], visible: editedStatus },
+      { change: ["empty"], visible: "" },
+      { change: ["remove"], visible: "" },
+      { change: ["add-hidden", recordedStatus], visible: "" },
+    ] as const;
+    for (const { change, visible } of changes) {
+      await changeRecordedStatus(change);
+      await checkContext(visible);
+    }
+    const status = document.createElement("span");
+    status.slot = "status";
+    status.innerHTML = 'Ready <span>for release <span hidden>hidden details</span><span style="display:none">excluded display</span><span style="visibility:hidden">excluded visibility</span><span aria-hidden="true">excluded accessibility</span></span>';
+    node.querySelector('[slot="status"]')?.replaceWith(status);
+    const settle = async () => {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => { resolve(); }));
+      await node.updateComplete;
+    };
+    await settle();
+    await checkContext("Ready for release");
+    status.setAttribute("aria-hidden", "true");
+    await settle();
+    await checkContext("");
+    status.removeAttribute("aria-hidden");
+    status.style.visibility = "hidden";
+    await settle();
+    await checkContext("");
+    status.style.visibility = "visible";
+    await settle();
+    await checkContext("Ready for release");
+    status.style.display = "none";
+    await settle();
+    await checkContext("");
+    status.style.display = "";
+    await settle();
+    await checkContext("Ready for release");
+    expect(readWorkflowRequests()).toEqual([]);
+  });
+
+  it("refreshes compact status when an enclosing class changes its computed visibility", async () => {
+    await mountWorkflowNodes();
+    const node = reviewNode();
+    const container = node.parentElement;
+    if (container === null) throw new Error("the review node must have a host container");
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(".hide-recorded-status > ocelle-workflow-node > [slot=status] { display: none; }");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    await changeCardAttribute(node, "presentation", "compact");
+    await changeRecordedStatus(["add", recordedStatus]);
+    const status = document.getElementById("recorded-status");
+    if (status === null) throw new Error("the recorded status must be assigned");
+    const description = async () => (await commands.axState("review", "button")).description;
+    expect(await description()).toBe(`${workflowDescription} ${recordedStatus}`);
+
+    container.classList.add("hide-recorded-status");
+    await new Promise<void>((resolve) => requestAnimationFrame(() => { resolve(); }));
+    expect(getComputedStyle(status).display).toBe("none");
+    expect(await description(), "the native action drops status that host CSS now hides").toBe(workflowDescription);
+
+    container.classList.remove("hide-recorded-status");
+    await new Promise<void>((resolve) => requestAnimationFrame(() => { resolve(); }));
+    expect(getComputedStyle(status).display).toBe("block");
+    expect(await description()).toBe(`${workflowDescription} ${recordedStatus}`);
+  });
+
+  it("keeps a named slotted status indicator in the computed description in both presentations", async () => {
+    await mountWorkflowNodes();
+    const node = reviewNode();
+    const status = document.createElement("ocelle-status-indicator");
+    status.slot = "status";
+    status.setAttribute("label", "Waiting for signoff");
+    node.append(status);
+    await status.updateComplete;
+    const description = async () => (await commands.axState("review", "button")).description;
+    const expected = `${workflowDescription} Waiting for signoff`;
+    expect(await description(), "the detailed action speaks the assigned indicator's accessible name").toBe(expected);
+
+    await changeCardAttribute(node, "presentation", "compact");
+    expect(await description(), "the compact action speaks the same assigned indicator's accessible name").toBe(expected);
+
+    status.setAttribute("label", "Signoff recorded");
+    await status.updateComplete;
+    expect(await description()).toBe(`${workflowDescription} Signoff recorded`);
+    status.setAttribute("aria-hidden", "true");
+    expect(await description()).toBe(workflowDescription);
+  });
+
+  it("keeps compact visible cues outside the native control's computed label", async () => {
+    await mountWorkflowNodes("references");
+    const node = reviewNode();
+    node.setAttribute("type-label", "Release governance");
+    node.waiting = true;
+    node.invalid = true;
+    await changeCardAttribute(node, "presentation", "compact");
+    expect(await commands.axState("review", "button")).toMatchObject({ name: "Security review Release workspace Stage two" });
+    expect((await commands.axe()).filter(({ id }) => id === "label-content-name-mismatch")).toEqual([]);
+  });
+
+  it("keeps the compact whole-face action when host CSS sets the element to display block", async () => {
+    await mountWorkflowNodes();
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("ocelle-workflow-node { display: block; }");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    const node = reviewNode();
+    node.setAttribute("type-label", "Release governance");
+    node.setAttribute("icon", "inbox");
+    node.waiting = true;
+    await changeCardAttribute(node, "presentation", "compact");
+    const action = reviewAction(node);
+    const title = visibleTextElement(action, "Security review");
+    const type = visibleTextElement(node.shadowRoot ?? node, "Release governance");
+    if (title === undefined || type === undefined) throw new Error("the visible compact title and type must be mounted");
+    expect(getComputedStyle(node).display).toBe("block");
+
+    const face = node.getBoundingClientRect();
+    const target = action.getBoundingClientRect();
+    const titleBounds = title.getBoundingClientRect();
+    const typeBounds = type.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(type);
+    const text = range.getBoundingClientRect();
+    expect(text.width).toBeGreaterThan(0);
+    const press = { x: text.left + text.width / 2, y: text.top + text.height / 2 };
+    const reached: { trusted: boolean; action: boolean }[] = [];
+    node.addEventListener("pointerdown", (event) => {
+      reached.push({ trusted: event.isTrusted, action: event.composedPath().includes(action) });
+    });
+    await commands.pointerPath([{ ...press, down: true }, { ...press, up: true }]);
+    expect(reached.map(({ trusted }) => trusted)).toEqual([true]);
+    const edges = [face.left - target.left, face.right - target.right, face.top - target.top, face.bottom - target.bottom];
+    const [request] = selectionActivity("review", "review-12");
+    expect({
+      fillsFace: Math.max(...edges.map(Math.abs)) <= 1,
+      typeAboveTitle: typeBounds.bottom <= titleBounds.top,
+      reached,
+      requests: readWorkflowRequests(),
+    }, "the native button fills the compact face and receives the trusted press on its type").toEqual({
+      fillsFace: true,
+      typeAboveTitle: true,
+      reached: [{ trusted: true, action: true }],
+      requests: [request],
+    });
+  });
+
+  it.each(["light", "dark", "forced"] as const)("shows separate compact selection, focus and independent validation in %s colors", async (mode) => {
+    await mountWorkflowNodes();
+    document.documentElement.dataset.theme = mode === "dark" ? "dark" : "light";
+    await commands.emulateForcedColors(mode === "forced" ? "active" : "none");
+    const node = reviewNode();
+    node.setAttribute("type-label", "Release governance");
+    node.waiting = true;
+    node.invalid = true;
+    await changeCardAttribute(node, "presentation", "compact");
+    const action = reviewAction(node);
+    const normal = getComputedStyle(action).borderTopColor;
+    node.selected = true;
+    await node.updateComplete;
+    document.getElementById("before")?.focus();
+    await commands.press("Tab");
+    expect(node.shadowRoot?.activeElement).toBe(action);
+    const stateNames = ["Waiting", "Invalid"];
+    const visibleStates = () => stateNames.filter((state) => visibleTextElement(action, state) !== undefined);
+    expect(visibleStates(), "both independent state cues are painted on the focused compact face").toEqual(stateNames);
+    const paint = getComputedStyle(action);
+    const selected = paint.borderTopColor;
+    const focus = paint.outlineColor;
+    expect(selected).not.toBe(normal);
+    expect(parseFloat(paint.borderTopWidth)).toBeGreaterThan(0);
+    expect(paint.outlineStyle).toBe("solid");
+    expect(parseFloat(paint.outlineWidth)).toBeGreaterThan(0);
+    expect(parseFloat(paint.outlineWidth) + parseFloat(paint.outlineOffset)).toBeLessThanOrEqual(0);
+    const surface = paint.backgroundColor;
+    const ground = resolvedTint(node, "--ocelle-color-sheet");
+    const pairs = ["Security review", "Release governance", ...stateNames].map((text) => {
+      const style = getComputedStyle(visibleTextElement(action, text) ?? action);
+      const textGround = style.backgroundColor === "rgba(0, 0, 0, 0)" ? surface : style.backgroundColor;
+      return [style.color, textGround] as const;
+    });
+    const thresholds = [4.5, 4.5, 4.5, 4.5, 3, 3, 3, 3];
+    const contrasts = workflowContrast([...pairs, [normal, ground], [selected, ground], [selected, surface], [focus, surface]]);
+    const measured = thresholds.map((threshold, at) => (contrasts[at] ?? 0) >= threshold);
+    expect(mode === "forced" ? focus !== selected : measured, "separate forced-color paints or measured themed contrast").toEqual(
+      mode === "forced" ? true : thresholds.map(() => true),
+    );
+    const ax = () => commands.axState("review", "button");
+    expect(await ax()).toMatchObject({ name: "Security review", pressed: "true" });
+    expect((await ax()).description).toContain("Selected Waiting Invalid");
+    node.waiting = false;
+    await node.updateComplete;
+    expect(visibleStates()).toEqual(["Invalid"]);
+    expect((await ax()).description).toContain("Selected Invalid");
+    expect((await ax()).description).not.toContain("Waiting");
+    node.waiting = true;
+    node.invalid = false;
+    await node.updateComplete;
+    expect(visibleStates()).toEqual(["Waiting"]);
+    expect((await ax()).description).toContain("Selected Waiting");
+    expect((await ax()).description).not.toContain("Invalid");
+    node.selected = false;
+    await node.updateComplete;
+    expect(visibleStates()).toEqual(["Waiting"]);
+    expect(await ax()).toMatchObject({ name: "Security review", pressed: "false" });
+    expect((await ax()).description).not.toContain("Selected");
+    expect(node.shadowRoot?.activeElement).toBe(action);
+    expect(getComputedStyle(action).outlineColor).toBe(focus);
+    expect(readWorkflowRequests()).toEqual([]);
+  });
+});

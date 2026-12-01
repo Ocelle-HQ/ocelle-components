@@ -102,7 +102,7 @@ async function mount(nested = false, standaloneNodeFirst = false) {
   return mounted;
 }
 
-async function loadAggregateAfterStandaloneNode(page: Page): Promise<void> {
+async function loadStandaloneNode(page: Page): Promise<void> {
   standaloneNodeScript ??= await bundleStandaloneNode();
   const source = standaloneNodeScript;
   const url = new URL("workflow-node-bundle.js", page.url());
@@ -110,6 +110,10 @@ async function loadAggregateAfterStandaloneNode(page: Page): Promise<void> {
     await route.fulfill({ body: source, contentType: "text/javascript", headers: { "Content-Security-Policy": policy } });
   });
   await page.addScriptTag({ type: "module", url: url.href });
+}
+
+async function loadAggregateAfterStandaloneNode(page: Page): Promise<void> {
+  await loadStandaloneNode(page);
   await page.evaluate(() => {
     document.body.append(document.createElement("ocelle-workflow-node"));
   });
@@ -1599,6 +1603,60 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     expect(await requests(page), "target removal emits no additional request").toEqual(recorded);
     expect(await finish()).toEqual(clean);
     expect(focused, `${destination} owns focus after the pending target is removed`).toBe(true);
+  });
+
+  it("draws the compact glyph from the isolated installed node entry under strict CSP", async () => {
+    if (served === undefined || browser === undefined) throw new Error("The strict-CSP standalone node fixture did not start");
+    const { page, finish } = await visit(browser, served.origin, "workflow-canvas-mixed.html", ["workflow-node-bundle.js"]);
+    openPage = page;
+    await loadStandaloneNode(page);
+    await page.evaluate(async () => {
+      const template = document.querySelector<HTMLTemplateElement>("#standalone-compact-fixture");
+      if (template == null) throw new Error("the isolated compact fixture must be present");
+      const node = document.importNode(template.content, true).querySelector<OcelleWorkflowNode>("ocelle-workflow-node");
+      if (node == null) throw new Error("the isolated node host must be present");
+      document.body.append(node);
+      node.outcomes = ["Accepted"];
+      await node.updateComplete;
+      await document.fonts.ready;
+    });
+    const geometry = async (direction: "ltr" | "rtl") => page.locator("#standalone-compact").evaluate((node, dir) => {
+      node.setAttribute("dir", dir);
+      const glyph = node.shadowRoot?.querySelector<SVGSVGElement>("button svg");
+      const shape = glyph?.querySelector<SVGPolylineElement>("polyline");
+      const bounds = glyph?.getBoundingClientRect();
+      const matrix = shape?.getScreenCTM();
+      const points = shape?.points;
+      const start = points?.getItem(0);
+      const tip = points?.getItem(1);
+      const tipOffset = matrix == null || tip == null || start == null
+        ? 0
+        : tip.matrixTransform(matrix).x - start.matrixTransform(matrix).x;
+      return {
+        painted: bounds !== undefined && bounds.width > 0 && bounds.height > 0
+          && glyph != null && getComputedStyle(glyph).visibility === "visible",
+        points: shape?.getAttribute("points") ?? null,
+        direction: Math.sign(tipOffset),
+        decorative: glyph?.getAttribute("aria-hidden") === "true" && glyph.getAttribute("focusable") === "false",
+      };
+    }, direction);
+    const ltr = await geometry("ltr");
+    const rtl = await geometry("rtl");
+    const registered = await page.evaluate(() => ["ocelle-workflow-node", "ocelle-icon", "ocelle-workflow-canvas"]
+      .filter((name) => customElements.get(name) !== undefined));
+    const session = await page.context().newCDPSession(page);
+    const namedActions = (await axDetails(session, "standalone-compact")).filter(({ role }) => role === "button");
+    const glyphs = (await axSubtree(session, "standalone-compact")).filter(({ role }) => role === "image" || role === "img");
+    await session.detach();
+    expect(await finish()).toEqual(clean);
+    const drawing = { painted: true, points: "9 5 16 12 9 19", decorative: true };
+    expect({ ltr, rtl, registered, namedActions, glyphs }, "the standalone module paints the native decorative glyph and mirrors it in RTL").toMatchObject({
+      ltr: { ...drawing, direction: 1 },
+      rtl: { ...drawing, direction: -1 },
+      registered: ["ocelle-workflow-node"],
+      namedActions: [{ name: "Forward review", description: expect.stringContaining("Outcomes Accepted") as unknown }],
+      glyphs: [],
+    });
   });
 
   it("traverses standalone nodes from the aggregate canvas and requests only the native destination selection", async () => {
