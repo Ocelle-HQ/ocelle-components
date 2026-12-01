@@ -764,6 +764,61 @@ describe("ocelle-action-row's record presentation, in process", () => {
     });
   });
 
+  it("uses the tooltip as the name only when rendered title text is absent", async () => {
+    const cases = [
+      { id: "blank", html: "    ", name: "Tooltip", description: "Unread" },
+      { id: "not-displayed", html: '<span style="display:none">Removed</span>', name: "Tooltip", description: "Unread" },
+      { id: "not-visible", html: '<span style="visibility:hidden">Hidden</span>', name: "Tooltip", description: "Unread" },
+      { id: "visible", html: "<span><span hidden>Removed</span>File record</span>", name: "File record", description: "Tooltip Unread" },
+    ];
+    await driver.mount(cases.map(({ id, html }) =>
+      `<ocelle-action-row id="${id}" layout="record" href="/files" title="Tooltip" unread-label="Unread">${html}</ocelle-action-row>`).join(""));
+    for (const { id, name, description } of cases) {
+      expect(await rowAccessibility(id), id).toEqual({ role: "link", name, description, images: [] });
+    }
+  });
+
+  it("keeps the tooltip description when deferred title rendering leaves the native name intact", async () => {
+    await driver.mount('<ocelle-action-row id="r" layout="record" href="/files" title="Tooltip" unread-label="Unread"><span style="content-visibility:hidden">File record</span></ocelle-action-row>');
+    expect(await rowAccessibility()).toEqual({ role: "link", name: "File record", description: "Tooltip Unread", images: [] });
+  });
+
+  it("uses the tooltip description after a nonblank naming reference even without reference text", async () => {
+    const cases = [
+      { id: "explicit", html: '<p id="explicit-ref" hidden aria-label="Owner label"></p>', name: "Owner label", description: "Tooltip Unread" },
+      { id: "alternate", html: '<img id="alternate-ref" hidden alt="File label">', name: "File label", description: "Tooltip Unread" },
+      { id: "tooltip", html: '<p id="tooltip-ref" hidden title="Reference label"></p>', name: "Reference label", description: "Tooltip Unread" },
+      { id: "blank-explicit", html: '<p id="blank-explicit-ref" hidden aria-label="  "></p>', name: "Tooltip", description: "Unread" },
+      { id: "blank-alt", html: '<img id="blank-alt-ref" hidden alt="  ">', name: "Tooltip", description: "Unread" },
+      { id: "blank-tooltip", html: '<p id="blank-tooltip-ref" hidden title="  "></p>', name: "Tooltip", description: "Unread" },
+    ];
+    await driver.mount(cases.map(({ id, html }) =>
+      `${html}<ocelle-action-row id="${id}" layout="record" href="/files" title="Tooltip" unread-label="Unread" aria-labelledby="${id}-ref"></ocelle-action-row>`).join(""));
+    for (const { id, name, description } of cases) {
+      expect(await rowAccessibility(id), id).toEqual({ role: "link", name, description, images: [] });
+    }
+  });
+
+  it("reflects the unread property and exposes it only on a record link", async () => {
+    await driver.mount('<ocelle-action-row id="r" href="/files" layout="record">File record</ocelle-action-row>');
+    const row = document.querySelector("ocelle-action-row");
+    if (row === null) throw new Error("The record row must be mounted");
+    const read = async () => ({
+      attribute: row.getAttribute("unread-label"),
+      marker: row.shadowRoot?.querySelector(".unread-mark") !== null,
+      description: (await rowAccessibility()).description,
+    });
+    row.unreadLabel = "Unread file";
+    await settled(row);
+    expect(await read()).toEqual({ attribute: "Unread file", marker: true, description: "Unread file" });
+    row.layout = "card";
+    await settled(row);
+    expect(await read()).toEqual({ attribute: "Unread file", marker: false, description: "" });
+    row.unreadLabel = undefined;
+    await settled(row);
+    expect(await read()).toEqual({ attribute: null, marker: false, description: "" });
+  });
+
   it("adds current emphasis to the title alone without changing how supporting text is rendered", async () => {
     await driver.mount(
       '<ocelle-action-row id="r" layout="record" href="/files/42" unread-label="Unread file">' +
