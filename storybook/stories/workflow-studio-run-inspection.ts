@@ -62,7 +62,6 @@ export function renderWorkflowStudioRunInspection({ compact = false } = {}) {
 
   const layout = document.createElement("ocelle-list-detail");
   layout.narrow = compact;
-  layout.detailOpen = true;
   const steps = document.createElement("section");
   steps.slot = "list";
   steps.setAttribute("aria-label", "Run steps");
@@ -102,7 +101,7 @@ export function renderWorkflowStudioRunInspection({ compact = false } = {}) {
   const status = document.createElement("p");
   status.toggleAttribute("data-run-status");
   const indicator = document.createElement("ocelle-status-indicator");
-  const statusText = document.createTextNode("");
+  const statusText = new Text();
   status.append(indicator, statusText);
   const facts = document.createElement("ocelle-facts");
   const revision = document.createElement("ocelle-fact");
