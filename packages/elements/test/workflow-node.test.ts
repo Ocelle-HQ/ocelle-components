@@ -831,6 +831,52 @@ describe("ocelle-workflow-node compact presentation in process", () => {
     expect((await commands.axe()).filter(({ id }) => id === "label-content-name-mismatch")).toEqual([]);
   });
 
+  it("keeps the compact whole-face action when host CSS sets the element to display block", async () => {
+    await mountWorkflowNodes();
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("ocelle-workflow-node { display: block; }");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    const node = reviewNode();
+    node.setAttribute("type-label", "Release governance");
+    node.setAttribute("icon", "inbox");
+    node.waiting = true;
+    await changeCardAttribute(node, "presentation", "compact");
+    const action = reviewAction(node);
+    const title = visibleTextElement(action, "Security review");
+    const type = visibleTextElement(node.shadowRoot ?? node, "Release governance");
+    if (title === undefined || type === undefined) throw new Error("the visible compact title and type must be mounted");
+    expect(getComputedStyle(node).display).toBe("block");
+
+    const face = node.getBoundingClientRect();
+    const target = action.getBoundingClientRect();
+    const titleBounds = title.getBoundingClientRect();
+    const typeBounds = type.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(type);
+    const text = range.getBoundingClientRect();
+    expect(text.width).toBeGreaterThan(0);
+    const press = { x: text.left + text.width / 2, y: text.top + text.height / 2 };
+    const reached: { trusted: boolean; action: boolean }[] = [];
+    node.addEventListener("pointerdown", (event) => {
+      reached.push({ trusted: event.isTrusted, action: event.composedPath().includes(action) });
+    });
+    await commands.pointerPath([{ ...press, down: true }, { ...press, up: true }]);
+    expect(reached.map(({ trusted }) => trusted)).toEqual([true]);
+    const edges = [face.left - target.left, face.right - target.right, face.top - target.top, face.bottom - target.bottom];
+    const [request] = selectionActivity("review", "review-12");
+    expect({
+      fillsFace: Math.max(...edges.map(Math.abs)) <= 1,
+      typeAboveTitle: typeBounds.bottom <= titleBounds.top,
+      reached,
+      requests: readWorkflowRequests(),
+    }, "the native button fills the compact face and receives the trusted press on its type").toEqual({
+      fillsFace: true,
+      typeAboveTitle: true,
+      reached: [{ trusted: true, action: true }],
+      requests: [request],
+    });
+  });
+
   it.each(["light", "dark", "forced"] as const)("shows separate compact selection, focus and independent validation in %s colors", async (mode) => {
     await mountWorkflowNodes();
     document.documentElement.dataset.theme = mode === "dark" ? "dark" : "light";
