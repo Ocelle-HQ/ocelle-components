@@ -1,0 +1,52 @@
+name: Prove exact phase replay and changed-source Mutation
+on:
+  push:
+    branches: [ci/039-phase-2-verify-1ae7a630]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/039-workflow-studio-compositions
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '1ae7a630e28f4d3572c496672f47281c28cae611', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '1ae7a630e28f4d3572c496672f47281c28cae611'
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-2"
+          report() {
+            for f in "$dir"/tdd-check.json "$dir"/check-*.log; do
+              if [[ -f "$f" ]]; then base64 -w 2400 "$f" | sed "s/^/OCELLE_PHASE_REPLAY $(basename "$f") /"; fi
+            done
+          }
+          trap report EXIT
+          .specify/extensions/story/scripts/tdd-check.sh 2 > "$RUNNER_TEMP/receipt.json"
+          jq -e --arg head '1ae7a630e28f4d3572c496672f47281c28cae611' --arg base 'a65a4b1dc2416b088cf861e5bcf4b08273bc7013' --argjson reds 10 --argjson fixes 1 '.head == $head and .base == $base and .status == "pass" and .head_exit == 0 and (.problems | length == 0) and (.red_commits[] | select(.label == "phase").evidence.assertions | length == $reds) and (.focused.fixes | length == $fixes) and all(.focused.fixes[]; .evidence.status == "red")' "$RUNNER_TEMP/receipt.json" >/dev/null
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '1ae7a630e28f4d3572c496672f47281c28cae611', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:typecheck
+      - if: success() || failure()
+        run: pnpm run gate:lint
+      - if: success() || failure()
+        run: pnpm run gate:csp
+      - if: success() || failure()
+        run: pnpm run gate:manifest
+  ordinary-mutation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '1ae7a630e28f4d3572c496672f47281c28cae611', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:mutation -- --base a65a4b1dc2416b088cf861e5bcf4b08273bc7013 --files storybook/stories/workflow-studio-run-inspection.ts
