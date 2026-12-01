@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import "../../../../packages/elements/src/ocelle-action-row.ts";
 import "../../../../packages/elements/src/ocelle-button.ts";
+import "../../../../packages/elements/src/ocelle-code-block.ts";
 import "../../../../packages/elements/src/ocelle-dialog.ts";
 import "../../../../packages/elements/src/ocelle-drawer.ts";
 import "../../../../packages/elements/src/ocelle-event-timeline.ts";
@@ -18,6 +19,7 @@ import { source } from "../../../../packages/tokens/src/source.ts";
 
 type AuthoringModule = typeof import("../../../stories/workflow-studio-authoring.ts");
 type RunInspectionModule = typeof import("../../../stories/workflow-studio-run-inspection.ts");
+type CatalogUpgradesModule = typeof import("../../../stories/workflow-studio-catalog-upgrades.ts");
 type RenderAuthoring = AuthoringModule["renderWorkflowStudioAuthoring"];
 type AuthoringOptions = NonNullable<Parameters<RenderAuthoring>[0]>;
 type Canvas = HTMLElementTagNameMap["ocelle-workflow-canvas"];
@@ -35,6 +37,13 @@ function requireRunInspection(): RunInspectionModule {
   const runInspection = runInspectionModules[runInspectionPath];
   if (runInspection === undefined) throw new Error(`Cannot find module '${runInspectionPath}'`);
   return runInspection;
+}
+const catalogUpgradesPath = "../../../stories/workflow-studio-catalog-upgrades.ts";
+const catalogUpgradesModules = import.meta.glob<CatalogUpgradesModule>("../../../stories/workflow-studio-catalog-upgrades.ts", { eager: true });
+function requireCatalogUpgrades(): CatalogUpgradesModule {
+  const catalog = catalogUpgradesModules[catalogUpgradesPath];
+  if (catalog === undefined) throw new Error(`Cannot find module '${catalogUpgradesPath}'`);
+  return catalog;
 }
 const stylePath = "../../../stories/workflow-studio.css";
 const styleModules = import.meta.glob<string>("../../../stories/workflow-studio.css", {
@@ -269,6 +278,8 @@ describe("Workflow Studio authoring", () => {
   if (authoring === undefined) throw new Error(`Cannot find module '${authoringPath}'`);
   // Diagnose an absent Phase 2 host during suite collection, before either suite registers tests.
   requireRunInspection();
+  // The Phase 3 base must report the exact missing catalog host during collection.
+  requireCatalogUpgrades();
   const mount = (options?: AuthoringOptions, constrained?: boolean) => mountAuthoring(authoring.renderWorkflowStudioAuthoring, options, constrained);
 
   it("adds exactly one palette step through the keyboard and leaves its reviewer unassigned", async () => {
@@ -1583,5 +1594,203 @@ describe("Workflow Studio run inspection", () => {
     } finally {
       globalThis.ResizeObserver = NativeResizeObserver;
     }
+  });
+});
+
+describe("Workflow Studio catalog upgrades", () => {
+  const { renderWorkflowStudioCatalogUpgrades } = requireCatalogUpgrades();
+  const first = "security-review-1";
+  const second = "security-review-2";
+  const originalPin = { version: "1.0.0", digest: "sha256:" + "0123456789abcdef".repeat(4) };
+  const offeredPin = { version: "1.1.0", digest: "sha256:" + "fedcba9876543210".repeat(4) };
+  const originalReviewer = "Rowan Example";
+  const firstInstance = { id: first, reviewer: originalReviewer, ...originalPin };
+  const secondInstance = { id: second, reviewer: originalReviewer, ...originalPin };
+  const initialInstances = [firstInstance, secondInstance];
+  interface CatalogState {
+    readonly instances: readonly (typeof firstInstance)[];
+    readonly acceptedUpgrades: readonly string[];
+  }
+
+  async function mountCatalog(options?: Parameters<typeof renderWorkflowStudioCatalogUpgrades>[0]) {
+    const tokens = new CSSStyleSheet();
+    tokens.replaceSync(css(source).replace(/@font-face\s*\{[^}]*\}/g, ""));
+    const recipe = new CSSStyleSheet();
+    recipe.replaceSync(styleModules[stylePath] ?? "");
+    document.adoptedStyleSheets = [...initialSheets, tokens, recipe];
+
+    const fixture = renderWorkflowStudioCatalogUpgrades(options);
+    const frame = document.createElement("section");
+    frame.style.inlineSize = "min(76rem, 100%)";
+    frame.append(fixture.root);
+    document.body.append(frame);
+    fixtureFrame = frame;
+    await settle(fixture.root);
+    const dialog = required(fixture.root.querySelector<HTMLElementTagNameMap["ocelle-dialog"]>("ocelle-dialog[data-upgrade-comparison]"), "the catalog comparison");
+    await dialog.updateComplete;
+    const panel = required(dialog.shadowRoot?.querySelector("dialog"), "the native catalog comparison panel");
+    const close = required(panel.querySelector<HTMLButtonElement>("[part=close-button]"), "the native Close button");
+    const reasons: string[] = [];
+    dialog.addEventListener("ocelle-dialog-close", (event) => {
+      reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+    });
+    const read = () => JSON.parse(fixture.readSemanticSnapshot()) as CatalogState;
+    return { ...fixture, dialog, panel, close, read, reasons };
+  }
+
+  type CatalogFixture = Awaited<ReturnType<typeof mountCatalog>>;
+
+  async function openComparison(fixture: CatalogFixture, gesture: "keyboard" | "tap" = "keyboard"): Promise<HTMLButtonElement> {
+    const compare = nativeButton(fixture.root, "[data-compare-upgrade]", "Compare available version");
+    await (gesture === "tap" ? tap(compare) : activate(compare));
+    await expect.poll(() => fixture.panel.open).toBe(true);
+    expect(fixture.panel.querySelector("[part=heading]")?.textContent.trim()).toBe("Compare Security review versions");
+    return compare;
+  }
+
+  async function changeFirstReviewer({ root }: CatalogFixture): Promise<void> {
+    const host = required(root.querySelector<HTMLElementTagNameMap["ocelle-form-select"]>("ocelle-form-select[data-catalog-reviewer]"), "the catalog reviewer field");
+    expect(host.label).toBe("Accountable reviewer");
+    const select = field(root, "[data-catalog-reviewer]");
+    expect(select.value).toBe(originalReviewer);
+    const nativeChanges: boolean[] = [];
+    const choices: string[] = [];
+    select.addEventListener("change", (event) => nativeChanges.push(event.isTrusted), { once: true });
+    host.addEventListener("ocelle-form-select-change", (event) => {
+      choices.push((event as CustomEvent<{ value: string }>).detail.value);
+    }, { once: true });
+    select.focus();
+    expect(activeElement()).toBe(select);
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => [nativeChanges, choices]).toEqual([[true], [reviewer]]);
+  }
+
+  async function measureKeyboardControl(button: HTMLButtonElement, root: HTMLElement): Promise<void> {
+    controlTarget(button, root);
+    await userEvent.keyboard("{Tab}");
+    button.focus();
+    checkFocusOutline(button);
+  }
+
+  it("places the same available entry twice with separate IDs, reviewers and pins", async () => {
+    const { root, read } = await mountCatalog();
+    expect(read()).toEqual({ instances: [], acceptedUpgrades: [] });
+    const delivered: string[] = [];
+    root.addEventListener("ocelle-action-row-activate", (event) => {
+      delivered.push((event as CustomEvent<{ rowId: string }>).detail.rowId);
+    });
+    await activate(nativeButton(root, "[data-place-catalog-entry]", "Add Security review"));
+    await tap(nativeButton(root, "[data-place-catalog-entry]", "Add Security review"));
+    expect(delivered).toEqual(["security-review", "security-review"]);
+
+    await expect.poll(read, { message: "two delivered placements create two separately pinned instances" })
+      .toEqual({ instances: initialInstances, acceptedUpgrades: [] });
+    expect(nativeButton(root, `[data-select-instance="${first}"]`, "Select Security review 1").isConnected).toBe(true);
+    expect(nativeButton(root, `[data-select-instance="${second}"]`, "Select Security review 2").isConnected).toBe(true);
+  });
+
+  it("retains each account binding across real instance selections", async () => {
+    const fixture = await mountCatalog({ seeded: true });
+    const { root, read } = fixture;
+    expect(read().instances).toEqual(initialInstances);
+    await changeFirstReviewer(fixture);
+    await tap(nativeButton(root, `[data-select-instance="${second}"]`, "Select Security review 2"));
+    await settle(root);
+    const secondReviewer = field(root, "[data-catalog-reviewer]").value;
+    await activate(nativeButton(root, `[data-select-instance="${first}"]`, "Select Security review 1"));
+    await settle(root);
+    const firstReviewer = field(root, "[data-catalog-reviewer]").value;
+
+    await expect.poll(() => [read(), firstReviewer, secondReviewer], { message: "the first reviewer change is isolated from the second instance" })
+      .toEqual([{ instances: [{ ...firstInstance, reviewer }, secondInstance], acceptedUpgrades: [] }, reviewer, originalReviewer]);
+  });
+
+  it("shows a real offered capability and keeps both accepted pins through preview and dismissal", async () => {
+    const fixture = await mountCatalog({ seeded: true });
+    const { dialog, panel, close, reasons, readSemanticSnapshot } = fixture;
+    const before = readSemanticSnapshot();
+    expect(fixture.read().instances).toEqual(initialInstances);
+    await openComparison(fixture);
+    const headings = [...dialog.querySelectorAll("h3")].slice(0, 2);
+    const pinned = required(dialog.querySelector("[data-pinned-digest]"), "the current version digest");
+    const offered = required(dialog.querySelector("[data-offered-digest]"), "the offered version digest");
+    expect(headings.map((heading) => heading.textContent.trim())).toEqual(["Previous", "New"]);
+    expect(headings.map((heading) => heading.nextElementSibling?.textContent.trim())).toEqual([originalPin.version, offeredPin.version]);
+    expect([pinned.textContent.trim(), offered.textContent.trim()]).toEqual([originalPin.digest, offeredPin.digest]);
+    expect(readSemanticSnapshot()).toBe(before);
+    const changes = required(dialog.querySelector("[data-upgrade-capabilities]"), "the capability changes");
+    const previewed = changes.textContent;
+    await tap(close);
+    await expect.poll(() => reasons).toEqual(["close-button"]);
+    expect(panel.open).toBe(false);
+    expect(readSemanticSnapshot()).toBe(before);
+
+    expect(previewed, "the rendered comparison communicates the added outbound capability").toContain("metrics:write");
+  });
+
+  async function checkNarrowUpgradeControls(): Promise<void> {
+    fixtureFrame?.remove();
+    const fixture = await mountCatalog({ seeded: true, compact: true });
+    const { root, reasons } = fixture;
+    await measureKeyboardControl(nativeButton(root, "[data-compare-upgrade]", "Compare available version"), root);
+    await openComparison(fixture);
+    await measureKeyboardControl(nativeButton(root, "[data-accept-upgrade]", "Accept upgrade"), root);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => reasons).toEqual(["escape"]);
+  }
+
+  it("returns narrow keyboard focus to Compare and falls back when a tap closes with that opener hidden", async () => {
+    await page.viewport(320, 760);
+    viewportChanged = true;
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    mediaChanged = true;
+    const fixture = await mountCatalog({ seeded: true, compact: true });
+    const { root, close, panel, reasons, readSemanticSnapshot } = fixture;
+    const before = readSemanticSnapshot();
+    const compare = await openComparison(fixture);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => reasons).toEqual(["escape"]);
+    expect(panel.open).toBe(false);
+    await settle(root);
+    const visibleReturn = activeElement();
+
+    const opener = await openComparison(fixture, "tap");
+    const layout = required(root.querySelector("ocelle-list-detail"), "the narrow catalog layout");
+    layout.detailOpen = false;
+    await expect.poll(() => opener.getClientRects().length).toBe(0);
+    expect(opener.isConnected).toBe(true);
+    const fallback = nativeButton(root, `[data-select-instance="${first}"]`, "Select Security review 1");
+    expect(fallback.getClientRects().length).toBeGreaterThan(0);
+    expect(fallback.disabled).toBe(false);
+    await tap(close);
+    await expect.poll(() => reasons).toEqual(["escape", "close-button"]);
+    expect(panel.open).toBe(false);
+    expect(readSemanticSnapshot()).toBe(before);
+
+    await expect.poll(activeElement, { message: "a still-connected hidden Compare returns focus to the visible selected instance" })
+      .toBe(fallback);
+    expect(visibleReturn, "Escape restores focus to the visible Compare opener").toBe(compare);
+    await checkNarrowUpgradeControls();
+  });
+
+  it("accepts one selected upgrade through the forced-colour narrow controls without changing either binding", async () => {
+    await page.viewport(320, 760);
+    viewportChanged = true;
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    mediaChanged = true;
+    expect(matchMedia("(forced-colors: active)").matches).toBe(true);
+    const fixture = await mountCatalog({ seeded: true, compact: true });
+    const { root, read } = fixture;
+    await changeFirstReviewer(fixture);
+    await openComparison(fixture);
+    const accept = nativeButton(root, "[data-accept-upgrade]", "Accept upgrade");
+    await activate(accept);
+
+    await expect.poll(read, { message: "explicit acceptance upgrades only the selected instance and retains both bindings" })
+      .toEqual({ instances: [{ ...firstInstance, reviewer, ...offeredPin }, secondInstance], acceptedUpgrades: [first] });
+    const displayed = required(root.querySelector("[data-current-digest]"), "the selected instance's displayed pin");
+    expect(displayed.textContent.trim()).toBe(offeredPin.digest);
+    expect(displayed.previousElementSibling?.textContent.trim()).toBe(offeredPin.version);
+    await checkNarrowUpgradeControls();
   });
 });
