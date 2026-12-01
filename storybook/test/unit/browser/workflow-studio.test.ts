@@ -605,6 +605,47 @@ describe("Workflow Studio authoring", () => {
     expect(paneFocus).toHaveLength(1);
   });
 
+  it.each(["hidden", "disabled"] as const)("returns focus to Step when a later public drawer close listener makes its opener %s", async (state) => {
+    await page.viewport(375, 750);
+    viewportChanged = true;
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    mediaChanged = true;
+    const { root, canvas, readSemanticSnapshot } = await mount({ scenario: "unassigned" });
+    const before = readSemanticSnapshot();
+    const layout = required(root.querySelector("ocelle-list-detail"), "the compact authoring layout");
+    const drawer = required(root.querySelector("ocelle-drawer"), "the reviewer drawer");
+    const panel = required(drawer.shadowRoot?.querySelector("dialog"), "the native reviewer dialog");
+    const host = required(root.querySelector<HTMLElementTagNameMap["ocelle-button"]>("[data-finding]"), "the finding opener");
+    const finding = nativeButton(root, "[data-finding]", "Missing reviewer for Security review");
+    const selector = field(root, "[data-step-selector]");
+    await expect.poll(() => [layout.narrow, layout.detailOpen]).toEqual([true, true]);
+    await activate(finding);
+    await expect.poll(activeElement).toBe(field(drawer));
+    expect(panel.open).toBe(true);
+
+    const trustedKeys: boolean[] = [];
+    panel.addEventListener("keydown", (event) => trustedKeys.push(event.isTrusted && event.key === "Escape"), { capture: true, once: true });
+    const atClose: { reason: string; restoredOpener: boolean }[] = [];
+    drawer.addEventListener("ocelle-drawer-close", (event) => {
+      atClose.push({ reason: (event as CustomEvent<{ reason: string }>).detail.reason, restoredOpener: activeElement() === finding });
+      if (state === "hidden") layout.detailOpen = false;
+      else host.disabled = true;
+    }, { once: true });
+
+    await userEvent.keyboard("{Escape}");
+    expect(trustedKeys).toEqual([true]);
+    await expect.poll(() => atClose).toEqual([{ reason: "escape", restoredOpener: true }]);
+    expect(panel.open).toBe(false);
+    await expect.poll(() => [finding.getClientRects().length > 0, finding.disabled, layout.detailOpen])
+      .toEqual([state === "disabled", state === "disabled", state === "disabled"]);
+    expect(finding.isConnected).toBe(true);
+    expect(selector.getClientRects().length).toBeGreaterThan(0);
+    expect(selector.disabled).toBe(false);
+    expect(canvas.selectedNodeId).toBe(reviewId);
+    expect(readSemanticSnapshot()).toBe(before);
+    await expect.poll(() => activeElement() === selector, { message: "Step receives focus after a close listener changes the drawer opener" }).toBe(true);
+  });
+
   it("moves a named step visually and preserves the exact semantic serialization", async () => {
     const { canvas, readSemanticSnapshot, requests } = await mount({ scenario: "wired" });
     const original = readSemanticSnapshot();
