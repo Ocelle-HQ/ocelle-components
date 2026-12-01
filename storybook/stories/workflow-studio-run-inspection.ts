@@ -1,3 +1,5 @@
+import { deepActive } from "../../packages/elements/src/focusable.ts";
+import { below, publishedCollapse, threshold } from "../../packages/elements/src/tiers.ts";
 import type { WorkflowCanvasGraph, WorkflowCanvasViewportRequestDetail } from "../../packages/elements/src/workflow-canvas-types.ts";
 
 const interviewId = "planning-interview";
@@ -24,10 +26,15 @@ function timelineEntry(event: RunEvent): HTMLElementTagNameMap["ocelle-timeline-
   return entry;
 }
 
-function collapseWidth(layout: HTMLElement): number {
-  const token = getComputedStyle(layout).getPropertyValue("--ocelle-list-detail-collapse").trim();
-  const length = Number.parseFloat(token);
-  return token.endsWith("rem") ? length * Number.parseFloat(getComputedStyle(document.documentElement).fontSize) : length;
+function collapseWidth(layout: HTMLElementTagNameMap["ocelle-list-detail"]): number {
+  const style = getComputedStyle(layout);
+  return threshold({
+    attribute: layout.collapseBelow,
+    token: style.getPropertyValue("--ocelle-list-detail-collapse"),
+    published: publishedCollapse,
+    rootFontSize: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+    hostFontSize: Number.parseFloat(style.fontSize),
+  });
 }
 
 /** Mounts an independent fictional run with the real inspection controls. */
@@ -178,7 +185,7 @@ export function renderWorkflowStudioRunInspection({ compact = false } = {}) {
     selector.value = id;
     canvas.selectedNodeId = id;
     layout.detailOpen = true;
-    for (const [stepId, action] of stepActions) action.setAttribute("aria-current", stepId === id ? "step" : "false");
+    for (const [stepId, action] of stepActions) action.setAttribute("aria-current", stepId === id ? "step" : "");
     showStepStatus(id);
   }
 
@@ -191,10 +198,12 @@ export function renderWorkflowStudioRunInspection({ compact = false } = {}) {
   });
   dialog.addEventListener("ocelle-dialog-close", () => {
     void layout.updateComplete.then(() => {
-      const focused = document.activeElement;
-      if (focused !== null && focused !== document.body && focused !== opener && !dialog.contains(focused)) return;
-      const visible = opener.checkVisibility({ visibilityProperty: true }) && !opener.disabled && !opener.busy;
-      (visible ? opener : selector).focus();
+      if (deepActive() !== null && !opener.matches(":focus-within") && !dialog.matches(":focus-within")) return;
+      if (opener.checkVisibility({ visibilityProperty: true }) && !opener.busy) {
+        opener.focus();
+        if (opener.matches(":focus-within")) return;
+      }
+      selector.focus();
     });
   });
 
@@ -203,16 +212,17 @@ export function renderWorkflowStudioRunInspection({ compact = false } = {}) {
   root.append(title, selector, layout, dialog);
   selectStep(interviewId);
   let mounted = false;
-  const resize = new ResizeObserver(([measurement]) => {
+  const resize = new ResizeObserver((measurements) => {
     if (!layout.isConnected) {
       if (mounted) resize.disconnect();
       return;
     }
-    if (measurement === undefined) return;
-    mounted = true;
-    const inlineSize = measurement.borderBoxSize[0]?.inlineSize ?? layout.getBoundingClientRect().width;
-    layout.narrow = compact || inlineSize < collapseWidth(layout);
-    back.hidden = !layout.narrow;
+    for (const measurement of measurements) {
+      mounted = true;
+      const inlineSize = measurement.borderBoxSize[0]?.inlineSize ?? layout.getBoundingClientRect().width;
+      layout.narrow = compact || below(inlineSize, collapseWidth(layout));
+      back.hidden = !layout.narrow;
+    }
   });
   resize.observe(layout, { box: "border-box" });
   return {
