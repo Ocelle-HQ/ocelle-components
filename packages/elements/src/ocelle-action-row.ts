@@ -765,7 +765,6 @@ export class OcelleActionRow extends LitElement {
   #resolve(): void {
     for (const name of references) this.#resolved[name] = resolveIds(this, this.#moved.get(name));
     this.#referenceText.disconnect();
-    if (!this.isConnected) return;
     for (const reference of this.#resolved["aria-labelledby"]) {
       this.#referenceText.observe(reference, {
         characterData: true, childList: true, subtree: true, attributeFilter: ["aria-label", "alt", "title"],
