@@ -7,7 +7,9 @@ in_scope: [118]
 out_of_scope: [7, 15, 72, 73, 76, 92, 95, 117]
 semver: patch
 spec_prompt: "Improve the ocelle-workflow-canvas presentation for Workflow Studio authors and run reviewers from #118 and triage/045-workflow-canvas-presentation.md. Preserve the landed controlled graph, named navigation, native focus, request payloads and read-only behavior. Add a subtle token-based dot grid, directional arrowheads on the top-to-bottom Software delivery routes with named outcomes, always-available lower-left zoom and Fit controls in LTR, and quieter move and wiring affordances with verified keyboard, pointer and touch targets. Start the canvas presentation and behavior proofs on the landed #73 and #72 contracts. After #117 lands, integrate its real compact node cards in a standalone branching Software delivery Storybook canvas and verify measured alignment, host acceptance and rejection, read-only inspection, narrow layout, forced colors, reduced motion and pinned light and dark captures. Keep the application composition with #76 and custom clipping with #95."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-01T18:26:45Z
 ---
 
 # Triage 045 for the workflow canvas presentation
