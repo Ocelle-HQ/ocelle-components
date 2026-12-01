@@ -646,6 +646,58 @@ describe("Workflow Studio authoring", () => {
     await expect.poll(() => activeElement() === selector, { message: "Step receives focus after a close listener changes the drawer opener" }).toBe(true);
   });
 
+  it("keeps background Step unfocused when a public close listener schedules a drawer reopen", async () => {
+    await page.viewport(375, 750);
+    viewportChanged = true;
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    mediaChanged = true;
+    const { root, canvas, readSemanticSnapshot } = await mount({ scenario: "unassigned" });
+    const before = readSemanticSnapshot();
+    const layout = required(root.querySelector("ocelle-list-detail"), "the compact authoring layout");
+    const drawer = required(root.querySelector("ocelle-drawer"), "the reviewer drawer");
+    const panel = required(drawer.shadowRoot?.querySelector("dialog"), "the native reviewer dialog");
+    const finding = nativeButton(root, "[data-finding]", "Missing reviewer for Security review");
+    const reopen = nativeButton(root, "[data-open-inspector]", "Open reviewer inspector");
+    const selector = field(root, "[data-step-selector]");
+    await expect.poll(() => [layout.narrow, layout.detailOpen]).toEqual([true, true]);
+    await activate(finding);
+    await expect.poll(activeElement).toBe(field(drawer));
+    layout.detailOpen = false;
+    await expect.poll(() => finding.getClientRects().length).toBe(0);
+    expect(finding.isConnected).toBe(true);
+    expect(panel.open).toBe(true);
+
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    const trustedKeys: boolean[] = [];
+    const reasons: string[] = [];
+    const reopening: { requested: boolean; modal: boolean }[] = [];
+    const backgroundFocus: { requested: boolean; modal: boolean }[] = [];
+    panel.addEventListener("keydown", (event) => trustedKeys.push(event.isTrusted && event.key === "Escape"), { capture: true, once: true, signal });
+    selector.addEventListener("focusin", () => { backgroundFocus.push({ requested: drawer.open, modal: panel.open }); }, { signal });
+    drawer.addEventListener("ocelle-drawer-close", (event) => {
+      reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+      queueMicrotask(() => {
+        reopen.click();
+        reopening.push({ requested: drawer.open, modal: panel.open });
+      });
+    }, { once: true, signal });
+
+    try {
+      await userEvent.keyboard("{Escape}");
+      expect(trustedKeys).toEqual([true]);
+      await expect.poll(() => reasons).toEqual(["escape"]);
+      await expect.poll(() => reopening).toEqual([{ requested: true, modal: false }]);
+      await expect.poll(() => panel.open).toBe(true);
+      await expect.poll(activeElement).toBe(field(drawer));
+      expect(canvas.selectedNodeId).toBe(reviewId);
+      expect(readSemanticSnapshot()).toBe(before);
+      expect(backgroundFocus, "the already-requested reopen never transfers focus to the background Step").toEqual([]);
+    } finally {
+      listeners.abort();
+    }
+  });
+
   it("moves a named step visually and preserves the exact semantic serialization", async () => {
     const { canvas, readSemanticSnapshot, requests } = await mount({ scenario: "wired" });
     const original = readSemanticSnapshot();
