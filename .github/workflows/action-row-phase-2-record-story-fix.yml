@@ -1,0 +1,52 @@
+name: Prove Action Row Storybook fixture recovery
+on:
+  push:
+    branches: [ci/043-phase-2-record-story-fix]
+permissions:
+  contents: read
+jobs:
+  storybook:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '3ad54b1b80aeccd5e6b1a8732a0213e1620bd3a4', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm exec vitest run --project storybook-integration storybook/test/integration/action-row.test.ts --reporter=verbose --no-file-parallelism
+  pixels:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RECORD_IDS: elements-ocelle-action-row--record-default,elements-ocelle-action-row--record-current,elements-ocelle-action-row--record-unread,elements-ocelle-action-row--record-current-unread
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '3ad54b1b80aeccd5e6b1a8732a0213e1620bd3a4', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - name: Confirm the same eight images from both pinned engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '3ad54b1b80aeccd5e6b1a8732a0213e1620bd3a4'
+          pnpm run visual:update -- --engine both --stories "$RECORD_IDS" --remove-docker-image
+          git diff --exit-code -- storybook/baselines
+          test -z "$(git status --porcelain --untracked-files=all -- storybook/baselines)"
+  seeded-axe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '3ad54b1b80aeccd5e6b1a8732a0213e1620bd3a4', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          export OCELLE_ACTION_AXE_TREE="$(mktemp -d "$RUNNER_TEMP/action-axe-plant.XXXXXX")"
+          node --input-type=module <<'JS'
+          import { buildRepoTree } from './gates/lib/plant-repo.ts';
+          await buildRepoTree(process.cwd(), 'gates/plants/axe/fail-unlabelled-button', process.env.OCELLE_ACTION_AXE_TREE);
+          JS
+          code=0
+          node gates/bin/axe.ts --root "$OCELLE_ACTION_AXE_TREE" > "$RUNNER_TEMP/seeded-axe.log" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/seeded-axe.log"
+          test "$code" = 1
+          grep -E '^axe: [0-9]+ findings in [0-9]+ story-theme runs' "$RUNNER_TEMP/seeded-axe.log"
