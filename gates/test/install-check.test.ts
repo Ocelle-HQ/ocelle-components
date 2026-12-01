@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { browserCheck } from "../bin/install-check.ts";
 import {
@@ -17,7 +17,7 @@ import {
   rehearse,
   signatureFindings,
 } from "../lib/install-check.ts";
-import type { Expected, Ports, Reference } from "../lib/install-check.ts";
+import type { CommandResult, Expected, Options, Ports, Reference } from "../lib/install-check.ts";
 import {
   attestationBody,
   audit,
@@ -27,6 +27,7 @@ import {
   fakeVerifier,
   fixture,
   inlineStyle,
+  names,
   recorded,
   referenceCopy,
   remoteLoad,
@@ -133,6 +134,77 @@ function ports(run: Ports["run"], browser: Ports["browser"], verifier = fakeVeri
 
 const slow = 120_000;
 
+/** What the fake npm makes of one `npm install` of these `@ocelle/` specs: the fixture packages it writes, or a failed run. */
+type Install = (specs: readonly string[]) => Partial<Fixture> | CommandResult;
+
+/** One child process the fake npm saw, with what its directories held when it started. */
+interface Seen {
+  readonly line: string;
+  readonly cwd: string;
+  /** The entries of the working directory. */
+  readonly entries: readonly string[];
+  /** The entries of the child's HOME. */
+  readonly home: readonly string[];
+  /** The text of the child's npm user and global configs. */
+  readonly configs: readonly string[];
+}
+
+/**
+ * Fake child processes for registry mode with no registry: `npm view` finds the version, the Node import succeeds, and
+ * `npm install` writes the packages `install` gives into the project's node_modules (or answers its failed run).
+ */
+function fakeNpm(install: Install): { readonly run: Ports["run"]; readonly calls: Seen[] } {
+  const calls: Seen[] = [];
+  const ok: CommandResult = { exitCode: 0, stdout: "", stderr: "" };
+  return {
+    calls,
+    run: (command, args, cwd, env) => {
+      const line = [command, ...args].join(" ");
+      const configs = [env.npm_config_userconfig, env.npm_config_globalconfig].map((file) => readFileSync(String(file), "utf8"));
+      calls.push({ line, cwd, entries: readdirSync(cwd).sort(), home: readdirSync(String(env.HOME)), configs });
+      if (line.startsWith("npm view")) return Promise.resolve({ exitCode: 0, stdout: `"${version}"\n`, stderr: "" });
+      if (!line.startsWith("npm install")) return Promise.resolve(ok);
+      const answer = install(args.filter((arg) => arg.startsWith("@ocelle/")));
+      if ("exitCode" in answer) return Promise.resolve(answer);
+      for (const key of ["tokens", "styles", "elements"] as const) {
+        for (const [path, text] of Object.entries(answer[key] ?? {})) {
+          const file = join(cwd, "node_modules", names[key], path);
+          mkdirSync(dirname(file), { recursive: true });
+          writeFileSync(file, text);
+        }
+      }
+      return Promise.resolve(ok);
+    },
+  };
+}
+
+/** As npm installs them: all three for the three specs, elements and its peer tokens for elements alone. */
+function asNpm(packages: Fixture): Install {
+  return (specs) => (specs.length === 3 ? packages : { elements: packages.elements, tokens: packages.tokens });
+}
+
+/** A registry run of `version` against a registry the fake npm never reaches. */
+const registryRun: Options = { mode: "registry", version, expected: ocelle, registry: "http://127.0.0.1:9/", timeout: 600_000 };
+
+/** The summary of a registry run with no finding. */
+const registryClean = `install-check: @ocelle/tokens, @ocelle/styles and @ocelle/elements ${version} from http://127.0.0.1:9/: no finding`;
+
+/** The SLSA statement of an attestations body, as the decode reads it. */
+interface Statement {
+  subject: { name: string }[];
+  predicate: { buildDefinition: { externalParameters: { workflow: { repository: string } } } };
+}
+
+/** `attestationBody(name, version, expected)` with its SLSA statement changed by `change`. */
+function changedBody(name: string, version: string, expected: Expected, change: (statement: Statement) => void): string {
+  const body = JSON.parse(attestationBody(name, version, expected)) as { attestations: { bundle: { dsseEnvelope: { payload: string } } }[] };
+  const envelope = body.attestations[0]?.bundle.dsseEnvelope ?? { payload: "" };
+  const statement = JSON.parse(Buffer.from(envelope.payload, "base64").toString("utf8")) as Statement;
+  change(statement);
+  envelope.payload = Buffer.from(JSON.stringify(statement)).toString("base64");
+  return JSON.stringify(body);
+}
+
 /**
  * The value `call` returns, after asserting that it returns at all: a call that throws fails the test as an assertion
  * naming the error, not as an error of the test itself.
@@ -183,6 +255,16 @@ describe("options (contracts/install-check.md § Option)", () => {
     expect(() => parseOptions(["--version"])).toThrow("--version needs a value");
     expect(() => parseOptions(["--rehearse", "--nope"])).toThrow("unknown option --nope");
     expect(() => parseOptions(["--rehearse", "--timeout", "soon"])).toThrow("--timeout needs a whole number of seconds");
+  });
+
+  it("an option followed by another option, or by an empty value, has no value", () => {
+    expect(() => parseOptions(["--version", "--repository", "a/b", "--commit", sha])).toThrow("--version needs a value");
+    expect(() => parseOptions(["--version", "", "--repository", "a/b", "--commit", sha])).toThrow("--version needs a value");
+  });
+
+  it("--timeout takes digits and nothing else", () => {
+    expect(() => parseOptions(["--rehearse", "--timeout", "60s"])).toThrow("--timeout needs a whole number of seconds");
+    expect(() => parseOptions(["--rehearse", "--timeout", "x60"])).toThrow("--timeout needs a whole number of seconds");
   });
 });
 
@@ -302,6 +384,37 @@ describe("provenance: decode and compare on recorded registry responses (FR-031,
     expect(returns(() => provenanceFindings("@ocelle/tokens", "1.0.0", { status: 200, body: attestationBody("@ocelle/tokens", "1.0.0", ocelle) }, ocelle))).toEqual([]);
   });
 
+  it("reads the repository from a git+https://github.com/<owner>/<repo>.git URL", () => {
+    const body = changedBody("@ocelle/tokens", "1.0.0", ocelle, (statement) => {
+      statement.predicate.buildDefinition.externalParameters.workflow.repository = "git+https://github.com/Ocelle-HQ/ocelle-components.git";
+    });
+    expect(returns(() => decodeProvenance("@ocelle/tokens", "1.0.0", body))).toEqual(ocelle);
+  });
+
+  it("keeps a repository URL that is not on github.com whole, and a .git inside a repository name", () => {
+    const offGitHub = changedBody("@ocelle/tokens", "1.0.0", ocelle, (statement) => {
+      statement.predicate.buildDefinition.externalParameters.workflow.repository = "https://git.example/https://github.com/Ocelle-HQ/ocelle-components";
+    });
+    const dotted = changedBody("@ocelle/tokens", "1.0.0", ocelle, (statement) => {
+      statement.predicate.buildDefinition.externalParameters.workflow.repository = "https://github.com/Ocelle-HQ/ocelle.github.io";
+    });
+    expect(returns(() => decodeProvenance("@ocelle/tokens", "1.0.0", offGitHub))).toEqual({ ...ocelle, repository: "https://git.example/https://github.com/Ocelle-HQ/ocelle-components" });
+    expect(returns(() => decodeProvenance("@ocelle/tokens", "1.0.0", dotted))).toEqual({ ...ocelle, repository: "Ocelle-HQ/ocelle.github.io" });
+  });
+
+  it("a statement of several subjects names the package when any one of them does, and the finding lists them all", () => {
+    const among = changedBody("@ocelle/tokens", "1.0.0", ocelle, (statement) => {
+      statement.subject = [{ name: "pkg:npm/other@1.0.0" }, { name: "pkg:npm/%40ocelle/tokens@1.0.0" }];
+    });
+    const neither = changedBody("@ocelle/tokens", "1.0.0", ocelle, (statement) => {
+      statement.subject = [{ name: "pkg:npm/other@1.0.0" }, { name: "pkg:npm/another@2.0.0" }];
+    });
+    expect(returns(() => decodeProvenance("@ocelle/tokens", "1.0.0", among))).toEqual(ocelle);
+    expect(returns(() => provenanceFindings("@ocelle/tokens", "1.0.0", { status: 200, body: neither }, ocelle))).toEqual([
+      "@ocelle/tokens@1.0.0: install-check: attestation-missing: the provenance statement names pkg:npm/other@1.0.0, pkg:npm/another@2.0.0, not pkg:npm/@ocelle/tokens@1.0.0",
+    ]);
+  });
+
   it("cannot run on any other registry answer", () => {
     expect(() => provenanceFindings("semver", "7.7.2", { status: 500, body: "" }, semverExpected)).toThrow("semver@7.7.2: the attestations endpoint answered HTTP 500");
   });
@@ -329,6 +442,10 @@ describe("signatures: the recorded npm audit signatures --json output (FR-031)",
     expect(() => signatureFindings({ exitCode: 1, stdout: '{"error":{"summary":"Failed to download","detail":""}}', stderr: "" })).toThrow("npm audit signatures failed: Failed to download");
     expect(() => signatureFindings({ exitCode: 1, stdout: '{"invalid":[],"missing":[]}', stderr: "npm error x" })).toThrow("npm audit signatures exited 1 and named no package");
     expect(() => signatureFindings({ exitCode: 0, stdout: "not json", stderr: "" })).toThrow("npm audit signatures printed no JSON");
+  });
+
+  it("names at most the first 200 characters of output that is not JSON", () => {
+    expect(() => signatureFindings({ exitCode: 3, stdout: "x".repeat(300), stderr: "" })).toThrow(new Error(`npm audit signatures printed no JSON (exit 3: ${"x".repeat(200)})`));
   });
 });
 
@@ -363,6 +480,38 @@ describe("the peer (Story 4 scenario 4; research.md R-11, R-12)", () => {
 
   it("checks the declared peer only in --from-tarballs mode", () => {
     expect(returns(() => peerFindings(version, elements({ "@ocelle/tokens": "^1.0.0" }), undefined, true))).toEqual([]);
+  });
+
+  /** The peer findings of elements at `base`, declaring `^<base>`, with tokens installed beside it at `installed`. */
+  const beside = (base: string, installed: string): string[] => peerFindings(base, elements({ "@ocelle/tokens": `^${base}` }), tokens(installed), false);
+  const refused = (base: string, installed: string): string[] => [
+    `@ocelle/elements@${base}: install-check: peer-unresolved: @ocelle/tokens ${installed} is installed beside it, which ^${base} does not admit`,
+  ];
+
+  it("^<version> admits the same major version at the same or a later minor and patch, each part compared as a whole number", () => {
+    expect(returns(() => [beside("1.2.0", "1.3.0"), beside("1.2.5", "1.3.0"), beside("1.2.3", "1.2.4"), beside("10.0.0", "10.0.0"), beside("1.10.0", "1.10.0"), beside("1.0.10", "1.0.10")])).toEqual([
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+    ]);
+  });
+
+  it("^<version> does not admit an older minor version, an older patch, a pre-release or a version that is not <major>.<minor>.<patch>", () => {
+    expect(returns(() => beside("1.2.0", "1.1.0"))).toEqual(refused("1.2.0", "1.1.0"));
+    expect(returns(() => beside("1.2.0", "1.1.5"))).toEqual(refused("1.2.0", "1.1.5"));
+    expect(returns(() => beside("1.2.0", "1.0.0"))).toEqual(refused("1.2.0", "1.0.0"));
+    expect(returns(() => beside("1.2.3", "1.2.0"))).toEqual(refused("1.2.3", "1.2.0"));
+    expect(returns(() => beside("1.0.0", "1.0.0-beta.1"))).toEqual(refused("1.0.0", "1.0.0-beta.1"));
+    expect(returns(() => beside("1.0.0", "v1.0.0"))).toEqual(refused("1.0.0", "v1.0.0"));
+  });
+
+  it("names a declared peer that is not a string as its JSON", () => {
+    expect(returns(() => peerFindings(version, elements({ "@ocelle/tokens": { range: "^1.0.0" } }), undefined, true))).toEqual([
+      '@ocelle/elements@1.0.0: install-check: peer-unresolved: declares the peer @ocelle/tokens at {"range":"^1.0.0"}, not ^1.0.0',
+    ]);
   });
 });
 
@@ -536,6 +685,94 @@ describe("registry mode on a stub registry (FR-030, FR-032)", () => {
   );
 });
 
+describe("registry mode with a fake npm: the projects, the peer step, entry-point patterns and install failures (FR-030, FR-032)", () => {
+  it("installs in a fresh project and checks the peer in a second one, every child with an empty HOME and empty npm configs", async () => {
+    const npm = fakeNpm(asNpm(fixture()));
+    const result = await installCheck(registryRun, parentEnv(), workDir(), ports(npm.run, fakeBrowser().browser));
+    expect(result).toEqual({ exit: 0, lines: [registryClean], errors: [] });
+    const installs = npm.calls.filter((call) => call.line.startsWith("npm install"));
+    expect(installs.map((call) => call.entries)).toEqual([["package.json"], ["package.json"]]);
+    expect(new Set(installs.map((call) => call.cwd)).size).toBe(2);
+    expect(installs.map((call) => readFileSync(join(call.cwd, "package.json"), "utf8"))).toEqual(['{"private": true}\n', '{"private": true}\n']);
+    expect(npm.calls.map((call) => call.home)).toEqual(npm.calls.map(() => []));
+    expect(npm.calls.map((call) => call.configs)).toEqual(npm.calls.map(() => ["", ""]));
+  });
+
+  it("peer-unresolved when the lone install of elements leaves tokens out (Story 4 scenario 4)", async () => {
+    const packages = fixture();
+    const npm = fakeNpm((specs) => (specs.length === 3 ? packages : { elements: packages.elements }));
+    expect(await installCheck(registryRun, parentEnv(), workDir(), ports(npm.run, fakeBrowser().browser))).toEqual({
+      exit: 1,
+      lines: ["@ocelle/elements@1.0.0: install-check: peer-unresolved: @ocelle/tokens is not installed beside it", "install-check: 1 finding"],
+      errors: [],
+    });
+  });
+
+  it("peer-unresolved when the lone install of elements puts tokens beside it at a version ^<version> does not admit (Story 4 scenario 4)", async () => {
+    const packages = fixture();
+    const npm = fakeNpm((specs) => (specs.length === 3 ? packages : { elements: packages.elements, tokens: fixture("2.0.0").tokens }));
+    expect(await installCheck(registryRun, parentEnv(), workDir(), ports(npm.run, fakeBrowser().browser))).toEqual({
+      exit: 1,
+      lines: ["@ocelle/elements@1.0.0: install-check: peer-unresolved: @ocelle/tokens 2.0.0 is installed beside it, which ^1.0.0 does not admit", "install-check: 1 finding"],
+      errors: [],
+    });
+  });
+
+  it("install-failed for elements alone when its lone install fails", async () => {
+    const packages = fixture();
+    const npm = fakeNpm((specs) => (specs.length === 3 ? packages : { exitCode: 1, stdout: "", stderr: "npm error code ERESOLVE\nnpm error could not resolve the peer" }));
+    expect(await installCheck(registryRun, parentEnv(), workDir(), ports(npm.run, fakeBrowser().browser))).toEqual({
+      exit: 1,
+      lines: ["@ocelle/elements@1.0.0: install-check: install-failed: npm install failed (exit 1: npm error code ERESOLVE)", "install-check: 1 finding"],
+      errors: [],
+    });
+  });
+
+  it("install-failed names only the packages npm's output names, in its stdout or its stderr", async () => {
+    const npm = fakeNpm(() => ({ exitCode: 1, stdout: "@ocelle/tokens@1.0.0 could not be fetched", stderr: "npm error 404 '@ocelle/elements@1.0.0' is not in this registry." }));
+    const detail = "npm install failed (exit 1: npm error 404 '@ocelle/elements@1.0.0' is not in this registry.)";
+    expect(await installCheck(registryRun, parentEnv(), workDir(), ports(npm.run, fakeBrowser().browser))).toEqual({
+      exit: 1,
+      lines: [`@ocelle/tokens@1.0.0: install-check: install-failed: ${detail}`, `@ocelle/elements@1.0.0: install-check: install-failed: ${detail}`, "install-check: 2 findings"],
+      errors: [],
+    });
+  });
+
+  it("resolves a wildcard export against the installed files: no finding when a file matches it", async () => {
+    const packages = fixture();
+    const elements = withManifest(
+      { ...packages.elements, "dist/components/ocelle-button.js": "export {};\n" },
+      { exports: { ".": "./dist/index.js", "./browser.js": "./dist/browser/ocelle-elements.js", "./components/*": "./dist/components/*.js" } },
+    );
+    const page = fakeBrowser();
+    const result = await installCheck(registryRun, parentEnv(), workDir(), ports(fakeNpm(asNpm({ ...packages, elements })).run, page.browser));
+    expect(result).toEqual({ exit: 0, lines: [registryClean], errors: [] });
+    expect(page.calls).toHaveLength(1);
+  });
+
+  it("entry-point-unresolved for a wildcard export that matches no installed file", async () => {
+    const packages = fixture();
+    const elements = withManifest(packages.elements, { exports: { ".": "./dist/index.js", "./browser.js": "./dist/browser/ocelle-elements.js", "./components/*": "./dist/components/*.js" } });
+    const result = await installCheck(registryRun, parentEnv(), workDir(), ports(fakeNpm(asNpm({ ...packages, elements })).run, fakeBrowser().browser));
+    expect(result).toEqual({
+      exit: 1,
+      lines: [
+        '@ocelle/elements@1.0.0: install-check: entry-point-unresolved: exports "./components/*" names the pattern dist/components/*.js, which matches no file of the installed package',
+        "install-check: 1 finding",
+      ],
+      errors: [],
+    });
+  });
+
+  it("refuses --rehearse, which runs through rehearse(), before any child process", async () => {
+    const npm = fakeNpm(asNpm(fixture()));
+    await expect(installCheck({ mode: "rehearse", registry: "http://127.0.0.1:9/", timeout: 600_000 }, parentEnv(), workDir(), ports(npm.run, fakeBrowser().browser))).rejects.toThrow(
+      new Error("installCheck: --rehearse runs through rehearse()"),
+    );
+    expect(npm.calls).toEqual([]);
+  });
+});
+
 describe("--from-tarballs mode (FR-033; research.md R-12)", () => {
   it(
     "installs the tarballs with no provenance step and no registry read for tokens: no finding",
@@ -694,6 +931,21 @@ describe("--rehearse on the reference copy and the recorded responses (FR-034; r
     expect(() => parseReference("[")).toThrow("not valid JSON");
   });
 
+  it("refuses an empty value, and keeps the JSON error as the cause", () => {
+    expect(() => parseReference('{"withProvenance":{"name":"","version":"1.0.0","repository":"a/b","commit":"c","workflow":"w","ref":"r"},"withoutProvenance":{"name":"b","version":"1.0.0"}}')).toThrow(
+      "withProvenance needs name, version, repository, commit, workflow and ref",
+    );
+    const error = (() => {
+      try {
+        parseReference("[");
+        return undefined;
+      } catch (thrown) {
+        return thrown as Error;
+      }
+    })();
+    expect(error?.cause).toBeInstanceOf(SyntaxError);
+  });
+
   it("gates/release/provenance-reference.json holds exactly the values of the test-side copy (analysis K4)", () => {
     const production = new URL("../release/provenance-reference.json", import.meta.url);
     const text = existsSync(production) ? readFileSync(production, "utf8") : "";
@@ -740,5 +992,51 @@ describe("--rehearse on the reference copy and the recorded responses (FR-034; r
     await expect(rehearse(reference, "https://registry.npmjs.org/", parentEnv(), workDir(), ports(failing.run, fakeBrowser().browser, fakeVerifier(answers).verifier))).rejects.toThrow(
       "rehearse: npm install of semver@7.7.2 and lodash@4.17.21 failed (exit 1: npm error code E404)",
     );
+  });
+
+  it("names a failed install by the first line of its stderr, else of its stdout, at most 200 characters, else its exit code alone", async () => {
+    const failed = (answer: CommandResult): Promise<unknown> => rehearse(reference, "https://registry.npmjs.org/", parentEnv(), workDir(), ports(scripted([["npm install", answer]]).run, fakeBrowser().browser, fakeVerifier(answers).verifier));
+    const message = (detail: string): Error => new Error(`rehearse: npm install of semver@7.7.2 and lodash@4.17.21 failed (${detail})`);
+    await expect(failed({ exitCode: 1, stdout: "npm error from stdout\nsecond line", stderr: "" })).rejects.toThrow(message("exit 1: npm error from stdout"));
+    await expect(failed({ exitCode: 1, stdout: "out", stderr: " \n " })).rejects.toThrow(message("exit 1: out"));
+    await expect(failed({ exitCode: 1, stdout: "", stderr: "\nnpm error code E404\n" })).rejects.toThrow(message("exit 1: npm error code E404"));
+    await expect(failed({ exitCode: 7, stdout: "", stderr: "" })).rejects.toThrow(message("exit 7"));
+    await expect(failed({ exitCode: 1, stdout: "", stderr: "e".repeat(300) })).rejects.toThrow(message(`exit 1: ${"e".repeat(200)}`));
+  });
+
+  it("a signature finding counts only in its own package's cases", async () => {
+    const result = await rehearse(reference, "https://registry.npmjs.org/", parentEnv(), workDir(), ports(installed().run, fakeBrowser().browser, fakeVerifier(answers, audit("audit-signatures-fail.json")).verifier));
+    expect(result).toEqual({
+      exit: 1,
+      lines: [
+        "rehearse: pass case semver@7.7.2: expected pass, actual pass",
+        "rehearse: wrong repository semver@7.7.2: expected repository-mismatch, actual repository-mismatch",
+        "rehearse: wrong commit semver@7.7.2: expected commit-mismatch, actual commit-mismatch",
+        "rehearse: wrong workflow semver@7.7.2: expected workflow-mismatch, actual workflow-mismatch",
+        "rehearse: wrong ref semver@7.7.2: expected ref-mismatch, actual ref-mismatch",
+        "rehearse: no provenance lodash@4.17.21: expected attestation-missing, actual signature-invalid, attestation-missing: does not behave",
+        "install-check: rehearse: 5 of 6 cases behave",
+      ],
+      errors: [],
+    });
+  });
+
+  it("the wrong-commit case plants a commit other than the reference's, also for an all-zero or all-one reference commit", async () => {
+    const judged = async (commit: string): Promise<readonly string[]> => {
+      const own = { repository: "a/b", commit, workflow: ".github/workflows/release.yml", ref: "refs/heads/main" };
+      const synthetic: Reference = { withProvenance: { name: "pkg-a", version: "1.0.0", ...own }, withoutProvenance: { name: "lodash", version: "4.17.21" } };
+      const verifier = fakeVerifier({ "pkg-a@1.0.0": { status: 200, body: attestationBody("pkg-a", "1.0.0", own) }, "lodash@4.17.21": lodashAnswer });
+      return (await rehearse(synthetic, "https://registry.npmjs.org/", parentEnv(), workDir(), ports(installed().run, fakeBrowser().browser, verifier.verifier))).lines;
+    };
+    expect(await judged("0".repeat(40))).toContain("rehearse: wrong commit pkg-a@1.0.0: expected commit-mismatch, actual commit-mismatch");
+    expect(await judged("1".repeat(40))).toContain("rehearse: wrong commit pkg-a@1.0.0: expected commit-mismatch, actual commit-mismatch");
+    expect(await judged("0".repeat(40))).toContain("install-check: rehearse: 6 of 6 cases behave");
+    expect(await judged("1".repeat(40))).toContain("install-check: rehearse: 6 of 6 cases behave");
+  });
+
+  it("installs the reference packages in a fresh project holding only its manifest", async () => {
+    const npm = fakeNpm(() => ({ exitCode: 0, stdout: "", stderr: "" }));
+    await rehearse(reference, "https://registry.npmjs.org/", parentEnv(), workDir(), ports(npm.run, fakeBrowser().browser, fakeVerifier(answers).verifier));
+    expect(npm.calls.map((call) => [call.line, call.entries])).toEqual([["npm install --ignore-scripts --no-audit --no-fund --no-update-notifier semver@7.7.2 lodash@4.17.21", ["package.json"]]]);
   });
 });
