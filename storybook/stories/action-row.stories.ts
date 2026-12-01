@@ -119,3 +119,19 @@ export const CardWithManyTags: StoryObj = {
 export const CardRightToLeft: StoryObj = { name: "Card, right to left", render: () => `<div dir="rtl">${pair(' layout="card"')}</div>` };
 
 export const ChromeCurrent: StoryObj = { name: "Chrome, current", render: () => ground("color-chrome", pair(' ground="chrome" current="page"')) };
+
+function record(attributes = ""): string {
+  return `<ocelle-action-row layout="record" row-id="gauge-inspection" href="#gauge-inspection"${attributes}>
+    <span id="gauge-inspection">Pressure gauge inspection log</span>
+    <span slot="description">Workshop equipment</span>
+    <span slot="trailing-text">12 Dec</span>
+  </ocelle-action-row>`;
+}
+
+export const RecordDefault: StoryObj = { render: () => record() };
+
+export const RecordCurrent: StoryObj = { render: () => record(' current="page"') };
+
+export const RecordUnread: StoryObj = { render: () => record(' unread-label="Unread"') };
+
+export const RecordCurrentUnread: StoryObj = { render: () => record(' current="page" unread-label="Unread"') };
