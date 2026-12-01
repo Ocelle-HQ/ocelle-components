@@ -3,8 +3,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import "../../../../packages/elements/src/ocelle-action-row.ts";
 import "../../../../packages/elements/src/ocelle-button.ts";
+import "../../../../packages/elements/src/ocelle-dialog.ts";
 import "../../../../packages/elements/src/ocelle-drawer.ts";
+import "../../../../packages/elements/src/ocelle-event-timeline.ts";
+import "../../../../packages/elements/src/ocelle-facts.ts";
 import "../../../../packages/elements/src/ocelle-form-select.ts";
+import "../../../../packages/elements/src/ocelle-form-textarea.ts";
 import "../../../../packages/elements/src/ocelle-list-detail.ts";
 import "../../../../packages/elements/src/ocelle-notice.ts";
 import "../../../../packages/elements/src/ocelle-status-indicator.ts";
@@ -13,6 +17,7 @@ import { css } from "../../../../packages/tokens/src/generate.ts";
 import { source } from "../../../../packages/tokens/src/source.ts";
 
 type AuthoringModule = typeof import("../../../stories/workflow-studio-authoring.ts");
+type RunInspectionModule = typeof import("../../../stories/workflow-studio-run-inspection.ts");
 type RenderAuthoring = AuthoringModule["renderWorkflowStudioAuthoring"];
 type AuthoringOptions = NonNullable<Parameters<RenderAuthoring>[0]>;
 type Canvas = HTMLElementTagNameMap["ocelle-workflow-canvas"];
@@ -24,6 +29,12 @@ interface SemanticState {
 
 const authoringPath = "../../../stories/workflow-studio-authoring.ts";
 const authoringModules = import.meta.glob<AuthoringModule>("../../../stories/workflow-studio-authoring.ts", { eager: true });
+const runInspectionPath = "../../../stories/workflow-studio-run-inspection.ts";
+const runInspectionModules = import.meta.glob<RunInspectionModule>("../../../stories/workflow-studio-run-inspection.ts", { eager: true });
+const runInspection = runInspectionModules[runInspectionPath];
+// Name the absent scaffold before registering any tests during replay of the phase base.
+if (runInspection === undefined) throw new Error(`Cannot find module '${runInspectionPath}'`);
+const { renderWorkflowStudioRunInspection } = runInspection;
 const stylePath = "../../../stories/workflow-studio.css";
 const styleModules = import.meta.glob<string>("../../../stories/workflow-studio.css", {
   eager: true,
@@ -1061,5 +1072,234 @@ describe("Workflow Studio authoring", () => {
     } finally {
       globalThis.ResizeObserver = NativeResizeObserver;
     }
+  });
+});
+
+describe("Workflow Studio run inspection", () => {
+  const interviewId = "planning-interview";
+  const revisionReviewId = "plan-revision-review";
+  const saveError = "Answer could not be saved. Try again.";
+
+  async function mountRun(compact = false) {
+    const tokens = new CSSStyleSheet();
+    tokens.replaceSync(css(source).replace(/@font-face\s*\{[^}]*\}/g, ""));
+    const recipe = new CSSStyleSheet();
+    recipe.replaceSync(styleModules[stylePath] ?? "");
+    document.adoptedStyleSheets = [...initialSheets, tokens, recipe];
+
+    const fixture = renderWorkflowStudioRunInspection({ compact });
+    const frame = document.createElement("section");
+    frame.style.inlineSize = "min(76rem, 100%)";
+    frame.append(fixture.root);
+    document.body.append(frame);
+    fixtureFrame = frame;
+    const canvas = required(fixture.root.querySelector("ocelle-workflow-canvas"), "the recorded workflow canvas");
+    // Keep both drag targets within the test viewport even on the neutral host.
+    if (!compact) canvas.style.blockSize = "calc(15 * var(--ocelle-target-min))";
+    await settle(fixture.root);
+    const dialog = required(fixture.root.querySelector("ocelle-dialog"), "the planning interview dialog");
+    const answerHost = required(dialog.querySelector("ocelle-form-textarea"), "the answer field");
+    const form = required(dialog.querySelector<HTMLFormElement>("form[data-interview-form]"), "the native interview form");
+    const save = required(form.querySelector<HTMLButtonElement>("button[data-save-answer]"), "the native Save answer button");
+    await Promise.all([dialog.updateComplete, answerHost.updateComplete]);
+    const answer = required(answerHost.shadowRoot?.querySelector("textarea"), "the native interview textarea");
+    const panel = required(dialog.shadowRoot?.querySelector("dialog"), "the native modal panel");
+    const close = required(panel.querySelector<HTMLButtonElement>("[part=close-button]"), "the native Close button");
+    const requests: Observation[] = [];
+    for (const type of Object.values(eventNames)) {
+      canvas.addEventListener(type, (event) => {
+        requests.push({ type, detail: structuredClone((event as CustomEvent<unknown>).detail) });
+      }, { capture: true });
+    }
+    const submissions: unknown[] = [];
+    form.addEventListener("submit", (event) => {
+      submissions.push([event.isTrusted, event.submitter === save, new FormData(form).get("answer")]);
+    }, { capture: true });
+    return { ...fixture, canvas, dialog, answerHost, answer, panel, close, save, requests, submissions };
+  }
+
+  type RunFixture = Awaited<ReturnType<typeof mountRun>>;
+
+  async function runStep(canvas: Canvas, id: string, label: string): Promise<HTMLButtonElement> {
+    const node = required(face(canvas, id).querySelector("ocelle-workflow-node"), label);
+    expect(node.label).toBe(label);
+    await expect.poll(() => node.parentElement?.inert).toBe(false);
+    return required(node.shadowRoot?.querySelector("button"), `the native ${label} step control`);
+  }
+
+  async function openInterview(fixture: RunFixture, gesture: "keyboard" | "tap" = "keyboard"): Promise<HTMLButtonElement> {
+    const opener = nativeButton(fixture.root, "[data-open-interview]", "Open planning interview");
+    await (gesture === "tap" ? tap(opener) : activate(opener));
+    await expect.poll(() => fixture.panel.open).toBe(true);
+    expect(fixture.panel.querySelector("[part=heading]")?.textContent.trim()).toBe("Planning interview");
+    expect(fixture.answerHost.label).toBe("Interview answer");
+    expect(fixture.save.textContent.trim()).toBe("Save answer");
+    return opener;
+  }
+
+  function runEvents({ root }: RunFixture): readonly HTMLElementTagNameMap["ocelle-timeline-event"][] {
+    const timeline = required(root.querySelector("ocelle-event-timeline"), "the run timeline");
+    return [...timeline.querySelectorAll("ocelle-timeline-event")];
+  }
+
+  it("accepts a delivered keyboard selection and reads the selected run status", async () => {
+    const fixture = await mountRun();
+    const { root, canvas, requests, readSemanticSnapshot } = fixture;
+    const before = readSemanticSnapshot();
+    expect(canvas.mode).toBe("read-only");
+    expect(canvas.selectedNodeId).toBe(interviewId);
+    expect(root.querySelector("[data-run-status]")?.textContent).toContain("Awaiting answer");
+    expect(root.querySelector("ocelle-facts")?.textContent).toContain("PLAN-007");
+    const target = await runStep(canvas, revisionReviewId, "Plan revision review");
+    await activate(target);
+    expect(requests).toEqual([{ type: eventNames.selection, detail: { nodeId: revisionReviewId } }]);
+    await expect.poll(() => canvas.selectedNodeId, { message: "the host accepts the delivered read-only step selection" }).toBe(revisionReviewId);
+    expect(field(root, "[data-step-selector]").value).toBe(revisionReviewId);
+    expect(root.querySelector("[data-run-status]")?.textContent).toContain("Pending");
+    expect(readSemanticSnapshot()).toBe(before);
+  });
+
+  it("accepts viewport navigation and refuses a trusted drag between recorded steps", async () => {
+    const { canvas, requests, readSemanticSnapshot } = await mountRun();
+    const before = readSemanticSnapshot();
+    const positions = structuredClone(canvas.layout);
+    const source = await runStep(canvas, interviewId, "Planning interview");
+    const destination = await runStep(canvas, revisionReviewId, "Plan revision review");
+    const delivered: Observation[] = [];
+    source.addEventListener("pointerdown", (event) => delivered.push({ type: event.type, detail: event.isTrusted }), { once: true });
+    destination.addEventListener("pointerup", (event) => delivered.push({ type: event.type, detail: event.isTrusted }), { once: true });
+    await page.elementLocator(source).dropTo(page.elementLocator(destination));
+    expect(delivered).toEqual([{ type: "pointerdown", detail: true }, { type: "pointerup", detail: true }]);
+    expect(requests).toEqual([]);
+    await disclose(canvas);
+    expect(canvas.shadowRoot?.querySelector(".move-position, .connection-trigger, .move-handle, .outcome-handle")).toBeNull();
+    await activate(command(canvas, "Pan right"));
+    const viewport = { x: 64, y: 0, scale: 1 };
+    expect(requests).toEqual([{ type: eventNames.viewport, detail: { viewport } }]);
+    expect(readSemanticSnapshot()).toBe(before);
+    expect(canvas.layout).toEqual(positions);
+    await expect.poll(() => canvas.viewport, { message: "the host accepts the delivered read-only viewport request" }).toEqual(viewport);
+  });
+
+  it("announces the first refused save and keeps the same editable one-line textarea", async () => {
+    const fixture = await mountRun();
+    const { answer, answerHost, panel, save, submissions, readSubmissions, readSemanticSnapshot } = fixture;
+    const before = readSemanticSnapshot();
+    await openInterview(fixture);
+    await page.elementLocator(answer).fill("one hour");
+    await activate(save);
+    expect(submissions).toEqual([[true, true, "one hour"]]);
+    expect(readSubmissions()).toEqual(["one hour"]);
+    expect(panel.open).toBe(true);
+    expect(answerHost.shadowRoot?.querySelector("textarea")).toBe(answer);
+    expect({ value: answer.value, disabled: answer.disabled, readOnly: answer.readOnly }).toEqual({
+      value: "one hour", disabled: false, readOnly: false,
+    });
+    expect(readSemanticSnapshot()).toBe(before);
+    expect(runEvents(fixture)).toEqual([]);
+
+    const error = required(answerHost.shadowRoot?.querySelector<HTMLElement>("[part=error]"), "the textarea error part");
+    await expect.poll(() => error.textContent, { message: "a delivered one-line submission exposes the visible refusal" }).toBe(saveError);
+    expect(error.hidden).toBe(false);
+    expect(error.getClientRects().length).toBeGreaterThan(0);
+    expect(answer.getAttribute("aria-invalid")).toBe("true");
+    expect(answer.getAttribute("aria-describedby")?.split(" ")).toContain(error.id);
+    await expect.poll(() => answerHost.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(saveError);
+  });
+
+  it("retains the exact multiline draft through the narrow pane transition and resubmits the edit", async () => {
+    await page.viewport(375, 750);
+    viewportChanged = true;
+    const fixture = await mountRun(true);
+    const { root, answer, answerHost, panel, save, submissions, readSubmissions, readSemanticSnapshot } = fixture;
+    const layout = required(root.querySelector("ocelle-list-detail"), "the narrow run layout");
+    const before = readSemanticSnapshot();
+    const opener = await openInterview(fixture, "tap");
+    const draft = "one hour\nfor the initial review";
+    await page.elementLocator(answer).fill(draft);
+    await tap(save);
+    expect(submissions).toEqual([[true, true, draft]]);
+    expect(panel.open).toBe(true);
+    const error = required(answerHost.shadowRoot?.querySelector<HTMLElement>("[part=error]"), "the textarea error part");
+    layout.detailOpen = false;
+    await expect.poll(() => opener.getClientRects().length).toBe(0);
+    expect(opener.isConnected).toBe(true);
+    expect(panel.open).toBe(true);
+    expect(answerHost.shadowRoot?.querySelector("textarea")).toBe(answer);
+    expect(answer.value).toBe(draft);
+    expect(answer.readOnly || answer.disabled).toBe(false);
+    expect(readSemanticSnapshot()).toBe(before);
+    expect(layout.narrow).toBe(true);
+    expect(root.getBoundingClientRect().width).toBeLessThanOrEqual(375);
+    await expect.poll(() => [error.hidden, error.textContent], { message: "the refused multiline draft keeps its error through a narrow pane transition" }).toEqual([false, saveError]);
+
+    layout.detailOpen = true;
+    await expect.poll(() => opener.getClientRects().length).toBeGreaterThan(0);
+    const edit = "one hour\nfor the initial engineering review";
+    await page.elementLocator(answer).fill(edit);
+    await tap(save);
+    expect(submissions).toEqual([[true, true, draft], [true, true, edit]]);
+    expect(readSubmissions()).toEqual([draft, edit]);
+    await expect.poll(() => runEvents(fixture)[0]?.textContent).toContain(edit);
+  });
+
+  it("records one answer on retry and shows the later plan revision review as distinct evidence", async () => {
+    const fixture = await mountRun();
+    const { answer, save, submissions, readSubmissions, readSemanticSnapshot } = fixture;
+    const before = readSemanticSnapshot();
+    await openInterview(fixture);
+    await page.elementLocator(answer).fill("one hour");
+    await activate(save);
+    expect(readSemanticSnapshot()).toBe(before);
+    expect(runEvents(fixture)).toEqual([]);
+    await activate(save);
+    expect(submissions).toEqual([[true, true, "one hour"], [true, true, "one hour"]]);
+    expect(readSubmissions()).toEqual(["one hour", "one hour"]);
+
+    await expect.poll(() => runEvents(fixture).length, { message: "only the accepted retry produces an answer and the subsequent review" }).toBe(2);
+    const [answerEvent, reviewEvent] = runEvents(fixture);
+    expect(answerEvent?.innerText).toMatch(/Mira Example[\s\S]*Data owner|Data owner[\s\S]*Mira Example/);
+    expect(answerEvent?.innerText).toContain("Answer recorded");
+    expect(answerEvent?.innerText).toContain("one hour");
+    expect(reviewEvent?.innerText).toMatch(/Rowan Example[\s\S]*Engineering lead|Engineering lead[\s\S]*Rowan Example/);
+    expect(reviewEvent?.innerText).toContain("Plan revision reviewed");
+    expect(reviewEvent?.innerText).toContain("PLAN-007");
+    expect(reviewEvent?.innerText).not.toContain("one hour");
+    expect(answerEvent?.getClientRects().length).toBeGreaterThan(0);
+    expect(reviewEvent?.getClientRects().length).toBeGreaterThan(0);
+  });
+
+  it("returns dialog focus to the visible opener or to Step after a narrow pane hides the opener", async () => {
+    await page.viewport(375, 750);
+    viewportChanged = true;
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    mediaChanged = true;
+    const fixture = await mountRun(true);
+    const { root, dialog, panel, close } = fixture;
+    const layout = required(root.querySelector("ocelle-list-detail"), "the narrow run layout");
+    const selector = field(root, "[data-step-selector]");
+    expect(selector.getClientRects().length).toBeGreaterThan(0);
+    expect(selector.disabled).toBe(false);
+    const reasons: string[] = [];
+    dialog.addEventListener("ocelle-dialog-close", (event) => {
+      reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+    });
+
+    const opener = await openInterview(fixture);
+    controlTarget(opener, root);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => reasons).toEqual(["escape"]);
+    expect(panel.open).toBe(false);
+    await expect.poll(activeElement).toBe(opener);
+
+    await openInterview(fixture, "tap");
+    layout.detailOpen = false;
+    await expect.poll(() => opener.getClientRects().length).toBe(0);
+    expect(opener.isConnected).toBe(true);
+    expect(selector.getClientRects().length).toBeGreaterThan(0);
+    await tap(close);
+    await expect.poll(() => reasons).toEqual(["escape", "close-button"]);
+    expect(panel.open).toBe(false);
+    await expect.poll(() => activeElement() === selector, { message: "closing after the opener is hidden restores focus to the visible Step" }).toBe(true);
   });
 });

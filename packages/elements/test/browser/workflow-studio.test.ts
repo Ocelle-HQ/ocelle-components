@@ -6,8 +6,8 @@ import type { Browser, Locator, Page } from "playwright";
 import { build } from "vite";
 import { expect, inject, it } from "vitest";
 import { renderWorkflowStudioAuthoring } from "../../../../storybook/stories/workflow-studio-authoring.ts";
-import { clean, launch, policy, serve, visit } from "./serve.ts";
-import type { Served } from "./serve.ts";
+import { renderWorkflowStudioRunInspection } from "../../../../storybook/stories/workflow-studio-run-inspection.ts";
+import { clean, launch, policy, serve, visit, type Served } from "./serve.ts";
 
 const built = inject("elementsFixture");
 const authoringSource = fileURLToPath(new URL("../../../../storybook/stories/workflow-studio-authoring.ts", import.meta.url));
@@ -133,6 +133,138 @@ it("updates the selected step and binds its reviewer through the built elements 
       selection: ["publish-decision", reviewId],
       bindings: original.map(({ id, reviewer }) => ({ id, reviewer: id === reviewId ? reviewerName : reviewer })),
       findingVisible: false,
+    });
+  } finally {
+    await browser?.close();
+    await server?.close();
+    await rm(temporary, { recursive: true, force: true });
+  }
+}, 45_000);
+
+const runInspectionSource = fileURLToPath(new URL("../../../../storybook/stories/workflow-studio-run-inspection.ts", import.meta.url));
+
+interface RunEvidence {
+  readonly semantic: string;
+  readonly requests: readonly { readonly type: string; readonly detail: unknown }[];
+  readonly submissions: readonly string[];
+}
+
+async function stageRunInspection(temporary: string): Promise<string> {
+  const entry = join(temporary, "mount.ts");
+  const staged = join(temporary, "staged");
+  await writeFile(entry, `
+    import { renderWorkflowStudioRunInspection } from ${JSON.stringify(runInspectionSource)};
+    const { root, readSemanticSnapshot, readSubmissions } = renderWorkflowStudioRunInspection();
+    const requests = [];
+    for (const type of ["ocelle-workflow-node-select", "ocelle-workflow-canvas-viewport-request",
+      "ocelle-workflow-canvas-position-request", "ocelle-workflow-canvas-connection-request"]) {
+      root.addEventListener(type, (event) => requests.push({ type, detail: event.detail }), { capture: true });
+    }
+    globalThis.readStudioRun = () => ({ semantic: readSemanticSnapshot(), requests, submissions: readSubmissions() });
+    document.getElementById("recipe-host").append(root);
+  `);
+  await build({
+    configFile: false,
+    root: temporary,
+    logLevel: "error",
+    build: { outDir: staged, lib: { entry, formats: ["es"], fileName: () => script } },
+  });
+  await copyFile(stylesheetSource, join(staged, stylesheet));
+  return staged;
+}
+
+function readRun(page: Page): Promise<RunEvidence> {
+  return page.evaluate(() => (globalThis as typeof globalThis & { readStudioRun(): RunEvidence }).readStudioRun());
+}
+
+async function trustedRunGesture(target: Locator, name: string, act: () => Promise<void>): Promise<void> {
+  await target.evaluate((element, label) => {
+    element.addEventListener("click", (event) => {
+      if (event.isTrusted && event.composedPath()[0] === element) document.documentElement.dataset.lastStudioClick = label;
+    }, { capture: true, once: true });
+  }, name);
+  await act();
+  expect(await target.page().locator("html").getAttribute("data-last-studio-click"), `trusted input reaches ${name}`).toBe(name);
+}
+
+it("navigates the read-only run and retains the refused interview answer with a linked error under strict CSP", async () => {
+  expect(renderWorkflowStudioRunInspection, "the shared run fixture exports the renderer").toBeTypeOf("function");
+  const temporary = await mkdtemp(join(tmpdir(), "ocelle-studio-run-csp-"));
+  let server: Served | undefined;
+  let browser: Browser | undefined;
+  try {
+    const staged = await stageRunInspection(temporary);
+    server = await serve(built);
+    browser = await launch();
+    const { page, finish } = await visit(browser, server.origin, "workflow-studio.html", ["ocelle-elements.js", script, stylesheet]);
+    const response = await page.request.get(page.url());
+    expect(response.headers()["content-security-policy"]).toBe(policy);
+    for (const [asset, contentType] of [[script, "text/javascript"], [stylesheet, "text/css"]] as const) {
+      await page.route(`${server.origin}/${asset}`, (route) => route.fulfill({
+        path: join(staged, asset),
+        contentType: `${contentType}; charset=utf-8`,
+        headers: { "Content-Security-Policy": policy },
+      }));
+    }
+    await page.addStyleTag({ url: `${server.origin}/${stylesheet}` });
+    await page.addScriptTag({ type: "module", url: `${server.origin}/${script}` });
+
+    const recipe = page.getByRole("article", { name: "Run inspection", exact: true });
+    const canvas = recipe.locator("ocelle-workflow-canvas");
+    const interview = canvas.getByRole("button", { name: /^Planning interview\b/ });
+    await interview.waitFor({ state: "visible" });
+    expect(await canvas.evaluate((element: HTMLElementTagNameMap["ocelle-workflow-canvas"]) => element.mode)).toBe("read-only");
+    const initial = await readRun(page);
+    await trustedRunGesture(interview, "planning interview step", () => interview.press("Enter"));
+    const interviewSelection = await selectedStep(canvas);
+    const controls = canvas.locator("summary", { hasText: "Canvas controls" });
+    await controls.press("Enter");
+    const pan = canvas.getByRole("button", { name: "Pan right", exact: true });
+    await trustedRunGesture(pan, "Pan right", () => pan.press("Enter"));
+    const viewport = await canvas.evaluate(async (element: HTMLElementTagNameMap["ocelle-workflow-canvas"]) => {
+      await element.updateComplete;
+      return element.viewport;
+    });
+    const navigated = await readRun(page);
+    expect(navigated.requests, "native run navigation delivers only selection and viewport requests").toEqual([
+      { type: "ocelle-workflow-node-select", detail: { nodeId: "planning-interview" } },
+      { type: "ocelle-workflow-canvas-viewport-request", detail: { viewport: { x: 64, y: 0, scale: 1 } } },
+    ]);
+    expect(navigated.semantic, "navigation preserves the run facts").toBe(initial.semantic);
+
+    const opener = recipe.getByRole("button", { name: "Open planning interview", exact: true });
+    await trustedRunGesture(opener, "Open planning interview", () => opener.press("Enter"));
+    const dialog = page.getByRole("dialog", { name: "Planning interview", exact: true });
+    await dialog.waitFor({ state: "visible" });
+    const form = page.locator("ocelle-dialog form");
+    const answer = form.getByRole("textbox", { name: "Interview answer", exact: true });
+    const save = form.getByRole("button", { name: "Save answer", exact: true });
+    await answer.waitFor({ state: "visible" });
+    const originalField = await answer.elementHandle();
+    await answer.pressSequentially("one hour");
+    expect(await answer.inputValue()).toBe("one hour");
+    await trustedRunGesture(save, "Save answer", () => save.click());
+    const saved = await readRun(page);
+    expect(saved.submissions, "the host reads the submitted draft from the real form").toEqual(["one hour"]);
+    expect(saved.semantic, "the refused submission leaves the recorded run untouched").toBe(initial.semantic);
+    const answerState = await answer.evaluate(async (element: HTMLTextAreaElement, original) => {
+      const root = element.getRootNode();
+      if (!(root instanceof ShadowRoot) || root.host.localName !== "ocelle-form-textarea") throw new Error("Interview answer is outside the packaged textarea");
+      await (root.host as HTMLElementTagNameMap["ocelle-form-textarea"]).updateComplete;
+      const error = element.ariaDescribedByElements?.find((part) => part.matches('[part="error"]'));
+      return {
+        sameField: element === original,
+        value: element.value,
+        invalid: element.getAttribute("aria-invalid"),
+        error: error?.textContent?.trim() ?? "",
+        visibleError: (error?.getBoundingClientRect().height ?? 0) > 0,
+      };
+    }, originalField);
+    expect(await finish()).toEqual(clean);
+    expect({ interviewSelection, viewport, answerState }, "delivered navigation updates the run view and a refused save preserves the same answer with an accessible error").toEqual({
+      interviewSelection: "planning-interview",
+      viewport: { x: 64, y: 0, scale: 1 },
+      answerState: { sameField: true, value: "one hour", invalid: "true", error: "Answer could not be saved. Try again.", visibleError: true },
     });
   } finally {
     await browser?.close();

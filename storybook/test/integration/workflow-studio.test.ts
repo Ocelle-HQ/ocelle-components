@@ -1,13 +1,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import type { Browser, Locator, Page } from "playwright";
+import type { Browser, CDPSession, Locator, Page } from "playwright";
 import { expect, inject, it } from "vitest";
 import { parseIndex } from "../../../gates/lib/storybook-index.ts";
 import { serve } from "../../../gates/lib/storybook-serve.ts";
 
 const authoringStory = "workflow-studio-authoring--journey";
 const authoringRecipe = '[data-story="workflow-studio-authoring"]';
+const runStory = "workflow-studio-run-inspection--journey";
+const runRecipe = '[data-story="workflow-studio-run-inspection"]';
 const reviewId = "security-review-1";
 const reviewerName = "Avery Example";
 const wide = 1440;
@@ -28,9 +30,10 @@ function builtStoryIds(out: string): string[] {
   return parseIndex(readFileSync(join(out, "index.json"), "utf8")).map(({ id }) => id);
 }
 
-async function withAuthoring(
+async function withStudio(
   out: string,
   view: View,
+  story: { readonly id: string; readonly selector: string },
   run: (page: Page, recipe: Locator) => Promise<void>,
 ): Promise<FixtureAudit> {
   const server = await serve(out);
@@ -48,9 +51,9 @@ async function withAuthoring(
     page.on("request", (request) => {
       if (new URL(request.url()).origin !== server.origin) outside.push(request.url());
     });
-    const query = new URLSearchParams({ id: authoringStory, viewMode: "story", globals: "theme:light" });
+    const query = new URLSearchParams({ id: story.id, viewMode: "story", globals: "theme:light" });
     await page.goto(`${server.origin}/iframe.html?${query}`, { waitUntil: "load" });
-    const recipe = page.locator(`#storybook-root article${authoringRecipe}`);
+    const recipe = page.locator(`#storybook-root article${story.selector}`);
     await recipe.waitFor({ state: "visible" });
     await recipe.evaluate(async (article) => {
       await Promise.all([
@@ -80,6 +83,10 @@ async function withAuthoring(
   }
 }
 
+function withAuthoring(out: string, view: View, run: (page: Page, recipe: Locator) => Promise<void>): Promise<FixtureAudit> {
+  return withStudio(out, view, { id: authoringStory, selector: authoringRecipe }, run);
+}
+
 function button(recipe: Locator, name: string): Locator {
   return recipe.getByRole("button", { name, exact: true });
 }
@@ -107,6 +114,7 @@ async function activate(
   recipe: Locator,
   control: Locator,
   gesture: "keyboard" | "touch",
+  cdp?: CDPSession,
 ): Promise<string | null> {
   await recipe.evaluate((article) => { delete article.dataset.observedActivation; });
   const article = await recipe.elementHandle();
@@ -119,7 +127,15 @@ async function activate(
     }, { capture: true, once: true });
   }, article);
   if (gesture === "keyboard") await control.press("Enter");
-  else await control.tap();
+  else if (cdp === undefined) await control.tap();
+  else {
+    await control.scrollIntoViewIfNeeded();
+    const target = await control.boundingBox();
+    if (target === null) throw new Error("The native touch target did not have a painted box");
+    const touchPoints = [{ x: target.x + target.width / 2, y: target.y + target.height / 2 }];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
   return recipe.getAttribute("data-observed-activation");
 }
 
@@ -348,4 +364,286 @@ it.each(["none", "active"] as const)("uses real tap targets and restores focus f
   });
   expect(audit.inlineMarkup, "the rendered recipe uses no inline scripts, styles or event handlers").toEqual([]);
   expect(audit.outside, "all requests from navigation through interaction remain on the Storybook origin").toEqual([]);
+}, 60_000);
+
+const planningStep = "planning-interview";
+const revisionStep = "plan-revision-review";
+
+function runCanvas(recipe: Locator): Locator {
+  return recipe.locator('ocelle-workflow-canvas[aria-label="Run workflow"]');
+}
+
+function runDialog(recipe: Locator): Locator {
+  return recipe.getByRole("dialog", { name: "Planning interview", exact: true });
+}
+
+function runAnswer(dialog: Locator): Locator {
+  return dialog.getByRole("textbox", { name: "Interview answer", exact: true });
+}
+
+function runCanvasState(canvas: Locator) {
+  return canvas.evaluate((element: HTMLElementTagNameMap["ocelle-workflow-canvas"]) => ({
+    mode: element.mode,
+    selected: element.selectedNodeId,
+    viewport: element.viewport,
+    graph: element.graph,
+    layout: element.layout,
+  }));
+}
+
+function observeRunRequests(canvas: Locator) {
+  return canvas.evaluateHandle((node) => {
+    const requests: { type: string; detail: unknown }[] = [];
+    for (const type of [
+      "ocelle-workflow-node-select", "ocelle-workflow-canvas-viewport-request",
+      "ocelle-workflow-canvas-position-request", "ocelle-workflow-canvas-connection-request",
+    ]) {
+      node.addEventListener(type, (event) => {
+        if (!(event instanceof CustomEvent)) return;
+        const detail: unknown = event.detail;
+        requests.push({ type, detail });
+      }, { capture: true });
+    }
+    return requests;
+  });
+}
+
+async function dragBetweenSteps(page: Page, source: Locator, destination: Locator): Promise<void> {
+  await source.evaluate((control) => {
+    control.addEventListener("pointerdown", (event) => { control.setAttribute("data-observed-drag-start", String(event.isTrusted)); }, { once: true });
+  });
+  await destination.evaluate((control) => {
+    control.addEventListener("pointerup", (event) => { control.setAttribute("data-observed-drag-end", String(event.isTrusted)); }, { once: true });
+  });
+  await source.scrollIntoViewIfNeeded();
+  await destination.scrollIntoViewIfNeeded();
+  const start = await source.boundingBox();
+  const end = await destination.boundingBox();
+  if (start === null || end === null) throw new Error("Both named endpoints must have rendered bounds");
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 8 });
+  await page.mouse.up();
+  expect(await source.getAttribute("data-observed-drag-start"), "the attempted edit reaches the native source").toBe("true");
+  expect(await destination.getAttribute("data-observed-drag-end"), "the attempted edit reaches the native destination").toBe("true");
+}
+
+async function saveRunAnswer(recipe: Locator, dialog: Locator, value: string, cdp?: CDPSession): Promise<void> {
+  await recipe.evaluate((article) => {
+    const form = article.querySelector<HTMLFormElement>("form[data-interview-form]");
+    if (form === null) throw new Error("The run fixture must supply a native interview form");
+    delete article.dataset.observedRunSubmission;
+    form.addEventListener("submit", () => {
+      const answer = new FormData(form).get("answer");
+      if (typeof answer === "string") article.dataset.observedRunSubmission = answer;
+    }, { capture: true, once: true });
+  });
+  const gesture = cdp === undefined ? "keyboard" : "touch";
+  expect(await activate(recipe, button(dialog, "Save answer"), gesture, cdp), "the gesture reaches the native Save answer button").toBe(gesture);
+  await expect.poll(() => recipe.getAttribute("data-observed-run-submission"), { message: "the real submit event carries the exact FormData answer" }).toBe(value);
+}
+
+async function expectRetainedAnswer(answer: Locator, previous: Awaited<ReturnType<Locator["elementHandle"]>>, value: string): Promise<void> {
+  await expect.poll(() => answer.getAttribute("aria-invalid")).toBe("true");
+  expect(await answer.evaluate((field, original) => field === original, previous), "the host preserves the original editing control").toBe(true);
+  expect(await answer.inputValue(), "the rejected draft is retained exactly").toBe(value);
+  expect(await answer.isEditable()).toBe(true);
+  const error = await answer.evaluate((field) => {
+    const root = field.getRootNode();
+    if (!(root instanceof ShadowRoot)) throw new Error("The native answer must be supplied by the form textarea");
+    const refs = field.getAttribute("aria-describedby")?.split(/\s+/) ?? [];
+    const linked = root.querySelector('[part="error"]');
+    return linked instanceof HTMLElement && refs.includes(linked.id) && linked.getClientRects().length > 0
+      ? linked.textContent.trim() : "";
+  });
+  expect(error, "an announced error is visible and referenced by the native textarea").not.toBe("");
+}
+
+async function observeRunClose(recipe: Locator): Promise<void> {
+  await recipe.evaluate((article) => {
+    delete article.dataset.observedRunClose;
+    article.addEventListener("ocelle-dialog-close", (event) => {
+      if (!(event instanceof CustomEvent) || !(event.target instanceof HTMLElement) || event.target.localName !== "ocelle-dialog") return;
+      const detail = event.detail as { readonly reason: string };
+      article.dataset.observedRunClose = detail.reason;
+    }, { once: true });
+  });
+}
+
+async function expectRunTimeline(recipe: Locator, answer: string): Promise<void> {
+  const timeline = recipe.getByRole("list", { name: "Run timeline", exact: true });
+  const events = timeline.getByRole("listitem");
+  await expect.poll(() => events.count(), { message: "one accepted answer precedes one named review" }).toBe(2);
+  const recorded = events.nth(0);
+  const review = events.nth(1);
+  expect(await recorded.isVisible()).toBe(true);
+  expect(await review.isVisible()).toBe(true);
+  const recordedText = await recorded.innerText();
+  const reviewText = await review.innerText();
+  expect(recordedText).toContain("Mira Example");
+  expect(recordedText).toMatch(/data owner/i);
+  expect(recordedText).toContain("Answer recorded");
+  expect(recordedText.replace(/\s+/g, " ")).toContain(answer.replace(/\s+/g, " "));
+  expect(recordedText).not.toContain("Rowan Example");
+  expect(reviewText).toContain("Rowan Example");
+  expect(reviewText).toMatch(/engineering lead/i);
+  expect(reviewText).toContain("Plan revision reviewed");
+  expect(reviewText).toContain("PLAN-007");
+  expect(reviewText).not.toContain(answer);
+  expect(reviewText).not.toContain("Mira Example");
+}
+
+function expectUnclippedRunTarget(target: Awaited<ReturnType<typeof narrowTarget>>, name: string): void {
+  expect(target.minimum, "the published minimum target token resolves to a positive length").toBeGreaterThan(0);
+  expect(target.width, `${name} meets the target token on the inline axis`).toBeGreaterThanOrEqual(target.minimum);
+  expect(target.height, `${name} meets the target token on the block axis`).toBeGreaterThanOrEqual(target.minimum);
+  expect(target.focus, `${name} has a painted keyboard outline clear of the viewport and clipping ancestors`).toEqual({
+    focused: true, outline: true, insideViewport: true, clippedBy: [],
+  });
+}
+
+it("inspects the built run and retries the one-line answer with the keyboard", async () => {
+  const { out } = inject("storybook");
+  expect(builtStoryIds(out), `built Storybook index contains ${runStory}`).toContain(runStory);
+
+  const audit = await withStudio(out, { width: wide, forcedColors: "none", reducedMotion: "no-preference" }, { id: runStory, selector: runRecipe }, async (page, recipe) => {
+    const canvas = runCanvas(recipe);
+    const planning = button(canvas, "Planning interview");
+    const revision = button(canvas, "Plan revision review");
+    const before = await runCanvasState(canvas);
+    expect(before.mode).toBe("read-only");
+    expect(before.selected).toBe(planningStep);
+    const requests = await observeRunRequests(canvas);
+    expect(await tabTo(page, planning), "the current graph action is reachable by Tab").toBe(true);
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => deepFocus(revision)).toBe(true);
+    expect(await activate(recipe, revision, "keyboard"), "Enter reaches the native revision action").toBe("keyboard");
+    await expect.poll(async () => (await runCanvasState(canvas)).selected).toBe(revisionStep);
+    expect(await canvas.getByText("Pending", { exact: true }).isVisible(), "the selected graph's recorded review status is visible").toBe(true);
+
+    expect(await activate(recipe, canvas.locator("summary"), "keyboard"), "Enter opens the native Canvas controls disclosure").toBe("keyboard");
+    const pan = button(canvas, "Pan right");
+    expect(await activate(recipe, pan, "keyboard"), "Enter reaches the actual viewport command").toBe("keyboard");
+    const moved = { ...before.viewport, x: before.viewport.x + 64 };
+    await expect.poll(async () => (await runCanvasState(canvas)).viewport).toEqual(moved);
+    const navigation = [
+      { type: "ocelle-workflow-node-select", detail: { nodeId: revisionStep } },
+      { type: "ocelle-workflow-canvas-viewport-request", detail: { viewport: moved } },
+    ];
+    expect(await requests.jsonValue()).toEqual(navigation);
+    await dragBetweenSteps(page, planning, revision);
+    expect(await requests.jsonValue(), "delivered inspection gestures add no workflow edit requests").toEqual(navigation);
+    expect(await runCanvasState(canvas)).toEqual({ ...before, selected: revisionStep, viewport: moved });
+
+    expect(await activate(recipe, planning, "keyboard"), "Enter returns to the planning interview step").toBe("keyboard");
+    await expect.poll(async () => (await runCanvasState(canvas)).selected).toBe(planningStep);
+    const opener = button(recipe, "Open planning interview");
+    expect(await tabTo(page, opener), "the run's interview action is reachable by Tab").toBe(true);
+    expect(await activate(recipe, opener, "keyboard")).toBe("keyboard");
+    const dialog = runDialog(recipe);
+    await dialog.waitFor({ state: "visible" });
+    const answer = runAnswer(dialog);
+    await expect.poll(() => deepFocus(answer)).toBe(true);
+    expect(await isInOpenDialog(answer)).toBe(true);
+    const original = await answer.elementHandle();
+    await page.keyboard.insertText("one hour");
+    await saveRunAnswer(recipe, dialog, "one hour");
+    await expectRetainedAnswer(answer, original, "one hour");
+    expect(await recipe.locator("[data-run-timeline] ocelle-timeline-event").count(), "a refused answer leaves accepted history empty").toBe(0);
+
+    await observeRunClose(recipe);
+    expect(await activate(recipe, button(dialog, "Close"), "keyboard")).toBe("keyboard");
+    await expect.poll(() => recipe.getAttribute("data-observed-run-close")).toBe("close-button");
+    await dialog.waitFor({ state: "hidden" });
+    await expect.poll(() => deepFocus(opener), { message: "public dismissal returns focus to the actual visible opener" }).toBe(true);
+
+    expect(await activate(recipe, opener, "keyboard")).toBe("keyboard");
+    await dialog.waitFor({ state: "visible" });
+    expect(await answer.inputValue()).toBe("one hour");
+    await saveRunAnswer(recipe, dialog, "one hour");
+    await observeRunClose(recipe);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => recipe.getAttribute("data-observed-run-close")).toBe("escape");
+    await dialog.waitFor({ state: "hidden" });
+    await expectRunTimeline(recipe, "one hour");
+  });
+  expect(audit.inlineMarkup, "the rendered run uses no inline scripts, styles or event handlers").toEqual([]);
+  expect(audit.outside, "all requests from navigation through run inspection stay on the Storybook origin").toEqual([]);
+}, 60_000);
+
+it.each(["none", "active"] as const)("retains a multiline built run draft through the narrow pane with forced colours %s", async (forcedColors) => {
+  const { out } = inject("storybook");
+  expect(builtStoryIds(out), `built Storybook index contains ${runStory}`).toContain(runStory);
+
+  const audit = await withStudio(out, { width: narrow, forcedColors, reducedMotion: "reduce" }, { id: runStory, selector: runRecipe }, async (page, recipe) => {
+    expect(await page.evaluate(() => ({
+      width: innerWidth,
+      colours: matchMedia("(forced-colors: active)").matches,
+      reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    }))).toEqual({ width: narrow, colours: forcedColors === "active", reduced: true });
+    await expect.poll(() => layoutState(recipe)).toEqual({ narrow: true, detailOpen: true });
+
+    const cdp = await page.context().newCDPSession(page);
+    const opener = button(recipe, "Open planning interview");
+    expect(await tabTo(page, opener), "the narrow interview opener is reachable by Tab").toBe(true);
+    expectUnclippedRunTarget(await narrowTarget(opener), "Open planning interview");
+    const openerNode = await opener.elementHandle();
+    expect(await activate(recipe, opener, "touch", cdp), "a CDP tap reaches the real narrow interview opener").toBe("touch");
+    const dialog = runDialog(recipe);
+    await dialog.waitFor({ state: "visible" });
+    const answer = runAnswer(dialog);
+    await expect.poll(() => deepFocus(answer)).toBe(true);
+    const original = await answer.elementHandle();
+    const draft = "one hour\nfor the initial review";
+    await page.keyboard.insertText("one hour");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("for the initial review");
+    expect(await answer.inputValue()).toBe(draft);
+    const save = button(dialog, "Save answer");
+    expect(await tabTo(page, save), "the narrow save action is reachable by Tab inside the modal").toBe(true);
+    expectUnclippedRunTarget(await narrowTarget(save), "Save answer");
+    await saveRunAnswer(recipe, dialog, draft, cdp);
+    await expectRetainedAnswer(answer, original, draft);
+    expect(await recipe.locator("[data-run-timeline] ocelle-timeline-event").count(), "a refused draft leaves accepted history empty").toBe(0);
+
+    await observeRunClose(recipe);
+    await layoutOf(recipe).evaluate(async (layout: HTMLElementTagNameMap["ocelle-list-detail"]) => {
+      layout.detailOpen = false;
+      await layout.updateComplete;
+    });
+    expect(await openerNode.evaluate((control) => ({
+      connected: control.isConnected,
+      visible: control.getClientRects().length > 0,
+    })), "the actual opener remains connected while the narrow pane hides it").toEqual({ connected: true, visible: false });
+    await page.keyboard.press("Escape");
+    await expect.poll(() => recipe.getAttribute("data-observed-run-close")).toBe("escape");
+    await dialog.waitFor({ state: "hidden" });
+    expect(await layoutState(recipe)).toEqual({ narrow: true, detailOpen: false });
+    const step = recipe.getByRole("combobox", { name: "Select workflow step", exact: true });
+    expect(await step.isEnabled()).toBe(true);
+    expect(await step.isVisible()).toBe(true);
+    await expect.poll(() => deepFocus(step), { message: "closing settles focus on the operable Step fallback" }).toBe(true);
+
+    const restore = button(recipe, "Select Planning interview");
+    expect(await activate(recipe, restore, "touch", cdp), "a CDP tap on the rendered run step restores detail").toBe("touch");
+    await expect.poll(() => layoutState(recipe)).toEqual({ narrow: true, detailOpen: true });
+    expect((await runCanvasState(runCanvas(recipe))).selected).toBe(planningStep);
+    expect(await activate(recipe, opener, "touch", cdp)).toBe("touch");
+    await dialog.waitFor({ state: "visible" });
+    expect(await answer.inputValue(), "the exact multiline draft survives the pane transition").toBe(draft);
+    await expect.poll(() => deepFocus(answer)).toBe(true);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.insertText("one hour");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("for the follow-up review");
+    const edited = "one hour\nfor the follow-up review";
+    await saveRunAnswer(recipe, dialog, edited, cdp);
+    await observeRunClose(recipe);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => recipe.getAttribute("data-observed-run-close")).toBe("escape");
+    await dialog.waitFor({ state: "hidden" });
+    await expectRunTimeline(recipe, edited);
+  });
+  expect(audit.inlineMarkup, "the rendered narrow run uses no inline scripts, styles or event handlers").toEqual([]);
+  expect(audit.outside, "all requests during the narrow run stay on the Storybook origin").toEqual([]);
 }, 60_000);
