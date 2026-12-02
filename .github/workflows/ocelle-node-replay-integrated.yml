@@ -1,0 +1,54 @@
+name: Replay compact card phase against exact integrated main
+on:
+  push:
+    branches: [ci/044-integrated-replay-910e9019]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/044-workflow-node-presentation
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '910e90196fdd7b241659f5b2afab1d6a2af2953c', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        env:
+          CHECKED_HEAD: '910e90196fdd7b241659f5b2afab1d6a2af2953c'
+          CHECKED_MAIN: 'd67a71f54b55a3b2e7f0b70d9ffc679ce4832f87'
+        run: |
+          set -euo pipefail
+          printf %s 'aW1wb3J0IGpzb24KaW1wb3J0IG9zCmZyb20gcGF0aGxpYiBpbXBvcnQgUGF0aAppbXBvcnQgc3VicHJvY2VzcwppbXBvcnQgc3lzCgpiYXNlLCBjdXJyZW50LCBvdGhlciwgcGF0aCA9IHN5cy5hcmd2WzE6XQpyYXdfcGF0aHMgPSAoYmFzZSwgY3VycmVudCwgb3RoZXIpCmRlZiBnaXQoKmFyZ3MpOgogICAgcmV0dXJuIHN1YnByb2Nlc3MuY2hlY2tfb3V0cHV0KFsiZ2l0IiwgKmFyZ3NdKQprZXkgPSAiICIuam9pbigocGF0aCwgKihnaXQoImhhc2gtb2JqZWN0IiwgIi0tbm8tZmlsdGVycyIsIGZpbGUpLmRlY29kZSgpLnN0cmlwKCkgZm9yIGZpbGUgaW4gcmF3X3BhdGhzKSkpCm1hdGNoaW5nID0ganNvbi5sb2FkcyhQYXRoKG9zLmVudmlyb25bIk9DRUxMRV9SRVBMQVlfTUFQIl0pLnJlYWRfdGV4dCgpKS5nZXQoa2V5KQppZiBtYXRjaGluZyBpcyBOb25lOgogICAgc3lzLmV4aXQoc3VicHJvY2Vzcy5jYWxsKFsiZ2l0IiwgIm1lcmdlLWZpbGUiLCBjdXJyZW50LCBiYXNlLCBvdGhlcl0pKQpQYXRoKGN1cnJlbnQpLndyaXRlX2J5dGVzKGdpdCgiY2F0LWZpbGUiLCAiYmxvYiIsIG1hdGNoaW5nKSkK' | base64 -d > "$RUNNER_TEMP/ocelle-replay-driver.py"
+          printf %s 'eyJnYXRlcy9wbGFudHMvdmlzdWFsL2ZhaWwtdG9rZW4tY2hhbmdlZC9wbGFudC5qc29uIGQwYTgxNzZlNGI2ODg1MzE4NTZhYjI5NWIwMGVjMGJkOGNiZDFkNTUgNjU3MmJmYmJmODcxOGY5YmIzYjc4NmM0NDhlNGZlYTIwMDZiYjgzZSAzZDFiMTQyMWQxOTg3MWIwN2U3ODZjNWNmNTEyY2Y5MDY3N2I2ZTYyIjogImY0ZmFmYTg3YzM3YmVmNzRlNjgxNjc1ZWI2NDVlNTc2ODMxYTAxYTUiLCAiZ2F0ZXMvdGVzdC9pbnRlZ3JhdGlvbi9heGUudGVzdC50cyBlOWQ1NGM4ZjYyMmIxOTU2OTFjNjUyZTJmMmY1YTIwNDUwNTE2ZjA0IDQwNzQ5N2U0OThmYzMxOWVlYmFjNmZjMDNhNjBmNDNiNDM5NTgzZmMgMjlhODQzZTY3OGMyMjcwNDBhMGRhYzJmMzI2ZDM3NzlmOGMwNmYwMyI6ICI5Yzc2NjFjZDhmY2VlY2ZlMjlmNGZjODg3YWY4ZTMzZDY4Njk2OTczIiwgImdhdGVzL3Rlc3QvaW50ZWdyYXRpb24vcGxhbnQtcmVwby50ZXN0LnRzIGI4YjMzYWI3ZmE5NmViZjVjZmI1YjA0ZDQzODEyYjY3Y2E2OTBlZWIgYjBjZjUzMTJmNWE2OTQ1NjNlMzI0MTI3MWUxMzg1ZmY0ZDIzY2RiOCA4N2FiYWI0NzhlOGFlYjdhYzJmZThmOTliNTRhZjRkMzM3YzU4NGVhIjogImFhM2IzMmVhOTgyYzY0OWVlMGY0NmNiMDgyYmQwZDI2MTMzZTk1ZTYiLCAiZ2F0ZXMvdGVzdC9pbnRlZ3JhdGlvbi9zdG9yeWJvb2stYnVpbGQudGVzdC50cyA4NmM5MDA0MzQ5NjMyY2Y4YTZmYjBhY2JlYjRjNzdiMTE0ZjEwZDgyIDU5YWEwNWMzMDI2Y2FjZGM2ZTYxNzE3MzliYTczOGQxNzI5ZTZjZTMgOWJhYjFjZjI2NjA1NDQxNDNmOTBiNzY5OGFkNjJkMGQyZmJhZmZhYyI6ICIzYjU4MWE5ZDdlMTQ2YzQyOThkY2YyZmJhYzMwNjM0ZTk1ODhmZGI3IiwgImdhdGVzL3Rlc3QvaW50ZWdyYXRpb24vdmlzdWFsLWNhcHR1cmUudGVzdC50cyA2ODQ3YTg5YTcyNDEyZDE1Y2VkNGQ2YWQwZjY0YjdlNjJhYTZhZjc4IDliODE0YjgwZDY1MmFiNDI1NTUyN2E0NjA0MDBiNjgzOGQ4NmI3ZmYgYjJlY2RiNmUxYzQ4ZmY3ODY2NWRlN2NjZTY2ZWQ4NjI5Y2RlMDZjZSI6ICJiMjJiODVhZWM3ZjI5YzViZTI0ZGUwZTI5YjExMGEzNjNlMmMwY2IyIiwgImdhdGVzL3Rlc3QvaW50ZWdyYXRpb24vdmlzdWFsLWZpbmRpbmdzLnRlc3QudHMgZDIzZDYwNTZhYmRhZDdkNDNmNzEyM2Y0MDg4Mjk3NDEzM2JlMjY1ZSA3MjYyMDZkMjA2MGEwOGNjYmVmNjBlNmY3NTM1MmU4ZWI4YWY3MDVlIGI4ZWQwOGQzZjk1ZjkzNjUwM2JhM2Y1ZDA1YjFhNDhkYTkyOTM5YWIiOiAiNzcwMWIxNjYwNDhiZjVkMDZmNmJiYTc2ZDdiMTgzZDkwYTg3NTc1OCIsICJnYXRlcy90ZXN0L2ludGVncmF0aW9uL3Zpc3VhbC50ZXN0LnRzIDFjMzEwY2IzMmIwMWZlNjdjYWUxOWExNjNlZTY0ZjMzNjdmMTNlZjAgZmYxODY1YmE4ODczYzU3NmE4YzI0MjRjZGFlYzgyYzljNjVjODU5OSBkOGRlZmI0ZjdkOWRjZGNkMjU1OGUxYzhjZDg5OTJhZDI1MzA5YTcwIjogIjMwODUyNzk1ZDljMTYyOGFkN2VlYzQ3OWI5M2QyMWY5ZjBjODU5ZDAifQ==' | base64 -d > "$RUNNER_TEMP/ocelle-replay-resolutions.json"
+          printf %s 'eyIwZWUyMDFjMDZiNzZlYTJjZjQ0ZjYyZTViNGIyMTlmNDJmNTQ2Y2JkIjogIjQ1MDJjMmQ0MjkzMDRlOTdlYzNmODAwMWViNWE0Yjc0ZGIwOTlmMWEiLCAiNDRiODU1NjI2MzUzOWZhZmU2NDVmYWVhOTczNDk4YWQwNGY4MWM0YyI6ICI2ZTc2ZDMwN2EzODRlYTJkYjQ2OGIxYmI4MTAzOTc2YjU2MjZmYWY3IiwgImQwNzQ1ZGRiM2M3YjBhMjI0YjhlZTJlNmRlOTcwZWYwMTU0NDZjOTciOiAiMjU0ZWE1M2EyMjMxOWNhNjBiM2U0NmRhODA5YjViYTkzMzUxYWM4MiIsICJlNTNjMGJjZTZhNWMzODllMDY1YWY3MjE2N2Y3MGVkODRjZWJlOGY1IjogIjhkYzcyMDczYzE2NzU0YmY2OGE1NDExNDJiZGFmYzZlYThiOTkyMTIifQ==' | base64 -d > "$RUNNER_TEMP/ocelle-replay-snapshots.json"
+          printf %s 'Z2F0ZXMvcGxhbnRzL3Zpc3VhbC9mYWlsLXRva2VuLWNoYW5nZWQvcGxhbnQuanNvbiBtZXJnZT1vY2VsbGUtbm9kZS1yZXBsYXkKZ2F0ZXMvdGVzdC9pbnRlZ3JhdGlvbi9heGUudGVzdC50cyBtZXJnZT1vY2VsbGUtbm9kZS1yZXBsYXkKZ2F0ZXMvdGVzdC9pbnRlZ3JhdGlvbi9wbGFudC1yZXBvLnRlc3QudHMgbWVyZ2U9b2NlbGxlLW5vZGUtcmVwbGF5CmdhdGVzL3Rlc3QvaW50ZWdyYXRpb24vc3Rvcnlib29rLWJ1aWxkLnRlc3QudHMgbWVyZ2U9b2NlbGxlLW5vZGUtcmVwbGF5CmdhdGVzL3Rlc3QvaW50ZWdyYXRpb24vdmlzdWFsLWNhcHR1cmUudGVzdC50cyBtZXJnZT1vY2VsbGUtbm9kZS1yZXBsYXkKZ2F0ZXMvdGVzdC9pbnRlZ3JhdGlvbi92aXN1YWwtZmluZGluZ3MudGVzdC50cyBtZXJnZT1vY2VsbGUtbm9kZS1yZXBsYXkKZ2F0ZXMvdGVzdC9pbnRlZ3JhdGlvbi92aXN1YWwudGVzdC50cyBtZXJnZT1vY2VsbGUtbm9kZS1yZXBsYXkK' | base64 -d > "$RUNNER_TEMP/ocelle-replay-paths.txt"
+          test "$(git rev-parse HEAD)" = "$CHECKED_HEAD"
+          .specify/extensions/story/scripts/base.sh 1 --with-main "$CHECKED_MAIN"
+          test -z "$(git status --porcelain)"
+          export OCELLE_REPLAY_MAP="$RUNNER_TEMP/ocelle-replay-resolutions.json"
+          export OCELLE_REPLAY_DRIVER="$RUNNER_TEMP/ocelle-replay-driver.py"
+          attributes="$(git rev-parse --git-path info/attributes)"
+          mkdir -p "$(dirname "$attributes")"
+          cat "$RUNNER_TEMP/ocelle-replay-paths.txt" >> "$attributes"
+          git config --local merge.ocelle-node-replay.driver 'python3 "$OCELLE_REPLAY_DRIVER" "%O" "%A" "%B" %P'
+          while IFS=$'\t' read -r revision expected_tree; do
+            actual="$(git merge-tree --write-tree "$revision" "$CHECKED_MAIN")"
+            test "$actual" = "$expected_tree"
+            printf 'Verified replay snapshot %s at tree %s\n' "$revision" "$actual"
+          done < <(jq -r 'to_entries[] | [.key,.value] | @tsv' "$RUNNER_TEMP/ocelle-replay-snapshots.json")
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          report() {
+            for file in "$dir"/tdd-check.json "$dir"/check-*.log; do
+              if [[ -f "$file" ]]; then base64 -w 2400 "$file" | sed "s/^/OCELLE_PHASE_REPLAY $(basename "$file") /"; fi
+            done
+          }
+          trap report EXIT
+          .specify/extensions/story/scripts/tdd-check.sh 1 > "$RUNNER_TEMP/replay.json"
+          jq -e --arg head "$CHECKED_HEAD" --arg main "$CHECKED_MAIN" '
+            .head == $head and .replay_upstream == $main and .status == "pass" and .head_exit == 0
+            and (.problems | length == 0) and ([.red_commits[].evidence.assertions | length] == [12,2,1,1])
+            and (.focused.fixes | length == 3) and all(.focused.fixes[]; .evidence.status == "red")
+            and (.deferred_ci | length == 4)' "$RUNNER_TEMP/replay.json" >/dev/null
