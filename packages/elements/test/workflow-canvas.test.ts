@@ -994,7 +994,6 @@ async function assertNarrowFitWithSelfLoop(): Promise<void> {
   expect(canvas.layout).toBe(layout);
   button.focus({ preventScroll: true });
   expect(active()).toBe(button);
-  expect(await axButtons()).toContain("Initial review");
 }
 
 async function assertReleasedBeforeFrame(canvas: OcelleWorkflowCanvas, map: SVGSVGElement, pointerId: number): Promise<void> {
@@ -1097,6 +1096,7 @@ describe("workflow canvas zoom and fit dock in process", () => {
 
   it("fits the full painted self-loop and native outline in a narrow map", async () => {
     await assertNarrowFitWithSelfLoop();
+    expect(await axButtons()).toContain("Initial review");
   });
 
   it("disables Fit when only the enlarged native outline is too wide", async () => {
