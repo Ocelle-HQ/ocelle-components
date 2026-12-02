@@ -49,7 +49,7 @@ async function mount(height = 430) {
 
   // Stabilize the cards and surrounding controls so only the tested change can repaint the map.
   const geometrySheet = new CSSStyleSheet();
-  geometrySheet.replaceSync(`ocelle-workflow-node, .navigator, .relationships { --ocelle-space-2: ${String(initialSpacing.arrow)}px; }`);
+  geometrySheet.replaceSync(`ocelle-workflow-node, .navigator, .relationships, .zoom-dock { --ocelle-space-2: ${String(initialSpacing.arrow)}px; }`);
   root.adoptedStyleSheets = [...root.adoptedStyleSheets, geometrySheet];
   return { canvas, map, hostSheet, graph, layout };
 }
