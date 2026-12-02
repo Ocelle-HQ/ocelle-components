@@ -59,8 +59,44 @@ async function tap(element: Element): Promise<void> {
   await commands.touchTap(left + width / 2, top + height / 2);
 }
 
+function corner(element: Element): { x: number; y: number } {
+  const { left, top } = element.getBoundingClientRect();
+  return { x: Math.ceil(left + 3), y: Math.ceil(top + 3) };
+}
+
+function minimumTarget(canvas: OcelleWorkflowCanvas): number {
+  const measure = document.createElement("span");
+  Object.assign(measure.style, { position: "fixed", visibility: "hidden", width: "var(--ocelle-target-min)" });
+  canvas.shadowRoot?.append(measure);
+  const { width } = measure.getBoundingClientRect();
+  measure.remove();
+  expect(width, "the canvas resolves its target-size token").toBeGreaterThan(0);
+  return width;
+}
+
+function measureTarget(target: Element, minimum: number): void {
+  const { width, height } = target.getBoundingClientRect();
+  expect(width).toBeGreaterThanOrEqual(minimum);
+  expect(height).toBeGreaterThanOrEqual(minimum);
+}
+
+function pressed(target: Element): PointerEvent[] {
+  const input: PointerEvent[] = [];
+  target.addEventListener("pointerdown", (event) => { input.push(event as PointerEvent); }, { once: true });
+  return input;
+}
+
+async function tapCorner(target: Element): Promise<void> {
+  const input = pressed(target);
+  const { x, y } = corner(target);
+  await commands.touchTap(x, y);
+  expect(input.map(({ isTrusted, pointerType }) => [isTrusted, pointerType]), "a trusted touch near both edges reaches its own action")
+    .toEqual([[true, "touch"]]);
+}
+
 function command(canvas: OcelleWorkflowCanvas, name: string): HTMLButtonElement {
-  const target = [...canvas.shadowRoot?.querySelectorAll("button") ?? []].find((button) => button.textContent.trim() === name);
+  const target = [...canvas.shadowRoot?.querySelectorAll("button") ?? []].find((button) =>
+    name === "Fit" ? button.value === "fit" : button.textContent.trim() === name);
   expect(target, `there is a native ${name} touch target`).toBeInstanceOf(HTMLButtonElement);
   if (target === undefined) throw new Error("Canvas command missing");
   return target;
@@ -80,6 +116,40 @@ async function disclose(canvas: OcelleWorkflowCanvas): Promise<void> {
 afterEach(() => { document.body.replaceChildren(); });
 
 describe("workflow canvas real touch arranging", () => {
+  it("keeps three minimum-size native dock targets at lower left with the navigator closed in both modes", async () => {
+    const { canvas, requests } = await mount();
+    const minimum = minimumTarget(canvas);
+    const names = ["Zoom out", "Fit", "Zoom in"];
+    const proposals: ObservedRequest[] = [];
+    for (const mode of ["author", "read-only"] as const) {
+      canvas.mode = mode;
+      await settle(canvas);
+      const groups = page.getByRole("group", { name: "Zoom and fit", exact: true }).elements();
+      expect(groups, "closing navigation leaves a discoverable Zoom and fit dock").toHaveLength(1);
+      const group = groups[0];
+      if (group === undefined) throw new Error("Zoom and fit dock missing");
+      const buttons = names.map((name) => command(canvas, name));
+      expect(buttons.map((button) => group.contains(button))).toEqual([true, true, true]);
+      expect(names.map((name) => page.getByRole("button", { name, exact: true }).elements())).toEqual(buttons.map((button) => [button]));
+      const frame = canvas.getBoundingClientRect();
+      const dock = group.getBoundingClientRect();
+      expect(dock.left).toBeGreaterThanOrEqual(frame.left);
+      expect(dock.left).toBeLessThan(frame.left + minimum);
+      expect(dock.bottom).toBeLessThanOrEqual(frame.bottom);
+      expect(dock.top).toBeGreaterThan(frame.top + frame.height / 2);
+      for (const button of buttons) measureTarget(button, minimum);
+      const map = canvas.shadowRoot?.querySelector("svg.map");
+      if (map === null || map === undefined) throw new Error("Map missing");
+      const x = map.clientWidth / 2;
+      const y = map.clientHeight / 2;
+      proposals.push(request(viewport, { viewport: { x: x - (x - 18) * 1.25, y: y - (y - 24) * 1.25, scale: 1.25 } }));
+      await tapCorner(command(canvas, "Zoom in"));
+      expect(requests).toEqual(proposals);
+      expect(canvas.shadowRoot?.querySelector("details")?.open).toBe(false);
+    }
+    expect(canvas.viewport).toEqual({ x: 18, y: 24, scale: 1 });
+  });
+
   it("pans in every direction, zooms both ways and fits from single native taps", async () => {
     const { canvas, host, requests } = await mount();
     canvas.mode = "read-only";
@@ -111,7 +181,8 @@ describe("workflow canvas real touch arranging", () => {
       const { width, height } = button.getBoundingClientRect();
       expect(Math.min(width, height)).toBeGreaterThanOrEqual(Number.parseFloat(getComputedStyle(button).minBlockSize));
     }
-    await tap(command(canvas, "Fit graph"));
+    const fit = command(canvas, "Fit");
+    await tapCorner(fit);
     await settle(canvas);
     expect(requests).toEqual([...poses.map(({ view }) => request(viewport, { viewport: view })),
       request(viewport, { viewport: canvas.viewport })]);
@@ -123,9 +194,11 @@ describe("workflow canvas real touch arranging", () => {
       expect(rect.top).toBeGreaterThanOrEqual(clip.top);
       expect(rect.bottom).toBeLessThanOrEqual(clip.bottom);
     }
-    expect(canvas.shadowRoot?.activeElement?.getBoundingClientRect().height).toBeGreaterThan(0);
     expect(canvas.graph).toBe(graph);
     expect(canvas.layout).toBe(layout);
+    expect({ active: canvas.shadowRoot?.activeElement === fit, disclosed: canvas.shadowRoot?.querySelector("details")?.open },
+      "operable Fit retains focus and leaves the navigator open after the host applies the request")
+      .toEqual({ active: true, disclosed: true });
   });
 
   it("taps the absolute Move step request in author mode and retains map commands in read-only", async () => {
@@ -182,6 +255,34 @@ function edit(operation: "connect" | "reassign" | "disconnect", destinationId: s
   return request(connectionEvent, { operation, sourceId: "review", outcomeId: "approved", destinationId });
 }
 
+function readyHandle(map: SVGSVGElement, selector: string): SVGRectElement {
+  const target = map.querySelector(selector);
+  expect(target, "the visible step has its own eligible drag target").toBeInstanceOf(SVGRectElement);
+  if (!(target instanceof SVGRectElement)) throw new Error("Eligible drag target missing");
+  expect(target.hasAttribute("data-ready")).toBe(true);
+  return target;
+}
+
+function hasHandlePaint(handle: SVGRectElement): boolean {
+  const style = getComputedStyle(handle);
+  const painted = (color: string, opacity: string) => color !== "none" && color !== "transparent"
+    && !/^rgba\(.*?,\s*0\)$/.test(color) && Number(opacity) > 0;
+  return Number(style.opacity) > 0 && (painted(style.fill, style.fillOpacity)
+    || (Number.parseFloat(style.strokeWidth) > 0 && painted(style.stroke, style.strokeOpacity)));
+}
+
+async function dragCorner(map: SVGSVGElement, target: SVGRectElement, end: { x: number; y: number }): Promise<void> {
+  const input = pressed(target);
+  await commands.pointerPath([{ ...corner(target), down: true }, end]);
+  try {
+    expect(input.map(({ isTrusted, pointerType }) => [isTrusted, pointerType]),
+      "the measured edge delivers a real drag to that stable action").toEqual([[true, "mouse"]]);
+    expect(map.hasPointerCapture(input[0]?.pointerId ?? -1)).toBe(true);
+  } finally {
+    await commands.pointerPath([{ ...end, up: true }]);
+  }
+}
+
 describe("workflow canvas real touch inspection", () => {
   it("follows the current clipped destination with one tap and selects it with a separate tap", async () => {
     const { canvas, requests } = await mount();
@@ -233,6 +334,96 @@ describe("workflow canvas real touch inspection", () => {
 });
 
 describe("workflow canvas real touch editing", () => {
+  it("delivers trusted corner taps and drags through the unpainted portions of stable authoring targets", async () => {
+    const { canvas, host, requests } = await mount();
+    Object.assign(canvas.style, { inlineSize: "620px", blockSize: "535px" });
+    canvas.layout = [{ nodeId: "review", x: 25, y: 20 }, { nodeId: "publish", x: 320, y: 65 }];
+    const [review, publish] = canvas.graph.nodes;
+    if (review === undefined || publish === undefined) throw new Error("Canvas fixture missing steps");
+    canvas.graph = {
+      nodes: [{ ...review, outcomes: [...review.outcomes, { id: "alternate", label: "Approved" }] }, publish],
+      connections: canvas.graph.connections,
+    };
+    await settle(canvas);
+    const graph = canvas.graph;
+    const layout = canvas.layout;
+    const view = canvas.viewport;
+    const map = canvas.shadowRoot?.querySelector("svg.map");
+    if (!(map instanceof SVGSVGElement)) throw new Error("Map missing");
+    const moveSelector = '.move-handle[data-node-id="review"]';
+    const wireSelector = '.outcome-handle[data-node-id="review"][data-outcome-id="alternate"]';
+    const move = readyHandle(map, moveSelector);
+    const wire = readyHandle(map, wireSelector);
+    const minimum = minimumTarget(canvas);
+    for (const handle of [move, wire]) {
+      measureTarget(handle, minimum);
+      await tapCorner(handle);
+      await settle(canvas);
+    }
+    expect(requests, "pressing an authoring target without a destination or movement emits no proposal").toEqual([]);
+    const hitPaint = [hasHandlePaint(move), hasHandlePaint(wire)];
+
+    let accept = false;
+    host.addEventListener(position, (event) => {
+      if (!accept) return;
+      const { nodeId, position: coordinates } = (event as CustomEvent<WorkflowCanvasPositionRequestDetail>).detail;
+      canvas.layout = canvas.layout.map((entry) => entry.nodeId === nodeId ? { nodeId, ...coordinates } : entry);
+    });
+    const connection = { sourceId: "review", outcomeId: "alternate", destinationId: "publish" };
+    host.addEventListener(connectionEvent, () => {
+      if (accept) canvas.graph = { ...canvas.graph, connections: [...canvas.graph.connections, connection] };
+    });
+
+    const start = corner(move);
+    const end = { x: start.x + 19, y: start.y + 13 };
+    const moved = request(position, { nodeId: "review", position: { x: 44, y: 33 } });
+    await dragCorner(map, move, end);
+    await settle(canvas);
+    expect(requests).toEqual([moved]);
+    expect(canvas.layout).toBe(layout);
+    expect(corner(move)).toEqual(start);
+
+    accept = true;
+    await dragCorner(map, move, end);
+    await settle(canvas);
+    expect(requests).toEqual([moved, moved]);
+    expect(canvas.layout).toEqual([{ nodeId: "review", x: 44, y: 33 }, layout[1]]);
+    expect(corner(readyHandle(map, moveSelector))).toEqual(end);
+    expect(canvas.graph).toBe(graph);
+
+    const actions = page.getByRole("button", { name: "Publish", exact: true }).elements();
+    expect(actions).toHaveLength(1);
+    const publishAction = actions[0];
+    if (publishAction === undefined) throw new Error("Publish action missing");
+    const { left, top, width, height } = publishAction.getBoundingClientRect();
+    const destination = { x: left + width / 2, y: top + height / 2 };
+    const wired = request(connectionEvent, { operation: "connect", ...connection });
+    const movedLayout = canvas.layout;
+    accept = false;
+    await dragCorner(map, readyHandle(map, wireSelector), destination);
+    await settle(canvas);
+    expect(requests).toEqual([moved, moved, wired]);
+    expect(canvas.graph).toBe(graph);
+
+    accept = true;
+    await dragCorner(map, readyHandle(map, wireSelector), destination);
+    await settle(canvas);
+    expect(requests).toEqual([moved, moved, wired, wired]);
+    expect(canvas.graph.connections).toEqual([...graph.connections, connection]);
+    expect(canvas.layout).toBe(movedLayout);
+    expect(canvas.viewport).toBe(view);
+
+    const authorPoints = [corner(readyHandle(map, moveSelector)), corner(readyHandle(map, wireSelector))];
+    canvas.mode = "read-only";
+    await settle(canvas);
+    expect(map.querySelectorAll(".move-handle, .outcome-handle")).toHaveLength(0);
+    for (const point of authorPoints) await commands.touchTap(point.x, point.y);
+    expect(requests).toEqual([moved, moved, wired, wired]);
+    expect(canvas.layout).toBe(movedLayout);
+    expect(canvas.viewport).toBe(view);
+    expect(hitPaint, "move and wiring hit geometry paints no full-size fill or outline").toEqual([false, false]);
+  });
+
   it("connects, rejects and accepts a reassignment, and disconnects through separate native taps", async () => {
     const { canvas, host, requests } = await mount();
     canvas.style.inlineSize = "575px";
