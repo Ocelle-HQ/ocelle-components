@@ -1529,6 +1529,43 @@ describe("workflow canvas zoom and fit dock in process", () => {
     expect(canvas.viewport).toBe(supplied);
   });
 
+  it("bounds and resizes the open connection panel without inline styles", async () => {
+    const fixture = await editingFixture();
+    const { canvas, requests, sheet } = fixture;
+    resizeCanvas(sheet, 320, 352);
+    await document.fonts.ready;
+    await settle(canvas);
+    await startNamedEdit(fixture);
+    const panel = canvas.shadowRoot?.querySelector("details[open] .command-panel");
+    if (!(panel instanceof HTMLElement)) throw new Error("The tall native connection editor needs an open command panel");
+    const trigger = commandButton(canvas, "Edit connection");
+    const selected = choice(canvas, "outcome", "approved");
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(selected.getAttribute("aria-pressed")).toBe("true");
+    const measure = () => {
+      const mapBounds = mapOf(canvas).getBoundingClientRect();
+      const bounds = panel.getBoundingClientRect();
+      expect(panel.checkVisibility({ visibilityProperty: true })).toBe(true);
+      expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
+      expect(bounds.height).toBeGreaterThan(0);
+      expect(bounds.bottom, "the open command panel ends before the dock").toBeLessThanOrEqual(mapBounds.bottom + 1);
+      return { panelHeight: bounds.height, mapHeight: mapBounds.height };
+    };
+    const before = measure();
+    resizeCanvas(sheet, 320, 300);
+    await settle(canvas);
+    const after = measure();
+    expect(after.mapHeight).toBeLessThan(before.mapHeight);
+    expect(after.panelHeight, "the same open panel follows the live map on resize").toBeLessThan(before.panelHeight);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(choice(canvas, "outcome", "approved")).toBe(selected);
+    expect(selected.getAttribute("aria-pressed")).toBe("true");
+    expect(requests).toEqual([]);
+
+    const inline = [...canvas.shadowRoot?.querySelectorAll("[style], style") ?? []];
+    expect(inline, "the rendered canvas writes no inline styles").toEqual([]);
+  });
+
   it("keeps the dock accessible while a narrow open command panel covers a formerly operable action", async () => {
     const fixture = await mount(true);
     const { canvas, pane, sheet, requests } = fixture;
