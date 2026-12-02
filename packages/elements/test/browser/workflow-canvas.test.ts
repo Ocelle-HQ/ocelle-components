@@ -2376,7 +2376,7 @@ describe("workflow canvas dock in the strict-CSP aggregate", () => {
     await page.keyboard.press("Enter");
     const rejected = await requests(page) as readonly { type: string; detail: WorkflowCanvasViewportRequestDetail }[];
     const fitViewport = rejected[1]?.detail.viewport;
-    const fitFocus = () => fit.evaluate((button) => button.matches(":focus"));
+    const fitFocus = () => fit.evaluateAll((buttons) => buttons.some((button) => button.matches(":focus")));
     const disclosureOpen = () => disclosure.evaluate((details: HTMLDetailsElement) => details.open);
     const keptOpen = await disclosureOpen();
     const keptFit = await fitFocus();
@@ -2391,6 +2391,7 @@ describe("workflow canvas dock in the strict-CSP aggregate", () => {
         element.viewport = (event as CustomEvent<WorkflowCanvasViewportRequestDetail>).detail.viewport;
       }, { once: true });
     });
+    if (!await fit.isVisible()) await summary.click();
     await fit.focus();
     await page.keyboard.press("Enter");
     const fitAccepted = await fitFocus();
@@ -2466,6 +2467,33 @@ describe("workflow canvas quiet targets in the strict-CSP aggregate", () => {
         const stroke = Number(style.strokeOpacity) > 0 && Number.parseFloat(style.strokeWidth) > 0 ? opaqueHex(style.stroke) : null;
         return stroke ?? (Number(style.fillOpacity) > 0 ? opaqueHex(style.fill) : null);
       };
+      const layer = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+      if (layer === null) throw new Error("The packaged map paint must be readable");
+      const composite = (ground: string, color: string, opacity: number) => {
+        layer.clearRect(0, 0, 1, 1);
+        layer.globalAlpha = 1;
+        layer.fillStyle = ground;
+        layer.fillRect(0, 0, 1, 1);
+        layer.globalAlpha = opacity;
+        layer.fillStyle = color;
+        layer.fillRect(0, 0, 1, 1);
+        const channels = [...layer.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+      };
+      const mapStyle = getComputedStyle(map);
+      const background = mapStyle.backgroundColor;
+      const grid = map.querySelector(".grid");
+      const gridStyle = grid === null ? null : getComputedStyle(grid);
+      const dot = map.querySelector<SVGGraphicsElement>("pattern .grid-dot");
+      const dotStyle = dot === null ? null : getComputedStyle(dot);
+      const tileId = dot?.closest("pattern")?.id;
+      const dotOpacity = Number(dotStyle?.opacity) * Number(dotStyle?.fillOpacity)
+        * Number(gridStyle?.opacity) * Number(gridStyle?.fillOpacity);
+      const renderedDot = dot !== null && dotStyle !== null && gridStyle !== null && !!tileId
+        && gridStyle.display !== "none" && gridStyle.visibility === "visible" && gridStyle.fill.includes(`#${tileId}`)
+        && dotStyle.display !== "none" && dotStyle.visibility === "visible" && opaqueHex(dotStyle.fill) !== null
+        && dot.getBBox().width > 0 && dotOpacity > 0;
+      const dotGround = renderedDot ? composite(background, dotStyle.fill, dotOpacity) : null;
       map.addEventListener("pointerdown", (event) => {
         const target = event.target;
         if (!(event instanceof PointerEvent) || !(target instanceof SVGElement)) return;
@@ -2479,7 +2507,9 @@ describe("workflow canvas quiet targets in the strict-CSP aggregate", () => {
         { hit: '.outcome-handle[data-node-id="review"][data-outcome-id="approved"]', mark: ".outcome-mark" },
       ];
       return {
-        ground: opaqueHex(getComputedStyle(map).backgroundColor),
+        ground: opaqueHex(background),
+        dotGround,
+        grid: { visible: renderedDot, hidden: gridStyle?.display === "none", inert: gridStyle?.pointerEvents === "none" },
         handles: handles.map(({ hit, mark }) => {
           const handle = root.querySelector(hit);
           if (handle === null) throw new Error(`The built graph must render ${hit}`);
@@ -2488,12 +2518,18 @@ describe("workflow canvas quiet targets in the strict-CSP aggregate", () => {
           const inkBounds = decoration?.getBoundingClientRect();
           const inkStyle = decoration === null ? null : getComputedStyle(decoration);
           const stroke = Number.parseFloat(inkStyle?.strokeWidth ?? "0") || 0;
+          const strokeColor = inkStyle === null ? null : opaqueHex(inkStyle.stroke);
+          const strokeOpacity = Number(inkStyle?.opacity) * Number(inkStyle?.strokeOpacity);
+          const strokeVisible = inkStyle !== null && strokeColor !== null && stroke > 0 && strokeOpacity > 0
+            && inkStyle.visibility === "visible" && inkStyle.display !== "none";
           const point = { x: Math.ceil(bounds.left) + 3, y: Math.ceil(bounds.top) + 3 };
           return {
             hitSize: minimumWidth > 0 && minimumHeight > 0 && bounds.width >= minimumWidth && bounds.height >= minimumHeight,
             hitFound: root.elementFromPoint(point.x, point.y) === handle,
             hitPaint: paint(getComputedStyle(handle)),
-            markPaint: inkStyle === null ? null : paint(inkStyle),
+            markPaint: strokeVisible ? composite(background, inkStyle.stroke, strokeOpacity) : null,
+            markOnDot: strokeVisible && dotGround !== null ? composite(dotGround, inkStyle.stroke, strokeOpacity) : null,
+            systemStroke: strokeVisible && strokeColor === opaqueHex(mapStyle.color),
             quiet: inkBounds !== undefined && inkBounds.width > 0 && inkBounds.height > 0
               && inkBounds.width + stroke < bounds.width && inkBounds.height + stroke < bounds.height
               && (inkBounds.width + stroke) * (inkBounds.height + stroke) < bounds.width * bounds.height / 3,
@@ -2534,6 +2570,34 @@ describe("workflow canvas quiet targets in the strict-CSP aggregate", () => {
       { node: "review", outcome: "approved", trusted: true, captured: true },
     ]);
     expect(await controlledState(canvas)).toEqual(initial);
+    const lattice = (await packagedCanvasPresentation(canvas)).grid;
+    const overlapsDot = display !== "forced colors" && lattice !== null && await canvas.evaluate(async (element: OcelleWorkflowCanvas, lattice) => {
+      const map = element.shadowRoot?.querySelector<SVGSVGElement>("svg.map");
+      const frame = map?.getScreenCTM();
+      const moveMark = '.move-handle[data-node-id="review"][data-ready] + .move-mark';
+      const markCenter = () => {
+        const mark = map?.querySelector<SVGGeometryElement>(moveMark);
+        const transform = mark?.getScreenCTM();
+        return mark == null || transform == null || frame == null ? null
+          : mark.getPointAtLength(mark.getTotalLength() / 2).matrixTransform(transform).matrixTransform(frame.inverse());
+      };
+      const before = markCenter();
+      const [pitchX, pitchY] = lattice.pitch;
+      if (before === null || pitchX <= 0 || pitchY <= 0) return false;
+      const nearest = (value: number, origin: number, pitch: number) => origin + Math.round((value - origin) / pitch) * pitch;
+      const dot = new DOMPoint(nearest(before.x, lattice.origin[0], pitchX), nearest(before.y, lattice.origin[1], pitchY));
+      const layout = element.layout;
+      const scale = element.viewport.scale;
+      element.layout = layout.map((entry) => entry.nodeId === "review" ? {
+        ...entry, x: entry.x + (dot.x - before.x) / scale, y: entry.y + (dot.y - before.y) / scale,
+      } : entry);
+      await element.updateComplete;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => { resolve(); }));
+      const aligned = markCenter();
+      element.layout = layout;
+      await element.updateComplete;
+      return aligned !== null && Math.hypot(aligned.x - dot.x, aligned.y - dot.y) <= 0.25;
+    }, lattice);
     expect(await finish()).toEqual(clean);
 
     expect.soft(cues, "an unselected keyboard-focused card and a separate selected card have independent visible treatments")
@@ -2547,6 +2611,18 @@ describe("workflow canvas quiet targets in the strict-CSP aggregate", () => {
     })), "the move and wire decorations are compact, noninteractive and visible over their real map ground").toEqual([
       { quiet: true, inertMark: true, contrast: true }, { quiet: true, inertMark: true, contrast: true },
     ]);
+    const forced = display === "forced colors";
+    expect(targets.grid, "the real dot lattice is visible in both themes and suppressed in forced colors").toEqual({ visible: !forced, hidden: forced, inert: true });
+    expect(overlapsDot, "an accepted node position can bring the visible move stroke over the actual dot lattice").toBe(!forced);
+    expect(targets.handles.map(({ systemStroke }) => !forced || systemStroke), "forced colors uses the system text stroke for both visible marks").toEqual([true, true]);
+    const leastContrast = targets.handles.map(({ markPaint, markOnDot }) => Math.min(
+      markPaint === null || targets.ground === null ? 0 : contrastRatio(markPaint, targets.ground),
+      forced ? Infinity : markOnDot === null || targets.dotGround === null ? 0 : contrastRatio(markOnDot, targets.dotGround),
+    ));
+    for (const [index, ratio] of leastContrast.entries()) {
+      const handle = index === 0 ? "move" : "wiring";
+      expect.soft(ratio, `the compact ${handle} stroke meets 3:1 against its least favorable actual map ground`).toBeGreaterThanOrEqual(3);
+    }
   });
 });
 
