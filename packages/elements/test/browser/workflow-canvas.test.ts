@@ -1481,6 +1481,21 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     const after = page.getByRole("button", { name: "After canvas" });
     const followPublish = canvas.getByRole("button", { name: /^Follow Publish / });
     const followRevise = canvas.getByRole("button", { name: /^Follow Revise / });
+    const dock = canvas.getByRole("group", { name: zoomDockName, exact: true });
+    const fit = dock.getByRole("button", { name: "Fit", exact: true });
+    expect(await dock.getByRole("button").allTextContents()).toEqual(["Zoom out", "Fit", "Zoom in"]);
+    const tabThroughDock = async (key: "Tab" | "Shift+Tab") => {
+      const fitDisabled = await fit.evaluate((button) => {
+        if (!(button instanceof HTMLButtonElement)) throw new Error("Fit must be a native button");
+        return button.disabled;
+      });
+      const names = fitDisabled ? ["Zoom out", "Zoom in"] : ["Zoom out", "Fit", "Zoom in"];
+      for (const name of key === "Tab" ? names : names.reverse()) {
+        await page.keyboard.press(key);
+        const control = dock.getByRole("button", { name, exact: true });
+        expect(await control.evaluate((button) => button.matches(":focus")), `${key} reaches ${name} in the dock`).toBe(true);
+      }
+    };
 
     await reveal.focus();
     await page.keyboard.press("Tab");
@@ -1489,9 +1504,11 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     expect(await followPublish.evaluate((button) => button.matches(":focus"))).toBe(true);
     await page.keyboard.press("Tab");
     expect(await followRevise.evaluate((button) => button.matches(":focus"))).toBe(true);
+    await tabThroughDock("Tab");
     await page.keyboard.press("Tab");
     const tabExits = await after.evaluate((button) => button.matches(":focus"));
     await after.focus();
+    await tabThroughDock("Shift+Tab");
     await page.keyboard.press("Shift+Tab");
     expect(await followRevise.evaluate((button) => button.matches(":focus"))).toBe(true);
     await page.keyboard.press("Shift+Tab");
