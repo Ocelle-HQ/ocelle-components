@@ -1,0 +1,63 @@
+name: Prove selected previous Mutation survivors are detected
+on:
+  push:
+    branches: [ci/045-phase-2-representative-mutants-8881c889-v2]
+permissions:
+  contents: read
+jobs:
+  negative-control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        witness: [move-mark, live-focus, blocked-route]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '8881c8897dd2aa46f73208aa65095d4b7ed21e25'
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - shell: bash
+        env:
+          WITNESS: ${{ matrix.witness }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '8881c8897dd2aa46f73208aa65095d4b7ed21e25'
+          python3 - "$WITNESS" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path("packages/elements/src/ocelle-workflow-canvas.ts")
+          old, new = {
+              "move-mark": ("const middleX = x + area / 2;", "const middleX = x - area / 2;"),
+              "live-focus": ("          this.#syncFit(map);", "          ;"),
+              "blocked-route": ("          faces.set(id, faceBounds(point, face));", "          ;"),
+          }[sys.argv[1]]
+          text = path.read_text()
+          assert text.count(old) == 1
+          path.write_text(text.replace(old, new))
+          PY
+          test_file=packages/elements/test/workflow-canvas.test.ts
+          case "$WITNESS" in
+            move-mark)
+              pattern="delivers a trusted move from the full quiet affordance"
+              expected="the move mark's vertices lie on the two axes of the full target"
+              ;;
+            live-focus)
+              pattern="disables Fit and focuses the visible zoom control before a resizing host click returns"
+              expected="a synchronous listener's resize takes effect before the Fit activation returns"
+              ;;
+            blocked-route)
+              test_file=packages/elements/test/workflow-canvas-fit-geometry.test.ts
+              pattern="keeps Fit silent when a real host notch clips only the connecting route"
+              expected="Fit is unavailable while no proposed route clears the notch"
+              ;;
+          esac
+          set +e
+          pnpm exec vitest run --project elements "$test_file" -t "$pattern" > "$RUNNER_TEMP/witness.log" 2>&1
+          result=$?
+          set -e
+          cat "$RUNNER_TEMP/witness.log"
+          test "$result" = 1
+          grep -F "$expected" "$RUNNER_TEMP/witness.log"
