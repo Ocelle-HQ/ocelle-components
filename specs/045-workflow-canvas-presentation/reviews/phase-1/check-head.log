@@ -1,0 +1,4 @@
+{"mode":"head","revision":"4cd3c87ea118394609824bd6867d0de16545a770","input":"048554c5c53a7d513f6d82199e35d61dd585f75c8f0b758694e596222182c895","selected":[{"project":"elements-browser","file":"packages/elements/test/browser/workflow-canvas.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/workflow-canvas-grid.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/workflow-canvas.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":92.462}
+Failed to resolve dependency: [36mlit/directives/class-map.js[39m, present in client 'optimizeDeps.include'
+Failed to resolve dependency: [36mlit/directives/if-defined.js[39m, present in client 'optimizeDeps.include'
+Failed to resolve dependency: [36mlit/directives/live.js[39m, present in client 'optimizeDeps.include'

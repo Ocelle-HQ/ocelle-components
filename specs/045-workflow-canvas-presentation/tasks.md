@@ -4,11 +4,11 @@
 
 **Independent test.** With existing cards, inspect the dotted surface, routes and named outcomes before and after host layout and viewport requests.
 
-- [ ] T001 Pin the Phase 1 base and exact focused verification inputs. Inventory the nine existing canvas stories and record which named Studio consumers are absent from this base. Recheck Studio on the integrated base and identify measured affected renders there. Assign the canonical owner for baseline and gate inventories.
-- [ ] T002 [P] Write ordinary Chromium behavior reds in `packages/elements/test/workflow-canvas.test.ts` for FR-001–003 and SC-001. Reach actual map geometry, check one arrow tip and direction per visible edge for downward, reverse, lateral and self paths, packed and clipped outcomes, accepted/rejected live motion and anchored grid. Exercise real viewport/position requests and named outcome reveal.
-- [ ] T003 [P] Add packaged-browser checks in `packages/elements/test/browser/workflow-canvas.test.ts` for rendered directional routes, themes/forced colors, graph/viewport integrity and strict CSP through the existing fixtures.
-- [ ] T004 Integrate signed test-only results and prove assertion-level red. Implement measured routing and grid in `packages/elements/src/ocelle-workflow-canvas.ts` and appropriate existing geometry helpers. Keep public requests and named relationship semantics. Verify reduced-motion behavior during updates, contrast and unchanged eligibility.
-- [ ] T005 Reconcile measured affected light/dark captures and inventory through the canonical owner. Run focused replay, changed-source Mutation, strict browser, type/lint/CSP, applicable Plants and hosted checks. Record exact receipts for the independent review.
+- [X] T001 Pin the Phase 1 base and exact focused verification inputs. Inventory the nine existing canvas stories and record which named Studio consumers are absent from this base. Recheck Studio on the integrated base and identify measured affected renders there. Assign the canonical owner for baseline and gate inventories.
+- [X] T002 [P] Write ordinary Chromium behavior reds in `packages/elements/test/workflow-canvas.test.ts` for FR-001–003 and SC-001. Reach actual map geometry, check one arrow tip and direction per visible edge for downward, reverse, lateral and self paths, packed and clipped outcomes, accepted/rejected live motion and anchored grid. Exercise real viewport/position requests and named outcome reveal.
+- [X] T003 [P] Add packaged-browser checks in `packages/elements/test/browser/workflow-canvas.test.ts` for rendered directional routes, themes/forced colors, graph/viewport integrity and strict CSP through the existing fixtures.
+- [X] T004 Integrate signed test-only results and prove assertion-level red. Implement measured routing and grid in `packages/elements/src/ocelle-workflow-canvas.ts` and appropriate existing geometry helpers. Keep public requests and named relationship semantics. Verify reduced-motion behavior during updates, contrast and unchanged eligibility.
+- [X] T005 Reconcile measured affected light/dark captures and inventory through the canonical owner. Run focused replay, changed-source Mutation, strict browser, type/lint/CSP, applicable Plants and hosted checks. Record exact receipts for the independent review.
 
 ## Phase 2: User Story 2 — Reach zoom and editing controls
 
