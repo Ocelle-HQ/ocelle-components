@@ -1,0 +1,21 @@
+name: Verify the built Studio canvas integration
+on:
+  push:
+    branches: [ci/045-phase-2-studio-integration-48827509]
+permissions:
+  contents: read
+jobs:
+  built-studio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '48827509889dbdde6fcad66a97444e15e3fd6143'
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '48827509889dbdde6fcad66a97444e15e3fd6143'
+          pnpm exec vitest run --project storybook-integration storybook/test/integration/workflow-studio.test.ts
