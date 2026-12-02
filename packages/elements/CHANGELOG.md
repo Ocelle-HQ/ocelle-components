@@ -5,6 +5,10 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
+**Compact workflow node cards (#117, MINOR).** Opt into a full-face selection button with type or provider
+text, a decorative icon and an optional token tint using `presentation`, `typeLabel`, `icon` and `iconTint`.
+The card preserves the stable selection request, host-managed focus and ordered accessible step context.
+
 **Initials account trigger (#91, MINOR).** A named `ocelle-button` can display one or two caller-supplied initials using its reflected `initials` property. It retains the native keyboard and activation behavior in standalone and personal-rail use.
 
 **Shared chrome icons (#91, MINOR).** Named controls can now use the `inbox`, `history`, `settings`, `notifications` and `appearance` glyphs in their decorative icon slots.

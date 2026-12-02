@@ -9,6 +9,7 @@ import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { axeContext, ruleMeta, ruleOptions } from "../../../gates/lib/axe-rules.ts";
 import type { AxeRule } from "../../../gates/lib/axe-rules.ts";
+import { iconOf } from "../../../packages/elements/src/icons.ts";
 import { readScrollWidth, readTextBoxes } from "../../../packages/elements/test/commands.ts";
 
 // The element stories in the built Storybook (005 US1 scenario 13, FR-019; research.md R-14; analysis G4 and L14;
@@ -3406,3 +3407,140 @@ describe("initials trigger stories", { timeout: 60_000 }, () => {
     });
   }
 });
+
+const compactNodeStory = "elements-ocelle-workflow-node--compact-types";
+const compactNodeTypes = [
+  { title: "Feature request", type: "Trigger", icon: "inbox", tint: "info-bg" },
+  { title: "Plan feature", type: "Integration", icon: "search", tint: "accent-low" },
+  { title: "Ratify plan", type: "Governance", icon: "file", tint: "warning-bg" },
+  { title: "Implement changes", type: "Execution", icon: "settings", tint: "neutral-bg" },
+  { title: "Complete", type: "State", icon: "history", tint: "success-bg" },
+] as const;
+
+function observeCompactNodeActivations(page: Page) {
+  return page.locator("#storybook-root").evaluateHandle((root) => {
+    const clicks: { nodeId: string; input: string; trusted: boolean }[] = [];
+    const requests: { detail: unknown; bubbles: boolean; composed: boolean; cancelable: boolean }[] = [];
+    root.addEventListener("click", (event) => {
+      const button = event.composedPath().find((part) => part instanceof HTMLButtonElement);
+      const shadow = button?.getRootNode();
+      if (!(shadow instanceof ShadowRoot) || shadow.host.localName !== "ocelle-workflow-node" || !(event instanceof MouseEvent)) return;
+      const node = shadow.host as HTMLElementTagNameMap["ocelle-workflow-node"];
+      clicks.push({ nodeId: node.nodeId, input: event.detail === 0 ? "keyboard" : "pointer", trusted: event.isTrusted });
+    }, { capture: true });
+    root.addEventListener("ocelle-workflow-node-select", (event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail: unknown = event.detail;
+      requests.push({ detail, bubbles: event.bubbles, composed: event.composed, cancelable: event.cancelable });
+    });
+    return { clicks, requests };
+  });
+}
+
+it("renders and activates the five compact workflow types in the built preview", async () => {
+  const index = JSON.parse(readFileSync(join(built.out, "index.json"), "utf8")) as { entries: Record<string, unknown> };
+  expect(Object.hasOwn(index.entries, compactNodeStory), "the built index contains elements-ocelle-workflow-node--compact-types").toBe(true);
+
+  for (const theme of ["light", "dark"] as const) {
+    const { page, outside } = await open(compactNodeStory, theme, "ocelle-workflow-node");
+    try {
+      const cards = page.locator("#storybook-root ocelle-workflow-node");
+      expect(await cards.count()).toBe(compactNodeTypes.length);
+      expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+      expect((await focusableNodes(page)).filter(({ role }) => role === "button").map(({ name }) => name),
+        "the native actions expose the exact step titles").toEqual(compactNodeTypes.map(({ title }) => title));
+      const displayedTints: string[] = [];
+
+      for (const [position, { title, type, icon, tint }] of compactNodeTypes.entries()) {
+        const card = cards.nth(position);
+        const control = card.locator("button");
+        expect(await control.count()).toBe(1);
+
+        const typeText = card.getByText(new RegExp(`^${type}$`, "i")).filter({ visible: true });
+        const titleText = control.getByText(title, { exact: true });
+        expect(await typeText.innerText()).toBe(type.toUpperCase());
+        expect(await titleText.isVisible()).toBe(true);
+        expect((await typeText.boundingBox())?.y ?? Infinity).toBeLessThan((await titleText.boundingBox())?.y ?? -Infinity);
+
+        const target = await control.evaluate((button) => {
+          const shadow = button.getRootNode();
+          if (!(shadow instanceof ShadowRoot)) throw new Error("The card action must be in the node's shadow root");
+          const face = shadow.host.getBoundingClientRect();
+          const action = button.getBoundingClientRect();
+          const token = getComputedStyle(button).getPropertyValue("--ocelle-target-min").trim();
+          const minimum = Number.parseFloat(token) * (token.endsWith("rem") ? Number.parseFloat(getComputedStyle(document.documentElement).fontSize) : 1);
+          const delta = Math.max(Math.abs(action.left - face.left), Math.abs(action.right - face.right),
+            Math.abs(action.top - face.top), Math.abs(action.bottom - face.bottom));
+          return { native: button instanceof HTMLButtonElement, minimum, width: action.width, height: action.height, delta };
+        });
+        expect(target.native).toBe(true);
+        expect(target.minimum).toBeGreaterThan(0);
+        expect(target.width).toBeGreaterThanOrEqual(target.minimum);
+        expect(target.height).toBeGreaterThanOrEqual(target.minimum);
+        expect(target.delta, "the native hit area covers the full card").toBeLessThanOrEqual(0.5);
+
+        const glyph = control.locator('svg[aria-hidden="true"][focusable="false"]');
+        expect(await glyph.isVisible()).toBe(true);
+        const paint = await glyph.evaluate((svg, tintToken) => {
+          if (!(svg instanceof SVGSVGElement) || svg.parentElement === null) throw new Error("Expected a visible SVG inside its tinted square");
+          const square = svg.parentElement;
+          const style = getComputedStyle(square);
+          const context = document.createElement("canvas").getContext("2d");
+          const token = style.getPropertyValue(tintToken).trim();
+          if (context === null || token === "") throw new Error("Could not resolve the card's theme tint");
+          context.fillStyle = token;
+          const expected = context.fillStyle;
+          context.fillStyle = style.backgroundColor;
+          const { width, height } = svg.getBBox();
+          return {
+            drawn: width > 0 && height > 0,
+            tint: context.fillStyle,
+            expected,
+            shapes: [...svg.children].map((shape) => ({
+              kind: shape.localName,
+              geometry: Object.fromEntries(shape.getAttributeNames().map((name) => [name, shape.getAttribute(name)])),
+            })),
+          };
+        }, `--ocelle-color-${tint}`);
+        const drawing = iconOf(icon);
+        if (drawing === undefined) throw new Error(`The reference drawing ${icon} is missing from the icon registry`);
+        expect(paint.drawn).toBe(true);
+        expect(paint.shapes).toEqual(drawing.shapes.map(({ kind, ...geometry }) => ({
+          kind,
+          geometry: Object.fromEntries(Object.entries(geometry).map(([name, value]) => [name, String(value)])),
+        })));
+        expect(paint.tint).toBe(paint.expected);
+        displayedTints.push(paint.tint);
+      }
+
+      expect(new Set(displayedTints).size).toBe(compactNodeTypes.length);
+      const ids = await cards.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElementTagNameMap["ocelle-workflow-node"]).nodeId));
+      expect(ids.every((id) => id.trim() !== "")).toBe(true);
+      expect(new Set(ids).size).toBe(compactNodeTypes.length);
+      const observed = await observeCompactNodeActivations(page);
+      const first = cards.first();
+      await first.scrollIntoViewIfNeeded();
+      const face = await first.boundingBox();
+      if (face === null) throw new Error("The compact card did not have a painted face");
+      await page.mouse.click(face.x + face.width - 3, face.y + face.height / 2);
+      await page.keyboard.press("Tab");
+      const next = cards.nth(1).locator("button");
+      expect(await next.evaluate((button) => (button.getRootNode() as ShadowRoot).activeElement === button)).toBe(true);
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Space");
+      expect(await observed.jsonValue()).toEqual({
+        clicks: [
+          { nodeId: ids[0], input: "pointer", trusted: true },
+          { nodeId: ids[1], input: "keyboard", trusted: true },
+          { nodeId: ids[1], input: "keyboard", trusted: true },
+        ],
+        requests: [ids[0], ids[1], ids[1]].map((nodeId) => ({
+          detail: { nodeId }, bubbles: true, composed: true, cancelable: false,
+        })),
+      });
+      expect(outside, "the built compact specimen loads from the Storybook origin").toEqual([]);
+    } finally {
+      await page.close();
+    }
+  }
+}, 60_000);

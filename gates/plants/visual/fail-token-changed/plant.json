@@ -1437,6 +1437,30 @@
     {
       "location": "workflow-studio-catalog-upgrades--journey/light",
       "rule": "differs"
+    },
+    {
+      "location": "elements-ocelle-workflow-node--compact-types/light",
+      "rule": "differs"
+    },
+    {
+      "location": "elements-ocelle-workflow-node--compact-selected/light",
+      "rule": "differs"
+    },
+    {
+      "location": "elements-ocelle-workflow-node--compact-focused/light",
+      "rule": "differs"
+    },
+    {
+      "location": "elements-ocelle-workflow-node--compact-waiting/light",
+      "rule": "differs"
+    },
+    {
+      "location": "elements-ocelle-workflow-node--compact-invalid/light",
+      "rule": "differs"
+    },
+    {
+      "location": "elements-ocelle-workflow-node--compact-selected-focused/light",
+      "rule": "differs"
     }
   ]
 }
