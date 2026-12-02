@@ -516,8 +516,27 @@ describe("workflow canvas real touch editing", () => {
     });
     await disclose(canvas);
     const touchOne = async (target: HTMLButtonElement) => {
+      const panel = target.closest<HTMLElement>(".command-panel");
+      if (panel === null) throw new Error("Canvas command panel missing");
+      const outerScroll = [host.scrollLeft, host.scrollTop, window.scrollX, window.scrollY];
+      const frame = panel.getBoundingClientRect();
+      const top = frame.top + panel.clientTop;
+      const left = frame.left + panel.clientLeft;
+      const bottom = top + panel.clientHeight;
+      const right = left + panel.clientWidth;
+      const before = target.getBoundingClientRect();
+      const offset = before.top < top ? before.top - top : Math.max(0, before.bottom - bottom);
+      if (offset !== 0) panel.scrollBy({ top: offset, behavior: "instant" });
+      const exposed = target.getBoundingClientRect();
+      const x = exposed.left + exposed.width / 2;
+      const y = exposed.top + exposed.height / 2;
+      expect(x).toBeGreaterThan(left);
+      expect(x).toBeLessThan(right);
+      expect(y).toBeGreaterThan(top);
+      expect(y).toBeLessThan(bottom);
       await tapNative(target);
       await settle(canvas);
+      expect([host.scrollLeft, host.scrollTop, window.scrollX, window.scrollY]).toEqual(outerScroll);
     };
     const start = async () => {
       await touchOne(command(canvas, "Edit connection"));

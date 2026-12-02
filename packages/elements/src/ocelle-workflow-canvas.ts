@@ -454,6 +454,7 @@ export class OcelleWorkflowCanvas extends LitElement {
         gap: var(--ocelle-space-2);
         inline-size: calc(8 * var(--ocelle-target-min));
         max-inline-size: 100%;
+        overflow: auto;
         padding: var(--ocelle-space-2);
         border: var(--ocelle-border-width) solid var(--ocelle-color-control-border);
         background-color: var(--ocelle-color-sheet);
@@ -601,7 +602,6 @@ export class OcelleWorkflowCanvas extends LitElement {
 
       .command-panel:has(.connection-editor) {
         max-block-size: calc(8 * var(--ocelle-target-min));
-        overflow: auto;
       }
 
       .connection-current {
@@ -1707,6 +1707,13 @@ export class OcelleWorkflowCanvas extends LitElement {
     if (this.#mapSize.width !== width || this.#mapSize.height !== height) {
       this.#mapSize = { width, height };
       this.requestUpdate();
+    }
+    const panel = this.#openPanel;
+    if (panel !== null) {
+      // The panel starts at the map's leading edge and must end before the reserved dock.
+      const blockSize = getComputedStyle(map).blockSize;
+      const limit = this.#editorOpen ? `min(${blockSize}, calc(8 * var(--ocelle-target-min)))` : blockSize;
+      if (panel.style.maxBlockSize !== limit) panel.style.setProperty("max-block-size", limit);
     }
     const units = map.querySelector(".paint-units");
     if (units !== null) {
