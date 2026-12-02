@@ -1654,6 +1654,94 @@ describe("workflow canvas zoom and fit dock in process", () => {
     expect(requests).toEqual([presentationRequest(viewport, { viewport: requested })]);
     expect(canvas.viewport).toBe(original);
   });
+
+  it("disables Fit and focuses the visible zoom control before a resizing host click returns", async () => {
+    const { canvas, pane, sheet, requests } = await oneCardReadOnly();
+    resizeCanvas(sheet, 430, 640);
+    await settle(canvas);
+    const fit = measuredDockButton(canvas, "fit");
+    const out = measuredDockButton(canvas, "out");
+    const zoom = measuredDockButton(canvas, "in");
+    const root = canvas.shadowRoot;
+    if (root === null) throw new Error("The measured canvas is missing its shadow root");
+    const controls = new CSSStyleSheet();
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, controls];
+    const supplied = canvas.viewport;
+    const map = mapOf(canvas);
+    const { object } = fitWitness(canvas, "publish");
+    const cardHeight = object.getBoundingClientRect().height;
+    expect(map.clientHeight).toBeGreaterThan(cardHeight);
+    expect(fit.disabled).toBe(false);
+    fit.focus({ preventScroll: true });
+    expect(active()).toBe(fit);
+    pane.addEventListener(viewport, () => {
+      resizeCanvas(sheet, 430, 210);
+      controls.replaceSync('button[value="out"] { visibility: hidden; }');
+    }, { once: true });
+
+    fit.click();
+    expect(map.clientHeight).toBeLessThan(cardHeight);
+    expect(fit.disabled, "a synchronous listener's resize takes effect before the Fit activation returns").toBe(true);
+    expect(out.checkVisibility({ visibilityProperty: true })).toBe(false);
+    expect(zoom.checkVisibility({ visibilityProperty: true })).toBe(true);
+    expect(active(), "the hidden Zoom out is skipped before the native Fit activation returns").toBe(zoom);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: lastViewport(requests) })]);
+    expect(canvas.viewport).toBe(supplied);
+  });
+
+  it("stays silent on native Fit activation while the supplied graph is awaiting render", async () => {
+    const { canvas, sheet, requests } = await oneCardReadOnly();
+    resizeCanvas(sheet, 430, 640);
+    await settle(canvas);
+    const fit = measuredDockButton(canvas, "fit");
+    const publish = getNode(canvas, "publish");
+    const supplied = canvas.viewport;
+    expect(publish).toBeInstanceOf(OcelleWorkflowNode);
+    expect(fit.disabled).toBe(false);
+
+    canvas.graph = { nodes: [], connections: [] };
+    expect(getNode(canvas, "publish")).toBe(publish);
+    expect(fit.disabled).toBe(false);
+    fit.click();
+    expect(requests, "the native control cannot publish a fitted viewport for the previously rendered graph").toEqual([]);
+    expect(canvas.viewport).toBe(supplied);
+    await settle(canvas);
+    expect(getNode(canvas, "publish")).toBeUndefined();
+    expect(fit.disabled).toBe(true);
+    expect(requests).toEqual([]);
+  });
+
+  it.each(["unclaimed", "host control"] as const)("keeps %s focus through a geometry-only Fit disable", async (owner) => {
+    const { canvas, sheet, before, requests } = await oneCardReadOnly();
+    resizeCanvas(sheet, 430, 640);
+    await settle(canvas);
+    const fit = measuredDockButton(canvas, "fit");
+    expect(fit.disabled).toBe(false);
+    before.focus({ preventScroll: true });
+    if (owner === "unclaimed") before.blur();
+    const focused = active();
+    expect(focused === before).toBe(owner === "host control");
+    expect(focused?.matches(":focus") ?? false).toBe(owner === "host control");
+
+    resizeCanvas(sheet, 430, 210);
+    await settle(canvas);
+    expect(fit.disabled).toBe(true);
+    expect(active(), "a geometry-only change does not take unrelated focus").toBe(focused);
+    expect(requests).toEqual([]);
+
+    const writes = new MutationObserver(() => undefined);
+    writes.observe(fit, { attributes: true, attributeFilter: ["disabled"] });
+    try {
+      resizeCanvas(sheet, 430, 205);
+      window.dispatchEvent(new Event("resize"));
+      expect(fit.disabled).toBe(true);
+      expect(writes.takeRecords(), "already-disabled Fit does not rewrite its native disabled attribute").toEqual([]);
+      expect(active()).toBe(focused);
+      expect(requests).toEqual([]);
+    } finally {
+      writes.disconnect();
+    }
+  });
 });
 
 function assertCenteredMoveMark(hit: SVGRectElement, mark: SVGGraphicsElement): void {
