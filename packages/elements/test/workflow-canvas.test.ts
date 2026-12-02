@@ -354,7 +354,7 @@ async function arranging(): Promise<Fixture> {
   canvas.layout = [
     { nodeId: "review", x: 25, y: 35 },
     { nodeId: "publish", x: 135, y: 35 },
-    { nodeId: "revise", x: 245, y: 35 },
+    { nodeId: "revise", x: 246, y: 35 },
   ];
   canvas.viewport = { x: 18, y: 24, scale: 2 };
   await settle(canvas);
@@ -5471,7 +5471,7 @@ describe("workflow canvas directional presentation in process", () => {
     const { canvas, pane, sheet, requests } = await arranging();
     await commands.emulateReducedMotion(motion);
     try {
-      sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: 430px; block-size: 560px; }`, sheet.cssRules.length);
+      sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: 430px; block-size: 720px; }`, sheet.cssRules.length);
       canvas.layout = [{ nodeId: "review", x: 25, y: 20 }, { nodeId: "publish", x: 435, y: 30 }, { nodeId: "revise", x: 260, y: 180 }];
       canvas.viewport = { x: 18, y: 24, scale: 1 };
       const { viewport: supplied, graph, layout } = canvas;
