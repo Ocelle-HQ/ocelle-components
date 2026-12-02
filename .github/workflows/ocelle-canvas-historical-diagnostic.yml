@@ -1,0 +1,66 @@
+name: Canvas Phase 2 exact historical assertion diagnosis
+on:
+  push:
+    branches: [ci/045-phase-2-historical-diagnostic-ba41655c]
+permissions:
+  contents: read
+jobs:
+  historical-base:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'ba41655c1155265d626328e3e5d61f6bee3891f1', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - env:
+          PHASE_BASE: '7f7371a1af45501f659de8996f724eda464dc1dc'
+          PHASE_HEAD: 'ba41655c1155265d626328e3e5d61f6bee3891f1'
+          EXPECTED_GZIP: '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'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PHASE_HEAD"
+          tested="$RUNNER_TEMP/historical-canvas"
+          git worktree add --detach "$tested" "$PHASE_BASE"
+          python3 - "$tested" "$RUNNER_TEMP/input.json" <<'PY'
+          import base64
+          import gzip
+          import json
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          tested, destination = sys.argv[1:]
+          base, head = [os.environ[key] for key in ("PHASE_BASE", "PHASE_HEAD")]
+          expected = json.loads(gzip.decompress(base64.b64decode(os.environ["EXPECTED_GZIP"])))
+          paths = subprocess.check_output(["git", "diff", "--name-only", base, head, "--", "packages/elements/test"], text=True).splitlines()
+          changed = {}
+          for path in paths:
+              diff = subprocess.check_output(["git", "diff", "--unified=0", base, head, "--", path], text=True)
+              spans = re.findall(r"^@@ -[0-9]+(?:,[0-9]+)? \+([0-9]+)(?:,([0-9]+))? @@", diff, re.M)
+              changed[path] = [{"start": int(start), "end": int(start) + int(count or 1) - 1} for start, count in spans if count != "0"]
+          subprocess.check_call(["git", "-C", tested, "restore", "--source", head, "--worktree", "--", *paths])
+          pathlib.Path(destination).write_text(json.dumps({
+              "mode": "base", "changed": paths, "deleted": [], "extra": [],
+              "expected": expected, "missingModules": [], "changedLines": changed,
+          }))
+          classifier = pathlib.Path("gates/lib/test-evidence.ts")
+          code = classifier.read_text()
+          target = '    return invalid("expected assertion failures did not match replayed failures");'
+          details = '''    const actualKeys = new Set(actual.map(assertionKey));
+              const summarize = (r: Assertion) => ({ file: r.file, test: r.test, source: r.source, helper: r.helper, diagnostic: r.diagnostic });
+              const delta = {
+                missing: verification.filter((r) => !actualKeys.has(assertionKey(r))).map(summarize),
+                unexpected: actual.filter((r) => !expectedKeys.has(assertionKey(r))).map(summarize),
+              };
+              process.stderr.write("OCELLE_HISTORICAL_DELTA " + JSON.stringify(delta) + "\\n");
+          '''
+          assert code.count(target) == 1
+          classifier.write_text(code.replace(target, details + target))
+          PY
+          cd "$tested"
+          pnpm install --frozen-lockfile
+          node "$GITHUB_WORKSPACE/gates/bin/story-evidence.ts" worker "$RUNNER_TEMP/input.json" "$RUNNER_TEMP/result.json"
+          jq -c '{selected,evidence:{status:.evidence.status,problem:.evidence.problem,assertions:(.evidence.assertions|length)}}' "$RUNNER_TEMP/result.json"
