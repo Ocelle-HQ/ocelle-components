@@ -334,6 +334,68 @@ describe("workflow canvas real touch inspection", () => {
 });
 
 describe("workflow canvas real touch editing", () => {
+  it("keeps the later transparent stroke live and suppresses the earlier wire when only the strokes overlap", async () => {
+    const { canvas, requests } = await mount();
+    Object.assign(canvas.style, { inlineSize: "620px", blockSize: "535px" });
+    canvas.layout = [{ nodeId: "review", x: 25, y: 20 }, { nodeId: "publish", x: 320, y: 65 }];
+    const [review, publish] = canvas.graph.nodes;
+    const root = canvas.shadowRoot;
+    if (review === undefined || publish === undefined || root === null) throw new Error("Canvas fixture missing steps");
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('.outcome-handle[data-node-id="review"] { stroke-width: 6px; }');
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    canvas.graph = {
+      nodes: [{ ...review, outcomes: [...review.outcomes, { id: "alternate", label: "Approved" }] }, publish],
+      connections: canvas.graph.connections,
+    };
+    await settle(canvas);
+    const graph = canvas.graph;
+    const map = root.querySelector("svg.map");
+    if (!(map instanceof SVGSVGElement)) throw new Error("Map missing");
+    const earlier = map.querySelector('.outcome-handle[data-node-id="review"][data-outcome-id="approved"]');
+    const later = readyHandle(map, '.outcome-handle[data-node-id="review"][data-outcome-id="alternate"]');
+    if (!(earlier instanceof SVGRectElement)) throw new Error("Earlier wire rectangle missing");
+    const first = earlier.getBoundingClientRect();
+    const second = later.getBoundingClientRect();
+    expect(second.top).toBeCloseTo(first.top);
+    expect(second.height).toBeCloseTo(first.height);
+    const halfStroke = (handle: SVGRectElement) => {
+      const matrix = handle.getScreenCTM();
+      if (matrix === null) throw new Error("Wire screen geometry missing");
+      const { a, b } = matrix;
+      return Math.hypot(a, b) * Number.parseFloat(getComputedStyle(handle).strokeWidth) / 2;
+    };
+    const firstStroke = halfStroke(earlier);
+    const secondStroke = halfStroke(later);
+    expect(first.right).toBeLessThan(second.left - secondStroke);
+    expect(first.right + firstStroke).toBeLessThan(second.left);
+    expect(first.right + firstStroke, "the two full hit regions overlap beyond their fills").toBeGreaterThan(second.left - secondStroke);
+    expect([hasHandlePaint(earlier), hasHandlePaint(later)]).toEqual([false, false]);
+
+    const laterInput = pressed(later);
+    await commands.touchTap(second.right + secondStroke / 2, second.top + second.height / 2);
+    expect(laterInput.map(({ isTrusted, pointerType }) => [isTrusted, pointerType]),
+      "trusted touch reaches the later action beyond the fill edge").toEqual([[true, "touch"]]);
+    expect(requests, "a tap alone has no proposed destination").toEqual([]);
+
+    const publishAction = page.getByRole("button", { name: "Publish", exact: true }).elements()[0];
+    if (publishAction === undefined) throw new Error("Publish action missing");
+    const { left, top, width, height } = publishAction.getBoundingClientRect();
+    await dragCorner(map, later, { x: left + width / 2, y: top + height / 2 });
+    await settle(canvas);
+    const wired = request(connectionEvent, { operation: "connect", sourceId: "review", outcomeId: "alternate", destinationId: "publish" });
+    expect(requests).toEqual([wired]);
+    expect(canvas.graph).toBe(graph);
+
+    const earlierInput = pressed(earlier);
+    const mapInput = pressed(map);
+    await commands.touchTap(first.left + first.width / 2, first.top + first.height / 2);
+    expect(mapInput.map(({ isTrusted, pointerType }) => [isTrusted, pointerType])).toEqual([[true, "touch"]]);
+    expect(requests).toEqual([wired]);
+    expect({ ready: earlier.hasAttribute("data-ready"), presses: earlierInput.length },
+      "a covered wire rejects trusted input even inside its unblocked fill").toEqual({ ready: false, presses: 0 });
+  });
+
   it("delivers trusted corner taps and drags through the unpainted portions of stable authoring targets", async () => {
     const { canvas, host, requests } = await mount();
     Object.assign(canvas.style, { inlineSize: "620px", blockSize: "535px" });
