@@ -1,0 +1,65 @@
+name: Capture exact workflow presentation baselines
+on:
+  push:
+    branches: [ci/045-presentation-capture-5cefb412]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      RECORD_IDS: workflow-studio-authoring--journey,workflow-studio-run-inspection--journey
+      RECORD_PHASE_HEAD: 5cefb412fbac782e6516f98c0bc77fa5018c5dfa
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 5cefb412fbac782e6516f98c0bc77fa5018c5dfa
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Generate both themes on both pinned engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RECORD_PHASE_HEAD"
+          pnpm run visual:update -- --engine both --stories "$RECORD_IDS" --remove-docker-image
+          node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
+          import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { baselineName, storyThemes, themes } from './gates/lib/visual-verdict.ts';
+          const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
+          const out = join(process.env.RUNNER_TEMP, 'workflow-presentation-045-capture');
+          mkdirSync(join(out, 'baselines'), { recursive: true });
+          const stories = process.env.RECORD_IDS.split(',');
+          const files = storyThemes({ stories, themes }).map(({ story, theme }) => {
+            const name = baselineName(story, theme);
+            const path = join('storybook/baselines', name);
+            const bytes = readFileSync(path);
+            writeFileSync(join(out, 'baselines', name), bytes, { flag: 'wx' });
+            if (bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' || bytes.readUInt32BE(16) < 1 || bytes.readUInt32BE(20) < 1) throw Error('Invalid PNG: ' + name);
+            return { name, sha256: createHash('sha256').update(bytes).digest('hex'), blob: git('hash-object', path), width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+          });
+          const names = new Set(files.map(({ name }) => 'storybook/baselines/' + name));
+          const changed = git('status','--porcelain','--untracked-files=all').split('\n').filter(Boolean);
+          if (files.length !== stories.length * 2 || new Set(stories).size !== stories.length || changed.some(line => ![' M ', '?? '].includes(line.slice(0, 3)) || !names.has(line.slice(3)))) throw Error('Unexpected capture inventory or changed file');
+          const receipt = {
+            head: git('rev-parse','HEAD'),
+            tree: git('rev-parse','HEAD^{tree}'),
+            runId: process.env.GITHUB_RUN_ID,
+            attempt: process.env.GITHUB_RUN_ATTEMPT,
+            pin: JSON.parse(readFileSync('storybook/visual/container.json', 'utf8')),
+            engines: ['docker','podman'],
+            captureDriver: '34c2fe11f9a68d1fde43b3f9d5dff13a29782bd5',
+            files
+          };
+          writeFileSync(join(out, 'capture.json'), JSON.stringify(receipt, null, 2) + '\n');
+          console.log(JSON.stringify(receipt));
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: workflow-presentation-045-baselines
+          path: ${{ runner.temp }}/workflow-presentation-045-capture/
+          if-no-files-found: error
