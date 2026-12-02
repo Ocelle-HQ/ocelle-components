@@ -716,6 +716,7 @@ export class OcelleWorkflowCanvas extends LitElement {
   #namedEdit: WorkflowCanvasEdit | null = null;
   #editInitiator: HTMLButtonElement | null = null;
   #retainedEditFocus: EditFocus | null = null;
+  readonly #panelSheet = new CSSStyleSheet();
 
   constructor() {
     super();
@@ -754,6 +755,13 @@ export class OcelleWorkflowCanvas extends LitElement {
     this.#retainedEditFocus = null;
     this.#pendingReveal = null;
     this.#retainedFocus = null;
+  }
+
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    const root = super.createRenderRoot() as ShadowRoot;
+    this.#panelSheet.replaceSync(".canvas .command-panel {}");
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, this.#panelSheet];
+    return root;
   }
 
   protected override willUpdate(changes: PropertyValues<this>): void {
@@ -1708,12 +1716,14 @@ export class OcelleWorkflowCanvas extends LitElement {
       this.#mapSize = { width, height };
       this.requestUpdate();
     }
-    const panel = this.#openPanel;
-    if (panel !== null) {
+    const panelStyle = (this.#panelSheet.cssRules[0] as CSSStyleRule).style;
+    if (this.#openPanel === null) {
+      panelStyle.removeProperty("max-block-size");
+    } else {
       // The panel starts at the map's leading edge and must end before the reserved dock.
       const blockSize = getComputedStyle(map).blockSize;
       const limit = this.#editorOpen ? `min(${blockSize}, calc(8 * var(--ocelle-target-min)))` : blockSize;
-      if (panel.style.maxBlockSize !== limit) panel.style.setProperty("max-block-size", limit);
+      if (panelStyle.maxBlockSize !== limit) panelStyle.setProperty("max-block-size", limit);
     }
     const units = map.querySelector(".paint-units");
     if (units !== null) {
