@@ -1442,6 +1442,7 @@ describe("workflow canvas zoom and fit dock in process", () => {
     expect(box.height).toBeLessThan(region.height);
     expect(getComputedStyle(mark).pointerEvents).toBe("none");
     expect(getComputedStyle(mark).visibility).toBe("visible");
+    if (kind === "move") assertCenteredMoveMark(hit, mark);
   });
 
   it("keeps an open named connection editor while the dock remains independently addressable", async () => {
@@ -1654,6 +1655,30 @@ describe("workflow canvas zoom and fit dock in process", () => {
     expect(canvas.viewport).toBe(original);
   });
 });
+
+function assertCenteredMoveMark(hit: SVGRectElement, mark: SVGGraphicsElement): void {
+  if (!(mark instanceof SVGPolylineElement)) throw new Error("The measured move mark needs its native SVG polyline");
+  const { x, y, width, height } = hit.getBBox();
+  const vertices = Array.from({ length: mark.points.numberOfItems }, (_, index) => {
+    const point = mark.points.getItem(index);
+    return { x: (point.x - x) / width - 0.5, y: (point.y - y) / height - 0.5 };
+  });
+  const tolerance = 0.0001;
+  expect(vertices.every((point) => Math.abs(point.x) < tolerance || Math.abs(point.y) < tolerance),
+    "the move mark's vertices lie on the two axes of the full target").toBe(true);
+  expect(vertices.every((point, index) => {
+    const previous = vertices[index - 1];
+    return previous === undefined || Math.abs(point.x - previous.x) < tolerance
+      || Math.abs(point.y - previous.y) < tolerance;
+  }), "the move mark draws horizontal and vertical arms").toBe(true);
+  const inline = vertices.map((point) => point.x);
+  const block = vertices.map((point) => point.y);
+  const right = Math.max(...inline);
+  const arms = [-Math.min(...inline), right, -Math.min(...block), Math.max(...block)];
+  expect(Math.min(...arms), "both arms extend past the target center in each direction").toBeGreaterThan(0);
+  expect(Math.max(...arms), "each arm leaves room inside the full pointer target").toBeLessThan(0.5);
+  for (const extent of arms) expect(extent, "the arms extend symmetrically around the target center").toBeCloseTo(right, 4);
+}
 
 describe("workflow canvas arranging in process", () => {
   it.each([
