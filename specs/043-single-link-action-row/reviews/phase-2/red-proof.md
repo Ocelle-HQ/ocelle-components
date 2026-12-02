@@ -1,0 +1,9 @@
+# Phase 2 tests-first evidence
+
+The tests-only candidate `c2d8ea7dfcac06968fc3fc70c30aa29d3848c032` and the final tests replayed against phase base `68a89d7550243abaae079166cbbf7bebb87e53f7` both reached the matching expected failures. The tests recorded seven ordinary elements assertions, eleven strict packaged browser assertions and four exact missing Storybook ID assertions. The static workflow checks passed on the same candidate. [Hosted run](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46542558719)
+
+The exact candidate `3ad54b1b80aeccd5e6b1a8732a0213e1620bd3a4` replayed all 22 expected failures against the original red and before-change base. The same three suites passed with the record layout and the corrected built fixtures. [Assertion-level green replay](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46546944550) · [Structured receipt](behavior-replay.json)
+
+The revised source and tests at `b08ee93dc536b15437777ed40c6dc653cc27ff02` passed the same 22 assertion identities and the expanded focused scope. Its four count-only files require passing Unit shard artifacts and their Visual or Axe companions before acceptance. The revised 99-test in-process suite also passed locally. [Revised hosted replay and Mutation](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46551723830) · [Structured receipt](revised-behavior-replay.json)
+
+The first run surfaced omitted description references and record-only presentation witnesses. The native controls now have coverage for blank end text, whitespace-only unread input, names supplied through a host override or forwarded slot, and the exact description references. Both isolated description mutants failed at the new assertion while the original passed. The ordinary and standard Mutation jobs are required on the revised source. [Isolated witnesses](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46550510816)

@@ -1,0 +1,28 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: correctness
+findings:
+  - id: PLAN-CORRECTNESS-1-001
+    severity: 3
+    title: "Keep the native title description when unread is present"
+    evidence:
+      - artifact: "spec.md FR-002 and FR-006 require the tooltip-title fallback and unread text to both remain available. contracts/record-row.md line 8 lists host references, supporting text and unread but omits the title fallback."
+      - code: "packages/elements/src/ocelle-action-row.ts lines 650, 657–658 and 674–676 pass title to the control and leave its description references null in the fallback case."
+      - code: "Chromium 156 AX probe on a shadow link with name Open project and title Record details exposed Record details with null description references. Adding only a same-shadow unread reference exposed Unread with the title attribute still present. Explicit fallback and unread references exposed Record details Unread."
+    claim: |
+      Appending unread to the existing reference list drops the native fallback for records with a host title and no effective description references. Leaving the tooltip attribute intact preserves the tooltip but the focused link loses Record details from its computed description. Removing unread then restores text that should have been available throughout.
+    remedies:
+      - "Specify how the record composition preserves the effective description including the native title fallback alongside unread. Require a browser assertion for a title-only record before, during and after unread with the tooltip and accessible name unchanged."
+  - id: PLAN-CORRECTNESS-1-002
+    severity: 2
+    title: "Give hovered current records the intended hover tint"
+    evidence:
+      - artifact: "spec.md User Story 2 scenario 5 and FR-005/FR-007 require the current rule to remain distinct while pointer hover uses the shared tint. plan.md Phase 2 step 3 calls for reusing shared style without identifying the current-fill override."
+      - code: "packages/elements/src/ocelle-action-row.ts lines 346–366 set hover fills. Later rules at lines 368–374 give current fills precedence at the same specificity, including the chrome ground."
+      - code: "Chromium 156 using the current source CSS changed a noncurrent link from the sheet token to the hover token on real pointer hover. Adding current=page changed it to accent-low and the same value remained after moving the pointer away."
+    claim: |
+      Reusing the existing cascade gives a current record the same fill on and off hover. Wider changes to that cascade would also alter the established row and card presentations.
+    remedies:
+      - "Require a scoped available record rule for hovered current links, keeping the current mark, appropriate hover token, unavailable behavior and legacy layouts. Assert the before-and-hover result and title-only emphasis on the current example."
