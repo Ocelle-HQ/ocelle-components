@@ -172,7 +172,9 @@ export async function runPlant(tools: RunnerTools, root: string, gate: Gate, pat
       throw new Error(`${path}: cannot build its temporary repository (${errorText(error)})`, { cause: error });
     });
     const engine = engineValue(plant, tools.env ?? {});
-    const [command, ...args] = plantArgs(gate.plantCommand, { ...plantValues(gate.plantForm, into, built, plant), engine });
+    const [command, ...filled] = plantArgs(gate.plantCommand, { ...plantValues(gate.plantForm, into, built, plant), engine });
+    // 030 US2: a plant's own arguments follow the plant command (the release-readiness plants' `--tag`).
+    const args = [...filled, ...(plant.args ?? [])];
     const ran = await tools.run(command === "node" ? tools.node : String(command), args);
     const commits = built.commits === undefined ? {} : { commits: built.commits };
     const findings = plant.findings ?? [];
@@ -426,7 +428,9 @@ function pathPlants(path: string, input: AffectedInput): readonly string[] | Ful
     const gates = [id, ...gateEntryImports.filter((pair) => pair.entry === id).map((pair) => pair.importer)];
     return names.filter((name) => gates.some((gate) => name.startsWith(`${gate}/`)));
   }
-  if (path === ".github/workflows/ci.yml") return names.filter((name) => name.startsWith("plants/"));
+  // The registry plants judge ci.yml's jobs; since 030 US3 the release-workflow plants read ci.yml too (its Sign-off
+  // job and its workflow_call inputs), so they are selected with them.
+  if (path === ".github/workflows/ci.yml") return names.filter((name) => name.startsWith("plants/") || name.startsWith("release-workflow/"));
   if (repositoryContentPath(path)) {
     const element = elementPath.test(path);
     const token = path.startsWith("packages/tokens/");

@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The publish step reads a repository secret (FR-024, rule secret-read); the plant names the secret only, it holds no value.",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:101",
+      "rule": "secret-read"
+    }
+  ]
+}

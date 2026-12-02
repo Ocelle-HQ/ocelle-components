@@ -147,17 +147,23 @@ evidence of the behaviour it names.
 ## Technology, Licence and Supply Chain
 
 - Packages: `@ocelle/tokens`, `@ocelle/styles`, `@ocelle/elements`, published to the public
-  npm registry from 1.0.0, with provenance. The repository is internal until then and goes
-  public with 1.0.0.
+  npm registry from 1.0.0, with provenance, by the release workflow's OIDC identity (npm
+  trusted publishing). The repository has been public since 2026-11, before 1.0.0.
 - Stack: TypeScript (strict), Lit 3, Storybook, Vite, pnpm workspaces. Node and pnpm
-  versions are pinned; every dependency is pinned exactly and the lockfile is committed.
+  versions are pinned; every dependency is pinned exactly and the lockfile is committed. The
+  one exception is a peer range on a workspace package: `@ocelle/styles` and
+  `@ocelle/elements` declare `@ocelle/tokens` at `^<version>` of the shared release version,
+  because a peer is a statement to the host, not a resolution of this repository.
 - Licence: Apache-2.0. The only planned third-party asset is the Schibsted Grotesk font
   (SIL OFL 1.1), listed in `THIRD_PARTY_NOTICES` with its licence beside the file. Any other
   third-party asset needs the same treatment and the operator's approval.
-- No secrets, tokens or personal data in the repository, fixtures or stories. The npm
-  publish token lives only in CI secrets.
+- No secrets, tokens or personal data in the repository, fixtures or stories. No long-lived
+  publish credential is stored in the repository or in CI secrets: publishing uses the release
+  workflow's OIDC identity. A one-time bootstrap credential, if a release needs one, is held by
+  the operator only, never reaches CI, and is revoked (the operator logs out) after use.
 - Contributions are signed off under the Developer Certificate of Origin; there is no CLA.
-  A `SECURITY.md` with a private reporting channel exists before the repository goes public.
+  A `SECURITY.md` with a private reporting channel exists; it was in place before the
+  repository went public.
 
 ## Development Workflow and Quality Gates
 
@@ -214,4 +220,4 @@ redefining a principle, MINOR for adding a principle or materially expanding gui
 PATCH for clarifications. The decision records behind this document are ADR-0079 (Ocelle
 component library) and ADR-0071 (open-source strategy) in the Ocelle-HQ docs repository.
 
-**Version**: 1.3.1 | **Ratified**: 2026-11-02 | **Last Amended**: 2026-11-02
+**Version**: 1.4.0 | **Ratified**: 2026-11-02 | **Last Amended**: 2026-12-01

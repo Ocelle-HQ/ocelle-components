@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "release.yml also runs on workflow_dispatch: a release must run only on a pushed v* tag (FR-020, rule trigger).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:14",
+      "rule": "trigger"
+    }
+  ]
+}

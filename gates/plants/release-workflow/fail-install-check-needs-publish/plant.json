@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "install-check needs prepare instead of publish, so it would check the registry before the publish (FR-030, rule install-check-needs-publish).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:106",
+      "rule": "install-check-needs-publish"
+    }
+  ]
+}

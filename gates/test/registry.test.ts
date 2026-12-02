@@ -9,15 +9,17 @@ import type { Gate } from "../lib/registry.ts";
 // set; each id missing from one of them is one finding. Inputs: gates/test/fixtures/registry/.
 const registryText = readFileSync(new URL("fixtures/registry/gates.json", import.meta.url), "utf8");
 const workflow = readFileSync(new URL("fixtures/registry/ci.yml", import.meta.url), "utf8");
-const ids = ["typecheck", "lint", "style-lint", "unit-tests", "test-lint", "mutation", "csp", "prefix", "config-copies", "pins", "signoff", "contrast", "brand-rules", "manifest", "storybook-build", "visual", "axe", "sandbox-paths"];
+const ids = ["typecheck", "lint", "style-lint", "unit-tests", "test-lint", "mutation", "csp", "prefix", "config-copies", "pins", "signoff", "contrast", "brand-rules", "manifest", "storybook-build", "visual", "axe", "sandbox-paths", "pack-contents", "release-readiness", "release-workflow"];
 
 function finding(path: string, rule: string, message: string): Finding {
   return { location: { path }, gate: "plants", rule, message };
 }
 
 describe("fr020 and plantJob", () => {
-  it("lists the eighteen gates of FR-020 (002 FR-020: contrast and brand-rules added; 005 FR-009: manifest; 006 FR-017: storybook-build, visual and axe; op 023: sandbox-paths), and names the plant job plants", () => {
-    expect({ fr020, plantJob }).toEqual({ fr020: ids, plantJob: "plants" });
+  // Replaced by 030 US2 (T024, FR-014): release-readiness joins the FR-020 list after pack-contents.
+  // Replaced by 030 US3 (T037, FR-026): release-workflow joins it after release-readiness.
+  it("lists the twenty-one gates of FR-020 (002 FR-020: contrast and brand-rules added; 005 FR-009: manifest; 006 FR-017: storybook-build, visual and axe; op 023: sandbox-paths; 030 FR-006: pack-contents, FR-014: release-readiness, FR-026: release-workflow), and names the plant job plants", () => {
+    expect({ fr020, plantJob, last: fr020.slice(-3) }).toEqual({ fr020: ids, plantJob: "plants", last: ["pack-contents", "release-readiness", "release-workflow"] });
   });
 });
 
@@ -47,7 +49,6 @@ describe("parseRegistry", () => {
     { text: JSON.stringify([{ ...entry, command: undefined }]), problem: /^gate 1 of gates\.json: command must be a non-empty string$/ },
     { text: JSON.stringify([{ ...entry, plantCommand: "" }]), problem: /^gate 1 of gates\.json: plantCommand must be a non-empty string$/ },
     { text: JSON.stringify([{ ...entry, scope: null }]), problem: /^gate 1 of gates\.json: scope must be a non-empty string$/ },
-    { text: JSON.stringify([entry, { ...entry, id: "b", plantForm: "tree" }]), problem: /^gate 2 of gates\.json: plantForm must be repo-tree, commit-repo, mutation-repo, tracked-tree or workspace$/ },
     { text: JSON.stringify([{ ...entry, helperJobs: "x" }]), problem: /^gate 1 of gates\.json: helperJobs must be a list of job ids$/ },
     { text: JSON.stringify([{ ...entry, helperJobs: [""] }]), problem: /^gate 1 of gates\.json: helperJobs must be a list of job ids$/ },
     { text: JSON.stringify([entry, entry]), problem: /^gate 2 of gates\.json: id a is listed twice$/ },
@@ -55,10 +56,16 @@ describe("parseRegistry", () => {
     expect(() => parseRegistry(text)).toThrow(problem);
   });
 
-  it("accepts each plant form", () => {
-    const forms = ["repo-tree", "commit-repo", "mutation-repo", "tracked-tree", "workspace"];
+  // Replaced by 030 (research.md R-17): the pack-tree form of the pack-contents gate is accepted, and named in the
+  // error for a form that is none of the six (the case moved here from the table above).
+  it("accepts each plant form, pack-tree among them, and names the six in the error for another", () => {
+    const forms = ["repo-tree", "commit-repo", "mutation-repo", "tracked-tree", "pack-tree", "workspace"];
     const text = JSON.stringify(forms.map((plantForm, i) => ({ ...entry, id: String(i), plantForm })));
+    expect(() => parseRegistry(text)).not.toThrow();
     expect(parseRegistry(text).map((gate) => gate.plantForm)).toEqual(forms);
+    expect(() => parseRegistry(JSON.stringify([entry, { ...entry, id: "b", plantForm: "tree" }]))).toThrow(
+      /^gate 2 of gates\.json: plantForm must be repo-tree, commit-repo, mutation-repo, tracked-tree, pack-tree or workspace$/,
+    );
   });
 });
 
@@ -127,8 +134,12 @@ describe("checkRegistry", () => {
     expect(checkRegistry({ registry, jobs: [...jobs, "plants-plan", "plants-shard"], ...paths })).toEqual([]);
   });
 
-  it("reports every gate when the registry and the workflow are empty", () => {
-    expect(checkRegistry({ registry: [], jobs: [], ...paths })).toHaveLength(36);
+  // Replaced by 030 (T008, FR-006; US2 T024, FR-014; US3 T037, FR-026): the FR-020 list holds twenty-one gates with
+  // pack-contents, release-readiness and release-workflow, so an empty registry and workflow miss each of them twice (it
+  // was twenty, 40 findings).
+  it("reports every gate when the registry and the workflow are empty, each of the twenty-one twice", () => {
+    expect(checkRegistry({ registry: [], jobs: [], ...paths }).filter(({ message }) => message.startsWith("gate release-workflow "))).toHaveLength(2);
+    expect(checkRegistry({ registry: [], jobs: [], ...paths })).toHaveLength(42);
   });
 });
 
@@ -152,9 +163,11 @@ describe("the repository's registry (002 FR-020)", () => {
     ]);
   });
 
-  it("matches the workflow's gate jobs and the FR-020 list, eighteen gates", () => {
-    expect(checkRegistry({ registry: real, registryPath: "gates/gates.json", jobs: ciJobs(realWorkflow), workflowPath: ".github/workflows/ci.yml" })).toEqual([]);
-    expect(real.map((gate) => gate.id)).toEqual(ids);
+  // Replaced by 030 US2 (T024): twenty gates with release-readiness; the ids are asserted with the registry check.
+  // Replaced by 030 US3 (T037): twenty-one gates with release-workflow.
+  it("matches the workflow's gate jobs and the FR-020 list, twenty-one gates (030: pack-contents, release-readiness, release-workflow)", () => {
+    const findings = checkRegistry({ registry: real, registryPath: "gates/gates.json", jobs: ciJobs(realWorkflow), workflowPath: ".github/workflows/ci.yml" });
+    expect({ findings, ids: real.map(({ id }) => id) }).toEqual({ findings: [], ids });
   });
 
   // 006 FR-017 (contracts/gates.md § `storybook-build`): the Storybook build gate is a repo-tree gate with the check
@@ -209,6 +222,47 @@ describe("the repository's registry (002 FR-020)", () => {
     });
   });
 
+  // 030 T008 (FR-006; contracts/pack-contents-gate.md; research.md R-17): the pack-contents gate is a pack-tree gate with
+  // the check "Pack contents"; its plant command runs the gate on the plant's root and the tarballs the builder made.
+  it("registers pack-contents as a pack-tree gate with the check Pack contents, its plant command reading {root}/tarballs", () => {
+    const gate = real.find((g) => g.id === "pack-contents");
+    expect(gate === undefined ? undefined : { id: gate.id, check: gate.check, command: gate.command, plantCommand: gate.plantCommand, plantForm: gate.plantForm }).toEqual({
+      id: "pack-contents",
+      check: "Pack contents",
+      command: "pnpm run gate:pack-contents",
+      plantCommand: "node gates/bin/pack-contents.ts --root {root} --tarballs {root}/tarballs",
+      plantForm: "pack-tree",
+    });
+  });
+
+  // 030 US2 (T024, FR-014; contracts/release-readiness-gate.md; research.md R-17): the release-readiness gate is a
+  // commit-repo gate with the check "Release readiness"; its plant command runs the gate on the plant's repository,
+  // whose history the builder made. Its CI job checks out the whole history (gates/test/ci-workflow.test.ts).
+  it("registers release-readiness as a commit-repo gate with the check Release readiness, its plant command reading {root}", () => {
+    const gate = real.find((g) => g.id === "release-readiness");
+    expect(gate === undefined ? undefined : { id: gate.id, check: gate.check, command: gate.command, plantCommand: gate.plantCommand, plantForm: gate.plantForm }).toEqual({
+      id: "release-readiness",
+      check: "Release readiness",
+      command: "pnpm run gate:release-readiness",
+      plantCommand: "node gates/bin/release-readiness.ts --root {root}",
+      plantForm: "commit-repo",
+    });
+  });
+
+  // 030 US3 (T037, FR-026; contracts/release-workflow.md; research.md R-13): the release-workflow gate is a repo-tree
+  // gate with the check "Release workflow"; its plants lay changed workflow files over the configuration set, which holds
+  // .github/workflows and .github/actions (research.md R-17).
+  it("registers release-workflow as a repo-tree gate with the check Release workflow, its plant command reading {root}", () => {
+    const gate = real.find((g) => g.id === "release-workflow");
+    expect(gate === undefined ? undefined : { id: gate.id, check: gate.check, command: gate.command, plantCommand: gate.plantCommand, plantForm: gate.plantForm }).toEqual({
+      id: "release-workflow",
+      check: "Release workflow",
+      command: "pnpm run gate:release-workflow",
+      plantCommand: "node gates/bin/release-workflow.ts --root {root}",
+      plantForm: "repo-tree",
+    });
+  });
+
   it("gives each new gate a CI job named after its check that runs its command, like the other gate jobs", () => {
     const job = (id: string): string[] => {
       const lines = realWorkflow.split("\n");
@@ -234,6 +288,9 @@ describe("the repository's registry (002 FR-020)", () => {
     expect(job("storybook-build")).toEqual(shape("storybook-build", "Storybook build", "pnpm run gate:storybook-build"));
     expect(job("axe")).toEqual(shape("axe", "Accessibility", "pnpm run gate:axe"));
     expect(job("sandbox-paths")).toEqual(shape("sandbox-paths", "Sandbox paths", "pnpm run gate:sandbox-paths"));
+    expect(job("pack-contents")).toEqual(shape("pack-contents", "Pack contents", "pnpm run gate:pack-contents"));
+    // 030 US3 (T037): the release-workflow job has the same shape.
+    expect(job("release-workflow")).toEqual(shape("release-workflow", "Release workflow", "pnpm run gate:release-workflow"));
   });
 });
 

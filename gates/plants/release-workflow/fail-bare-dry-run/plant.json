@@ -1,0 +1,14 @@
+{
+  "expect": "fail",
+  "why": "The action runs npm publish --dry-run itself instead of release-step dry-run, which fails on a version the registry already has (PLAN-FRESH-2-001 (a), rule dry-run-via-release-step).",
+  "findings": [
+    {
+      "location": ".github/actions/release-prepare/action.yml:30",
+      "rule": "dry-run-via-release-step"
+    },
+    {
+      "location": ".github/actions/release-prepare/action.yml:69",
+      "rule": "dry-run-via-release-step"
+    }
+  ]
+}

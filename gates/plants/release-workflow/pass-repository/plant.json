@@ -1,0 +1,4 @@
+{
+  "expect": "pass",
+  "why": "The repository's release.yml, release-dry-run.yml, ci.yml and release-prepare action, as planned: every rule holds (contracts/release-workflow.md)."
+}

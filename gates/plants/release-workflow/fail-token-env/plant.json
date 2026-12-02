@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The publish step sets NODE_AUTH_TOKEN, a token path beside trusted publishing (FR-024, rule token-env); its value is the run's own GitHub token reference, no credential.",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:101",
+      "rule": "token-env"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The action no longer runs install-check --rehearse, so a failing provenance proof would not block the publish (PLAN-CORRECTNESS-1-002 (a), rule rehearse-in-prepare).",
+  "findings": [
+    {
+      "location": ".github/actions/release-prepare/action.yml:30",
+      "rule": "rehearse-in-prepare"
+    }
+  ]
+}

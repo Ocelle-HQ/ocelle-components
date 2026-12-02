@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The publish job rebuilds the packages instead of publishing the tarballs prepare verified (FR-023, rule publish-builds).",
+  "findings": [
+    {
+      "location": ".github/workflows/release.yml:93",
+      "rule": "publish-builds"
+    }
+  ]
+}

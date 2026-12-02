@@ -357,6 +357,11 @@ in this feature depends on it.
     of the checkout but the four allowed files of `gates/lib/sandbox-paths.ts` may hold a line that matches the
     sandbox-path rule of op 023, `gates/plants/` and `gates/test/fixtures/` included. So there are eighteen gate ids and,
     with the plant job, nineteen required check names. The rest stands.
+  - **Amendment, 2026-12-01 (mission 030, #11, `specs/030-release-v1/` FR-006, FR-014, FR-026, FR-044):** the gates
+    gain three more: `pack-contents` (check `Pack contents`: the tarball of each package as `pnpm pack` writes it),
+    `release-readiness` (check `Release readiness`: the gap rows of #1, the history secret scan, one shared version and
+    the dated changelogs) and `release-workflow` (check `Release workflow`: the static rules of the release workflows).
+    So there are twenty-one gate ids and, with the plant job, twenty-two required check names. The rest stands.
 - **FR-021**: The content-security check MUST fail on any of these in the packages' built output (every JavaScript,
   CSS and HTML file the package build produces): an inline `<script>` element, a `<style>` element or `style`
   attribute, an event handler attribute (`on*=`), each in markup (HTML files and HTML templates inside JavaScript),
@@ -456,6 +461,13 @@ in this feature depends on it.
   - sign-off check: a commit with no `Signed-off-by` line and a commit whose `Signed-off-by` identity does not match
     its author; and the pass plants of a commit authored and signed off by the same agent identity and an unsigned
     merge commit.
+  - **Amendment, 2026-12-01 (mission 030, #11, `specs/030-release-v1/` FR-006, FR-015, FR-026, FR-044; research.md
+    R-17):** the three gates FR-020 gains have fail, pass and breaking plants like every other gate, in the forms
+    `contracts/plants.md` gives: `pack-contents` in the new form `pack-tree` (small committed package trees, archived
+    at plant time into the tarballs the gate reads), `release-readiness` in `commit-repo` with the `files:`, `delete:`,
+    `secret:` and `shallow:` record headers and a base commit holding the configuration set, and `release-workflow`
+    in `repo-tree`. The configuration set the plants run in gains the workflows, the release data, the changelogs,
+    the styles sources, the font licence, the specs' `verification.md` and the root licence files. The rest stands.
 - **FR-026**: Gates that this feature does not deliver MUST be named in `gates/README.md` with the issue that delivers
   them: Storybook build, visual regression and accessibility checks (#10), contrast check (#5), custom-elements
   manifest check (the first element feature, #7, or #10, whichever lands first).
@@ -467,6 +479,11 @@ in this feature depends on it.
   plan squad round 1). The check MUST also fail when the workspace configuration's minimum release age for new
   dependency versions (7 days) or its empty allow-list of dependencies that may run install scripts is missing or
   loosened (operator decision, plan squad round 1).
+  - **Amendment, 2026-12-01 (mission 030, #11, `specs/030-release-v1/` FR-003, plan decision D2, research.md R-03;
+    constitution 1.4.0):** one exception: a peer dependency on a workspace package may be written
+    `workspace:^<that package's current version>`, which `pnpm pack` publishes as `^<version>` (`@ocelle/styles` and
+    `@ocelle/elements` declare `@ocelle/tokens` so). Any other `workspace:^`, and a caret on a version other than the
+    package's own, still fails. The rest stands.
 - **FR-028**: Gate scope. Definitions: **test file** is a file whose name ends in `.test.ts` or `.spec.ts`; **test
   code** is every test file, every file under a directory named `test`, and every file whose name ends in
   `.stories.ts`; **package source** is every file in a package's directory except its test code and its built output;

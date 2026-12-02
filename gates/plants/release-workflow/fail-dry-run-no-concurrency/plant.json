@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The dry run has no concurrency group, so a new push would not cancel the older dry run of the pull request (PLAN-FRESH-3-001 (a), rule dry-run-concurrency).",
+  "findings": [
+    {
+      "location": ".github/workflows/release-dry-run.yml:9",
+      "rule": "dry-run-concurrency"
+    }
+  ]
+}

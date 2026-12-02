@@ -1,0 +1,10 @@
+{
+  "expect": "fail",
+  "why": "The dry run's gates job passes a base, so its mutation gate would cover the range since the last release instead of the pull request's own (PLAN-FRESH-3-001 (a), rule gates-inputs).",
+  "findings": [
+    {
+      "location": ".github/workflows/release-dry-run.yml:42",
+      "rule": "gates-inputs"
+    }
+  ]
+}

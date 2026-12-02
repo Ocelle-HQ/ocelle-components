@@ -146,5 +146,29 @@
     "plantCommand": "node gates/bin/sandbox-paths.ts --root {root}",
     "plantForm": "repo-tree",
     "scope": "files"
+  },
+  {
+    "id": "pack-contents",
+    "check": "Pack contents",
+    "command": "pnpm run gate:pack-contents",
+    "plantCommand": "node gates/bin/pack-contents.ts --root {root}",
+    "plantForm": "repo-tree",
+    "scope": "files"
+  },
+  {
+    "id": "release-readiness",
+    "check": "Release readiness",
+    "command": "pnpm run gate:release-readiness",
+    "plantCommand": "node gates/bin/release-readiness.ts --root {root}",
+    "plantForm": "commit-repo",
+    "scope": "files"
+  },
+  {
+    "id": "release-workflow",
+    "check": "Release workflow",
+    "command": "pnpm run gate:release-workflow",
+    "plantCommand": "node gates/bin/release-workflow.ts --root {root}",
+    "plantForm": "repo-tree",
+    "scope": "files"
   }
 ]

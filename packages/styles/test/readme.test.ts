@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 // The package documentation (003 research.md R-14, contracts/styles-package.md § Host contract; spec FR-004, US1
 // scenario 6's documentation half): the README states the host contract and the CHANGELOG's Unreleased section names
 // what is added. The statements grow red first with the phases; phase 2 checks the link order, the CSP, the tokens
-// version (and that the workspace:0.0.0 pin becomes meaningful at the first release, #11), the base layer and its
+// version (since 030 T009: a caret peer of the shared release version; it was the workspace:0.0.0 pin), the base layer and its
 // specificity, the custom-element hosts (plan decision 16) and the CHANGELOG entry naming base.css; phase 3 adds the
 // density and value hooks (their values, that any other value does nothing, what the compact-scale family styles and
 // its tokens, the main-grounds limit) and the CHANGELOG entries naming both attributes; phase 4 adds the prose hook
@@ -35,8 +35,7 @@ const fragments = [
   "`base.css` needs no `img-src`; a host page that shows its own images adds `img-src 'self'`",
   // tokens version (FR-001, plan decision 11)
   "`base.css` needs the `@ocelle/tokens` version that adds `line-height-compact`, `line-height-prose`, `font-size-subhead`, `measure-reading`, `measure-cell` and `measure-container`",
-  "The package declares it as an exact peer dependency, `\"@ocelle/tokens\": \"workspace:0.0.0\"`",
-  "Both packages stay at 0.0.0 until the first release (#11), so the pin becomes meaningful at that release",
+  // The two sentences of the tokens version that pinned workspace:0.0.0 are replaced by 030 (T009); see the 030 case below.
   // base layer (FR-006 to FR-011, FR-026, FR-025)
   "The base layer applies with no hook: the reset, the body, the root `color-scheme`, the focus ring, code elements in Schibsted Grotesk with tabular figures, and forced colours",
   "It adds no motion",
@@ -161,64 +160,113 @@ describe("packages/styles/README.md", () => {
     expect(tableRows(read("README.md"), "Replacing kitty-mission-ui's stand-ins")).toEqual(standInRows);
   });
 
-  it("names the tokens version of package.json's peer dependency", () => {
+  // Replaced by 030 (T009): the first release replaces the internal `0.0.0` state: FR-001, FR-002, FR-003, FR-042. The
+  // fragments "The package declares it as an exact peer dependency, `"@ocelle/tokens": "workspace:0.0.0"`" and "Both
+  // packages stay at 0.0.0 until the first release (#11), so the pin becomes meaningful at that release" give way to
+  // these two.
+  it("states the tokens version as a caret peer of the shared release version (030)", () => {
+    const sentences = ["The package declares it as a peer dependency at a caret range of the same version", "The three packages share one version and are released together"];
+    expect(sentences.filter((sentence) => !readme.includes(flat(sentence)))).toEqual([]);
+  });
+
+  // Replaced by 030 (T009): the first release replaces the internal `0.0.0` state: FR-001, FR-002, FR-003, FR-042. The
+  // manifest's peer is workspace:^<v> (<v> the tokens version) and the README states the packed range, ^<v>, with no
+  // workspace: specifier left (a consumer never sees one).
+  it("names the tokens version of package.json's peer dependency as the packed range, with no workspace: specifier", () => {
     const manifest = JSON.parse(read("package.json")) as { peerDependencies?: Record<string, string> };
-    const pin = manifest.peerDependencies?.["@ocelle/tokens"];
-    expect(pin).toBe("workspace:0.0.0");
-    expect(readme).toContain(`"@ocelle/tokens": "${String(pin)}"`);
+    const tokens = (JSON.parse(read("../tokens/package.json")) as { version: string }).version;
+    expect({ pin: manifest.peerDependencies?.["@ocelle/tokens"], range: readme.includes(`"@ocelle/tokens": "^${tokens}"`), workspace: readme.includes("workspace:") }).toEqual({
+      pin: `workspace:^${tokens}`,
+      range: true,
+      workspace: false,
+    });
   });
 });
 
+// Replaced by 030 US2 (T025; FR-005, research.md R-09): the first release turns the Unreleased content into the dated
+// 1.0.0 entry, so the nine cases read the `## 1.0.0 - <YYYY-MM-DD>` section (its heading must exist in that form) and
+// its `### Added`, with the same statements (reviews/phase-2/replaced-tests.md).
 describe("packages/styles/CHANGELOG.md", () => {
   const changelog = read("CHANGELOG.md");
-  const unreleased = /^## Unreleased\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(changelog)?.[1] ?? "";
-  const added = /^### Added\n([\s\S]*?)(?=^### |(?![\s\S]))/m.exec(unreleased)?.[1] ?? "";
+  const released = /^## 1\.0\.0 - \d{4}-\d{2}-\d{2}\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(changelog)?.[1] ?? "";
+  const releasedAdded = /^### Added\n([\s\S]*?)(?=^### |(?![\s\S]))/m.exec(released)?.[1] ?? "";
 
-  it("names the base.css export under Unreleased / Added (constitution VII, FR-004)", () => {
-    expect(added).toMatch(/^- `base\.css`/m);
+  it("names the base.css export in the dated 1.0.0 entry / Added (constitution VII, FR-004)", () => {
+    expect(releasedAdded).toMatch(/^- `base\.css`/m);
   });
 
-  it("names the data-ocelle-density and data-ocelle-value hooks under Unreleased / Added (constitution VII, FR-004)", () => {
-    expect(added).toMatch(/^- `data-ocelle-density`/m);
-    expect(added).toMatch(/^- `data-ocelle-value`/m);
+  it("names the data-ocelle-density and data-ocelle-value hooks in the dated 1.0.0 entry / Added (constitution VII, FR-004)", () => {
+    expect(releasedAdded).toMatch(/^- `data-ocelle-density`/m);
+    expect(releasedAdded).toMatch(/^- `data-ocelle-value`/m);
   });
 
-  it("names the data-ocelle-prose hook under Unreleased / Added (constitution VII, FR-004)", () => {
-    expect(added).toMatch(/^- `data-ocelle-prose`/m);
+  it("names the data-ocelle-prose hook in the dated 1.0.0 entry / Added (constitution VII, FR-004)", () => {
+    expect(releasedAdded).toMatch(/^- `data-ocelle-prose`/m);
   });
 
-  it("names the facts value hooks and the facts rule before upgrade under Unreleased / Added (013 R-07, constitution VII)", () => {
-    expect({ hooks: /^- The `ocelle-facts` value hooks/m.test(added), upgrade: /^- `ocelle-facts` before upgrade/m.test(added) }).toEqual({ hooks: true, upgrade: true });
+  it("names the facts value hooks and the facts rule before upgrade in the dated 1.0.0 entry / Added (013 R-07, constitution VII)", () => {
+    expect({ hooks: /^- The `ocelle-facts` value hooks/m.test(releasedAdded), upgrade: /^- `ocelle-facts` before upgrade/m.test(releasedAdded) }).toEqual({ hooks: true, upgrade: true });
   });
 
-  it("names the data-ocelle-wrap hook under Unreleased / Added, so each of the four hooks is named (constitution VII, FR-004)", () => {
-    expect(added).toMatch(/^- `data-ocelle-wrap`/m);
-    expect([...added.matchAll(/^- `(data-ocelle-[a-z]+)`/gm)].map((match) => match[1])).toEqual(["data-ocelle-density", "data-ocelle-value", "data-ocelle-prose", "data-ocelle-wrap", "data-ocelle-align"]);
+  it("names the data-ocelle-wrap hook in the dated 1.0.0 entry / Added, so each of the four hooks is named (constitution VII, FR-004)", () => {
+    expect(releasedAdded).toMatch(/^- `data-ocelle-wrap`/m);
+    expect([...releasedAdded.matchAll(/^- `(data-ocelle-[a-z]+)`/gm)].map((match) => match[1])).toEqual(["data-ocelle-density", "data-ocelle-value", "data-ocelle-prose", "data-ocelle-wrap", "data-ocelle-align"]);
   });
 
   // 019 phase 2 (constitution VII; research R-08; tasks.md T035, T043).
-  it("names the timeline rules before upgrade under Unreleased / Added (019 phase 2)", () => {
-    expect(added).toMatch(/^- `ocelle-event-timeline` before upgrade/m);
+  it("names the timeline rules before upgrade in the dated 1.0.0 entry / Added (019 phase 2)", () => {
+    expect(releasedAdded).toMatch(/^- `ocelle-event-timeline` before upgrade/m);
   });
 
   // 019 phase 3 (constitution VII; research R-08; tasks.md T059, T066).
-  it("names the chain rules before upgrade under Unreleased / Added (019 phase 3)", () => {
-    expect(added).toMatch(/^- `ocelle-evidence-chain` before upgrade/m);
+  it("names the chain rules before upgrade in the dated 1.0.0 entry / Added (019 phase 3)", () => {
+    expect(releasedAdded).toMatch(/^- `ocelle-evidence-chain` before upgrade/m);
   });
 
   // 019 phase 1 (constitution VII; analysis I7 (a); IQ-3; tasks.md T011, T017).
-  it("names the data-table blocks, the base-style hook --data-table-box-size / --data-table-end-fade and the data-ocelle-align hook under Unreleased / Added (019)", () => {
-    expect({
-      blocks: /^- The `ocelle-data-table` rules/m.test(added),
-      hook: /^- The base-style hook `--data-table-box-size` and `--data-table-end-fade`/m.test(added),
-      align: /^- `data-ocelle-align`/m.test(added),
-    }).toEqual({ blocks: true, hook: true, align: true });
+  it("names the data-table blocks, the base-style hook --data-table-box-size / --data-table-end-fade and the data-ocelle-align hook in the dated 1.0.0 entry / Added (019)", () => {
+    const named = {
+      blocks: /^- The `ocelle-data-table` rules/m.test(releasedAdded),
+      hook: /^- The base-style hook `--data-table-box-size` and `--data-table-end-fade`/m.test(releasedAdded),
+      align: /^- `data-ocelle-align`/m.test(releasedAdded),
+    };
+    expect(named).toEqual({ blocks: true, hook: true, align: true });
   });
 
   // 019 phase 4 review round 1 (R1-02; constitution VII; tasks.md T075): the data records' final surface statement.
-  it("states under Unreleased that base.css's four blocks, the data-ocelle-align hook and the base-style hook are a minor change with no token (019 T075)", () => {
-    expect(flat(unreleased)).toContain(
+  it("states in the dated 1.0.0 entry that base.css's four blocks, the data-ocelle-align hook and the base-style hook are a minor change with no token (019 T075)", () => {
+    expect(flat(released)).toContain(
       "`base.css`'s four blocks for the data records (the `ocelle-data-table` rules, their prose override, the pre-upgrade rules of `ocelle-event-timeline` and `ocelle-evidence-chain`, and the numeric-cell rule), the `data-ocelle-align` hook with its value `end`, and the base-style hook `--data-table-box-size` and `--data-table-end-fade` that `ocelle-data-table` writes are additions to the public surface: a minor change. No token is added.",
     );
+  });
+});
+
+// 030 US5 (T058; FR-042, Story 5 scenario 2, research.md R-15): the README's `## Install` section gives the registry
+// install command, the `@ocelle/tokens` peer range `^<v>` (<v> read from the tokens package.json, so a version bump
+// changes no test), a reference to the README's existing sections on the link order and serving the stylesheets and
+// the font, how to verify signatures and provenance, and a link to the root RELEASING.md; no `workspace:` specifier is
+// left.
+describe("packages/styles/README.md: the install section (030 US5)", () => {
+  const text = read("README.md");
+  const install = /^## Install\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text)?.[1] ?? "";
+  const version = (JSON.parse(read("../tokens/package.json")) as { version: string }).version;
+  const slugs = [...text.matchAll(/^#{2,6} (.+)$/gm)].map((match) => (match[1] ?? "").toLowerCase().replace(/[^a-z0-9 -]/g, "").replace(/ /g, "-"));
+
+  it("gives the registry install command, and the README holds no workspace: specifier", () => {
+    expect({ command: /^pnpm add @ocelle\/styles @ocelle\/tokens$/m.test(install), workspace: text.includes("workspace:") }).toEqual({ command: true, workspace: false });
+  });
+
+  it("states the @ocelle/tokens peer range ^<version>", () => {
+    const sentences = ["declares `@ocelle/tokens` as a peer dependency", `\`"@ocelle/tokens": "^${version}"\``];
+    expect(sentences.filter((sentence) => !flat(install).includes(sentence))).toEqual([]);
+  });
+
+  it("refers to the README's existing sections on the link order and serving the stylesheets and the font", () => {
+    const anchors = ["link-order", "content-security-policy"];
+    expect({ links: anchors.filter((anchor) => install.includes(`](#${anchor})`)), headings: anchors.filter((anchor) => slugs.includes(anchor)) }).toEqual({ links: anchors, headings: anchors });
+  });
+
+  it("names `npm audit signatures` as the way to verify signatures and provenance, and links the root RELEASING.md", () => {
+    expect({ audit: install.includes("`npm audit signatures`"), releasing: install.includes("](https://github.com/Ocelle-HQ/ocelle-components/blob/main/RELEASING.md)") }).toEqual({ audit: true, releasing: true });
   });
 });

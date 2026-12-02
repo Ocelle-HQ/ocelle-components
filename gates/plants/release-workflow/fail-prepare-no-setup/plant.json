@@ -1,0 +1,14 @@
+{
+  "expect": "fail",
+  "why": "prepare runs release-step without ./.github/actions/setup first, in both workflows, so it runs on the runner's Node (PLAN-FRESH-2-002, rule node-pin).",
+  "findings": [
+    {
+      "location": ".github/workflows/release-dry-run.yml:55",
+      "rule": "node-pin"
+    },
+    {
+      "location": ".github/workflows/release.yml:60",
+      "rule": "node-pin"
+    }
+  ]
+}

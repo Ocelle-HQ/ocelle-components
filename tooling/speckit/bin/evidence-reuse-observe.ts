@@ -456,11 +456,20 @@ function visualRuntime(context: Context, job: Job, rawJob: Json, run: HostedRun,
   tree: string, lines: readonly string[], receipt: AttemptReceipt): VisualRuntime {
   const { repo, repositoryId, baseTree } = context;
   // These blob IDs cover the audited CI job and shared setup. Re-audit before accepting a new version of either.
+  // 030 US1 (T019): ci.yml re-audited with the pack-contents job and the header's count of twenty required checks; the
+  // visual job, the shared setup and the runtime recorder are unchanged (the previous ci.yml blob was 6eb0ec30c806).
+  // 030 US2 (T033, operator decision reviews/phase-1/operator-ci-pin-decision.md): ci.yml re-audited with the
+  // release-readiness job, fetch-depth: 0 on the unit-tests-shard and unit-tests-full checkouts and the header's count
+  // of twenty-one; the visual job, the shared setup and the runtime recorder are unchanged (previous blob 0b807c7187df).
+  // 030 US3 (T041, T047, operator decision reviews/phase-1/operator-ci-pin-decision.md): ci.yml re-audited with the
+  // workflow_call trigger (inputs base and release), the inputs.base fallback of mutation-plan and mutation-shard, the
+  // Sign-off job's if: ${{ !inputs.release }}, the release-workflow job and the header's count of twenty-two; the visual
+  // job, the shared setup and the runtime recorder are unchanged (previous blob c7cf3b06a173).
   const workflowBlob = git(["rev-parse", `${tree}:${ciWorkflow}`]).toString().trim();
   const setupBlob = git(["rev-parse", `${tree}:.github/actions/setup/action.yml`]).toString().trim();
   const recorderPath = "tooling/speckit/bin/record-visual-runtime.ts";
   const runtimeRecorderBlob = git(["rev-parse", `${tree}:${recorderPath}`]).toString().trim();
-  requireEvidence(workflowBlob === "6eb0ec30c806e0c7d578c70cbc8beff48e8af534" &&
+  requireEvidence(workflowBlob === "89ebcb029608f532710915e9607732329bc04132" &&
     setupBlob === "3c8211a282364e46895d9bdc0d173f85402fddbf" &&
     runtimeRecorderBlob === "647183c3be8748956dae31357b7268be5503bf8c" &&
     git(["rev-parse", `${baseTree}:${ciWorkflow}`]).toString().trim() === workflowBlob &&

@@ -5,6 +5,12 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
+## 1.0.0 - 2026-11-28
+
+The first public release, 1.0.0, published to the public npm registry with provenance, in lockstep with
+`@ocelle/tokens` and `@ocelle/styles`: everything below is the package's public surface since its start, every element
+of the custom-elements manifest with its attributes, properties, slots, parts, events and entry points.
+
 **Initials account trigger (#91, MINOR).** A named `ocelle-button` can display one or two caller-supplied initials using its reflected `initials` property. It retains the native keyboard and activation behavior in standalone and personal-rail use.
 
 **Shared chrome icons (#91, MINOR).** Named controls can now use the `inbox`, `history`, `settings`, `notifications` and `appearance` glyphs in their decorative icon slots.

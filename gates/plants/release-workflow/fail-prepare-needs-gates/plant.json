@@ -1,0 +1,14 @@
+{
+  "expect": "fail",
+  "why": "prepare needs only release-base in both workflows, so it would pack while the gates run (FR-021, rule prepare-needs-gates).",
+  "findings": [
+    {
+      "location": ".github/workflows/release-dry-run.yml:44",
+      "rule": "prepare-needs-gates"
+    },
+    {
+      "location": ".github/workflows/release.yml:49",
+      "rule": "prepare-needs-gates"
+    }
+  ]
+}

@@ -98,6 +98,18 @@ jobs:
     name: Sandbox paths
     steps:
       - run: pnpm run gate:sandbox-paths
+  pack-contents:
+    name: Pack contents
+    steps:
+      - run: pnpm run gate:pack-contents
+  release-readiness:
+    name: Release readiness
+    steps:
+      - run: pnpm run gate:release-readiness
+  release-workflow:
+    name: Release workflow
+    steps:
+      - run: pnpm run gate:release-workflow
   plants:
     name: Plants
     steps:

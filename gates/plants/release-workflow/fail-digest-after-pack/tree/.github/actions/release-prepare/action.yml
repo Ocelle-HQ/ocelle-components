@@ -1,0 +1,82 @@
+# The pre-publish steps both release paths share (030 FR-021 to FR-023, FR-033; research.md R-10, R-11, R-12;
+# contracts/release-workflow.md § release-prepare): build, release readiness (with --tag when a tag is given), pack the
+# three packages, their SHA-256 digests directly after the pack, the pack-contents gate on those tarballs, the publish
+# dry run through release-step (never a bare npm publish), the tarball install rehearsal on a copy of the tarballs and
+# the provenance proof (install-check --rehearse). release.yml passes the pushed tag; release-dry-run.yml passes none.
+# Run it after actions/checkout (persist-credentials: false) and ./.github/actions/setup. Values reach the scripts
+# through the environment, never pasted into them.
+name: Release prepare
+description: Build, readiness, pack, digest, pack contents, publish dry run and the install rehearsals
+inputs:
+  tag:
+    description: The pushed tag (release.yml); empty in the dry run, which checks readiness without --tag
+    required: false
+    default: ""
+outputs:
+  sha256-tokens:
+    description: The SHA-256 of the @ocelle/tokens tarball
+    value: ${{ steps.digest.outputs.sha256-tokens }}
+  sha256-styles:
+    description: The SHA-256 of the @ocelle/styles tarball
+    value: ${{ steps.digest.outputs.sha256-styles }}
+  sha256-elements:
+    description: The SHA-256 of the @ocelle/elements tarball
+    value: ${{ steps.digest.outputs.sha256-elements }}
+  tarballs:
+    description: The directory holding the three tarballs
+    value: ${{ steps.pack.outputs.tarballs }}
+runs:
+  using: composite
+  steps:
+    - name: Build
+      shell: bash
+      run: pnpm --filter "./packages/*" -r build
+    - name: Release readiness
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+      run: |
+        if [[ -n "$TAG" ]]; then
+          pnpm run gate:release-readiness -- --tag "$TAG"
+        else
+          pnpm run gate:release-readiness
+        fi
+    - name: Pack
+      id: pack
+      shell: bash
+      run: |
+        tarballs="$RUNNER_TEMP/release-tarballs"
+        mkdir -p "$tarballs"
+        for dir in packages/tokens packages/styles packages/elements; do
+          (cd "$dir" && pnpm pack --pack-destination "$tarballs")
+        done
+        echo "tarballs=$tarballs" >> "$GITHUB_OUTPUT"
+    - name: Pack contents
+      shell: bash
+      env:
+        TARBALLS: ${{ steps.pack.outputs.tarballs }}
+      run: pnpm run gate:pack-contents -- --tarballs "$TARBALLS"
+    - name: Digest
+      id: digest
+      shell: bash
+      env:
+        TARBALLS: ${{ steps.pack.outputs.tarballs }}
+      run: node gates/bin/release-step.ts digest
+    - name: Publish dry run
+      shell: bash
+      env:
+        TARBALLS: ${{ steps.pack.outputs.tarballs }}
+      run: node gates/bin/release-step.ts dry-run
+    - name: Install check on a copy of the tarballs
+      shell: bash
+      env:
+        TARBALLS: ${{ steps.pack.outputs.tarballs }}
+      run: |
+        copy="$RUNNER_TEMP/install-check-tarballs"
+        rm -rf "$copy"
+        mkdir -p "$copy"
+        cp "$TARBALLS"/*.tgz "$copy"/
+        node gates/bin/install-check.ts --from-tarballs "$copy"
+    - name: Provenance proof
+      shell: bash
+      run: node gates/bin/install-check.ts --rehearse

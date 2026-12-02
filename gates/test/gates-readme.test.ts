@@ -82,10 +82,15 @@ describe("gates/README.md (002 FR-022)", () => {
     expect(plants.filter((plant) => !(row?.[4] ?? "").includes(plant))).toEqual([]);
   });
 
-  it("requires nineteen checks on main: main's fifteen, Storybook build, Visual regression and Accessibility (006 FR-023, plan decision 31), and Sandbox paths before Plants (op 023)", () => {
+  // Replaced by 030 (T008, FR-006): the pack-contents gate joins the required checks, as op 023's Sandbox paths did, so
+  // the list has twenty names with Pack contents before Plants (the operator adds it to the ruleset, O6).
+  // Replaced by 030 US2 (T024, FR-014): Release readiness joins them after Pack contents, twenty-one names.
+  // Replaced by 030 US3 (T037, FR-026): Release workflow joins them after Release readiness, twenty-two names.
+  it("requires twenty-two checks on main: main's fifteen, Storybook build, Visual regression and Accessibility (006 FR-023, plan decision 31), Sandbox paths (op 023), Pack contents, Release readiness and Release workflow (030) before Plants", () => {
     const required = section("Required checks on `main`");
-    expect(required).toContain("requires exactly these nineteen checks");
+    expect(required).toContain("requires exactly these twenty-two checks");
     const listed = required.split("\n").filter((line) => /^\d+\. /.test(line)).map((line) => line.replace(/^\d+\. /, ""));
+    expect(listed.slice(-4)).toEqual(["Pack contents", "Release readiness", "Release workflow", "Plants"]);
     expect(listed).toEqual([
       "Typecheck",
       "Code lint",
@@ -105,6 +110,9 @@ describe("gates/README.md (002 FR-022)", () => {
       "Visual regression",
       "Accessibility",
       "Sandbox paths",
+      "Pack contents",
+      "Release readiness",
+      "Release workflow",
       "Plants",
     ]);
   });
@@ -230,6 +238,137 @@ describe("gates/README.md (op 023)", () => {
         "pass-allowed-files",
         "pass-binary-file",
         "pass-near-misses",
+      ],
+      unlisted: [],
+    });
+  });
+});
+
+// 030 T008 (FR-006; contracts/pack-contents-gate.md): the pack-contents gate in "The gates", with its check, its command
+// and the eighteen plants of gates/plants/pack-contents/ (fail, pass and breaking).
+describe("gates/README.md (030)", () => {
+  it("lists pack-contents in The gates with its check, its command and its eighteen plants", () => {
+    const row = rows(section("The gates")).find((cells) => cells[0] === "`pack-contents`");
+    const dir = new URL("../plants/pack-contents/", import.meta.url);
+    const plants = existsSync(dir) ? readdirSync(dir).sort() : [];
+    expect({ cells: row?.slice(0, 3), plants, unlisted: plants.filter((plant) => !(row?.[4] ?? "").includes(`\`${plant}\``)) }).toEqual({
+      cells: ["`pack-contents`", "Pack contents", "`pnpm run gate:pack-contents`"],
+      plants: [
+        "break-manifest-invalid",
+        "break-tarball-unreadable",
+        "fail-export-missing",
+        "fail-extra-file",
+        "fail-license-missing",
+        "fail-notice-differs",
+        "fail-npmrc",
+        "fail-ofl-differs",
+        "fail-ofl-missing",
+        "fail-peer-exact",
+        "fail-private",
+        "fail-repository-directory",
+        "fail-sandbox-path",
+        "fail-test-file",
+        "fail-version-skew",
+        "fail-workspace-peer",
+        "pass-minimal",
+        "pass-star-export",
+      ],
+      unlisted: [],
+    });
+  });
+});
+
+// 030 US2 (T024, FR-014; contracts/release-readiness-gate.md): the release-readiness gate in "The gates", with its check,
+// its command and the thirty-one plants of gates/plants/release-readiness/ (fail, pass and breaking).
+describe("gates/README.md (030 US2)", () => {
+  it("lists release-readiness in The gates with its check, its command and its thirty-one plants", () => {
+    const row = rows(section("The gates")).find((cells) => cells[0] === "`release-readiness`");
+    const dir = new URL("../plants/release-readiness/", import.meta.url);
+    const plants = existsSync(dir) ? readdirSync(dir).sort() : [];
+    expect({ cells: row?.slice(0, 3), plants, unlisted: plants.filter((plant) => !(row?.[4] ?? "").includes(`\`${plant}\``)) }).toEqual({
+      cells: ["`release-readiness`", "Release readiness", "`pnpm run gate:release-readiness`"],
+      plants: [
+        "break-gap-rows-invalid",
+        "break-shallow",
+        "fail-allowlist-no-reason",
+        "fail-allowlist-stale",
+        "fail-changelog-missing-element",
+        "fail-changelog-missing-token-group",
+        "fail-changelog-undated",
+        "fail-row-spec-only",
+        "fail-row-unmet",
+        "fail-rows-reworded",
+        "fail-secret-anthropic",
+        "fail-secret-aws",
+        "fail-secret-deleted-later",
+        "fail-secret-env-assignment",
+        "fail-secret-github",
+        "fail-secret-google",
+        "fail-secret-npm",
+        "fail-secret-npmrc",
+        "fail-secret-openai",
+        "fail-secret-private-key",
+        "fail-secret-slack",
+        "fail-tag-mismatch",
+        "fail-unreleased-not-empty",
+        "fail-version-skew",
+        "pass-allowlisted",
+        "pass-env-variable",
+        "pass-lockfile-integrity",
+        "pass-npmrc-variable",
+        "pass-repository",
+        "pass-rule-prose",
+        "pass-token-prefix",
+      ],
+      unlisted: [],
+    });
+  });
+});
+
+// 030 US3 (T037, FR-026; contracts/release-workflow.md § release-workflow gate): the release-workflow gate in "The
+// gates", with its check, its command and the thirty-three plants of gates/plants/release-workflow/ (one fail plant per
+// rule, among them the eleven the contract names, two pass plants and the breaking plant).
+describe("gates/README.md (030 US3)", () => {
+  it("lists release-workflow in The gates with its check, its command and its thirty-three plants", () => {
+    const row = rows(section("The gates")).find((cells) => cells[0] === "`release-workflow`");
+    const dir = new URL("../plants/release-workflow/", import.meta.url);
+    const plants = existsSync(dir) ? readdirSync(dir).sort() : [];
+    expect({ cells: row?.slice(0, 3), plants, unlisted: plants.filter((plant) => !(row?.[4] ?? "").includes(`\`${plant}\``)) }).toEqual({
+      cells: ["`release-workflow`", "Release workflow", "`pnpm run gate:release-workflow`"],
+      plants: [
+        "break-not-yaml",
+        "fail-bare-dry-run",
+        "fail-destructive-npm",
+        "fail-digest-after-pack",
+        "fail-digest-in-artifact",
+        "fail-dry-run-can-publish",
+        "fail-dry-run-gates-base",
+        "fail-dry-run-graph-drift",
+        "fail-dry-run-graph-extra-input",
+        "fail-dry-run-no-concurrency",
+        "fail-dry-run-verdict-not-always",
+        "fail-dry-run-verdict-partial-needs",
+        "fail-id-token-outside-publish",
+        "fail-install-check-needs-publish",
+        "fail-persisted-credentials",
+        "fail-prepare-needs-gates",
+        "fail-prepare-no-setup",
+        "fail-publish-extra-write",
+        "fail-publish-needs-prepare",
+        "fail-publish-node-pin",
+        "fail-publish-not-in-environment",
+        "fail-publish-order",
+        "fail-publish-rebuilds",
+        "fail-rehearse-in-prepare",
+        "fail-release-input-caller",
+        "fail-secret-read",
+        "fail-signoff-skipped-on-pr",
+        "fail-token-env",
+        "fail-trigger",
+        "fail-unpinned-action",
+        "fail-workflow-permissions",
+        "pass-local-action",
+        "pass-repository",
       ],
       unlisted: [],
     });

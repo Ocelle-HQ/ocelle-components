@@ -30,6 +30,9 @@
     "gate:visual": "node gates/bin/visual.ts",
     "gate:axe": "node gates/bin/axe.ts",
     "gate:sandbox-paths": "node gates/bin/sandbox-paths.ts",
+    "gate:pack-contents": "node gates/bin/pack-contents.ts",
+    "gate:release-readiness": "node gates/bin/release-readiness.ts",
+    "gate:release-workflow": "node gates/bin/release-workflow.ts",
     "visual:update": "node gates/bin/baselines.ts"
   },
   "devDependencies": {
@@ -55,6 +58,7 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.0",
     "vite": "8.3.5",
-    "vitest": "5.0.5"
+    "vitest": "5.0.5",
+    "yaml": "2.9.1"
   }
 }

@@ -2,7 +2,9 @@
 // the repository's configuration set (with the token source since 002, contracts/gates.md § Configuration set),
 // `commit-repo` builds a git history from a plant's commits.txt on an empty signed-off base commit, and
 // `mutation-repo` commits the configuration set with the plant's `base/`, then its `head/`, and since op 023
-// `tracked-tree` commits the plant's `tree/` alone, its sandbox markers expanded (expandMarkers). node_modules is linked from
+// `tracked-tree` commits the plant's `tree/` alone, its sandbox markers expanded (expandMarkers), and since 030
+// `pack-tree` lays `tree/` over the configuration set and archives each `tree/packages/<name>/` with plain tar into
+// `tarballs/<name>.tgz`, the root licence files copied in (licenceCopies, parseOmit). node_modules is linked from
 // the repository in each but a tracked-tree root. A repo-tree plant may state its change of the token source, the pair list or the generator
 // in a delta.json, by key (002 contracts/gates.md § Configuration set, *Plant deltas*). Since 006 (research.md R-16)
 // the configuration set holds the Storybook workspace, storybook/node_modules is linked as well (unless plant.json
@@ -10,11 +12,12 @@
 // entries and their plan files for delta.json `exceptions: "repository"`). The decisions (configurationSet,
 // packagePaths, carriesConfiguration, parseCommits, recordsOf, parentRecords, identityEnv, baseCommit, ignoreMissing,
 // parseDelta, treeProblems, moduleLinks, exceptionPlans, rootExceptions, checkWrapper, applyPairChanges,
-// overridesText, expandMarkers) are pure and tested in process (gates/test/plant-repo.test.ts); the builders only copy and write
+// overridesText, expandMarkers, parseOmit, licenceCopies) are pure and tested in process (gates/test/plant-repo.test.ts); the builders only copy and write
 // files and run git with their results (the process boundary, tested by gates/test/integration/plant-repo.test.ts).
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdir, readdir, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -22,6 +25,8 @@ import type { TokenOverride } from "../../packages/tokens/src/generate.ts";
 import { directoryNames, filePaths } from "./entries.ts";
 import type { Plant } from "./plant-judge.ts";
 import { decode, encode } from "./png.ts";
+import { plantedSecret, secretRules } from "./secret-scan.ts";
+import type { SecretRule } from "./secret-scan.ts";
 
 /** One record of a commit plant's commits.txt. */
 export interface CommitSpec {
@@ -31,6 +36,14 @@ export interface CommitSpec {
   readonly parent?: number;
   /** For a merge record: the numbers of the two earlier records (0 for the base commit) it merges. */
   readonly merge?: readonly [number, number];
+  /** Since 030 (research.md R-17): the plant directory whose files are laid over the previous commit's tree. */
+  readonly files?: string;
+  /** Since 030: the paths removed from that tree. */
+  readonly delete?: readonly string[];
+  /** Since 030: the files a generated value of a secret-scan rule is appended to, at plant time. */
+  readonly secrets?: readonly { readonly rule: string; readonly path: string }[];
+  /** Since 030: the record's commit is a shallow boundary (`.git/shallow`), as in a depth-limited clone. */
+  readonly shallow?: true;
 }
 
 /** The root files of the configuration set (research.md R-10). */
@@ -93,23 +106,56 @@ const storybookFiles = [
 /** The parts of the configuration set a repository may not hold yet: copied when present. */
 const optionalConfiguration = new Set(["storybook/baselines"]);
 
-/** The configuration set copied into every temporary repository: these root files, plus per package dir. */
-export function configurationSet(packageDirs: readonly string[]): string[] {
+/**
+ * The release inputs (030 research.md R-17): the workflows and the shared action, gates/release/, the gap-table source,
+ * the root licence files (the pack-tree builder copies them into the package trees) and the font licence the tokens
+ * identical entry names; then per package its changelog, the stylesheets of packages/styles/src/ and each spec's
+ * verification.md.
+ */
+const releaseFiles = [
+  ".github/workflows",
+  ".github/actions",
+  "gates/release",
+  "specs/030-release-v1/sources/issue-1-gap-table.md",
+  "LICENSE",
+  "NOTICE",
+  "THIRD_PARTY_NOTICES",
+  "packages/tokens/fonts/OFL.txt",
+];
+
+/** A spec's verification.md, which a spec directory may lack (specs/003-base-styles has none; 030 research.md R-17). */
+const verification = /^specs\/[^/]+\/verification\.md$/;
+
+/**
+ * The configuration set copied into every temporary repository: these root files, plus per package dir, and since 030
+ * the release inputs, with each stylesheet of packages/styles/src/ (by file name) and each spec dir's verification.md;
+ * an entry listed twice (base.css) is copied once.
+ */
+export function configurationSet(packageDirs: readonly string[], specDirs: readonly string[] = [], styleSheets: readonly string[] = []): string[] {
   return [
-    ...rootConfiguration,
-    ...packageDirs.flatMap((dir) => [`${dir}/package.json`, `${dir}/tsconfig.json`]),
-    "gates/eslint",
-    "gates/stylelint",
-    ...tokenFiles,
-    ...elementFiles,
-    ...optionalElementFiles,
-    ...storybookFiles,
+    ...new Set([
+      ...rootConfiguration,
+      ...packageDirs.flatMap((dir) => [`${dir}/package.json`, `${dir}/tsconfig.json`]),
+      "gates/eslint",
+      "gates/stylelint",
+      ...tokenFiles,
+      ...elementFiles,
+      ...optionalElementFiles,
+      ...storybookFiles,
+      ...releaseFiles,
+      ...packageDirs.map((dir) => `${dir}/CHANGELOG.md`),
+      ...styleSheets.map((name) => `packages/styles/src/${name}`),
+      ...specDirs.map((dir) => `${dir}/verification.md`),
+    ]),
   ];
 }
 
-/** Whether a configuration-set entry may be absent from the repository, and is then not copied (005 research.md R-12). */
+/**
+ * Whether a configuration-set entry may be absent from the repository, and is then not copied (005 research.md R-12):
+ * the element files, storybook/baselines and, since 030, a spec's verification.md.
+ */
 export function mayBeAbsent(path: string): boolean {
-  return optionalElementFiles.includes(path) || optionalConfiguration.has(path);
+  return optionalElementFiles.includes(path) || optionalConfiguration.has(path) || verification.test(path);
 }
 
 /**
@@ -148,6 +194,10 @@ export function parseCommits(text: string): CommitSpec[] {
     let author: string | undefined;
     let parent: number | undefined;
     let merge: [number, number] | undefined;
+    let files: string | undefined;
+    const deleted: string[] = [];
+    const secrets: { rule: string; path: string }[] = [];
+    let shallow = false;
     for (const line of head) {
       const header = /^([\w-]+): (.*)/.exec(line);
       if (header === null) throw new Error(`${at}: unknown header ${line}`);
@@ -165,14 +215,52 @@ export function parseCommits(text: string): CommitSpec[] {
           throw new Error(`${at}: merge ${value} must name two different earlier records`);
         }
         merge = [a, b];
+      } else if (key === "files") {
+        // 030 research.md R-17: a plant directory laid over the previous commit's tree.
+        if (files !== undefined) throw new Error(`${at}: files is given twice`);
+        if (!inside(value)) throw new Error(`${at}: files ${value} must be a directory inside the plant`);
+        files = value;
+      } else if (key === "delete") {
+        if (!inside(value)) throw new Error(`${at}: delete ${value} must be a path inside the repository`);
+        deleted.push(value);
+      } else if (key === "secret") {
+        // A split gives at least one item, so the rule is always a string.
+        const [rule, path = "", extra] = value.split(" ") as [string, ...string[]];
+        if (!secretRules.includes(rule as SecretRule) || !inside(path) || extra !== undefined) {
+          throw new Error(`${at}: secret ${value} must name a secret-scan rule and a path`);
+        }
+        secrets.push({ rule, path });
+      } else if (key === "shallow") {
+        // 030: the release-readiness breaking plant break-shallow, a repository as a depth-limited clone leaves it.
+        if (value !== "true") throw new Error(`${at}: shallow must be true`);
+        shallow = true;
       } else {
         throw new Error(`${at}: unknown header ${key}`);
       }
     }
     if (author === undefined) throw new Error(`${at} has no author`);
     if (message === "") throw new Error(`${at} has no message`);
-    return { author, message, ...(parent === undefined ? {} : { parent }), ...(merge === undefined ? {} : { merge }) };
+    return {
+      author,
+      message,
+      ...(parent === undefined ? {} : { parent }),
+      ...(merge === undefined ? {} : { merge }),
+      ...(files === undefined ? {} : { files }),
+      ...(deleted.length === 0 ? {} : { delete: deleted }),
+      ...(secrets.length === 0 ? {} : { secrets }),
+      ...(shallow ? { shallow: true as const } : {}),
+    };
   });
+}
+
+/** Whether a commit plant's base commit holds the configuration set (030 research.md R-17): the readiness plants'. */
+export function hasConfigurationBase(plant: string): boolean {
+  return posix.basename(posix.dirname(plant)) === "release-readiness";
+}
+
+/** Whether a commits.txt path stays inside the directory it is relative to: not empty, not absolute, no `..`. */
+function inside(path: string): boolean {
+  return path !== "" && !posix.isAbsolute(path) && !posix.normalize(path).split("/").includes("..");
 }
 
 /** The records of a commit plant's commits.txt; none when the plant has no commits.txt (an empty range). */
@@ -493,8 +581,13 @@ async function git(dir: string, args: readonly string[], env: Record<string, str
 async function copyConfiguration(repo: string, into: string, unlinked?: readonly string[]): Promise<void> {
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
   const packages = packagePaths(directoryNames(await readdir(join(repo, "packages"), { withFileTypes: true })));
+  // 030 research.md R-17: each spec directory (for its verification.md) and each stylesheet of packages/styles/src/.
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
-  for (const path of configurationSet(packages)) {
+  const specs = directoryNames(await readdir(join(repo, "specs"), { withFileTypes: true }).catch(() => [])).map((name) => `specs/${name}`);
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+  const sheets = (await readdir(join(repo, "packages/styles/src")).catch(() => [])).filter((name) => name.endsWith(".css"));
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+  for (const path of configurationSet(packages, specs, sheets)) {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
     const copied = cp(join(repo, path), join(into, path), { recursive: true });
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "rejects building from a repository root without %s, naming it" and "builds from a repository root without the element files that may be absent, leaving them out", and "buildRepoTree: the Storybook workspace (006 research.md R-16) copies storybook/baselines when the repository holds it"
@@ -628,30 +721,65 @@ export async function buildRepoTree(repo: string, plant: string, into: string, s
 }
 
 /**
- * A git repository in `into`: an empty signed-off base commit, then one commit per record of the plant's commits.txt
- * (none when the plant has no commits.txt: HEAD is the base commit and the range base..HEAD is empty).
+ * A git repository in `into`: a signed-off base commit, then one commit per record of the plant's commits.txt (none when
+ * the plant has no commits.txt: HEAD is the base commit and the range base..HEAD is empty). The base commit's tree is
+ * empty, or with `repo` (the readiness plants, hasConfigurationBase; 030 research.md R-17) the configuration set of
+ * `repo`, node_modules linked and untracked. Each record's commit starts from its first parent's tree, lays its `files:`
+ * directory over it, removes its `delete:` paths and appends a generated value of each `secret:` rule (plantedSecret,
+ * seeded by the record number and the path, so every build writes the same value and no plant holds one).
  */
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
-export async function buildCommitRepo(plant: string, into: string): Promise<{ readonly base: string; readonly commits: readonly string[] }> {
+export async function buildCommitRepo(plant: string, into: string, repo?: string): Promise<{ readonly base: string; readonly commits: readonly string[] }> {
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
   const records = recordsOf(await readFile(join(plant, "commits.txt"), "utf8").catch(ignoreMissing));
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the files, delete and secret headers (030) commits the configuration set as the signed-off base, then each record's files, deletions and generated secret over the tree before it"
+  if (repo !== undefined) await copyConfiguration(repo, into);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
   await git(into, ["init", "-q", "-b", "main"]);
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the files, delete and secret headers (030) commits the configuration set as the signed-off base, then each record's files, deletions and generated secret over the tree before it"
+  await writeFile(join(into, ".git", "info", "exclude"), "node_modules\n");
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
-  const tree = await git(into, ["hash-object", "-t", "tree", "-w", "/dev/null"]);
+  await git(into, ["add", "-A"]);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
   const { author, message } = baseCommit();
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
-  const hashes = [await git(into, ["commit-tree", tree, "-m", message], identityEnv(author))];
+  const hashes = [await git(into, ["commit-tree", await git(into, ["write-tree"]), "-m", message], identityEnv(author))];
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
   for (const [index, record] of records.entries()) {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
-    const parentArgs = parentRecords(record, index).flatMap((parent) => ["-p", String(hashes[parent])]);
+    const parents = parentRecords(record, index).map((parent) => String(hashes[parent]));
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
-    hashes.push(await git(into, ["commit-tree", tree, ...parentArgs, "-m", record.message], identityEnv(record.author)));
+    await git(into, ["read-tree", "--reset", "-u", String(parents[0])]);
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the files, delete and secret headers (030) commits the configuration set as the signed-off base, then each record's files, deletions and generated secret over the tree before it"
+    if (record.files !== undefined) await cp(join(plant, record.files), into, { recursive: true });
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the files, delete and secret headers (030) commits the configuration set as the signed-off base, then each record's files, deletions and generated secret over the tree before it"
+    for (const path of record.delete ?? []) {
+      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the files, delete and secret headers (030) fails to build a record that deletes a path the tree does not hold, naming it"
+      await rm(join(into, path), { recursive: true }).catch(() => {
+        // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the files, delete and secret headers (030) fails to build a record that deletes a path the tree does not hold, naming it"
+        throw new Error(`record ${String(index + 1)}: delete ${path}: the tree holds no such path`);
+      });
+    }
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the files, delete and secret headers (030) commits the configuration set as the signed-off base, then each record's files, deletions and generated secret over the tree before it"
+    for (const { rule, path } of record.secrets ?? []) {
+      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the files, delete and secret headers (030) commits the configuration set as the signed-off base, then each record's files, deletions and generated secret over the tree before it"
+      await mkdir(dirname(join(into, path)), { recursive: true });
+      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the files, delete and secret headers (030) commits the configuration set as the signed-off base, then each record's files, deletions and generated secret over the tree before it"
+      await appendFile(join(into, path), `${plantedSecret(rule as SecretRule, `${String(index + 1)}:${path}`)}\n`);
+    }
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
+    await git(into, ["add", "-A"]);
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
+    const tree = await git(into, ["write-tree"]);
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
+    hashes.push(await git(into, ["commit-tree", tree, ...parents.flatMap((parent) => ["-p", parent]), "-m", record.message], identityEnv(record.author)));
   }
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
   await git(into, ["reset", "-q", "--hard", String(hashes.at(-1))]);
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the shallow header (030) writes the commit of the record with shallow: true to .git/shallow, so the repository is shallow at that commit"
+  const boundaries = records.flatMap((record, index) => (record.shallow === true ? [String(hashes[index + 1])] : []));
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo: the shallow header (030) writes the commit of the record with shallow: true to .git/shallow, so the repository is shallow at that commit" and "buildCommitRepo: the shallow header (030) leaves a repository built without the header whole: not shallow, no .git/shallow, every record's commit reachable"
+  if (boundaries.length > 0) await writeFile(join(into, ".git", "shallow"), `${boundaries.join("\n")}\n`);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildCommitRepo makes an empty base commit signed off by Plant Base, then one commit per record, with real merges"
   return { base: String(hashes[0]), commits: hashes.slice(1) };
 }
@@ -706,6 +834,86 @@ export async function buildTrackedTree(plant: string, into: string): Promise<voi
   await git(into, ["add", "-A"]);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildTrackedTree (op 023) commits the expanded tree as Plant Base, without plant.json, configuration or node_modules, leaving a clean work tree"
   await git(into, ["commit", "-q", "-m", "Plant base"], identityEnv(baseCommit().author));
+}
+
+/** The tree paths of a pack-tree plant's omit.txt (030 research.md R-17): one per line, trimmed, no blank line or # comment. */
+export function parseOmit(text: string | undefined): string[] {
+  return (text ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !line.startsWith("#"));
+}
+
+/** A root licence file the pack-tree builder copies into a package tree: from the root path, to the tree path. */
+export interface LicenceCopy {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** The packages that ship THIRD_PARTY_NOTICES (030 research.md R-04): tokens (the font) and elements (Lit). */
+const thirdPartyPackages = ["tokens", "elements"];
+
+/**
+ * The root licence files the pack-tree builder copies into a plant's package trees (030 research.md R-17, analysis
+ * C2), package by package: LICENSE and NOTICE into every one, THIRD_PARTY_NOTICES into tokens and elements, each unless
+ * the tree ships that file itself or the plant's omit.txt lists its tree path.
+ */
+export function licenceCopies(packages: readonly string[], treePaths: readonly string[], omitted: readonly string[]): LicenceCopy[] {
+  return packages.flatMap((name) =>
+    ["LICENSE", "NOTICE", ...(thirdPartyPackages.includes(name) ? ["THIRD_PARTY_NOTICES"] : [])]
+      .map((from) => ({ from, to: `packages/${name}/${from}` }))
+      .filter(({ to }) => !treePaths.includes(to) && !omitted.includes(to)),
+  );
+}
+
+/**
+ * A pack-tree root in `into` (030 research.md R-17): the configuration set of `repo` with the plant's `tree/` laid over
+ * it, and in `into`/tarballs one `<name>.tgz` per `tree/packages/<name>/`, archived with plain tar under `package/` as
+ * the tree holds it (no build, no pnpm pack; sandbox markers expanded), with the root licence files of licenceCopies
+ * copied in from `into`. A tarball the tree places in `tarballs/` stays.
+ */
+// Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+export async function buildPackTree(repo: string, plant: string, into: string): Promise<void> {
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+  await copyConfiguration(repo, into);
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+  await layOver(plant, "tree", into);
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) keeps a tarball the tree places in tarballs/ beside the built ones, and builds none without package trees"
+  await mkdir(join(into, "tarballs"), { recursive: true });
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+  const tree = join(plant, "tree");
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+  const paths = filePaths(await readdir(tree, { recursive: true, withFileTypes: true }).catch(() => []), tree);
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) keeps a tarball the tree places in tarballs/ beside the built ones, and builds none without package trees"
+  const packages = directoryNames(await readdir(join(tree, "packages"), { withFileTypes: true }).catch(() => []));
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+  const copies = licenceCopies(packages, paths, parseOmit(await readFile(join(plant, "omit.txt"), "utf8").catch(ignoreMissing)));
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+  const staging = await mkdtemp(join(tmpdir(), "ocelle-pack-tree-"));
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+  try {
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+    for (const name of packages) {
+      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+      const own = `packages/${name}/`;
+      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+      const stage = join(staging, name, "package");
+      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+      for (const path of paths.filter((file) => file.startsWith(own))) {
+        // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+        await mkdir(dirname(join(stage, path.slice(own.length))), { recursive: true });
+        // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+        await writeFile(join(stage, path.slice(own.length)), expandMarkers(await readFile(join(tree, path))));
+      }
+      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+      for (const { from, to } of copies.filter((copy) => copy.to.startsWith(own))) await cp(join(into, from), join(stage, to.slice(own.length)));
+      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+      await run("tar", ["--format=ustar", "-czf", join(into, "tarballs", `${name}.tgz`), "-C", join(staging, name), "package"]);
+    }
+  } finally {
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+    await rm(staging, { recursive: true, force: true });
+  }
 }
 
 /** A git repository in `into`: the configuration set and the plant's `base/`, then a commit with its `head/`. */

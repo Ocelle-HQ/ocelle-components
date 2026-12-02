@@ -1222,11 +1222,17 @@ describe("packages/elements/README.md", () => {
     expect({ intro: flat(text.split(/^## /m)[0] ?? "").includes("`ocelle-event-timeline`, an event history"), section: /^## `ocelle-event-timeline`$/m.test(text) }).toEqual({ intro: true, section: true });
   });
 
-  it("names the @ocelle/tokens peer dependency of package.json", () => {
+  // Replaced by 030 (T009): the first release replaces the internal `0.0.0` state: FR-001, FR-002, FR-003, FR-042. The
+  // manifest's peer is workspace:^<v> (<v> the tokens version) and the README states the packed range, ^<v>, with no
+  // workspace: specifier left.
+  it("names the @ocelle/tokens peer dependency of package.json as the packed range, with no workspace: specifier", () => {
     const manifest = JSON.parse(read("package.json")) as { peerDependencies?: Record<string, string> };
-    const pin = manifest.peerDependencies?.["@ocelle/tokens"];
-    expect(pin).toBe("workspace:0.0.0");
-    expect(readme).toContain(`"@ocelle/tokens": "${String(pin)}"`);
+    const tokens = (JSON.parse(read("../tokens/package.json")) as { version: string }).version;
+    expect({ pin: manifest.peerDependencies?.["@ocelle/tokens"], range: readme.includes(`"@ocelle/tokens": "^${tokens}"`), workspace: readme.includes("workspace:") }).toEqual({
+      pin: `workspace:^${tokens}`,
+      range: true,
+      workspace: false,
+    });
   });
 });
 
@@ -1793,10 +1799,13 @@ describe("packages/elements/README.md: ocelle-code-block (020)", () => {
   });
 });
 
+// Replaced by 030 US2 (T025; FR-005, research.md R-09): the first release turns the Unreleased content into the dated
+// 1.0.0 entry, so these cases read the `## 1.0.0 - <YYYY-MM-DD>` section (its heading must exist in that form) and its
+// `### Added`, with the same statements (reviews/phase-2/replaced-tests.md).
 describe("packages/elements/CHANGELOG.md", () => {
   const changelog = read("CHANGELOG.md");
-  const unreleased = /^## Unreleased\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(changelog)?.[1] ?? "";
-  const added = flat(/^### Added\n([\s\S]*?)(?=^### |(?![\s\S]))/m.exec(unreleased)?.[1] ?? "");
+  const released = /^## 1\.0\.0 - \d{4}-\d{2}-\d{2}\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(changelog)?.[1] ?? "";
+  const releasedAdded = flat(/^### Added\n([\s\S]*?)(?=^### |(?![\s\S]))/m.exec(released)?.[1] ?? "");
 
   it.each([
     "`ocelle-icon`",
@@ -1998,23 +2007,23 @@ describe("packages/elements/CHANGELOG.md", () => {
     // 018 phase 5 (tasks.md T048): the interactive pill's event and states
     "`ocelle-pill-tag-activate`",
     ...["chevron-start", "chevron-end", "chevron-up", "chevron-down", "arrow-start", "arrow-end", "menu", "close", "folder", "file", "search", "table", "copy"].map((name) => `\`${name}\``),
-  ])("names %s under Unreleased / Added (constitution VII, FR-031, SC-008)", (surface) => {
-    expect(added).toContain(surface);
+  ])("names %s in the dated 1.0.0 entry / Added (constitution VII, FR-031, SC-008)", (surface) => {
+    expect(releasedAdded).toContain(surface);
   });
 
   // 019 phase 1 (T081): the overflow-region module's block-axis option, an internal change.
   it("records the step indicator and its standalone entry as a minor addition", () => {
-    expect(flat(unreleased)).toContain("Step indicator (#87). `ocelle-step-indicator` and its standalone entry are a MINOR addition");
+    expect(flat(released)).toContain("Step indicator (#87). `ocelle-step-indicator` and its standalone entry are a MINOR addition");
   });
 
   it("names the overflow-region module's block-axis option as an internal change with no effect on ocelle-scroller or ocelle-workflow-board", () => {
-    expect(flat(unreleased)).toContain("The overflow-region module gains a block-axis option, used only by `ocelle-data-table` with `sticky-header`; an internal change with no effect on `ocelle-scroller` or `ocelle-workflow-board`");
+    expect(flat(released)).toContain("The overflow-region module gains a block-axis option, used only by `ocelle-data-table` with `sticky-header`; an internal change with no effect on `ocelle-scroller` or `ocelle-workflow-board`");
   });
 
   // 014 phase 4 (plan decision 1) raised the floor to Chromium 125 for custom states; 012 raised it again to Chromium
   // 135, so since the second merge of main the entry names what the segment needs within the merged floor.
-  it("records that ocelle-segment's custom states need Chromium 125 and WebKit 17.4, within the Chromium 135 floor, under Unreleased (014 phase 4, plan decision 1)", () => {
-    expect(flat(unreleased)).toContain("`ocelle-segment` uses custom states (`:state()`), which need Chromium 125 and WebKit 17.4: within the engine floor of Chromium 135 and WebKit 17.4 that `ocelle-button` sets (below)");
+  it("records that ocelle-segment's custom states need Chromium 125 and WebKit 17.4, within the Chromium 135 floor, in the dated 1.0.0 entry (014 phase 4, plan decision 1)", () => {
+    expect(flat(released)).toContain("`ocelle-segment` uses custom states (`:state()`), which need Chromium 125 and WebKit 17.4: within the engine floor of Chromium 135 and WebKit 17.4 that `ocelle-button` sets (below)");
   });
 });
 
@@ -2149,20 +2158,22 @@ describe("packages/elements/README.md examples, one per consumer use (014 SC-009
  * 014 phase 7 (T111, plan.md VII): the Unreleased lead names this feature's MINOR change, the nine elements, the six
  * events and the custom states' Chromium 125 / WebKit 17.4 within the merged floor (reviews/phase-4/decision-1.md).
  */
+// Replaced by 030 US2 (T025; FR-005): the lead is the dated 1.0.0 entry's, before its first `###` heading, which holds
+// the Unreleased lead the first release moved there; "" while the heading is missing or not in its form.
 describe("packages/elements/CHANGELOG.md MINOR entry (014 T111)", () => {
-  const unreleased = /^## Unreleased\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(read("CHANGELOG.md"))?.[1] ?? "";
-  const lead = flat(unreleased.slice(0, Math.max(unreleased.indexOf("### "), 0)));
+  const released = /^## 1\.0\.0 - \d{4}-\d{2}-\d{2}\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(read("CHANGELOG.md"))?.[1] ?? "";
+  const releaseLead = flat(released.slice(0, Math.max(released.indexOf("### "), 0)));
 
   it("states that the selection and input elements are a MINOR change", () => {
-    expect(lead).toContain("Selection and input elements, a MINOR change");
+    expect(releaseLead).toContain("Selection and input elements, a MINOR change");
   });
 
   it.each([...selectionElements, ...selectionEvents])("names `%s`", (name) => {
-    expect(lead).toContain(`\`${name}\``);
+    expect(releaseLead).toContain(`\`${name}\``);
   });
 
   it("names the custom states' Chromium 125 and WebKit 17.4 within the release's Chromium 135 and WebKit 17.4 floor", () => {
-    expect(lead).toContain("which need Chromium 125 and WebKit 17.4, within the release's engine floor of Chromium 135 and WebKit 17.4");
+    expect(releaseLead).toContain("which need Chromium 125 and WebKit 17.4, within the release's engine floor of Chromium 135 and WebKit 17.4");
   });
 });
 
@@ -2191,6 +2202,13 @@ describe("NOTICE: the repository's Apache-2.0 notice with the trademark note (FR
   ])("states: %s", (statement) => {
     expect(notice).toContain(flat(statement));
   });
+
+  // 030 T009, T011 (research R-04): the identical rule ships the NOTICE in all three packages, so it says so, and where
+  // THIRD_PARTY_NOTICES is.
+  it("says that each published @ocelle package holds a copy and where THIRD_PARTY_NOTICES is (030)", () => {
+    const statements = ["Each published @ocelle package holds a copy", "in this repository and in the @ocelle/tokens and @ocelle/elements packages"];
+    expect(statements.filter((statement) => !notice.includes(flat(statement)))).toEqual([]);
+  });
 });
 
 describe("THIRD_PARTY_NOTICES: the Lit entry (FR-029)", () => {
@@ -2211,5 +2229,35 @@ describe("THIRD_PARTY_NOTICES: the Lit entry (FR-029)", () => {
   it("ships Lit's licence text unchanged as licenses/lit-BSD-3-Clause.txt", () => {
     expect(read("licenses/lit-BSD-3-Clause.txt")).toBe(read("node_modules/lit/LICENSE"));
     expect(read("licenses/lit-BSD-3-Clause.txt")).toContain("BSD 3-Clause License");
+  });
+});
+
+// 030 US5 (T058; FR-042, Story 5 scenario 2, research.md R-15): the README's `## Install` section gives the registry
+// install command, the `@ocelle/tokens` peer range `^<v>` (<v> read from the tokens package.json, so a version bump
+// changes no test), a reference to the README's existing section on linking `tokens.css` first (which serves the
+// font), how to verify signatures and provenance, and a link to the root RELEASING.md; no `workspace:` specifier is
+// left.
+describe("packages/elements/README.md: the install section (030 US5)", () => {
+  const text = read("README.md");
+  const install = /^## Install\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text)?.[1] ?? "";
+  const version = (JSON.parse(read("../tokens/package.json")) as { version: string }).version;
+  const slugs = [...text.matchAll(/^#{2,6} (.+)$/gm)].map((match) => (match[1] ?? "").toLowerCase().replace(/[^a-z0-9 -]/g, "").replace(/ /g, "-"));
+
+  it("gives the registry install command, and the README holds no workspace: specifier", () => {
+    expect({ command: /^pnpm add @ocelle\/elements @ocelle\/tokens$/m.test(install), workspace: text.includes("workspace:") }).toEqual({ command: true, workspace: false });
+  });
+
+  it("states the @ocelle/tokens peer range ^<version>", () => {
+    const sentences = ["declares `@ocelle/tokens` as a peer dependency", `\`"@ocelle/tokens": "^${version}"\``];
+    expect(sentences.filter((sentence) => !flat(install).includes(sentence))).toEqual([]);
+  });
+
+  it("refers to the README's existing sections on linking tokens.css first and on the builds", () => {
+    const anchors = ["tokens", "builds"];
+    expect({ links: anchors.filter((anchor) => install.includes(`](#${anchor})`)), headings: anchors.filter((anchor) => slugs.includes(anchor)) }).toEqual({ links: anchors, headings: anchors });
+  });
+
+  it("names `npm audit signatures` as the way to verify signatures and provenance, and links the root RELEASING.md", () => {
+    expect({ audit: install.includes("`npm audit signatures`"), releasing: install.includes("](https://github.com/Ocelle-HQ/ocelle-components/blob/main/RELEASING.md)") }).toEqual({ audit: true, releasing: true });
   });
 });
