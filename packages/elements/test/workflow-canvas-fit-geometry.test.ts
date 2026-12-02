@@ -148,3 +148,68 @@ it.each([
     expect(card.contains(hit), "the accepted native card is physically available inside the clip").toBe(true);
   }
 });
+
+it("keeps Fit silent when a real host notch clips only the connecting route", async () => {
+  const layout = [{ nodeId: "review", x: 34, y: 65 }, { nodeId: "publish", x: 1110, y: 115 }];
+  const { pane, canvas, root, map, fit } = await mount(layout);
+  const proposals: WorkflowCanvasViewportRequestDetail[] = [];
+  pane.addEventListener(request, (event) => {
+    const { detail } = event as CustomEvent<WorkflowCanvasViewportRequestDetail>;
+    proposals.push(detail);
+    canvas.viewport = detail.viewport;
+  });
+  const activateFit = async () => {
+    fit.focus({ preventScroll: true });
+    await commands.press("Enter");
+    await settle(canvas);
+  };
+  await expect.poll(() => fit.disabled).toBe(false);
+  await activateFit();
+  const accepted = canvas.viewport;
+  expect(proposals).toEqual([{ viewport: accepted }]);
+
+  const paths = [...map.querySelectorAll<SVGPathElement>("path.edge")];
+  const connecting = paths.sort((first, second) => second.getTotalLength() - first.getTotalLength())[0];
+  const transform = connecting?.getScreenCTM();
+  if (connecting === undefined || transform == null) throw new Error("The fitted graph needs its real connecting route");
+  const middle = connecting.getPointAtLength(connecting.getTotalLength() / 2).matrixTransform(transform);
+  const clip = pane.getBoundingClientRect();
+  const notch = Math.round(middle.x - clip.left);
+  const left = notch - 5;
+  const right = notch + 5;
+  const outlines = [...map.querySelectorAll(".focus-bounds")].map((outline) => outline.getBoundingClientRect())
+    .sort((first, second) => first.left - second.left);
+  expect(outlines).toHaveLength(2);
+  expect(outlines[0]?.right).toBeLessThan(clip.left + left);
+  expect(outlines[1]?.left).toBeGreaterThan(clip.left + right);
+  expect([...map.querySelectorAll(".edge-arrow")].map((arrow) => arrow.getBoundingClientRect().left > clip.left + right),
+    "both terminal arrows clear the route-only obstruction").toEqual([true, true]);
+  expect(map.contains(root.elementFromPoint(middle.x, middle.y))).toBe(true);
+
+  pane.style.clipPath = `polygon(0px 0px, 100% 0px, 100% 100%, ${String(right)}px 100%, ${String(right)}px 1px, ${String(left)}px 1px, ${String(left)}px 100%, 0px 100%)`;
+  expect(map.contains(root.elementFromPoint(middle.x, middle.y)), "the host clips pixels at the actual route midpoint").toBe(false);
+  for (const card of map.querySelectorAll("foreignObject")) {
+    const action = card.querySelector("ocelle-workflow-node")?.shadowRoot?.querySelector("button");
+    if (action == null) throw new Error("The notch fixture needs both native selection actions");
+    const box = action.getBoundingClientRect();
+    expect(card.contains(root.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)),
+      "both native card actions stay reachable past the route obstruction").toBe(true);
+  }
+  await expect.poll(() => fit.disabled, { message: "Fit is unavailable while no proposed route clears the notch" }).toBe(true);
+  const button = fit.getBoundingClientRect();
+  const point = { x: button.left + button.width / 2, y: button.top + button.height / 2 };
+  expect(root.elementFromPoint(point.x, point.y)).toBe(fit);
+  await commands.pointerPath([{ ...point, down: true, up: true }]);
+  expect(proposals, "trusted input on the visible disabled Fit emits no additional request").toEqual([{ viewport: accepted }]);
+  expect(canvas.viewport).toBe(accepted);
+
+  pane.style.removeProperty("clip-path");
+  await expect.poll(() => fit.disabled).toBe(false);
+  expect(map.contains(root.elementFromPoint(middle.x, middle.y))).toBe(true);
+  await activateFit();
+  const restored = canvas.viewport;
+  expect(proposals).toEqual([{ viewport: accepted }, { viewport: restored }]);
+  expect(restored.x).toBeCloseTo(accepted.x, 1);
+  expect(restored.y).toBeCloseTo(accepted.y, 1);
+  expect(restored.scale).toBeCloseTo(accepted.scale, 3);
+});
