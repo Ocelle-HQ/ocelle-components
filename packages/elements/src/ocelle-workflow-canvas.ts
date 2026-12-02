@@ -508,6 +508,7 @@ export class OcelleWorkflowCanvas extends LitElement {
       .relationship > .control {
         flex: none;
         max-inline-size: none;
+        padding-inline: var(--ocelle-space-1);
         white-space: nowrap;
       }
 
