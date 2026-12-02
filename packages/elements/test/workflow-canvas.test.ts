@@ -1711,6 +1711,52 @@ describe("workflow canvas zoom and fit dock in process", () => {
     expect(requests).toEqual([]);
   });
 
+  it("uses a newer supplied layout for native Fit before the card renders it", async () => {
+    const { canvas, sheet, requests } = await oneCardReadOnly();
+    resizeCanvas(sheet, 430, 640);
+    await settle(canvas);
+    const fit = measuredDockButton(canvas, "fit");
+    const { button } = fitWitness(canvas, "publish");
+    const { graph, layout, viewport: supplied } = canvas;
+    const [positioned] = layout;
+    if (positioned === undefined) throw new Error("Fit requires one positioned card");
+    expect(fit.disabled).toBe(false);
+    fit.click();
+    const baseline = lastViewport(requests);
+    const baselineRequest = presentationRequest(viewport, { viewport: baseline });
+    expect(requests).toEqual([baselineRequest]);
+    expect(canvas.viewport).toBe(supplied);
+
+    const before = button.getBoundingClientRect();
+    const dx = 97;
+    const dy = -63;
+    const pending = [{ ...positioned, x: positioned.x + dx, y: positioned.y + dy }];
+    canvas.layout = pending;
+    const stillRendered = button.getBoundingClientRect();
+    expect([stillRendered.x, stillRendered.y, stillRendered.width, stillRendered.height])
+      .toEqual([before.x, before.y, before.width, before.height]);
+    expect(fit.disabled).toBe(false);
+    fit.click();
+    const proposal = lastViewport(requests);
+    const translatedRequest = presentationRequest(viewport, { viewport: {
+      x: baseline.x - dx * baseline.scale, y: baseline.y - dy * baseline.scale, scale: baseline.scale,
+    } });
+    expect(requests, "the native Fit proposal accounts for the pending model before the card moves")
+      .toEqual([baselineRequest, translatedRequest]);
+    expect(canvas.viewport).toBe(supplied);
+    await settle(canvas);
+    expect(canvas.viewport).toBe(supplied);
+
+    canvas.viewport = proposal;
+    await settle(canvas);
+    const [x, y] = displayedOrigin(canvas, "publish");
+    expect(x).toBeCloseTo(baseline.x + positioned.x * baseline.scale);
+    expect(y).toBeCloseTo(baseline.y + positioned.y * baseline.scale);
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.layout).toBe(pending);
+    expect(requests).toEqual([baselineRequest, translatedRequest]);
+  });
+
   it.each(["unclaimed", "host control"] as const)("keeps %s focus through a geometry-only Fit disable", async (owner) => {
     const { canvas, sheet, before, requests } = await oneCardReadOnly();
     resizeCanvas(sheet, 430, 640);
