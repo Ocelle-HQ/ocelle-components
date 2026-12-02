@@ -4643,6 +4643,42 @@ describe("workflow canvas directional presentation in process", () => {
     expect(requests).toEqual([]);
   });
 
+  it("routes the arrow around a neighboring corner that clears the centerline but covers its wing", async () => {
+    const { canvas, sheet, requests } = await mount(true);
+    const source = { nodeId: "review", x: 340, y: 0 };
+    const destination = { nodeId: "publish", x: 0, y: 100 };
+    await prepareDirectionalRoute(canvas, sheet, source, destination);
+    const initialSource = faceBox(canvas, source.nodeId);
+    const initialDestination = faceBox(canvas, destination.nodeId);
+    const { size } = measuredDirectionalRoute(canvas);
+    const alignedSource = { ...source, x: initialDestination.right };
+    const approachY = initialSource.bottom - initialDestination.height / 2;
+
+    canvas.layout = [alignedSource, { ...destination, y: approachY + size }];
+    await settle(canvas);
+    const clear = measuredDirectionalRoute(canvas);
+    expect(pointDistance(edgeEnd(clear.edge), routeAnchor(faceBox(canvas, destination.nodeId), "right")),
+      "the right corridor is usable when the whole arrow clears the source").toBeLessThan(0.1);
+
+    canvas.layout = [alignedSource, { ...destination, y: approachY + size / 4 }];
+    await settle(canvas);
+    const from = faceBox(canvas, source.nodeId);
+    const to = faceBox(canvas, destination.nodeId);
+    expect([from.top, to.left, from.left - to.right]).toEqual([0, 0, 0]);
+    expect(routeAnchor(to, "right").y - from.bottom,
+      "the right approach centerline still clears the neighboring card").toBeCloseTo(size / 4, 1);
+    expect(await axButtons()).toEqual(expect.arrayContaining(["Initial review", "Publish"]));
+
+    const { edge, arrow } = measuredDirectionalRoute(canvas);
+    const corner = new DOMPoint(to.right + size * 0.875, from.bottom - size / 8);
+    expect(insideFace(corner, from), "the probe lies inside the measured card corner").toBe(true);
+    expect(arrow.isPointInFill(corner), "the rendered arrow does not occupy the neighboring card corner").toBe(false);
+    expect(pointDistance(edgeEnd(edge), routeAnchor(to, "bottom")),
+      "the route uses the open bottom corridor").toBeLessThan(0.1);
+    expect(directionWitness(edge, arrow, from, to)).toEqual(visibleDirection);
+    expect(requests).toEqual([]);
+  });
+
   it("keeps the named branch usable when none of the perimeter corridors fit", async () => {
     const { canvas, sheet, requests } = await mount(true);
     const source = { nodeId: "review", x: 0, y: 0 };
