@@ -1,0 +1,45 @@
+name: Canvas Phase 2 exact focused browser, touch and static checks
+on:
+  push:
+    branches: [ci/045-phase-2-focused-ba41655c]
+permissions:
+  contents: read
+jobs:
+  packaged-canvas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'ba41655c1155265d626328e3e5d61f6bee3891f1', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = 'ba41655c1155265d626328e3e5d61f6bee3891f1'
+      - run: pnpm exec vitest run --project elements-browser packages/elements/test/browser/workflow-canvas.test.ts
+  ordinary-and-touch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'ba41655c1155265d626328e3e5d61f6bee3891f1', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = 'ba41655c1155265d626328e3e5d61f6bee3891f1'
+      - run: >-
+          pnpm exec vitest run --project elements --project elements-touch
+          packages/elements/test/workflow-canvas.test.ts
+          packages/elements/test/workflow-canvas-viewport.test.ts
+          packages/elements/test/workflow-canvas-grid.test.ts
+          packages/elements/test/workflow-canvas.touch.test.ts
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'ba41655c1155265d626328e3e5d61f6bee3891f1', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = 'ba41655c1155265d626328e3e5d61f6bee3891f1'
+      - run: pnpm run gate:typecheck
+      - if: success() || failure()
+        run: pnpm run gate:lint
+      - if: success() || failure()
+        run: pnpm --filter "./packages/*" -r build && pnpm run gate:csp
+      - if: success() || failure()
+        run: pnpm run gate:manifest
