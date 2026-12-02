@@ -354,7 +354,7 @@ async function arranging(): Promise<Fixture> {
   canvas.layout = [
     { nodeId: "review", x: 25, y: 35 },
     { nodeId: "publish", x: 135, y: 35 },
-    { nodeId: "revise", x: 245, y: 35 },
+    { nodeId: "revise", x: 246, y: 35 },
   ];
   canvas.viewport = { x: 18, y: 24, scale: 2 };
   await settle(canvas);
@@ -829,7 +829,6 @@ async function assertVerticallyLimitedFit(): Promise<void> {
     canvas.viewport = (event as CustomEvent<WorkflowCanvasViewportRequestDetail>).detail.viewport;
   });
   await settle(canvas);
-  await openCommands(canvas);
   measuredDockButton(canvas, "fit").focus({ preventScroll: true });
   await commands.press("Enter");
   await settle(canvas);
@@ -1698,7 +1697,7 @@ describe("workflow canvas arranging in process", () => {
 
   it("uses native keyboard pan, zoom and Fit commands with exact host-owned requests", async () => {
     const { canvas, requests, pane, sheet } = await arranging();
-    sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: 430px; block-size: 560px; }`, sheet.cssRules.length);
+    sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: 430px; block-size: 760px; }`, sheet.cssRules.length);
     canvas.layout = [
       { nodeId: "review", x: 25, y: 20 }, { nodeId: "publish", x: 435, y: 30 }, { nodeId: "revise", x: 260, y: 180 },
     ];
@@ -1735,6 +1734,7 @@ describe("workflow canvas arranging in process", () => {
       expect(action(canvas, "review").getBoundingClientRect().height).toBe(baseline.height);
     }
     const fit = measuredDockButton(canvas, "fit");
+    expect(fit.disabled, "the open panel leaves enough measured room for Fit").toBe(false);
     fit.focus({ preventScroll: true });
     await commands.press("Enter");
     await settle(canvas);
@@ -1827,7 +1827,7 @@ describe("workflow canvas arranging in process", () => {
     await settle(canvas);
     expect(x.isConnected).toBe(false);
     expect(y.isConnected).toBe(false);
-    expect([...canvas.shadowRoot?.querySelectorAll<HTMLInputElement>("form input") ?? []].map(({ value }) => value)).toEqual(["245", "35"]);
+    expect([...canvas.shadowRoot?.querySelectorAll<HTMLInputElement>("form input") ?? []].map(({ value }) => value)).toEqual(["246", "35"]);
     await assertUnpositionedNumericMove();
     await assertStaleNamedPositionInput();
   });
@@ -5476,7 +5476,7 @@ describe("workflow canvas directional presentation in process", () => {
     const { canvas, pane, sheet, requests } = await arranging();
     await commands.emulateReducedMotion(motion);
     try {
-      sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: 430px; block-size: 560px; }`, sheet.cssRules.length);
+      sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: 430px; block-size: 760px; }`, sheet.cssRules.length);
       canvas.layout = [{ nodeId: "review", x: 25, y: 20 }, { nodeId: "publish", x: 435, y: 30 }, { nodeId: "revise", x: 260, y: 180 }];
       canvas.viewport = { x: 18, y: 24, scale: 1 };
       const { viewport: supplied, graph, layout } = canvas;
@@ -5512,6 +5512,7 @@ describe("workflow canvas directional presentation in process", () => {
       expect(active()).toBe(zoom);
 
       const fit = measuredDockButton(canvas, "fit");
+      expect(fit.disabled, "the open panel leaves enough measured room for Fit").toBe(false);
       await keyboardActivate(fit);
       await settle(canvas);
       const fitted = lastViewport(requests);
