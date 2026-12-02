@@ -85,6 +85,7 @@ interface FitNode {
   readonly position: WorkflowCanvasPoint;
   readonly face: NodeSize;
   readonly footprint: CanvasBounds;
+  readonly parts: readonly CanvasBounds[];
 }
 
 type FaceSide = keyof CanvasBounds;
@@ -149,6 +150,10 @@ function padBounds({ left, top, right, bottom }: CanvasBounds, padding: number):
   return { left: left - padding, top: top - padding, right: right + padding, bottom: bottom + padding };
 }
 
+function translateBounds({ left, top, right, bottom }: CanvasBounds, { x, y }: WorkflowCanvasPoint): CanvasBounds {
+  return { left: left + x, top: top + y, right: right + x, bottom: bottom + y };
+}
+
 function unionBounds(bounds: readonly CanvasBounds[]): CanvasBounds {
   return {
     left: Math.min(...bounds.map(({ left }) => left)), top: Math.min(...bounds.map(({ top }) => top)),
@@ -160,12 +165,31 @@ function faceBounds({ x, y }: WorkflowCanvasPoint, { width, height }: NodeSize):
   return { left: x, top: y, right: x + width, bottom: y + height };
 }
 
+function handleHitBounds(handle: SVGRectElement): CanvasBounds {
+  const transform = handle.getScreenCTM();
+  if (transform === null) return handle.getBoundingClientRect();
+  const box = handle.getBBox();
+  const stroke = (Number.parseFloat(getComputedStyle(handle).strokeWidth) || 0) / 2;
+  return transformBounds(padBounds(faceBounds(box, box), stroke), transform);
+}
+
 function outcomeOrigin(point: WorkflowCanvasPoint, height: number, target: number, index: number): WorkflowCanvasPoint {
   const pitch = target + target / 8;
   return {
     x: point.x + (index % 3) * pitch,
     y: point.y + height + target / 8 + Math.floor(index / 3) * pitch,
   };
+}
+
+function loopRoute(face: CanvasBounds): EdgeRoute {
+  const start = faceAnchor(face, "right", 0.25);
+  const tip = faceAnchor(face, "right", 0.75);
+  const bend = (face.bottom - face.top) / 2;
+  const first = offsetPoint(start, outward.right, bend);
+  const approach = offsetPoint(tip, outward.right, bend);
+  // Both control points share the same x. The cubic reaches three quarters of their displacement.
+  const bounds = { left: start.x, right: start.x + 0.75 * bend, top: start.y, bottom: tip.y };
+  return { path: `M ${svgPoint(start)} C ${svgPoint(first)}, ${svgPoint(approach)}, ${svgPoint(tip)}`, bounds, tip, side: "right", clearance: bend };
 }
 
 function separatedRoute(source: CanvasBounds, destination: CanvasBounds, from: FaceSide, gap: number, arrowSize: number): EdgeRoute {
@@ -250,6 +274,7 @@ interface NodeAction {
   readonly node: OcelleWorkflowNode;
   readonly button: HTMLButtonElement;
   readonly face: HTMLElement;
+  readonly object: SVGForeignObjectElement;
   readonly focusBounds: SVGRectElement;
 }
 
@@ -346,6 +371,7 @@ export class OcelleWorkflowCanvas extends LitElement {
         display: flex;
         flex: 0 1 auto;
         flex-direction: row-reverse;
+        justify-content: flex-end;
         align-items: flex-end;
         min-block-size: calc(var(--ocelle-target-min) + 2 * var(--ocelle-space-1));
         background-color: var(--ocelle-color-sheet);
@@ -549,6 +575,10 @@ export class OcelleWorkflowCanvas extends LitElement {
         stroke: var(--ocelle-color-control-border);
         stroke-width: var(--ocelle-border-width);
         pointer-events: none;
+      }
+
+      .move-mark, .outcome-mark {
+        stroke: var(--ocelle-color-ink-muted);
       }
 
       .move-handle:not([data-ready]) + .move-mark,
@@ -858,16 +888,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     painted: readonly WorkflowCanvasNode[], arrowSize = this.#paintSizes.arrowSize, mapSize = this.#mapSize,
   ): EdgeRoute | undefined {
     if (source === undefined || destination === undefined) return undefined;
-    if (sourceId === destinationId) {
-      const start = faceAnchor(source, "right", 0.25);
-      const tip = faceAnchor(source, "right", 0.75);
-      const bend = (source.bottom - source.top) / 2;
-      const first = offsetPoint(start, outward.right, bend);
-      const approach = offsetPoint(tip, outward.right, bend);
-      // Both control points share the same x. The cubic reaches three quarters of their displacement.
-      const bounds = { left: start.x, right: start.x + 0.75 * bend, top: start.y, bottom: tip.y };
-      return { path: `M ${svgPoint(start)} C ${svgPoint(first)}, ${svgPoint(approach)}, ${svgPoint(tip)}`, bounds, tip, side: "right", clearance: bend };
-    }
+    if (sourceId === destinationId) return loopRoute(source);
     // Sharing a border does not expose a destination painted underneath the source.
     if (isInsideCanvasClip(source, destination)
       && painted.find(({ id }) => id === sourceId || id === destinationId)?.id === destinationId) return undefined;
@@ -1057,6 +1078,17 @@ export class OcelleWorkflowCanvas extends LitElement {
     return this.renderRoot.querySelector(".navigator");
   }
 
+  get #openPanel(): HTMLElement | null {
+    return this.#navigator?.querySelector("details[open] .command-panel") ?? null;
+  }
+
+  get #openPanelBounds(): CanvasBounds | undefined {
+    const panel = this.#openPanel;
+    if (!panel?.checkVisibility({ visibilityProperty: true })) return undefined;
+    const bounds = panel.getBoundingClientRect();
+    return bounds.width > 0 && bounds.height > 0 ? bounds : undefined;
+  }
+
   get #dock(): HTMLElement | null {
     return this.renderRoot.querySelector(".zoom-dock");
   }
@@ -1224,16 +1256,15 @@ export class OcelleWorkflowCanvas extends LitElement {
     const routeStroke = (Number.parseFloat(getComputedStyle(map).getPropertyValue("--ocelle-border-width")) || 0) / 2;
     const padding = Number.parseFloat(getComputedStyle(navigator).paddingInlineStart) || 0;
     const loops = new Set(projection.drawableConnections.filter(({ source, destination }) => source.id === destination.id).map(({ source }) => source.id));
-    const nodes = this.#measureFitNodes(map, projection.positions, loops);
+    const nodes = this.#measureFitNodes(map, projection.positions, loops, { transform, inverse, arrowSize, routeStroke });
     if (nodes === null) return null;
 
     const painted = this.#paintedNodes(projection.nodes);
+    const panel = this.#openPanelBounds;
     return this.#withLiveClip(map, (clip) => {
       const local = transformBounds(clip.bounds, inverse);
-      const left = Math.max(0, local.left);
-      const top = Math.max(0, local.top);
-      const width = Math.min(mapSize.width, local.right) - left;
-      const height = Math.min(mapSize.height, local.bottom) - top;
+      const available = { left: Math.max(0, local.left), top: Math.max(0, local.top),
+        right: Math.min(mapSize.width, local.right), bottom: Math.min(mapSize.height, local.bottom) };
       // The leading extent is a fixed offset, even as the distance between origins scales.
       const leadingX = Math.min(...nodes.map(({ footprint }) => footprint.left));
       const leadingY = Math.min(...nodes.map(({ footprint }) => footprint.top));
@@ -1242,11 +1273,13 @@ export class OcelleWorkflowCanvas extends LitElement {
       }));
       const validate = (view: WorkflowCanvasViewport): boolean => {
         const faces = new Map<string, CanvasBounds>();
-        const fits = (bounds: CanvasBounds) => clip.contains(transformBounds(bounds, transform));
-        for (const { id, position, face, footprint } of nodes) {
+        const fits = (bounds: CanvasBounds) => {
+          const screen = transformBounds(bounds, transform);
+          return clip.contains(screen) && (panel === undefined || !canvasBoundsOverlap(panel, screen));
+        };
+        for (const { id, position, face, parts } of nodes) {
           const point = canvasViewportPoint(position, view);
-          if (!fits({ left: point.x + footprint.left, top: point.y + footprint.top,
-            right: point.x + footprint.right, bottom: point.y + footprint.bottom })) return false;
+          if (parts.some((part) => !fits(translateBounds(part, point)))) return false;
           faces.set(id, faceBounds(point, face));
         }
         for (const { source, destination } of projection.drawableConnections) {
@@ -1256,42 +1289,62 @@ export class OcelleWorkflowCanvas extends LitElement {
         }
         return true;
       };
+      // Keep the full-map proposal when its actual parts clear the panel. Otherwise try each unobstructed side.
+      const rooms = [available];
+      if (panel !== undefined) {
+        const wall = transformBounds(panel, inverse);
+        if (canvasBoundsOverlap(available, wall)) rooms.push(
+          { ...available, top: wall.bottom }, { ...available, right: wall.left },
+          { ...available, left: wall.right }, { ...available, bottom: wall.top },
+        );
+      }
       // Try the usual breathing room, the detour allowance, then only the painted border.
       const detourPadding = Math.max(padding, 2 * arrowSize + routeStroke);
-      for (const margin of new Set([padding, detourPadding, routeStroke * 2])) {
-        const candidate = canvasFitViewport(footprints, width, height, margin);
-        if (candidate === null) continue;
-        const view = { x: candidate.x + left - leadingX, y: candidate.y + top - leadingY, scale: candidate.scale };
-        if (validate(view)) return view;
+      const margins = new Set([padding, detourPadding, routeStroke * 2]);
+      for (const { left, top, right, bottom } of rooms) {
+        for (const margin of margins) {
+          const candidate = canvasFitViewport(footprints, right - left, bottom - top, margin);
+          if (candidate === null) continue;
+          const view = { x: candidate.x + left - leadingX, y: candidate.y + top - leadingY, scale: candidate.scale };
+          if (validate(view)) return view;
+        }
       }
       return null;
     });
   }
 
-  #measureFitNodes(map: SVGSVGElement, positions: ReadonlyMap<string, WorkflowCanvasPoint>, loops: ReadonlySet<string>): FitNode[] | null {
+  #measureFitNodes(
+    map: SVGSVGElement, positions: ReadonlyMap<string, WorkflowCanvasPoint>, loops: ReadonlySet<string>,
+    { transform, inverse, arrowSize, routeStroke }: { transform: DOMMatrix; inverse: DOMMatrix; arrowSize: number; routeStroke: number },
+  ): FitNode[] | null {
     const handle = this.mode === "author" ? map.querySelector<SVGRectElement>(".move-handle") : null;
     const target = handle?.getBBox();
     if (this.mode === "author" && (target === undefined || target.width === 0 || target.height === 0)) return null;
     const hitStroke = handle === null ? 0 : (Number.parseFloat(getComputedStyle(handle).strokeWidth) || 0) / 2;
     const nodes: FitNode[] = [];
-    for (const { node, face } of this.#actions()) {
+    for (const { node, face, button, object } of this.#actions()) {
       const position = positions.get(node.nodeId);
       if (position === undefined) continue;
       const size = { width: face.offsetWidth, height: face.offsetHeight };
       if (size.width === 0 || size.height === 0) return null;
-      const pieces = [faceBounds({ x: 0, y: 0 }, {
-        width: size.width + (loops.has(node.nodeId) ? size.height / 2 : 0), height: size.height,
-      })];
+      const origin = { x: 0, y: 0 };
+      const card = faceBounds(origin, size);
+      // The native outline has a fixed size and inset relative to its rendered card origin.
+      const outline = transformBounds(canvasActionBounds(button, transform), inverse);
+      const parts = [card, translateBounds(outline, { x: -object.x.baseVal.value, y: -object.y.baseVal.value })];
       if (target !== undefined) {
-        pieces.push(padBounds(faceBounds({ x: size.width, y: 0 }, target), hitStroke));
-        const last = node.outcomes.length - 1;
-        if (last >= 0) {
-          const lastRow = outcomeOrigin({ x: 0, y: 0 }, size.height, size.width / 4, last);
-          const finalColumn = outcomeOrigin({ x: 0, y: 0 }, size.height, size.width / 4, Math.min(last, 2));
-          pieces.push(padBounds({ left: 0, top: finalColumn.y, right: finalColumn.x + target.width, bottom: lastRow.y + target.height }, hitStroke));
-        }
+        parts.push(padBounds(faceBounds({ x: size.width, y: 0 }, target), hitStroke));
+        node.outcomes.forEach((_, index) => {
+          const handle = outcomeOrigin(origin, size.height, size.width / 4, index);
+          parts.push(padBounds(faceBounds(handle, target), hitStroke));
+        });
       }
-      nodes.push({ id: node.nodeId, position, face: size, footprint: unionBounds(pieces) });
+      const pieces = [...parts];
+      if (loops.has(node.nodeId)) {
+        const loop = loopRoute(card);
+        pieces.push(padBounds(loop.bounds, routeStroke), pointBounds(arrowVertices(loop, arrowSize)));
+      }
+      nodes.push({ id: node.nodeId, position, face: size, footprint: unionBounds(pieces), parts });
     }
     return nodes.length === positions.size ? nodes : null;
   }
@@ -1523,9 +1576,10 @@ export class OcelleWorkflowCanvas extends LitElement {
     const node = target as OcelleWorkflowNode;
     const face = node.parentElement;
     const button = node.shadowRoot?.querySelector("button");
-    const focusBounds = face?.parentElement?.nextElementSibling;
-    if (face === null || button === null || button === undefined || !(focusBounds instanceof SVGRectElement)) return;
-    return { node, face, button, focusBounds };
+    const object = face?.parentElement;
+    const focusBounds = object?.nextElementSibling;
+    if (face === null || button == null || !(object instanceof SVGForeignObjectElement) || !(focusBounds instanceof SVGRectElement)) return;
+    return { node, face, object, button, focusBounds };
   }
 
   #actions(): NodeAction[] {
@@ -1581,7 +1635,7 @@ export class OcelleWorkflowCanvas extends LitElement {
           handles: handlesByNode.get(node.nodeId) ?? [],
         }));
       const bounds = new Map(painted.map(({ id, outline }) => [id, outline]));
-      const panel = this.#navigator?.querySelector("details[open] .command-panel")?.getBoundingClientRect();
+      const panel = this.#openPanelBounds;
       const covering: CanvasBounds[] = panel === undefined ? [] : [panel];
       const covered = (outline: CanvasBounds) => covering.some((box) => canvasBoundsOverlap(outline, box));
       // Walk from front to back so only actually ready later handles cover earlier targets.
@@ -1591,17 +1645,11 @@ export class OcelleWorkflowCanvas extends LitElement {
           if (!covered(outline)) eligible.add(id);
         }
         for (const handle of handles) {
-          const handleBounds = handle.getBoundingClientRect();
+          // Pointer-events also admit the transparent stroke, including outside the fill rectangle.
+          const handleBounds = handleHitBounds(handle);
           const ready = eligible.has(id) && clip.contains(handleBounds) && !covered(handleBounds);
           handle.toggleAttribute("data-ready", ready);
-          if (ready) {
-            // SVG hit testing includes the stroke outside the square handle's fill bounds.
-            const { left, right, top, bottom, width, height } = handleBounds;
-            const stroke = Number.parseFloat(getComputedStyle(handle).strokeWidth) / (2 * handle.getBBox().width);
-            const x = width * stroke;
-            const y = height * stroke;
-            covering.push({ left: left - x, right: right + x, top: top - y, bottom: bottom + y });
-          }
+          if (ready) covering.push(handleBounds);
         }
         covering.push(card);
       }
@@ -1759,7 +1807,12 @@ export class OcelleWorkflowCanvas extends LitElement {
     }
     this.#scrollAncestors = ancestors;
     const elements = new Set<Element>([map, ...ancestors]);
-    for (const control of this.#navigator?.querySelectorAll("select, button, .command-panel") ?? []) elements.add(control);
+    for (const control of this.#navigator?.querySelectorAll("select, button") ?? []) elements.add(control);
+    const panel = this.#openPanel;
+    if (panel !== null) {
+      elements.add(panel);
+      this.#clipAttributes.observe(panel, { attributes: true, attributeFilter: ["class", "style"] });
+    }
     const dock = this.#dock;
     if (dock !== null) elements.add(dock);
     for (const { face, button, focusBounds } of actions) {
