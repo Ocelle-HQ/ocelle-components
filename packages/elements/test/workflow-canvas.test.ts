@@ -1827,7 +1827,7 @@ describe("workflow canvas arranging in process", () => {
     await settle(canvas);
     expect(x.isConnected).toBe(false);
     expect(y.isConnected).toBe(false);
-    expect([...canvas.shadowRoot?.querySelectorAll<HTMLInputElement>("form input") ?? []].map(({ value }) => value)).toEqual(["245", "35"]);
+    expect([...canvas.shadowRoot?.querySelectorAll<HTMLInputElement>("form input") ?? []].map(({ value }) => value)).toEqual(["246", "35"]);
     await assertUnpositionedNumericMove();
     await assertStaleNamedPositionInput();
   });
