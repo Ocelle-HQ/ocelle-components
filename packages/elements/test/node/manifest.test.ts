@@ -1048,7 +1048,7 @@ describe("generate(root) on the repository's element source", () => {
   // 012 phase 5 (tasks.md T053; FR-030, FR-053; contracts/elements-package.md § ocelle-action-row): the row's
   // properties (with phase 6's current and unavailable, tasks.md T062), the moved attributes and their mirrors, the
   // slots, parts and the event with its detail type, each described.
-  it('declares ocelle-action-row with its tag name, class, rowId (row-id), label, layout ("row" | "card"), presentation ("default" | "flush"), ground (with "chrome"), href, target, rel, current ("page" | "true"), unavailable and busy, the click() method, the moved aria-label, aria-labelledby, aria-describedby and title with their mirrors, the default, icon, description, tags and trailing slots, the parts control, title, description and tags, and the event ocelle-action-row-activate with its detail type, each described (012 FR-030, FR-053)', async () => {
+  it("declares the full Action Row API, including record layout, reflected unread text and the plain trailing-text slot", async () => {
     const manifest = await generate(repo);
     const modules = manifest.modules as { path: string; declarations: Record<string, unknown>[] }[];
     const [row] = modules.find((module) => module.path === "src/ocelle-action-row.ts")?.declarations ?? [];
@@ -1056,7 +1056,7 @@ describe("generate(root) on the repository's element source", () => {
     const described = (list: unknown): Record<string, unknown>[] =>
       ((list ?? []) as Record<string, unknown>[]).map(({ description, ...rest }) => ({ ...rest, described: typeof description === "string" && description !== "" }));
     const text = "string | undefined";
-    const layout = '"row" | "card" | undefined';
+    const layout = '"row" | "card" | "record" | undefined';
     const presentation = '"default" | "flush" | undefined';
     const ground = '"accent-low" | "inset" | "hover-bg" | "state" | "chrome" | undefined';
     const rowMoved = ["aria-label", "aria-labelledby", "aria-describedby", "title"];
@@ -1068,6 +1068,7 @@ describe("generate(root) on the repository's element source", () => {
       { kind: "field", name: "ground", privacy: "public", type: { text: ground }, default: "undefined", attribute: "ground", reflects: true, described: true },
       ...["href", "target", "rel"].map((name) => ({ kind: "field", name, privacy: "public", type: { text }, default: "undefined", attribute: name, reflects: true, described: true })),
       { kind: "field", name: "current", privacy: "public", type: { text: '"page" | "true" | undefined' }, default: "undefined", attribute: "current", reflects: true, described: true },
+      { kind: "field", name: "unreadLabel", privacy: "public", type: { text }, default: "undefined", attribute: "unread-label", reflects: true, described: true },
       { kind: "field", name: "unavailable", privacy: "public", type: { text: "boolean" }, default: "false", attribute: "unavailable", reflects: true, described: true },
       { kind: "field", name: "busy", privacy: "public", type: { text: "boolean" }, default: "false", attribute: "busy", reflects: true, described: true },
       { kind: "method", name: "click", return: { type: { text: "void" } }, described: true },
@@ -1082,10 +1083,11 @@ describe("generate(root) on the repository's element source", () => {
       { name: "ground", fieldName: "ground", type: { text: ground }, default: "undefined", described: true },
       ...["href", "target", "rel"].map((name) => ({ name, fieldName: name, type: { text }, default: "undefined", described: true })),
       { name: "current", fieldName: "current", type: { text: '"page" | "true" | undefined' }, default: "undefined", described: true },
+      { name: "unread-label", fieldName: "unreadLabel", type: { text }, default: "undefined", described: true },
       { name: "unavailable", fieldName: "unavailable", type: { text: "boolean" }, default: "false", described: true },
       { name: "busy", fieldName: "busy", type: { text: "boolean" }, default: "false", described: true },
     ]);
-    expect(described(row?.slots)).toEqual(["", "icon", "description", "tags", "trailing"].map((name) => ({ name, described: true })));
+    expect(described(row?.slots)).toEqual(["", "icon", "description", "tags", "trailing", "trailing-text"].map((name) => ({ name, described: true })));
     expect(described(row?.cssParts)).toEqual(["control", "title", "description", "tags"].map((name) => ({ name, described: true })));
     expect(described(row?.events)).toEqual([{ name: "ocelle-action-row-activate", type: { text: "CustomEvent<{ rowId: string }>" }, described: true }]);
   });
