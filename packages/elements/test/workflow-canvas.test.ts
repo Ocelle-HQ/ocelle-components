@@ -1693,7 +1693,7 @@ describe("workflow canvas arranging in process", () => {
 
   it("uses native keyboard pan, zoom and Fit commands with exact host-owned requests", async () => {
     const { canvas, requests, pane, sheet } = await arranging();
-    sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: 430px; block-size: 560px; }`, sheet.cssRules.length);
+    sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: 430px; block-size: 720px; }`, sheet.cssRules.length);
     canvas.layout = [
       { nodeId: "review", x: 25, y: 20 }, { nodeId: "publish", x: 435, y: 30 }, { nodeId: "revise", x: 260, y: 180 },
     ];
