@@ -1,0 +1,31 @@
+name: Canvas Phase 2 exact packaged and static checks
+on:
+  push:
+    branches: [ci/045-phase-2-packaged-399b0551]
+permissions:
+  contents: read
+jobs:
+  packaged-canvas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '399b0551da001b1da0e782e84ffeb8f8256f2b0e', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = '399b0551da001b1da0e782e84ffeb8f8256f2b0e'
+      - run: pnpm exec vitest run --project elements-browser packages/elements/test/browser/workflow-canvas.test.ts
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '399b0551da001b1da0e782e84ffeb8f8256f2b0e', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = '399b0551da001b1da0e782e84ffeb8f8256f2b0e'
+      - run: pnpm run gate:typecheck
+      - if: success() || failure()
+        run: pnpm run gate:lint
+      - if: success() || failure()
+        run: pnpm --filter "./packages/*" -r build && pnpm run gate:csp
+      - if: success() || failure()
+        run: pnpm run gate:manifest
