@@ -414,11 +414,11 @@ describe("serialise(manifest)", () => {
 });
 
 /**
- * The type of `name`: the union of exactly the thirteen names of the set, in the order of spec US2 scenario 1, or
+ * The type of `name`: the union of exactly the eighteen names of the set, in the order of spec US2 scenario 1, or
  * undefined (US2-1, FR-018).
  */
 const unionOfTheSet =
-  '"chevron-start" | "chevron-end" | "chevron-up" | "chevron-down" | "arrow-start" | "arrow-end" | "menu" | "close" | "folder" | "file" | "search" | "table" | "copy" | undefined';
+  '"chevron-start" | "chevron-end" | "chevron-up" | "chevron-down" | "arrow-start" | "arrow-end" | "menu" | "close" | "folder" | "file" | "search" | "table" | "copy" | "inbox" | "history" | "settings" | "notifications" | "appearance" | undefined';
 
 type Described = Record<string, unknown>;
 
@@ -430,10 +430,11 @@ const byName = <T extends Described>(entries: readonly T[]): T[] => [...entries]
 
 /**
  * The element declaration of one module of the repository's manifest, projected to what contracts/elements.md states:
- * each public member's type, attribute, whether it reflects and its default, each attribute's field, each event's
- * detail type, the slot, part and CSS property names, and whether each has a description; lists sorted by name.
+ * each public member's type, attribute, whether it reflects and its default, each attribute's field and optionally
+ * its type and default, each event's detail type, the slot, part and CSS property names, and whether each has a
+ * description. Lists are sorted by name.
  */
-async function declared(path: string): Promise<unknown> {
+async function declared(path: string, includeAttributeTypesAndDefaults = false): Promise<unknown> {
   const manifest = await generate(repo);
   const modules = manifest.modules as { path: string; declarations: Described[] }[];
   const [element] = modules.find((module) => module.path === path)?.declarations ?? [];
@@ -450,7 +451,12 @@ async function declared(path: string): Promise<unknown> {
       default: member.default,
       described: hasDescription(member),
     })),
-    attributes: list("attributes").map((attribute) => ({ name: attribute.name, fieldName: attribute.fieldName, described: hasDescription(attribute) })),
+    attributes: list("attributes").map((attribute) => ({
+      name: attribute.name,
+      fieldName: attribute.fieldName,
+      described: hasDescription(attribute),
+      ...(includeAttributeTypesAndDefaults ? { type: (attribute.type as { text?: unknown } | undefined)?.text, default: attribute.default } : {}),
+    })),
     events: list("events").map((event) => ({ name: event.name, type: (event.type as { text?: unknown } | undefined)?.text, described: hasDescription(event) })),
     slots: list("slots").map((slot) => ({ name: slot.name, described: hasDescription(slot) })),
     cssParts: list("cssParts").map((part) => ({ name: part.name, described: hasDescription(part) })),
@@ -462,7 +468,7 @@ async function declared(path: string): Promise<unknown> {
 const moved = ["aria-expanded", "aria-controls", "aria-current", "aria-haspopup", "aria-pressed", "aria-label", "aria-labelledby", "aria-describedby", "title"];
 
 describe("generate(root) on the repository's element source", () => {
-  it("declares ocelle-icon with its tag name, class, name (the union of the thirteen names) and label with types, defaults and attributes, name reflected and label not, and no slot, event, part or CSS property (US1 scenario 11, US2 scenario 1)", async () => {
+  it("declares ocelle-icon with its tag name, class, name (the union of the eighteen names) and label with types, defaults and attributes, name reflected and label not, and no slot, event, part or CSS property (US1 scenario 11, US2 scenario 1)", async () => {
     const manifest = await generate(repo);
     const modules = manifest.modules as { path: string; declarations: Record<string, unknown>[] }[];
     expect(manifest.schemaVersion).toBe("1.0.0");
@@ -539,7 +545,7 @@ describe("generate(root) on the repository's element source", () => {
       cssProperties: [],
     });
     const members = (icon?.members as Record<string, unknown>[]).map(({ description, ...rest }) => ({ ...rest, described: typeof description === "string" && description !== "" }));
-    expect(members).toEqual([
+    expect(members, "public icon properties with the full name union").toEqual([
       { kind: "field", name: "name", privacy: "public", type: { text: unionOfTheSet }, default: "undefined", attribute: "name", reflects: true, described: true },
       { kind: "field", name: "label", privacy: "public", type: { text: "string | undefined" }, default: "undefined", attribute: "label", described: true },
     ]);
@@ -721,19 +727,23 @@ describe("generate(root) on the repository's element source", () => {
   });
 
   it("declares ocelle-copy-field per contracts/elements.md: value and status (strings, not reflected, default empty) and copyLabel (attribute copy-label, not reflected, default Copy), the request event with its { text } detail, no slot, the value and copy-control parts and no CSS property (014 FR-055, phase 5)", async () => {
-    const field = await declared("src/ocelle-copy-field.ts");
-    expect(field).toEqual({
+    const field = await declared("src/ocelle-copy-field.ts", true);
+    expect(field, "generated copy field declares both opt-in flags and retains its Copy event and parts").toEqual({
       name: "OcelleCopyField",
       tagName: "ocelle-copy-field",
       members: [
+        { name: "compact", type: "boolean", attribute: "compact", reflects: expect.any(Boolean) as unknown, default: "false", described: true },
         { name: "copyLabel", type: "string", attribute: "copy-label", reflects: false, default: '"Copy"', described: true },
+        { name: "grouped", type: "boolean", attribute: "grouped", reflects: expect.any(Boolean) as unknown, default: "false", described: true },
         { name: "status", type: "string", attribute: "status", reflects: false, default: '""', described: true },
         { name: "value", type: "string", attribute: "value", reflects: false, default: '""', described: true },
       ],
       attributes: [
-        { name: "copy-label", fieldName: "copyLabel", described: true },
-        { name: "status", fieldName: "status", described: true },
-        { name: "value", fieldName: "value", described: true },
+        { name: "compact", fieldName: "compact", type: "boolean", default: "false", described: true },
+        { name: "copy-label", fieldName: "copyLabel", type: "string", default: '"Copy"', described: true },
+        { name: "grouped", fieldName: "grouped", type: "boolean", default: "false", described: true },
+        { name: "status", fieldName: "status", type: "string", default: '""', described: true },
+        { name: "value", fieldName: "value", type: "string", default: '""', described: true },
       ],
       events: [{ name: "ocelle-copy-field-request", type: "CustomEvent<{ text: string }>", described: true }],
       slots: [],
@@ -980,13 +990,14 @@ describe("generate(root) on the repository's element source", () => {
     const variant = '"primary" | "secondary" | "quiet" | undefined';
     const size = '"default" | "compact" | undefined';
     const ground = '"accent-low" | "inset" | "hover-bg" | "state" | "chrome" | undefined';
-    expect(described(button?.members)).toEqual([
+    expect(described(button?.members), "public button properties including reflected initials").toEqual([
       { kind: "field", name: "variant", privacy: "public", type: { text: variant }, default: "undefined", attribute: "variant", reflects: true, described: true },
       { kind: "field", name: "size", privacy: "public", type: { text: size }, default: "undefined", attribute: "size", reflects: true, described: true },
       { kind: "field", name: "flush", privacy: "public", type: { text: "boolean" }, default: "false", attribute: "flush", reflects: true, described: true },
       { kind: "field", name: "ground", privacy: "public", type: { text: ground }, default: "undefined", attribute: "ground", reflects: true, described: true },
       { kind: "field", name: "label", privacy: "public", type: { text: "string | undefined" }, default: "undefined", attribute: "label", described: true },
       { kind: "field", name: "disabled", privacy: "public", type: { text: "boolean" }, default: "false", attribute: "disabled", reflects: true, described: true },
+      { kind: "field", name: "initials", privacy: "public", type: { text: "string | undefined" }, default: "undefined", attribute: "initials", reflects: true, described: true },
       // 012 phase 4 (tasks.md T043, T048; FR-015): busy.
       { kind: "field", name: "busy", privacy: "public", type: { text: "boolean" }, default: "false", attribute: "busy", reflects: true, described: true },
       // 012 phase 3 (tasks.md T033, T037): the link properties.
@@ -1004,6 +1015,7 @@ describe("generate(root) on the repository's element source", () => {
       { name: "ground", fieldName: "ground", type: { text: ground }, default: "undefined", described: true },
       { name: "label", fieldName: "label", type: { text: "string | undefined" }, default: "undefined", described: true },
       { name: "disabled", fieldName: "disabled", type: { text: "boolean" }, default: "false", described: true },
+      { name: "initials", fieldName: "initials", type: { text: "string | undefined" }, default: "undefined", described: true },
       { name: "busy", fieldName: "busy", type: { text: "boolean" }, default: "false", described: true },
       ...["href", "target", "rel", "download"].map((name) => ({ name, fieldName: name, type: { text: "string | undefined" }, default: "undefined", described: true })),
     ]);
@@ -1036,7 +1048,7 @@ describe("generate(root) on the repository's element source", () => {
   // 012 phase 5 (tasks.md T053; FR-030, FR-053; contracts/elements-package.md § ocelle-action-row): the row's
   // properties (with phase 6's current and unavailable, tasks.md T062), the moved attributes and their mirrors, the
   // slots, parts and the event with its detail type, each described.
-  it('declares ocelle-action-row with its tag name, class, rowId (row-id), label, layout ("row" | "card"), presentation ("default" | "flush"), ground (with "chrome"), href, target, rel, current ("page" | "true"), unavailable and busy, the click() method, the moved aria-label, aria-labelledby, aria-describedby and title with their mirrors, the default, icon, description, tags and trailing slots, the parts control, title, description and tags, and the event ocelle-action-row-activate with its detail type, each described (012 FR-030, FR-053)', async () => {
+  it("declares the full Action Row API, including record layout, reflected unread text and the plain trailing-text slot", async () => {
     const manifest = await generate(repo);
     const modules = manifest.modules as { path: string; declarations: Record<string, unknown>[] }[];
     const [row] = modules.find((module) => module.path === "src/ocelle-action-row.ts")?.declarations ?? [];
@@ -1044,7 +1056,7 @@ describe("generate(root) on the repository's element source", () => {
     const described = (list: unknown): Record<string, unknown>[] =>
       ((list ?? []) as Record<string, unknown>[]).map(({ description, ...rest }) => ({ ...rest, described: typeof description === "string" && description !== "" }));
     const text = "string | undefined";
-    const layout = '"row" | "card" | undefined';
+    const layout = '"row" | "card" | "record" | undefined';
     const presentation = '"default" | "flush" | undefined';
     const ground = '"accent-low" | "inset" | "hover-bg" | "state" | "chrome" | undefined';
     const rowMoved = ["aria-label", "aria-labelledby", "aria-describedby", "title"];
@@ -1056,6 +1068,7 @@ describe("generate(root) on the repository's element source", () => {
       { kind: "field", name: "ground", privacy: "public", type: { text: ground }, default: "undefined", attribute: "ground", reflects: true, described: true },
       ...["href", "target", "rel"].map((name) => ({ kind: "field", name, privacy: "public", type: { text }, default: "undefined", attribute: name, reflects: true, described: true })),
       { kind: "field", name: "current", privacy: "public", type: { text: '"page" | "true" | undefined' }, default: "undefined", attribute: "current", reflects: true, described: true },
+      { kind: "field", name: "unreadLabel", privacy: "public", type: { text }, default: "undefined", attribute: "unread-label", reflects: true, described: true },
       { kind: "field", name: "unavailable", privacy: "public", type: { text: "boolean" }, default: "false", attribute: "unavailable", reflects: true, described: true },
       { kind: "field", name: "busy", privacy: "public", type: { text: "boolean" }, default: "false", attribute: "busy", reflects: true, described: true },
       { kind: "method", name: "click", return: { type: { text: "void" } }, described: true },
@@ -1070,10 +1083,11 @@ describe("generate(root) on the repository's element source", () => {
       { name: "ground", fieldName: "ground", type: { text: ground }, default: "undefined", described: true },
       ...["href", "target", "rel"].map((name) => ({ name, fieldName: name, type: { text }, default: "undefined", described: true })),
       { name: "current", fieldName: "current", type: { text: '"page" | "true" | undefined' }, default: "undefined", described: true },
+      { name: "unread-label", fieldName: "unreadLabel", type: { text }, default: "undefined", described: true },
       { name: "unavailable", fieldName: "unavailable", type: { text: "boolean" }, default: "false", described: true },
       { name: "busy", fieldName: "busy", type: { text: "boolean" }, default: "false", described: true },
     ]);
-    expect(described(row?.slots)).toEqual(["", "icon", "description", "tags", "trailing"].map((name) => ({ name, described: true })));
+    expect(described(row?.slots)).toEqual(["", "icon", "description", "tags", "trailing", "trailing-text"].map((name) => ({ name, described: true })));
     expect(described(row?.cssParts)).toEqual(["control", "title", "description", "tags"].map((name) => ({ name, described: true })));
     expect(described(row?.events)).toEqual([{ name: "ocelle-action-row-activate", type: { text: "CustomEvent<{ rowId: string }>" }, described: true }]);
   });
