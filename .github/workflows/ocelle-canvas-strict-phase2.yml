@@ -1,0 +1,31 @@
+name: Canvas Phase 2 exact packaged and static checks
+on:
+  push:
+    branches: [ci/045-phase-2-packaged-a44116d5]
+permissions:
+  contents: read
+jobs:
+  packaged-canvas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'a44116d56c57b9bf540460dea85b298118298dab', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = 'a44116d56c57b9bf540460dea85b298118298dab'
+      - run: pnpm exec vitest run --project elements-browser packages/elements/test/browser/workflow-canvas.test.ts
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'a44116d56c57b9bf540460dea85b298118298dab', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = 'a44116d56c57b9bf540460dea85b298118298dab'
+      - run: pnpm run gate:typecheck
+      - if: success() || failure()
+        run: pnpm run gate:lint
+      - if: success() || failure()
+        run: pnpm --filter "./packages/*" -r build && pnpm run gate:csp
+      - if: success() || failure()
+        run: pnpm run gate:manifest
