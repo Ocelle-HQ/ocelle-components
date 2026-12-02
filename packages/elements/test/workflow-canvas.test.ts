@@ -952,27 +952,49 @@ async function assertNarrowFitWithSelfLoop(): Promise<void> {
   const layout = canvas.layout;
   pane.addEventListener(viewport, (event) => {
     canvas.viewport = (event as CustomEvent<WorkflowCanvasViewportRequestDetail>).detail.viewport;
-  });
+  }, { once: true });
   await settle(canvas);
   const map = mapOf(canvas);
-  const object = map.querySelector("foreignObject");
-  if (object === null) throw new Error("The mounted card is missing");
+  const { button, object, outline } = fitWitness(canvas, "review");
+  const actualInlinePaint = () => {
+    const { edge, arrow } = measuredDirectionalRoute(canvas);
+    const route = edge.getBBox();
+    const tip = arrow.getBBox();
+    const focus = outline.getBBox();
+    const stroke = Number.parseFloat(getComputedStyle(edge).strokeWidth) / 2;
+    return {
+      left: Math.min(focus.x, route.x - stroke, tip.x),
+      right: Math.max(focus.x + focus.width, route.x + route.width + stroke, tip.x + tip.width),
+    };
+  };
   const measured = object.getBBox();
-  const width = Math.ceil(measured.width + measured.height / 2 + 20);
-  sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: ${String(width)}px; }`, sheet.cssRules.length);
+  const before = actualInlinePaint();
+  // Fit the painted curve and native outline in space smaller than the old half-card-height estimate.
+  const width = Math.ceil(before.right - before.left + 3);
+  expect(width).toBeGreaterThan(before.right - before.left);
+  expect(width).toBeLessThan(measured.width + measured.height / 2);
+  resizeCanvas(sheet, width, 640);
   await settle(canvas);
-  await openCommands(canvas);
-  measuredDockButton(canvas, "fit").focus({ preventScroll: true });
-  await commands.press("Enter");
+  expect(map.clientWidth).toBe(width);
+  const fit = measuredDockButton(canvas, "fit");
+  expect(fit.disabled, "the actual painted self-loop and full native outline fit the measured map").toBe(false);
+  await keyboardActivate(fit);
   await settle(canvas);
   const fitted = lastViewport(requests);
-  const routed = map.querySelector<SVGPathElement>("path.edge")?.getBBox();
-  expect(fitted.x).toBeCloseTo((width - measured.width - measured.height / 2) / 2 - 25);
-  expect(routed?.x).toBeGreaterThan(0);
-  expect((routed?.x ?? 0) + (routed?.width ?? 0)).toBeLessThan(map.clientWidth);
+  const routed = measuredDirectionalRoute(canvas).edge.getBBox();
+  expect(routed.x).toBeGreaterThan(0);
+  expect(routed.x + routed.width).toBeLessThan(map.clientWidth);
+  const after = actualInlinePaint();
+  expect(after.left).toBeGreaterThan(0);
+  expect(after.right).toBeLessThan(map.clientWidth);
+  expect((after.left + after.right) / 2).toBeCloseTo(map.clientWidth / 2, 1);
   expect(requests).toEqual([presentationRequest(viewport, { viewport: fitted })]);
+  expect(canvas.viewport).toEqual(fitted);
   expect(canvas.graph).toBe(graph);
   expect(canvas.layout).toBe(layout);
+  button.focus({ preventScroll: true });
+  expect(active()).toBe(button);
+  expect(await axButtons()).toContain("Initial review");
 }
 
 async function assertReleasedBeforeFrame(canvas: OcelleWorkflowCanvas, map: SVGSVGElement, pointerId: number): Promise<void> {
@@ -1021,7 +1043,185 @@ async function assertStationaryCancellation(cause: "viewport" | "graph" | "width
   expect(canvas.viewport).toBe(supplied.viewport);
 }
 
+async function oneCardReadOnly(): Promise<Fixture> {
+  const fixture = await mount(true);
+  const { canvas } = fixture;
+  canvas.mode = "read-only";
+  canvas.graph = { nodes: namedSteps.filter(({ id }) => id === "publish"), connections: [] };
+  canvas.layout = [{ nodeId: "publish", x: 20, y: 20 }];
+  await document.fonts.ready;
+  await settle(canvas);
+  return fixture;
+}
+
+function fitWitness(canvas: OcelleWorkflowCanvas, id: string) {
+  const button = action(canvas, id);
+  const object = getNode(canvas, id)?.closest("foreignObject");
+  const outline = object?.nextElementSibling;
+  if (!(object instanceof SVGForeignObjectElement) || !(outline instanceof SVGRectElement)) {
+    throw new Error("The measured workflow card and its native focus bounds are missing");
+  }
+  return { button, object, outline };
+}
+
+async function nativeFitState(fit: HTMLButtonElement) {
+  const computed = (await commands.axStates("workflow-canvas-host", "subtree"))
+    .find(({ role, name }) => role === "button" && name === "Fit");
+  return { native: fit.disabled, accessibility: computed === undefined ? "absent" : computed.disabled ?? false };
+}
+
 describe("workflow canvas zoom and fit dock in process", () => {
+  it.each(["ltr", "rtl"] as const)("pins a one-card dock to the lower inline-start in %s without relationships", async (direction) => {
+    const { canvas, sheet } = await oneCardReadOnly();
+    canvas.dir = direction;
+    resizeCanvas(sheet, 430, 640);
+    await settle(canvas);
+    expect(await axTreeNamedGroup("Zoom and fit")).toBe(true);
+    expect(mapOf(canvas).querySelectorAll("foreignObject")).toHaveLength(1);
+    expect(mapOf(canvas).querySelectorAll("path.edge")).toHaveLength(0);
+    const group = measuredDockButton(canvas, "fit").closest('[role="group"]');
+    expect(group?.getAttribute("aria-label")).toBe("Zoom and fit");
+    if (group === null) throw new Error("The native Fit command needs its dock group");
+    const dock = group.getBoundingClientRect();
+    const frame = canvas.getBoundingClientRect();
+    const map = mapOf(canvas).getBoundingClientRect();
+    expect(getComputedStyle(group).direction).toBe(direction);
+    expect(dock.top).toBeGreaterThanOrEqual(map.bottom);
+    expect(dock.bottom).toBeLessThanOrEqual(frame.bottom);
+    expect(dock.left).toBeGreaterThanOrEqual(frame.left);
+    expect(dock.right).toBeLessThanOrEqual(frame.right);
+    const leadingGap = direction === "ltr" ? dock.left - frame.left : frame.right - dock.right;
+    expect(leadingGap, "the rendered group occupies the lower inline-start edge").toBeLessThan(frame.width / 4);
+  });
+
+
+  it("disables Fit when only the enlarged native outline is too wide", async () => {
+    const { canvas, pane, sheet, requests } = await oneCardReadOnly();
+    const fit = measuredDockButton(canvas, "fit");
+    const { button, object, outline } = fitWitness(canvas, "publish");
+    const { graph, layout, viewport: supplied } = canvas;
+    resizeCanvas(sheet, 220, 640);
+    sheet.insertRule(`${tag} { --ocelle-focus-offset: 40px; }`, sheet.cssRules.length);
+    await settle(canvas);
+    const map = mapOf(canvas).getBoundingClientRect();
+    const card = object.getBoundingClientRect();
+    const indicator = outline.getBoundingClientRect();
+    expect(card.left).toBeGreaterThan(map.left);
+    expect(card.right).toBeLessThan(map.right);
+    expect(indicator.width, "the native focus outline cannot fit the entire usable map width").toBeGreaterThan(map.width);
+    expect(indicator.height).toBeLessThan(map.height);
+    expect(getComputedStyle(button).getPropertyValue("--ocelle-focus-offset").trim()).toBe("40px");
+    const fitPoint = point(fit);
+    expect(canvas.shadowRoot?.elementFromPoint(fitPoint.x, fitPoint.y)).toBe(fit);
+    const unavailable = await nativeFitState(fit);
+    await click(fit);
+    await settle(canvas);
+    expect({ ...unavailable, requests }, "Fit stays natively and accessibly unavailable and emits no request")
+      .toEqual({ native: true, accessibility: true, requests: [] });
+    expect(canvas.viewport).toBe(supplied);
+
+    resizeCanvas(sheet, 430, 640);
+    await settle(canvas);
+    expect(await nativeFitState(fit)).toEqual({ native: false, accessibility: false });
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.layout).toBe(layout);
+    expect(canvas.viewport).toBe(supplied);
+    pane.addEventListener(viewport, (event) => {
+      canvas.viewport = (event as CustomEvent<WorkflowCanvasViewportRequestDetail>).detail.viewport;
+    }, { once: true });
+    await keyboardActivate(fit);
+    await settle(canvas);
+    const fitted = lastViewport(requests);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: fitted })]);
+    expect(canvas.viewport).toEqual(fitted);
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.layout).toBe(layout);
+    const widened = mapOf(canvas).getBoundingClientRect();
+    const bounds = outline.getBoundingClientRect();
+    expect(bounds.left).toBeGreaterThan(widened.left);
+    expect(bounds.right).toBeLessThan(widened.right);
+    expect(bounds.top).toBeGreaterThan(widened.top);
+    expect(bounds.bottom).toBeLessThan(widened.bottom);
+    await commands.press("Tab");
+    button.focus({ preventScroll: true });
+    expect(active()).toBe(button);
+    expect(button.matches(":focus-visible")).toBe(true);
+    expect(getComputedStyle(button).outlineOffset).toBe("40px");
+    expect(await axButtons()).toContain("Publish");
+  });
+
+  it("disables Fit with no panel-free destination and re-enables it when the panel closes", async () => {
+    const { canvas, pane, sheet, requests } = await oneCardReadOnly();
+    const fit = measuredDockButton(canvas, "fit");
+    const { object, outline } = fitWitness(canvas, "publish");
+    const { graph, layout, viewport: supplied } = canvas;
+    const map = mapOf(canvas);
+    const width = 260;
+    resizeCanvas(sheet, width, 640);
+    await settle(canvas);
+    await openCommands(canvas);
+    const details = canvas.shadowRoot?.querySelector("details");
+    const panel = details?.querySelector(".command-panel");
+    const summary = details?.querySelector("summary");
+    if (panel == null || summary == null) throw new Error("The native command panel is missing");
+    const tall = map.getBoundingClientRect();
+    const intrusion = panel.getBoundingClientRect().bottom - tall.top;
+    expect(intrusion).toBeGreaterThan(32);
+    const reserved = canvas.getBoundingClientRect().height - tall.height;
+    const cardHeight = Math.max(object.getBoundingClientRect().height, outline.getBoundingClientRect().height);
+    await commands.press("Enter");
+    await settle(canvas);
+    resizeCanvas(sheet, width, Math.ceil(reserved + cardHeight + intrusion / 2));
+    await settle(canvas);
+    expect(details?.open).toBe(false);
+    const closedMapHeight = map.getBoundingClientRect().height;
+    expect(closedMapHeight, `the closed map holds its ${String(cardHeight)}px outline after reserving ${String(reserved)}px`)
+      .toBeGreaterThan(cardHeight);
+    expect(await nativeFitState(fit), `Fit should be enabled in the closed ${String(map.clientWidth)} × ${String(closedMapHeight)}px map with a ${String(object.getBoundingClientRect().height)}px face`)
+      .toEqual({ native: false, accessibility: false });
+    await openCommands(canvas);
+
+    const showing = details?.querySelector(".command-panel")?.getBoundingClientRect();
+    if (showing === undefined) throw new Error("The native command panel is closed");
+    const bounds = map.getBoundingClientRect();
+    const card = outline.getBoundingClientRect();
+    expect(card.width).toBeLessThan(bounds.width);
+    expect(card.height).toBeLessThan(bounds.height);
+    // An outline must clear at least one side of the panel while the entire face stays inside the map.
+    const sideRoom = Math.max(showing.left - bounds.left, bounds.right - showing.right);
+    const depthFromOutlineTop = Math.max(card.bottom, object.getBoundingClientRect().bottom) - card.top;
+    expect(sideRoom, "there is no outline-width lane beside the measured command panel").toBeLessThan(card.width);
+    expect(showing.top - bounds.top, "the native outline cannot fit above the panel").toBeLessThan(card.height);
+    expect(bounds.bottom - showing.bottom, "clearing the panel below would push part of the face beyond the map")
+      .toBeLessThan(depthFromOutlineTop);
+    const fitPoint = point(fit);
+    expect(canvas.shadowRoot?.elementFromPoint(fitPoint.x, fitPoint.y)).toBe(fit);
+    const unavailable = await nativeFitState(fit);
+    await click(fit);
+    await settle(canvas);
+    expect({ ...unavailable, requests }, "the open command panel makes Fit unavailable and silent")
+      .toEqual({ native: true, accessibility: true, requests: [] });
+
+    summary.focus({ preventScroll: true });
+    await commands.press("Enter");
+    await settle(canvas);
+    expect(details?.open).toBe(false);
+    expect(await nativeFitState(fit)).toEqual({ native: false, accessibility: false });
+    expect(canvas.viewport).toBe(supplied);
+    pane.addEventListener(viewport, (event) => {
+      canvas.viewport = (event as CustomEvent<WorkflowCanvasViewportRequestDetail>).detail.viewport;
+    }, { once: true });
+    await keyboardActivate(fit);
+    await settle(canvas);
+    const fitted = lastViewport(requests);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: fitted })]);
+    expect(canvas.viewport).toEqual(fitted);
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.layout).toBe(layout);
+    expect(active()).toBe(fit);
+    expect(await axButtons()).toContain("Publish");
+  });
+
   it.each(unavailableFitCases)("reaches disabled native Fit with %s", async (reason) => {
     const { canvas } = await unavailableFitFixture(reason);
     expect(dockButton(canvas, "fit")?.disabled ?? "absent", "the rendered native Fit button is disabled").toBe(true);
