@@ -1,0 +1,28 @@
+name: Diagnose the exact canvas Mutation coverage ranges
+on:
+  push:
+    branches: [ci/045-phase-2-mutation-ranges-7e7e1a77]
+permissions:
+  contents: read
+jobs:
+  ordinary-mutation-range:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        range: ["1219-1250"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '7e7e1a77eef43d52f776b9642ef2d860319e2502'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - shell: bash
+        env:
+          RANGE: ${{ matrix.range }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '7e7e1a77eef43d52f776b9642ef2d860319e2502'
+          pnpm run gate:mutation -- --base '7f7371a1af45501f659de8996f724eda464dc1dc' --files "packages/elements/src/ocelle-workflow-canvas.ts:$RANGE"
