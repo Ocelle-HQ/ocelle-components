@@ -505,6 +505,12 @@ export class OcelleWorkflowCanvas extends LitElement {
         overflow-wrap: anywhere;
       }
 
+      .relationship > .control {
+        flex: none;
+        max-inline-size: none;
+        white-space: nowrap;
+      }
+
       .edge {
         fill: none;
         stroke: var(--ocelle-color-ink-muted);
