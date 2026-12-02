@@ -304,6 +304,14 @@ export class OcelleWorkflowCanvas extends LitElement {
         block-size: 100%;
       }
 
+      .fit-scaffold {
+        position: absolute;
+        z-index: 1;
+        inset-block-start: 100%;
+        inset-inline-end: 0;
+        background-color: inherit;
+      }
+
       label {
         display: flex;
         flex-wrap: wrap;
@@ -796,12 +804,15 @@ export class OcelleWorkflowCanvas extends LitElement {
   }
 
   #renderCommands(nameContext: (node: WorkflowCanvasNode) => string): unknown {
+    const fit = html`<button type="button" class="control" value="fit" @click=${this.#requestViewportCommand}>Fit graph</button>`;
+    const scaffoldFit = html`<span class="fit-scaffold">${fit}</span>`;
     const canEdit = this.mode === "author" && this.#projection.nodes.some(({ outcomes }) => outcomes.length > 0);
-    if (this.#projection.positions.size === 0 && !canEdit) return nothing;
+    if (this.#projection.positions.size === 0 && !canEdit) return scaffoldFit;
     const id = this.#namedId;
     const named = id === null ? undefined : this.#projection.positions.get(id);
     const disclosure = this.renderRoot.querySelector<HTMLDetailsElement>("details.commands");
     return html`
+      ${disclosure?.open !== true || this.#editorOpen ? scaffoldFit : nothing}
       <details class="commands" @toggle=${this.#toggleCommands}>
         <summary class="control">Canvas controls</summary>
         ${disclosure?.open ? html`<div class="command-panel" role="group" aria-label="Canvas controls">
@@ -812,7 +823,7 @@ export class OcelleWorkflowCanvas extends LitElement {
           <button type="button" class="control" value="down" @click=${this.#requestViewportCommand}>Pan down</button>
           <button type="button" class="control" value="in" @click=${this.#requestViewportCommand}>Zoom in</button>
           <button type="button" class="control" value="out" @click=${this.#requestViewportCommand}>Zoom out</button>
-          <button type="button" class="control" value="fit" @click=${this.#requestViewportCommand}>Fit graph</button>
+          ${fit}
           ${this.mode === "author" ? repeat([named], () => id, () => html`
             <form class="move-position" data-node-id=${id ?? nothing} @submit=${this.#requestNamedPosition}>
               <label>X position <input class="control" name="x" type="number" step="any" required
