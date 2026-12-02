@@ -1,0 +1,35 @@
+name: Canvas Phase 2 mutation baseline diagnostic
+on:
+  push:
+    branches: [ci/045-phase-2-mutation-dry-a1f7bd88]
+permissions:
+  contents: read
+jobs:
+  ordinary-without-instrumentation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'a1f7bd883b09547f6128c161e4c036380f151c6c', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = 'a1f7bd883b09547f6128c161e4c036380f151c6c'
+      - run: pnpm exec vitest run --config vitest.mutation.elements.config.ts
+  instrumented-dry-run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'a1f7bd883b09547f6128c161e4c036380f151c6c', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = 'a1f7bd883b09547f6128c161e4c036380f151c6c'
+      - shell: bash
+        run: |
+          node --input-type=module - <<'JS'
+          import { spawnSync } from "node:child_process";
+          import { strykerEnv } from "./gates/lib/mutation/coverage.ts";
+          const child = spawnSync(process.execPath, [
+            "node_modules/@stryker-mutator/core/bin/stryker.js", "run", "stryker.elements.config.json",
+            "--mutate", "packages/elements/src/ocelle-workflow-canvas.ts", "--dryRunOnly", "--logLevel", "info",
+          ], { env: strykerEnv(process.env), stdio: "inherit" });
+          process.exitCode = child.status ?? 2;
+          JS
