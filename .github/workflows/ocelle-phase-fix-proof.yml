@@ -1,0 +1,28 @@
+name: Prove and record the exact assertion red
+on:
+  push:
+    branches: [ci/045-phase-2-phase-1242a3f7]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/045-workflow-canvas-presentation
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  fix-red:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '1242a3f7da7341ad2bc57b600e5245aaa0f243de', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '1242a3f7da7341ad2bc57b600e5245aaa0f243de'
+          test -z "$(git status --porcelain)"
+          .specify/extensions/story/scripts/red.sh 2 phase | tee "$RUNNER_TEMP/red.json"
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-2"
+          for f in "$RUNNER_TEMP/red.json" "$dir"/red-commits "$dir"/red-phase.log; do
+            if [[ -f "$f" ]]; then base64 -w 2400 "$f" | sed "s/^/OCELLE_FIX_RED $(basename "$f") /"; fi
+          done
+          jq -e --arg head '1242a3f7da7341ad2bc57b600e5245aaa0f243de' --arg label 'phase' '.sha == $head and .label == $label and .tests_only and .red and .recorded and .exit_code == 1 and (.evidence.assertions | length > 0)' "$RUNNER_TEMP/red.json" >/dev/null
