@@ -141,8 +141,7 @@ function pointBounds(points: readonly WorkflowCanvasPoint[]): CanvasBounds {
 }
 
 function transformBounds({ left, top, right, bottom }: CanvasBounds, matrix: DOMMatrix): CanvasBounds {
-  const { a, b, c, d, e, f } = matrix;
-  const point = (x: number, y: number) => ({ x: a * x + c * y + e, y: b * x + d * y + f });
+  const point = (x: number, y: number) => new DOMPoint(x, y).matrixTransform(matrix);
   return pointBounds([point(left, top), point(right, top), point(left, bottom), point(right, bottom)]);
 }
 
@@ -1826,10 +1825,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     const elements = new Set<Element>([map, ...ancestors]);
     for (const control of this.#navigator?.querySelectorAll("select, button") ?? []) elements.add(control);
     const panel = this.#openPanel;
-    if (panel !== null) {
-      elements.add(panel);
-      this.#clipAttributes.observe(panel, { attributes: true, attributeFilter: ["class", "style"] });
-    }
+    if (panel !== null) elements.add(panel);
     const dock = this.#dock;
     if (dock !== null) elements.add(dock);
     for (const { face, button, focusBounds } of actions) {
