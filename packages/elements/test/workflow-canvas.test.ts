@@ -1467,6 +1467,68 @@ describe("workflow canvas zoom and fit dock in process", () => {
     expect(await axTreeNamedGroup("Zoom and fit"), "the live named editor and measured dock have independent accessible groups").toBe(true);
   });
 
+  it("keeps all three dock targets pointer-reachable below a tall connection editor on a short canvas", async () => {
+    const { canvas, requests, sheet } = await mount(true);
+    resizeCanvas(sheet, 320, 352);
+    const sources = Array.from({ length: 10 }, (_, index) => ({
+      id: `source-${String(index)}`,
+      label: `Review the software delivery requirements and authorize the next step for workspace ${String(index + 1)}`,
+      kind: "Approval",
+      accountableRole: "Reviewer",
+      outcomes: [{ id: "approved", label: "Approved" }],
+    }));
+    canvas.graph = { nodes: sources, connections: [] };
+    canvas.layout = [{ nodeId: "source-0", x: 20, y: 20 }];
+    const supplied = canvas.viewport;
+    await document.fonts.ready;
+    await settle(canvas);
+    await openCommands(canvas);
+    const trigger = commandButton(canvas, "Edit connection");
+    await keyboardActivate(trigger);
+    await settle(canvas);
+
+    const editor = canvas.shadowRoot?.querySelector(".connection-editor");
+    const panel = editor?.closest(".command-panel");
+    if (!(panel instanceof HTMLElement)) throw new Error("The tall native connection editor needs an open command panel");
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
+    expect(choiceIds(canvas, "source")).toEqual(sources.map(({ id }) => id));
+    const first = choice(canvas, "source", "source-0");
+    await commands.press("Tab");
+    expect(active()).toBe(first);
+    expect(first.getAttribute("aria-pressed")).toBe("false");
+
+    const map = mapOf(canvas);
+    const factor = 0.8;
+    const center = { x: map.clientWidth / 2, y: map.clientHeight / 2 };
+    const proposal = { x: center.x - (center.x - supplied.x) * factor,
+      y: center.y - (center.y - supplied.y) * factor, scale: supplied.scale * factor };
+    const out = measuredDockButton(canvas, "out");
+    const fit = measuredDockButton(canvas, "fit");
+    const zoom = measuredDockButton(canvas, "in");
+    for (const button of [out, fit, zoom]) {
+      const area = button.getBoundingClientRect();
+      expect(button.checkVisibility({ visibilityProperty: true })).toBe(true);
+      expect(area.width).toBeGreaterThan(0);
+      expect(area.height).toBeGreaterThan(0);
+    }
+    const hitTargets = [out, fit, zoom].map((button) => {
+      const { x, y } = point(button);
+      return canvas.shadowRoot?.elementFromPoint(x, y)?.closest("button") === button;
+    });
+    const trustedClicks: boolean[] = [];
+    out.addEventListener("click", (event) => { trustedClicks.push(event.isTrusted); }, { once: true });
+    await click(out);
+    await settle(canvas);
+    expect({ hitTargets, trustedClicks, requests }, "the open editor leaves all native dock centers exposed to pointer input")
+      .toEqual({ hitTargets: [true, true, true], trustedClicks: [true],
+        requests: [presentationRequest(viewport, { viewport: proposal })] });
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(choice(canvas, "source", "source-0")).toBe(first);
+    expect(first.getAttribute("aria-pressed")).toBe("false");
+    expect(canvas.viewport).toBe(supplied);
+  });
+
   it("keeps the dock accessible while a narrow open command panel covers a formerly operable action", async () => {
     const fixture = await mount(true);
     const { canvas, pane, sheet, requests } = fixture;
