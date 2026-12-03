@@ -180,14 +180,14 @@ it.each(["light", "dark"] as const)("renders the six real compact cards and name
   expect(canvas.selectedNodeId).toBe(ratify);
   expect(nodeAction(canvas, ratify).getAttribute("aria-pressed")).toBe("true");
   const cardDetails = Object.fromEntries([...root.querySelectorAll("ocelle-workflow-node")].map((card) => [card.nodeId, {
-    label: card.shadowRoot?.querySelector("#title")?.textContent?.trim(),
-    type: card.shadowRoot?.querySelector(".compact-type")?.textContent?.trim(),
+    label: card.shadowRoot?.querySelector("#title")?.textContent.trim(),
+    type: card.shadowRoot?.querySelector(".compact-type")?.textContent.trim(),
     kind: card.kind,
     role: card.accountableRole,
     icon: card.icon,
     tint: card.shadowRoot?.querySelector(".compact-icon")?.getAttribute("data-tint"),
     hasArtwork: card.shadowRoot?.querySelector(".compact-icon svg") instanceof SVGSVGElement,
-    waiting: card.shadowRoot?.querySelector(".compact-waiting")?.textContent?.trim() ?? "",
+    waiting: card.shadowRoot?.querySelector(".compact-waiting")?.textContent.trim() ?? "",
   }]));
   expect(cardDetails).toEqual({
     [intake]: { label: "Feature request", type: "Trigger", kind: "Trigger", role: "Requester", icon: "inbox", tint: "success", hasArtwork: true, waiting: "" },
@@ -374,19 +374,40 @@ function branchFrame(canvas: Canvas, map: SVGSVGElement) {
   };
   const edge = map.querySelector<SVGPathElement>("path.edge");
   const matrix = edge?.getScreenCTM();
-  const points = edge == null || matrix == null ? [] : [0, 0.5, 1].map((fraction) => {
-    const point = edge.getPointAtLength(edge.getTotalLength() * fraction).matrixTransform(matrix);
+  const length = edge?.getTotalLength() ?? 0;
+  const near = Math.min(2, length / 4);
+  const points = edge == null || matrix == null ? [] : [0, near, length / 2, length - near, length].map((distance) => {
+    const point = edge.getPointAtLength(distance).matrixTransform(matrix);
     return { x: point.x - origin.left, y: point.y - origin.top };
   });
   return { path: edge?.getAttribute("d"), points, intake: cardBounds(intake), plan: cardBounds(plan) };
 }
 
 function expectIntakeToPlan(frame: ReturnType<typeof branchFrame>): void {
-  const [start, , end] = frame.points;
-  expect(start?.x).toBeCloseTo(frame.intake.x + frame.intake.width / 2, 0);
-  expect(start?.y).toBeCloseTo(frame.intake.y + frame.intake.height, 0);
-  expect(end?.x).toBeCloseTo(frame.plan.x + frame.plan.width / 2, 0);
-  expect(end?.y).toBeCloseTo(frame.plan.y, 0);
+  const [start, departure, , approach, end] = frame.points;
+  const separated = frame.plan.y > frame.intake.y + frame.intake.height;
+  const tolerance = 0.6;
+  type Point = NonNullable<typeof start>;
+  type Face = typeof frame.intake;
+  const clearOf = (point: Point, face: Face) => point.x <= face.x + tolerance || point.x >= face.x + face.width - tolerance
+    || point.y <= face.y + tolerance || point.y >= face.y + face.height - tolerance;
+  const followsPerimeter = (endpoint: Point | undefined, outside: Point | undefined, face: Face, other: Face, side?: "top" | "bottom") => {
+    if (endpoint === undefined || outside === undefined || !clearOf(endpoint, other) || !clearOf(outside, other)) return false;
+    const { x, y, width, height } = face;
+    const anchors = [
+      { side: "top", x: x + width / 2, y, dx: 0, dy: -1 },
+      { side: "right", x: x + width, y: y + height / 2, dx: 1, dy: 0 },
+      { side: "bottom", x: x + width / 2, y: y + height, dx: 0, dy: 1 },
+      { side: "left", x, y: y + height / 2, dx: -1, dy: 0 },
+    ];
+    return anchors.some((anchor) => (side === undefined || anchor.side === side)
+      && Math.hypot(endpoint.x - anchor.x, endpoint.y - anchor.y) < tolerance
+      && (outside.x - anchor.x) * anchor.dx + (outside.y - anchor.y) * anchor.dy > tolerance);
+  };
+  expect(followsPerimeter(start, departure, frame.intake, frame.plan, separated ? "bottom" : undefined),
+    "the route departs the measured intake midpoint towards the exterior of both cards").toBe(true);
+  expect(followsPerimeter(end, approach, frame.plan, frame.intake, separated ? "top" : undefined),
+    "the route approaches the measured plan midpoint from the exterior of both cards").toBe(true);
 }
 
 async function observeBranchUpdate(canvas: Canvas, map: SVGSVGElement, update: () => void | Promise<void>) {
@@ -449,6 +470,12 @@ async function exerciseMotion(canvas: Canvas, requests: Request[], motion: "no-p
   expect(viewportMotion.samples).toContainEqual(viewportMotion.after);
   expect(viewportMotion.after.points).not.toEqual(viewportMotion.before.points);
   expect(viewportMotion.after.intake).not.toEqual(viewportMotion.before.intake);
+  const verticalGap = ({ intake, plan }: ReturnType<typeof branchFrame>) => plan.y - (intake.y + intake.height);
+  expect(verticalGap(viewportMotion.before), "the compact cards start vertically separated").toBeGreaterThan(0);
+  const overlapped = viewportMotion.after;
+  expect(verticalGap(overlapped), "zooming the origins with fixed-size cards causes vertical overlap").toBeLessThan(0);
+  expect(Math.min(overlapped.intake.x + overlapped.intake.width, overlapped.plan.x + overlapped.plan.width)
+    - Math.max(overlapped.intake.x, overlapped.plan.x), "the compact cards still overlap horizontally").toBeGreaterThan(0);
   expectIntakeToPlan(viewportMotion.before);
   expectIntakeToPlan(viewportMotion.after);
 
