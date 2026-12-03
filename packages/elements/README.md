@@ -2874,6 +2874,11 @@ The defaults are an empty graph and layout, `{ x: 0, y: 0, scale: 1 }`, no selec
 Use unique nonempty step IDs and outcome IDs unique within each source step. Provide graph-space locations as
 `{ nodeId, x, y }` entries. Connections identify the source, its outcome and the destination by ID.
 
+Set a step's `compact` object to display a compact card. Its optional `typeLabel`, `icon` and `iconTint` follow
+[the node's display inputs](#ocelle-workflow-node). Use `{}` to opt in with defaults. Omitting `compact` renders
+the detailed card and clears any prior compact metadata on that step. Both presentations keep the step's role,
+ordered outcomes, status and selection available to assistive technology through the same native action.
+
 Tab enters the visible map actions at the eligible selected step or the first eligible step. Arrow keys, Home
 and End navigate the visible steps in graph order. The named step picker includes clipped and unpositioned steps.
 Reveal focuses the chosen step when its action is visible, or proposes a viewport when the positioned step is
