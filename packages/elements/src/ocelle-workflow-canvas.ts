@@ -1326,32 +1326,34 @@ export class OcelleWorkflowCanvas extends LitElement {
     const target = handle?.getBBox();
     if (this.mode === "author" && (target === undefined || target.width === 0 || target.height === 0)) return null;
     const hitStroke = handle === null ? 0 : (Number.parseFloat(getComputedStyle(handle).strokeWidth) || 0) / 2;
+    const actions = new Map(this.#actions().map((action) => [action.node.nodeId, action]));
     const nodes: FitNode[] = [];
-    for (const { node, face, button, object } of this.#actions()) {
-      const position = positions.get(node.nodeId);
-      if (position === undefined) continue;
-      const size = { width: face.offsetWidth, height: face.offsetHeight };
+    for (const [id, position] of positions) {
+      const action = actions.get(id);
+      if (action === undefined) return null;
+      const size = { width: action.face.offsetWidth, height: action.face.offsetHeight };
       if (size.width === 0 || size.height === 0) return null;
       const origin = { x: 0, y: 0 };
       const card = faceBounds(origin, size);
       // The native outline has a fixed size and inset relative to its rendered card origin.
-      const outline = transformBounds(canvasActionBounds(button, transform), inverse);
+      const outline = transformBounds(canvasActionBounds(action.button, transform), inverse);
+      const object = action.object;
       const parts = [card, translateBounds(outline, { x: -object.x.baseVal.value, y: -object.y.baseVal.value })];
       if (target !== undefined) {
         parts.push(padBounds(faceBounds({ x: size.width, y: 0 }, target), hitStroke));
-        node.outcomes.forEach((_, index) => {
+        action.node.outcomes.forEach((_, index) => {
           const handle = outcomeOrigin(origin, size.height, size.width / 4, index);
           parts.push(padBounds(faceBounds(handle, target), hitStroke));
         });
       }
       const pieces = [...parts];
-      if (loops.has(node.nodeId)) {
+      if (loops.has(id)) {
         const loop = loopRoute(card);
         pieces.push(padBounds(loop.bounds, routeStroke), pointBounds(arrowVertices(loop, arrowSize)));
       }
-      nodes.push({ id: node.nodeId, position, face: size, footprint: unionBounds(pieces), parts });
+      nodes.push({ id, position, face: size, footprint: unionBounds(pieces), parts });
     }
-    return nodes.length === positions.size ? nodes : null;
+    return nodes;
   }
 
   #emitViewport(viewport: WorkflowCanvasViewport): void {
