@@ -1,0 +1,27 @@
+name: Prove exact Phase 3 element Mutation by source
+on:
+  push:
+    branches: [ci/045-phase-3-element-mutation-08491c7b]
+permissions:
+  contents: read
+jobs:
+  changed-source:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Canvas and graph types
+            files: packages/elements/src/ocelle-workflow-canvas.ts,packages/elements/src/workflow-canvas-types.ts
+          - label: Landed compact node
+            files: packages/elements/src/ocelle-workflow-node.ts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '08491c7b75d7c37734563536a82f5e3a7e1e5cb1', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = '08491c7b75d7c37734563536a82f5e3a7e1e5cb1'
+      - run: pnpm run gate:mutation -- --base '38cd7f26503c8cb8011e84fe840dc82c9df84ee9' --files "$FILES"
+        env:
+          FILES: ${{ matrix.files }}
