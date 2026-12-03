@@ -1244,11 +1244,13 @@ export class OcelleWorkflowCanvas extends LitElement {
     if (fit.disabled === disabled) return proposal;
     const ownedFocus = this.shadowRoot?.activeElement === fit;
     fit.disabled = disabled;
-    if (disabled && ownedFocus && (this.shadowRoot.activeElement === fit || this.#documentFocusIsUnclaimed())) {
-      const zoom = this.#withLiveClip(dock, (clip) => [...dock.querySelectorAll<HTMLButtonElement>("button:enabled")]
-        .find((button) => button.checkVisibility({ visibilityProperty: true }) && clip.contains(button.getBoundingClientRect())));
-      if (zoom === undefined) this.#focusNamed(this.#navigator);
-      else zoom.focus(withoutScroll);
+    if (disabled && ownedFocus) {
+      this.#recoverIfFocusStillOwned(fit, () => {
+        const zoom = this.#withLiveClip(dock, (clip) => [...dock.querySelectorAll<HTMLButtonElement>("button:enabled")]
+          .find((button) => button.checkVisibility({ visibilityProperty: true }) && clip.contains(button.getBoundingClientRect())));
+        if (zoom === undefined) this.#focusNamed(this.#navigator);
+        else zoom.focus(withoutScroll);
+      });
     }
     return proposal;
   }
@@ -1773,17 +1775,19 @@ export class OcelleWorkflowCanvas extends LitElement {
   #recoverNamedEditFocus(actions: readonly NodeAction[], eligible: ReadonlySet<string>): void {
     const recovery = this.#retainedEditFocus;
     this.#retainedEditFocus = null;
-    if (recovery === null || (!this.#documentFocusIsUnclaimed() && this.shadowRoot?.activeElement !== recovery.previous)) return;
-    const { sourceId, initiator } = recovery;
-    if (initiator?.isConnected && !initiator.disabled
-      && this.#withLiveClip(initiator, (clip) => clip.contains(initiator.getBoundingClientRect()))) {
-      initiator.focus(withoutScroll);
-      return;
-    }
-    const id = sourceId === null || eligible.has(sourceId) ? sourceId : recoverWorkflowCanvasFocus(recovery.order, eligible, sourceId);
-    const action = actions.find(({ node }) => node.nodeId === id);
-    if (action === undefined) this.#focusNamed(this.#navigator);
-    else action.node.focus(withoutScroll);
+    if (recovery === null) return;
+    this.#recoverIfFocusStillOwned(recovery.previous, () => {
+      const { sourceId, initiator } = recovery;
+      if (initiator?.isConnected && !initiator.disabled
+        && this.#withLiveClip(initiator, (clip) => clip.contains(initiator.getBoundingClientRect()))) {
+        initiator.focus(withoutScroll);
+        return;
+      }
+      const id = sourceId === null || eligible.has(sourceId) ? sourceId : recoverWorkflowCanvasFocus(recovery.order, eligible, sourceId);
+      const action = actions.find(({ node }) => node.nodeId === id);
+      if (action === undefined) this.#focusNamed(this.#navigator);
+      else action.node.focus(withoutScroll);
+    });
   }
 
   #placeFocusBounds(marker: SVGRectElement, bounds: CanvasBounds, inverse: DOMMatrix): void {
@@ -1799,6 +1803,10 @@ export class OcelleWorkflowCanvas extends LitElement {
   #documentFocusIsUnclaimed(): boolean {
     // activeElement can fall back to the body or document element when neither has focus.
     return !this.ownerDocument.activeElement?.matches(":focus");
+  }
+
+  #recoverIfFocusStillOwned(previous: HTMLElement, recover: () => void): void {
+    if (this.shadowRoot?.activeElement === previous || this.#documentFocusIsUnclaimed()) recover();
   }
 
   #watchGeometry(map: SVGSVGElement, actions: readonly NodeAction[]): void {
