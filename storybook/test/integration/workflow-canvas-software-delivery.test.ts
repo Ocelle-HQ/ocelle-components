@@ -11,6 +11,7 @@ const root = '#storybook-root article[data-story="workflow-canvas-software-deliv
 const feature = "feature-request";
 const revision = "revise-plan";
 const positionEvent = "ocelle-workflow-canvas-position-request";
+const connectionEvent = "ocelle-workflow-canvas-connection-request";
 const viewportEvent = "ocelle-workflow-canvas-viewport-request";
 const selectionEvent = "ocelle-workflow-node-select";
 
@@ -83,7 +84,7 @@ function recordRequests(recipe: Locator) {
         article.dataset.canvasRequests = JSON.stringify(received);
       });
     }
-  }, [positionEvent, viewportEvent, selectionEvent]);
+  }, [positionEvent, connectionEvent, viewportEvent, selectionEvent]);
 }
 
 async function requests(recipe: Locator): Promise<unknown> {
@@ -203,6 +204,7 @@ it("reveals a masked branch by keyboard and selects by touch at narrow width in 
       reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
     }))).toEqual({ width: 320, theme: "dark", forcedColors: true, reducedMotion: true });
     const canvas = recipe.locator("ocelle-workflow-canvas");
+    await recordRequests(recipe);
     await recipe.getByRole("button", { name: "Inspect", exact: true }).click();
     await expect.poll(async () => (await canvasState(recipe)).mode).toBe("read-only");
     expect(await canvas.locator(".move-handle, .outcome-handle").count()).toBe(0);
@@ -227,7 +229,6 @@ it("reveals a masked branch by keyboard and selects by touch at narrow width in 
     });
     const destination = canvas.getByRole("button", { name: label, exact: true });
     await expect.poll(() => destination.count(), { message: "clipping removes the on-map button from the accessible choices" }).toBe(0);
-    await recordRequests(recipe);
     await follow.press("Enter");
     await expect.poll(() => destination.evaluate((button) => button.matches(":focus-visible")),
       { message: "the named branch restores the visible native keyboard target" }).toBe(true);
@@ -240,7 +241,7 @@ it("reveals a masked branch by keyboard and selects by touch at narrow width in 
     await destination.tap();
     await expect.poll(async () => (await canvasState(recipe)).selection).toBe(revision);
     expect(await destination.getAttribute("aria-pressed")).toBe("true");
-    expect(await requests(recipe), "inspection touch emits selection only after the reveal request")
+    expect(await requests(recipe), "inspection emits exactly the viewport and selection requests, without either edit request")
       .toEqual([revealRequest, { type: selectionEvent, detail: { nodeId: revision } }]);
     const afterSelection = await canvasState(recipe);
     expect(afterSelection.graph).toEqual(before.graph);
