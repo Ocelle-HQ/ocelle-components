@@ -6,4 +6,6 @@ The named dock stays discoverable when Fit is unavailable. Native Fit is disable
 
 ## Compact projection dependency
 
-Existing consumers retain detailed cards and identical request semantics. At the #117 boundary, pin the merged contract and fill in the exact canvas inputs, defaults, supported values and node projection described in the data model. This section and the generated public surface must reflect an additive public input before the final compact example ships. Application graph, layout, validation, selection and acceptance or rejection remain host-controlled.
+Phase 3 uses the [compact node contract as landed by PR #119](https://github.com/Ocelle-HQ/ocelle-components/blob/0275440b71e11ed0245c11ebb6404760f365aa60/specs/044-workflow-node-presentation/contracts/compact-node.md). A graph node can supply `compact` to opt into the compact card, with optional `typeLabel`, `icon` and `iconTint` strings. Each field accepts `null` to clear its value. An empty object opts in with the node defaults.
+
+Omit `compact` for the detailed card. Removing the object on a subsequent graph update returns the keyed node to detailed rendering and clears the compact display inputs. Existing graph IDs, roles, outcome order, status, selection, and position and viewport request payloads retain the same contract. The host still owns graph edits, validation, selection and the decision to accept or decline requests. [Projection and defaults](../data-model.md#phase-3-projection-record)
