@@ -1,0 +1,60 @@
+name: Prove the compact canvas composition in all consumer paths
+on:
+  push:
+    branches: [ci/045-phase-3-focused-5483f194]
+permissions:
+  contents: read
+jobs:
+  behaviors:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: ordinary-canvas
+            project: elements
+            file: packages/elements/test/workflow-canvas.test.ts
+          - label: strict-package
+            project: elements-browser
+            file: packages/elements/test/browser/workflow-canvas.test.ts
+          - label: in-process-story-host
+            project: storybook-browser
+            file: storybook/test/unit/browser/workflow-canvas-software-delivery.test.ts
+          - label: offline-built-story
+            project: storybook-integration
+            file: storybook/test/integration/workflow-canvas-software-delivery.test.ts
+    name: ${{ matrix.label }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '5483f19442d4d97008105c44c5c169517676f011', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: test "$(git rev-parse HEAD)" = '5483f19442d4d97008105c44c5c169517676f011'
+      - run: pnpm exec vitest run --project "$PROJECT" "$TEST_FILE" --reporter=verbose --no-file-parallelism
+        env:
+          PROJECT: ${{ matrix.project }}
+          TEST_FILE: ${{ matrix.file }}
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '5483f19442d4d97008105c44c5c169517676f011', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:typecheck
+      - if: success() || failure()
+        run: pnpm run gate:lint
+      - if: success() || failure()
+        run: pnpm run gate:test-lint
+      - if: success() || failure()
+        run: pnpm run gate:style-lint
+      - if: success() || failure()
+        run: pnpm --filter "./packages/*" -r build && pnpm run gate:csp
+      - if: success() || failure()
+        run: pnpm run gate:manifest
+      - if: success() || failure()
+        run: pnpm run gate:storybook-build
+      - if: success() || failure()
+        run: node tooling/speckit/bin/component-preflight.ts manifest --base "$(cat specs/045-workflow-canvas-presentation/reviews/phase-3/base.sha)"
+      - if: success() || failure()
+        run: node tooling/speckit/bin/component-preflight.ts host --source storybook/stories/workflow-canvas-software-delivery.ts --test storybook/test/unit/browser/workflow-canvas-software-delivery.test.ts --project 'storybook-browser (chromium)'
