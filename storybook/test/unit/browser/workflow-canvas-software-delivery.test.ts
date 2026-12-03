@@ -172,6 +172,8 @@ it.each(["light", "dark"] as const)("renders the six real compact cards and name
     .filter((card) => card.getAttribute("presentation") === "compact").map(({ nodeId }) => nodeId);
   expect(compact.sort(), "the rendered standalone canvas contains the six real compact step cards").toEqual([intake, plan, ratify, implement, revise, complete].sort());
   await expect.element(page.getByRole("article", { name: "Software delivery" })).toBeVisible();
+  const controls = required(frame.querySelector('[role="group"][aria-label="Canvas mode"]')?.parentElement, "the canvas controls row");
+  expect(getComputedStyle(controls).display, "the mode and edit controls form a flex row").toBe("flex");
   const modes = page.getByRole("group", { name: "Canvas mode" });
   await expect.element(modes.getByRole("button", { name: "Author" })).toHaveAttribute("aria-pressed", "true");
   await expect.element(modes.getByRole("button", { name: "Inspect" })).toHaveAttribute("aria-pressed", "false");
@@ -294,7 +296,22 @@ it("declines then accepts the same named wiring intent and applies disconnect an
   expect(approved, "ratification supplies an Approved outcome for the named wiring editor").toBeDefined();
   const outcomeId = required(approved, "the Approved outcome").id;
   await chooseMode(canvas, "Author");
+  const graph = canvas.graph;
+  const unrelated = { sourceId: implement, outcomeId, destinationId: complete };
+  // Outcome IDs are local to the source step. Reuse this ID without changing the other step's label or destination.
+  canvas.graph = {
+    nodes: graph.nodes.map((node) => node.id === implement ? {
+      ...node,
+      outcomes: node.outcomes.map((outcome) => outcome.id === "implemented" ? { ...outcome, id: outcomeId } : outcome),
+    } : node),
+    connections: graph.connections.map((edge) => edge.sourceId === implement && edge.outcomeId === "implemented"
+      ? { ...edge, outcomeId } : edge),
+  };
+  await settle(canvas);
   const initial = structuredClone(canvas.graph);
+  expect(initial.connections.filter((edge) => edge.outcomeId === outcomeId)).toEqual([
+    { sourceId: ratify, outcomeId, destinationId: implement }, unrelated,
+  ]);
   const apply = page.getByRole("checkbox", { name: "Apply edits", exact: true });
   await apply.click();
   await openCanvasControls(canvas);
@@ -314,18 +331,21 @@ it("declines then accepts the same named wiring intent and applies disconnect an
   await reroute();
   const remaining = initial.connections.filter((edge) => edge.sourceId !== ratify || edge.outcomeId !== outcomeId);
   expect(canvas.graph.nodes).toEqual(initial.nodes);
+  expect(canvas.graph.connections, "reassigning preserves the other source's equal outcome ID").toContainEqual(unrelated);
   expect(canvas.graph.connections).toHaveLength(initial.connections.length);
   expect(canvas.graph.connections).toEqual(expect.arrayContaining([...remaining, proposed]));
 
   await chooseApproved(canvas, outcomeId);
   await button("Disconnect connection").click();
   await settle(canvas);
+  expect(canvas.graph.connections, "disconnecting preserves the other source's equal outcome ID").toContainEqual(unrelated);
   expect(canvas.graph.connections).toEqual(remaining);
   await chooseApproved(canvas, outcomeId);
   await userEvent.click(required(rootOf(canvas).querySelector<HTMLButtonElement>(`button[data-destination-id="${implement}"]`), "the implementation destination"));
   await button("Apply connection").click();
   await settle(canvas);
   const restored = { ...proposed, destinationId: implement };
+  expect(canvas.graph.connections, "reconnecting preserves the other source's equal outcome ID").toContainEqual(unrelated);
   expect(canvas.graph.connections).toHaveLength(initial.connections.length);
   expect(canvas.graph.connections).toEqual(expect.arrayContaining([...initial.connections]));
   expect(requests).toEqual([
