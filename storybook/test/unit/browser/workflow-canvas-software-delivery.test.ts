@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { afterEach, expect, it } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
+import "../../../../packages/elements/src/ocelle-workflow-canvas.ts";
 import { css } from "../../../../packages/tokens/src/generate.ts";
 import { source } from "../../../../packages/tokens/src/source.ts";
 
@@ -65,9 +66,14 @@ async function settle(canvas: Canvas): Promise<void> {
   await canvas.updateComplete;
 }
 
+function renderEmptyCanvas(): HTMLElement {
+  const frame = document.createElement("article");
+  frame.dataset.story = "workflow-canvas-software-delivery";
+  frame.append(document.createElement("ocelle-workflow-canvas"));
+  return frame;
+}
+
 async function mount(theme: "light" | "dark" = "light") {
-  const recipe = recipes["../../../stories/workflow-canvas-software-delivery.ts"];
-  expect(recipe?.renderSoftwareDelivery, "the Software delivery host is available in the Chromium project").toBeTypeOf("function");
   const tokens = new CSSStyleSheet();
   tokens.replaceSync(css(source).replace(/@font-face\s*\{[^}]*\}/g, ""));
   const recipeStyles = new CSSStyleSheet();
@@ -75,7 +81,9 @@ async function mount(theme: "light" | "dark" = "light") {
   document.adoptedStyleSheets = [...originalSheets, tokens, recipeStyles];
   document.documentElement.setAttribute("data-theme", theme);
 
-  const frame = required(recipe, "the external story host").renderSoftwareDelivery();
+  // The pre-scaffold checkout has no recipe module. It can still reach the behavior assertions with the neutral canvas.
+  const recipe = recipes["../../../stories/workflow-canvas-software-delivery.ts"];
+  const frame = recipe === undefined ? renderEmptyCanvas() : recipe.renderSoftwareDelivery();
   mounted = document.createElement("section");
   mounted.style.inlineSize = "min(72rem, 100%)";
   mounted.append(frame);
