@@ -1785,6 +1785,64 @@ describe("workflow canvas zoom and fit dock in process", () => {
     expect(document.activeElement).toBe(hostControl);
   });
 
+  it("does not attempt dock focus after a geometry-only Fit blur claims host focus", async () => {
+    const { canvas, pane, sheet, requests } = await oneCardReadOnly();
+    const hostControl = control("Host geometry action");
+    document.body.append(hostControl);
+    resizeCanvas(sheet, 430, 640);
+    await settle(canvas);
+    const fit = measuredDockButton(canvas, "fit");
+    const zoomOut = measuredDockButton(canvas, "out");
+    const zoomIn = measuredDockButton(canvas, "in");
+    const dock = zoomOut.parentElement;
+    if (dock === null) throw new Error("Fit focus recovery needs the visible native dock");
+    expect(fit.disabled).toBe(false);
+    fit.focus({ preventScroll: true });
+    expect(active()).toBe(fit);
+    const blurFocus: (Element | null)[] = [];
+    fit.addEventListener("blur", () => {
+      hostControl.focus({ preventScroll: true });
+      blurFocus.push(document.activeElement);
+    }, { once: true });
+
+    resizeCanvas(sheet, 430, 210);
+    const available = pane.getBoundingClientRect();
+    const dockBounds = dock.getBoundingClientRect();
+    const outBounds = zoomOut.getBoundingClientRect();
+    const { x, y } = point(zoomOut);
+    expect(canvas.shadowRoot?.elementFromPoint(x, y), "the resized dock still has an exposed Zoom out fallback").toBe(zoomOut);
+    expect(outBounds.top).toBeGreaterThanOrEqual(Math.max(available.top, dockBounds.top));
+    expect(outBounds.bottom).toBeLessThanOrEqual(Math.min(available.bottom, dockBounds.bottom));
+    expect(zoomOut.disabled).toBe(false);
+    expect(fit.disabled).toBe(false);
+    const ownersBeforeFallback: (Element | null)[] = [];
+    const focusAttempts = [zoomOut, zoomIn].map((zoom) => {
+      const nativeFocus = zoom.focus.bind(zoom);
+      return vi.spyOn(zoom, "focus").mockImplementation((options) => {
+        ownersBeforeFallback.push(active());
+        nativeFocus(options);
+      });
+    });
+    const focusTargets: (EventTarget | undefined)[] = [];
+    const recordFocus = (event: FocusEvent): void => { focusTargets.push(event.composedPath()[0]); };
+    document.addEventListener("focusin", recordFocus, true);
+    try {
+      window.dispatchEvent(new Event("resize"));
+      expect(fit.disabled).toBe(true);
+      expect(blurFocus, "the native blur listener successfully claimed the host focus").toEqual([hostControl]);
+      expect(document.activeElement).toBe(hostControl);
+      // The first fallback can cause native blur before the host's focus claim.
+      expect(ownersBeforeFallback, "the dock never tries to take focus after the host claims it").not.toContain(hostControl);
+      const hostFocus = focusTargets.indexOf(hostControl);
+      expect(hostFocus).toBeGreaterThanOrEqual(0);
+      expect(focusTargets.slice(hostFocus + 1), "native focus stays with the host after its claim").toEqual([]);
+      expect(requests).toEqual([]);
+    } finally {
+      document.removeEventListener("focusin", recordFocus, true);
+      for (const attempt of focusAttempts) attempt.mockRestore();
+    }
+  });
+
   it("applies the supplied mode to native Fit before its authoring handles render", async () => {
     const { canvas, sheet, requests } = await oneCardReadOnly();
     resizeCanvas(sheet, 430, 640);
@@ -1868,6 +1926,50 @@ describe("workflow canvas zoom and fit dock in process", () => {
     expect(canvas.layout).toBe(layout);
   });
 
+  it.each([
+    { axis: "inline", size: "inline-size", transform: "skewX(4deg)", collapsed: "width" },
+    { axis: "block", size: "block-size", transform: "skewY(4deg)", collapsed: "height" },
+  ] as const)("keeps Fit silent when a skewed host masks a zero $axis face axis", async ({ size, transform, collapsed }) => {
+    const { canvas, sheet, requests } = await oneCardReadOnly();
+    resizeCanvas(sheet, 430, 640);
+    sheet.insertRule(`#canvas-frame { transform: ${transform}; transform-origin: left top; }`, sheet.cssRules.length);
+    await settle(canvas);
+    const fit = measuredDockButton(canvas, "fit");
+    const { object } = fitWitness(canvas, "publish");
+    const face = object.querySelector<HTMLElement>(".face");
+    const root = canvas.shadowRoot;
+    const matrix = mapOf(canvas).getScreenCTM();
+    if (root === null || face === null || matrix === null) throw new Error("The skewed canvas must expose its real face and screen matrix");
+    expect(fit.disabled).toBe(false);
+    expect(face.offsetWidth).toBeGreaterThan(0);
+    expect(face.offsetHeight).toBeGreaterThan(0);
+    const geometry = new CSSStyleSheet();
+    geometry.replaceSync(`:host([data-zero-test-face]) .face { ${size}: 0px; }`);
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, geometry];
+    canvas.setAttribute("data-zero-test-face", "");
+
+    const box = { width: face.offsetWidth, height: face.offsetHeight };
+    const other = collapsed === "width" ? "height" : "width";
+    expect(box[collapsed]).toBe(0);
+    expect(box[other]).toBeGreaterThan(0);
+    const first = new DOMPoint(0, 0).matrixTransform(matrix);
+    const last = new DOMPoint(box.width, box.height).matrixTransform(matrix);
+    expect(Math.abs(last.x - first.x), "the degenerate edge still has a positive screen width").toBeGreaterThan(0);
+    expect(Math.abs(last.y - first.y), "the degenerate edge still has a positive screen height").toBeGreaterThan(0);
+    expect(fit.disabled).toBe(false);
+    fit.click();
+    expect(fit.disabled, "a nonempty screen bounding box cannot substitute for a measurable face").toBe(true);
+    expect(requests).toEqual([]);
+
+    canvas.removeAttribute("data-zero-test-face");
+    await settle(canvas);
+    expect(face.offsetWidth).toBeGreaterThan(0);
+    expect(face.offsetHeight).toBeGreaterThan(0);
+    expect(fit.disabled).toBe(false);
+    fit.click();
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: lastViewport(requests) })]);
+  });
+
   it.each(["width", "height"] as const)("keeps native Fit silent when the author move target has zero %s", async (axis) => {
     const { canvas, sheet, requests } = await oneCardReadOnly();
     canvas.mode = "author";
@@ -1946,6 +2048,81 @@ describe("workflow canvas zoom and fit dock in process", () => {
     expect(fit.disabled).toBe(true);
     fit.click();
     expect(requests).toEqual([proposed]);
+  });
+
+  it.each([
+    { axis: "width", remaining: "height", transform: "scaleX(0)" },
+    { axis: "height", remaining: "width", transform: "scaleY(0)" },
+  ] as const)("fits past an open command panel with a native zero-$axis box", async ({ axis, remaining, transform }) => {
+    const { canvas, sheet, requests } = await oneCardReadOnly();
+    resizeCanvas(sheet, 260, 640);
+    await settle(canvas);
+    await openCommands(canvas);
+    const root = canvas.shadowRoot;
+    const details = root?.querySelector("details");
+    const initialPanel = details?.querySelector(".command-panel");
+    if (root === null || details == null || initialPanel == null) throw new Error("The native command panel is missing");
+    const fit = measuredDockButton(canvas, "fit");
+    const map = mapOf(canvas).getBoundingClientRect();
+    const { object, outline } = fitWitness(canvas, "publish");
+    const reserved = canvas.getBoundingClientRect().height - map.height;
+    const intrusion = initialPanel.getBoundingClientRect().bottom - map.top;
+    const cardHeight = Math.max(object.getBoundingClientRect().height, outline.getBoundingClientRect().height);
+    expect(intrusion).toBeGreaterThan(32);
+    await commands.press("Enter");
+    resizeCanvas(sheet, 260, Math.ceil(reserved + cardHeight + intrusion / 2));
+    await settle(canvas);
+    expect(details.open).toBe(false);
+    expect(fit.disabled).toBe(false);
+    fit.click();
+    const fitted = lastViewport(requests);
+    const expected = presentationRequest(viewport, { viewport: fitted });
+    canvas.viewport = fitted;
+    await settle(canvas);
+
+    await openCommands(canvas);
+    const panel = details.querySelector(".command-panel");
+    if (panel === null) throw new Error("The reopened command panel is missing");
+    expect(details.open).toBe(true);
+    expect(fit.disabled).toBe(true);
+    const visible = panel.getBoundingClientRect();
+    const card = outline.getBoundingClientRect();
+    const left = Math.max(visible.left, card.left);
+    const top = Math.max(visible.top, card.top);
+    const right = Math.min(visible.right, card.right);
+    const bottom = Math.min(visible.bottom, card.bottom);
+    expect(left).toBeLessThan(right);
+    expect(top).toBeLessThan(bottom);
+    const x = (left + right) / 2;
+    const y = (top + bottom) / 2;
+    const panelHit = () => panel.contains(root.elementFromPoint(x, y));
+    expect(panelHit(), "the original painted panel covers the accepted native outline").toBe(true);
+
+    const presentation = new CSSStyleSheet();
+    presentation.replaceSync(`:host([data-collapse-test-commands]) .command-panel {
+      transform: ${transform}; transform-origin: ${String(x - visible.left)}px ${String(y - visible.top)}px;
+    }`);
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, presentation];
+    canvas.setAttribute("data-collapse-test-commands", "");
+    await settle(canvas);
+    const line = panel.getBoundingClientRect();
+    expect(details.open).toBe(true);
+    expect(panel.checkVisibility({ visibilityProperty: true })).toBe(true);
+    expect(line[axis], "the generated native box collapses to a line").toBe(0);
+    expect(line[remaining]).toBe(visible[remaining]);
+    expect(axis === "width" ? line.left : line.top).toBeCloseTo(axis === "width" ? x : y);
+    expect(panelHit(), "the line crosses the outline without covering native pixels").toBe(false);
+    expect(fit.disabled, "a zero-area panel cannot block the viewport that fits its closed state").toBe(false);
+    fit.click();
+    expect(requests).toEqual([expected, expected]);
+
+    canvas.removeAttribute("data-collapse-test-commands");
+    await settle(canvas);
+    expect(details.open).toBe(true);
+    expect(panelHit()).toBe(true);
+    expect(fit.disabled).toBe(true);
+    fit.click();
+    expect(requests).toEqual([expected, expected]);
   });
 
   it.each(["unclaimed", "host control"] as const)("keeps %s focus through a geometry-only Fit disable", async (owner) => {
