@@ -1926,6 +1926,60 @@ describe("workflow canvas zoom and fit dock in process", () => {
     expect(canvas.layout).toBe(layout);
   });
 
+  it("waits for a newly rendered positioned step's first native action before Fit", async () => {
+    const { canvas, sheet, requests } = await oneCardReadOnly();
+    resizeCanvas(sheet, 720, 640);
+    await settle(canvas);
+    const fit = measuredDockButton(canvas, "fit");
+    const retained = action(canvas, "publish");
+    const supplied = canvas.viewport;
+    expect(fit.disabled).toBe(false);
+    expect(getNode(canvas, "revise")).toBeUndefined();
+    const graph = { nodes: namedSteps.filter(({ id }) => id === "publish" || id === "revise"), connections: [] };
+    const layout = [...canvas.layout, { nodeId: "revise", x: 310, y: 120 }];
+    const firstRender: { readonly disabled: boolean; readonly requests: readonly Request[] }[] = [];
+    const host = {
+      hostUpdated: () => {
+        canvas.removeController(host);
+        const created = getNode(canvas, "revise");
+        const box = created?.closest("foreignObject");
+        expect(box, "the native positioned face exists in the new canvas render").toBeInstanceOf(SVGForeignObjectElement);
+        expect(created?.isConnected).toBe(true);
+        expect(box?.hasAttribute("hidden")).toBe(false);
+        expect(displayedOrigin(canvas, "revise")).toEqual([310, 120]);
+        expect(created?.shadowRoot?.querySelector("button") ?? null, "the new Lit child has not yet rendered its native action").toBeNull();
+        expect(action(canvas, "publish")).toBe(retained);
+        expect(fit.disabled, "the existing native Fit is enabled before it rechecks the new graph").toBe(false);
+        fit.click();
+        firstRender.push({ disabled: fit.disabled, requests: [...requests] });
+      },
+    };
+    canvas.addController(host);
+    canvas.graph = graph;
+    canvas.layout = layout;
+    await settle(canvas);
+
+    expect(firstRender, "Fit cannot publish a partial viewport while one positioned native action is missing")
+      .toEqual([{ disabled: true, requests: [] }]);
+    expect(action(canvas, "revise")).toBeInstanceOf(HTMLButtonElement);
+    expect(fit.disabled).toBe(false);
+    expect(requests).toEqual([]);
+    fit.click();
+    const fitted = lastViewport(requests);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: fitted })]);
+    expect(canvas.viewport).toBe(supplied);
+    canvas.viewport = fitted;
+    await settle(canvas);
+    const map = mapOf(canvas).getBoundingClientRect();
+    const outlines = [fitWitness(canvas, "publish").outline, fitWitness(canvas, "revise").outline];
+    expect(outlines.every((outline) => {
+      const bounds = outline.getBoundingClientRect();
+      return bounds.left > map.left && bounds.right < map.right && bounds.top > map.top && bounds.bottom < map.bottom;
+    }), "the accepted viewport fits both complete native outlines").toBe(true);
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.layout).toBe(layout);
+  });
+
   it.each([
     { axis: "inline", size: "inline-size", transform: "skewX(4deg)", collapsed: "width" },
     { axis: "block", size: "block-size", transform: "skewY(4deg)", collapsed: "height" },
