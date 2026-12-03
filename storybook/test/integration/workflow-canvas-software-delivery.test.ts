@@ -111,6 +111,32 @@ it("registers the standalone Software delivery Journey in the built Storybook in
   expect(builtStoryIds(inject("storybook").out), `built Storybook index contains ${storyId}`).toContain(storyId);
 });
 
+it("keeps the whole Complete card inside the initial desktop authoring map", async () => {
+  const { out } = inject("storybook");
+  expect(builtStoryIds(out), `built Storybook index contains ${storyId}`).toContain(storyId);
+  await withPreview(out, desktop, async (page, recipe) => {
+    expect(await page.evaluate(() => innerWidth)).toBe(desktop.width);
+    expect((await canvasState(recipe)).mode).toBe("author");
+    const bounds = await recipe.evaluate(async (article) => {
+      const shadow = article.querySelector("ocelle-workflow-canvas")?.shadowRoot;
+      const map = shadow?.querySelector("svg.map");
+      const complete = [...shadow?.querySelectorAll("ocelle-workflow-node") ?? []].find(({ nodeId }) => nodeId === "complete");
+      if (map == null || complete === undefined) throw new Error("The initial map must render the Complete card");
+      await complete.updateComplete;
+      const rect = ({ width, height, left, right, top, bottom }: DOMRect) => ({ width, height, left, right, top, bottom });
+      return { presentation: complete.presentation, card: rect(complete.getBoundingClientRect()), area: rect(map.getBoundingClientRect()) };
+    });
+    expect(bounds.presentation).toBe("compact");
+    const { card, area: map } = bounds;
+    expect(card.width).toBeGreaterThan(0);
+    expect(card.height).toBeGreaterThan(0);
+    expect(card.left, "the Complete card starts inside the initial map").toBeGreaterThanOrEqual(map.left);
+    expect(card.right, "the Complete card ends inside the initial map horizontally").toBeLessThanOrEqual(map.right);
+    expect(card.top, "the Complete card starts below the initial map's top edge").toBeGreaterThanOrEqual(map.top);
+    expect(card.bottom, "the Complete card is fully visible above the initial map's bottom edge").toBeLessThanOrEqual(map.bottom);
+  });
+}, 60_000);
+
 it("fits real compact branches and applies only accepted pointer moves in the built authoring preview", async () => {
   const { out } = inject("storybook");
   expect(builtStoryIds(out), `built Storybook index contains ${storyId}`).toContain(storyId);
