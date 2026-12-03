@@ -1,6 +1,6 @@
 # Plants of phase 3
 
-- base: 38cd7f26503c8cb8011e84fe840dc82c9df84ee9
+- base: cc045f611438e46f5affd46e3bdc31757168e164
 - command: pnpm run gate:plants -- --affected 38cd7f26503c8cb8011e84fe840dc82c9df84ee9
 - exit: 0
 
