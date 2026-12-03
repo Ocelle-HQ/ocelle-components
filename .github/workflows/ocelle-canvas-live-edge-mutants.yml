@@ -1,0 +1,58 @@
+name: Prove selected previous Mutation survivors are detected
+on:
+  push:
+    branches: [ci/045-phase-2-live-edge-mutants-e1317e9c-v2]
+permissions:
+  contents: read
+jobs:
+  negative-control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        witness: [blur, panel-zero, panel-max]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 'e1317e9ca995a445fdac99a85f8058b017a5141d'
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - shell: bash
+        env:
+          WITNESS: ${{ matrix.witness }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'e1317e9ca995a445fdac99a85f8058b017a5141d'
+          python3 - "$WITNESS" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path("packages/elements/src/ocelle-workflow-canvas.ts")
+          old, new = {
+              "blur": ("if (disabled && ownedFocus && (this.shadowRoot.activeElement === fit || this.#documentFocusIsUnclaimed()))", "if (disabled && ownedFocus)"),
+              "panel-zero": ("Math.min(bounds.width, bounds.height) > 0", "Math.min(bounds.width, bounds.height) >= 0"),
+              "panel-max": ("Math.min(bounds.width, bounds.height) > 0", "Math.max(bounds.width, bounds.height) > 0"),
+          }[sys.argv[1]]
+          text = path.read_text()
+          assert text.count(old) == 1
+          path.write_text(text.replace(old, new))
+          PY
+          test_file=packages/elements/test/workflow-canvas.test.ts
+          case "$WITNESS" in
+            blur)
+              pattern="does not attempt dock focus after a geometry-only Fit blur claims host focus"
+              expected="the dock never tries to take focus after the host claims it"
+              ;;
+            panel-zero|panel-max)
+              pattern="fits past an open command panel with a native zero"
+              expected="a zero-area panel cannot block the viewport that fits its closed state"
+              ;;
+          esac
+          set +e
+          pnpm exec vitest run --project elements "$test_file" -t "$pattern" > "$RUNNER_TEMP/witness.log" 2>&1
+          result=$?
+          set -e
+          cat "$RUNNER_TEMP/witness.log"
+          test "$result" = 1
+          grep -F "$expected" "$RUNNER_TEMP/witness.log"
