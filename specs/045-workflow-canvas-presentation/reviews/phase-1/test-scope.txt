@@ -1,0 +1,6 @@
+packages/elements/test/workflow-canvas.test.ts
+packages/elements/test/browser/workflow-canvas.test.ts
+# Packaged fixtures are test support under test/** and are overlaid by the focused runner.
+# packages/elements/test/browser/fixtures/workflow-canvas.html
+# packages/elements/test/browser/fixtures/workflow-canvas-mixed.html
+packages/elements/test/workflow-canvas-grid.test.ts
