@@ -1878,17 +1878,18 @@ describe("workflow canvas zoom and fit dock in process", () => {
     const root = canvas.shadowRoot;
     if (root === null) throw new Error("The measured canvas is missing its shadow root");
     const geometry = new CSSStyleSheet();
+    geometry.replaceSync(`:host([data-zero-test-move-target]) .move-handle { ${axis}: 0px; }`);
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, geometry];
     expect(fit.disabled).toBe(false);
     expect(handle.getBBox()[axis]).toBeGreaterThan(0);
 
-    geometry.replaceSync(`.move-handle { ${axis}: 0px; }`);
+    canvas.setAttribute("data-zero-test-move-target", "");
     expect(handle.getBBox()[axis], "the browser measures the collapsed authoring target").toBe(0);
     expect(Number.parseFloat(getComputedStyle(handle).strokeWidth)).toBeGreaterThan(0);
     fit.click();
     expect(fit.disabled).toBe(true);
     expect(requests, "stroke geometry alone cannot make the authoring target usable").toEqual([]);
-    geometry.replaceSync("");
+    canvas.removeAttribute("data-zero-test-move-target");
     await settle(canvas);
     expect(handle.getBBox()[axis]).toBeGreaterThan(0);
     expect(fit.disabled).toBe(false);
