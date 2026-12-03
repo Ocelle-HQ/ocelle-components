@@ -1334,7 +1334,7 @@ export class OcelleWorkflowCanvas extends LitElement {
       const action = actions.get(id);
       if (action === undefined) return null;
       const size = { width: action.face.offsetWidth, height: action.face.offsetHeight };
-      if (size.width === 0 || size.height === 0) return null;
+      if (Math.min(size.width, size.height) === 0) return null;
       const origin = { x: 0, y: 0 };
       const card = faceBounds(origin, size);
       // The native outline has a fixed size and inset relative to its rendered card origin.
