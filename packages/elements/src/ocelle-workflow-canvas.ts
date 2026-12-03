@@ -24,6 +24,7 @@ import {
   canvasBoundsOverlap,
   canvasClipping,
   canvasContourCrossesOutline,
+  canvasFitRooms,
   canvasFitViewport,
   canvasGestureFrame,
   canvasGesturePoint,
@@ -1096,7 +1097,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     const panel = this.#openPanel;
     if (!panel?.checkVisibility({ visibilityProperty: true })) return undefined;
     const bounds = panel.getBoundingClientRect();
-    return bounds.width > 0 && bounds.height > 0 ? bounds : undefined;
+    return Math.min(bounds.width, bounds.height) > 0 ? bounds : undefined;
   }
 
   get #dock(): HTMLElement | null {
@@ -1254,16 +1255,17 @@ export class OcelleWorkflowCanvas extends LitElement {
 
   #fitViewport(map: SVGSVGElement): WorkflowCanvasViewport | null {
     const projection = this.layout === this.#renderedLayout ? this.#projection : projectWorkflowCanvasGraph(this.graph, this.layout);
-    if (projection.positions.size === 0) return null;
-    const mapSize = { width: map.clientWidth, height: map.clientHeight };
-    if (mapSize.width === 0 || mapSize.height === 0) return null;
+    const frame = canvasGestureFrame(map);
+    if (frame === null) return null;
+    const { inverse, width, height } = frame;
+    const mapSize = { width, height };
     const transform = map.getScreenCTM();
-    const inverse = canvasScreenInverse(map);
     const navigator = this.#navigator;
     const paint = map.querySelector(".paint-units");
-    if (transform === null || inverse === null || navigator === null || paint === null) return null;
+    if (transform === null || navigator === null || paint === null) return null;
     const arrowSize = Number.parseFloat(getComputedStyle(paint).height) || 0;
-    const routeStroke = (Number.parseFloat(getComputedStyle(map).getPropertyValue("--ocelle-border-width")) || 0) / 2;
+    const borderWidth = Number.parseFloat(getComputedStyle(map).getPropertyValue("--ocelle-border-width")) || 0;
+    const routeStroke = borderWidth / 2;
     const padding = Number.parseFloat(getComputedStyle(navigator).paddingInlineStart) || 0;
     const loops = new Set(projection.drawableConnections.filter(({ source, destination }) => source.id === destination.id).map(({ source }) => source.id));
     const nodes = this.#measureFitNodes(map, projection.positions, loops, { transform, inverse, arrowSize, routeStroke });
@@ -1276,6 +1278,7 @@ export class OcelleWorkflowCanvas extends LitElement {
       const available = { left: Math.max(0, local.left), top: Math.max(0, local.top),
         right: Math.min(mapSize.width, local.right), bottom: Math.min(mapSize.height, local.bottom) };
       // The leading extent is a fixed offset, even as the distance between origins scales.
+      // With no footprints the solver returns null before either offset is used.
       const leadingX = Math.min(...nodes.map(({ footprint }) => footprint.left));
       const leadingY = Math.min(...nodes.map(({ footprint }) => footprint.top));
       const footprints = nodes.map(({ position, footprint }) => ({
@@ -1299,18 +1302,10 @@ export class OcelleWorkflowCanvas extends LitElement {
         }
         return true;
       };
-      // Keep the full-map proposal when its actual parts clear the panel. Otherwise try each unobstructed side.
-      const rooms = [available];
-      if (panel !== undefined) {
-        const wall = transformBounds(panel, inverse);
-        if (canvasBoundsOverlap(available, wall)) rooms.push(
-          { ...available, top: wall.bottom }, { ...available, right: wall.left },
-          { ...available, left: wall.right }, { ...available, bottom: wall.top },
-        );
-      }
+      const rooms = canvasFitRooms(available, panel === undefined ? undefined : transformBounds(panel, inverse));
       // Try the usual breathing room, the detour allowance, then only the painted border.
       const detourPadding = Math.max(padding, 2 * arrowSize + routeStroke);
-      const margins = new Set([padding, detourPadding, routeStroke * 2]);
+      const margins = new Set([padding, detourPadding, borderWidth]);
       for (const { left, top, right, bottom } of rooms) {
         for (const margin of margins) {
           const candidate = canvasFitViewport(footprints, right - left, bottom - top, margin);
