@@ -1,0 +1,56 @@
+name: Prove selected previous Mutation survivors are detected
+on:
+  push:
+    branches: [ci/045-phase-2-stroke-mutants-bf331a45-v3]
+permissions:
+  contents: read
+jobs:
+  negative-control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        witness: [hit-stroke]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 'bf331a45c082ca8af97d63af5c5b6f6f22fecb9c'
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - shell: bash
+        env:
+          WITNESS: ${{ matrix.witness }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'bf331a45c082ca8af97d63af5c5b6f6f22fecb9c'
+          python3 - "$WITNESS" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path("packages/elements/src/ocelle-workflow-canvas.ts")
+          old, new = {
+              "all-parts": ("parts.some((part) => !fits", "parts.every((part) => !fits"),
+              "hit-stroke": ("const hitStroke = handle === null ? 0 : (Number.parseFloat(getComputedStyle(handle).strokeWidth) || 0) / 2;", "const hitStroke = handle === null ? 0 : (Number.parseFloat(getComputedStyle(handle).strokeWidth) && 0) / 2;"),
+          }[sys.argv[1]]
+          text = path.read_text()
+          assert text.count(old) == 1
+          path.write_text(text.replace(old, new))
+          PY
+          test_file=packages/elements/test/workflow-canvas-fit-geometry.test.ts
+          pattern="reserves the entire author handle stroke and withholds Fit"
+          case "$WITNESS" in
+            all-parts)
+              expected="one clipped author target disables Fit even when the card and outline fit"
+              ;;
+            hit-stroke)
+              expected="Fit centers the card and the full stroked author target together"
+              ;;
+          esac
+          set +e
+          pnpm exec vitest run --project elements "$test_file" -t "$pattern" > "$RUNNER_TEMP/witness.log" 2>&1
+          result=$?
+          set -e
+          cat "$RUNNER_TEMP/witness.log"
+          test "$result" = 1
+          grep -F "$expected" "$RUNNER_TEMP/witness.log"
