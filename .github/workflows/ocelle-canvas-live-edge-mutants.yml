@@ -1,0 +1,67 @@
+name: Prove selected previous Mutation survivors are detected
+on:
+  push:
+    branches: [ci/045-phase-2-live-edge-mutants-11457610-v2]
+permissions:
+  contents: read
+jobs:
+  negative-control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        witness: [pending-face]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '11457610e641c5ccf2dfdbb99dca6b940b20c2cf'
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - shell: bash
+        env:
+          WITNESS: ${{ matrix.witness }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '11457610e641c5ccf2dfdbb99dca6b940b20c2cf'
+          python3 - "$WITNESS" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path("packages/elements/src/ocelle-workflow-canvas.ts")
+          old, new = {
+              "blur": ("if (disabled && ownedFocus && (this.shadowRoot.activeElement === fit || this.#documentFocusIsUnclaimed()))", "if (disabled && ownedFocus)"),
+              "author-mode": ('const handle = this.mode === "author" ? map.querySelector<SVGRectElement>(".move-handle") : null;', 'const handle = map.querySelector<SVGRectElement>(".move-handle");'),
+              "visible-panel": ('panel?.checkVisibility({ visibilityProperty: true })', 'panel?.checkVisibility({})'),
+              "pending-face": ('      if (size.width === 0 || size.height === 0) return null;', '      ;'),
+          }[sys.argv[1]]
+          text = path.read_text()
+          assert text.count(old) == 1
+          path.write_text(text.replace(old, new))
+          PY
+          test_file=packages/elements/test/workflow-canvas.test.ts
+          case "$WITNESS" in
+            blur)
+              pattern="preserves host focus assigned by Fit's native blur listener"
+              expected="the native blur listener's host focus takes precedence over dock fallback"
+              ;;
+            author-mode)
+              pattern="applies the supplied mode to native Fit before its authoring handles render"
+              expected="the immediately read-only fit excludes the still-rendered authoring handles"
+              ;;
+            visible-panel)
+              pattern="fits through a visually hidden command panel while its disclosure remains open"
+              expected="the visually hidden panel no longer blocks native Fit"
+              ;;
+            pending-face)
+              pattern="keeps Fit silent when a skewed host masks a zero"
+              expected="a nonempty screen bounding box cannot substitute for a measurable face"
+              ;;
+          esac
+          set +e
+          pnpm exec vitest run --project elements "$test_file" -t "$pattern" > "$RUNNER_TEMP/witness.log" 2>&1
+          result=$?
+          set -e
+          cat "$RUNNER_TEMP/witness.log"
+          test "$result" = 1
+          grep -F "$expected" "$RUNNER_TEMP/witness.log"
