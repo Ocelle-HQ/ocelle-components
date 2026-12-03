@@ -24,6 +24,7 @@ import {
   canvasBoundsOverlap,
   canvasClipping,
   canvasContourCrossesOutline,
+  canvasFitRooms,
   canvasFitViewport,
   canvasGestureFrame,
   canvasGesturePoint,
@@ -141,8 +142,7 @@ function pointBounds(points: readonly WorkflowCanvasPoint[]): CanvasBounds {
 }
 
 function transformBounds({ left, top, right, bottom }: CanvasBounds, matrix: DOMMatrix): CanvasBounds {
-  const { a, b, c, d, e, f } = matrix;
-  const point = (x: number, y: number) => ({ x: a * x + c * y + e, y: b * x + d * y + f });
+  const point = (x: number, y: number) => new DOMPoint(x, y).matrixTransform(matrix);
   return pointBounds([point(left, top), point(right, top), point(left, bottom), point(right, bottom)]);
 }
 
@@ -444,6 +444,8 @@ export class OcelleWorkflowCanvas extends LitElement {
       }
 
       .command-panel {
+        --canvas-panel-block-limit: initial;
+        --canvas-editor-block-limit: initial;
         position: absolute;
         z-index: 1;
         inset-block-start: 100%;
@@ -454,6 +456,7 @@ export class OcelleWorkflowCanvas extends LitElement {
         gap: var(--ocelle-space-2);
         inline-size: calc(8 * var(--ocelle-target-min));
         max-inline-size: 100%;
+        max-block-size: var(--canvas-panel-block-limit, var(--canvas-editor-block-limit, none));
         overflow: auto;
         padding: var(--ocelle-space-2);
         border: var(--ocelle-border-width) solid var(--ocelle-color-control-border);
@@ -601,7 +604,7 @@ export class OcelleWorkflowCanvas extends LitElement {
       }
 
       .command-panel:has(.connection-editor) {
-        max-block-size: calc(8 * var(--ocelle-target-min));
+        --canvas-editor-block-limit: calc(8 * var(--ocelle-target-min));
       }
 
       .connection-current {
@@ -716,6 +719,7 @@ export class OcelleWorkflowCanvas extends LitElement {
   #namedEdit: WorkflowCanvasEdit | null = null;
   #editInitiator: HTMLButtonElement | null = null;
   #retainedEditFocus: EditFocus | null = null;
+  readonly #panelSheet = new CSSStyleSheet();
 
   constructor() {
     super();
@@ -754,6 +758,13 @@ export class OcelleWorkflowCanvas extends LitElement {
     this.#retainedEditFocus = null;
     this.#pendingReveal = null;
     this.#retainedFocus = null;
+  }
+
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    const root = super.createRenderRoot() as ShadowRoot;
+    this.#panelSheet.replaceSync(".canvas .command-panel {}");
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, this.#panelSheet];
+    return root;
   }
 
   protected override willUpdate(changes: PropertyValues<this>): void {
@@ -1086,7 +1097,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     const panel = this.#openPanel;
     if (!panel?.checkVisibility({ visibilityProperty: true })) return undefined;
     const bounds = panel.getBoundingClientRect();
-    return bounds.width > 0 && bounds.height > 0 ? bounds : undefined;
+    return Math.min(bounds.width, bounds.height) > 0 ? bounds : undefined;
   }
 
   get #dock(): HTMLElement | null {
@@ -1233,27 +1244,30 @@ export class OcelleWorkflowCanvas extends LitElement {
     if (fit.disabled === disabled) return proposal;
     const ownedFocus = this.shadowRoot?.activeElement === fit;
     fit.disabled = disabled;
-    if (disabled && ownedFocus && (this.shadowRoot.activeElement === fit || this.#documentFocusIsUnclaimed())) {
-      const zoom = this.#withLiveClip(dock, (clip) => [...dock.querySelectorAll<HTMLButtonElement>("button:enabled")]
-        .find((button) => button.checkVisibility({ visibilityProperty: true }) && clip.contains(button.getBoundingClientRect())));
-      if (zoom === undefined) this.#focusNamed(this.#navigator);
-      else zoom.focus(withoutScroll);
+    if (disabled && ownedFocus) {
+      this.#recoverIfFocusStillOwned(fit, () => {
+        const zoom = this.#withLiveClip(dock, (clip) => [...dock.querySelectorAll<HTMLButtonElement>("button:enabled")]
+          .find((button) => button.checkVisibility({ visibilityProperty: true }) && clip.contains(button.getBoundingClientRect())));
+        if (zoom === undefined) this.#focusNamed(this.#navigator);
+        else zoom.focus(withoutScroll);
+      });
     }
     return proposal;
   }
 
   #fitViewport(map: SVGSVGElement): WorkflowCanvasViewport | null {
     const projection = this.layout === this.#renderedLayout ? this.#projection : projectWorkflowCanvasGraph(this.graph, this.layout);
-    if (projection.positions.size === 0) return null;
-    const mapSize = { width: map.clientWidth, height: map.clientHeight };
-    if (mapSize.width === 0 || mapSize.height === 0) return null;
+    const frame = canvasGestureFrame(map);
+    if (frame === null) return null;
+    const inverse = frame.inverse;
+    const mapSize = { width: frame.width, height: frame.height };
     const transform = map.getScreenCTM();
-    const inverse = canvasScreenInverse(map);
     const navigator = this.#navigator;
     const paint = map.querySelector(".paint-units");
-    if (transform === null || inverse === null || navigator === null || paint === null) return null;
+    if (transform === null || navigator === null || paint === null) return null;
     const arrowSize = Number.parseFloat(getComputedStyle(paint).height) || 0;
-    const routeStroke = (Number.parseFloat(getComputedStyle(map).getPropertyValue("--ocelle-border-width")) || 0) / 2;
+    const borderWidth = Number.parseFloat(getComputedStyle(map).getPropertyValue("--ocelle-border-width")) || 0;
+    const routeStroke = borderWidth / 2;
     const padding = Number.parseFloat(getComputedStyle(navigator).paddingInlineStart) || 0;
     const loops = new Set(projection.drawableConnections.filter(({ source, destination }) => source.id === destination.id).map(({ source }) => source.id));
     const nodes = this.#measureFitNodes(map, projection.positions, loops, { transform, inverse, arrowSize, routeStroke });
@@ -1266,6 +1280,7 @@ export class OcelleWorkflowCanvas extends LitElement {
       const available = { left: Math.max(0, local.left), top: Math.max(0, local.top),
         right: Math.min(mapSize.width, local.right), bottom: Math.min(mapSize.height, local.bottom) };
       // The leading extent is a fixed offset, even as the distance between origins scales.
+      // With no footprints the solver returns null before either offset is used.
       const leadingX = Math.min(...nodes.map(({ footprint }) => footprint.left));
       const leadingY = Math.min(...nodes.map(({ footprint }) => footprint.top));
       const footprints = nodes.map(({ position, footprint }) => ({
@@ -1289,18 +1304,10 @@ export class OcelleWorkflowCanvas extends LitElement {
         }
         return true;
       };
-      // Keep the full-map proposal when its actual parts clear the panel. Otherwise try each unobstructed side.
-      const rooms = [available];
-      if (panel !== undefined) {
-        const wall = transformBounds(panel, inverse);
-        if (canvasBoundsOverlap(available, wall)) rooms.push(
-          { ...available, top: wall.bottom }, { ...available, right: wall.left },
-          { ...available, left: wall.right }, { ...available, bottom: wall.top },
-        );
-      }
+      const rooms = canvasFitRooms(available, panel === undefined ? undefined : transformBounds(panel, inverse));
       // Try the usual breathing room, the detour allowance, then only the painted border.
       const detourPadding = Math.max(padding, 2 * arrowSize + routeStroke);
-      const margins = new Set([padding, detourPadding, routeStroke * 2]);
+      const margins = new Set([padding, detourPadding, borderWidth]);
       for (const { left, top, right, bottom } of rooms) {
         for (const margin of margins) {
           const candidate = canvasFitViewport(footprints, right - left, bottom - top, margin);
@@ -1321,32 +1328,34 @@ export class OcelleWorkflowCanvas extends LitElement {
     const target = handle?.getBBox();
     if (this.mode === "author" && (target === undefined || target.width === 0 || target.height === 0)) return null;
     const hitStroke = handle === null ? 0 : (Number.parseFloat(getComputedStyle(handle).strokeWidth) || 0) / 2;
+    const actions = new Map(this.#actions().map((action) => [action.node.nodeId, action]));
     const nodes: FitNode[] = [];
-    for (const { node, face, button, object } of this.#actions()) {
-      const position = positions.get(node.nodeId);
-      if (position === undefined) continue;
-      const size = { width: face.offsetWidth, height: face.offsetHeight };
-      if (size.width === 0 || size.height === 0) return null;
+    for (const [id, position] of positions) {
+      const action = actions.get(id);
+      if (action === undefined) return null;
+      const size = { width: action.face.offsetWidth, height: action.face.offsetHeight };
+      if (Math.min(size.width, size.height) === 0) return null;
       const origin = { x: 0, y: 0 };
       const card = faceBounds(origin, size);
       // The native outline has a fixed size and inset relative to its rendered card origin.
-      const outline = transformBounds(canvasActionBounds(button, transform), inverse);
+      const outline = transformBounds(canvasActionBounds(action.button, transform), inverse);
+      const object = action.object;
       const parts = [card, translateBounds(outline, { x: -object.x.baseVal.value, y: -object.y.baseVal.value })];
       if (target !== undefined) {
         parts.push(padBounds(faceBounds({ x: size.width, y: 0 }, target), hitStroke));
-        node.outcomes.forEach((_, index) => {
+        action.node.outcomes.forEach((_, index) => {
           const handle = outcomeOrigin(origin, size.height, size.width / 4, index);
           parts.push(padBounds(faceBounds(handle, target), hitStroke));
         });
       }
       const pieces = [...parts];
-      if (loops.has(node.nodeId)) {
+      if (loops.has(id)) {
         const loop = loopRoute(card);
         pieces.push(padBounds(loop.bounds, routeStroke), pointBounds(arrowVertices(loop, arrowSize)));
       }
-      nodes.push({ id: node.nodeId, position, face: size, footprint: unionBounds(pieces), parts });
+      nodes.push({ id, position, face: size, footprint: unionBounds(pieces), parts });
     }
-    return nodes.length === positions.size ? nodes : null;
+    return nodes;
   }
 
   #emitViewport(viewport: WorkflowCanvasViewport): void {
@@ -1708,13 +1717,10 @@ export class OcelleWorkflowCanvas extends LitElement {
       this.#mapSize = { width, height };
       this.requestUpdate();
     }
-    const panel = this.#openPanel;
-    if (panel !== null) {
-      // The panel starts at the map's leading edge and must end before the reserved dock.
-      const blockSize = getComputedStyle(map).blockSize;
-      const limit = this.#editorOpen ? `min(${blockSize}, calc(8 * var(--ocelle-target-min)))` : blockSize;
-      if (panel.style.maxBlockSize !== limit) panel.style.setProperty("max-block-size", limit);
-    }
+    // Both panel views start at the map's leading edge and must end before the reserved dock.
+    const panelStyle = (this.#panelSheet.cssRules[0] as CSSStyleRule).style;
+    const blockSize = getComputedStyle(map).blockSize;
+    panelStyle.setProperty("--canvas-panel-block-limit", `min(${blockSize}, var(--canvas-editor-block-limit, ${blockSize}))`);
     const units = map.querySelector(".paint-units");
     if (units !== null) {
       const size = getComputedStyle(units);
@@ -1769,17 +1775,19 @@ export class OcelleWorkflowCanvas extends LitElement {
   #recoverNamedEditFocus(actions: readonly NodeAction[], eligible: ReadonlySet<string>): void {
     const recovery = this.#retainedEditFocus;
     this.#retainedEditFocus = null;
-    if (recovery === null || (!this.#documentFocusIsUnclaimed() && this.shadowRoot?.activeElement !== recovery.previous)) return;
-    const { sourceId, initiator } = recovery;
-    if (initiator?.isConnected && !initiator.disabled
-      && this.#withLiveClip(initiator, (clip) => clip.contains(initiator.getBoundingClientRect()))) {
-      initiator.focus(withoutScroll);
-      return;
-    }
-    const id = sourceId === null || eligible.has(sourceId) ? sourceId : recoverWorkflowCanvasFocus(recovery.order, eligible, sourceId);
-    const action = actions.find(({ node }) => node.nodeId === id);
-    if (action === undefined) this.#focusNamed(this.#navigator);
-    else action.node.focus(withoutScroll);
+    if (recovery === null) return;
+    this.#recoverIfFocusStillOwned(recovery.previous, () => {
+      const { sourceId, initiator } = recovery;
+      if (initiator?.isConnected && !initiator.disabled
+        && this.#withLiveClip(initiator, (clip) => clip.contains(initiator.getBoundingClientRect()))) {
+        initiator.focus(withoutScroll);
+        return;
+      }
+      const id = sourceId === null || eligible.has(sourceId) ? sourceId : recoverWorkflowCanvasFocus(recovery.order, eligible, sourceId);
+      const action = actions.find(({ node }) => node.nodeId === id);
+      if (action === undefined) this.#focusNamed(this.#navigator);
+      else action.node.focus(withoutScroll);
+    });
   }
 
   #placeFocusBounds(marker: SVGRectElement, bounds: CanvasBounds, inverse: DOMMatrix): void {
@@ -1795,6 +1803,10 @@ export class OcelleWorkflowCanvas extends LitElement {
   #documentFocusIsUnclaimed(): boolean {
     // activeElement can fall back to the body or document element when neither has focus.
     return !this.ownerDocument.activeElement?.matches(":focus");
+  }
+
+  #recoverIfFocusStillOwned(previous: HTMLElement, recover: () => void): void {
+    if (this.shadowRoot?.activeElement === previous || this.#documentFocusIsUnclaimed()) recover();
   }
 
   #watchGeometry(map: SVGSVGElement, actions: readonly NodeAction[]): void {
@@ -1816,10 +1828,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     const elements = new Set<Element>([map, ...ancestors]);
     for (const control of this.#navigator?.querySelectorAll("select, button") ?? []) elements.add(control);
     const panel = this.#openPanel;
-    if (panel !== null) {
-      elements.add(panel);
-      this.#clipAttributes.observe(panel, { attributes: true, attributeFilter: ["class", "style"] });
-    }
+    if (panel !== null) elements.add(panel);
     const dock = this.#dock;
     if (dock !== null) elements.add(dock);
     for (const { face, button, focusBounds } of actions) {
