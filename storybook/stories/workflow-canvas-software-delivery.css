@@ -51,7 +51,7 @@
 
 [data-story="workflow-canvas-software-delivery"] ocelle-workflow-canvas {
   overflow: hidden;
-  block-size: calc(17 * var(--ocelle-target-min));
+  block-size: calc(18 * var(--ocelle-target-min));
   border: var(--ocelle-border-width) solid var(--ocelle-color-rule);
   border-radius: var(--ocelle-radius-row);
 }
