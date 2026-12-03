@@ -2215,9 +2215,10 @@ describe("workflow canvas compact cards in the strict-CSP aggregate", () => {
       publish: { presentation: "compact", type: "Publication", tint: null, pressed: "false", wholeFace: true },
       revise: { presentation: null, type: null, tint: null, pressed: "false", wholeFace: false },
     });
+    const expectedDescription: unknown = expect.stringMatching(/Approval.*Delivery checks.*Role Reviewer.*Outcomes Approved Rejected.*Selected.*Waiting.*Invalid.*Policy check complete/);
     expect.soft(accessible.map(({ name, description, focusable }) => ({ name, description, focusable }))).toEqual([{
       name: "Initial review",
-      description: expect.stringMatching(/Approval.*Delivery checks.*Role Reviewer.*Outcomes Approved Rejected.*Selected.*Waiting.*Invalid.*Policy check complete/),
+      description: expectedDescription,
       focusable: true,
     }]);
     expect(relationships.map((label) => label.trim())).toEqual(["Initial review · Approved → Publish", "Initial review · Rejected → Revise"]);
