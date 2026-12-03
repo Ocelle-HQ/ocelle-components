@@ -171,6 +171,12 @@ it.each(["light", "dark"] as const)("renders the six real compact cards and name
   const compact = [...root.querySelectorAll("ocelle-workflow-node")]
     .filter((card) => card.getAttribute("presentation") === "compact").map(({ nodeId }) => nodeId);
   expect(compact.sort(), "the rendered standalone canvas contains the six real compact step cards").toEqual([intake, plan, ratify, implement, revise, complete].sort());
+  expect(canvas.layout.map(({ nodeId }) => nodeId).sort(), "all six rendered steps have committed layout positions").toEqual(compact);
+  const finish = nodeAction(canvas, complete);
+  expect(finish.checkVisibility(), "the Complete step has a rendered face").toBe(true);
+  const finishBounds = finish.getBoundingClientRect();
+  expect(finishBounds.width).toBeGreaterThan(0);
+  expect(finishBounds.height).toBeGreaterThan(0);
   await expect.element(page.getByRole("article", { name: "Software delivery" })).toBeVisible();
   const controls = required(frame.querySelector('[role="group"][aria-label="Canvas mode"]')?.parentElement, "the canvas controls row");
   expect(getComputedStyle(controls).display, "the mode and edit controls form a flex row").toBe("flex");
@@ -534,7 +540,8 @@ it.each(["no-preference", "reduce"] as const)("accepts exact viewport requests a
   await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] });
   emulatedMotion = true;
   const { canvas, requests } = await mount();
-  expect(routePaths(canvas).length, "a painted compact route can witness the viewport change").toBeGreaterThan(0);
+  const route = () => routePaths(canvas);
+  expect(route().length, "a painted compact route can witness the viewport change").toBeGreaterThan(0);
   const observed = await exerciseMotion(canvas, requests, motion);
 
   mounted?.remove();
