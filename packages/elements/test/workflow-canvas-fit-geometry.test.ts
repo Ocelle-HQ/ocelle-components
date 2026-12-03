@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import { OcelleWorkflowCanvas } from "../src/ocelle-workflow-canvas.ts";
-import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry, WorkflowCanvasViewportRequestDetail } from "../src/workflow-canvas-types.ts";
+import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry, WorkflowCanvasMode, WorkflowCanvasViewportRequestDetail } from "../src/workflow-canvas-types.ts";
 import { inProcessDriver } from "./in-process.ts";
 
 const tag = "test-workflow-canvas-fit-geometry";
@@ -28,14 +28,15 @@ async function settle(canvas: OcelleWorkflowCanvas): Promise<void> {
   await canvas.updateComplete;
 }
 
-async function mount(layout: readonly WorkflowCanvasLayoutEntry[]) {
+async function mount(layout: readonly WorkflowCanvasLayoutEntry[], suppliedGraph = graph, mode: WorkflowCanvasMode = "read-only") {
   await driver.mount("");
   const pane = document.createElement("div");
   pane.style.cssText = "inline-size:740px;block-size:620px;overflow:hidden;margin:24px 0 0 108px";
   const canvas = document.createElement(tag) as OcelleWorkflowCanvas;
   canvas.style.cssText = "display:block;inline-size:100%;block-size:100%";
-  canvas.graph = graph;
+  canvas.graph = suppliedGraph;
   canvas.layout = layout;
+  canvas.mode = mode;
   const originalViewport = { x: 0, y: 0, scale: 1 };
   canvas.viewport = originalViewport;
   pane.append(canvas);
@@ -212,4 +213,77 @@ it("keeps Fit silent when a real host notch clips only the connecting route", as
   expect(restored.x).toBeCloseTo(accepted.x, 1);
   expect(restored.y).toBeCloseTo(accepted.y, 1);
   expect(restored.scale).toBeCloseTo(accepted.scale, 3);
+});
+
+it("reserves the entire author handle stroke and withholds Fit when only that stroke is clipped", async () => {
+  const authorGraph: WorkflowCanvasGraph = {
+    nodes: [{ id: "review", label: "Review", kind: "Approval", accountableRole: "Reviewer", outcomes: [] }],
+    connections: [],
+  };
+  const { pane, canvas, root, map, fit } = await mount([{ nodeId: "review", x: 34, y: 65 }], authorGraph, "author");
+  const strokeSheet = new CSSStyleSheet();
+  strokeSheet.replaceSync(".move-handle { stroke-width: 16px; }");
+  root.adoptedStyleSheets = [...root.adoptedStyleSheets, strokeSheet];
+  await settle(canvas);
+  const handle = map.querySelector<SVGRectElement>(".move-handle");
+  const card = map.querySelector("foreignObject");
+  const outline = map.querySelector(".focus-bounds");
+  const action = card?.querySelector("ocelle-workflow-node")?.shadowRoot?.querySelector("button");
+  if (handle == null || card == null || outline == null || action == null) {
+    throw new Error("The authored card requires a native action, focus outline and SVG move target");
+  }
+  const proposals: WorkflowCanvasViewportRequestDetail[] = [];
+  pane.addEventListener(request, (event) => {
+    const { detail } = event as CustomEvent<WorkflowCanvasViewportRequestDetail>;
+    proposals.push(detail);
+    canvas.viewport = detail.viewport;
+  });
+  const activateFit = async () => {
+    fit.focus({ preventScroll: true });
+    await commands.press("Enter");
+    await settle(canvas);
+  };
+  await expect.poll(() => fit.disabled).toBe(false);
+  await activateFit();
+  const accepted = canvas.viewport;
+  expect(accepted.scale).toBe(1);
+  expect(proposals).toEqual([{ viewport: accepted }]);
+
+  const clip = pane.getBoundingClientRect();
+  const fill = handle.getBoundingClientRect();
+  const halfStroke = Number.parseFloat(getComputedStyle(handle).strokeWidth) / 2;
+  const face = fittedHull([card, outline]);
+  expect(halfStroke).toBeGreaterThan(0);
+  expect(face.right).toBeLessThan(fill.right);
+  const leftEdge = Math.min(face.left, fill.left - halfStroke);
+  expect((leftEdge + fill.right + halfStroke) / 2, "Fit centers the card and the full stroked author target together")
+    .toBeCloseTo((clip.left + clip.right) / 2, 1);
+  const notch = fill.right - clip.left + 3 * halfStroke / 4;
+  const end = notch + halfStroke / 2;
+  const strokeX = clip.left + notch + halfStroke / 8;
+  const fillY = (fill.top + fill.bottom) / 2;
+  expect(root.elementFromPoint(strokeX, fillY), "the point beyond the fill really belongs to the interactive stroke").toBe(handle);
+  pane.style.clipPath = `polygon(0px 0px, 100% 0px, 100% 100%, ${String(end)}px 100%, ${String(end)}px 1px, ${String(notch)}px 1px, ${String(notch)}px 100%, 0px 100%)`;
+  expect(map.contains(root.elementFromPoint(strokeX, fillY)), "the host notch clips pixels in the stroke alone").toBe(false);
+  const native = action.getBoundingClientRect();
+  expect(card.contains(root.elementFromPoint((native.left + native.right) / 2, (native.top + native.bottom) / 2))).toBe(true);
+  await expect.poll(() => fit.disabled, { message: "one clipped author target disables Fit even when the card and outline fit" }).toBe(true);
+  const dock = fit.getBoundingClientRect();
+  const point = { x: (dock.left + dock.right) / 2, y: (dock.top + dock.bottom) / 2 };
+  expect(root.elementFromPoint(point.x, point.y)).toBe(fit);
+  await commands.pointerPath([{ ...point, down: true, up: true }]);
+  expect(proposals).toEqual([{ viewport: accepted }]);
+  expect(canvas.viewport).toBe(accepted);
+
+  pane.style.removeProperty("clip-path");
+  pane.style.inlineSize = "780px";
+  await expect.poll(() => fit.disabled).toBe(false);
+  await activateFit();
+  const restored = canvas.viewport;
+  const wider = pane.getBoundingClientRect();
+  expect(proposals).toEqual([{ viewport: accepted }, { viewport: restored }]);
+  expect(restored.x).toBeCloseTo(accepted.x + (wider.width - clip.width) / 2, 1);
+  expect(restored.y).toBeCloseTo(accepted.y, 1);
+  expect(restored.scale).toBe(accepted.scale);
+  expect(handle.hasAttribute("data-ready")).toBe(true);
 });
