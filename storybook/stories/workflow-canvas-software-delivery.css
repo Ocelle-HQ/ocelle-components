@@ -1,0 +1,68 @@
+[data-story="workflow-canvas-software-delivery"] {
+  display: grid;
+  gap: var(--ocelle-space-2);
+  box-sizing: border-box;
+  max-inline-size: calc(13 * var(--ocelle-space-10));
+  margin-inline: auto;
+  color: var(--ocelle-color-ink);
+  font-family: var(--ocelle-font-sans);
+  font-size: var(--ocelle-font-size-sm);
+}
+
+[data-story="workflow-canvas-software-delivery"] .software-delivery-controls,
+[data-story="workflow-canvas-software-delivery"] .software-delivery-controls > [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ocelle-space-2);
+}
+
+[data-story="workflow-canvas-software-delivery"] .software-delivery-controls > label {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--ocelle-target-min);
+  gap: var(--ocelle-space-2);
+  padding-inline: var(--ocelle-space-2);
+  cursor: pointer;
+}
+
+[data-story="workflow-canvas-software-delivery"] .software-delivery-controls button {
+  min-inline-size: var(--ocelle-target-min);
+  min-block-size: var(--ocelle-target-min);
+  padding-inline: var(--ocelle-space-3);
+  border: var(--ocelle-border-width) solid var(--ocelle-color-control-border);
+  border-radius: var(--ocelle-radius-2);
+  background: var(--ocelle-color-pane);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+[data-story="workflow-canvas-software-delivery"] .software-delivery-controls button[aria-pressed="true"] {
+  border-color: var(--ocelle-color-accent);
+  background: var(--ocelle-color-inset);
+  font-weight: var(--ocelle-font-weight-strong);
+}
+
+[data-story="workflow-canvas-software-delivery"] .software-delivery-controls :is(button, input):focus-visible {
+  outline: var(--ocelle-focus-width) solid var(--ocelle-color-focus);
+  outline-offset: var(--ocelle-focus-offset);
+}
+
+[data-story="workflow-canvas-software-delivery"] ocelle-workflow-canvas {
+  overflow: hidden;
+  block-size: calc(18 * var(--ocelle-target-min));
+  border: var(--ocelle-border-width) solid var(--ocelle-color-rule);
+  border-radius: var(--ocelle-radius-row);
+}
+
+@media (forced-colors: active) {
+  [data-story="workflow-canvas-software-delivery"] .software-delivery-controls button[aria-pressed="true"] {
+    border-color: Highlight;
+    color: Highlight;
+  }
+
+  [data-story="workflow-canvas-software-delivery"] .software-delivery-controls :is(button, input):focus-visible {
+    outline-color: Highlight;
+  }
+}
