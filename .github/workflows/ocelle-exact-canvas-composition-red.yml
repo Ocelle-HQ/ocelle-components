@@ -1,0 +1,34 @@
+name: Prove the compact canvas Phase 3 red
+on:
+  push:
+    branches: [ci/045-phase-3-red-c7f130ae]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/045-workflow-canvas-presentation
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  red:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: 'c7f130aecfe0273f469b5d6656ae2834eb06240b', fetch-depth: 0, persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'c7f130aecfe0273f469b5d6656ae2834eb06240b'
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-3"
+          receipt="$RUNNER_TEMP/red.json"
+          report() {
+            for f in "$receipt" "$dir/red-commits" "$dir/red-phase.log"; do
+              if [[ -f "$f" ]]; then base64 -w 2400 "$f" | sed "s/^/OCELLE_PHASE_RED $(basename "$f") /"; fi
+            done
+          }
+          trap report EXIT
+          .specify/extensions/story/scripts/red.sh 3 phase > "$receipt"
+          jq -e --arg head 'c7f130aecfe0273f469b5d6656ae2834eb06240b' '
+            .sha == $head and .label == "phase" and .tests_only and .red and .recorded and .exit_code == 1
+            and ([.evidence.assertions[].file] | unique | length) == 4
+          ' "$receipt" >/dev/null
