@@ -675,7 +675,11 @@ export class OcelleWorkflowCanvas extends LitElement {
     controlStyles,
   ];
 
-  /** Ordered workflow steps and their supplied outcome connections. @default { nodes: [], connections: [] } */
+  /**
+   * Ordered workflow steps and their supplied outcome connections. A step can set `compact` with optional
+   * `typeLabel`, `icon` and `iconTint` display inputs. An omitted `compact` uses the detailed card.
+   * @default { nodes: [], connections: [] }
+   */
   declare graph: WorkflowCanvasGraph;
 
   /** Step locations in graph coordinates. @default [] */
@@ -817,6 +821,7 @@ export class OcelleWorkflowCanvas extends LitElement {
   }
 
   #renderNode(node: WorkflowCanvasNode, context: string, view: WorkflowCanvasViewport): unknown {
+    const { compact } = node;
     const position = this.#displayPosition(node.id);
     const point = position === undefined ? { x: 0, y: 0 } : canvasViewportPoint(position, view);
     const size = this.#sizes.get(node.id);
@@ -827,6 +832,8 @@ export class OcelleWorkflowCanvas extends LitElement {
           <ocelle-workflow-node .nodeId=${node.id} .label=${node.label} .kind=${node.kind}
             .accountableRole=${node.accountableRole} .outcomes=${node.outcomes.map(({ label }) => label)}
             .selected=${node.id === this.selectedNodeId} .waiting=${node.waiting === true} .invalid=${node.invalid === true}
+            .presentation=${compact === undefined ? null : "compact"} .typeLabel=${compact?.typeLabel ?? null}
+            .icon=${compact?.icon ?? null} .iconTint=${compact?.iconTint ?? null}
             aria-label=${context || nothing}>
             ${node.status ? html`<span slot="status">${node.status}</span>` : nothing}
           </ocelle-workflow-node>

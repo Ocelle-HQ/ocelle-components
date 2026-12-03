@@ -25,6 +25,10 @@ Authors can connect, reassign and disconnect named outcomes by mouse, keyboard o
 Both modes show supplied outcome relationships, including named unpositioned destinations. Follow reuses host-owned
 reveal, and empty runs expose a named focus destination.
 
+**Compact workflow canvas cards (#118, MINOR).** A `WorkflowCanvasNode` can opt into compact display with the
+optional `compact` object. It accepts a type label, icon and icon tint. Detailed cards remain the default.
+Both presentations retain native selection and the controlled graph, position and viewport request contracts.
+
 **Responsive app frames and keyboard navigation are a MINOR addition (mission 015, #12).** Applications can share
 one shell across mission, project and personal screens. The shell measures its own width, presents the same
 destinations in a narrow drawer and supports a keyboard shortcut to the main content.

@@ -7155,7 +7155,7 @@ function reviewPresentation(canvas: OcelleWorkflowCanvas) {
     typeLabel: node?.typeLabel ?? null,
     icon: node?.icon ?? null,
     iconTint: node?.iconTint ?? null,
-    shownType: root?.querySelector(".compact-type")?.textContent?.trim() ?? null,
+    shownType: root?.querySelector(".compact-type")?.textContent.trim() ?? null,
     shownTint: root?.querySelector(".compact-icon")?.getAttribute("data-tint") ?? null,
     hasArtwork: root?.querySelector(".compact-icon svg") instanceof SVGSVGElement,
     showsDetails: root?.querySelector<HTMLElement>("#details")?.hidden === false,
