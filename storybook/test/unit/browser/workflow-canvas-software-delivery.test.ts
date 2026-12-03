@@ -171,6 +171,32 @@ it.each(["light", "dark"] as const)("renders the six real compact cards and name
   const compact = [...root.querySelectorAll("ocelle-workflow-node")]
     .filter((card) => card.getAttribute("presentation") === "compact").map(({ nodeId }) => nodeId);
   expect(compact.sort(), "the rendered standalone canvas contains the six real compact step cards").toEqual([intake, plan, ratify, implement, revise, complete].sort());
+  await expect.element(page.getByRole("article", { name: "Software delivery" })).toBeVisible();
+  const modes = page.getByRole("group", { name: "Canvas mode" });
+  await expect.element(modes.getByRole("button", { name: "Author" })).toHaveAttribute("aria-pressed", "true");
+  await expect.element(modes.getByRole("button", { name: "Inspect" })).toHaveAttribute("aria-pressed", "false");
+  await expect.element(page.getByRole("checkbox", { name: "Apply edits", exact: true })).toBeChecked();
+  expect(canvas.mode).toBe("author");
+  expect(canvas.selectedNodeId).toBe(ratify);
+  expect(nodeAction(canvas, ratify).getAttribute("aria-pressed")).toBe("true");
+  const cardDetails = Object.fromEntries([...root.querySelectorAll("ocelle-workflow-node")].map((card) => [card.nodeId, {
+    label: card.shadowRoot?.querySelector("#title")?.textContent?.trim(),
+    type: card.shadowRoot?.querySelector(".compact-type")?.textContent?.trim(),
+    kind: card.kind,
+    role: card.accountableRole,
+    icon: card.icon,
+    tint: card.shadowRoot?.querySelector(".compact-icon")?.getAttribute("data-tint"),
+    hasArtwork: card.shadowRoot?.querySelector(".compact-icon svg") instanceof SVGSVGElement,
+    waiting: card.shadowRoot?.querySelector(".compact-waiting")?.textContent?.trim() ?? "",
+  }]));
+  expect(cardDetails).toEqual({
+    [intake]: { label: "Feature request", type: "Trigger", kind: "Trigger", role: "Requester", icon: "inbox", tint: "success", hasArtwork: true, waiting: "" },
+    [plan]: { label: "Plan feature", type: "Spec Kitty", kind: "Integration", role: "Planner", icon: "folder", tint: "accent", hasArtwork: true, waiting: "" },
+    [ratify]: { label: "Ratify plan", type: "Governance", kind: "Governance", role: "Reviewer", icon: "file", tint: "warning", hasArtwork: true, waiting: "Waiting" },
+    [implement]: { label: "Implement changes", type: "Execution", kind: "Execution", role: "Implementer", icon: "settings", tint: "info", hasArtwork: true, waiting: "" },
+    [revise]: { label: "Revise plan", type: "Planning", kind: "Planning", role: "Planner", icon: "history", tint: "accent", hasArtwork: true, waiting: "" },
+    [complete]: { label: "Complete", type: "State", kind: "State", role: "Release lead", icon: "arrow-end", tint: "neutral", hasArtwork: true, waiting: "" },
+  });
 
   const named = new Map(canvas.graph.nodes.map(({ id, label, outcomes }) => [id, { label, outcomes }]));
   const relationships = canvas.graph.connections.map(({ sourceId, outcomeId, destinationId }) => {
@@ -208,6 +234,9 @@ it.each([
   expect(canvas.graph.nodes.map(({ id }) => id), "the real selectable intake and planning steps are present").toEqual(expect.arrayContaining([intake, plan]));
   await chooseMode(canvas, label);
   expect(canvas.mode).toBe(mode);
+  const modes = page.getByRole("group", { name: "Canvas mode" });
+  await expect.element(modes.getByRole("button", { name: "Author" })).toHaveAttribute("aria-pressed", String(mode === "author"));
+  await expect.element(modes.getByRole("button", { name: "Inspect" })).toHaveAttribute("aria-pressed", String(mode === "read-only"));
   const chosen = await reveal(canvas, intake);
   requests.length = 0;
   if (mode === "author") await userEvent.click(chosen);
@@ -333,41 +362,137 @@ it("follows a named branch while inspection keeps authoring controls and request
   expect(requests.filter(({ type }) => type !== events.viewport)).toEqual([request(events.selection, { nodeId: revise })]);
 });
 
+function routePaths(canvas: Canvas): (string | null)[] {
+  return [...rootOf(canvas).querySelectorAll("path.edge")].map((edge) => edge.getAttribute("d"));
+}
+
+function branchFrame(canvas: Canvas, map: SVGSVGElement) {
+  const origin = canvas.getBoundingClientRect();
+  const cardBounds = (id: string) => {
+    const { left, top, width, height } = nodeAction(canvas, id).getBoundingClientRect();
+    return { x: left - origin.left, y: top - origin.top, width, height };
+  };
+  const edge = map.querySelector<SVGPathElement>("path.edge");
+  const matrix = edge?.getScreenCTM();
+  const points = edge == null || matrix == null ? [] : [0, 0.5, 1].map((fraction) => {
+    const point = edge.getPointAtLength(edge.getTotalLength() * fraction).matrixTransform(matrix);
+    return { x: point.x - origin.left, y: point.y - origin.top };
+  });
+  return { path: edge?.getAttribute("d"), points, intake: cardBounds(intake), plan: cardBounds(plan) };
+}
+
+function expectIntakeToPlan(frame: ReturnType<typeof branchFrame>): void {
+  const [start, , end] = frame.points;
+  expect(start?.x).toBeCloseTo(frame.intake.x + frame.intake.width / 2, 0);
+  expect(start?.y).toBeCloseTo(frame.intake.y + frame.intake.height, 0);
+  expect(end?.x).toBeCloseTo(frame.plan.x + frame.plan.width / 2, 0);
+  expect(end?.y).toBeCloseTo(frame.plan.y, 0);
+}
+
+async function observeBranchUpdate(canvas: Canvas, map: SVGSVGElement, update: () => void | Promise<void>) {
+  const before = branchFrame(canvas, map);
+  const samples: ReturnType<typeof branchFrame>[] = [];
+  const animations: string[] = [];
+  const listeners = new AbortController();
+  const note = (event: Event): void => { animations.push(event.type); };
+  map.addEventListener("animationstart", note, { capture: true, signal: listeners.signal });
+  map.addEventListener("transitionrun", note, { capture: true, signal: listeners.signal });
+  let frame = 0;
+  function sample(): void {
+    samples.push(branchFrame(canvas, map));
+    if (map.getAnimations({ subtree: true }).some((animation) => animation.pending || animation.playState === "running")) {
+      animations.push("animation frame");
+    }
+    frame = requestAnimationFrame(sample);
+  }
+  try {
+    // Take the first frame and arm the next before changing the host's inputs.
+    await new Promise<void>((resolve) => {
+      frame = requestAnimationFrame(() => { sample(); resolve(); });
+    });
+    await update();
+    await settle(canvas);
+    const finiteAnimations = map.getAnimations({ subtree: true })
+      .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.allSettled(finiteAnimations.map((animation) => animation.finished));
+    await nextPaint();
+    const after = branchFrame(canvas, map);
+    const ends = new Set([JSON.stringify(before), JSON.stringify(after)]);
+    return { before, after, samples, animations, atEndpoints: samples.every((sampled) => ends.has(JSON.stringify(sampled))) };
+  } finally {
+    cancelAnimationFrame(frame);
+    listeners.abort();
+  }
+}
+
+function dockLabel(control: HTMLButtonElement): string {
+  return control.getAttribute("aria-label") ?? control.textContent.trim();
+}
+
+async function exerciseMotion(canvas: Canvas, requests: Request[], motion: "no-preference" | "reduce") {
+  expect(matchMedia("(prefers-reduced-motion: reduce)").matches).toBe(motion === "reduce");
+  await chooseMode(canvas, "Inspect");
+  const root = rootOf(canvas);
+  const startingRoutes = routePaths(canvas);
+  const zoom = required(root.querySelector<HTMLButtonElement>('button[aria-label="Zoom out"]'), "Zoom out");
+  const map = required(root.querySelector<SVGSVGElement>("svg.map"), "the measured canvas map");
+  const initial = { ...canvas.viewport };
+  const centre = { x: map.clientWidth / 2, y: map.clientHeight / 2 };
+  const expected = { x: centre.x - (centre.x - initial.x) * 0.8, y: centre.y - (centre.y - initial.y) * 0.8, scale: initial.scale * 0.8 };
+  const viewportMotion = await observeBranchUpdate(canvas, map, () => activate(zoom));
+  expect(requests).toEqual([request(events.viewport, { viewport: expected })]);
+  expect(canvas.viewport).toEqual(expected);
+  expect(routePaths(canvas)).not.toEqual(startingRoutes);
+  expect(zoom.matches(":focus-visible")).toBe(true);
+  expect(viewportMotion.samples.length).toBeGreaterThan(1);
+  expect(viewportMotion.samples[0]).toEqual(viewportMotion.before);
+  expect(viewportMotion.samples).toContainEqual(viewportMotion.after);
+  expect(viewportMotion.after.points).not.toEqual(viewportMotion.before.points);
+  expect(viewportMotion.after.intake).not.toEqual(viewportMotion.before.intake);
+  expectIntakeToPlan(viewportMotion.before);
+  expectIntakeToPlan(viewportMotion.after);
+
+  const graph = canvas.graph;
+  const nextLayout = canvas.layout.map((entry) => entry.nodeId === plan ? { ...entry, x: entry.x + 24 } : entry);
+  const layoutMotion = await observeBranchUpdate(canvas, map, () => { canvas.layout = nextLayout; });
+  expect(canvas.layout).toBe(nextLayout);
+  expect(canvas.graph).toBe(graph);
+  expect(canvas.viewport).toEqual(expected);
+  expect(requests).toEqual([request(events.viewport, { viewport: expected })]);
+  expect(layoutMotion.samples.length).toBeGreaterThan(1);
+  expect(layoutMotion.before).toEqual(viewportMotion.after);
+  expect(layoutMotion.after.intake).toEqual(layoutMotion.before.intake);
+  expect(layoutMotion.after.plan.x - layoutMotion.before.plan.x).toBeCloseTo(24 * expected.scale, 1);
+  expect(layoutMotion.after.points).not.toEqual(layoutMotion.before.points);
+  expectIntakeToPlan(layoutMotion.after);
+  expect(zoom.matches(":focus-visible")).toBe(true);
+
+  const atEndpoints = [viewportMotion, layoutMotion].every(({ atEndpoints, animations }) => atEndpoints && animations.length === 0);
+  expect(motion === "no-preference" || atEndpoints,
+    "reduced motion shows only pre-update and committed route geometry during viewport and layout updates").toBe(true);
+
+  const dock = [...root.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Zoom and fit"] button')];
+  expect(dock.map(dockLabel)).toEqual(["Zoom out", "Fit", "Zoom in"]);
+  const reachable = dock.filter((control) => !control.disabled && control.tabIndex === 0 && control.checkVisibility());
+  expect(reachable.map(dockLabel)).toEqual(expect.arrayContaining(["Zoom out", "Zoom in"]));
+  await userEvent.keyboard("{Tab}");
+  expect(root.activeElement).toBe(reachable[1]);
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(root.activeElement).toBe(zoom);
+  return { viewport: canvas.viewport, afterZoom: viewportMotion.after, afterLayout: layoutMotion.after,
+    reachable: reachable.map(dockLabel), focused: dock.filter((control) => control.matches(":focus-visible")).map(dockLabel) };
+}
+
 it.each(["no-preference", "reduce"] as const)("accepts exact viewport requests and keeps dock keyboard focus with %s motion", async (motion) => {
   await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] });
   emulatedMotion = true;
   const { canvas, requests } = await mount();
-  const root = rootOf(canvas);
-  const route = () => [...root.querySelectorAll("path.edge")].map((edge) => edge.getAttribute("d"));
-  expect(route().length, "a painted compact route can witness the viewport change").toBeGreaterThan(0);
-  await chooseMode(canvas, "Inspect");
-  const startingRoutes = route();
-  const zoom = required(root.querySelector<HTMLButtonElement>('button[aria-label="Zoom out"]'), "Zoom out");
-  const map = required(root.querySelector("svg.map"), "the measured canvas map");
-  const initial = { ...canvas.viewport };
-  const centre = { x: map.clientWidth / 2, y: map.clientHeight / 2 };
-  const expected = { x: centre.x - (centre.x - initial.x) * 0.8, y: centre.y - (centre.y - initial.y) * 0.8, scale: initial.scale * 0.8 };
-  const samples: (typeof startingRoutes)[] = [];
-  let running = true;
-  function sample(): void {
-    samples.push(route());
-    if (running) requestAnimationFrame(sample);
-  }
-  requestAnimationFrame(sample);
-  try {
-    await activate(zoom);
-    await settle(canvas);
-    await nextPaint();
-  } finally {
-    running = false;
-  }
-  const settledRoutes = route();
-  expect(requests).toEqual([request(events.viewport, { viewport: expected })]);
-  expect(canvas.viewport).toEqual(expected);
-  expect(settledRoutes).not.toEqual(startingRoutes);
-  expect(zoom.matches(":focus-visible")).toBe(true);
-  expect(samples.length).toBeGreaterThan(1);
-  const atEndpoints = samples.every((sampled) => [startingRoutes, settledRoutes]
-    .some((end) => end.length === sampled.length && end.every((path, index) => path === sampled[index])));
-  expect(motion === "no-preference" || atEndpoints, "reduced motion shows only pre-update and committed route geometry").toBe(true);
+  expect(routePaths(canvas).length, "a painted compact route can witness the viewport change").toBeGreaterThan(0);
+  const observed = await exerciseMotion(canvas, requests, motion);
+
+  mounted?.remove();
+  await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+  const usual = await mount();
+  const normal = await exerciseMotion(usual.canvas, usual.requests, "no-preference");
+  expect(observed, "motion preference retains committed route geometry, viewport and dock keyboard reachability").toEqual(normal);
 });
