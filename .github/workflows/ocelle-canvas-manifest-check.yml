@@ -1,0 +1,21 @@
+name: Verify the exact generated manifest
+on:
+  push:
+    branches: [ci/045-phase-2-manifest-check-157f8d5f]
+permissions:
+  contents: read
+jobs:
+  manifest-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '157f8d5f281120389bd73cebd68100ae5490bb52'
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '157f8d5f281120389bd73cebd68100ae5490bb52'
+          pnpm run gate:manifest
