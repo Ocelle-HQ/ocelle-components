@@ -1,0 +1,5 @@
+packages/elements/test/workflow-canvas.test.ts
+packages/elements/test/browser/workflow-canvas.test.ts
+storybook/test/integration/workflow-canvas-software-delivery.test.ts
+storybook/test/unit/browser/workflow-canvas-software-delivery.test.ts
+implementation-story storybook/stories/workflow-canvas-software-delivery.stories.ts
