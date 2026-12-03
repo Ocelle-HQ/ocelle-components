@@ -1,0 +1,10 @@
+packages/elements/test/workflow-canvas.test.ts
+packages/elements/test/browser/workflow-canvas.test.ts
+storybook/test/integration/workflow-canvas-software-delivery.test.ts
+storybook/test/unit/browser/workflow-canvas-software-delivery.test.ts
+implementation-story storybook/stories/workflow-canvas-software-delivery.stories.ts
+# Full CI verifies these count-only files against the built inventory and pinned engines.
+ci-only gates/test/integration/visual-capture.test.ts
+ci-only gates/test/integration/visual-findings.test.ts
+ci-only gates/test/integration/visual.test.ts
+ci-only gates/test/integration/axe.test.ts
