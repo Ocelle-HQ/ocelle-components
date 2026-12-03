@@ -1,0 +1,30 @@
+name: Diagnose the standalone Software delivery host Mutation coverage
+on:
+  push:
+    branches: [ci/045-phase-3-mutation-ranges-3415ca0e]
+permissions:
+  contents: read
+jobs:
+  ordinary-mutation-range:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        range: ["whole"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '3415ca0e2658e3bea9ea2d29779da109d8486d2a'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - shell: bash
+        env:
+          RANGE: ${{ matrix.range }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '3415ca0e2658e3bea9ea2d29779da109d8486d2a'
+          selection="storybook/stories/workflow-canvas-software-delivery.ts"
+          if [[ "$RANGE" != whole ]]; then selection="storybook/stories/workflow-canvas-software-delivery.ts:$RANGE"; fi
+          pnpm run gate:mutation -- --base '38cd7f26503c8cb8011e84fe840dc82c9df84ee9' --files "$selection"
