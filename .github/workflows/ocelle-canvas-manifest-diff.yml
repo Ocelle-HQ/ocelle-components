@@ -1,0 +1,22 @@
+name: Identify the exact generated manifest difference
+on:
+  push:
+    branches: [ci/045-phase-2-manifest-diff-86a9430e]
+permissions:
+  contents: read
+jobs:
+  manifest-diff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '86a9430ecdca3a9a2b68238f8cf1160c4f3ba6ad'
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '86a9430ecdca3a9a2b68238f8cf1160c4f3ba6ad'
+          pnpm --filter @ocelle/elements run manifest
+          git diff -- packages/elements/custom-elements.json
