@@ -443,6 +443,8 @@ export class OcelleWorkflowCanvas extends LitElement {
       }
 
       .command-panel {
+        --canvas-panel-block-limit: initial;
+        --canvas-editor-block-limit: initial;
         position: absolute;
         z-index: 1;
         inset-block-start: 100%;
@@ -453,6 +455,7 @@ export class OcelleWorkflowCanvas extends LitElement {
         gap: var(--ocelle-space-2);
         inline-size: calc(8 * var(--ocelle-target-min));
         max-inline-size: 100%;
+        max-block-size: var(--canvas-panel-block-limit, var(--canvas-editor-block-limit, none));
         overflow: auto;
         padding: var(--ocelle-space-2);
         border: var(--ocelle-border-width) solid var(--ocelle-color-control-border);
@@ -600,7 +603,7 @@ export class OcelleWorkflowCanvas extends LitElement {
       }
 
       .command-panel:has(.connection-editor) {
-        max-block-size: calc(8 * var(--ocelle-target-min));
+        --canvas-editor-block-limit: calc(8 * var(--ocelle-target-min));
       }
 
       .connection-current {
@@ -1715,15 +1718,10 @@ export class OcelleWorkflowCanvas extends LitElement {
       this.#mapSize = { width, height };
       this.requestUpdate();
     }
+    // Both panel views start at the map's leading edge and must end before the reserved dock.
     const panelStyle = (this.#panelSheet.cssRules[0] as CSSStyleRule).style;
-    if (this.#openPanel === null) {
-      panelStyle.removeProperty("max-block-size");
-    } else {
-      // The panel starts at the map's leading edge and must end before the reserved dock.
-      const blockSize = getComputedStyle(map).blockSize;
-      const limit = this.#editorOpen ? `min(${blockSize}, calc(8 * var(--ocelle-target-min)))` : blockSize;
-      if (panelStyle.maxBlockSize !== limit) panelStyle.setProperty("max-block-size", limit);
-    }
+    const blockSize = getComputedStyle(map).blockSize;
+    panelStyle.setProperty("--canvas-panel-block-limit", `min(${blockSize}, var(--canvas-editor-block-limit, ${blockSize}))`);
     const units = map.querySelector(".paint-units");
     if (units !== null) {
       const size = getComputedStyle(units);
