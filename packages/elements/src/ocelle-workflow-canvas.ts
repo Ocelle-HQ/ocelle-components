@@ -1257,8 +1257,8 @@ export class OcelleWorkflowCanvas extends LitElement {
     const projection = this.layout === this.#renderedLayout ? this.#projection : projectWorkflowCanvasGraph(this.graph, this.layout);
     const frame = canvasGestureFrame(map);
     if (frame === null) return null;
-    const { inverse, width, height } = frame;
-    const mapSize = { width, height };
+    const inverse = frame.inverse;
+    const mapSize = { width: frame.width, height: frame.height };
     const transform = map.getScreenCTM();
     const navigator = this.#navigator;
     const paint = map.querySelector(".paint-units");
