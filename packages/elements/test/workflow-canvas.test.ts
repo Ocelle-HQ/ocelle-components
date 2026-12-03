@@ -7131,3 +7131,165 @@ describe("workflow canvas named outcome editing in process", () => {
     expect(map.querySelector("path.connection-preview")).toBeNull();
   });
 });
+
+const compactReview: NonNullable<WorkflowCanvasNode["compact"]> = {
+  typeLabel: "Release governance",
+  icon: "inbox",
+  iconTint: "warning",
+};
+
+function compactReviewGraph(compact?: WorkflowCanvasNode["compact"]): WorkflowCanvasGraph {
+  return {
+    nodes: namedSteps.filter(({ id }) => id !== "revise").map((node) => node.id === "review"
+      ? { ...node, waiting: true, invalid: true, status: "Signoff recorded", ...(compact === undefined ? {} : { compact }) }
+      : node),
+    connections: [{ sourceId: "review", outcomeId: "approved", destinationId: "publish" }],
+  };
+}
+
+function reviewPresentation(canvas: OcelleWorkflowCanvas) {
+  const node = getNode(canvas, "review");
+  const root = node?.shadowRoot;
+  return {
+    presentation: node?.getAttribute("presentation") ?? null,
+    typeLabel: node?.typeLabel ?? null,
+    icon: node?.icon ?? null,
+    iconTint: node?.iconTint ?? null,
+    shownType: root?.querySelector(".compact-type")?.textContent?.trim() ?? null,
+    shownTint: root?.querySelector(".compact-icon")?.getAttribute("data-tint") ?? null,
+    hasArtwork: root?.querySelector(".compact-icon svg") instanceof SVGSVGElement,
+    showsDetails: root?.querySelector<HTMLElement>("#details")?.hidden === false,
+  };
+}
+
+function compactFootprintFits(part: Element, map: DOMRectReadOnly): boolean {
+  const bounds = part.getBoundingClientRect();
+  return bounds.left > map.left && bounds.right < map.right && bounds.top > map.top && bounds.bottom < map.bottom;
+}
+
+describe("workflow canvas compact card projection in process", () => {
+  it("projects compact data and clears obsolete metadata on the same keyed native card", async () => {
+    const { canvas, requests } = await mount(true);
+    canvas.graph = compactReviewGraph();
+    await settle(canvas);
+    const node = getNode(canvas, "review");
+    const button = action(canvas, "review");
+    button.focus({ preventScroll: true });
+    const detailed = reviewPresentation(canvas);
+
+    canvas.graph = compactReviewGraph(compactReview);
+    await settle(canvas);
+    const supplied = reviewPresentation(canvas);
+    const untouchedNeighbor = getNode(canvas, "publish")?.getAttribute("presentation");
+    canvas.graph = compactReviewGraph({});
+    await settle(canvas);
+    const empty = reviewPresentation(canvas);
+    canvas.graph = compactReviewGraph();
+    await settle(canvas);
+    const cleared = reviewPresentation(canvas);
+
+    expect(getNode(canvas, "review")).toBe(node);
+    expect(action(canvas, "review")).toBe(button);
+    expect(active()).toBe(button);
+    expect(untouchedNeighbor).toBeNull();
+    expect(requests, "host presentation updates do not dispatch intents").toEqual([]);
+    const defaults = {
+      presentation: null, typeLabel: null, icon: null, iconTint: null,
+      shownType: null, shownTint: null, hasArtwork: false, showsDetails: true,
+    };
+    expect({ detailed, supplied, empty, cleared }, "compact props reach the landed card and an empty opt-in clears metadata before returning to detailed")
+      .toEqual({
+        detailed: defaults,
+        supplied: { ...compactReview, presentation: "compact", shownType: "Release governance", shownTint: "warning", hasArtwork: true, showsDetails: false },
+        empty: { ...defaults, presentation: "compact", shownType: "Approval", showsDetails: false },
+        cleared: defaults,
+      });
+  });
+
+  it("keeps one accessible native action with compact context and the exact selection request", async () => {
+    const { canvas, requests, activity } = await mount(true);
+    canvas.graph = compactReviewGraph(compactReview);
+    canvas.mode = "read-only";
+    canvas.selectedNodeId = "review";
+    await settle(canvas);
+    const button = action(canvas, "review");
+    await keyboardActivate(button);
+    await settle(canvas);
+    const named = (await commands.axTree("workflow-canvas-host", "details"))
+      .filter(({ role, name }) => role === "button" && name === "Initial review");
+    const pressed = (await commands.axStates("workflow-canvas-host", "subtree"))
+      .find(({ role, name }) => role === "button" && name === "Initial review")?.pressed;
+    expect(getNode(canvas, "review")?.shadowRoot?.querySelectorAll("button")).toHaveLength(1);
+    expect(active()).toBe(button);
+    expect(pressed).toBe(true);
+    expect(requests).toEqual([selectRequest("review")]);
+    expect(activity).toEqual([selection, "native click"]);
+    expect(named.map(({ name, description }) => ({ name, description })), "the computed compact action retains ordered kind, role, outcomes, states and status")
+      .toEqual([{
+        name: "Initial review",
+        description: "Kind Approval Release governance Role Reviewer Outcomes Approved Rejected Selected Waiting Invalid Signoff recorded",
+      }]);
+  });
+
+  it("reroutes to smaller measured compact faces and fits the usable authoring targets", async () => {
+    const { canvas, pane, sheet, requests } = await mount(true);
+    resizeCanvas(sheet, 730, 690);
+    canvas.layout = [{ nodeId: "review", x: 235, y: 40 }, { nodeId: "publish", x: 235, y: 360 }];
+    canvas.graph = compactReviewGraph();
+    await document.fonts.ready;
+    await settle(canvas);
+    const detailedSource = faceBox(canvas, "review");
+    const detailedDestination = faceBox(canvas, "publish");
+    const detailedRoute = relativeEdge(canvas, 0, "start");
+    const targetSize = Number.parseFloat(getComputedStyle(connectionHandles(canvas)).width);
+    expect(targetSize).toBeGreaterThan(0);
+    const { layout, viewport: initial } = canvas;
+    const compactGraph = compactReviewGraph(compactReview);
+    const graph = { ...compactGraph, nodes: compactGraph.nodes.map((node) => node.id === "publish" ? { ...node, compact: {} } : node) };
+    canvas.graph = graph;
+    await settle(canvas);
+    const compactSource = faceBox(canvas, "review");
+    const compactDestination = faceBox(canvas, "publish");
+    const compactRoute = relativeEdge(canvas, 0, "start");
+    const fit = measuredDockButton(canvas, "fit");
+    pane.addEventListener(viewport, (event) => {
+      canvas.viewport = (event as CustomEvent<WorkflowCanvasViewportRequestDetail>).detail.viewport;
+    }, { once: true });
+    expect(requests).toEqual([]);
+    await keyboardActivate(fit);
+    await settle(canvas);
+    const fitted = lastViewport(requests);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: fitted })]);
+    expect(canvas.viewport).toEqual(fitted);
+    expect(canvas.viewport).not.toEqual(initial);
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.layout).toBe(layout);
+    expect(active()).toBe(fit);
+    const { edge, arrow, size } = measuredDirectionalRoute(canvas);
+    const source = faceBox(canvas, "review");
+    const destination = faceBox(canvas, "publish");
+    expect(pointDistance(edge.getPointAtLength(0), routeAnchor(source, "bottom"))).toBeLessThan(1.1);
+    expect(pointDistance(edgeEnd(edge), routeAnchor(destination, "top"))).toBeLessThan(1.1);
+    expect(directionWitness(edge, arrow, source, destination)).toEqual(visibleDirection);
+    expectMeasuredArrow(arrow, size);
+    const move = moveHandle(canvas, "review");
+    const outcome = connectionHandles(canvas);
+    const map = mapOf(canvas).getBoundingClientRect();
+    for (const handle of [move, outcome]) {
+      const area = handle.getBoundingClientRect();
+      expect(area.width).toBeGreaterThanOrEqual(targetSize);
+      expect(area.height).toBeGreaterThanOrEqual(targetSize);
+      const { x, y } = elementCenter(handle);
+      expect(canvas.shadowRoot?.elementFromPoint(x, y), "the center of the fitted authoring target receives native hits").toBe(handle);
+    }
+    const footprint = [fitWitness(canvas, "review").object, fitWitness(canvas, "publish").object, edge, arrow, move, outcome];
+    expect(footprint.every((part) => compactFootprintFits(part, map)), "the accepted Fit encloses measured cards, route paint and usable targets").toBe(true);
+    expect({
+      facesShrink: compactSource.height < detailedSource.height && compactDestination.height < detailedDestination.height,
+      routeMovesWithFace: (detailedRoute[1] - compactRoute[1]) > 1
+        && Math.abs((detailedRoute[1] - compactRoute[1]) - (detailedSource.height - compactSource.height)) < 1.1,
+      fittedFaceHeights: [source.height, destination.height],
+    }, "the rendered route and Fit use the actual smaller compact faces in the accepted viewport")
+      .toEqual({ facesShrink: true, routeMovesWithFace: true, fittedFaceHeights: [compactSource.height, compactDestination.height] });
+  });
+});

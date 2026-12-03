@@ -2132,6 +2132,119 @@ describe("workflow canvas direction and graph grid in the strict-CSP aggregate",
   });
 });
 
+describe("workflow canvas compact cards in the strict-CSP aggregate", () => {
+  it.each(["author", "read-only"] as const)("projects compact cards over a branching graph in %s", async (mode) => {
+    const { page, finish } = await mount();
+    await page.emulateMedia({ forcedColors: mode === "read-only" ? "active" : "none" });
+    const canvas = page.locator("#canvas");
+    await packagedRouteFixture(canvas);
+    await canvas.evaluate(async (element: OcelleWorkflowCanvas, nextMode) => {
+      element.mode = nextMode;
+      element.selectedNodeId = "review";
+      element.graph = {
+        ...element.graph,
+        nodes: element.graph.nodes.map((node) => {
+          if (node.id === "review") return {
+            ...node,
+            waiting: true,
+            invalid: true,
+            status: "Policy check complete",
+            compact: { typeLabel: "Delivery checks", icon: "folder", iconTint: "info" },
+          };
+          return node.id === "publish" ? { ...node, compact: {} } : node;
+        }),
+      };
+      await element.updateComplete;
+    }, mode);
+    await setPackagedCanvasSize(canvas, 720, 660);
+    const initial = await controlledState(canvas);
+    const sample = await packagedCanvasPresentation(canvas);
+    const review = canvas.getByRole("button", { name: "Initial review", exact: true });
+    await expect.poll(() => review.count(), { message: "the built canvas exposes one native review action" }).toBe(1);
+    const cards = await canvas.evaluate((element) => Object.fromEntries(
+      [...element.shadowRoot?.querySelectorAll("ocelle-workflow-node") ?? []].map((node) => {
+        const root = node.shadowRoot;
+        const type = root?.querySelector(".compact-type");
+        const icon = root?.querySelector(".compact-icon");
+        const path = icon?.querySelector("svg path");
+        const button = root?.querySelector("button");
+        const face = node.getBoundingClientRect();
+        const action = button?.getBoundingClientRect();
+        return [node.nodeId, {
+          presentation: node.getAttribute("presentation"),
+          type: type !== undefined && type !== null && type.getBoundingClientRect().height > 0 ? type.textContent.trim() : null,
+          tint: path instanceof SVGGraphicsElement && path.getBBox().width > 0 ? icon?.getAttribute("data-tint") : null,
+          pressed: button?.getAttribute("aria-pressed"),
+          wholeFace: action !== undefined && face.width > 0 && face.height > 0
+            && Math.abs(face.left - action.left) < 1 && Math.abs(face.top - action.top) < 1
+            && Math.abs(face.right - action.right) < 1 && Math.abs(face.bottom - action.bottom) < 1,
+        }];
+      }),
+    ));
+    const relationships = await canvas.getByRole("list", { name: "Outcome connections" }).locator("li > span").allTextContents();
+    const session = await page.context().newCDPSession(page);
+    const accessible = (await axDetails(session, "canvas")).filter(({ role, name }) => role === "button" && name === "Initial review");
+    await session.detach();
+
+    await canvas.getByRole("button", { name: "Publish", exact: true }).click();
+    const move = canvas.locator('.move-handle[data-node-id="review"][data-ready]');
+    const outcome = canvas.locator('.outcome-handle[data-node-id="review"][data-outcome-id="approved"][data-ready]');
+    const hitTargets = await Promise.all([move, outcome].map((target) => target.evaluateAll((elements) => elements.map((handle) => {
+      const { width, height, left, top } = handle.getBoundingClientRect();
+      const root = handle.getRootNode() as ShadowRoot;
+      const minimum = getComputedStyle(root.host, "::before");
+      return width >= Number.parseFloat(minimum.width) && height >= Number.parseFloat(minimum.height)
+        && root.elementFromPoint(left + 3, top + 3) === handle;
+    }))));
+    if (mode === "author") {
+      const bounds = await move.boundingBox();
+      if (bounds === null) throw new Error("The packaged authoring fixture needs a reachable move handle");
+      await page.mouse.move(bounds.x + 3, bounds.y + 3);
+      await page.mouse.down();
+      await page.mouse.move(bounds.x + 27, bounds.y + 19);
+      await page.mouse.up();
+    }
+    const zoomAnchor = await canvas.locator("svg.map").evaluate((map) => ({ x: map.clientWidth / 2, y: map.clientHeight / 2 }));
+    await canvas.getByRole("button", { name: "Zoom in", exact: true }).click();
+    const delivered = await requests(page);
+    const settled = await controlledState(canvas);
+    expect(await finish()).toEqual(clean);
+
+    expect.soft(cards, "the rendered compact card paints its type and tinted icon, while the legacy card remains detailed").toEqual({
+      review: { presentation: "compact", type: "Delivery checks", tint: "info", pressed: "true", wholeFace: true },
+      publish: { presentation: "compact", type: "Publication", tint: null, pressed: "false", wholeFace: true },
+      revise: { presentation: null, type: null, tint: null, pressed: "false", wholeFace: false },
+    });
+    expect.soft(accessible.map(({ name, description, focusable }) => ({ name, description, focusable }))).toEqual([{
+      name: "Initial review",
+      description: expect.stringMatching(/Approval.*Delivery checks.*Role Reviewer.*Outcomes Approved Rejected.*Selected.*Waiting.*Invalid.*Policy check complete/),
+      focusable: true,
+    }]);
+    expect(relationships.map((label) => label.trim())).toEqual(["Initial review · Approved → Publish", "Initial review · Rejected → Revise"]);
+    const source = sample.faces.find(({ id }) => id === "review")?.box;
+    if (source === undefined) throw new Error("The built fixture must render the source face");
+    expect(sample.edges.map((edge) => ({
+      source: roundedCanvasPoint(edge.start), destination: roundedCanvasPoint(edge.end), directed: arrowFollowsEdge(edge),
+    }))).toEqual(["publish", "revise"].map((id) => {
+      const destination = sample.faces.find((face) => face.id === id)?.box;
+      if (destination === undefined) throw new Error("The built fixture must render both destination faces");
+      return {
+        source: roundedCanvasPoint([(source[0] + source[2]) / 2, source[3]]),
+        destination: roundedCanvasPoint([(destination[0] + destination[2]) / 2, destination[1]]),
+        directed: true,
+      };
+    }));
+    expect(hitTargets, "authoring targets reach their full size beside compact faces and inspection exposes no editing targets")
+      .toEqual(mode === "author" ? [[true], [true]] : [[], []]);
+    expect(delivered).toEqual([
+      { type: selection, detail: { nodeId: "publish" } },
+      ...(mode === "author" ? [{ type: "ocelle-workflow-canvas-position-request", detail: { nodeId: "review", position: { x: 254, y: 36 } } }] : []),
+      { type: viewport, detail: { viewport: { x: zoomAnchor.x - zoomAnchor.x * 1.25, y: zoomAnchor.y - zoomAnchor.y * 1.25, scale: 1.25 } } },
+    ]);
+    expect(settled).toEqual(initial);
+  });
+});
+
 describe("workflow canvas viewport projection in the strict-CSP aggregate", () => {
   it("moves painted dots, face and routes together through native preview, rejection, accepted zoom and Fit", async () => {
     const { page, finish } = await mount();
