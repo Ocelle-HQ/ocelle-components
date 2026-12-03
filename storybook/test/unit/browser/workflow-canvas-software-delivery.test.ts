@@ -172,6 +172,14 @@ it.each(["light", "dark"] as const)("renders the six real compact cards and name
     .filter((card) => card.getAttribute("presentation") === "compact").map(({ nodeId }) => nodeId);
   expect(compact.sort(), "the rendered standalone canvas contains the six real compact step cards").toEqual([intake, plan, ratify, implement, revise, complete].sort());
   expect(canvas.layout.map(({ nodeId }) => nodeId).sort(), "all six rendered steps have committed layout positions").toEqual(compact);
+  expect(canvas.layout).toEqual([
+    { nodeId: intake, x: 290, y: 22 },
+    { nodeId: plan, x: 290, y: 130 },
+    { nodeId: ratify, x: 290, y: 238 },
+    { nodeId: implement, x: 140, y: 364 },
+    { nodeId: revise, x: 440, y: 364 },
+    { nodeId: complete, x: 290, y: 484 },
+  ]);
   const finish = nodeAction(canvas, complete);
   expect(finish.checkVisibility(), "the Complete step has a rendered face").toBe(true);
   const finishBounds = finish.getBoundingClientRect();
@@ -207,10 +215,20 @@ it.each(["light", "dark"] as const)("renders the six real compact cards and name
   });
 
   const named = new Map(canvas.graph.nodes.map(({ id, label, outcomes }) => [id, { label, outcomes }]));
-  const relationships = canvas.graph.connections.map(({ sourceId, outcomeId, destinationId }) => {
+  const expectedBranches = [
+    { sourceId: intake, outcomeId: "submitted", destinationId: plan, label: "Submitted" },
+    { sourceId: plan, outcomeId: "planned", destinationId: ratify, label: "Plan ready" },
+    { sourceId: ratify, outcomeId: "approved", destinationId: implement, label: "Approved" },
+    { sourceId: ratify, outcomeId: "changes-requested", destinationId: revise, label: "Changes requested" },
+    { sourceId: implement, outcomeId: "implemented", destinationId: complete, label: "Implemented" },
+    { sourceId: revise, outcomeId: "revised", destinationId: complete, label: "Revised" },
+  ];
+  const branches = canvas.graph.connections.map(({ sourceId, outcomeId, destinationId }) => {
     const label = named.get(sourceId)?.outcomes.find(({ id }) => id === outcomeId)?.label;
-    return { sourceId, destinationId, label };
+    return { sourceId, outcomeId, destinationId, label };
   });
+  expect(branches, "each connection uses its source step's exact named outcome").toEqual(expectedBranches);
+  const relationships = branches.map(({ sourceId, destinationId, label }) => ({ sourceId, destinationId, label }));
   expect(relationships).toHaveLength(6);
   expect(relationships).toEqual(expect.arrayContaining([
     expect.objectContaining({ sourceId: intake, destinationId: plan }),
@@ -226,9 +244,20 @@ it.each(["light", "dark"] as const)("renders the six real compact cards and name
     `Follow ${named.get(implement)?.label ?? ""} from ${named.get(ratify)?.label ?? ""} via Approved`,
     `Follow ${named.get(revise)?.label ?? ""} from ${named.get(ratify)?.label ?? ""} via Changes requested`,
   ]));
-  const edges = root.querySelectorAll("path.edge");
+  expect(namedRoutes, "the canvas names all six relationships").toEqual(expectedBranches.map(({ sourceId, destinationId, label }) =>
+    `Follow ${named.get(destinationId)?.label ?? ""} from ${named.get(sourceId)?.label ?? ""} via ${label}`));
+  const edges = root.querySelectorAll<SVGPathElement>("path.edge");
   expect(edges.length).toBeGreaterThan(0);
   expect(root.querySelectorAll("polygon.edge-arrow")).toHaveLength(edges.length);
+  expect(edges).toHaveLength(expectedBranches.length);
+  const map = required(root.querySelector("svg.map"), "the workflow route surface").getBoundingClientRect();
+  const routesInView = [...edges].filter((edge) => {
+    const bounds = edge.getBoundingClientRect();
+    const style = getComputedStyle(edge);
+    return style.display !== "none" && style.visibility === "visible" && edge.getTotalLength() > 0
+      && bounds.right > map.left && bounds.left < map.right && bounds.bottom > map.top && bounds.top < map.bottom;
+  });
+  expect(routesInView, "all six mounted routes are visible on the wide canvas").toHaveLength(expectedBranches.length);
   expect(root.querySelector("svg.map rect.grid")).toBeInstanceOf(SVGRectElement);
   expect([...root.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Zoom and fit"] button')]
     .map((control) => control.getAttribute("aria-label") ?? control.textContent.trim())).toEqual(["Zoom out", "Fit", "Zoom in"]);
