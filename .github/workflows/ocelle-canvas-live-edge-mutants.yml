@@ -1,0 +1,52 @@
+name: Prove selected previous Mutation survivors are detected
+on:
+  push:
+    branches: [ci/045-phase-2-live-edge-mutants-6c6d6744-v2]
+permissions:
+  contents: read
+jobs:
+  negative-control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        witness: [shared-focus]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '6c6d67443338080c1bab449dbc5a1c606a1d3fc4'
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - shell: bash
+        env:
+          WITNESS: ${{ matrix.witness }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '6c6d67443338080c1bab449dbc5a1c606a1d3fc4'
+          python3 - "$WITNESS" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path("packages/elements/src/ocelle-workflow-canvas.ts")
+          old, new = {
+              "shared-focus": ("this.shadowRoot?.activeElement === previous || this.#documentFocusIsUnclaimed()", "true"),
+          }[sys.argv[1]]
+          text = path.read_text()
+          assert text.count(old) == 1
+          path.write_text(text.replace(old, new))
+          PY
+          test_file=packages/elements/test/workflow-canvas.test.ts
+          case "$WITNESS" in
+            shared-focus)
+              pattern="preserves the host's visible focus during focus taken before stale recovery"
+              expected="expect(active()).toBe(hostFocus)"
+              ;;
+          esac
+          set +e
+          pnpm exec vitest run --project elements "$test_file" -t "$pattern" > "$RUNNER_TEMP/witness.log" 2>&1
+          result=$?
+          set -e
+          cat "$RUNNER_TEMP/witness.log"
+          test "$result" = 1
+          grep -F "$expected" "$RUNNER_TEMP/witness.log"
