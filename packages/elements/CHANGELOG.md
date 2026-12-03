@@ -5,10 +5,6 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
-**Compact workflow canvas cards (#118, MINOR).** A `WorkflowCanvasNode` can opt into compact display with the
-optional `compact` object. It accepts a type label, icon and icon tint. Detailed cards remain the default.
-Both presentations retain native selection and the controlled graph, position and viewport request contracts.
-
 **Initials account trigger (#91, MINOR).** A named `ocelle-button` can display one or two caller-supplied initials using its reflected `initials` property. It retains the native keyboard and activation behavior in standalone and personal-rail use.
 
 **Shared chrome icons (#91, MINOR).** Named controls can now use the `inbox`, `history`, `settings`, `notifications` and `appearance` glyphs in their decorative icon slots.
@@ -28,6 +24,10 @@ Authors can connect, reassign and disconnect named outcomes by mouse, keyboard o
 `ocelle-workflow-canvas-connection-request`. The host supplies connection changes after accepting requests.
 Both modes show supplied outcome relationships, including named unpositioned destinations. Follow reuses host-owned
 reveal, and empty runs expose a named focus destination.
+
+**Compact workflow canvas cards (#118, MINOR).** A `WorkflowCanvasNode` can opt into compact display with the
+optional `compact` object. It accepts a type label, icon and icon tint. Detailed cards remain the default.
+Both presentations retain native selection and the controlled graph, position and viewport request contracts.
 
 **Responsive app frames and keyboard navigation are a MINOR addition (mission 015, #12).** Applications can share
 one shell across mission, project and personal screens. The shell measures its own width, presents the same
