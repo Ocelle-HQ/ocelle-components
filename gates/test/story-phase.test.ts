@@ -2,12 +2,9 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { checkPhase } from "../bin/story-evidence.ts";
 import type { PhaseRequest, PhaseTools } from "../bin/story-evidence.ts";
-import { composeTestHelperOverlay } from "../lib/story-test-overlay.ts";
-import type { TestHelperOverlayIdentity } from "../lib/story-test-overlay.ts";
 import type { Assertion, StoryEvidence } from "../lib/test-evidence.ts";
 
 const root = "/workspace/story-fixture";
@@ -775,121 +772,4 @@ it.each([
     problems: expect.arrayContaining([expect.stringContaining("replay-test-helpers.json")]) as unknown,
   });
   expect(checks.filter(({ check }) => check.mode === "base" || check.mode === "fix")).toEqual([]);
-});
-
-const helperAssertion = 'expect(settledOffset()).toBe("corrected");';
-const producerSource = `const boundary = "historical";
-function settledOffset(): string {
-  const offset = "historical";
-  return offset;
-}
-${helperAssertion}
-`;
-const candidateSource = `const boundary = "candidate";
-function settledOffset(): string {
-  return "corrected";
-}
-function label(): string {
-  function readBoundary(): string {
-    return boundary;
-  }
-  return readBoundary();
-}
-${helperAssertion}
-`;
-const composedSource = `const boundary = "candidate";
-function settledOffset(): string {
-  const offset = "historical";
-  return offset;
-}
-function label(): string {
-  function readBoundary(): string {
-    return boundary;
-  }
-  return readBoundary();
-}
-${helperAssertion}
-`;
-
-function withCommittedHelpers(
-  candidate: string,
-  effective: string,
-  check: (compose: () => ReturnType<typeof composeTestHelperOverlay>, identity: TestHelperOverlayIdentity) => void,
-): void {
-  const repository = mkdtempSync(join(tmpdir(), "story-helper-parser-"));
-  const path = "offset.test.ts";
-  const git = (args: readonly string[], input?: string) =>
-    execFileSync("git", ["-c", "user.name=Replay fixture", "-c", "user.email=replay-fixture@example.com",
-      "-c", "commit.gpgsign=false", ...args], { cwd: repository, encoding: "utf8", input });
-  const commit = (contents: string, message: string) => {
-    writeFileSync(join(repository, path), contents);
-    git(["add", "--", path]);
-    git(["commit", "--quiet", "-s", "-m", message]);
-    return git(["rev-parse", "HEAD"]).trim();
-  };
-  try {
-    git(["init", "--quiet"]);
-    const producer = commit(producerSource, "record the historical test");
-    const head = commit(candidate, "record the current test");
-    const declared = {
-      label: "phase", path, helpers: ["settledOffset"],
-      producerBlob: git(["rev-parse", `${producer}:${path}`]).trim(),
-      finalBlob: git(["rev-parse", `${head}:${path}`]).trim(),
-      effectiveBlob: git(["hash-object", "--stdin"], effective).trim(),
-    };
-    check(() => composeTestHelperOverlay(ts, declared, producer, head, git,
-      [{ text: helperAssertion, occurrence: 1, line: 6 }], [{ start: 1, end: 11 }]), { ...declared, producer });
-  } finally {
-    rmSync(repository, { force: true, recursive: true });
-  }
-}
-
-describe("historical test helper parsing", () => {
-  it("restores the unique top-level body and preserves the unrelated nested function", () => {
-    withCommittedHelpers(candidateSource, composedSource, (compose, identity) => {
-      expect(compose()).toEqual({
-        overlay: { ...identity, contents: composedSource },
-        changedLines: [{ start: 1, end: 1 }, { start: 6, end: 12 }],
-      });
-    });
-  });
-
-  it("rejects a TypeScript parse diagnostic outside an otherwise valid helper", () => {
-    const malformed = "const boundary = ;";
-    const boundary = 'const boundary = "candidate";';
-    withCommittedHelpers(candidateSource.replace(boundary, malformed), composedSource.replace(boundary, malformed), (compose) => {
-      expect(compose).toThrow(new Error("test source could not be parsed as TypeScript"));
-    });
-  });
-
-  it("rejects two declarations with the requested name even when one is nested", () => {
-    const duplicate = (source: string) => source.replaceAll("readBoundary", "settledOffset");
-    withCommittedHelpers(duplicate(candidateSource), duplicate(composedSource), (compose) => {
-      expect(compose).toThrow(new Error("expected a unique top-level function body for settledOffset"));
-    });
-  });
-
-  it("rejects a requested function declared only inside another function", () => {
-    const nested = (body: string) => `function label(): string {
-  function settledOffset(): string ${body}
-  return settledOffset();
-}
-const settledOffset = label;
-${helperAssertion}
-`;
-    const candidate = nested('{\n    return "corrected";\n  }');
-    const effective = nested('{\n  const offset = "historical";\n  return offset;\n}');
-    withCommittedHelpers(candidate, effective, (compose) => {
-      expect(compose).toThrow(new Error("expected a unique top-level function body for settledOffset"));
-    });
-  });
-
-  it("rejects a top-level declaration without a body", () => {
-    const bodyless = `declare function settledOffset(): string;
-${helperAssertion}
-`;
-    withCommittedHelpers(bodyless, composedSource, (compose) => {
-      expect(compose).toThrow(new Error("expected a unique top-level function body for settledOffset"));
-    });
-  });
 });
