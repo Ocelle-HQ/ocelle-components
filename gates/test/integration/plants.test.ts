@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { baseEnv, cleanUp, repo, runGate, storybookInputs, tempDir } from "./workspace.ts";
@@ -84,9 +84,114 @@ function times(stderr: readonly string[]): string[] {
   return stderr.map(timeless).filter((line) => line.startsWith("note: plant time: ")).sort();
 }
 
+function selectionRoot() {
+  const root = tempDir("plants-select");
+  const registry = "gates/gates.json";
+  const workflow = ".github/workflows/ci.yml";
+  const contract = "specs/001-repository-foundation/contracts/ci-checks.md";
+  const manifest = "packages/elements/package.json";
+  for (const path of [registry, workflow, contract, "package.json", manifest, "vitest.config.ts"]) {
+    write(join(root, path), readFileSync(join(repo, path), "utf8"));
+  }
+  write(join(root, ".gitignore"), "*.ignored\n");
+  const gates = (JSON.parse(readFileSync(join(root, registry), "utf8")) as { id: string }[]).map(({ id }) => id);
+  for (const gate of [...gates, "plants"]) {
+    for (const kind of gate === "plants" ? ["fail", "pass"] : kinds) {
+      const folder = join(root, `gates/plants/${gate}/${kind}-sample`);
+      const outcome = kind === "error" ? { cause: "a sample error" } : kind === "fail" ? { findings: [{ location: "sample.ts:1", rule: "sample" }] } : {};
+      write(join(folder, "plant.json"), JSON.stringify({ expect: kind, why: "A valid case for selection", ...outcome }));
+      if (gate === "axe") write(join(folder, "delta.json"), '{"exceptions":"repository"}');
+    }
+  }
+  for (const [path, file] of [[registry, "gates.json"], [workflow, "ci.yml"], [contract, "ci-checks.md"]] as const) {
+    write(join(root, "gates/plants/plants/pass-sample", file), readFileSync(join(root, path), "utf8"));
+  }
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: root, env: baseEnv(), encoding: "utf8" });
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "selection root");
+  git("tag", "phase-base");
+  const run = (...args: readonly string[]) => runGate("gates/bin/plants.ts", ["--root", root, ...args], { cwd: root, env: baseEnv() });
+  const list = () => run("--affected", "phase-base", "--list");
+  const count = gates.length * kinds.length + 2;
+  const listed = (selected: number, stderr: readonly string[]) => ({ code: 0, stdout: [`plants: affected since phase-base: ${String(selected)} of ${String(count)} plants selected, none judged (--list)`], stderr });
+  return { root, git, run, list, listed, count, manifest };
+}
+
 afterEach(cleanUp);
 
 describe("plant job (gates/bin/plants.ts)", () => {
+  it("--affected compares the resolved Git base with effective contents beyond the staged manifest", async () => {
+    const { root, git, list, listed, count } = selectionRoot();
+    const path = join(root, "package.json");
+    const baseText = readFileSync(path, "utf8");
+    const metadata = ["{", '  "description": "Records for operators",', ...baseText.split("\n").slice(1)].join("\n");
+    expect(await list()).toEqual(listed(0, []));
+    write(path, metadata);
+    git("add", "package.json");
+    expect(await list()).toEqual(listed(0, []));
+    write(path, metadata.replace('"private": true', '"private": false'));
+    expect(await list()).toEqual(listed(count, ["note: affected: every plant, by package.json (not mapped)"]));
+    write(path, baseText);
+    expect(await list()).toEqual(listed(0, []));
+    git("reset", "--quiet", "phase-base", "--", "package.json");
+    const stagedMaterial = baseText.replace('"private": true', '"private": false');
+    write(path, stagedMaterial);
+    git("add", "package.json");
+    write(path, metadata);
+    expect(await list()).toEqual(listed(0, []));
+  }, timeout);
+
+  it("--affected lists only the four actual root Vitest readers and leaves required registry validation live", async () => {
+    const { root, run, list, listed, count } = selectionRoot();
+    const path = join(root, "vitest.config.ts");
+    write(path, `${readFileSync(path, "utf8")}\n// A root Vitest edit\n`);
+    write(join(root, "README.md"), "New root guidance\n");
+    write(join(root, "packages/elements/CHANGELOG.md"), "A package changelog\n");
+    write(join(root, "gates/test/probe.test.ts"), "Independent test path\n");
+    write(join(root, "new.ignored"), "Ignored\n");
+    const notes = ["typecheck", "lint", "unit-tests", "mutation"].flatMap((gate) => kinds.map((kind) => `note: affected: ${gate}/${kind}-sample, by vitest.config.ts`));
+    expect(await list()).toEqual(listed(notes.length, notes));
+    const workflow = join(root, ".github/workflows/ci.yml");
+    write(path, readFileSync(join(repo, "vitest.config.ts"), "utf8"));
+    write(workflow, readFileSync(workflow, "utf8").replace("--verdict storybook/.visual/plant-shards", "--affected HEAD --verdict storybook/.visual/plant-shards"));
+    const drift = await list();
+    expect({ code: drift.code, stdout: drift.stdout, stderr: drift.stderr }).toEqual({
+      code: 1,
+      stdout: [expect.stringMatching(/^\.github\/workflows\/ci\.yml: plants: affected-in-ci: /), "plants: 1 problem in 0 plants (affected since phase-base; not the Plants check)"],
+      stderr: ["note: affected: plants/fail-sample, by .github/workflows/ci.yml", "note: affected: plants/pass-sample, by .github/workflows/ci.yml"],
+    });
+    write(workflow, readFileSync(join(repo, ".github/workflows/ci.yml"), "utf8"));
+    expect(await run("--affected", "phase-base")).toEqual({ code: 0, stdout: [`plants: affected since phase-base: no plant selected, 0 of ${String(count)} plants judged; not the Plants check`], stderr: [] });
+  }, timeout);
+
+  it("--affected keeps unproved manifest sides and unrelated unknown paths on the full path", async () => {
+    const { root, list, listed, count, manifest } = selectionRoot();
+    const path = join(root, manifest);
+    const baseText = readFileSync(path, "utf8");
+    const full = (by: string) => listed(count, [`note: affected: every plant, by ${by} (not mapped)`]);
+    write(path, `${baseText}\n`);
+    expect(await list()).toEqual(listed(0, []));
+    write(path, "{bad json");
+    expect(await list()).toEqual(full(manifest));
+    rmSync(path);
+    expect(await list()).toEqual(full(manifest));
+    const external = join(tempDir("manifest-target"), "package.json");
+    write(external, `${baseText}\n`);
+    symlinkSync(external, path);
+    expect(await list()).toEqual(full(manifest));
+    rmSync(path);
+    write(path, `${baseText}\n`);
+    chmodSync(path, 0o755);
+    expect(await list()).toEqual(full(manifest));
+    chmodSync(path, 0o644);
+    write(join(root, "packages/new/package.json"), '{"name":"new","type":"module"}');
+    expect(await list()).toEqual(full("packages/new/package.json"));
+    rmSync(join(root, "packages/new"), { recursive: true });
+    write(join(root, "zz-unknown.txt"), "Unknown\n");
+    expect(await list()).toEqual(full("zz-unknown.txt"));
+  }, timeout);
+
   it(
     "plants --root <tmp> runs each plant form through its gate and judges it",
     async () => {
