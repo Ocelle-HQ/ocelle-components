@@ -1,0 +1,12 @@
+gates/test/mutation-recheck-evidence.test.ts
+gates/test/mutation-recheck-deadline.test.ts
+gates/test/mutation-recheck-hosted.test.ts
+gates/test/integration/mutation.test.ts
+gates/test/integration/vitest-mutation-config.test.ts
+gates/test/mutation-config-shadow.test.ts
+gates/test/mutation-coverage.test.ts
+gates/test/mutation-ranges.test.ts
+gates/test/mutation-records.test.ts
+gates/test/mutation-report.test.ts
+gates/test/mutation-shards.test.ts
+gates/test/mutation-split.test.ts
