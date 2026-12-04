@@ -640,8 +640,11 @@ function definitionAncestors(element: Element): Element[] {
   return ancestors;
 }
 
-export function hasUnverifiedCanvasPaint(style: CSSStyleDeclaration): boolean {
-  return style.maskImage !== "none" || style.filter !== "none" || style.opacity === "0" || style.contentVisibility === "hidden";
+export function hasUnverifiedCanvasPaint(style: CSSStyleDeclaration, allowVerifiedHostFilter = false): boolean {
+  const { filter } = style;
+  // These exact computed effects change neither the silhouette nor the alpha of the host's pixels.
+  const unverifiedFilter = filter !== "none" && (!allowVerifiedHostFilter || (filter !== "grayscale(1)" && filter !== "opacity(1)"));
+  return style.maskImage !== "none" || unverifiedFilter || style.opacity === "0" || style.contentVisibility === "hidden";
 }
 
 function hasIndependentSvgTransform(style: CSSStyleDeclaration): boolean {
@@ -670,7 +673,7 @@ function missingSecondary(element: Element, style: CSSStyleDeclaration, referenc
 }
 
 function length(value: string): number | undefined {
-  return /^-?(?:\d+\.?\d*|\.\d+)px$/.test(value) ? Number.parseFloat(value) : undefined;
+  return /^-?(?:\d+(?:\.\d*)?|\.\d+)px$/.test(value) ? Number.parseFloat(value) : undefined;
 }
 
 function ellipsePath(x: number, y: number, rx: number, ry: number): string {

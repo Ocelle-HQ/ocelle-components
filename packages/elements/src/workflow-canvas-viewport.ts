@@ -183,7 +183,8 @@ export function canvasClipping(element: Element, { includeSurfaceBounds = true }
   for (const ancestor of [element, ...composedAncestors(element)]) {
     const style = getComputedStyle(ancestor);
     if (style.display === "contents") continue;
-    if (hasUnverifiedCanvasPaint(style)) customClips.push(unverifiedCanvasClip);
+    const hostAncestor = ancestor !== element && ancestor instanceof HTMLElement;
+    if (hasUnverifiedCanvasPaint(style, hostAncestor)) customClips.push(unverifiedCanvasClip);
     const containment = style.contain;
     // A non-atomic inline HTML wrapper establishes neither an overflow nor a paint clip.
     const inline = style.display === "inline";
@@ -317,7 +318,7 @@ export function canvasControlOutline(control: HTMLElement): CanvasBounds | undef
   const style = getComputedStyle(control);
   const scale = axisAlignedScale(control);
   if (style.visibility !== "visible" || style.opacity === "0" || scale === undefined) return undefined;
-  const focusLength = /^-?(?:\d+\.?\d*|\.\d+)px$/;
+  const focusLength = /^-?(?:\d+(?:\.\d*)?|\.\d+)px$/;
   const width = style.getPropertyValue("--ocelle-focus-width").trim();
   const offset = style.getPropertyValue("--ocelle-focus-offset").trim();
   if (!focusLength.test(width) || !focusLength.test(offset)) return undefined;
