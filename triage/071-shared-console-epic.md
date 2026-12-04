@@ -14,7 +14,7 @@ status: proposed
 
 ## Issues read
 
-[#93](https://github.com/Ocelle-HQ/ocelle-components/issues/93) is open and unassigned, with no comments, milestone, labels, or parent. It tracks reusable primitives and recipes. Its body assigns inbox composition, filters, shortcuts, and approval behavior to the consumer. GitHub lists five children, each closed as completed. The issue timeline records a project association. The GitHub integration could not read the project item status.
+[#93](https://github.com/Ocelle-HQ/ocelle-components/issues/93) is open and unassigned, with no comments, milestone, labels, or parent. It tracks reusable primitives and recipes. Its body assigns inbox composition, filters, shortcuts, and approval behavior to the consumer. GitHub lists five children, each closed as completed. The issue timeline records the operator adding the project item on 2026-11-27 and project automation setting its status one second later. No subsequent project status or assignment event appears. GraphQL confirmed one associated project item and zero pinned issues in the repository. The GitHub integration could not read the project item status.
 
 ## Related work found
 
@@ -31,15 +31,15 @@ status: proposed
 
 ## Decision
 
-**None.** The epic's GitHub children are complete and their delivered changes are on main. The epic defines no additional component or recipe acceptance. Reconcile the epic's status once the project item's hold status is confirmed.
+**None.** The epic's GitHub children are complete and their delivered changes are on main. The epic defines no additional component or recipe acceptance. Close the epic on its completed scope. No hold appears in the issue, timeline, or repository records.
 
 ## Scope
 
-Confirm the project item is eligible for closure, recheck all five children's GitHub status, and close the epic with the above delivery references if eligible. The completed child issues and their implementations already provide the verification evidence.
+Recheck all five children's GitHub status and close the epic with the above delivery references. The completed child issues and their implementations already provide the verification evidence.
 
 ## Risks and open questions
 
-The project association is visible but the integration returned `FORBIDDEN` for its status. A project-only hold remains possible.
+The project association is visible. The integration returned `FORBIDDEN` when reading the project item fields and HTTP 403 when listing organization projects. The status field is unavailable, so the closure disposition uses the issue's recorded scope and completed children.
 
 ## What would change this decision
 
