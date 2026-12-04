@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, realpathSync, statSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import type { Browser } from "playwright";
@@ -12,6 +12,7 @@ import type { Recorded, Served, Visit } from "./serve.ts";
 
 const baselineRevision = "81f6b5ea41140459dbf8622bbf8c4b4e13372678";
 const driverRoot = realpathSync(fileURLToPath(new URL("../../../..", import.meta.url)));
+const elementsPath = "packages/elements";
 const bundlePath = "packages/elements/dist/browser/ocelle-elements.js";
 const viewport = { width: 1060, height: 780 };
 const host = { width: 980, height: 660 };
@@ -34,31 +35,114 @@ function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-function git(root: string, ...args: readonly string[]): string {
-  return execFileSync("/usr/bin/git", args, { cwd: root, encoding: "utf8" }).trim();
+class BenchmarkError extends Error {
+  readonly code: string;
+
+  constructor(code: string) {
+    super(code);
+    this.code = code;
+  }
 }
 
-function checkout(directory: string, expected: string) {
-  const root = realpathSync(directory);
-  if (git(root, "rev-parse", "--show-toplevel") !== root || git(root, "rev-parse", "HEAD") !== expected) {
-    throw new Error(`Expected an isolated checkout at ${expected}`);
+function failureCode(error: unknown, fallback: string): string {
+  return error instanceof BenchmarkError ? error.code : fallback;
+}
+
+interface Worktree {
+  readonly root: string;
+  readonly revision: string;
+}
+
+function gitLine(output: Buffer): string {
+  return output.toString().replace(/\n$/u, "");
+}
+
+function repository() {
+  const env = { ...process.env };
+  const git = (...args: readonly string[]) => execFileSync("/usr/bin/git", args, {
+    cwd: driverRoot, env, stdio: ["ignore", "pipe", "pipe"],
+  });
+  for (const name of gitLine(git("rev-parse", "--local-env-vars")).split("\n")) delete env[name];
+
+  const commonDir = realpathSync(gitLine(git("rev-parse", "--path-format=absolute", "--git-common-dir")));
+  const worktrees: Worktree[] = [];
+  for (const record of git("worktree", "list", "--porcelain", "-z").toString().split("\0\0")) {
+    const [location, head, ...attributes] = record.split("\0");
+    if (!location?.startsWith("worktree ") || !head?.startsWith("HEAD ")
+      || attributes.some((field) => field === "prunable" || field.startsWith("prunable "))) continue;
+    const root = location.slice("worktree ".length);
+    const revision = head.slice("HEAD ".length);
+    if (isAbsolute(root) && /^[0-9a-f]{40}$/u.test(revision)) worktrees.push({ root, revision });
   }
-  if (git(root, "status", "--porcelain") !== "") throw new Error(`Checkout ${expected} has local changes`);
-  const artifact = join(root, bundlePath);
-  if (realpathSync(artifact) !== artifact) throw new Error(`Use the browser build inside checkout ${expected}`);
-  const bytes = readFileSync(artifact);
-  if (bytes.length === 0) throw new Error(`The browser build at ${expected} is empty`);
-  const node = readFileSync(join(root, ".node-version"), "utf8").trim();
-  if (`v${node}` !== process.version) throw new Error(`Checkout ${expected} requires Node ${node}`);
-  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+  return { commonDir, git, worktrees };
+}
+
+type Repository = ReturnType<typeof repository>;
+
+function registeredWorktree(repo: Repository, directory: string): Worktree {
+  // Resolve aliases for identity only. All later paths come from Git's registry entry.
+  let physical: string;
+  try {
+    physical = realpathSync(directory);
+  } catch {
+    throw new BenchmarkError("worktree-path-unavailable");
+  }
+  const [worktree, duplicate] = repo.worktrees.filter(({ root }) => root === physical);
+  if (worktree === undefined || duplicate !== undefined) throw new BenchmarkError("worktree-not-registered");
+  return worktree;
+}
+
+function worktreeGit(repo: Repository, worktree: Worktree, ...args: readonly string[]): Buffer {
+  return repo.git("-C", worktree.root, ...args);
+}
+
+function verifyWorktree(repo: Repository, worktree: Worktree, expected: string): string {
+  const revParse = (...args: readonly string[]) => gitLine(worktreeGit(repo, worktree, "rev-parse", ...args));
+  if (realpathSync(worktree.root) !== worktree.root || revParse("--show-toplevel") !== worktree.root
+    || realpathSync(revParse("--path-format=absolute", "--git-common-dir")) !== repo.commonDir) {
+    throw new BenchmarkError("worktree-identity-changed");
+  }
+  if (worktree.revision !== expected || revParse("HEAD") !== expected) throw new BenchmarkError("worktree-revision-mismatch");
+  const tree = revParse("HEAD^{tree}");
+  if (!/^[0-9a-f]{40}$/u.test(tree)) throw new BenchmarkError("worktree-tree-invalid");
+  return tree;
+}
+
+type WorktreeFile = typeof bundlePath | ".node-version" | "package.json" | "pnpm-lock.yaml";
+
+function readWorktreeFile(worktree: Worktree, name: WorktreeFile): Buffer {
+  const path = join(worktree.root, name);
+  if (realpathSync(path) !== path || !statSync(path).isFile()) throw new BenchmarkError("worktree-file-not-contained");
+  return readFileSync(path);
+}
+
+function trackedFile(repo: Repository, worktree: Worktree, name: Exclude<WorktreeFile, typeof bundlePath>): Buffer {
+  const bytes = readWorktreeFile(worktree, name);
+  if (!bytes.equals(repo.git("cat-file", "blob", `${worktree.revision}:${name}`))) {
+    throw new BenchmarkError("tracked-worktree-file-changed");
+  }
+  return bytes;
+}
+
+function checkout(repo: Repository, worktree: Worktree, expected: string) {
+  const tree = verifyWorktree(repo, worktree, expected);
+  if (worktreeGit(repo, worktree, "status", "--porcelain").length > 0) throw new BenchmarkError("worktree-dirty");
+  const bytes = readWorktreeFile(worktree, bundlePath);
+  if (bytes.length === 0) throw new BenchmarkError("worktree-bundle-empty");
+  const node = trackedFile(repo, worktree, ".node-version").toString().trim();
+  if (`v${node}` !== process.version) throw new BenchmarkError("worktree-node-mismatch");
+  const pkg = JSON.parse(trackedFile(repo, worktree, "package.json").toString()) as {
     readonly packageManager: string;
     readonly devDependencies: Readonly<Record<string, string>>;
   };
   return {
-    root, revision: expected, tree: git(root, "rev-parse", "HEAD^{tree}"),
-    bundle: { path: bundlePath, bytes: bytes.length, sha256: sha256(bytes) },
-    lockSha256: sha256(readFileSync(join(root, "pnpm-lock.yaml"))),
-    pins: { node, pnpm: pkg.packageManager, playwright: pkg.devDependencies.playwright, vite: pkg.devDependencies.vite },
+    worktree,
+    receipt: {
+      revision: expected, tree,
+      bundle: { path: bundlePath, bytes: bytes.length, sha256: sha256(bytes) },
+      lockSha256: sha256(trackedFile(repo, worktree, "pnpm-lock.yaml")),
+      pins: { node, pnpm: pkg.packageManager, playwright: pkg.devDependencies.playwright, vite: pkg.devDependencies.vite },
+    },
   };
 }
 
@@ -67,8 +151,8 @@ type Checkout = ReturnType<typeof checkout>;
 async function verifyServed(server: Served, value: Checkout): Promise<void> {
   const response = await fetch(`${server.origin}/ocelle-elements.js`, { signal: AbortSignal.timeout(10_000) });
   const digest = sha256(new Uint8Array(await response.arrayBuffer()));
-  if (!response.ok || response.headers.get("content-security-policy") !== policy || digest !== value.bundle.sha256) {
-    throw new Error(`Strict-CSP server did not return the verified bundle at ${value.revision}`);
+  if (!response.ok || response.headers.get("content-security-policy") !== policy || digest !== value.receipt.bundle.sha256) {
+    throw new BenchmarkError("served-bundle-or-policy-mismatch");
   }
 }
 
@@ -325,10 +409,6 @@ async function mount(input: ReturnType<typeof graphRecipe> & {
   };
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 async function perform(page: Visit["page"], route: Route): Promise<Observation> {
   const point = await page.evaluate((next) => window.ocelleCanvasClippingBenchmark.prepare(next), route);
   if (route === "pointer-capture") await page.mouse.click(point.x, point.y);
@@ -340,9 +420,9 @@ function reachedTarget(observation: Observation): boolean {
   return observation.input?.trusted === true && observation.input.intendedTarget;
 }
 
-function requireTrusted(observation: Observation, route: Route): void {
+function requireTrusted(observation: Observation): void {
   if (!reachedTarget(observation)) {
-    throw new Error(`Trusted input did not reach the intended ${route} target`);
+    throw new BenchmarkError("trusted-input-target-mismatch");
   }
 }
 
@@ -354,7 +434,8 @@ function capturedClip(observation: Observation): boolean {
 function recordedViewport(entry: RequestEvent): boolean {
   if (entry.type !== eventNames.viewport || typeof entry.detail !== "object" || entry.detail === null) return false;
   const { viewport } = entry.detail as { readonly viewport?: Partial<WorkflowCanvasViewport> };
-  return viewport !== undefined && Number.isFinite(viewport.x) && Number.isFinite(viewport.y) && viewport.scale === 1;
+  return typeof viewport === "object" && viewport !== null
+    && Number.isFinite(viewport.x) && Number.isFinite(viewport.y) && viewport.scale === 1;
 }
 
 function namedOutcome(observation: Observation | undefined): string {
@@ -368,6 +449,30 @@ function namedOutcome(observation: Observation | undefined): string {
   return "unresolved";
 }
 
+function diagnosticCounts({ violations, outside, failed, console }: Recorded) {
+  return { violations: violations.length, outside: outside.length, failed: failed.length, console: console.length };
+}
+
+function receiptObservation(observation: Observation, nodeIds: ReadonlySet<string>, labels: ReadonlySet<string>): Observation {
+  const { active, requests } = observation;
+  return {
+    ...observation,
+    active: active === null || labels.has(active) ? active : "other",
+    requests: requests.map((entry) => {
+      const { type, detail } = entry;
+      if (type === eventNames.selection && typeof detail === "object" && detail !== null) {
+        const { nodeId } = detail as { readonly nodeId?: unknown };
+        if (typeof nodeId === "string" && nodeIds.has(nodeId)) return { type, detail: { nodeId } };
+      }
+      if (recordedViewport(entry)) {
+        const { x, y, scale } = (detail as { readonly viewport: WorkflowCanvasViewport }).viewport;
+        return { type, detail: { viewport: { x, y, scale } } };
+      }
+      return { type, detail: "unreported" };
+    }),
+  };
+}
+
 function timings(samples: readonly Sample[]) {
   if (samples.length !== measured) return null;
   const ascending = samples.map(({ elapsedMs }) => elapsedMs).sort((left, right) => left - right);
@@ -379,63 +484,71 @@ function timings(samples: readonly Sample[]) {
 async function trial(browser: Browser, server: Served, size: Size, clip: Clip) {
   const begin = performance.now();
   const recipe = graphRecipe(size);
+  const nodeIds = new Set(recipe.graph.nodes.map(({ id }) => id));
+  const labels = new Set(["Reveal step", ...recipe.graph.nodes.map(({ label }) => label)]);
   const expectedEdges = size === 12 ? 14 : 126;
   const samples: Sample[] = [];
   const observations: Partial<Record<Route, Observation>> = {};
   let setup: BrowserFixture["setup"] | undefined;
   let opened: Visit | undefined;
-  let diagnostics: Recorded | undefined;
+  let diagnostics: ReturnType<typeof diagnosticCounts> | undefined;
   let failure: string | undefined;
+  let stage = "fixture-open-failed";
   const contexts = browser.contexts();
   try {
-    if (recipe.graph.connections.length !== expectedEdges) throw new Error("The branching recipe has the wrong edge count");
+    if (recipe.graph.connections.length !== expectedEdges) throw new BenchmarkError("fixture-edge-count-mismatch");
     opened = await visit(browser, server.origin, "workflow-canvas.html");
+    stage = "fixture-setup-failed";
     const { page } = opened;
     await page.setViewportSize(viewport);
     await page.evaluate(mount, { ...recipe, host, clip, eventNames });
     setup = await page.evaluate(() => window.ocelleCanvasClippingBenchmark.setup);
     if (setup.host[0] !== host.width || setup.host[1] !== host.height || setup.viewport[0] !== viewport.width
       || setup.viewport[1] !== viewport.height || setup.dpr !== 1 || setup.paintedEdges !== expectedEdges) {
-      throw new Error("The mounted fixture does not match the fixed geometry and graph");
+      throw new BenchmarkError("fixture-geometry-mismatch");
     }
+    stage = "keyboard-selection-failed";
     const accepted = await perform(page, "keyboard-selection");
-    observations["keyboard-selection"] = accepted;
-    requireTrusted(accepted, "keyboard-selection");
+    observations["keyboard-selection"] = receiptObservation(accepted, nodeIds, labels);
+    requireTrusted(accepted);
     const [selection] = accepted.requests;
     if (accepted.requests.length !== 1 || selection?.type !== eventNames.selection
       || typeof selection.detail !== "object" || selection.detail === null
       || (selection.detail as { readonly nodeId?: unknown }).nodeId !== "step-1") {
-      throw new Error("The allowed keyboard selection did not emit exactly one request for the intended step");
+      throw new BenchmarkError("keyboard-selection-request-mismatch");
     }
+    stage = "pointer-capture-failed";
     const captured = await perform(page, "pointer-capture");
-    observations["pointer-capture"] = captured;
-    requireTrusted(captured, "pointer-capture");
-    if (!capturedClip(captured)) throw new Error("The capture did not remove the paint witness at fixed geometry");
+    observations["pointer-capture"] = receiptObservation(captured, nodeIds, labels);
+    requireTrusted(captured);
+    if (!capturedClip(captured)) throw new BenchmarkError("pointer-capture-paint-mismatch");
+    stage = "named-reveal-failed";
     const reveal = await perform(page, "named-reveal");
-    observations["named-reveal"] = reveal;
-    requireTrusted(reveal, "named-reveal");
+    observations["named-reveal"] = receiptObservation(reveal, nodeIds, labels);
+    requireTrusted(reveal);
+    stage = "timed-update-failed";
     for (let index = 0; index < warmup + measured; index += 1) {
       const sample = await page.evaluate((step) => window.ocelleCanvasClippingBenchmark.measure(step), index);
       samples.push(sample);
     }
   } catch (error) {
-    failure = message(error);
+    failure = `${stage}: ${failureCode(error, "unexpected-error")}`;
   } finally {
     try {
-      diagnostics = await opened?.finish();
-    } catch (error) {
-      failure ??= message(error);
+      if (opened !== undefined) diagnostics = diagnosticCounts(await opened.finish());
+    } catch {
+      failure ??= "fixture-cleanup-failed";
     }
     await Promise.allSettled(browser.contexts().filter((context) => !contexts.includes(context)).map((context) => context.close()));
   }
   if (diagnostics !== undefined) {
     const { violations, outside, failed, console } = diagnostics;
-    if (violations.length + outside.length + failed.length + console.length > 0) {
-      failure ??= "Strict-CSP fixture reported a violation, failed or additional network request, or console error";
+    if (violations + outside + failed + console > 0) {
+      failure ??= "fixture-diagnostics-present";
     }
   }
   if (samples.some((sample) => sample.requests !== 0 || !Number.isFinite(sample.elapsedMs) || !sample.projectionMatches)) {
-    failure ??= "A timed host update emitted a request, failed to project the viewport, or contained an invalid timing";
+    failure ??= "timed-update-observation-mismatch";
   }
   const complete = failure === undefined && samples.length === warmup + measured;
   const captured = observations["pointer-capture"];
@@ -451,22 +564,7 @@ async function trial(browser: Browser, server: Served, size: Size, clip: Clip) {
   };
 }
 
-async function main(): Promise<void> {
-  const { values } = parseArgs({ options: {
-    "baseline-worktree": { type: "string" }, "candidate-worktree": { type: "string" },
-  } });
-  const baselineDirectory = values["baseline-worktree"];
-  const candidateDirectory = values["candidate-worktree"];
-  if (baselineDirectory === undefined || candidateDirectory === undefined) {
-    throw new Error("Usage: node packages/elements/test/browser/workflow-canvas-clipping-benchmark.ts --baseline-worktree PATH --candidate-worktree PATH");
-  }
-  const baseline = checkout(baselineDirectory, baselineRevision);
-  const candidate = checkout(candidateDirectory, git(driverRoot, "rev-parse", "HEAD"));
-  if (baseline.root === candidate.root || candidate.root === driverRoot || baseline.root === driverRoot
-    || baseline.revision === candidate.revision || JSON.stringify(baseline.pins) !== JSON.stringify(candidate.pins)) {
-    throw new Error("Use two separate build checkouts with different revisions and matching toolchain pins");
-  }
-
+async function measure(repo: Repository, driver: Worktree, baseline: Checkout, candidate: Checkout): Promise<void> {
   const schedule = sizes.flatMap((size) => clips.flatMap((clip) => [1, 2, 3].flatMap((repetition) => {
     const order = repetition === 2 ? ["candidate", "baseline"] as const : ["baseline", "candidate"] as const;
     return order.map((build, index) => ({ build, size, clip, repetition, order: index + 1 }));
@@ -477,27 +575,37 @@ async function main(): Promise<void> {
   let browser: Browser | undefined;
   let chromium: string | undefined;
   let fatalError: string | undefined;
+  let stage = "fixture-server-start-failed";
   const trials = [];
   try {
-    oldServer = await serve({ dir: join(baseline.root, "packages/elements") });
-    newServer = await serve({ dir: join(candidate.root, "packages/elements") });
+    oldServer = await serve({ dir: join(baseline.worktree.root, elementsPath) });
+    newServer = await serve({ dir: join(candidate.worktree.root, elementsPath) });
+    stage = "served-bundle-verification-failed";
     await Promise.all([verifyServed(oldServer, baseline), verifyServed(newServer, candidate)]);
+    stage = "browser-launch-failed";
     browser = await launch();
     chromium = browser.version();
     const builds = { baseline: oldServer, candidate: newServer };
+    stage = "trial-run-failed";
     for (const scheduled of schedule) {
       trials.push({ ...scheduled, ...await trial(browser, builds[scheduled.build], scheduled.size, scheduled.clip) });
     }
+    stage = "final-verification-failed";
+    const finalRepo = repository();
+    if (finalRepo.commonDir !== repo.commonDir) throw new BenchmarkError("driver-repository-changed");
+    verifyWorktree(finalRepo, registeredWorktree(finalRepo, driver.root), driver.revision);
     for (const value of [baseline, candidate]) {
-      const final = checkout(value.root, value.revision);
-      if (value.bundle.sha256 !== final.bundle.sha256 || value.tree !== final.tree) throw new Error("A checkout changed during measurement");
+      const { revision, bundle, tree, lockSha256 } = value.receipt;
+      const final = checkout(finalRepo, registeredWorktree(finalRepo, value.worktree.root), revision).receipt;
+      if (bundle.sha256 !== final.bundle.sha256 || tree !== final.tree || lockSha256 !== final.lockSha256) {
+        throw new BenchmarkError("checkout-changed-during-measurement");
+      }
     }
   } catch (error) {
-    fatalError = message(error);
+    fatalError = `${stage}: ${failureCode(error, "unexpected-error")}`;
   } finally {
     const cleanup = await Promise.allSettled([browser?.close(), newServer?.close(), oldServer?.close()]);
-    const failed = cleanup.find((result) => result.status === "rejected");
-    if (failed !== undefined) fatalError ??= message(failed.reason);
+    if (cleanup.some(({ status }) => status === "rejected")) fatalError ??= "benchmark-cleanup-failed";
   }
   const incomplete = trials.filter(({ status }) => status === "incomplete").length;
   const candidateMisses = trials.filter(({ build, captureOutcome, namedOutcome, status }) =>
@@ -505,14 +613,52 @@ async function main(): Promise<void> {
   const expectedTrials = schedule.length;
   const omittedTrials = schedule.slice(trials.length);
   console.log(JSON.stringify({
-    baseline, candidate, versions: { node: process.version, chromium, platform: process.platform, arch: process.arch,
-      pnpmPin: candidate.pins.pnpm, playwrightPin: candidate.pins.playwright, vitePin: candidate.pins.vite },
+    baseline: baseline.receipt, candidate: candidate.receipt,
+    versions: { node: process.version, chromium, platform: process.platform, arch: process.arch,
+      pnpmPin: candidate.receipt.pins.pnpm, playwrightPin: candidate.receipt.pins.playwright, vitePin: candidate.receipt.pins.vite },
     configuration: { viewport, host, dpr: 1, warmup, measured, expectedTrials },
     trials, omittedTrials, fatalError,
     counts: { expected: expectedTrials, complete: trials.length - incomplete, incomplete, omitted: omittedTrials.length, candidateMisses },
     wallMs: performance.now() - totalStart,
   }, null, 2));
   if (fatalError !== undefined || incomplete + omittedTrials.length + candidateMisses > 0) process.exitCode = 1;
+}
+
+async function main(): Promise<void> {
+  let stage = "arguments";
+  try {
+    const { values } = parseArgs({ options: {
+      "baseline-worktree": { type: "string" }, "candidate-worktree": { type: "string" },
+    } });
+    const baselineDirectory = values["baseline-worktree"];
+    const candidateDirectory = values["candidate-worktree"];
+    if (baselineDirectory === undefined || candidateDirectory === undefined) throw new BenchmarkError("missing-worktree-arguments");
+
+    stage = "repository";
+    const repo = repository();
+    const driver = registeredWorktree(repo, driverRoot);
+    verifyWorktree(repo, driver, driver.revision);
+    stage = "baseline";
+    const baselineWorktree = registeredWorktree(repo, baselineDirectory);
+    stage = "candidate";
+    const candidateWorktree = registeredWorktree(repo, candidateDirectory);
+    if (baselineWorktree.root === candidateWorktree.root || candidateWorktree.root === driver.root || baselineWorktree.root === driver.root
+      || baselineWorktree.revision === candidateWorktree.revision) throw new BenchmarkError("worktrees-not-isolated");
+    stage = "baseline";
+    const baseline = checkout(repo, baselineWorktree, baselineRevision);
+    stage = "candidate";
+    const candidate = checkout(repo, candidateWorktree, driver.revision);
+    if (JSON.stringify(baseline.receipt.pins) !== JSON.stringify(candidate.receipt.pins)) {
+      throw new BenchmarkError("worktree-toolchain-mismatch");
+    }
+    stage = "measurement";
+    await measure(repo, driver, baseline, candidate);
+  } catch (error) {
+    process.stderr.write(`${JSON.stringify({ stage, error: failureCode(error, "unexpected-error"),
+      ...(stage === "arguments" ? { usage: "--baseline-worktree PATH --candidate-worktree PATH" } : {}),
+    })}\n`);
+    process.exitCode = 1;
+  }
 }
 
 if (import.meta.main) await main();
