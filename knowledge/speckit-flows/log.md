@@ -2,9 +2,13 @@
 
 ## 2026-12-04
 
+* The fallback replay needs separate fixtures for setup, base, scaffold and log-capture failures. Both distributed shell copies previously accepted invalid evidence, even when the test never ran. Keep the mirrored normal-entry integration cases with the shared numeric exit contract. [PR #128](https://github.com/Ocelle-HQ/ocelle-components/pull/128) · [Landing review](../../ops/058-story-fallback-red-evidence/reviews/landing/round-1.md)
+
 * **Finding**: Op 038’s independent landing audit compared the candidate with the main lockfile and exposed two additional advisories on the initially selected minimatch version. The test-first landing fix moved the resolution to 11.0.9, and the repeated advisory comparison recorded zero newly introduced npm advisory IDs. Keep the baseline-to-candidate audit alongside the alert-specific checks for dependency updates. [PR #123](https://github.com/Ocelle-HQ/ocelle-components/pull/123) · [Landing review](../../ops/038-release-dependabot-alerts/reviews/landing/round-2.md)
 * **Finding**: Recurred (first: 2026-11-20). The lockfile change selected every local Plant. The affected listing captured the complete inventory, and hosted CI supplies the required complete verdict. The shared local runner reached memory limits during concurrent broad checks, so duplicate local runs stopped and verified exact-tree results were retained. [Local phase evidence](../../ops/038-release-dependabot-alerts/reviews/phase-1/plants.md)
 * A scoped Visual audit accepted the added release jobs on PR #121 while still rejecting changes to audited job settings. The phase replay also caught ordinary unrelated job header comments and mixed-case IDs being treated as unsupported. The independent review used two red cases to repair those boundaries. [PR #124](https://github.com/Ocelle-HQ/ocelle-components/pull/124)
+* A form-select fixture which constructs the element before adding options killed the mutation that removed connection-time synchronization. A markup-only fixture could trigger earlier synchronization through upgrade and miss that mutant. Retain both the native submission/reset assertions and the distinct setup sequence. [PR #125](https://github.com/Ocelle-HQ/ocelle-components/pull/125)
+* A slot transition that writes a temporary accessibility attribute needs a separate release case for an originally absent attribute. The focused test found that dropping the cleanup branch retained aria-hidden after release. The integrated browser checks also exercised immediate icon transfer between an option and an Action Row. [PR #126](https://github.com/Ocelle-HQ/ocelle-components/pull/126) · [Landing review](../../ops/043-slotted-selection-icon-names/reviews/landing/round-1.md)
 
 ## 2026-11-27
 
