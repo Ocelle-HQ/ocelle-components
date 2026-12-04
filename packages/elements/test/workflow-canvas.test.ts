@@ -7667,3 +7667,208 @@ describe("workflow canvas custom clipping retained evidence", () => {
     },
   );
 });
+
+type NamedHandoffRoute = "Reveal" | "Follow";
+
+async function namedHandoffFixture(route: NamedHandoffRoute, eligible = false) {
+  const fixture = await mount(true);
+  const { canvas, pane, sheet } = fixture;
+  resizeCanvas(sheet, 720, 650);
+  const scrollRoom = document.createElement("div");
+  scrollRoom.style.cssText = "inline-size: 740px; block-size: 20px;";
+  pane.append(scrollRoom);
+  canvas.mode = "read-only";
+  canvas.layout = [{ nodeId: "revise", x: eligible ? 105 : 1900, y: 30 }];
+  await settle(canvas);
+  pane.scrollLeft = 3;
+  pane.scrollTop = 3;
+  expect([pane.scrollLeft, pane.scrollTop], "the host actually scrolls on both axes before the handoff").toEqual([3, 3]);
+  const boundary = localRectangle(0, 0, pane.offsetWidth - 1, pane.offsetHeight - 1);
+  pane.style.clipPath = `path("${boundary}")`;
+  await settle(canvas);
+  const controls = revealControls(canvas);
+  const initiator = route === "Reveal" ? controls.button : followAction("Follow Revise from Initial review via Rejected");
+  const activate = () => route === "Reveal" ? askReveal(canvas, "revise") : keyboardActivate(initiator);
+  return { ...fixture, ...controls, boundary, initiator, activate, target: action(canvas, "revise"), map: mapOf(canvas) };
+}
+
+function moveNamedButtonBeyondParent(canvas: OcelleWorkflowCanvas, button: HTMLButtonElement, route: NamedHandoffRoute): void {
+  const parent = button.parentElement;
+  if (parent === null) throw new Error("The named button needs its rendered container");
+  parent.style.zIndex = "1";
+  if (route === "Follow") parent.closest("ul")?.style.setProperty("overflow", "visible");
+  const region = parent.getBoundingClientRect();
+  const box = button.getBoundingClientRect();
+  const shift = route === "Reveal" ? region.bottom - box.bottom + 2 : region.top - box.top - 2;
+  button.style.transform = `translateY(${String(shift)}px)`;
+  const moved = button.getBoundingClientRect();
+  expect(route === "Reveal" ? moved.bottom > region.bottom : moved.top < region.top,
+    "the named action is independently painted beyond its non-clipping parent's rectangle").toBe(true);
+  const { x, y } = point(button);
+  expect(canvas.shadowRoot?.elementFromPoint(x, y)).toBe(button);
+}
+
+describe("workflow canvas phase 2 named handoff retained evidence", () => {
+  it.each(["Reveal", "Follow"] as const)("keeps verified %s focus through unverified map geometry and transfers it once", async (route) => {
+    const { canvas, pane, initiator, activate, target, map, requests } = await namedHandoffFixture(route);
+    const { canvasClipping, canvasActionBounds, canvasControlOutline } = await import("../src/workflow-canvas-viewport.ts");
+    const scroll = [pane.scrollLeft, pane.scrollTop];
+    const supplied = { graph: canvas.graph, layout: canvas.layout, viewport: canvas.viewport, selection: canvas.selectedNodeId };
+    let transfers = 0;
+    target.addEventListener("focus", () => { transfers += 1; });
+    expect(nativeFace(canvas, "revise").inert).toBe(true);
+    expectPaintedOutline(pane, initiator);
+    await activate();
+    const proposed = lastViewport(requests);
+    const expected = [presentationRequest(viewport, { viewport: proposed })];
+    expect(active()).toBe(initiator);
+    expect(canvas.viewport).toBe(supplied.viewport);
+    expect(requests).toEqual(expected);
+
+    moveNamedButtonBeyondParent(canvas, initiator, route);
+    // This real clip on the SVG map trims paint, but its map-local path cannot be normalized by the retained proof.
+    const box = map.getBoundingClientRect();
+    const cut = Math.min(map.clientWidth, pane.clientWidth) - 20;
+    const trimmedPixel = () => map.contains(canvas.shadowRoot?.elementFromPoint(box.left + cut + 7, box.top + box.height / 2) ?? null);
+    expect(trimmedPixel(), "the map paints the witness before the unsupported clip is applied").toBe(true);
+    map.style.clipPath = `path("${localRectangle(0, 0, cut, map.clientHeight)}")`;
+    await settle(canvas);
+    expect(trimmedPixel(), "the unsupported map-local clip is applied by the browser").toBe(false);
+    const withheld = active() === initiator;
+    const outline = canvasControlOutline(initiator);
+    if (outline === undefined) throw new Error("The named action needs a measured focus outline");
+    const namedClip = canvasClipping(initiator, { includeSurfaceBounds: false });
+    expect(namedClip.hasCustomClip).toBe(true);
+    expect(namedClip.containsCustomOutline(outline), "the same clipped pane proves the complete named outline").toBe(true);
+    expectPaintedOutline(pane, initiator);
+    expect(canvas.viewport).toBe(supplied.viewport);
+    expect(nativeFace(canvas, "revise").inert).toBe(true);
+
+    canvas.viewport = { ...supplied.viewport, x: -20 };
+    await settle(canvas);
+    const refused = active() === initiator;
+    expect(nativeFace(canvas, "revise").inert).toBe(true);
+    canvas.viewport = proposed;
+    await settle(canvas);
+    const awaitingProof = active() === initiator;
+    const mapOutline = canvasActionBounds(target, map.getScreenCTM());
+    const mapClip = canvasClipping(map);
+    expect(getComputedStyle(map).clipPath).toMatch(/^path\(/);
+    expect(mapClip.hasCustomClip).toBe(true);
+    expect(canvasClipping(pane).containsCustomOutline(mapOutline), "the shared pane can prove the target independently of the map-only clip").toBe(true);
+    expect(mapClip.containsCustomOutline(mapOutline), "the proposed map outline remains unverified during the map-only clip").toBe(false);
+    expect(nativeFace(canvas, "revise").inert).toBe(true);
+    expect(transfers).toBe(0);
+    expect(requests).toEqual(expected);
+
+    map.style.removeProperty("clip-path");
+    await settle(canvas);
+    expect(canvasClipping(map).containsCustomOutline(canvasActionBounds(target, map.getScreenCTM())),
+      "the later host paint change proves the original target under the unchanged pane clip").toBe(true);
+    expect(nativeFace(canvas, "revise").inert).toBe(false);
+    expect(action(canvas, "revise")).toBe(target);
+    expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+    expect([canvas.graph, canvas.layout, canvas.selectedNodeId]).toEqual([supplied.graph, supplied.layout, supplied.selection]);
+    expect(requests).toEqual(expected);
+    expect({ withheld, refused, awaitingProof, focused: active() === target, transfers },
+      "verified named focus survives the idle interval and transfers exactly once to the original action")
+      .toEqual({ withheld: true, refused: true, awaitingProof: true, focused: true, transfers: 1 });
+  });
+
+  it.each(["Reveal", "Follow"] as const)("recovers when %s still paints its box but loses its focus ring", async (route) => {
+    const { canvas, pane, boundary, initiator, activate, target, picker, requests } = await namedHandoffFixture(route);
+    const before = canvas.viewport;
+    const scroll = [pane.scrollLeft, pane.scrollTop];
+    await activate();
+    const proposal = lastViewport(requests);
+    expect(active()).toBe(initiator);
+    const box = initiator.getBoundingClientRect();
+    const bounds = pane.getBoundingClientRect();
+    const x = (box.left + box.right) / 2;
+    const y = box.top - focusTokens(initiator).ringSample;
+    expect(panePaintsAt(pane, x, y)).toBe(true);
+    const ringGap = localRectangle(x - bounds.left - 3, y - bounds.top - 1, x - bounds.left + 3, y - bounds.top + 1);
+    pane.style.clipPath = `path(evenodd, "${boundary} ${ringGap}")`;
+    await settle(canvas);
+
+    expect(paintedActionSamples(pane, box), "the named button still paints its box").toEqual(fullyPaintedAction);
+    expect(panePaintsAt(pane, x, y), "an interior point of the prospective focus outline is clipped").toBe(false);
+    expectPaintedOutline(pane, picker);
+    expect(action(canvas, "revise")).toBe(target);
+    expect(nativeFace(canvas, "revise").inert).toBe(true);
+    expect(canvas.viewport).toBe(before);
+    expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: proposal })]);
+    expect(active() === picker, "the independently verified Step picker receives focus after the idle outline loss").toBe(true);
+  });
+
+  it.each(["Reveal", "Follow"] as const)("uses zero requests for an already exposed %s destination", async (route) => {
+    const { canvas, pane, initiator, activate, target, requests } = await namedHandoffFixture(route, true);
+    const view = canvas.viewport;
+    const scroll = [pane.scrollLeft, pane.scrollTop];
+    expect(nativeFace(canvas, "revise").inert).toBe(false);
+    expectPaintedOutline(pane, initiator);
+    await activate();
+    expect(action(canvas, "revise")).toBe(target);
+    expect(active()).toBe(target);
+    expect(canvas.viewport).toBe(view);
+    expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+    expect(requests).toEqual([]);
+  });
+
+  it.each(["focus epoch", "invalid relationship"] as const)("prevents a late Follow handoff after %s", async (cancellation) => {
+    const { canvas, before, pane, initiator, activate, target, requests } = await namedHandoffFixture("Follow");
+    canvas.layout = [...canvas.layout, { nodeId: "publish", x: 2800, y: 30 }];
+    await settle(canvas);
+    const graph = canvas.graph;
+    const scroll = [pane.scrollLeft, pane.scrollTop];
+    await activate();
+    const proposed = lastViewport(requests);
+    const expected = [presentationRequest(viewport, { viewport: proposed })];
+    expect(active()).toBe(initiator);
+    if (cancellation === "focus epoch") {
+      before.focus({ preventScroll: true });
+      initiator.focus({ preventScroll: true });
+    } else {
+      canvas.graph = { ...graph, connections: graph.connections.map((edge) => edge.outcomeId === "rejected" ? { ...edge, destinationId: "publish" } : edge) };
+      await settle(canvas);
+    }
+    const namedDestination = cancellation === "invalid relationship" ? "Publish" : "Revise";
+    expect(followAction(`Follow ${namedDestination} from Initial review via Rejected`)).toBe(initiator);
+    expect(active()).toBe(initiator);
+    canvas.graph = graph;
+    canvas.viewport = proposed;
+    await settle(canvas);
+    expect(nativeFace(canvas, "revise").inert).toBe(false);
+    expect(action(canvas, "revise")).toBe(target);
+    expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+    expect(requests).toEqual(expected);
+    expect(active() === initiator, "verified exposure cannot revive a cancelled Follow").toBe(true);
+  });
+
+  it("recovers named focus after removing the destination and prevents a late Reveal handoff", async () => {
+    const { canvas, pane, initiator, activate, target, picker, requests } = await namedHandoffFixture("Reveal");
+    const { graph, layout } = canvas;
+    const scroll = [pane.scrollLeft, pane.scrollTop];
+    await activate();
+    const proposed = lastViewport(requests);
+    expect(active()).toBe(initiator);
+    canvas.graph = { nodes: graph.nodes.filter(({ id }) => id !== "revise"), connections: [] };
+    canvas.layout = [];
+    await settle(canvas);
+    expect(target.isConnected).toBe(false);
+    expect(initiator.disabled).toBe(true);
+    expectPaintedOutline(pane, picker);
+    const retained = active() === picker;
+
+    canvas.graph = graph;
+    canvas.layout = layout;
+    canvas.viewport = proposed;
+    await settle(canvas);
+    expect(nativeFace(canvas, "revise").inert).toBe(false);
+    expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: proposed })]);
+    expect({ retained, afterExposure: active() === picker }, "only the verified recovery owner retains focus when exposure arrives after removal")
+      .toEqual({ retained: true, afterExposure: true });
+  });
+});

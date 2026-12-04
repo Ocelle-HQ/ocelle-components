@@ -287,3 +287,129 @@ it("reserves the entire author handle stroke and withholds Fit when only that st
   expect(restored.scale).toBe(accepted.scale);
   expect(handle.hasAttribute("data-ready")).toBe(true);
 });
+
+type RevealRoute = "Reveal" | "Follow";
+
+async function customRevealFixture(left: number, right: number) {
+  const layout = [{ nodeId: "review", x: -620, y: -180 }, { nodeId: "publish", x: 1030, y: 64 }];
+  const revealGraph = { ...graph, connections: graph.connections.slice(0, 1) };
+  const { pane, canvas, root, map, navigator, originalViewport } = await mount(layout, revealGraph);
+  const separateControls = new CSSStyleSheet();
+  separateControls.replaceSync(`svg.map { inset-inline-start: 0; inset-block-start: 144px; inline-size: 100%; block-size: 336px; }`);
+  root.adoptedStyleSheets = [...root.adoptedStyleSheets, separateControls];
+  // The two horizontal strips expose named controls outside the map. Within
+  // the map, only the rounded rectangular pocket has any painted area.
+  const top = 206;
+  const bottom = 416;
+  const radius = 12;
+  const pocketPath = [
+    "M", left + radius, top, "H", right - radius, "Q", right, top, right, top + radius,
+    "V", bottom - radius, "Q", right, bottom, right - radius, bottom, "H", left + radius,
+    "Q", left, bottom, left, bottom - radius, "V", top + radius, "Q", left, top, left + radius, top, "Z",
+  ].join(" ");
+  pane.style.clipPath = `path("${pocketPath} M 0 0 H 740 V 130 H 0 Z M 0 494 H 740 V 620 H 0 Z")`;
+  await document.fonts.ready;
+  await settle(canvas);
+  const host = pane.getBoundingClientRect();
+  const mapBounds = map.getBoundingClientRect();
+  const pocket = new DOMRect(host.left + left, host.top + top, right - left, bottom - top);
+  const target = [...map.querySelectorAll("ocelle-workflow-node")].find((node) => node.nodeId === "publish");
+  const outline = target?.closest("foreignObject")?.nextElementSibling;
+  const action = target?.shadowRoot?.querySelector("button");
+  const picker = navigator.querySelector("select");
+  const reveal = navigator.querySelector<HTMLButtonElement>("button.control");
+  const follow = root.querySelector<HTMLButtonElement>('button[data-follow-source="review"]');
+  if (target === undefined || !(outline instanceof SVGRectElement) || action == null || picker === null || reveal === null || follow === null) {
+    throw new Error("The named placement fixture needs the original action, its outline, and both named controls");
+  }
+  expect([mapBounds.left - host.left, mapBounds.top - host.top, mapBounds.width, mapBounds.height]).toEqual([0, 144, 740, 336]);
+  expect(reveal.getBoundingClientRect().bottom).toBeLessThan(mapBounds.top);
+  expect(follow.getBoundingClientRect().top).toBeGreaterThan(mapBounds.bottom);
+  for (const control of [reveal, follow]) {
+    const box = control.getBoundingClientRect();
+    expect(root.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)).toBe(control);
+  }
+  expect([...map.querySelectorAll<HTMLElement>(".face")].map((face) => face.inert),
+    "neither original map action can seed placement").toEqual([true, true]);
+
+  const hitsMap = (x: number, y: number) => map.contains(root.elementFromPoint(x, y));
+  const corners = ({ left, top, right, bottom }: DOMRectReadOnly) => [
+    hitsMap(left, top), hitsMap(right, top), hitsMap(left, bottom), hitsMap(right, bottom),
+  ];
+  const measureOutline = () => outline.getBoundingClientRect();
+  const proposals: WorkflowCanvasViewportRequestDetail[] = [];
+  const clicks: boolean[] = [];
+  pane.addEventListener(request, (event) => { proposals.push((event as CustomEvent<WorkflowCanvasViewportRequestDetail>).detail); });
+  const accept = async (route: RevealRoute) => {
+    picker.value = "publish";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle(canvas);
+    const trigger = route === "Reveal" ? reveal : follow;
+    expect(trigger.disabled).toBe(false);
+    const scroll = [pane.scrollLeft, pane.scrollTop];
+    trigger.addEventListener("click", (event) => { clicks.push(event.isTrusted); }, { once: true });
+    trigger.focus({ preventScroll: true });
+    await commands.press("Enter");
+    await settle(canvas);
+    expect(clicks).toEqual([true]);
+    expect(root.activeElement).toBe(trigger);
+    expect(canvas.viewport).toBe(originalViewport);
+    expect(proposals).toHaveLength(1);
+    const proposal = proposals[0];
+    if (proposal === undefined) throw new Error("Expected one host viewport proposal");
+    expect(Object.keys(proposal.viewport).sort()).toEqual(["scale", "x", "y"]);
+    expect([proposal.viewport.x, proposal.viewport.y, proposal.viewport.scale].every(Number.isFinite)).toBe(true);
+    expect(proposal.viewport.scale).toBe(originalViewport.scale);
+    const clip = getComputedStyle(pane).clipPath;
+    canvas.viewport = proposal.viewport;
+    await settle(canvas);
+    expect(canvas.viewport).toBe(proposal.viewport);
+    expect(canvas.layout).toBe(layout);
+    expect(canvas.graph).toBe(revealGraph);
+    expect(getComputedStyle(pane).clipPath).toBe(clip);
+    expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+    expect(proposals).toEqual([proposal]);
+    return trigger;
+  };
+  return { action, root, target, pocket, mapBounds, hitsMap, corners, measureOutline, accept };
+}
+
+it.each(["Reveal", "Follow"] as const)("uses the off-center curved pocket for a %s proposal with no visible map seed", async (route) => {
+  const { action, root, target, pocket, mapBounds, corners, measureOutline, accept } = await customRevealFixture(88, 372);
+  const before = measureOutline();
+  const centerX = pocket.x + pocket.width / 2;
+  const centerY = pocket.y + pocket.height / 2;
+  expect(before.width).toBeGreaterThan(0);
+  expect(before.height).toBeGreaterThan(0);
+  const knownFit = new DOMRect(centerX - before.width / 2, centerY - before.height / 2, before.width, before.height);
+  expect(corners(knownFit), "the native convex pocket paints all four corners of a full-sized outline").toEqual([true, true, true, true]);
+  const legacyColumns = [mapBounds.left + before.width / 2, mapBounds.x + mapBounds.width / 2, mapBounds.right - before.width / 2];
+  expect(centerX).toBeGreaterThan(legacyColumns[0] ?? Infinity);
+  expect(centerX).toBeLessThan(legacyColumns[1] ?? -Infinity);
+  expect(legacyColumns.every((x) => x - before.width / 2 < pocket.left || x + before.width / 2 > pocket.right),
+    "no vertical position in an inherited column can contain the full outline").toBe(true);
+  expect(legacyColumns.map((x) => corners(new DOMRect(x - before.width / 2, knownFit.y, before.width, before.height)).every(Boolean)),
+    "each inherited rectangular sample column leaves some of the full outline outside the pocket").toEqual([false, false, false]);
+
+  await accept(route);
+  const accepted = measureOutline();
+  expect(accepted.width).toBeCloseTo(before.width, 4);
+  expect(accepted.height).toBeCloseTo(before.height, 4);
+  expect(corners(accepted), "the normal proposal, applied by the host, exposes the complete outline in the convex pocket")
+    .toEqual([true, true, true, true]);
+  expect(root.activeElement).toBe(target);
+  expect(target.shadowRoot?.activeElement).toBe(action);
+});
+
+it("keeps the finite framing proposal provisional when the curved pocket is too narrow", async () => {
+  const { root, pocket, mapBounds, hitsMap, corners, measureOutline, accept } = await customRevealFixture(214, 246);
+  const before = measureOutline();
+  expect(hitsMap(pocket.x + pocket.width / 2, pocket.y + pocket.height / 2)).toBe(true);
+  expect(before.width).toBeGreaterThan(pocket.width);
+  const trigger = await accept("Reveal");
+  const framed = measureOutline();
+  expect(framed.x + framed.width / 2).toBeCloseTo(mapBounds.x + mapBounds.width / 2, 3);
+  expect(framed.y + framed.height / 2).toBeCloseTo(mapBounds.y + mapBounds.height / 2, 3);
+  expect(corners(framed).every(Boolean)).toBe(false);
+  expect(root.activeElement).toBe(trigger);
+});
