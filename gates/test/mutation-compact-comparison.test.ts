@@ -290,3 +290,27 @@ describe("Mutation and first-use inventories with equivalent collation", () => {
     })).toBe(true);
   });
 });
+
+describe("Mutation and first-use inventories with a strict superset", () => {
+  it("rejects a remaining candidate occurrence after consuming every control mutant", () => {
+    expect(compareMutationCompactShadow(plan, receipts, jobs, artifacts)).toMatchObject({
+      matched: true, verdict: 0, baselineMs: counts,
+    });
+
+    const additionalOccurrence = { ...canvasMutant };
+    const supersets = [controlFirst, controlSecond, { ...compacted, mutants: [...compacted.mutants, additionalOccurrence] }];
+    expect(compareMutationCompactShadow(plan, supersets, jobs, artifacts)).toEqual({ matched: false, reason: "parity" });
+  });
+
+  it("rejects an extra observed job after matching every expected first-use job", () => {
+    const expectedEligibilityJobs = [
+      "canvas-first", "canvas-second", "canvas-candidate", "chrome-first",
+      "chrome-second", "chrome-candidate", "button-first", "button-second",
+    ];
+    const observedEligibilityJobs = [...expectedEligibilityJobs].reverse();
+    const measurement = { previousEvidence: false, completePlan: true, expectedEligibilityJobs, observedEligibilityJobs };
+    expect(provesFirstUseMeasurement(measurement)).toBe(true);
+
+    expect(provesFirstUseMeasurement({ ...measurement, observedEligibilityJobs: [...observedEligibilityJobs, "extra-capture"] })).toBe(false);
+  });
+});
