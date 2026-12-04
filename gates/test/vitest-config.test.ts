@@ -167,7 +167,7 @@ describe("the Vitest projects", () => {
         commands: Object.keys(options?.commands ?? {}).sort(),
       };
     };
-    const commands = ["activeElement", "animationStates", "axState", "axStates", "axTree", "axUpdatesStart", "axUpdatesStop", "axe", "emulateForcedColors", "emulateReducedMotion", "hover", "liveStart", "liveStop", "overflows", "pointer", "pointerPath", "press", "scrollWidth", "seek", "settleLayout", "textBoxes", "touchTap"];
+    const commands = ["activeElement", "animationStates", "axState", "axStates", "axTree", "axUpdatesStart", "axUpdatesStop", "axe", "emulateForcedColors", "emulateReducedMotion", "hover", "liveStart", "liveStop", "observePixelText", "overflows", "pointer", "pointerPath", "press", "scrollWidth", "seek", "settleLayout", "textBoxes", "touchTap"];
     expect({ elements: browser("elements"), touch: browser("elements-touch") }).toEqual({
       elements: { enabled: true, viewport: { width: 1280, height: 800 }, hasTouch: false, commands },
       touch: { enabled: true, viewport: { width: 1280, height: 800 }, hasTouch: true, commands },
