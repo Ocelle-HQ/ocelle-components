@@ -27,18 +27,19 @@ const report = {
 };
 
 function fixture({ event = "test-prepare", skew = 0, duplicate = false, foreign = false,
-  status = "fail", badActivation = false, result = "killed", rootStart = 1550 } = {}) {
+  status = "fail", badActivation = false, result = "killed", rootStart = 1550,
+  checkoutRoot, sandboxRoot, mutantFile = active.fileName, sandboxFileName, nativeFile = testFile } = {}) {
   let now = 100;
   let wallAdjustment = 0;
-  const observer = createObserver({ monotonic: () => now, wall: () => 10_000 + now + wallAdjustment });
+  const observer = createObserver({ checkoutRoot, sandboxRoot, monotonic: () => now, wall: () => 10_000 + now + wallAdjustment });
   observer.initStarted();
   now = 200;
   observer.initFinished();
   now = 350;
-  observer.mutantStarted({ activeMutant: active, mutantActivation: badActivation ? "runtime" : "static" });
+  observer.mutantStarted({ activeMutant: { ...active, fileName: mutantFile }, sandboxFileName, mutantActivation: badActivation ? "runtime" : "static" });
   now = 1600;
   wallAdjustment = skew;
-  const task = { id: taskId, type: "test", project: "elements", file: foreign ? "other.test.ts" : testFile,
+  const task = { id: taskId, type: "test", project: "elements", file: foreign ? "other.test.ts" : nativeFile,
     name, line: 20, column: 3, startTime: 10_000 + rootStart, state: "run" };
   observer.nativeTask([taskId, event], task);
   if (duplicate) observer.nativeTask([taskId, event], task);
@@ -175,4 +176,20 @@ test("a rejected evidence sink cannot produce an unhandled runner failure", asyn
   await runner.init();
   assert.equal(await runner.mutantRun({ activeMutant: active, mutantActivation: "static" }), stock);
   await new Promise((resolve) => setImmediate(resolve));
+});
+
+test("binds the original mutant path and sandbox task path independently", () => {
+  const checkoutRoot = "/private/checkout";
+  const sandboxRoot = "/private/checkout/.stryker-tmp/sandbox-1";
+  const paths = { checkoutRoot, sandboxRoot, mutantFile: `${checkoutRoot}/${file}`,
+    sandboxFileName: `${sandboxRoot}/${file}`, nativeFile: `${sandboxRoot}/${testFile}` };
+  assert.equal(reconcile(fixture(paths), report)?.testsCompleted, 1100);
+  for (const wrong of [
+    { mutantFile: `${sandboxRoot}/${file}` },
+    { sandboxFileName: `${checkoutRoot}/${file}` },
+    { sandboxFileName: undefined },
+    { nativeFile: `${checkoutRoot}/${testFile}` },
+    { nativeFile: "/outside/checkout/" + testFile },
+    { nativeFile: testFile },
+  ]) assert.equal(reconcile(fixture({ ...paths, ...wrong }), report), undefined);
 });
