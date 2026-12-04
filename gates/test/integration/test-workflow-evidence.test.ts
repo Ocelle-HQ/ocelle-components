@@ -923,19 +923,19 @@ const causalProblemKinds = [
   [/^causal replay tracked snapshot differs at /, "tracked-input-drift"],
 ] as const;
 
-function causalReportKind(stdout: unknown): string {
-  if (typeof stdout !== "string" || stdout === "") return "missing";
-  if (stdout.length > 65_536) return "oversize";
+function causalReportDiagnostic(stdout: unknown): CausalReportDiagnostic {
+  if (typeof stdout !== "string" || stdout === "") return causalReport("missing");
+  if (stdout.length > 65_536) return causalReport("oversize");
   try {
     const report = JSON.parse(stdout) as (Partial<RedResult> & { problem?: unknown }) | null;
-    if (report === null || typeof report !== "object" || Array.isArray(report)) return "malformed";
+    if (report === null || typeof report !== "object" || Array.isArray(report)) return causalReport("malformed");
     const problem = report.problem ?? report.evidence?.problem;
-    if (typeof problem === "string") return causalProblemKinds.find(([pattern]) => pattern.test(problem))?.[1] ?? "unrecognized-problem";
+    if (typeof problem === "string") return causalProblemDiagnostic(problem);
     const status = report.evidence?.status;
-    if (status === "red" || status === "green" || status === "invalid" || status === "missing-module") return status;
-    return "unrecognized";
+    if (status === "red" || status === "green" || status === "invalid" || status === "missing-module") return causalReport(status);
+    return causalReport("unrecognized");
   } catch {
-    return "malformed";
+    return causalReport("malformed");
   }
 }
 
@@ -947,7 +947,7 @@ function causalCheckpointFailure(result: ReturnType<typeof node>, record: string
     childSignal: signal === null || causalSignals.has(signal) ? signal : "other",
     childError: result.error === undefined ? null : code !== undefined && causalSpawnErrors.has(code) ? code : "other",
     stderrPresent: typeof result.stderr === "string" && result.stderr.length > 0,
-    reportKind: causalReportKind(result.stdout),
+    ...causalReportDiagnostic(result.stdout),
     recordPresent: record !== null,
     recordMatches: record === expectedRecord,
   })}`;
@@ -1029,3 +1029,46 @@ it.each(["candidate", "control"] as const)("rejects a timestamp-only write to a 
       problem: expect.stringMatching(/held.*generated-profile\.txt/i) as unknown } },
   });
 }, 60_000);
+
+type HeldInputLocation = "checkout-root" | "git-marker" | "approved-fixture" | "checkout-dependency"
+  | "shared-dependency-root" | "shared-dependency-cache" | "shared-dependency"
+  | "shared-workspace-packages" | "shared-workspace-storybook" | "checkout-other" | "unknown";
+
+interface CausalReportDiagnostic {
+  readonly reportKind: string;
+  readonly heldInputLocation: HeldInputLocation | null;
+}
+
+const heldInputDriftPrefix = "causal held inputs differ at ";
+const sharedDependencyCaches = new Set([".vite", ".vite-temp", ".vitest", ".vitest-cache"]);
+
+function causalReport(reportKind: string, heldInputLocation: HeldInputLocation | null = null): CausalReportDiagnostic {
+  return { reportKind, heldInputLocation };
+}
+
+function causalProblemDiagnostic(problem: string): CausalReportDiagnostic {
+  const kind = causalProblemKinds.find(([pattern]) => pattern.test(problem))?.[1] ?? "unrecognized-problem";
+  if (!problem.startsWith(heldInputDriftPrefix)) return causalReport(kind);
+  return causalReport(kind, classifyHeldInputLocation(problem.slice(heldInputDriftPrefix.length)));
+}
+
+function classifyHeldInputLocation(path: string): HeldInputLocation {
+  if (path === ".") return "checkout-root";
+  const parts = path.split("/");
+  if (parts.some((part) => part === "" || part === "." || part === "..") || path.includes("\\") || /^[a-z]:/i.test(path)) return "unknown";
+  for (const character of path) {
+    if (character < " " || character === "\x7f") return "unknown";
+  }
+
+  const [root, child] = parts;
+  if (root === ".git") return "git-marker";
+  if (path === causalFixtureFile || path === "gates/test/fixtures/registry/ci.yml") return "approved-fixture";
+  if (root === "node_modules") return "checkout-dependency";
+  if (root === "<installed dependencies>") {
+    if (child === undefined) return "shared-dependency-root";
+    return sharedDependencyCaches.has(child) ? "shared-dependency-cache" : "shared-dependency";
+  }
+  if (root === "<installed workspace packages>" && child !== undefined) return "shared-workspace-packages";
+  if (root === "<installed workspace storybook>") return "shared-workspace-storybook";
+  return path.startsWith("<") ? "unknown" : "checkout-other";
+}
