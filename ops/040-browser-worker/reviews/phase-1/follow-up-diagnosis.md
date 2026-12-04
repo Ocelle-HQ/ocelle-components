@@ -64,3 +64,16 @@ The six attempt-one pairs below came from the GitHub Actions plan artifact and t
 | [PR #142, 47378338706](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47378338706) | `e88e0f80c00de21024295a5b67dc506ca78cd6c0` | `15863810603` / `15865740218` | 2, 65/65 | 28.180 s |
 
 The six current controls all completed the file. The historical interruption remains unresolved. T002–T004 stay open until the original failure is attributable or a recurrence supplies the exact plan, result, and worker exit or disconnect diagnostics.
+
+## PR #131 current-main recheck
+
+[Run 47392623306](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47392623306) attempt 1 records synthetic merge `ddd2a2fc261ca8b9f3354c28f11423746c8670ef` in the plan and the needed result artifacts. The plan assigns Chromium list-detail to shard 1. Its ordered 65 project/file assignments are identical to the earlier passing PR #131 run 47365464335.
+
+| Control | Plan / result IDs | Full inventory | Chromium list-detail | Hosted job elapsed |
+| --- | --- | --- | --- | --- |
+| [Current shard 1](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47392623306/job/145250047123) | `15871956077` / `15874005719` | 65/65, zero runner errors | 55 passed, zero pending, 28.293 s | 19m 40s |
+| [Prior shard 1](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47365464335/job/145154338689) | `15854824526` / `15857128917` | 65/65, zero runner errors | 55 passed, zero pending, 28.265 s | 22m 17s |
+
+The current plan JSON SHA-256 is `591f772e90ecf37978923754cdc00d7f6f6377143f3c274528516d947e0903d8`. The current shard 1 result JSON SHA-256 is `8465d6a210a9d9bb553749fd1e5a7888d21fdb2ceb49db3749e85b846896624f`.
+
+The initially slow [shard 0](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47392623306/job/145250047190) succeeded and artifact `15873966347` accounts for 65/65 assignments with zero runner errors. At 18:24:52 UTC the [shard 2](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47392623306/job/145250047004) test step was still executing after 26m 07s, within the prior successful 28m 08s test step for its identical ordered 67-file inventory. List-detail had completed in shard 1. The #97 historical cause and T002–T004 remain open.
