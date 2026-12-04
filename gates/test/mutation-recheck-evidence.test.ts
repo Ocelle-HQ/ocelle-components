@@ -245,6 +245,20 @@ describe("complete original Mutation evidence", () => {
     const expected = inputs();
     expect(validateOriginalEvidence(expected, observed(expected, inventory, rows))).toMatchObject(unavailable(/inventory|generated|identity|missing|extra|duplicat|cardinality|result/i));
   });
+
+  it("rejects a pending original row outside the changed ranges even with a complete-looking selected result", () => {
+    const expected = inputs();
+    const outside = { ...sibling, location: { start: { line: 6, column: 0 }, end: { line: 6, column: 3 } } };
+    const receipt = observed(expected, [target, outside], [timedOut, { identity: outside, status: "Pending" }]);
+    expect(validateOriginalEvidence(expected, receipt)).toMatchObject(unavailable(/terminal|pending|status|result/i));
+  });
+
+  it("rejects reversed columns in matching original identities on the same line", () => {
+    const expected = inputs();
+    const reversed = { ...target, location: { start: { line: 4, column: 10 }, end: { line: 4, column: 2 } } };
+    const receipt = observed(expected, [reversed], [{ identity: reversed, status: "Timeout" }]);
+    expect(validateOriginalEvidence(expected, receipt)).toMatchObject(unavailable(/location|position|identity|inventory/i));
+  });
 });
 
 const completeRetry = (identity: MutantIdentity): RetryInventory => ({
