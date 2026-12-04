@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -980,6 +980,37 @@ describe("the browser load under the strict CSP, in Chromium (FR-030; Constituti
       const before = await handles();
       expect(await browserCheck(root, ["@ocelle/elements/probe.js"])).toEqual({ defined: true, violations: [], requests: [] });
       expect(await handles()).toEqual(before);
+    },
+    slow,
+  );
+
+  it(
+    "serves nothing from outside <root>/@ocelle/: an encoded or doubled separator, an encoded .. and a symlink file or directory that points out of it are answered 404 (operator round O4-01)",
+    async () => {
+      // The probe reports what each import gave by a navigation off the origin, which the check records and aborts.
+      const urls = [
+        "/@ocelle/elements/..%2f..%2fsecret.js",
+        "/@ocelle/elements/..%2f..%2f..%2fsecret.js",
+        "/@ocelle//..//secret.js",
+        "/@ocelle/%2e%2e/secret.js",
+        "/@ocelle/elements/%2e%2e/%2e%2e/%2e%2e/secret.js",
+        "/@ocelle/elements/leak.js",
+        "/@ocelle/escape/secret.js",
+        "/@ocelle/elements/dist/ok.js",
+      ];
+      const probe =
+        'const outcome = (url) => import(url).then(() => "loaded", () => "refused");\n' +
+        `const seen = await Promise.all(${JSON.stringify(urls)}.map(outcome));\n` +
+        'location.href = `http://report.invalid/${seen.join("-")}`;\n';
+      const root = served({ "@ocelle/elements/probe.js": probe, "@ocelle/elements/dist/ok.js": "export {};\n", "secret.js": "export {};\n" });
+      const outside = join(dirname(root), "outside");
+      mkdirSync(outside);
+      writeFileSync(join(outside, "secret.js"), "export {};\n");
+      writeFileSync(join(dirname(root), "secret.js"), "export {};\n");
+      symlinkSync(join(outside, "secret.js"), join(root, "@ocelle/elements/leak.js"));
+      symlinkSync(outside, join(root, "@ocelle/escape"));
+      const seen = [...Array.from({ length: 7 }, () => "refused"), "loaded"].join("-");
+      expect((await browserCheck(root, ["@ocelle/elements/probe.js"])).requests).toEqual([`http://report.invalid/${seen}`]);
     },
     slow,
   );
