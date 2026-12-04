@@ -505,6 +505,8 @@ describe("ocelle-button description ownership on the built tooltip under strict 
         expect(refs(refreshed)).toEqual(authoredRefs(refreshed));
         expect(descriptionIds(refreshed)).not.toContain(before.tooltip?.managed[0]?.id);
         expect(semantics(refreshed)).toEqual(expectedDescription("Destination first. Destination second."));
+        expect(refreshed.tooltip, "the connected old tooltip has no managed supplement after refreshing the moved trigger")
+          .toMatchObject({ identity: before.tooltip?.identity, root: before.trigger.root, connected: true, managed: [] });
       } finally {
         await tooltipFixture(driver, { action: "unwatchSlot", tooltip: owner });
       }

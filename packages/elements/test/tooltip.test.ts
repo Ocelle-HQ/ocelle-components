@@ -490,6 +490,8 @@ describe("ocelle-tooltip and native button description, in process (US1 and US2)
       expect(axDescription(refreshed)).toEqual(customButton("Destination first detail Destination second detail"));
       expect(descriptionIds(refreshed)).not.toContain(ownedObject(original)?.id);
       expect(authorState(refreshed)).toEqual({ raw: null, mirror: authoredIds });
+      expect(refreshed.tooltip, "the connected old tooltip has no managed supplement after refreshing the moved trigger")
+        .toMatchObject({ identity: original.tooltip?.identity, root: original.trigger.root, connected: true, managed: [] });
     } finally {
       await tooltipFixture(driver, { action: "unwatchSlot", tooltip: oldTooltipHost });
     }
