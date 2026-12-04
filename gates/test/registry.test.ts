@@ -64,7 +64,7 @@ describe("parseRegistry", () => {
 
 describe("ciJobs", () => {
   it("lists the job ids of a workflow in order", () => {
-    expect(ciJobs(workflow)).toEqual([...ids.slice(0, 5), "mutation-plan", "mutation-shard", ...ids.slice(5), "plants"]);
+    expect(ciJobs(workflow)).toEqual([...ids.slice(0, 5), "mutation-plan", "mutation-shard", ...ids.slice(5), "plants-plan", "plants-shard", "plants"]);
   });
 
   it("lists no job when the workflow has none", () => {
