@@ -62,7 +62,7 @@ Use the exact hosted inventory and proof rules in the [round 5 remediation plan]
 
 ## Phase 2 operator round 9 — Five stock report Regex coverage findings
 
-- [ ] T034 [US2] Sign the five exact ordinary report coverage witnesses. Keep the original report behavior, source and all existing cases, with ordinary green and named reached failures for each individual hosted Regex replacement. Prerequisite [round 9 operator scope](reviews/phase-2/operator-round-9-stock.md). Writes only `gates/test/mutation-report.test.ts`. [Round 9 plan](reviews/phase-2/round-9-stock-plan.md)
+- [X] T034 [US2] Sign the five exact ordinary report coverage witnesses. Keep the original report behavior, source and all existing cases, with ordinary green and named reached failures for each individual hosted Regex replacement. Prerequisite [round 9 operator scope](reviews/phase-2/operator-round-9-stock.md). Writes only `gates/test/mutation-report.test.ts`. [Round 9 plan](reviews/phase-2/round-9-stock-plan.md)
 - [ ] T035 [US2] Integrate the exact T034 pair receipts, scoped gates, both existing eight-file canonical phases with 59 retained assertions, exact independent reviews and fresh required hosted matrix and SonarCloud. Prerequisite T034 and the existing T033 proof. Writes `specs/046-elements-mutation-dry-run/reviews/phase-2/round-9-stock-proof.md`, the [previously enumerated canonical replay output paths](reviews/phase-2/round-8-stock-plan.md#t033-matched-proof-representative-stock-and-required-completion) and task status. Independent reviewers own `specs/046-elements-mutation-dry-run/reviews/phase-2/round-9.md` and `specs/046-elements-mutation-dry-run/reviews/landing/round-8.md`. Keep #40 and #55 separate.
 
 ## Dependencies and parallel work
