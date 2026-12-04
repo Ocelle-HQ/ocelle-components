@@ -97,28 +97,40 @@ not change a test's meaning (Principle VIII). The overlay exclusion is made inde
   assertion and the counts fail on main (the committed manifest names `src/`); the packed-list assertion alone would
   hold on main and is not the red claim.
 
+**Gate-suite pins (in this phase, so the gate suite is green at the Phase 1 green commit).** The regenerated
+committed manifest and the generator now write `dist/` paths, so these existing pins change in the red commit with the
+reason `the generator now writes dist/ paths`, and a new test asserts that a generated manifest with `dist/` paths gives
+the `no-description` location `packages/elements/src/<name>.ts` (fails on main, which writes
+`packages/elements/dist/...`):
+
+| File:line | Today | New expectation |
+|---|---|---|
+| `gates/test/manifest.test.ts:80` `iconOf` | finds the `src/` icon module | the `dist/` module |
+| `:69` `committed()` fallback | `src/` | `dist/` |
+| `:265` `manifestFindings` fixtures | `src/` paths, with the throwing `sourcePath` rejecting them | `dist/` paths |
+
+Green additionally: in `gates/bin/manifest.ts` the location uses `sourcePath`; the 8 `manifest` overlays are
+regenerated from their own trees (`fail-lost-attribute`, `pass-reordered` and the six `fail-undescribed-*`), then the
+planted difference is re-applied where a plant plants one (`fail-lost-attribute`, `pass-reordered`; research R-06) and
+checked with `node tooling/speckit/bin/component-preflight.ts manifest --base <full-phase-base-sha>`.
+`break-not-json`, `fail-stale-property` and the three `style-lint` copies stay unchanged. The `it.each` overlay test
+(`:155`) and the preflight receipt test (`:196`) therefore pass at this commit.
+
 **Red evidence.** Each red test fails on its behaviour (the scaffold throws `not implemented`, or the committed
-manifest has `src/` paths). The two-run and `generate()` characterisation tests are recorded as not red.
+manifest has `src/` paths). Only the two-run test is recorded as not red (a characterisation test). The repository
+tests and the temporary-root `generate()` tests fail on the scaffold.
 
 **Green.** Implement the contract in `scripts/manifest.ts`, with `generate` made `async`. Use a generic walk over
 objects with a string `module` and no `package` (research R-01). Run `pnpm --filter @ocelle/elements run manifest` to
-regenerate `custom-elements.json`. Update the file's header comment.
+regenerate `custom-elements.json`. Update the file's header comment. Then apply the gate-suite green above.
 
-## Phase 2 — US3: the gate and its plants (P2)
+## Phase 2 — US3: the new plants (P2)
+
+Phase 1 already keeps the gate suite green (see Phase 1 gate-suite pins); this phase only adds plants.
 
 **Red (tests only).**
 
-- `gates/test/manifest.test.ts`: a generated manifest with `dist/` paths gives the `no-description` location
-  `packages/elements/src/<name>.ts`. This fails on main, which writes `packages/elements/dist/…`. Existing pins, edited
-  in the red commit with the reason `the generator now writes dist/ paths`:
-
-  | File:line | Today | New expectation |
-  |---|---|---|
-  | `:80` `iconOf` | finds the `src/` icon module | the `dist/` module |
-  | `:69` `committed()` fallback | `src/` | `dist/` |
-  | `:265` `manifestFindings` fixtures | `src/` paths, with the throwing `sourcePath` rejecting them | `dist/` paths |
-  | `:22-31` `fullManifestOverlays` | the full overlay list | gains `fail-source-path` and `fail-no-definition` |
-
+- `gates/test/manifest.test.ts`: `fullManifestOverlays` (`:22-31`) gains `fail-source-path` and `fail-no-definition`.
   `tooling/speckit/bin/component-preflight.ts:124-156` picks up any non-error plant that has a tree manifest, so the
   two new fail plants must join that list.
 - New plants (contract table): `fail-source-path`, `fail-no-definition`, `break-outside-reference`. Each tree holds a
@@ -130,11 +142,6 @@ regenerate `custom-elements.json`. Update the file's header comment.
 
 **Green.**
 
-- In `gates/bin/manifest.ts`, the location uses `sourcePath`.
-- Regenerate the 8 `manifest` overlays from their own trees (`fail-lost-attribute`, `pass-reordered` and the six
-  `fail-undescribed-*`), then re-apply the planted difference where a plant plants one (`fail-lost-attribute`,
-  `pass-reordered`; research R-06). Check them with `node tooling/speckit/bin/component-preflight.ts manifest --base
-  <full-phase-base-sha>`. `break-not-json`, `fail-stale-property` and the three `style-lint` copies stay unchanged.
 - Write the new plants' trees (regenerated copy, then the one planted change) and `plant.json`.
 - `gates/README.md` row 37 (`manifest`): add the three new plants and the unmappable-reference exit 2 to the plants and
   exit-2 cells.
@@ -164,7 +171,7 @@ gates/test/manifest.test.ts                       gate unit test (changed)
 gates/test/plant-runner.test.ts                   plant count pin only (253 → 256)
 packages/elements/test/node/{readme,changelog}.test.ts   existing pin at readme:1145; new statements
 gates/plants/manifest/{fail-source-path,fail-no-definition,break-outside-reference}/   new plants
-gates/plants/manifest/*/tree/…/custom-elements.json   8 overlays regenerated (style-lint copies unchanged)
+gates/plants/manifest/*/tree/…/custom-elements.json   8 overlays regenerated (Phase 1) (style-lint copies unchanged)
 gates/README.md                                   manifest row (new plants, exit 2)
 packages/elements/CHANGELOG.md, packages/elements/README.md   one entry, one sentence
 ```
