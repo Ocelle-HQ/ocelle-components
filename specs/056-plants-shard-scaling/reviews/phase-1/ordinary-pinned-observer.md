@@ -14,3 +14,7 @@ Both live Axe cases passed ordinary shard output, the judged plant report, and t
 The first result log SHA-256 is `f2d7d9433d09b62de8e3122edda455d6946f034a36b5ed19258de558f58cb7d8`. The Visual CLI result log SHA-256 is `244499dca812023c522d541f9a522ce8fde358fc8b40a71326bb4530b3e3003c`. Both logs are retained in task scratch.
 
 The local Docker image inventory lacked the pinned Playwright image. No image download was started for these commands. The missing-baseline and matching-baseline Docker-backed Visual receipt cases need their real captures on the pinned engine. The full caller and advisory workflow qualification remain open, along with reconciliation against the eventual landed #32/#28 shared baseline. [Shared baseline](ci-contract-baseline.md) · [Phase tasks](../../tasks.md)
+
+## Signed fixture correction and rerun
+
+The test-only correction `9bb9b621200b2a8e7eb36f24756193797fc5caaf` (tree `c64323f4b2d4860dcde7079c58a2019cc44260ae`) pins the exact two-theme Axe selector and each complete evaluated work row, including the rule and node impacts and the clean contrast rows. The caller assertions for exact gate exits, shard report, work count, findings, stage order and cleanup remain. Repeating the first command above with the same pinned binary exited 0 with all 15 selected cases passing in 37.26 seconds. Both live Axe cases passed the receipt assertions. The two Docker-backed Visual cases remain unselected. The corrected result log SHA-256 is `5e78a70fd5c5fdf9e180e1f493d59c7ed5ce89bcf23ecff9a950dcefeaf17437`.
