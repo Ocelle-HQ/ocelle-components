@@ -29,16 +29,37 @@ function object(value: unknown): value is Fields {
 }
 
 const string = (value: unknown): boolean => typeof value === "string";
-const strings = (value: unknown): boolean => object(value) && Object.values(value).every(string);
+const strings = (value: unknown): value is Fields => object(value) && Object.values(value).every(string);
 
-const fieldChecks = new Map<string, (value: unknown) => boolean>([
-  ...["name", "type", "description", "version", "packageManager", "customElements", "license"].map((key) => [key, string] as const),
-  ...["scripts", "engines", "dependencies", "devDependencies", "peerDependencies", "exports"].map((key) => [key, strings] as const),
-  ["private", (value) => typeof value === "boolean"],
-  ["files", (value) => Array.isArray(value) && value.every(string)],
-  ["repository", (value) => strings(value) && object(value) && Object.keys(value).every((key) => ["type", "url", "directory"].includes(key))],
-  ["publishConfig", (value) => strings(value) && object(value) && Object.keys(value).every((key) => key === "access" || key === "registry")],
-]);
+function validField(key: string, value: unknown): boolean {
+  switch (key) {
+    case "name":
+    case "type":
+    case "description":
+    case "version":
+    case "packageManager":
+    case "customElements":
+    case "license":
+      return string(value);
+    case "scripts":
+    case "engines":
+    case "dependencies":
+    case "devDependencies":
+    case "peerDependencies":
+    case "exports":
+      return strings(value);
+    case "private":
+      return typeof value === "boolean";
+    case "files":
+      return Array.isArray(value) && value.every(string);
+    case "repository":
+      return strings(value) && Object.keys(value).every((subkey) => subkey === "type" || subkey === "url" || subkey === "directory");
+    case "publishConfig":
+      return strings(value) && Object.keys(value).every((subkey) => subkey === "access" || subkey === "registry");
+    default:
+      return false;
+  }
+}
 
 /** Round-trip the token text to reject duplicate keys or any representation that would otherwise lose information. */
 function manifest(path: string, text: string): Fields | undefined {
@@ -50,7 +71,7 @@ function manifest(path: string, text: string): Fields | undefined {
     // A valid JSON escape never has a line terminator immediately after the backslash.
     const tokenText = text.replace(/"(?:[^"\\]|\\.)*"|[ \t\r\n]/g, (token) => token.trim());
     if (JSON.stringify(data) !== tokenText) return undefined;
-    return Object.entries(data).every(([key, value]) => shape.fields.includes(key) && fieldChecks.get(key)?.(value) === true) ? data : undefined;
+    return Object.entries(data).every(([key, value]) => shape.fields.includes(key) && validField(key, value)) ? data : undefined;
   } catch {
     // An unreadable manifest requires full selection.
   }
