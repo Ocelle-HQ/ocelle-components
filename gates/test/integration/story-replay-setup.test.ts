@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { constants, cpSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, sep } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { baseEnv, cleanUp, repo, tempDir } from "./workspace.ts";
 
@@ -29,6 +30,36 @@ function commit(root: string, message: string): string {
   return git(root, "rev-parse", "HEAD");
 }
 
+function copyFixtureDependencies(): string {
+  const snapshot = tempDir("replay-setup-deps");
+  const installed = realpathSync(join(repo, "node_modules"));
+  const modules = join(snapshot, "node_modules");
+  const outerCaches = new Set([".vite", ".vite-temp", ".vitest-cache"].map((name) => join(installed, name)));
+  cpSync(installed, modules, {
+    recursive: true,
+    verbatimSymlinks: true,
+    mode: constants.COPYFILE_FICLONE,
+    filter: (path) => !outerCaches.has(path),
+  });
+
+  // The unused workspace aliases live outside node_modules. Keep their relative targets private as well.
+  const packages = [
+    ["elements", "packages/elements"], ["styles", "packages/styles"],
+    ["tokens", "packages/tokens"], ["storybook", "storybook"],
+  ] as const;
+  for (const [, directory] of packages) {
+    const metadata = join(directory, "package.json");
+    write(snapshot, metadata, readFileSync(join(repo, metadata), "utf8"));
+  }
+  const aliases = packages.map(([name, directory]) => {
+    const link = join(".pnpm", "node_modules", "@ocelle", name);
+    const own = join(modules, link);
+    return { target: realpathSync(own), expected: join(snapshot, directory), sameLink: readlinkSync(own) === readlinkSync(join(installed, link)) };
+  });
+  expect(aliases.map(({ target, expected, sameLink }) => target === expected && sameLink)).toEqual([true, true, true, true]);
+  return modules;
+}
+
 afterEach(cleanUp);
 
 it("isolates native dependency imports for cold HEAD and both causal setups", () => {
@@ -38,7 +69,15 @@ it("isolates native dependency imports for cold HEAD and both causal setups", ()
   git(root, "config", "user.email", "replay-setup@example.com");
   git(root, "config", "commit.gpgsign", "false");
   for (const file of runnerFiles) cpSync(join(repo, file), join(root, file), { recursive: true });
-  symlinkSync(join(repo, "node_modules"), join(root, "node_modules"), "dir");
+  const dependencies = copyFixtureDependencies();
+  symlinkSync(dependencies, join(root, "node_modules"), "dir");
+  const fixtureVitest = realpathSync(createRequire(join(root, "package.json")).resolve("vitest/node"));
+  const enclosingVitest = realpathSync(createRequire(join(repo, "package.json")).resolve("vitest/node"));
+  expect(fixtureVitest.startsWith(dependencies + sep)).toBe(true);
+  const fixtureFile = statSync(fixtureVitest);
+  const enclosingFile = statSync(enclosingVitest);
+  expect(fixtureFile.nlink).toBe(1);
+  expect([fixtureFile.dev, fixtureFile.ino]).not.toEqual([enclosingFile.dev, enclosingFile.ino]);
   write(root, ".gitignore", "node_modules\n/reports/\n/specs/\n");
   write(root, "vitest.config.mjs", 'export default { test: { name: "fixture", include: ["test/**/*.test.ts"] } };\n');
   const observations = join(root, "reports/setup.jsonl");
@@ -46,7 +85,7 @@ it("isolates native dependency imports for cold HEAD and both causal setups", ()
   write(root, "package.json", JSON.stringify({ type: "module", scripts: { "setup:offline": "node audit-setup.mjs" } }));
   write(root, "audit-setup.mjs", [
     'import { appendFileSync, readFileSync, symlinkSync } from "node:fs";',
-    `symlinkSync(${JSON.stringify(join(repo, "node_modules"))}, "node_modules", "dir");`,
+    `symlinkSync(${JSON.stringify(dependencies)}, "node_modules", "dir");`,
     `const fixture = JSON.parse(readFileSync(${JSON.stringify(causalFixtureFile)}, "utf8"));`,
     'const answer = readFileSync("answer.ts", "utf8").trim();',
     'const importMethod = process.env.PNPM_CONFIG_PACKAGE_IMPORT_METHOD;',
