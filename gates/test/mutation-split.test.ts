@@ -359,6 +359,40 @@ describe("mutation gate: strict compact shadow receipt", () => {
     });
   });
 
+  it("records trimmed compact selectors without changing the effective report or verdict", async () => {
+    const second = "packages/elements/src/y.ts";
+    const selectors = [`${second}:5-10`, `${elementFile}:3-9`];
+    const ranges = [`${elementFile}:3-7`, `${second}:5-8`];
+    const fixture = tools({ [elementFile]: 7, [second]: 8 }, killed);
+    const runStryker = vi.fn(fixture.stryker);
+    const observed = { ...fixture, stryker: runStryker };
+    const control = await gate(observed, [compact, "--files", selectors.join(",")]);
+    const padded = await gate(observed, [compact, "--files", ` \t${selectors.join(" \t,\t ")}\t `]);
+
+    expect(control.code).toBe(0);
+    expect(padded.code).toBe(0);
+    expect(control.out).toEqual([
+      "mutation: 2 mutants on the changed lines of 2 files, none survived; 0 timeouts, 0 compile errors, 0 zero-mutant entries; 0 equivalent records",
+    ]);
+    expect(padded.out).toEqual(control.out);
+    expect(runStryker.mock.calls).toEqual([
+      [ranges, "stryker.elements.config.json"],
+      [ranges, "stryker.elements.config.json"],
+    ]);
+
+    const receipt = {
+      configuration: "stryker.elements.config.json", testSelection: "full", ranges, zeroEntries: [],
+      mutants: ([[elementFile, 3], [second, 5]] as const).map(([path, line]) => ({
+        path, status: "Killed", mutatorName: "ConditionalExpression", replacement: "true", static: false, coveredBy: [],
+        location: { start: { line, column: 3 }, end: { line, column: 9 } },
+      })),
+    };
+    expect(shadowReceipt(control.err)).toMatchObject({ ...receipt, selectors });
+    const paddedReceipt = shadowReceipt(padded.err);
+    expect(paddedReceipt).toMatchObject(receipt);
+    expect(paddedReceipt).toMatchObject({ selectors });
+  });
+
   it.each([[elementFile, 12], [gateFile, 1]])("rejects a raw mutant outside the effective selection in %s at line %i", async (path, line) => {
     const contaminated: FakeStryker = (_ranges, files) => {
       const inventory: Record<string, object[]> = { [elementFile]: [mutant("1", 1, "Killed")] };
