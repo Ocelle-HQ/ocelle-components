@@ -155,12 +155,13 @@ interface DescriptorCase {
   readonly adapter?: "native" | "legacy";
   readonly committedEntry?: "absent" | "bad-json" | "missing-label";
   readonly committedLedger?: "absent" | "abbreviated";
+  readonly exemption?: boolean;
   readonly workingFile?: string;
   readonly workingState?: "edited" | "unreadable" | "removed";
 }
 
 async function checkDescriptor({
-  adapter = "native", committedEntry, committedLedger, workingFile, workingState,
+  adapter = "native", committedEntry, committedLedger, exemption, workingFile, workingState,
 }: DescriptorCase = {}) {
   const root = mkdtempSync(join(tmpdir(), "story-helper-metadata-"));
   const file = declaration.path;
@@ -206,6 +207,8 @@ async function checkDescriptor({
     if (committedEntry !== "absent") {
       put(`${phaseDir}/${descriptor}`, committedEntry === "bad-json" ? "{" : JSON.stringify({ version: 1, entries: [entry] }));
     }
+    const exemptionFile = join(root, phaseDir, "tdd-exempt.md");
+    if (exemption === true) put(`${phaseDir}/tdd-exempt.md`, "recorded ordinary exemption\n");
     const head = commit("record final tests and replay declaration");
     if (workingFile !== undefined && workingState !== "removed") put(`${phaseDir}/${workingFile}`, "working-only change\n");
     if (workingFile !== undefined && workingState === "removed") rmSync(join(root, phaseDir, workingFile));
@@ -240,9 +243,13 @@ async function checkDescriptor({
       emit: (report) => { reports.push(report); },
     });
     expect(reports).toHaveLength(1);
-    expect(checks.at(-1)).toMatchObject({ mode: "head", revision: head, selection: { extra: [file] } });
-    expect(checks.at(-1)?.testHelperOverlays).toBeUndefined();
-    return { calls, checks, entry, head, producer, report: reports[0] };
+    const ordinaryExemption = exemption === true && committedEntry === "absent" && committedLedger === "absent";
+    const ordinaryHead = checks.at(-1);
+    expect(ordinaryHead?.mode).toBe(ordinaryExemption ? undefined : "head");
+    expect(ordinaryHead?.revision).toBe(ordinaryExemption ? undefined : head);
+    expect(ordinaryHead?.selection.extra).toEqual(ordinaryExemption ? undefined : [file]);
+    expect(ordinaryHead?.testHelperOverlays).toBeUndefined();
+    return { calls, checks, entry, exemptionFile, head, producer, report: reports[0] };
   } finally {
     rmSync(root, { force: true, recursive: true });
   }
@@ -276,6 +283,43 @@ describe("committed descriptor admission during phase checks", () => {
     expect(checks[0]?.exactProducerRevision).toBeUndefined();
     expect(checks[1]?.testHelperOverlays).toBeUndefined();
     expect(report).toMatchObject({ status: "pass", problems: [] });
+  });
+
+  it("uses the recorded exemption for an ordinary phase without signed red evidence", async () => {
+    const { checks, report, exemptionFile, head } = await checkDescriptor({
+      committedEntry: "absent", committedLedger: "absent", exemption: true,
+    });
+    expect(checks).toEqual([]);
+    expect(report).toEqual({ phase: "1", status: "exempt", reason_file: exemptionFile, head });
+  });
+
+  it("continues ordinary replay when a signed red exists alongside a stale exemption", async () => {
+    const { checks, report, producer } = await checkDescriptor({ committedEntry: "absent", exemption: true });
+    expect(checks.map(({ mode }) => mode)).toEqual(["red", "base", "head"]);
+    expect(report).toMatchObject({ status: "pass", red_commits: [{ sha: producer, exit_code: 1 }], head_exit: 0 });
+  });
+
+  it("fails an ordinary phase with neither signed red evidence nor an exemption and still checks the head", async () => {
+    const { checks, report } = await checkDescriptor({ committedEntry: "absent", committedLedger: "absent" });
+    expect(checks.map(({ mode }) => mode)).toEqual(["base", "head"]);
+    expect(report).toMatchObject({
+      status: "fail", red_commits: [], head_exit: 0,
+      problems: ["no red commit recorded (red.sh) and no tdd-exempt.md"],
+    });
+  });
+
+  it("refuses a committed helper declaration with no producer despite an ordinary exemption", async () => {
+    const { checks, report } = await checkDescriptor({ committedLedger: "absent", exemption: true });
+    expect(checks.map(({ mode }) => mode)).toEqual(["head"]);
+    const problem = `${descriptor}: entry has no committed producer label`;
+    expect(report).toMatchObject({
+      status: "fail", red_commits: [], final_tests_on_base_exit: 2, head_exit: 0,
+      problems: ["no red commit recorded (red.sh) and no tdd-exempt.md", `final tests on base: ${problem}`],
+      focused: {
+        base: { evidence: { status: "invalid", assertions: [], problem }, selected: [] },
+        head: { evidence: { status: "green" } },
+      },
+    });
   });
 
   it.each([
