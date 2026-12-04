@@ -1,0 +1,100 @@
+name: Hosted Plants Phase 1 tests-only red proof
+on:
+  push:
+    branches: [ci/056-phase-1-red-0a5d2bf4]
+permissions:
+  contents: read
+env:
+  SPECIFY_FEATURE_DIRECTORY: specs/056-plants-shard-scaling
+  SPECIFY_FEATURE_NO_PERSIST: '1'
+jobs:
+  red:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0a5d2bf49c84f51dc95f2e0037e0757fdf9edc61
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Record the canonical assertion red
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/plants-phase-1-red"
+          mkdir "$out"
+          payload=0a5d2bf49c84f51dc95f2e0037e0757fdf9edc61
+          scaffold=4c06c796837aa7dd69149757467f864db20b1bd4
+          tree=f272cd712cd88d15685b0ae2d4a92611d5d6744d
+          test "$(git rev-parse HEAD)" = "$payload"
+          test "$(git rev-parse HEAD^)" = "$scaffold"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$tree"
+          test "$(git rev-parse "$GITHUB_SHA^")" = "$payload"
+          test "$(git diff --name-only "$payload" "$GITHUB_SHA")" = '.github/workflows/plants-phase-1-red.yml'
+          test -z "$(git status --porcelain)"
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg workflow "$GITHUB_SHA" \
+            --arg payload "$payload" --arg scaffold "$scaffold" --arg tree "$tree" \
+            '{run: $run, attempt: $attempt, workflow: $workflow, payload: $payload, scaffold: $scaffold, tree: $tree}' > "$out/revisions.json"
+
+          minimum_bytes=$((12844 * 1024 * 1024))
+          driver=$(docker info --format '{{.Driver}}')
+          docker_root=$(docker info --format '{{.DockerRootDir}}')
+          replay_tmp=$(node -p 'require("node:os").tmpdir()')
+          record_storage() {
+            printf 'Docker driver %s\nMinimum available bytes %s\n' "$driver" "$minimum_bytes"
+            df -PB1 -- "$PWD" "$replay_tmp" "$RUNNER_TEMP" "$docker_root"
+            df -Pi -- "$PWD" "$replay_tmp" "$RUNNER_TEMP" "$docker_root"
+            if test -d /var/lib/containerd; then
+              df -PB1 -- /var/lib/containerd
+              df -Pi -- /var/lib/containerd
+            fi
+          }
+          require_storage() {
+            local path=$1 available
+            available=$(df -PB1 -- "$path" | awk 'NR == 2 { print $4 }')
+            if (( available < minimum_bytes )); then
+              printf 'Insufficient space on %s for the exact Docker replay\n' "$path" >&2
+              return 1
+            fi
+          }
+          record_storage > "$out/storage-before.txt"
+          trap 'record_storage > "$out/storage-after.txt" || true' EXIT
+          require_storage "$PWD"
+          require_storage "$replay_tmp"
+          require_storage "$RUNNER_TEMP"
+          require_storage "$docker_root"
+          if test -d /var/lib/containerd; then require_storage /var/lib/containerd; fi
+
+          dir="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          bash .specify/extensions/story/scripts/red.sh 1 phase | tee "$out/red.json"
+          cp "$dir/red-phase.log" "$out/"
+          if test -f "$dir/red-commits"; then cp "$dir/red-commits" "$out/"; fi
+          jq -e --arg head "$payload" '
+            .phase == "1" and .label == "phase" and .sha == $head and
+            .tests_only and .red and .recorded and .exit_code == 1 and (.resumed == false) and
+            .evidence.status == "red" and
+            ([.selected[] | [.file, .project]] | sort) == [
+              ["gates/test/integration/plants-hosted.test.ts", "gates-integration"],
+              ["gates/test/plants-hosted-plan.test.ts", "gates"],
+              ["gates/test/plants-hosted-verdict.test.ts", "gates"]
+            ] and
+            ([.evidence.assertions | group_by(.file)[] | length] == [17, 22, 15]) and
+            ([.evidence.assertions[] |
+              select(.file == "gates/test/integration/plants-hosted.test.ts" and
+                .source.text == "expect(observed).toMatchObject({" and .source.line == 478 and
+                (.diagnostic | startswith("expected null to match object"))) |
+              .test | sub("^the ordinary Plants caller with real Visual and Axe > keeps real legacy judgment and captures the reached work for "; "")
+            ] | sort) == [
+              "axe/error-bad-exceptions", "axe/fail-unlabelled-button", "axe/pass-labelled-button",
+              "visual/error-no-engine", "visual/fail-missing-baseline", "visual/pass-unused-face"
+            ]
+          ' "$out/red.json" >/dev/null
+          test "$(cat "$dir/red-commits")" = "phase $payload"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: plants-phase-1-red-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/plants-phase-1-red/
+          if-no-files-found: warn
+          retention-days: 7
