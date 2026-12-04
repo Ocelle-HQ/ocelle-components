@@ -7,7 +7,9 @@ in_scope: [111]
 out_of_scope: [11, 68, 96, 112]
 semver: none
 spec_prompt: "From #111 and triage/050-shared-test-data-red-evidence.md, make the Ocelle red-evidence lifecycle handle assertion failures caused by changed shared test fixtures or registry expectations. Design a reviewable causal proof or a recorded acceptance path with independent red/green replay evidence. Keep the tests-only red requirement, exact runnable inventory, unrelated failure guard, and setup and load error rejection. Verify test-first on a representative release-like mixed red commit, a coincident unrelated failure, a green control, and replay and history folding on the recorded SHAs. Keep #11 release delivery, #112 observer pins, and authorizing an exemption outside this mission."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T00:52:28Z
 ---
 
 # Triage 050 — Red evidence for shared test data
