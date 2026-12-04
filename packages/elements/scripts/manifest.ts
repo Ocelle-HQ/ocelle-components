@@ -3,7 +3,8 @@
 // Lit plugin over packages/elements/src/ocelle-*.ts and their reachable internal superclass modules (op 063), as
 // its CLI does with custom-elements-manifest.config.mjs, and the output is normalised: the internal bases' modules are
 // removed, so the manifest publishes the element modules only, while the members an element inherits from a base stay
-// listed on it with `inheritedFrom` and its superclass names the base, as the analyzer writes them (no fold).
+// listed on it with `inheritedFrom` and its superclass names the base. For shadowed inherited fields, the metadata
+// and origin come from the nearest internal declaration.
 // Every element declaration states its slots, events, CSS parts and CSS custom
 // properties, empty when it has none (FR-007); `IconName` in a type is expanded to the union of the icon names, read
 // from the `IconName` type of src/icons.ts (US1-11); modules are ordered by path, by code point; members and attributes
@@ -149,8 +150,7 @@ function superclassImport(file: TypeScript.SourceFile, name: string): string | u
   return undefined;
 }
 
-/** The exact source inputs shared by the package writer, gate and raw CLI. */
-export function manifestSources(pkg: string): TypeScript.SourceFile[] {
+function selectSources(pkg: string, parents: Map<string, string>): TypeScript.SourceFile[] {
   const src = join(pkg, "src");
   if (!existsSync(src)) return [];
   const dir = realpathSync(src);
@@ -198,8 +198,10 @@ export function manifestSources(pkg: string): TypeScript.SourceFile[] {
       if (specifier !== undefined) {
         const target = posix.join(posix.dirname(path), specifier);
         visit(load(target, posix.normalize(specifier)), parent);
+        parents.set(name, parent);
       } else if (input.classes.has(parent)) {
         visit(input, parent);
+        parents.set(name, parent);
       } else {
         external.add(parent);
       }
@@ -218,14 +220,78 @@ export function manifestSources(pkg: string): TypeScript.SourceFile[] {
   return [...inputs.values()].map(({ file }) => file);
 }
 
+/** The exact source inputs shared by the package writer, gate and raw CLI. */
+export function manifestSources(pkg: string): TypeScript.SourceFile[] {
+  return selectSources(pkg, new Map());
+}
+
+function isElementModule(path: unknown): boolean {
+  return typeof path === "string" && posix.dirname(path) === "src" && element.test(posix.basename(path));
+}
+
+interface ClassFields {
+  readonly name: string;
+  readonly path: string;
+  readonly fields: ReadonlyMap<string, Json>;
+}
+
+function nearestInheritedField(member: Json, chain: readonly ClassFields[]): Json {
+  const { name, inheritedFrom } = member;
+  if (member.kind !== "field" || typeof name !== "string" || !isObject(inheritedFrom)) return member;
+  const reported = chain.findIndex((owner) =>
+    owner.name === inheritedFrom.name && owner.path === inheritedFrom.module && owner.fields.has(name));
+  if (reported <= 0 || isElementModule(chain[reported]?.path)) return member;
+  const nearest = chain.slice(0, reported).find(({ fields }) => fields.has(name));
+  if (nearest === undefined || isElementModule(nearest.path)) return member;
+  return { ...nearest.fields.get(name), inheritedFrom: { name: nearest.name, module: nearest.path } };
+}
+
+function fieldChain(start: string, parents: ReadonlyMap<string, string>, fieldsByClass: ReadonlyMap<string, ClassFields>): ClassFields[] {
+  const chain: ClassFields[] = [];
+  for (let name: string | undefined = start; name !== undefined; name = parents.get(name)) {
+    const own = fieldsByClass.get(name);
+    if (own !== undefined) chain.push(own);
+  }
+  return chain;
+}
+
+function inheritedFieldPlugin(parents: ReadonlyMap<string, string>): Plugin {
+  const fieldsByClass = new Map<string, ClassFields>();
+  return {
+    name: "ocelle: nearest inherited field",
+    moduleLinkPhase({ moduleDoc }: { readonly moduleDoc: { readonly path: string; readonly declarations?: unknown } }) {
+      for (const declaration of list(moduleDoc.declarations)) {
+        if (declaration.kind !== "class" || typeof declaration.name !== "string") continue;
+        const fields = new Map<string, Json>();
+        for (const member of list(declaration.members)) {
+          if (member.kind === "field" && typeof member.name === "string") fields.set(member.name, member);
+        }
+        // The original rows still receive the analyzer's initializer resolution before inheritance links them.
+        fieldsByClass.set(declaration.name, { name: declaration.name, path: moduleDoc.path, fields });
+      }
+    },
+    packageLinkPhase({ customElementsManifest }: { readonly customElementsManifest: { readonly modules: unknown } }) {
+      for (const module of list(customElementsManifest.modules)) {
+        if (!isElementModule(module.path)) continue;
+        for (const declaration of list(module.declarations)) {
+          if (declaration.kind !== "class" || typeof declaration.name !== "string" || !Array.isArray(declaration.members)) continue;
+          const chain = fieldChain(declaration.name, parents, fieldsByClass);
+          // Package linking may have merged in the deeper field's type and overwritten the source of the whole row.
+          declaration.members = list(declaration.members).map((member) => nearestInheritedField(member, chain));
+        }
+      }
+    },
+  };
+}
+
 export function generate(root: string): Promise<Manifest> {
   return Promise.resolve().then(() => {
     const pkg = join(root, packageDir);
-    const sources = manifestSources(pkg);
+    const parents = new Map<string, string>();
+    const sources = selectSources(pkg, parents);
     if (sources.length === 0) throw new Error(`no element module ${packageDir}/src/ocelle-*.ts under ${root}`);
-    const analysed = create({ modules: sources, plugins: litPlugin() });
-    const modules = list(analysed.modules).filter(({ path }) =>
-      typeof path === "string" && posix.dirname(path) === "src" && element.test(posix.basename(path)));
+    const analysed = create({ modules: sources, plugins: [...litPlugin(), inheritedFieldPlugin(parents)] });
+    const modules = list(analysed.modules).filter(({ path }) => isElementModule(path));
     const icons = join(pkg, "src", iconsFile);
     return normalise({ ...analysed, modules }, existsSync(icons) ? iconNames(readFileSync(icons, "utf8")) : []);
   });
