@@ -1,0 +1,5 @@
+# Squad round 2: refute
+
+| ID | Verdict | Kind | Decision | Reason |
+|----|---------|------|----------|--------|
+| PLAN-FRESH-2-001 | confirmed | fix | - | Phase 1 step 5 includes the full plan, scheduling and verdict in each comparison arm. Step 6 adds a separate current-input eligibility check that is outside those arm measurements. On the first required run of a new tested merge, obtaining the required observations by running the standard plan spends the original initial-run budget before any candidate work. Running both concurrently cannot remove that runner work, and the eligibility decision still waits for the evidence and its verification. Count evidence acquisition and verification in first-use runner time and workflow-start-to-verdict timing. Report any exact-repeat reuse separately. If every new merge requires full standard observations to qualify, the first-use path remains advisory under the existing fallback. This extends the timing scope beyond the isolated complete plans already covered by PLAN-FRESH-1-001 and requires no operator fork. |

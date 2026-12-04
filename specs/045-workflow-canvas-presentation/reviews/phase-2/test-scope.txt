@@ -1,0 +1,5 @@
+packages/elements/test/workflow-canvas.test.ts
+packages/elements/test/workflow-canvas-viewport.test.ts
+packages/elements/test/workflow-canvas.touch.test.ts
+packages/elements/test/browser/workflow-canvas.test.ts
+packages/elements/test/workflow-canvas-grid.test.ts

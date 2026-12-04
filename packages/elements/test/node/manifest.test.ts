@@ -268,16 +268,16 @@ describe("generate(root) on other element sources", () => {
   // 008 research.md R-01, operator decision "analyse, then drop it" (2026-11-14): this replaces the pinned rule
   // "reads every src/ocelle-*.ts, its modules in path order, and nothing else of src/" with a stricter one. The
   // generator must read src/overlay.ts too, so an element's members inherited from the overlays' internal base are
-  // listed with inheritedFrom, while a base in any other file of src/ (helper.ts) is still not read, and no internal
-  // module is published: the published modules are the src/ocelle-*.ts ones only, in path order (constitution VIII:
-  // the reason for replacing a pinned test, recorded here).
-  it("reads every src/ocelle-*.ts and src/overlay.ts, and nothing else: a base in overlay.ts gives inherited members, one in helper.ts does not; the published modules are the ocelle-* ones only, in path order", async () => {
+  // listed with inheritedFrom, with no internal module published. Op 063 extends that proof to a reachable helper
+  // and keeps an unreferenced file outside the analyzer input.
+  it("inherits from overlay.ts and a reachable helper while publishing only ordered element modules", async () => {
     const dir = root({
       "packages/elements/src/ocelle-zeta.ts": element("ocelle-zeta"),
       "packages/elements/src/ocelle-alpha.ts": subclass("ocelle-alpha", "Alpha", "OcelleOverlay", "overlay.ts"),
       "packages/elements/src/ocelle-beta.ts": subclass("ocelle-beta", "Beta", "HelperBase", "helper.ts"),
       "packages/elements/src/overlay.ts": base("OcelleOverlay"),
       "packages/elements/src/helper.ts": base("HelperBase"),
+      "packages/elements/src/unrelated.ts": `export class HelperBase { /** An unrelated field. */ declare unrelated: boolean; }`,
       "packages/elements/src/ocelle-alpha.test.js": element("ocelle-test"),
     });
     const manifest = await generate(dir);
@@ -289,17 +289,83 @@ describe("generate(root) on other element sources", () => {
     };
     const inherited = (entry: Json, list: "members" | "attributes"): unknown[] => ((entry[list] ?? []) as Json[]).map((each) => [each.name, each.inheritedFrom ?? null]);
     const from = { name: "OcelleOverlay", module: "dist/overlay.js" };
-    expect({
+    const helper = { name: "HelperBase", module: "dist/helper.js" };
+    const observed = {
       paths: modules.map((module) => module.path),
       declarations: modules.flatMap((module) => ((module.declarations ?? []) as Json[]).map((each) => each.name)),
       alpha: { members: inherited(of("dist/ocelle-alpha.js"), "members"), attributes: inherited(of("dist/ocelle-alpha.js"), "attributes") },
       beta: { members: inherited(of("dist/ocelle-beta.js"), "members"), attributes: inherited(of("dist/ocelle-beta.js"), "attributes") },
-    }).toEqual({
+    };
+    expect(observed).toEqual({
       paths: ["dist/ocelle-alpha.js", "dist/ocelle-beta.js", "dist/ocelle-zeta.js"],
       declarations: ["Alpha", "Beta", "E"],
       alpha: { members: [["open", from], ["label", from]], attributes: [["open", from], ["label", from]] },
-      beta: { members: [], attributes: [] },
+      beta: { members: [["open", helper], ["label", helper]], attributes: [["open", helper], ["label", helper]] },
     });
+  });
+
+  it("inherits a nested grandbase through a shared internal base and a published superclass", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-alpha.ts": subclass("ocelle-alpha", "Alpha", "Middle", "form-control.ts"),
+      "packages/elements/src/ocelle-beta.ts": subclass("ocelle-beta", "Beta", "Middle", "form-control.ts"),
+      "packages/elements/src/ocelle-zeta.ts": subclass("ocelle-zeta", "Zeta", "Alpha", "ocelle-alpha.ts"),
+      "packages/elements/src/form-control.ts": `import { Grand } from "./helpers/grand.ts";
+export class Middle extends Grand { /** The middle property. */ declare middle: string; }`,
+      "packages/elements/src/helpers/grand.ts": `import { LitElement } from "lit";
+/** The grandbase.
+ * @fires {CustomEvent<string>} grand-changed - The grand event.
+ */
+export class Grand extends LitElement {
+  static override properties = { grand: { type: String, reflect: true } };
+  /** The grand property. */
+  declare grand: string;
+}`,
+      "packages/elements/src/helpers/unrelated.ts": `export class Grand { /** An unrelated field. */ declare unrelated: boolean; }`,
+      "packages/elements/src/node_modules/lit/index.ts": `export class LitElement { /** An external field. */ declare external: boolean; }`,
+    });
+    const modules = (await generate(dir)).modules as Json[];
+    const middle = { name: "Middle", module: "dist/form-control.js" };
+    const grand = { name: "Grand", module: "dist/helpers/grand.js" };
+    const inherited = (entry: Json, key: string): unknown[] =>
+      (entry[key] as Json[]).map(({ name, inheritedFrom }) => [name, inheritedFrom]);
+    const entries = modules.map((module) => {
+      const entry = declaration({ modules: [module] });
+      return {
+        path: module.path,
+        declarations: (module.declarations as Json[]).map(({ name }) => name),
+        superclass: entry.superclass,
+        members: inherited(entry, "members"),
+        attributes: inherited(entry, "attributes"),
+        events: inherited(entry, "events"),
+      };
+    });
+    const expected = {
+      members: [["middle", middle], ["grand", grand]],
+      attributes: [["grand", grand]],
+      events: [["grand-changed", grand]],
+    };
+    expect(entries).toEqual([
+      { path: "dist/ocelle-alpha.js", declarations: ["Alpha"], superclass: { name: "Middle", module: "dist/form-control.js" }, ...expected },
+      { path: "dist/ocelle-beta.js", declarations: ["Beta"], superclass: { name: "Middle", module: "dist/form-control.js" }, ...expected },
+      { path: "dist/ocelle-zeta.js", declarations: ["Zeta"], superclass: { name: "Alpha", module: "dist/ocelle-alpha.js" }, ...expected },
+    ]);
+  });
+
+  it("rejects a reachable superclass cycle before calling the analyzer", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-alpha.ts": subclass("ocelle-alpha", "Alpha", "First", "helpers/first.ts"),
+      "packages/elements/src/helpers/first.ts": `import { Second } from "./second.ts"; export class First extends Second {}`,
+      "packages/elements/src/helpers/second.ts": `import { First } from "./first.ts"; export class Second extends First {}`,
+    });
+    await expect(generate(dir)).rejects.toThrow("superclass cycle at src/helpers/first.ts: First");
+  });
+
+  it("rejects a relative superclass outside the package source tree", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-alpha.ts": subclass("ocelle-alpha", "Alpha", "Outside", "../outside.ts"),
+      "packages/elements/outside.ts": base("Outside"),
+    });
+    await expect(generate(dir)).rejects.toThrow("superclass source escapes src/: ../outside.ts");
   });
 
   it("leaves IconName unexpanded without src/icons.ts", async () => {
@@ -374,10 +440,10 @@ export class ${name} extends ${base} {
 // rule "folds the base's public members and attributes into the element's entry ... and adds no module, superclass or
 // inheritedFrom naming the base's source". The operator chose mission 008's rule with src/form-control.ts as a second
 // named base beside src/overlay.ts: the base's members are listed on the element with inheritedFrom, the superclass is
-// kept as the analyzer writes it, the base's module is not published, and a base in any other file of src/ is not read
-// (constitution VIII: the reason for replacing a pinned test, recorded here).
+// kept as the analyzer writes it and base modules are not published. Op 063 extends the same coverage to a reachable
+// base with a different filename.
 describe("generate(root) on an element derived from an internal base class (specs/010-feedback-forms FR-034, #27, O3-01; T030, T041c)", () => {
-  it("reads src/form-control.ts by name: its public members and attributes, focus() included, are listed on the element with inheritedFrom and the superclass names it; a base in base-control.ts gives nothing; the published modules are the ocelle-* ones only", async () => {
+  it("retains form-control and helper origins and public members while omitting internal modules", async () => {
     const dir = root({
       "packages/elements/src/form-control.ts": controlBase("FormControl"),
       "packages/elements/src/base-control.ts": controlBase("BaseControl"),
@@ -396,13 +462,15 @@ describe("generate(root) on an element derived from an internal base class (spec
     const beta = of("dist/ocelle-beta.js");
     const focus = (alpha.members as Json[] | undefined)?.find((member) => member.name === "focus");
     const from = { name: "FormControl", module: "dist/form-control.js" };
-    expect({
+    const other = { name: "BaseControl", module: "dist/base-control.js" };
+    const observed = {
       paths: modules.map((module) => module.path),
       declarations: modules.flatMap((module) => ((module.declarations ?? []) as Json[]).map((each) => each.name)),
       alpha: { members: inherited(alpha, "members"), attributes: inherited(alpha, "attributes"), superclass: alpha.superclass },
       focus: { kind: focus?.kind, parameters: focus?.parameters, described: typeof focus?.description === "string" && focus.description !== "" },
       beta: { members: inherited(beta, "members"), attributes: inherited(beta, "attributes") },
-    }).toEqual({
+    };
+    expect(observed).toEqual({
       paths: ["dist/ocelle-alpha.js", "dist/ocelle-beta.js"],
       declarations: ["Alpha", "Beta"],
       alpha: {
@@ -411,7 +479,10 @@ describe("generate(root) on an element derived from an internal base class (spec
         superclass: { name: "FormControl", module: "dist/form-control.js" },
       },
       focus: { kind: "method", parameters: [{ name: "options", optional: true, type: { text: "FocusOptions" } }], described: true },
-      beta: { members: [["label", null]], attributes: [["label", null]] },
+      beta: {
+        members: [["label", null], ["name", other], ["form", other], ["checkValidity", other], ["focus", other]],
+        attributes: [["label", null], ["name", other]],
+      },
     });
   });
 });
@@ -2285,5 +2356,246 @@ describe("normalise(raw, names, exists): references the walk leaves alone, and e
     const raw = rawOf(rawModule("src/ocelle-a.ts", [rawElement("A", "ocelle-a")], [stray, own("A", "src/ocelle-a.ts")]));
     const out = normalise(raw, [], recording(["src/ocelle-a.ts"]).exists);
     expect(exportsOf(out, "dist/ocelle-a.js")).toEqual([own("A", "dist/ocelle-a.js"), definition("ocelle-a", "A", "dist/ocelle-a.js"), definition("ocelle-gone", "Gone", "dist/ocelle-a.js")]);
+  });
+});
+
+describe("generate(root) with a field overridden by an internal superclass", () => {
+  it("keeps the nearer declaration's metadata and origin beside the disjoint grandbase field", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-review.ts": `import { Middle } from "./form-control.ts";
+/** Review element.
+ * @tagname ocelle-review
+ */
+export class Review extends Middle {}`,
+      "packages/elements/src/form-control.ts": `import { Grand } from "./helpers/grand.ts";
+export class Middle extends Grand {
+  /** The nearest declaration. */
+  override label: string = "near";
+}`,
+      "packages/elements/src/helpers/grand.ts": `export class Grand {
+  /** The deeper declaration. */
+  label: string | undefined = "far";
+  /** A separate grandbase field. */
+  grand: string = "present";
+}`,
+    });
+    const manifest = await generate(dir);
+    const published = (manifest.modules as Json[]).map(({ path, declarations }) => ({
+      path,
+      declarations: (declarations as Json[]).map(({ name, superclass, members }) => ({ name, superclass, members })),
+    }));
+    expect(published).toEqual([{
+      path: "dist/ocelle-review.js",
+      declarations: [{
+        name: "Review",
+        superclass: { name: "Middle", module: "dist/form-control.js" },
+        members: [
+          {
+            name: "label",
+            kind: "field",
+            description: "The nearest declaration.",
+            default: '"near"',
+            type: { text: "string" },
+            inheritedFrom: { name: "Middle", module: "dist/form-control.js" },
+          },
+          {
+            name: "grand",
+            kind: "field",
+            description: "A separate grandbase field.",
+            default: '"present"',
+            type: { text: "string" },
+            inheritedFrom: { name: "Grand", module: "dist/helpers/grand.js" },
+          },
+        ],
+      }],
+    }]);
+  });
+});
+
+describe("generate(root) with overlapping inherited manifest rows", () => {
+  it("preserves the nearest own rows, their independent kinds and the published override", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-review.ts": `import { Middle } from "./form-control.ts";
+/** Review element.
+ * @tagname ocelle-review
+ */
+export class Review extends Middle {}`,
+      "packages/elements/src/ocelle-direct.ts": `import { Middle } from "./form-control.ts";
+/** Direct element.
+ * @tagname ocelle-direct
+ * @attr {boolean} display-label - The published attribute.
+ * @fires {CustomEvent<boolean>} label-changed - The published event.
+ */
+export class Direct extends Middle {
+  /** The published field. */
+  override label: string = "direct";
+}`,
+      "packages/elements/src/form-control.ts": `import { Grand } from "./helpers/grand.ts";
+/** Middle.
+ * @attr {string} display-label - The nearest attribute.
+ * @fires {CustomEvent<string>} label-changed - The nearest event.
+ */
+export class Middle extends Grand {
+  /** The nearest field. */
+  override label: string = "near";
+}`,
+      "packages/elements/src/helpers/grand.ts": `/** Grand.
+ * @attr {number} display-label - The deeper attribute.
+ * @fires {CustomEvent<number>} label-changed - The deeper event.
+ * @attr {boolean} grand-only - A separate attribute.
+ * @fires {Event} display-label - An event sharing the attribute name.
+ */
+export class Grand {
+  /** The deeper field. */
+  label: string | number = 42;
+  /** A separate field. */
+  count: number = 1;
+}`,
+    });
+    const manifest = await generate(dir);
+    const modules = manifest.modules as Json[];
+    const leaves = modules.map(({ path, declarations }) => ({ path, declarations: declarations as Json[] }));
+    const superclass = { name: "Middle", module: "dist/form-control.js" };
+    expect(leaves.map(({ path, declarations }) => ({
+      path, declarations: declarations.map(({ name, superclass }) => ({ name, superclass })),
+    }))).toEqual([
+      { path: "dist/ocelle-direct.js", declarations: [{ name: "Direct", superclass }] },
+      { path: "dist/ocelle-review.js", declarations: [{ name: "Review", superclass }] },
+    ]);
+
+    const middle = { name: "Middle", module: "dist/form-control.js" };
+    const grand = { name: "Grand", module: "dist/helpers/grand.js" };
+    const count = { kind: "field", name: "count", description: "A separate field.", type: { text: "number" }, default: "1", inheritedFrom: grand };
+    const separateAttribute = { name: "grand-only", description: "A separate attribute.", type: { text: "boolean" }, inheritedFrom: grand };
+    const separateEvent = { name: "display-label", description: "An event sharing the attribute name.", type: { text: "Event" }, inheritedFrom: grand };
+    const direct = leaves[0]?.declarations[0];
+    const review = leaves[1]?.declarations[0];
+
+    expect(review?.members).toEqual([
+      { kind: "field", name: "label", description: "The nearest field.", type: { text: "string" }, default: '"near"', inheritedFrom: middle }, count,
+    ]);
+    expect.soft(review?.attributes).toEqual([
+      { name: "display-label", description: "The nearest attribute.", type: { text: "string" }, inheritedFrom: middle }, separateAttribute,
+    ]);
+    expect.soft(review?.events).toEqual([
+      { name: "label-changed", description: "The nearest event.", type: { text: "CustomEvent<string>" }, inheritedFrom: middle }, separateEvent,
+    ]);
+    expect({ members: direct?.members, attributes: direct?.attributes, events: direct?.events }).toEqual({
+      members: [{ kind: "field", name: "label", description: "The published field.", type: { text: "string" }, default: '"direct"' }, count],
+      attributes: [{ name: "display-label", description: "The published attribute.", type: { text: "boolean" } }, separateAttribute],
+      events: [{ name: "label-changed", description: "The published event.", type: { text: "CustomEvent<boolean>" } }, separateEvent],
+    });
+  });
+});
+
+describe("generate(root) hosted superclass coverage", () => {
+  it("follows a parent-relative import through an ancestor in the same helper file", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-review.ts": `import { Middle as Middle } from "./helpers/ocelle-internal.ts";
+/** A review element.
+ * @tagname ocelle-review
+ */
+export class Review extends Middle {}`,
+      "packages/elements/src/helpers/ocelle-internal.ts": `import { Grand } from "../grand.ts";
+export class Local extends Grand {
+  /** The same-file property. */
+  local: string = "local";
+}
+export class Middle extends Local {
+  /** The immediate property. */
+  middle: string = "middle";
+}`,
+      "packages/elements/src/grand.ts": `export class Grand {
+  /** The parent-relative property. */
+  grand: string = "grand";
+}`,
+    });
+    const manifest = await generate(dir);
+    const modules = manifest.modules as Json[];
+    expect(modules.map(({ path, declarations }) => ({
+      path,
+      declarations: (declarations as Json[]).map(({ name, tagName, superclass, members }) => ({ name, tagName, superclass, members })),
+    }))).toEqual([{
+      path: "dist/ocelle-review.js",
+      declarations: [{
+        name: "Review", tagName: "ocelle-review", superclass: { name: "Middle", module: "dist/helpers/ocelle-internal.js" },
+        members: [
+          { kind: "field", name: "middle", type: { text: "string" }, default: '"middle"', description: "The immediate property.", inheritedFrom: { name: "Middle", module: "dist/helpers/ocelle-internal.js" } },
+          { kind: "field", name: "local", type: { text: "string" }, default: '"local"', description: "The same-file property.", inheritedFrom: { name: "Local", module: "dist/helpers/ocelle-internal.js" } },
+          { kind: "field", name: "grand", type: { text: "string" }, default: '"grand"', description: "The parent-relative property.", inheritedFrom: { name: "Grand", module: "dist/grand.js" } },
+        ],
+      }],
+    }]);
+  });
+
+  it.each([
+    { kind: "an alias that changes the declaring name", binding: "Base as Parent", base: "Base", message: "the manifest analyzer cannot link aliased superclass Parent in src/ocelle-review.ts" },
+    { kind: "an undeclared import", binding: "Parent", base: "Other", message: "superclass Parent is not declared in src/helpers/base.ts" },
+  ])("rejects $kind with its exact diagnostic", async ({ binding, base, message }) => {
+    const dir = root({
+      "packages/elements/src/ocelle-review.ts": `import { ${binding} } from "./helpers/base.ts";
+/** A review element.
+ * @tagname ocelle-review
+ */
+export class Review extends Parent {}`,
+      "packages/elements/src/helpers/base.ts": `export class ${base} {}`,
+    });
+    await expect(generate(dir)).rejects.toThrow(new Error(message));
+  });
+
+  function linkedSourceRoot() {
+    const dir = root({
+      "packages/elements/src/ocelle-review.ts": `import { Base } from "./helpers/reference.ts";
+/** A review element.
+ * @tagname ocelle-review
+ */
+export class Review extends Base {}`,
+      "packages/elements/src/helpers/base.ts": `export class Base {
+  /** A property in the permitted tree. */
+  label: string = "inside";
+}`,
+      "packages/elements/outside.ts": "export class Base {}",
+    });
+    const pkg = join(dir, "packages/elements");
+    return { dir, pkg, link: join(pkg, "src/helpers/reference.ts") };
+  }
+
+  it("retains provenance for a linked source resolved inside src", async () => {
+    const { symlinkSync } = await import("node:fs");
+    const { dir, link } = linkedSourceRoot();
+    symlinkSync("base.ts", link);
+    const manifest = await generate(dir);
+    const modules = manifest.modules as Json[];
+    expect(modules.map(({ path, declarations }) => ({ path, members: (declarations as Json[])[0]?.members }))).toEqual([{
+      path: "dist/ocelle-review.js",
+      members: [{ kind: "field", name: "label", type: { text: "string" }, default: '"inside"', description: "A property in the permitted tree.", inheritedFrom: { name: "Base", module: "dist/helpers/base.js" } }],
+    }]);
+  });
+
+  it.each([
+    { label: "the package parent itself", target: "." },
+    { label: "a sibling file outside src", target: "outside.ts" },
+  ])("rejects a link that resolves to $label with the source-boundary diagnostic", async ({ target }) => {
+    const { symlinkSync } = await import("node:fs");
+    const { dir, pkg, link } = linkedSourceRoot();
+    symlinkSync(join(pkg, target), link);
+    await expect(generate(dir)).rejects.toThrow(new Error("superclass source escapes src/: helpers/reference.ts"));
+  });
+
+  it("rejects a duplicate class between selected source modules", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-first.ts": "export class Duplicate {}",
+      "packages/elements/src/ocelle-second.ts": "export class Duplicate {}",
+    });
+    await expect(generate(dir)).rejects.toThrow(new Error("ambiguous superclass declaration Duplicate in src/ocelle-first.ts and src/ocelle-second.ts"));
+  });
+
+  it("rejects a selected local class that has the same name as an external superclass", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-first.ts": `import { External } from "example-external";
+export class First extends External {}`,
+      "packages/elements/src/ocelle-second.ts": "export class External {}",
+    });
+    await expect(generate(dir)).rejects.toThrow(new Error("external superclass External conflicts with a selected class"));
   });
 });

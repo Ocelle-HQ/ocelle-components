@@ -68,7 +68,8 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
 
 ## 1. Triage
 
-1. Delegate to `triage-tara` with the issue numbers. Scope check `triage`.
+1. Delegate to `triage-tara` with the issue numbers. Ask it to flag likely writes to the shared test Driver,
+   browser command registrations or owned scenarios in the triage record. Scope check `triage`.
 2. Run `$T/status.sh`. A `decision` of `missing` or `invalid`: stop.
 3. **Gate "triage"**: show decision, target, issues in and out of scope, semver and the record path. Options:
    `approve`, `reject`. Then run `$T/decide.sh approved` or `$T/decide.sh rejected` (it records your answer's
@@ -122,7 +123,12 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
 
 Run `$S/units.sh`. For each unit, in order:
 
-1. Delegate "implement phase N" to `implementer-ivan`. Scope `implement`.
+1. Before dispatching a phase with proposed shared test harness writes, check its
+   [shared test Driver handoff](../../../tooling/speckit/README.md#shared-test-driver-handoff) against the
+   committed plan, current base and latest available peer revisions. Include the compared pins and ownership
+   dispositions in the existing handoff. Refresh affected rows before dispatch and resolve pending overlapping
+   writes with the peer owner. Continue unrelated assignments. Delegate "implement phase N" to
+   `implementer-ivan`. Scope `implement`.
 2. Batches of up to three rounds, five batches at most:
    - `$S/tdd-check.sh N` (it writes `tdd-check.json`; do not interpret it beyond reporting it);
    - delegate "review phase N" to `reviewer-renata`; scope `review`; run `$S/verdict.sh N`;

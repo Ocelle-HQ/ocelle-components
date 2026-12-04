@@ -10,6 +10,9 @@ reference in `custom-elements.json` is now the shipped `dist/<name>.js` file ins
 each element has a `custom-element-definition` export for its tag, after the module's other exports. A reference to a source that does not
 exist makes the manifest generator fail.
 
+**Form-select submits before its first render (#59, PATCH).** Forms read the selected value immediately after
+connecting or resetting a named `ocelle-form-select` with its options already present.
+
 **Compact workflow node cards (#117, MINOR).** Opt into a full-face selection button with type or provider
 text, a decorative icon and an optional token tint using `presentation`, `typeLabel`, `icon` and `iconTint`.
 The card preserves the stable selection request, host-managed focus and ordered accessible step context.
@@ -33,6 +36,12 @@ Authors can connect, reassign and disconnect named outcomes by mouse, keyboard o
 `ocelle-workflow-canvas-connection-request`. The host supplies connection changes after accepting requests.
 Both modes show supplied outcome relationships, including named unpositioned destinations. Follow reuses host-owned
 reveal, and empty runs expose a named focus destination.
+
+**Directional routes and compact cards in the workflow canvas (#118, MINOR).** The dot grid follows the graph
+through pan and zoom, arrowheads show each connection's direction, and the canvas groups Zoom out, Fit and
+Zoom in in a dock. A `WorkflowCanvasNode` can opt into compact display with a type label, icon and icon tint.
+Detailed cards remain the default. Both presentations retain native selection and the controlled graph,
+position and viewport requests.
 
 **Responsive app frames and keyboard navigation are a MINOR addition (mission 015, #12).** Applications can share
 one shell across mission, project and personal screens. The shell measures its own width, presents the same
@@ -426,6 +435,9 @@ An enabled interactive `ocelle-pill-tag` truncates a text that does not fit with
 
 ### Fixed
 
+- **Selection control accessible names (#70).** Decorative SVG titles and images stay out of the accessibility
+  tree for options, tabs and segments. Selected tab panels inherit the corrected name.
+- `ocelle-dialog` and `ocelle-drawer` keep Shift+Tab out of closed disclosure panels when wrapping focus on WebKit 17.4 (#71).
 - **Action row accessible names (#69).** Decorative leading and trailing artwork stays out of the accessibility
   tree in button and link modes. The visible title supplies the fallback name, and a blank moved host attribute
   clears its stored override.

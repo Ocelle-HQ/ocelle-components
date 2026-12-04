@@ -7691,7 +7691,7 @@
               "privacy": "public",
               "name": "graph",
               "kind": "field",
-              "description": "Ordered workflow steps and their supplied outcome connections.",
+              "description": "Ordered workflow steps and their supplied outcome connections. A step can set `compact` with optional\n`typeLabel`, `icon` and `iconTint` display inputs. An omitted `compact` uses the detailed card.",
               "default": "{ nodes: [], connections: [] }"
             },
             {
