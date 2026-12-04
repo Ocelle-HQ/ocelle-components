@@ -135,3 +135,7 @@ The normal Mutation planner selected one shard with 11 source lines from the rec
 pnpm run gate:mutation -- --base b02181df321238a96421db44b263cb4034b2bbd4 --files packages/elements/src/focusable.ts --plan
 pnpm exec stryker run stryker.elements.config.json --mutate 'packages/elements/src/focusable.ts:123-131,packages/elements/src/focusable.ts:194-194,packages/elements/src/focusable.ts:209-209' --testFiles packages/elements/test/focusable-details.test.ts --concurrency 2
 ```
+
+## Independent landing
+
+The integrated preview passed the seven focused Chromium checks and two strict-CSP first-summary probes. The reviewer verified the exact archived WebKit floor, built Chromium cases, mutation receipts and the folded replay. The final candidate requires full hosted CI, including Mutation and Plants. [Landing review](reviews/landing/round-1.md) · [PR #129 checks](https://github.com/Ocelle-HQ/ocelle-components/pull/129/checks)
