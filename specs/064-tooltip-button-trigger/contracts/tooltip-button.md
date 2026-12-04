@@ -1,0 +1,7 @@
+# Icon-only button as a tooltip trigger
+
+The first direct trigger can be an icon-only `ocelle-button` in button mode. Use its existing host name. With default tooltip mode, repeated bubble text adds no accessible description. With `describes`, nonempty tooltip text contributes exactly once to the actual native button and preserves its name and its ordered author descriptions. Using an accessible name and description with different strings makes the relationship visible in a real AX read.
+
+The tooltip owns only the exact description contribution it supplied. Its text, mode and trigger changes cannot overwrite the authored moved value or mirror. Existing empty author writes clear currently held author references. Removing a consumed raw attribute retains its current held value. Unlink removes the old actual element relationship as well as its text. Reattaching the same button or transferring to another tooltip applies only the current owner. Use actual elements resolved in the verified host tree. A raw ID must never cross a shadow boundary.
+
+Visual hover and keyboard focus use existing open/dismiss policies. Escape closes a shown bubble and leaves the inner button focused. Losing focus, leaving the trigger and disabling an open direct button trigger have separately verified close paths. Native triggers, other modes and the author's button behavior retain their existing contracts.
