@@ -7,7 +7,9 @@ in_scope: [48, 34]
 out_of_scope: [28, 31, 39, 40, 41, 42, 55, 66, 68, 112]
 semver: none
 spec_prompt: "From #48, #34 and triage/056-plants-shard-scaling.md, design and prove a Plants CI execution model that scales with Storybook growth, bounds runner disk cleanup and addresses growth pressure in the named Visual, Axe and Plants robustness integration tests. Preserve the full required Plants verdict, every plant outcome and complete Visual and Accessibility coverage. Verify a complete hosted candidate with all Plants shard jobs at or below 570 seconds, at least 4 GiB free at each shard's end and exact planned and observed coverage, and record comparable timing and disk evidence. Keep the local affected-selection policy in #66."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T02:16:28Z
 ---
 
 # Triage 056 for Plants shard scaling
