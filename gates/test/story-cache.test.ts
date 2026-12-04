@@ -276,3 +276,17 @@ it("keys the configured replay on the test-helper composer bytes", () => {
   };
   expect(checkKey(withHelpers, setup, changed).key).not.toBe(checkKey(withHelpers, setup, runtime).key);
 });
+
+it("keeps the ordinary cache key stable when only the helper composer changes", () => {
+  const withHelpers = { ...phase, testHelperOverlays: [verifiedHelper] };
+  const composer = "gates/lib/story-test-overlay.ts";
+  const changed: StoryCacheRuntime = { ...runtime,
+    runnerFile: (path) => path === composer ? "updated test-helper composer bytes" : runtime.runnerFile(path),
+  };
+  expect(checkKey(phase, setup, changed)).toEqual(initial());
+
+  const before = checkKey(withHelpers, setup, runtime);
+  const after = checkKey(withHelpers, setup, changed);
+  expect(after.key).not.toBe(before.key);
+  expect([before.reusable, after.reusable]).toEqual([true, true]);
+});
