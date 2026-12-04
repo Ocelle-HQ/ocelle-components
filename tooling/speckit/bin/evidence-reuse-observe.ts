@@ -244,6 +244,7 @@ const workflowSettings = ["name", "run-name", "permissions", "env", "defaults", 
 // mapping forms are out of scope. The hashed entries retain their nested source and step order.
 function workflowMapping(lines: readonly string[], depth: number): Map<string, WorkflowEntry> {
   const entries = new Map<string, WorkflowEntry>();
+  const normalizedKeys = new Set<string>();
   let entry: WorkflowEntry | undefined;
   for (const line of lines) {
     const content = line.trimStart();
@@ -255,12 +256,15 @@ function workflowMapping(lines: readonly string[], depth: number): Map<string, W
       requireEvidence(entry !== undefined, `${workflowAudit} an orphaned mapping entry`);
       entry.body.push(line);
     } else if (!content.startsWith("#")) {
-      const match = /^([a-z_][a-z0-9_-]*):(?: +(.*))?$/.exec(content);
-      const key = match?.[1];
-      requireEvidence(indentation === depth && key !== undefined && !entries.has(key),
+      const match = /^([A-Za-z_][A-Za-z0-9_-]*):(?: +(.*))?$/.exec(content);
+      const key = match?.[1] ?? "";
+      const normalizedKey = key.toLowerCase();
+      requireEvidence(indentation === depth && key !== "" && !normalizedKeys.has(normalizedKey),
         `${workflowAudit} an unsupported or duplicate mapping key`);
-      entry = { value: match?.[2] ?? "", body: [] };
+      const value = match?.[2] ?? "";
+      entry = { value: value.startsWith("#") ? "" : value, body: [] };
       entries.set(key, entry);
+      normalizedKeys.add(normalizedKey);
     }
   }
   return entries;
