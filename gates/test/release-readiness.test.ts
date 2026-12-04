@@ -139,6 +139,24 @@ describe("lineHits: the path-bound rules", () => {
       prose: lineHits("specs/030-release-v1/research.md", part("a line `NAME", "=value` whose name ends in TOKEN")),
     }).toEqual({ literal: ["env-assignment"], variable: [], empty: [], quotedEmpty: [], other: [], script: [], prose: [] });
   });
+
+  // Phase 2 review round 3 (O3-03): the spacing, quoting and line-separator cases of the two path-bound rules, each a
+  // hit keyed by its matched text (`matched`) or no hit (undefined).
+  it.each([
+    { name: "an .npmrc auth line with spaces around =", path: ".npmrc", line: part("_auth", "Token = ", alnum(24)), matched: "line" },
+    { name: "an .npmrc auth line with a quoted literal", path: ".npmrc", line: part("_auth", 'Token="', alnum(24), '"'), matched: part("_auth", 'Token="', alnum(24)) },
+    { name: "an indented env assignment", path: ".env", line: part("  DEPLOY", "_TOKEN=", alnum(12)), matched: "line" },
+    { name: "an env assignment exported after two spaces", path: ".env", line: part("export  DEPLOY", "_TOKEN=", alnum(12)), matched: "line" },
+    { name: "an env assignment with spaces around =", path: ".env", line: part("DEPLOY", "_TOKEN = ", alnum(12)), matched: "line" },
+    { name: "an env value that starts with an empty quote pair", path: ".env", line: part("DEPLOY", "_TOKEN=''", alnum(12)), matched: "line" },
+    { name: "an env value that holds a line separator", path: ".env", line: part("DEPLOY", "_TOKEN=", alnum(6), "\u2028", alnum(6)), matched: "line" },
+    { name: "nothing for a commented-out env assignment", path: ".env", line: part("# DEPLOY", "_TOKEN=", alnum(12)), matched: undefined },
+    { name: "nothing for an empty quoted env value followed by spaces", path: ".env", line: 'DEPLOY_TOKEN=""  ', matched: undefined },
+  ])("finds $name", ({ path, line, matched }) => {
+    const rule: SecretRule = path === ".npmrc" ? "npmrc-auth" : "env-assignment";
+    const text = matched === "line" ? line : matched;
+    expect(lineHits(path, line)).toEqual(text === undefined ? [] : [{ rule, valueSha256: sha256(text) }]);
+  });
 });
 
 /** A `git log -p -m` text (scanArgs) of the given commits, each adding or removing the given lines in its files. */
