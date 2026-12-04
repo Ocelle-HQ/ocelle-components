@@ -72,3 +72,8 @@ The phase 1 planner and evidence test drafts can be written on separate worktree
 ## Delivery
 
 Land advisory comparison tooling and diagnostic reporting after review and required CI. A separately reviewed, test-first promotion may change required selection only after exact first-use eligibility, parity and cost are independently demonstrated.
+
+## Phase 3: Account for first-use mutation work
+
+- [X] T034 [US1] Test the advisory ledger with pinned plan and hosted evidence. Cover omitted eligibility and unchanged work, paid evidence, job and artifact identity, failed dependency, and candidate savings that disappear when all acquisition work is counted.
+- [X] T035 [US1] Implement the read-only ledger and document its input contract. Count complete standard and candidate arms independently, including shared jobs and dependent workflow work. Establish assertion-level red/green replay and independent review. Required CI selection and the separately hosted #55 button measurement stay outside this increment.
