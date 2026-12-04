@@ -16,11 +16,11 @@
 ## Requirement Completeness
 
 - [x] No clarification markers remain.
-- [x] Requirements define exact identity, freshness, complete execution and report inventories, and all relevant failure outcomes.
-- [x] Retry count, effective deadlines, budget and hosted ceiling measurements are verifiable.
+- [x] Requirements establish exact identity, fresh original completion for the whole selection including an empty inventory, and exact terminal retry evidence.
+- [x] Retry count and effective deadlines are verifiable. One cutoff covers mixed configurations, local whole diff and full hosted shard time within existing ceilings.
 - [x] Success criteria and acceptance scenarios are testable independently of the selector, reporting and scheduling design.
-- [x] Edge cases cover same-span replacements, stale evidence, contradictory outcomes, exhausted budgets and mixed findings.
-- [x] The timing proof, promotion decision, existing gate behavior and adjacent mission scope are explicit.
+- [x] Edge cases cover same-span replacements, stale or fresh partial reports, contradictory outcomes, exhausted budgets and mixed findings. Terminal NoCoverage and an unfinished attempt are separate verdict cases.
+- [x] Exact candidate parity, invocation-scoped diagnostics, PR and callable release base and verdict checks, and the promotion decision are explicit.
 - [x] The pinned runner and hosted measurement assumptions are identified.
 
 ## Feature Readiness
@@ -32,4 +32,4 @@
 
 ## Notes
 
-The checklist passed. Exact selection, retry feasibility, timing and verdict parity still require the test-first and hosted evidence named in the specification.
+The checklist passed. Exact selection, original completion evidence, retry feasibility, actual deadlines and hosted headroom remain proof obligations before promotion.

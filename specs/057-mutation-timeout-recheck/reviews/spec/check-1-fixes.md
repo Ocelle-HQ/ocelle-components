@@ -1,0 +1,8 @@
+# Spec check 1 fixes
+
+| ID | Resolution | Where |
+| --- | --- | --- |
+| SPEC-1-01 | fixed | User Story 1 scenarios 3–4, FR-003–FR-004 and SC-002 define a shared cutoff for mixed runs and the normal whole-diff entry point. The local cutoff starts at gate entry under the existing 10/75-minute classes, while hosted time starts with the job. Setup and first-run time reduce the allowance, and shutdown and reporting have a measured reserve. Original local work retains its existing limits even when it outlasts the retry cutoff. |
+| SPEC-1-02 | fixed | User Story 1 scenarios 1 and 5, User Story 2 scenario 4, FR-002, FR-007 and SC-003 require positive completion and exact fresh whole-selection evidence from every original configuration. The matrix covers failed or interrupted originals with freshly written partial or empty output, plus complete survivor and legitimate zero-mutant controls. |
+| SPEC-1-03 | fixed | User Story 2 scenario 2, FR-003, FR-005 and SC-001–SC-003 distinguish a fresh isolated terminal NoCoverage evaluation from actual mutant test execution. Timeout and Survived need execution evidence. An attempt that was only scheduled supplies no terminal result. |
+| SPEC-1-04 | fixed | User Story 2 scenarios 5–6, FR-006 and SC-004 protect mission 046's full standard and compacted first-run comparison and the correct diagnostic attribution on exact integrated inputs. Both planner and shards must use each caller's expected base and propagate their required result through PR and callable tagged release without publishing. Existing ceilings and unresolved feasibility and headroom proof remain promotion requirements. |
