@@ -27,7 +27,7 @@ is in [contracts/manifest-paths.md](contracts/manifest-paths.md).
 - **VII Semantic versioning.** Definition exports are an addition to the manifest, and the paths change from files
   that never shipped to files that do: MINOR, recorded under Unreleased (FR-011). Before 1.0.0 the surface may change
   anyway.
-- **VIII Test-first.** Each unit has a tests-only red commit that fails on the missing behaviour. Changed
+- **VIII Test-first.** Each unit has a tests-only red commit that fails on the missing behaviour. Phase 1 has a separate recorded scaffold commit before it. The plants are gate proofs written in green. Changed
   `scripts/manifest.ts` and `gates/bin/manifest.ts` are mutation-tested by their existing configurations. The gate
   gains plants for each new failure it must detect.
 - **Gates proven.** The `manifest` gate's new failure modes each have a plant (FR-008, FR-003).
@@ -35,13 +35,20 @@ is in [contracts/manifest-paths.md](contracts/manifest-paths.md).
 
 **Result:** pass, no violations. Re-checked after design: pass.
 
-## Phase 1 — US1 and US2: the generator writes shipped paths and definition exports (P1)
+## Phase 1 — US1, US2 and US3: shipped paths, definition exports and the new plants (P1)
 
-US1 and US2 change the same function and the same committed file, so they are one phase.
+US1 and US2 change the same function and the same committed file. The new plants (US3) are proofs of the gate
+behaviour this phase lands, so they belong to the same phase (fork PLAN-FRESH-3-003 (a)): there is no separate plant
+phase.
 
-**Scaffold (in the red commit, with the tests).** `scripts/manifest.ts` already exists, so the red tests must fail on
-behaviour, not on a missing import. The scaffold exports `shippedPath` and `sourcePath`, both throwing
-`not implemented`, and adds the ignored `exists` parameter to `normalise`. Nothing else changes.
+**Scaffold (its own commit, before the red commit).** `scripts/manifest.ts` already exists, so the red tests must fail
+on behaviour, not on a missing import. The scaffold exports `shippedPath` and `sourcePath`, both throwing
+`not implemented`, and adds the ignored `exists` parameter to `normalise`. Nothing else changes. It changes
+`packages/elements/scripts/manifest.ts`, which is outside `test_pathspec`, so it is not part of the red commit
+(Principle VIII: a red commit changes only test files). It is the commit `chore(045-manifest-dist-paths): phase 1
+scaffold`, recorded with `scaffold.sh 1` before the red commit (`scaffold.sh` refuses once a red commit exists). It
+contains no test file. The red commit then changes only `test_pathspec` paths (`**/*.test.ts`, `**/test/**`) and the
+feature directory.
 
 **Existing-test inventory (red commit).** These pins encode the `src/` form and break when the generator changes. Each
 is edited in the red commit with its new expected value and a recorded reason, never in the green commit, so green does
@@ -54,7 +61,7 @@ not change a test's meaning (Principle VIII). The overlay exclusion is made inde
 | `…/manifest.test.ts:437` (`declared(path)`), `:476` (52-path list) | `src/<name>.ts` | `dist/<name>.js` |
 | `…/manifest.test.ts:858`, `:943` | `superclass: { module: "/src/form-control.ts" }` | `dist/form-control.js` |
 | `…/manifest.test.ts:1287` | filters `path === "src/overlay.ts"`; its `modules: []` half goes vacuous | filter on the path's base name, either form, so the dialog, drawer and tooltip half and the empty half both still bite |
-| `packages/elements/test/node/readme.test.ts:1145` | `path === "src/ocelle-step-indicator.ts"` | `dist/ocelle-step-indicator.js`. It breaks in Phase 1, not Phase 3, and the file is in the #121 overlap (R-08) |
+| `packages/elements/test/node/readme.test.ts:1145` | `path === "src/ocelle-step-indicator.ts"` | `dist/ocelle-step-indicator.js`. It breaks in Phase 1, not Phase 2 (documentation), and the file is in the #121 overlap (R-08) |
 | the remaining `src/` lines of `manifest.test.ts` (162 in all) | `src/` | each reviewed, and changed only where it reads the generated manifest |
 
 **Red (tests only).** In `packages/elements/test/node/manifest.test.ts`:
@@ -76,8 +83,13 @@ not change a test's meaning (Principle VIII). The overlay exclusion is made inde
   - rewrites `path`, export, re-export, `inheritedFrom` and `superclass.module`;
   - leaves `package` references alone;
   - moves a named re-export whose raw `module` is `lit`, `@lit/reactive-element` or `lit/decorators.js` to `package`
-    unchanged, with no `module` and without calling `exists`; an `export *` with `module` `outside2.ts` is not moved and
-    is rejected as outside `src/`;
+    unchanged, with no `module` and without calling `exists`. The discriminator is the export's own `name`
+    (`exports[].name !== "*"`), not `declaration.name`, because the analyzer gives `export * as ns from "<m>"` a
+    `declaration.name` of `ns`. Raw-shape fixtures: `export * from "../o3.ts"` (`name: "*"`, `declaration.name: "*"`,
+    module `o3.ts`) and `export * as ns from "../outside2.ts"` (`name: "*"`, `declaration: { name: "ns", module:
+    "outside2.ts" }`) are each not moved and are rejected as outside `src/`; `export * as icons from "./icons.ts"`
+    (`declaration: { name: "icons", module: "src/icons.ts" }`) maps to `dist/icons.js`; `export * as litns from "lit"`
+    arrives with `package: "lit"` and is left alone;
   - adds one definition export per tagged element, in declaration order after the other exports;
   - adds none for a module with no element, or for an element without `tagName`;
   - keeps exactly one when the raw manifest already holds a definition export for the tag;
@@ -122,38 +134,37 @@ checked with `node tooling/speckit/bin/component-preflight.ts manifest --base <f
 `break-not-json`, `fail-stale-property` and the three `style-lint` copies stay unchanged. The `it.each` overlay test
 (`:155`) and the preflight receipt test (`:196`) therefore pass at this commit.
 
+**New plants (written in green, not red).** `gates/plants/**` is outside `test_pathspec`, so plant files in the red
+commit would make it not tests-only, and `fullManifestOverlays` names added in red would make `manifestPlant` throw
+ENOENT (a setup failure, the wrong reason). The plants, the list entries and the count pin therefore land together in
+the green commit as gate proofs run by this phase's `gate:plants`:
+
+- `gates/test/manifest.test.ts`: `fullManifestOverlays` (`:22-31`) gains `fail-source-path` and `fail-no-definition`
+  (`tooling/speckit/bin/component-preflight.ts:124-156` picks up any non-error plant that has a tree manifest, so the
+  two fail plants must join that list).
+- New plants (contract table): `fail-source-path`, `fail-no-definition`, `break-outside-reference`. Each tree holds a
+  fully described `src/ocelle-plant.ts` (research R-06) and a regenerated copy with the one planted change;
+  `break-outside-reference` also holds `packages/elements/outside.ts`. Their `plant.json` pins the exact causes of the
+  contract.
+- `gates/test/plant-runner.test.ts`: the plant count pin goes from 253 to 256. That test file changes only in that
+  number (research R-08).
+- `gates/README.md` row 37 (`manifest`): add the three new plants and the unmappable-reference exit 2 to the plants
+  and exit-2 cells.
+
+These additions fail against the Phase 1 base (the plants need the new generator, and the count is 253 there), so
+tdd-check's old-code run holds. They cannot be red-proven on their own, since they are not test-pathspec files.
+
 **Red evidence.** Each red test fails on its behaviour (the scaffold throws `not implemented`, or the committed
 manifest has `src/` paths). Only the two-run test is recorded as not red (a characterisation test). The repository
 tests and the temporary-root `generate()` tests fail on the scaffold.
 
 **Green.** Implement the contract in `scripts/manifest.ts`, with `generate` made `async`. Use a generic walk over
-objects with a string `module` and no `package` (research R-01), first moving a named re-export's package specifier to
+objects with a string `module` and no `package` (research R-01), first moving the package specifier of a named re-export (`exports[].name !== "*"`) to
 `package` (research R-02, step 0). Run `pnpm --filter @ocelle/elements run manifest` to
-regenerate `custom-elements.json`. Update the file's header comment. Then apply the gate-suite green above.
+regenerate `custom-elements.json`. Update the file's header comment. Then apply the gate-suite green and write the new
+plants above.
 
-## Phase 2 — US3: the new plants (P2)
-
-Phase 1 already keeps the gate suite green (see Phase 1 gate-suite pins); this phase only adds plants.
-
-**Red (tests only).**
-
-- `gates/test/manifest.test.ts`: `fullManifestOverlays` (`:22-31`) gains `fail-source-path` and `fail-no-definition`.
-  `tooling/speckit/bin/component-preflight.ts:124-156` picks up any non-error plant that has a tree manifest, so the
-  two new fail plants must join that list.
-- New plants (contract table): `fail-source-path`, `fail-no-definition`, `break-outside-reference`. Each tree holds a
-  fully described `src/ocelle-plant.ts` (research R-06), and `break-outside-reference` also holds
-  `packages/elements/outside.ts`. Their `plant.json` pins the exact causes of the contract.
-
-  The plant count pin in `gates/test/plant-runner.test.ts` goes from 253 to 256. That test file changes only in that
-  number (research R-08).
-
-**Green.**
-
-- Write the new plants' trees (regenerated copy, then the one planted change) and `plant.json`.
-- `gates/README.md` row 37 (`manifest`): add the three new plants and the unmappable-reference exit 2 to the plants and
-  exit-2 cells.
-
-## Phase 3 — Documentation
+## Phase 2 — Documentation
 
 FR-011's content is pinned by tests (`changelog.test.ts:21-30`, `readme.test.ts:66-85`), so a test can fail for it and
 this phase is not exempt.

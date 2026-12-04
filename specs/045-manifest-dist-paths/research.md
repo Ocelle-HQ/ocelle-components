@@ -29,7 +29,8 @@ analyzer adds later. **Alternative rejected.** A per-key rewrite (`exports`, `in
 
 **Decision.** The mapping runs in this order, for all three forms:
 
-0. Before the walk calls this function, a named re-export whose `module` does not start with `./`, `../`, `/` or
+0. Before the walk calls this function, a named re-export (the export's own `name` is not `*`; `declaration.name` is
+   not the test, because `export * as ns from "../outside2.ts"` gives `declaration.name: "ns"`) whose `module` does not start with `./`, `../`, `/` or
    `src/` is a package specifier and is moved to `declaration.package` unchanged (R-02a).
 1. Resolve with `node:path/posix`: `./x.ts` and `../x.ts` against `dirname(from)`, a leading `/` and any other path
    against the package root, so `..` is resolved here and nowhere later. Then read a normalised `src/<p>.js` as
@@ -60,6 +61,10 @@ present asserts `dist/missing.js`, so the real base directory is exercised.
   `{ module: "@lit/reactive-element" }`, not `{ package }`, because the analyzer strips only `'`. Operator fork
   PLAN-FRESH-2-002 (a): the generator treats it as a package specifier and moves it to `package` (see step 0). No source
   re-exports from a package today.
+- `export * as ns from "../outside2.ts"` gives `{ name: "*", declaration: { name: "ns", module: "outside2.ts" } }`;
+  `export * as icons from "./icons.ts"` gives `declaration: { name: "icons", module: "src/icons.ts" }`;
+  `export * as litns from "lit"` gives `package: "lit"`. The `export *` branch already writes `package` for bare
+  specifiers, so step 0 never applies to an export named `*` (squad round 3).
 - Parent-relative: `export type { X } from "../outside.ts"` gives `../outside.ts`; `export * from "../outside2.ts"` gives
   `outside2.ts` (leading slash stripped). Both are outside `src/`. From `src/sub/a.ts`, `../icons.ts` is valid.
 

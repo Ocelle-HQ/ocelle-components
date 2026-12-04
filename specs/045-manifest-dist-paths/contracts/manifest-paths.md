@@ -16,11 +16,11 @@
 
   `exists` is not called for steps 2 and 3.
 - **Package specifiers (before `shippedPath`).** The generator's walk first handles a named re-export (an
-  `exports[].declaration` whose `name` is not `*`) whose `module` does not start with `./`, `../`, `/` or `src/`. The
+  export whose own `name` is not `*`; not `declaration.name`, which is the alias for `export * as ns from`) whose `module` does not start with `./`, `../`, `/` or `src/`. The
   analyzer loses the package marker for a double-quoted specifier (`export { css } from "@lit/reactive-element"` gives
   `{ module: "@lit/reactive-element" }`), so the generator moves the value unchanged to `declaration.package` and
-  removes `module`. The walk never passes it to `shippedPath`. A `module` that is not a named re-export (such as the
-  stripped `outside2.ts` of an `export *`) goes to `shippedPath`, where it is package-root-relative and rejected as
+  removes `module`. The walk never passes it to `shippedPath`. A `module` of an export whose `name` is `*` (such as the
+  stripped `outside2.ts` of `export * from` or `export * as ns from`) goes to `shippedPath`, where it is package-root-relative and rejected as
   outside `src/`.
 - `sourcePath(shipped: string): string`. The inverse, `dist/<p>.js` → `src/<p>.ts`. It throws for any other input.
 - `normalise(raw, names, exists)` gains the `exists` predicate. It rewrites paths and references, adds one definition

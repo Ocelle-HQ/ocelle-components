@@ -8,7 +8,7 @@
   (`/src/base.js`, `src/icons.js`, `./icons.js`). A path outside `src/` (including `../icons.ts` from `src/a.ts`), a
   non-`.ts` result (`src/x.css`) or a missing source file is an error naming the reference and its module. `../icons.ts`
   from `src/sub/a.ts` is valid and maps to `dist/icons.js`.
-- **Package specifier.** A named re-export whose `module` does not start with `./`, `../`, `/` or `src/` is a package
+- **Package specifier.** A named re-export (an export whose own `name` is not `*`) whose `module` does not start with `./`, `../`, `/` or `src/` is a package
   reference: the generator moves it unchanged to `declaration.package`. It is never a shipped path.
 - **Definition export.** `{ kind: "custom-element-definition", name: tagName, declaration: { module: <shipped path of
   the module>, name: <class name> } }`, one per element declaration with a tag, after the module's other exports, in
