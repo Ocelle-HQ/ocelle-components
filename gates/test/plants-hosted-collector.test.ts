@@ -64,6 +64,34 @@ describe("independent hosted Plants discovery collection", () => {
     expect(source.download).not.toHaveBeenCalled();
   });
 
+  it("rejects an oversized recorded discovery upload before opening it", async () => {
+    const { expected, source, observations } = fixture();
+    const [artifact] = observations.artifacts;
+    if (artifact === undefined) throw new Error("missing fixture artifact");
+    source.metadata.mockResolvedValue({ ...observations, artifacts: [{ ...artifact, size_in_bytes: 4 * 1024 * 1024 + 1 }] });
+    expect(await collectPreparedPlantDiscovery(expected, source)).toMatchObject({ unresolved: "discovery archive bytes differ from the upload" });
+    expect(source.download).not.toHaveBeenCalled();
+  });
+
+  it("closes the transfer at the first over-limit chunk", async () => {
+    const { expected, source, archive } = fixture();
+    const afterLimit = vi.fn();
+    const close = vi.fn();
+    source.download.mockImplementation(async function* () {
+      try {
+        yield archive;
+        yield Buffer.from("x");
+        afterLimit();
+      } finally {
+        close();
+      }
+    });
+    expect(await collectPreparedPlantDiscovery(expected, source)).toMatchObject({ unresolved: "discovery archive bytes differ from the upload" });
+    expect(close).toHaveBeenCalledOnce();
+    expect(afterLimit).not.toHaveBeenCalled();
+    expect(source.decodeDataArchive).not.toHaveBeenCalled();
+  });
+
   it.each(["truncated", "different digest", "oversized"])("does not decode %s bytes", async (variant) => {
     const { expected, source, archive, bytes } = fixture();
     const changed = Buffer.from(archive);
