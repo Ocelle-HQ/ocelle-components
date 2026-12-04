@@ -7,7 +7,9 @@ in_scope: [61]
 out_of_scope: [14, 16, 27, 30, 57, 71, 97]
 semver: none
 spec_prompt: "From issue #61 and triage/061-overlay-motion-test.md, stabilize the shared dialog and drawer rapid-toggle entry scenario by observing real browser animation state around the same-task toggle. Preserve its running animation, keyframes, modal state, focus and event assertions in both harnesses."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T03:56:49Z
 ---
 
 # Triage 061: Stabilize the overlay rapid-toggle entry test
