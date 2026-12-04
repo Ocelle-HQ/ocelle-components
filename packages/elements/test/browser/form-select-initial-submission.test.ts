@@ -19,10 +19,15 @@ afterAll(async () => {
   await served?.close();
 });
 
-it.each(initialSubmissionCases)("matches native form data before rendering under strict CSP with $name", async ({ markup, options, value, initial, reset }) => {
+it.each(initialSubmissionCases)("matches native form data before rendering under strict CSP with $name", async ({ nameAttribute, disabled, options, value, initial, reset }) => {
   if (browser === undefined || served === undefined) throw new Error("the suite did not start");
   const fixture = await visit(browser, served.origin, "first-load.html", scripts);
-  const setup = { markup, options, ...(value === undefined ? {} : { value }) };
+  const setup = {
+    options,
+    ...(nameAttribute === undefined ? {} : { nameAttribute }),
+    ...(disabled === undefined ? {} : { disabled }),
+    ...(value === undefined ? {} : { value }),
+  };
   const native = await fixture.page.evaluate(selectSubmissionInConnectionTask, { native: true, ...setup });
   const custom = await fixture.page.evaluate(selectSubmissionInConnectionTask, { native: false, ...setup });
   const recorded = await fixture.finish();

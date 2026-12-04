@@ -5,6 +5,9 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
+**Form-select submits before its first render (#59, PATCH).** Forms read the selected value immediately after
+connecting or resetting a named `ocelle-form-select` with its options already present.
+
 **Compact workflow node cards (#117, MINOR).** Opt into a full-face selection button with type or provider
 text, a decorative icon and an optional token tint using `presentation`, `typeLabel`, `icon` and `iconTint`.
 The card preserves the stable selection request, host-managed focus and ordered accessible step context.
