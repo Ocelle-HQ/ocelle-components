@@ -1,0 +1,203 @@
+name: Hosted canvas round 3 stock Mutation proof
+on:
+  push:
+    branches: [ci/053-round3-stock-12a64225]
+permissions:
+  contents: read
+env:
+  PAYLOAD: 12a642259d81f6b70b8893213e091f29bcc8b7f2
+  PAYLOAD_TREE: 4e9d28d204423b17d04a4f94a311580e5aa84042
+  BASE: 7913a21c3ac49da8c07e4d90bf52d9529ae5ff97
+  EXPECTED_PLAN_SHA256: 27a0cf84b450d5611d57743876ca0a3a80517866892bb120711125be8e83e607
+  PROOF_WORKFLOW: .github/workflows/canvas-round3-stock.yml
+jobs:
+  plan:
+    name: Exact canvas round 3 Mutation plan
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      sha256: ${{ steps.plan.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PAYLOAD }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/canvas-round3-plan"
+          mkdir "$out"
+          test "$(git rev-parse HEAD)" = "$PAYLOAD"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$PAYLOAD_TREE"
+          test "$(git rev-parse "$GITHUB_SHA^")" = "$PAYLOAD"
+          test "$(git diff --name-only "$PAYLOAD" "$GITHUB_SHA")" = "$PROOF_WORKFLOW"
+          test "$(git merge-base "$BASE" HEAD)" = "$BASE"
+          test -z "$(git status --porcelain)"
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$out/plan.json"
+          plan_sha=$(sha256sum "$out/plan.json" | cut -d ' ' -f 1)
+          test "$plan_sha" = "$EXPECTED_PLAN_SHA256"
+          jq -e 'length == 38 and
+            .[29] == {"files":"packages/elements/src/workflow-canvas-custom-clip.ts:691-720","lines":30} and
+            .[34] == {"files":"packages/elements/src/workflow-canvas-viewport.ts:478-507","lines":30} and
+            .[3] == {"files":"packages/elements/src/ocelle-workflow-canvas.ts:1876-1905","lines":30}
+          ' "$out/plan.json" >/dev/null
+          shards=$(jq -ce '[
+            {lane:"T029", ordinal:30, files:.[29].files},
+            {lane:"T030", ordinal:35, files:.[34].files},
+            {lane:"T031", ordinal:4, files:.[3].files}
+          ]' "$out/plan.json")
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg workflow "$GITHUB_SHA" --arg head "$PAYLOAD" --arg tree "$PAYLOAD_TREE" \
+            --arg base "$BASE" --argjson shards "$shards" --arg sha256 "$plan_sha" \
+            '{run: $run, attempt: $attempt, workflow: $workflow, head: $head, tree: $tree, base: $base,
+              shards: $shards, planSha256: $sha256}' > "$out/revisions.json"
+          printf '%s\n' "$shards"
+          printf 'shards=%s\nsha256=%s\n' "$shards" "$plan_sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: canvas-round3-mutation-plan-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/canvas-round3-plan/
+          if-no-files-found: warn
+          retention-days: 7
+
+  stock:
+    name: Exact canvas stock Mutation (${{ matrix.shard.lane }}, shard ${{ matrix.shard.ordinal }})
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PAYLOAD }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Run stock Mutation and capture its result
+        shell: bash
+        env:
+          FILES: ${{ matrix.shard.files }}
+          LANE: ${{ matrix.shard.lane }}
+          ORDINAL: ${{ matrix.shard.ordinal }}
+          PLAN_SHA256: ${{ needs.plan.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/canvas-round3-stock"
+          raw=$(mktemp -d "$RUNNER_TEMP/canvas-round3-raw.XXXXXXXX")
+          mkdir "$out"
+          report=reports/mutation/mutation-elements.json
+          test "$(git rev-parse HEAD)" = "$PAYLOAD"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$PAYLOAD_TREE"
+          test "$(git rev-parse "$GITHUB_SHA^")" = "$PAYLOAD"
+          test "$(git diff --name-only "$PAYLOAD" "$GITHUB_SHA")" = "$PROOF_WORKFLOW"
+          test "$(git merge-base "$BASE" HEAD)" = "$BASE"
+          test -z "$(git status --porcelain)"
+          test "$PLAN_SHA256" = "$EXPECTED_PLAN_SHA256"
+          case "$LANE/$ORDINAL/$FILES" in
+            T029/30/packages/elements/src/workflow-canvas-custom-clip.ts:691-720) ;;
+            T030/35/packages/elements/src/workflow-canvas-viewport.ts:478-507) ;;
+            T031/4/packages/elements/src/ocelle-workflow-canvas.ts:1876-1905) ;;
+            *) exit 2 ;;
+          esac
+          [[ ! -e "$report" && ! -L "$report" ]]
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg workflow "$GITHUB_SHA" --arg head "$PAYLOAD" --arg tree "$PAYLOAD_TREE" \
+            --arg base "$BASE" --arg files "$FILES" --arg plan "$PLAN_SHA256" \
+            --arg lane "$LANE" --argjson ordinal "$ORDINAL" \
+            --arg image "${ImageOS:-}" --arg imageVersion "${ImageVersion:-}" --arg arch "$RUNNER_ARCH" \
+            --arg node "$(node --version)" --arg pnpm "$(pnpm --version)" \
+            --arg stryker "$(node -p "require('./node_modules/@stryker-mutator/core/package.json').version")" \
+            --arg playwright "$(node -p "require('./node_modules/playwright/package.json').version")" \
+            '{run: $run, attempt: $attempt, workflow: $workflow, head: $head, tree: $tree, base: $base,
+              lane: $lane, ordinal: $ordinal, files: $files, planSha256: $plan, reportInitiallyAbsent: true,
+              runner: {image: $image, imageVersion: $imageVersion, arch: $arch},
+              tools: {node: $node, pnpm: $pnpm, stryker: $stryker, playwright: $playwright},
+              command: ["pnpm", "run", "gate:mutation", "--", "--base", $base, "--files", $files]}' > "$out/revisions.json"
+          sha256sum .node-version package.json pnpm-lock.yaml node_modules/.pnpm/lock.yaml \
+            .github/actions/setup/action.yml .github/workflows/ci.yml stryker.elements.config.json \
+            vitest.config.ts vitest.mutation.elements.config.ts gates/bin/mutation.ts > "$out/inputs.sha256"
+          cat "$out/revisions.json"
+
+          date -u +%FT%TZ > "$out/started-at"
+          status=0
+          pnpm run gate:mutation -- --base "$BASE" --files "$FILES" \
+            > "$raw/stdout" 2> "$raw/stderr" || status=$?
+          printf '%s\n' "$status" > "$out/gate.exit"
+          date -u +%FT%TZ > "$out/finished-at"
+
+          python3 - "$raw" "$out" "$report" <<'PY'
+          import hashlib
+          import json
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          raw, out, report = map(Path, sys.argv[1:])
+          limit = 8 * 1024 * 1024
+          marker = b"\n[Middle omitted by capture limit]\n"
+
+          def clipped(data):
+              edge = (limit - len(marker)) // 2
+              return data[:edge] + marker + data[-edge:]
+
+          def capture(source, name, allow_excerpt):
+              if source.is_symlink() or not source.is_file():
+                  return {"kind": "absent" if not source.exists() and not source.is_symlink() else "nonregular"}
+              size = source.stat().st_size
+              with source.open("rb") as stream:
+                  digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                  stream.seek(0)
+                  info = {"kind": "file", "rawBytes": size, "rawSha256": digest, "artifactFile": None}
+                  if size <= limit:
+                      data = stream.read()
+                  elif allow_excerpt:
+                      edge = (limit - len(marker)) // 2
+                      first = stream.read(edge)
+                      stream.seek(-edge, os.SEEK_END)
+                      data = first + marker + stream.read(edge)
+                  else:
+                      return info
+              redacted = subprocess.run(
+                  ["bash", "tooling/speckit/bin/redact-sandbox-paths.sh"],
+                  check=True, input=data, stdout=subprocess.PIPE,
+              ).stdout
+              for variable, label in (("GITHUB_WORKSPACE", "<repo>"), ("RUNNER_TEMP", "<runner temp>"), ("HOME", "<home>")):
+                  path = os.environ.get(variable, "").encode()
+                  if path:
+                      redacted = redacted.replace(path, label.encode())
+              complete = size <= limit and len(redacted) <= limit
+              if not complete and not allow_excerpt:
+                  return info
+              if len(redacted) > limit:
+                  redacted = clipped(redacted)
+              artifact = out / name
+              artifact.write_bytes(redacted)
+              return {**info, "artifactFile": name, "complete": complete, "artifactBytes": len(redacted),
+                      "artifactSha256": hashlib.sha256(redacted).hexdigest()}
+
+          receipts = {
+              "stdout": capture(raw / "stdout", "gate.stdout", True),
+              "stderr": capture(raw / "stderr", "gate.stderr", True),
+              "report": capture(report, "mutation-elements.json", False),
+          }
+          (out / "capture.json").write_text(json.dumps(receipts, indent=2) + "\n")
+          PY
+          test "$(git rev-parse HEAD)" = "$PAYLOAD"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          printf 'Stock Mutation gate exit %s\n' "$status"
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: canvas-round3-mutation-${{ matrix.shard.lane }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/canvas-round3-stock/
+          if-no-files-found: warn
+          retention-days: 7
