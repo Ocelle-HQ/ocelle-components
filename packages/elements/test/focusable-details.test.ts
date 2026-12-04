@@ -98,6 +98,31 @@ it.each(["ocelle-dialog", "ocelle-drawer"] as const)(
   },
 );
 
+async function mountPanel(tag: string, initiallyOpen: boolean, rule?: "visible" | "auto") {
+  await driver.mount(`<button id="opener">Open</button><${tag} id="dlg" label="Test">
+    <button id="b1">First</button><details id="details"${initiallyOpen ? " open" : ""}>${summary}
+      <a id="panel-link" href="#after">Panel link</a>
+      <button id="hidden-button" hidden>Hidden</button><button id="inert-button" inert>Inert</button>
+    </details></${tag}><button id="after">After</button><ocelle-test-act id="act"></ocelle-test-act>`);
+  if (rule !== undefined) await driver.rules(`#details::details-content { content-visibility: ${rule}; }`);
+  await driver.inputClick("opener");
+  await driver.setAttribute("dlg", "open", "");
+  const dialog = document.getElementById("dlg")?.shadowRoot?.querySelector("dialog");
+  const close = dialog?.querySelector('[part="close-button"]');
+  const first = document.getElementById("b1");
+  const details = document.getElementById("details");
+  const label = document.getElementById("summary");
+  const link = document.getElementById("panel-link");
+  if (dialog === undefined || dialog === null || close === undefined || close === null || first === null ||
+      !(details instanceof HTMLDetailsElement) || label === null || link === null) {
+    throw new Error("The painted-panel focus fixture is missing");
+  }
+  await Promise.all(dialog.getAnimations({ subtree: true }).map(({ finished }) => finished));
+  const linkBox = link.getBoundingClientRect();
+  const hit = document.elementFromPoint(linkBox.x + linkBox.width / 2, linkBox.y + linkBox.height / 2);
+  return { dialog, close, first, details, label, link, hit };
+}
+
 it.each(["ocelle-dialog", "ocelle-drawer"] as const)(
   "includes a CSS-rendered closed panel in the trusted focus cycle of %s",
   async (tag) => {
@@ -107,27 +132,7 @@ it.each(["ocelle-dialog", "ocelle-drawer"] as const)(
       { name: "CSS-rendered closed panel", open: false, painted: true },
     ];
     for (const { name, open: initiallyOpen, painted } of panelStates) {
-      await driver.mount(`<button id="opener">Open</button><${tag} id="dlg" label="Test">
-        <button id="b1">First</button><details id="details"${initiallyOpen ? " open" : ""}>${summary}
-          <a id="panel-link" href="#after">Panel link</a>
-          <button id="hidden-button" hidden>Hidden</button><button id="inert-button" inert>Inert</button>
-        </details></${tag}><button id="after">After</button><ocelle-test-act id="act"></ocelle-test-act>`);
-      if (painted && !initiallyOpen) await driver.rules("#details::details-content { content-visibility: visible; }");
-      await driver.inputClick("opener");
-      await driver.setAttribute("dlg", "open", "");
-      const dialog = document.getElementById("dlg")?.shadowRoot?.querySelector("dialog");
-      const close = dialog?.querySelector('[part="close-button"]');
-      const first = document.getElementById("b1");
-      const details = document.getElementById("details");
-      const label = document.getElementById("summary");
-      const link = document.getElementById("panel-link");
-      if (dialog === undefined || dialog === null || close === undefined || close === null || first === null ||
-          !(details instanceof HTMLDetailsElement) || label === null || link === null) {
-        throw new Error("The painted-panel focus fixture is missing");
-      }
-      await Promise.all(dialog.getAnimations({ subtree: true }).map(({ finished }) => finished));
-      const linkBox = link.getBoundingClientRect();
-      const hit = document.elementFromPoint(linkBox.x + linkBox.width / 2, linkBox.y + linkBox.height / 2);
+      const { dialog, close, first, details, label, link, hit } = await mountPanel(tag, initiallyOpen, painted && !initiallyOpen ? "visible" : undefined);
       expect({
         name, open: details.hasAttribute("open"), visibility: getComputedStyle(details, "::details-content").contentVisibility,
         rendered: link.checkVisibility(), hit: link.contains(hit),
@@ -154,6 +159,40 @@ it.each(["ocelle-dialog", "ocelle-drawer"] as const)(
         modal: { open: true, modal: true, topLayer: 1 },
       });
     }
+  },
+);
+
+it.each(["ocelle-dialog", "ocelle-drawer"] as const)(
+  "%s includes a painted CSS auto closed panel in the trusted focus cycle",
+  async (tag) => {
+    const { dialog, close, first, details, label, link, hit } = await mountPanel(tag, false, "auto");
+    expect({
+      open: details.open,
+      visibility: getComputedStyle(details, "::details-content").contentVisibility,
+      rendered: link.checkVisibility({ contentVisibilityAuto: true }),
+      hit: link.contains(hit),
+      modal: await state(driver),
+    }).toEqual({ open: false, visibility: "auto", rendered: true, hit: true, modal: { open: true, modal: true, topLayer: 1 } });
+
+    const panel = walk(dialog);
+    const disclosure = walk(details);
+    label.focus();
+    const tabStart = await driver.focusPath();
+    const tab = await presses(driver, 5);
+    await focusClose(driver);
+    const shiftTabStart = await driver.focusPath();
+    const shiftTab = await presses(driver, 5, true);
+    const detailsStops = [label, link];
+    const overlayStops = [close, first, label, link];
+    expect({
+      panelFlat: panel.flat.map(({ element }) => element), panelOrder: panel.order.map(({ element }) => element),
+      detailsFlat: disclosure.flat.map(({ element }) => element), detailsOrder: disclosure.order.map(({ element }) => element),
+      tabStart, tab, shiftTabStart, shiftTab, modal: await state(driver),
+    }).toEqual({ panelFlat: overlayStops, panelOrder: overlayStops, detailsFlat: detailsStops, detailsOrder: detailsStops,
+      tabStart: "summary", tab: "panel-link dlg[button] b1 summary panel-link",
+      shiftTabStart: "dlg[button]", shiftTab: "panel-link summary b1 dlg[button] panel-link",
+      modal: { open: true, modal: true, topLayer: 1 },
+    });
   },
 );
 
