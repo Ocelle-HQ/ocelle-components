@@ -51,3 +51,32 @@ Stryker's initial test passed 4,202 tests in 2,043.076 seconds. The stock gate i
 All three ordinary stock gate verdicts in the first diagnostic attempt passed. Arm 238 exceeded the 3,000-second SC-005 headroom threshold by 1,013 seconds on gate time alone. Its setup-through-cleanup job log already implies a headroom deficit of about 1,562 seconds after applying 1.5× against the 4,500-second cap. The exact Actions API setup-inclusive start/end fields were unavailable through the connector. The authenticated gate interval alone determines the failed timing criterion.
 
 #55 remains open. SC-005 calls for two complete matched hosted attempts and every required-range job to pass with sufficient headroom. This first complete diagnostic attempt fails the timing criterion. The separate historical 45-minute results remain with their original attempts.
+
+## Arm 238 mutation detail
+
+All source slices resolve to `packages/elements/src/ocelle-button.ts` in the pinned checkout. Coordinates are the report's one-based start and exclusive end. The report's `duration` field uses milliseconds. Missing duration and completed-test fields on the compile-error row are left unknown.
+
+| ID | Exact range and expression | Mutator and replacement | Static | Status | Covered test IDs | Completed tests | Duration (ms) |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: |
+| 0 | 661:39–664:6, body of `for (const [state, on] of states)` containing the add and delete branches | BlockStatement → `{}` | false | Killed | 184 | 33 | 2,755.8 |
+| 1 | 662:11–662:13, `on` | ConditionalExpression → `true` | false | Killed | 184 | 33 | 2,674.0 |
+| 2 | 662:11–662:13, `on` | ConditionalExpression → `false` | false | Killed | 184 | 33 | 2,783.2 |
+| 3 | 662:15–662:49, `this.#internals.states.add(state);` | CallExpression → `;` | false | CompileError, TS1313 | 17 | — | — |
+| 4 | 663:12–663:49, `this.#internals.states.delete(state);` | CallExpression → `;` | false | Killed | 183 | 32 | 2,393.5 |
+| 6 | 668:8–668:23, `"ocelle-button"` in module-scope `define("ocelle-button", OcelleButton)` | StringLiteral → `""` | true | Killed | 1 | 3,156 | 1,860,233.5 |
+
+The four runtime state mutants all reach ID 485, the custom-state assertion in `packages/elements/test/control.test.ts:345`. Static ID 6 reports coverage and kill from ID 2054 only, the root exports case in `packages/elements/test/exports.test.ts:20`. Its dynamic import loads top-level registration, which rejects the empty custom-element name. The report nevertheless records 3,156 completed tests for this mutant. The exact stock configuration uses Stryker 10.1.1, per-test coverage, Vitest with `related: false`, threads and concurrency 8.
+
+| Arm | Gate wall (s) | Initial test wall (s) | Gate less initial test (s) | Non-static killed (sum of reported row durations, s) | Static killed (reported row duration, s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 236 | 2,607 | 2,047.038 | 559.962 | 79, total 2,296.279 | 0 |
+| 237 | 2,474 | 2,032.389 | 441.611 | 40, total 2,170.578 | 0 |
+| 238 | 4,013 | 2,043.076 | 1,969.924 | 4, total 10.6065 | 1, duration 1,860.2335 |
+
+The stock results observed the same initial suite in each arm. The remainder is an arithmetic interval covering remaining gate work, including any setup outside the reported initial-test timer, checks, mutation workers and result writing. Concurrent worker durations are overlapping observations. Their sum does not measure a job stage or wall time. The 1,860-second static row is the strongest measured contributor to the long 238 remainder. The evidence does not timestamp its scheduling, count per-file execution outside the recorded tests-completed value, or subdivide worker startup from test execution.
+
+## Candidate diagnostic follow-ups
+
+A later independently approved diagnostic can retain the exact full stock arm as the reference and run two bounded stock selectors from the same head, tree, base, lock, tooling and hosted setup. Select `ocelle-button.ts:668-668` to isolate the registration literal and `ocelle-button.ts:661-664` together with the existing `ocelle-code-block.ts:1-30` sibling for the state-loop comparison. Require the exact reported source/mutator identities, static flag, test IDs, result, input hashes, caps and clocks. Verify that the static isolation reproduces its large tests-completed count and duration while the second arm reproduces the four non-static kills and compile error. Each stock invocation starts a separate full initial suite. Compare like-for-like per-stage results and keep diagnostic totals separate from the ordinary required shard.
+
+Alternatively, first inspect the pinned runner's existing trace or debug event support and propose a diagnostic mirror of unmodified arm 238 that records initial-test, checker, static worker and completion events. Keep stock selectors, test discovery, runner configuration, initial/job caps and required verdict unchanged. Before relying on the timed trace, compare same-identity results with the uninstrumented stock capture and record logging overhead. Either route leaves the registered tag, root import, test coverage and required gate intact. No additional runs were made for this analysis.
