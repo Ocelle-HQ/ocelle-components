@@ -12,8 +12,8 @@
 // two entries of one file never in one shard, and writes the number of shards and of cuts within files to stderr, the JSON on stdout staying one array for
 // ci.yml (phase 3 round 10, O10-01 and O10-02); `--files <entry>[,<entry>...]` limits a run to one shard's entries and mutates only the
 // changed lines inside them (shards.ts; phase 3 round 9, O9-01). `mutation()` is
-// the decision, tested in-process with doubles for git, the file system and Stryker: it deletes an earlier run's
-// report, runs Stryker and reads the report that run wrote. `run()` gives it the real tools of the `--root`
+// the decision, tested in-process with doubles for git, the file system and Stryker. The real adapter captures
+// each child's own report and publishes a separate diagnostic alias. `run()` gives it the real tools of the `--root`
 // repository (the process boundary, tested by gates/test/integration/mutation.test.ts). Mission 007
 // (contracts/mutation-output.md): after the equivalent records, a run that reached the classification prints a
 // `timeout` line per Timeout mutant and a `compile-error` line per CompileError mutant on a changed line, then a
@@ -21,8 +21,8 @@
 // given), all before the findings; a report line goes through `oneLine` as a finding does, so a mutant with no
 // replacement ends its line at `replaced by` (phase 2 round 2, O2-01); both summaries count the three kinds, also when zero. These report lines are not
 // findings and change no exit code. A `--files` list naming one file more than once is exit 2 before Stryker runs.
-import { readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { main, parseArgs } from "../lib/cli.ts";
 import type { Context, Io } from "../lib/cli.ts";
 import { emit, oneLine, plural } from "../lib/findings.ts";
@@ -48,8 +48,12 @@ export interface MutationTools {
   readonly read: (path: string) => Promise<string | undefined>;
   /** Deletes a repository file (path relative to the root), if it exists. */
   readonly remove: (path: string) => Promise<void>;
-  /** Runs Stryker with this configuration file on these `mutate` entries and returns its exit code and output. */
-  readonly stryker: (mutate: readonly string[], config: string, options?: { readonly related: true }) => Promise<ToolRun>;
+  /** Runs Stryker on these entries. The real adapter always supplies its captured report, even when absent. */
+  readonly stryker: (
+    mutate: readonly string[],
+    config: MutationConfigurationFile,
+    options?: { readonly related: true },
+  ) => Promise<ToolRun & { readonly report?: string | undefined }>;
 }
 
 interface Options {
@@ -71,6 +75,7 @@ const configurations = [
   { file: "stryker.config.json", report: "reports/mutation/mutation.json", elements: false },
   { file: "stryker.elements.config.json", report: "reports/mutation/mutation-elements.json", elements: true },
 ] as const;
+type MutationConfigurationFile = (typeof configurations)[number]["file"];
 
 /** Whether a changed path is element source, which stryker.elements.config.json mutates. */
 function elementSource(path: string): boolean {
@@ -218,7 +223,7 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
     records.push(...scan.records);
     findings.push(...scan.findings);
   }
-  // One Stryker run per configuration that has changed files, each after deleting its own earlier report, and their
+  // One Stryker run per configuration that has changed files, each after clearing its old diagnostic alias, and their
   // classified mutants merged (005 research.md R-12): the findings in the order of the runs, the mutants summed, and
   // 007's timeouts, compile errors and zero-mutant entries of both runs in the changed files' order
   // (contracts/mutation-output.md).
@@ -236,7 +241,8 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
       ? await tools.stryker(ranges, configuration.file, { related: true })
       : await tools.stryker(ranges, configuration.file);
     const elapsedMs = options.shadowGrouped ? performance.now() - start : 0;
-    const report = await tools.read(configuration.report);
+    // In-process tool doubles store their result in the fixture. The real adapter never reads the shared alias.
+    const report = "report" in ran ? ran.report : await tools.read(configuration.report);
     const stryker: StrykerRun = { report, exitCode: ran.exitCode, output: `${ran.stdout}${ran.stderr}` };
     if (options.shadowGrouped) {
       const inventory = shadowMutantInventory(stryker, group);
@@ -282,6 +288,48 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
   return emit({ exit: 0, summary }, io.out, io.err);
 }
 
+// Stryker 10.1.1 does not expose jsonReporter.fileName as a CLI flag. Use the stock CLI parser and runner,
+// adding the one override in the runner callback that the installed bin normally leaves at its default.
+const stockStrykerDriver = `
+import { pathToFileURL } from "node:url";
+const [node, , binary, fileName, ...args] = process.argv;
+process.argv = [node, binary, ...args];
+const { Stryker, StrykerCli } = await import(new URL("../dist/src/index.js", pathToFileURL(binary)));
+process.title = "stryker";
+new StrykerCli(process.argv, undefined, (options) =>
+  new Stryker({ ...options, jsonReporter: { fileName } }).runMutationTest(),
+).run();
+`;
+
+async function runStockStryker(
+  root: string,
+  env: Io["env"],
+  binary: string,
+  mutate: readonly string[],
+  config: MutationConfigurationFile,
+  related: boolean,
+): Promise<ToolRun & { readonly report: string | undefined }> {
+  const configuration = config === configurations[0].file ? configurations[0] : configurations[1];
+  const alias = join(root, configuration.report);
+  const reportDirectory = dirname(alias);
+  await mkdir(reportDirectory, { recursive: true });
+  // A private sibling keeps publication of a completed report on the same filesystem.
+  const privateDirectory = await mkdtemp(join(reportDirectory, ".gate-"));
+  try {
+    const driver = join(privateDirectory, "run.mjs");
+    const reportPath = join(privateDirectory, "report.json");
+    await writeFile(driver, stockStrykerDriver);
+    const configFile = related ? "stryker.elements.related.config.mjs" : config;
+    const ran = await runTool(process.execPath,
+      [driver, binary, reportPath, "run", configFile, "--mutate", mutate.join(",")], root, strykerEnv(env));
+    const report = await readFile(reportPath, "utf8").catch(() => undefined);
+    if (report !== undefined) await rename(reportPath, alias);
+    return { ...ran, report };
+  } finally {
+    await rm(privateDirectory, { recursive: true, force: true });
+  }
+}
+
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/mutation.test.ts "--files mutates only the listed file"
 function realTools(root: string, env: Io["env"]): MutationTools {
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/mutation.test.ts "--files mutates only the listed file"
@@ -295,9 +343,7 @@ function realTools(root: string, env: Io["env"]): MutationTools {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/mutation.test.ts "deletes an earlier run's report: a Stryker run that writes none exits 2 (review round 1, R1-01)"
     remove: (path) => rm(join(root, path), { force: true }),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/mutation.test.ts "reports a change only to source no test imports as a located NoCoverage finding (exit 1), not as could not run (review round 1, R1-10)"
-    stryker: (mutate, config, options) => runTool(process.execPath,
-      // Stryker disable next-line all: process boundary, covered by the advisory matched-pair CLI trial in op 037
-      [stryker, "run", options?.related === true ? "stryker.elements.related.config.mjs" : config, "--mutate", mutate.join(",")], root, strykerEnv(env)),
+    stryker: (mutate, config, options) => runStockStryker(root, env, stryker, mutate, config, options?.related === true),
   };
 }
 
