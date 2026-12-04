@@ -98,6 +98,7 @@ describe("committed story file reads", () => {
 
   it.each([
     { field: "an unsupported file mode", replace: (entry: string) => entry.replace(/^100644/u, "100600") },
+    { field: "an invalid prefix before the otherwise valid tree header", replace: (entry: string) => `malformed ${entry}` },
     { field: "a shortened object ID", replace: (entry: string, id: string) => entry.replace(id, id.slice(1)) },
     { field: "a different filename", replace: (entry: string) => entry.replace(file, "test/neighbor.test.ts") },
     { field: "a missing record terminator", replace: (entry: string) => entry.slice(0, -1) },
