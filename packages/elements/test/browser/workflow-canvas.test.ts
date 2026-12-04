@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Browser, Locator, Page } from "playwright";
+import type { Browser, ElementHandle, Locator, Page } from "playwright";
 import { PNG } from "pngjs";
 import { build } from "vite";
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vitest";
@@ -228,6 +228,41 @@ async function setUpPaintPane(canvas: Locator, clipped: boolean): Promise<void> 
     await document.fonts.ready;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }, clipped);
+}
+
+interface RevealPaneInset {
+  readonly fraction: number;
+  readonly pixels: number;
+}
+
+function measuredRevealProposal(canvas: Locator, action: ElementHandle<HTMLElement | SVGElement>, bottomInset: RevealPaneInset | null = null) {
+  return canvas.evaluate((element: OcelleWorkflowCanvas, { action, bottomInset }) => {
+    const pane = element.parentElement;
+    const map = element.shadowRoot?.querySelector<SVGSVGElement>("svg.map");
+    const transform = map?.getScreenCTM();
+    if (pane === null || map == null || transform == null) {
+      throw new Error("The Reveal fixture is missing its usable map geometry");
+    }
+    const viewport = element.viewport;
+    const paneBox = pane.getBoundingClientRect();
+    const mapBox = map.getBoundingClientRect();
+    const actionBox = action.getBoundingClientRect();
+    // The fixture's paint and overflow panes clip at their client edges. The CSS inset rows use the border box.
+    const paneLeft = paneBox.left + (bottomInset === null ? pane.clientLeft : 0);
+    const paneTop = paneBox.top + (bottomInset === null ? pane.clientTop : 0);
+    const paneRight = bottomInset === null ? paneLeft + pane.clientWidth : paneBox.right;
+    const paneBottom = bottomInset === null ? paneTop + pane.clientHeight : paneBox.bottom - (bottomInset.fraction * paneBox.height + bottomInset.pixels);
+    const usable = {
+      left: Math.max(0, paneLeft, mapBox.left),
+      top: Math.max(0, paneTop, mapBox.top),
+      right: Math.min(innerWidth, paneRight, mapBox.right),
+      bottom: Math.min(innerHeight, paneBottom, mapBox.bottom),
+    };
+    const center = { x: (usable.left + usable.right) / 2, y: (usable.top + usable.bottom) / 2 };
+    const delta = new DOMPoint(center.x - (actionBox.left + actionBox.right) / 2, center.y - (actionBox.top + actionBox.bottom) / 2, 0, 0)
+      .matrixTransform(transform.inverse());
+    return { usable, center, proposed: { x: viewport.x + delta.x, y: viewport.y + delta.y, scale: viewport.scale } };
+  }, { action, bottomInset });
 }
 
 type PaneClip = "inset" | "calculated" | "margin-box" | "rounded" | "corner" | "notched" | "transformed-notch" | "c-shaped" | "ellipse" | "high-ellipse" | "circle" | "high-circle" | "fallback-notch" | "overflow" | "contents" | "ordinary";
@@ -793,30 +828,7 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
       if (button == null) throw new Error("The paint containment fixture is missing the original Publish action");
       return button;
     });
-    const { usable, center, proposed } = await canvas.evaluate((element: OcelleWorkflowCanvas, action) => {
-      const pane = element.parentElement;
-      const map = element.shadowRoot?.querySelector<SVGSVGElement>("svg.map");
-      const transform = map?.getScreenCTM();
-      if (pane === null || map == null || transform == null) {
-        throw new Error("The paint containment fixture is missing its usable map geometry");
-      }
-      const viewport = element.viewport;
-      const paneBox = pane.getBoundingClientRect();
-      const mapBox = map.getBoundingClientRect();
-      const actionBox = action.getBoundingClientRect();
-      const paneLeft = paneBox.left + pane.clientLeft;
-      const paneTop = paneBox.top + pane.clientTop;
-      const usable = {
-        left: Math.max(0, paneLeft, mapBox.left),
-        top: Math.max(0, paneTop, mapBox.top),
-        right: Math.min(innerWidth, paneLeft + pane.clientWidth, mapBox.right),
-        bottom: Math.min(innerHeight, paneTop + pane.clientHeight, mapBox.bottom),
-      };
-      const center = { x: (usable.left + usable.right) / 2, y: (usable.top + usable.bottom) / 2 };
-      const delta = new DOMPoint(center.x - (actionBox.left + actionBox.right) / 2, center.y - (actionBox.top + actionBox.bottom) / 2, 0, 0)
-        .matrixTransform(transform.inverse());
-      return { usable, center, proposed: { x: viewport.x + delta.x, y: viewport.y + delta.y, scale: viewport.scale } };
-    }, originalAction);
+    const { usable, center, proposed } = await measuredRevealProposal(canvas, originalAction);
     await reveal.focus();
     await page.keyboard.press("Enter");
     const recorded = await requests(page);
@@ -956,10 +968,10 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
   });
 
   it.each([
-    { mode: "inset", y: -192.5, insidePaneBox: true },
-    { mode: "calculated", y: -192.5, insidePaneBox: true },
-    { mode: "overflow", y: -180, insidePaneBox: false },
-  ] as const)("keeps named Reveal focused until the host reveals the same native action through $mode clipping", async ({ mode, y, insidePaneBox }) => {
+    { mode: "inset", bottomInset: { fraction: 0, pixels: 220 }, insidePaneBox: true },
+    { mode: "calculated", bottomInset: { fraction: 0.5, pixels: -2.5 }, insidePaneBox: true },
+    { mode: "overflow", bottomInset: null, insidePaneBox: false },
+  ] as const)("keeps named Reveal focused until the host reveals the same native action through $mode clipping", async ({ mode, bottomInset, insidePaneBox }) => {
     const { page, finish } = await mount(true);
     const canvas = page.locator("#canvas");
     await setUpClippingPane(canvas, mode);
@@ -975,9 +987,9 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     expect(await reveal.evaluate((button) => button.matches(":focus"))).toBe(true);
     expect(await requests(page)).toEqual([]);
     const before = await controlledState(canvas);
+    const { proposed } = await measuredRevealProposal(canvas, nativeAction, bottomInset);
     await page.keyboard.press("Enter");
 
-    const proposed = { x: -58, y, scale: 1 };
     const proposal = { type: viewport, detail: { viewport: proposed } };
     expect(await controlledState(canvas)).toEqual(before);
     expect({
