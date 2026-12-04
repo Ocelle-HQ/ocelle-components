@@ -438,3 +438,146 @@ it("refuses a replay destination with two local inode links", async () => {
     rmSync(worktree, { force: true, recursive: true });
   }
 });
+
+type WriterOverlay = import("../lib/story-test-overlay.ts").TestHelperOverlay;
+
+const restoredText = 'function answer(): string { return "the complete final body"; }\n';
+const effectiveText = 'function answer(): string { return "old"; }\n';
+const alternateText = 'function answer(): string { return "other"; }\n';
+const untouchedText = "separate fixture bytes\n";
+
+interface WriterFixture {
+  readonly root: string;
+  readonly destination: string;
+  readonly neighbor: string;
+  readonly overlay: WriterOverlay;
+  readonly materialize: typeof import("../lib/story-test-overlay.ts").materializeTestHelpers;
+  readonly verify: typeof import("../lib/story-test-overlay.ts").verifyMaterializedTestHelpers;
+  readonly expectClosed: () => void;
+}
+
+async function withWriterFixture(run: (fixture: WriterFixture) => void): Promise<void> {
+  const { default: fs } = await import("node:fs");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { vi } = await import("vitest");
+  const { materializeTestHelpers, verifyMaterializedTestHelpers } = await import("../lib/story-test-overlay.ts");
+  const root = fs.realpathSync(mkdtempSync(join(tmpdir(), "story-helper-writer-")));
+  const destination = join(root, changed);
+  const neighbor = join(root, "test/neighbor.txt");
+  try {
+    mkdirSync(join(root, "test"));
+    writeFileSync(destination, restoredText);
+    writeFileSync(neighbor, untouchedText);
+    const inode = statSync(destination);
+    const blob = (contents: string) => execFileSync("git", ["hash-object", "--stdin"], { cwd: root, encoding: "utf8", input: contents }).trim();
+    const effectiveBlob = blob(effectiveText);
+    const overlay: WriterOverlay = {
+      label: "phase", path: changed, helpers: ["answer"], producer: revision,
+      producerBlob: effectiveBlob, finalBlob: blob(restoredText), effectiveBlob, contents: effectiveText,
+    };
+
+    const opened: number[] = [];
+    const open = fs.openSync;
+    const observer = vi.spyOn(fs, "openSync").mockImplementation((path, flags, mode) => {
+      const handle = open(path, flags, mode);
+      if (path === destination && flags === (fs.constants.O_RDWR | fs.constants.O_NOFOLLOW)) opened.push(handle);
+      return handle;
+    });
+    syncBuiltinESMExports();
+    const statIfOpen = (handle: number) => {
+      try {
+        return fs.fstatSync(handle);
+      } catch (error) {
+        if (error instanceof Error && "code" in error && error.code === "EBADF") return undefined;
+        throw error;
+      }
+    };
+    const expectClosed = () => { expect(opened.map(statIfOpen)).toStrictEqual([undefined]); };
+    try {
+      run({
+        root, destination, neighbor, overlay, materialize: materializeTestHelpers,
+        verify: verifyMaterializedTestHelpers, expectClosed,
+      });
+    } finally {
+      observer.mockRestore();
+      syncBuiltinESMExports();
+      for (const handle of opened) {
+        const remaining = statIfOpen(handle);
+        if (remaining?.dev === inode.dev && remaining.ino === inode.ino) fs.closeSync(handle);
+      }
+    }
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}
+
+describe("historical test helper writer", () => {
+  it("writes the exact shorter verified helper, discards the old tail and closes the file", async () => {
+    await withWriterFixture(({ root, destination, neighbor, overlay, materialize, verify, expectClosed }) => {
+      expect(statSync(destination).size).toBeGreaterThan(Buffer.byteLength(effectiveText));
+      materialize(root, [overlay]);
+      expectClosed();
+      expect(readFileSync(destination)).toEqual(Buffer.from(effectiveText));
+      expect(statSync(destination).size).toBe(Buffer.byteLength(effectiveText));
+      expect(readFileSync(neighbor, "utf8")).toBe(untouchedText);
+      expect(() => { verify(root, [overlay]); }).not.toThrow();
+    });
+  });
+
+  it.each(["restored", "effective"] as const)("refuses mismatched %s bytes before any write and closes the file", async (mismatch) => {
+    await withWriterFixture(({ root, destination, neighbor, overlay, materialize, expectClosed }) => {
+      const before = mismatch === "restored" ? alternateText : restoredText;
+      writeFileSync(destination, before);
+      const supplied = mismatch === "effective" ? { ...overlay, contents: alternateText } : overlay;
+      expect(() => { materialize(root, [supplied]); }).toThrow("restored test helper file has unexpected bytes");
+      expectClosed();
+      expect(readFileSync(destination, "utf8")).toBe(before);
+      expect(readFileSync(neighbor, "utf8")).toBe(untouchedText);
+    });
+  });
+
+  it("rejects a directory at the owned destination and keeps its marker and the restored file intact", async () => {
+    await withWriterFixture(({ root, destination, neighbor, overlay, materialize }) => {
+      const directory = "test/directory.test.ts";
+      const marker = join(root, directory, "marker.txt");
+      mkdirSync(join(root, directory));
+      writeFileSync(marker, untouchedText);
+      expect(() => { materialize(root, [{ ...overlay, path: directory }]); }).toThrow("test helper destination is not a regular file");
+      expect(readFileSync(marker, "utf8")).toBe(untouchedText);
+      expect(readFileSync(destination, "utf8")).toBe(restoredText);
+      expect(readFileSync(neighbor, "utf8")).toBe(untouchedText);
+    });
+  });
+
+  it("rejects changed effective bytes during post-write verification without rewriting either file", async () => {
+    await withWriterFixture(({ root, destination, neighbor, overlay, materialize, verify, expectClosed }) => {
+      materialize(root, [overlay]);
+      expectClosed();
+      expect(() => { verify(root, [overlay]); }).not.toThrow();
+      writeFileSync(destination, alternateText);
+      expect(() => { verify(root, [overlay]); }).toThrow("effective test helper file changed during replay");
+      expect(readFileSync(destination, "utf8")).toBe(alternateText);
+      expect(readFileSync(neighbor, "utf8")).toBe(untouchedText);
+    });
+  });
+
+  it("rejects an incomplete write before truncation and still closes the file", async () => {
+    const { default: fs } = await import("node:fs");
+    const { syncBuiltinESMExports } = await import("node:module");
+    const { vi } = await import("vitest");
+    await withWriterFixture(({ root, destination, neighbor, overlay, materialize, expectClosed }) => {
+      const write = vi.spyOn(fs, "writeSync").mockImplementationOnce(() => 0);
+      syncBuiltinESMExports();
+      try {
+        expect(() => { materialize(root, [overlay]); }).toThrow("incomplete test helper write");
+        expect(write).toHaveBeenCalledExactlyOnceWith(expect.any(Number), Buffer.from(effectiveText), 0, Buffer.byteLength(effectiveText), 0);
+      } finally {
+        write.mockRestore();
+        syncBuiltinESMExports();
+      }
+      expectClosed();
+      expect(readFileSync(destination, "utf8")).toBe(restoredText);
+      expect(readFileSync(neighbor, "utf8")).toBe(untouchedText);
+    });
+  });
+});
