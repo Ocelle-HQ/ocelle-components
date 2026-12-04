@@ -26,6 +26,7 @@ interface CanvasClipGeometry {
 }
 
 export interface CanvasClipMeasurement extends CanvasClipGeometry {
+  readonly hasCustomClip?: boolean;
   contains(outline: CanvasBounds): boolean;
 }
 
@@ -472,6 +473,89 @@ function findOutlineInClip(outline: CanvasBounds, preferred: CanvasBounds, clip:
   return undefined;
 }
 
+function customFillCenter(inside: number, low: number, high: number, filled: (position: number) => boolean): number {
+  const edge = (limit: number) => {
+    let covered = inside;
+    for (let step = 1; step <= 8; step += 1) {
+      let uncovered = inside + (limit - inside) * step / 8;
+      if (filled(uncovered)) {
+        covered = uncovered;
+        continue;
+      }
+      for (let refinement = 0; refinement < 6; refinement += 1) {
+        const middle = (covered + uncovered) / 2;
+        if (filled(middle)) covered = middle;
+        else uncovered = middle;
+      }
+      return covered;
+    }
+    return covered;
+  };
+  return (edge(low) + edge(high)) / 2;
+}
+
+function findOutlineInCustomClip(
+  outline: CanvasBounds,
+  preferred: CanvasBounds,
+  clipping: CanvasClipping,
+  visibleActions: readonly CanvasBounds[],
+  measured: CanvasClipMeasurement | undefined,
+): CanvasBounds | undefined {
+  const bounds = measured?.bounds ?? clipping.bounds;
+  const contains = (candidate: CanvasBounds) => isInsideCanvasClip(bounds, candidate)
+    && (measured?.contains(candidate) ?? (!clipping.hasConvexClip && clipping.contours.length === 0))
+    && clipping.containsCustomOutline(candidate);
+  if (contains(preferred)) return preferred;
+
+  const columns = 12;
+  for (const visible of visibleActions.slice(0, columns)) {
+    const candidate = centeredOutline(outline, visible);
+    if (contains(candidate)) return candidate;
+  }
+
+  const halfWidth = (outline.right - outline.left) / 2;
+  const halfHeight = (outline.bottom - outline.top) / 2;
+  const left = bounds.left + halfWidth;
+  const right = bounds.right - halfWidth;
+  const top = bounds.top + halfHeight;
+  const bottom = bounds.bottom - halfHeight;
+  const rows = 8;
+  let refinements = rows;
+  const filled = (x: number, y: number) => clipping.containsCustomOutline({ left: x, right: x, top: y, bottom: y });
+  const outlineAt = (x: number, y: number) => centeredOutline(outline, { left: x, right: x, top: y, bottom: y });
+  // Seed the search from runs inside the live custom fill, without feeding its curves into contour contacts.
+  // Refine a bounded number of seeds along both axes for pockets whose usable centers fall between sample rows.
+  // A sampled center only proposes a position. The entire outline still needs proof against the composed clip.
+  const heights = [(top + bottom) / 2, ...Array.from({ length: rows }, (_, index) => top + (bottom - top) * (index + 0.5) / rows)];
+  for (const y of heights) {
+    let start: number | undefined;
+    let end = left;
+    for (let column = 0; column <= columns; column += 1) {
+      const x = left + (right - left) * (column + 0.5) / columns;
+      if (column < columns && filled(x, y)) {
+        start ??= x;
+        end = x;
+      } else if (start !== undefined) {
+        const center = (start + end) / 2;
+        const candidate = outlineAt(center, y);
+        if (contains(candidate)) return candidate;
+        if (refinements > 0) {
+          refinements -= 1;
+          const seed = filled(center, y) ? center : start;
+          const row = clamp(customFillCenter(y, bounds.top, bounds.bottom, (point) => filled(seed, point)), top, bottom);
+          if (filled(seed, row)) {
+            const columnCenter = clamp(customFillCenter(seed, bounds.left, bounds.right, (point) => filled(point, row)), left, right);
+            const refined = outlineAt(columnCenter, row);
+            if (contains(refined)) return refined;
+          }
+        }
+        start = undefined;
+      }
+    }
+  }
+  return undefined;
+}
+
 export function canvasRevealViewport(
   view: WorkflowCanvasViewport,
   map: SVGSVGElement,
@@ -482,18 +566,22 @@ export function canvasRevealViewport(
   const inverse = canvasScreenInverse(map);
   if (inverse === null) return null;
   const actionBounds = canvasActionBounds(action, map.getScreenCTM());
-  const clip = measured?.bounds ?? effectiveCanvasClip(map);
+  const clipping = measured?.hasCustomClip === false ? measured : canvasClipping(map);
+  const clip = measured?.bounds ?? clipping.bounds;
   const fits = clip.right - clip.left >= actionBounds.right - actionBounds.left
     && clip.bottom - clip.top >= actionBounds.bottom - actionBounds.top;
   const target = centeredOutline(actionBounds, fits ? clip : map.getBoundingClientRect());
-  const accepted = measured?.contains(target) === false
-    ? visibleActions.map((bounds) => centeredOutline(actionBounds, bounds)).find((bounds) => measured.contains(bounds))
-      ?? findOutlineInClip(actionBounds, target, measured)
-    : target;
-  const destination = accepted ?? target;
+  let destination = target;
+  if ("containsCustomOutline" in clipping && clipping.hasCustomClip) {
+    if (fits) destination = findOutlineInCustomClip(actionBounds, target, clipping, visibleActions, measured) ?? target;
+  } else if (measured?.contains(target) === false) {
+    destination = visibleActions.map((bounds) => centeredOutline(actionBounds, bounds)).find((bounds) => measured.contains(bounds))
+      ?? findOutlineInClip(actionBounds, target, measured) ?? target;
+  }
   const delta = new DOMPoint(destination.left - actionBounds.left, destination.top - actionBounds.top, 0, 0).matrixTransform(inverse);
-  return allFinite([delta.x, delta.y])
-    ? { x: view.x + delta.x, y: view.y + delta.y, scale: view.scale } : null;
+  const x = view.x + delta.x;
+  const y = view.y + delta.y;
+  return allFinite([x, y, view.scale]) ? { x, y, scale: view.scale } : null;
 }
 
 export interface CanvasGestureFrame {
