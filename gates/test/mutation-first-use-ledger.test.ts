@@ -45,20 +45,23 @@ function fixture() {
   const jobs = plan.jobs.map(({ run, name }, index) => {
     const [start, end] = schedules[index] ?? [0, 0];
     return { id: index + 100, run_id: run, run_attempt: 1, head_sha: head, name,
-      started_at: stamp(start), completed_at: stamp(end), status: "completed", conclusion: "success" };
+      created_at: stamp(run === 30 ? 3 : 0), started_at: stamp(start), completed_at: stamp(end), status: "completed", conclusion: "success" };
   });
   const timings = plan.jobs.flatMap(({ run, selector, artifact }, index) => selector === undefined ? [] : [{
     job: index + 100, run, attempt: 1, artifact: index + 200, pins, selector, initialRuns: 1, initialMs: (initialSeconds[index] ?? 0) * 1000,
     artifactName: artifact,
+    artifactDigest: `sha256:${index.toString(16).padStart(64, "0")}`,
+    outcomes: selector.split(",").map((input) => ({ input, ranges: [`${input}:1-3`], mutants: [`${input}:Killed`] })),
   }]);
   const observations = {
     runs: Object.values(workflows).map(({ id, attempt, path }) => ({
-      id, run_attempt: attempt, path, head_sha: head, run_started_at: stamp(id === 30 ? 3 : 0),
+      id, run_attempt: attempt, path, head_sha: head, created_at: stamp(id === 30 ? 3 : 0), run_started_at: stamp(id === 30 ? 3 : 0),
     })),
     jobs,
     timings,
-    artifacts: timings.map(({ artifact, artifactName, run }) => ({
+    artifacts: timings.map(({ artifact, artifactName, artifactDigest, job, run }) => ({
       id: artifact, name: artifactName, expired: false, workflow_run: { id: run, head_sha: head },
+      digest: artifactDigest, uploader_job_id: job, run_attempt: 1, created_at: stamp(9),
     })),
   };
   return { plan, observations };
@@ -95,7 +98,7 @@ describe("advisory first-use Mutation ledger", () => {
 
   it("rejects an acquisition workflow already started before the first-use boundary", () => {
     const { plan, observations } = fixture();
-    const runs = observations.runs.map((run) => run.id === 30 ? { ...run, run_started_at: stamp(-1) } : run);
+    const runs = observations.runs.map((run) => run.id === 30 ? { ...run, created_at: stamp(-1), run_started_at: stamp(-1) } : run);
     expect(accountFirstUse(plan, { ...observations, runs })).toEqual({ matched: false, reason: "window" });
   });
 
@@ -140,5 +143,59 @@ describe("advisory first-use Mutation ledger", () => {
     const { plan, observations } = fixture();
     const candidate = { ...plan.candidate, jobs: plan.candidate.jobs.filter((key) => key !== "acquire") };
     expect(accountFirstUse({ ...plan, candidate }, observations)).toEqual({ matched: false, reason: "plan" });
+  });
+
+  it("rejects a cheaper compact job that omits an input from the full standard arm", () => {
+    const { plan, observations } = fixture();
+    const jobs = plan.jobs.map((job) => job.key === "compact" ? { ...job, selector: "a" } : job);
+    const timings = observations.timings.map((timing) => {
+      if (timing.selector === "a,b" && timing.run === 20) {
+        return { ...timing, selector: "a", outcomes: timing.outcomes.filter(({ input }) => input === "a") };
+      }
+      return timing.run === 30 ? { ...timing, initialMs: 1_000 } : timing;
+    });
+    expect(accountFirstUse({ ...plan, jobs }, { ...observations, timings }))
+      .toEqual({ matched: false, reason: "coverage" });
+  });
+
+  it("rejects a complete input arm with a different observed mutant outcome", () => {
+    const { plan, observations } = fixture();
+    const timings = observations.timings.map((timing) => timing.selector === "a,b" && timing.run === 20
+      ? { ...timing, outcomes: [{ input: "a", ranges: ["a:1-3"], mutants: ["a:Survived"] }, { input: "b", ranges: ["b:1-3"], mutants: ["b:Killed"] }] } : timing);
+    expect(accountFirstUse(plan, { ...observations, timings })).toEqual({ matched: false, reason: "parity" });
+  });
+
+  it("rejects a matching selector and outcome with different effective mutation ranges", () => {
+    const { plan, observations } = fixture();
+    const timings = observations.timings.map((timing) => timing.selector === "a,b" && timing.run === 20
+      ? { ...timing, outcomes: timing.outcomes.map((item) => item.input === "b" ? { ...item, ranges: ["b:1-4"] } : item) }
+      : timing);
+    expect(accountFirstUse(plan, { ...observations, timings })).toEqual({ matched: false, reason: "parity" });
+  });
+
+  it.each([
+    { created_at: stamp(-1) },
+    { created_at: stamp(33) },
+    { uploader_job_id: 999 },
+    { run_attempt: 2 },
+    { digest: `sha256:${"f".repeat(64)}` },
+  ])("rejects mismatched timing artifact provenance %j", (change) => {
+    const { plan, observations } = fixture();
+    const artifacts = observations.artifacts.map((artifact) => artifact.workflow_run.id === 30 ? { ...artifact, ...change } : artifact);
+    expect(accountFirstUse(plan, { ...observations, artifacts })).toEqual({ matched: false, reason: "timings" });
+  });
+
+  it("counts a verified acquisition job with no initial test work", () => {
+    const { plan, observations } = fixture();
+    const timings = observations.timings.map((timing) => timing.run === 30 ? { ...timing, initialRuns: 0, initialMs: 0 } : timing);
+    expect(accountFirstUse(plan, { ...observations, timings })).toMatchObject({
+      matched: true, candidate: { jobs: 6, initialRuns: 2, initialMs: 20_000, jobMs: 63_000 }, supportsSavings: true,
+    });
+  });
+
+  it("rejects an acquisition workflow queued before the candidate began", () => {
+    const { plan, observations } = fixture();
+    const runs = observations.runs.map((run) => run.id === 30 ? { ...run, created_at: stamp(-1) } : run);
+    expect(accountFirstUse(plan, { ...observations, runs })).toEqual({ matched: false, reason: "window" });
   });
 });
