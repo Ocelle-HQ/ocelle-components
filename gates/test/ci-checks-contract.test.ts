@@ -213,6 +213,44 @@ it.each(["<div class=example>", "<section>"])("allows the ordinary HTML block %s
   expect(check(afterRequired(["An ordinary paragraph", open, required, ""]))).toEqual([]);
 });
 
+const inventoryParagraph = "This paragraph introduces an example inventory.";
+
+it.each([
+  "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col", "colgroup",
+  "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "frame",
+  "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "iframe", "legend", "li", "link",
+  "main", "menu", "menuitem", "nav", "noframes", "ol", "optgroup", "option", "p", "param", "search", "section",
+  "summary", "table", "tbody", "td", "tfoot", "th", "thead", "title", "tr", "track", "ul",
+])("lets the type 6 tag <%s> interrupt a paragraph and hide the example heading", (tag) => {
+  expect(check(afterRequired([inventoryParagraph, `<${tag}>`, required, ""]))).toEqual([]);
+});
+
+it.each([
+  '<TaBlE class="sample">',
+  "  </SeArCh\t>",
+  "   <Hr/>",
+  "<SeCtIoN",
+])("allows the type 6 spelling %j to interrupt a paragraph", (tag) => {
+  expect(check(afterRequired([inventoryParagraph, tag, required, ""]))).toEqual([]);
+});
+
+it.each([
+  { known: "<table>", custom: "<table-row>", incomplete: "<table-row" },
+  { known: "<search>", custom: "<search-panel>", incomplete: "<search-panel" },
+])("distinguishes $known from the generic standalone tag $custom", ({ known, custom, incomplete }) => {
+  const duplicateHeading = invalid("## Required checks must appear exactly once");
+  expect(check(afterRequired([inventoryParagraph, known, required, ""]))).toEqual([]);
+  expect(check(afterRequired([inventoryParagraph, custom, required, ""]))).toEqual(duplicateHeading);
+  expect(check(afterRequired([inventoryParagraph, "", custom, required, ""]))).toEqual([]);
+  expect(check(afterRequired([inventoryParagraph, "", incomplete, required, ""]))).toEqual(duplicateHeading);
+});
+
+it("resumes the visible inventory after the blank line ending a type 6 block", () => {
+  const block = [inventoryParagraph, "<table>", required, ""];
+  expect(check(afterRequired(block))).toEqual([]);
+  expect(check(afterRequired([...block, required]))).toEqual(invalid("## Required checks must appear exactly once"));
+});
+
 it("recognizes a standalone custom HTML block at the start of the document", () => {
   expect(check(`<docs-sample>\n${required}\n\n${contract}`)).toEqual([]);
 });
