@@ -1,5 +1,9 @@
 # Spec Kit Flows Diary
 
+## 2026-12-04
+
+* A scoped Visual audit accepted the added release jobs on PR #121 while still rejecting changes to audited job settings. The phase replay also caught ordinary unrelated job header comments and mixed-case IDs being treated as unsupported. The independent review used two red cases to repair those boundaries. [PR #124](https://github.com/Ocelle-HQ/ocelle-components/pull/124)
+
 ## 2026-11-27
 
 * **Finding**: mission 018 (#7, PR #105) ran triage → spec → plan squad → tasks → 7 phases with 14 review rounds and 8 blocking findings, all approved; the fresh landing second opinion approved with no blocking findings. CI green on every check, Plants included, at c7511f60 ([run 46012196150](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46012196150)). Landing took three folds: L-01 (mutation dry-run cap), T044a (font-dependent pixel pin), L-03 (three surviving mutants).
