@@ -7543,6 +7543,84 @@ describe("workflow canvas custom clipping retained evidence", () => {
     expect(requests).toEqual([]);
   });
 
+  it("rebinds the owned clip after replacement and reconnection without taking host focus", async () => {
+    const { canvas, pane, frame, defs, definition, path, full, hole, button: review, after, requests } = await svgClippingFixture();
+    const publish = action(canvas, "publish");
+    const reviewFace = nativeFace(canvas, "review");
+    const publishFace = nativeFace(canvas, "publish");
+    const box = review.getBoundingClientRect();
+    const clipUrl = getComputedStyle(pane).clipPath;
+    const { graph, layout, viewport: initial } = canvas;
+    const focus: HTMLButtonElement[] = [];
+    for (const control of [review, publish, after]) control.addEventListener("focus", () => { focus.push(control); });
+
+    expect([reviewFace.inert, publishFace.inert]).toEqual([false, false]);
+    expect(paintedActionSamples(pane, box)).toEqual(fullyPaintedAction);
+    expectPaintedOutline(pane, publish);
+    review.focus({ preventScroll: true });
+    expect(active()).toBe(review);
+    await commands.press("Enter");
+    expect(requests).toEqual([selectRequest("review")]);
+
+    const replacement = definition.cloneNode(false) as SVGClipPathElement;
+    const outline = document.createElementNS(clipNamespace, "path");
+    outline.setAttribute("clip-rule", "evenodd");
+    outline.setAttribute("d", full + hole);
+    replacement.append(outline);
+    definition.replaceWith(replacement);
+    expect(getComputedStyle(pane).clipPath).toBe(clipUrl);
+    expect(review.getBoundingClientRect().toJSON() as unknown).toEqual(box.toJSON() as unknown);
+    expect(paintedActionSamples(pane, box)).toEqual(holedPaintedAction);
+    await settle(canvas);
+    expect([reviewFace.inert, publishFace.inert], "the idle definition replacement removes only the clipped action").toEqual([true, false]);
+    expect(active()).toBe(publish);
+    expect(focus).toEqual([review, publish]);
+    expect(requests).toEqual([selectRequest("review")]);
+
+    const unrelated = document.createElementNS(clipNamespace, "title");
+    unrelated.textContent = "Fixture metadata";
+    defs.append(unrelated);
+    path.setAttribute("d", full + hole);
+    await settle(canvas);
+    expect(reviewFace.inert).toBe(true);
+    expect(active()).toBe(publish);
+    expect(focus).toEqual([review, publish]);
+
+    outline.setAttribute("d", full);
+    await settle(canvas);
+    expect(paintedActionSamples(pane, box)).toEqual(fullyPaintedAction);
+    expect(reviewFace.inert, "the current definition's path alone restores eligibility").toBe(false);
+    expect([review.tabIndex, publish.tabIndex]).toEqual([-1, 0]);
+    expect(active()).toBe(publish);
+    await commands.press("Enter");
+    expect(requests).toEqual([selectRequest("review"), selectRequest("publish")]);
+
+    after.focus({ preventScroll: true });
+    canvas.remove();
+    outline.setAttribute("d", full + hole);
+    frame.append(canvas);
+    await settle(canvas);
+    expect(action(canvas, "review")).toBe(review);
+    expect(reviewFace.inert).toBe(true);
+    expect(active()).toBe(after);
+    expect(focus).toEqual([review, publish, after]);
+
+    outline.setAttribute("d", full);
+    await settle(canvas);
+    expect(reviewFace.inert, "a path-only edit restores the reconnected action").toBe(false);
+    expect(active()).toBe(after);
+    expect(focus).toEqual([review, publish, after]);
+    expect(requests).toEqual([selectRequest("review"), selectRequest("publish")]);
+    await click(review);
+    expect(requests).toEqual([selectRequest("review"), selectRequest("publish"), selectRequest("review")]);
+    expect(active()).toBe(review);
+    expect(focus).toEqual([review, publish, after, review]);
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.layout).toBe(layout);
+    expect(canvas.viewport).toBe(initial);
+    expect(canvas.selectedNodeId).toBe("publish");
+  });
+
   it.each([
     { site: "definition", change: "class" }, { site: "path", change: "class" },
     { site: "definition", change: "target" }, { site: "path", change: "target" },
