@@ -89,3 +89,49 @@ The original phase base selects ten changed source lines. Controlled Stryker 10.
 ```bash
 pnpm exec stryker run stryker.elements.config.json --mutate 'packages/elements/src/focusable.ts:123-130,packages/elements/src/focusable.ts:193-193,packages/elements/src/focusable.ts:208-208' --testFiles packages/elements/test/focusable-details.test.ts --concurrency 2
 ```
+
+## Review round 2 — Painted panels using `auto`
+
+The shared walker traverses a closed panel when the exact `::details-content` value is `visible` or `auto`. Existing candidate filters still apply. Hidden, empty and unrecognized values use the first-direct-summary path. Both the walk root and visited descendants use the same rule.
+
+The signed tests-only commit `2c8e9f8f31408a8ce2b766ed0e1eb4344fc8fb0d` recorded two Chromium assertions before the source correction, one per overlay. Each test first verified the closed disclosure, computed `auto`, `checkVisibility({ contentVisibilityAuto: true })`, a center hit on the rendered link, and one open modal. The prior walker omitted the link from the actual candidate lists and focus cycles. The new witness checks both lists at the overlay and details roots and the full forward and reverse cycles. [Canonical fix red](reviews/phase-1/red-fix-2.log)
+
+The same `overlays.html` fixture on pinned Chromium 156.0.8078.4 passed all 16 built cases after the correction. The round 1 bundle passed all 12 retained hidden, open, and `visible` controls and failed all four painted `auto` rows. Both overlays and both themes reached the same paths after the correction. Every corrected row retained one open modal with zero CSP violations, unexpected requests, failed requests, or console messages.
+
+| Painted `auto` panel on a closed disclosure | Initial focus | Round 1 bundle | Corrected bundle |
+|---|---|---|---|
+| Tab | `summary` | `dlg[button] b1 summary dlg[button] b1` | `panel-link dlg[button] b1 summary panel-link` |
+| Shift+Tab | `dlg[button]` | `summary b1 dlg[button] summary b1` | `panel-link summary b1 dlg[button] panel-link` |
+
+To repeat, use the fixture and controls from round 1 and add a row with `#details::details-content { content-visibility: auto; }`. After the modal's entrance animation, confirm the computed `auto` value, a painted link with the explicit visibility check and a center hit. Repeat the trusted cycles in both themes for each overlay.
+
+| Review-fix runtime and artifact | Identity |
+|---|---|
+| Exact test and fixture checkout | `2c8e9f8f31408a8ce2b766ed0e1eb4344fc8fb0d` with the corrected source blob below |
+| Corrected `focusable.ts` Git blob | `3a91b0a1848a4bd36e7cf4d64e5ae7b02778484f` |
+| Corrected `ocelle-elements.js` SHA-256 | `d28bdeddd45973b027dd10680ef6c1390937629e7b57f01ff7fd15ef88dbcd0c` |
+| Previous `ocelle-elements.js` SHA-256 | `bdd39b6a17f6fae25a57a716b5b94c2bbccea7ac25b1c5dcdc983c3a26aab5cd` |
+| Chromium runtime | Chromium 156.0.8078.4, Node 26.13.0 |
+| WebKit runtime | WebKit 17.4 revision 1992, Linux x64, Playwright Core 1.43.1, Node 26.13.0, official image above |
+
+The network-isolated WebKit run passed all 64 floor rows. These include 60 shared scenario rows and four supplemental first-summary rows. The complete row records match round 1 byte for byte, including trusted keyboard paths, modal state, and clean fixture diagnostics. WebKit reported no selector support for `details::details-content`.
+
+All 127 focused Chromium tests passed across five files, including seven retained tests and the existing in-process and strict-CSP `details` rows. Repository typecheck and scoped source and test ESLint passed.
+
+```bash
+pnpm exec vitest run --project elements --project elements-browser packages/elements/test/focusable-details.test.ts packages/elements/test/dialog.test.ts packages/elements/test/drawer.test.ts packages/elements/test/browser/dialog.test.ts packages/elements/test/browser/drawer.test.ts -t 'Tab cycle with a <details> at the end|visible details focus cycle|authored panel children|CSS-rendered closed panel|painted CSS auto closed panel'
+```
+
+The normal Mutation planner selected one shard with 11 source lines from the recorded phase base. Controlled Stryker 10.1.1 used the standard elements config and the seven retained focus tests. It exited 0 with 20 killed, 12 compile errors, and zero survivors, timeouts, or uncovered mutants. The visibility line accounts for six killed and three compile errors. The recursion line accounts for three killed. Full hosted Mutation remains required.
+
+| Controlled change | Result |
+|---|---|
+| Replace the `visible` comparison with `false` (mutant 9) | Killed by the `visible` dialog witness |
+| Replace the `auto` comparison with `false` (mutant 12) | Killed by the painted `auto` dialog witness |
+| Allow an empty value into the full panel traversal (mutants 13 and 14) | Killed by the omitted-signal dialog witness |
+| Lose the return from a descendant visit by replacing `||` with `&&` (mutant 30) | Killed by the overflowing container's eligible-descendant witness |
+
+```bash
+pnpm run gate:mutation -- --base b02181df321238a96421db44b263cb4034b2bbd4 --files packages/elements/src/focusable.ts --plan
+pnpm exec stryker run stryker.elements.config.json --mutate 'packages/elements/src/focusable.ts:123-131,packages/elements/src/focusable.ts:194-194,packages/elements/src/focusable.ts:209-209' --testFiles packages/elements/test/focusable-details.test.ts --concurrency 2
+```
