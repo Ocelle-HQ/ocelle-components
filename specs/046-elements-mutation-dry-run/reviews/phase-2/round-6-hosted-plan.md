@@ -16,7 +16,7 @@ This amendment starts from signed test head `891ffcfd6ae96924c900fbed324ca0d4990
 | --- | --- | --- |
 | T019 comparison | `b9f9d78a2c331920eb70486ecad8e92ae74d6272bebc2475392b93a510a0d75e` | The ordinary suite distinguishes 83 of 95 line-compatible source substitutions for 47 published rows. Thirty-four published rows are fully distinguished and three have direct equivalence proofs. Four published rows have ambiguous columns and six sort substitutions remain unresolved as individual equivalents. |
 | T020 dispatcher | `87a63dbd05eff243ca45eb54caba8015d2d2139644b69526d93091ff89c8210b` | The partition separates 20 distinguished rows, one distinguished typed candidate, ten ordinary-path equivalents, the unresolved L294 span and two L345 rows without physical proof. |
-| T021 report and shards | `16a42635ed291f299e2e76b1e147a769bb13d2e3e753b9d` | Four report and two shard replacements have exact admitted-input equivalence proofs, with the unchanged one-worker baseline and each substituted native selection recorded. |
+| T021 report and shards | `16a42635ed291f299e2e76b1e147a769bb13d2e6c45fb421f9b7dd2e3e753b9d` | Four report and two shard replacements have exact admitted-input equivalence proofs, with the unchanged one-worker baseline and each substituted native selection recorded. |
 
 ### Allowed production paths and decisions
 
