@@ -3110,9 +3110,9 @@ async function customClipPane(canvas: Locator, kind: CustomClipKind): Promise<vo
     const [rx, ry] = [width / 7, height / 6];
     const w = border.width;
     const h = border.height;
-    const box = `M0 0H${w}V${h}H0Z`;
-    const hole = `M${cx - rx} ${cy - ry}H${cx + rx}V${cy + ry}H${cx - rx}Z`;
-    const ruleBox = `M0 0H1V1H0Z M${(cx - rx) / w} ${(cy - ry) / h}H${(cx + rx) / w}V${(cy + ry) / h}H${(cx - rx) / w}Z`;
+    const box = `M0 0H${String(w)}V${String(h)}H0Z`;
+    const hole = `M${String(cx - rx)} ${String(cy - ry)}H${String(cx + rx)}V${String(cy + ry)}H${String(cx - rx)}Z`;
+    const ruleBox = `M0 0H1V1H0Z M${String((cx - rx) / w)} ${String((cy - ry) / h)}H${String((cx + rx) / w)}V${String((cy + ry) / h)}H${String((cx - rx) / w)}Z`;
     const outer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     outer.id = "fixture-custom-definitions";
     outer.setAttribute("width", "0");
@@ -3161,8 +3161,8 @@ async function customClipPane(canvas: Locator, kind: CustomClipKind): Promise<vo
     };
     if (kind.endsWith("class")) defs.append(secondary);
     if (isTarget) attachment.classList.add("fixture-custom-secondary");
-    const curve = `${box} M${cx - rx} ${cy}A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}A${rx} ${ry} 0 1 0 ${cx - rx} ${cy}Z`;
-    const notch = `M0 0H${w}V${cy - ry}H${cx - rx}V${cy + ry}H${w}V${h}H0Z`;
+    const curve = `${box} M${String(cx - rx)} ${String(cy)}A${String(rx)} ${String(ry)} 0 1 0 ${String(cx + rx)} ${String(cy)}A${String(rx)} ${String(ry)} 0 1 0 ${String(cx - rx)} ${String(cy)}Z`;
+    const notch = `M0 0H${String(w)}V${String(cy - ry)}H${String(cx - rx)}V${String(cy + ry)}H${String(w)}V${String(h)}H0Z`;
     const secondaryValue = kind === "unsupported" ? `path(evenodd, "${box} ${hole}")` : "url(#fixture-custom-secondary)";
     const rules = `
       .fixture-custom-rule { clip-rule: evenodd; }
@@ -3425,7 +3425,7 @@ it("clears trusted move capture and preview after a custom clip hides its source
     const map = target.closest("svg");
     if (map === null) throw new Error("The Move handle must have an SVG capture surface");
     map.addEventListener("pointerdown", (event) => {
-      const hit = event as PointerEvent;
+      const hit = event;
       map.dataset.fixtureMove = JSON.stringify({ trusted: hit.isTrusted, target: hit.composedPath().includes(target), id: hit.pointerId, captured: map.hasPointerCapture(hit.pointerId) });
     }, { once: true });
     const rect = target.getBoundingClientRect();
@@ -3499,7 +3499,7 @@ it("recovers from disabled Fit only to a control with a fully painted scaled out
     const y = Math.floor((bounds.top + bounds.bottom) / 2);
     const top = mapBounds.bottom - paneBounds.top - 2;
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(`#pane.fixture-fit-cut { clip-path: inset(${top}px 0 0 ${(edge - paneBounds.left) / scale}px); }`);
+    sheet.replaceSync(`#pane.fixture-fit-cut { clip-path: inset(${String(top)}px 0 0 ${String((edge - paneBounds.left) / scale)}px); }`);
     paneRoot.adoptedStyleSheets = [...paneRoot.adoptedStyleSheets, sheet];
     return { rawFits: bounds.left - raw > edge, mappedClipped: bounds.left - mapped < edge, y, mapped,
       clipped: Math.ceil(bounds.left - mapped + 1), retained: Math.floor(bounds.left - gap * scale - 1) };
@@ -3775,7 +3775,7 @@ async function builtNamedProposal(page: Page) {
   expect(stream, "one finite viewport request, with no selection or edit request").toHaveLength(1);
   const proposal = stream[0];
   if (proposal === undefined) throw new Error("Missing the viewport request");
-  expect(proposal).toEqual({ type: viewport, detail: { viewport: { x: expect.any(Number), y: expect.any(Number), scale: 1 } } });
+  expect(proposal).toEqual({ type: viewport, detail: { viewport: { x: expect.any(Number) as unknown, y: expect.any(Number) as unknown, scale: 1 } } });
   expect(Object.values(proposal.detail.viewport).every(Number.isFinite), "the proposed viewport is finite").toBe(true);
   return proposal;
 }
@@ -3841,8 +3841,8 @@ describe("workflow canvas named handoff through a strict-CSP host clip", { timeo
     { route: "Reveal", clip: "bounds", display: "light" },
     { route: "Reveal", clip: "internal", display: "light" },
     { route: "Reveal", clip: "slotted", display: "light" },
-  ] satisfies { route: BuiltNamedRoute; clip: BuiltRevealClip; display: BuiltRevealDisplay }[])
-    ("exposes the original native action after one $route proposal through $clip in $display", async ({ route, clip, display }) => {
+  ] satisfies { route: BuiltNamedRoute; clip: BuiltRevealClip; display: BuiltRevealDisplay }[])(
+    "exposes the original native action after one $route proposal through $clip in $display", async ({ route, clip, display }) => {
       const { page, finish } = await mount(clip === "internal" || clip === "bounds");
       await page.emulateMedia({ colorScheme: display === "dark" ? "dark" : "light", forcedColors: display === "forced colors" ? "active" : "none" });
       await page.evaluate((display) => { document.documentElement.dataset.theme = display === "dark" ? "dark" : "light"; }, display);
@@ -3956,7 +3956,7 @@ describe("workflow canvas named handoff through a strict-CSP host clip", { timeo
       const left = bounds.left - paneBox.left - 1;
       const right = bounds.right - paneBox.left + 1;
       const top = bounds.top - paneBox.top;
-      const notch = `M${left} ${top - outset - 1}H${right}V${top - 0.5}H${left}Z`;
+      const notch = `M${String(left)} ${String(top - outset - 1)}H${String(right)}V${String(top - 0.5)}H${String(left)}Z`;
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(`#pane.fixture-reveal-ring-cut { clip-path: path(evenodd, "${path} ${notch}"); }`);
       const root = pane.getRootNode() as ShadowRoot;
