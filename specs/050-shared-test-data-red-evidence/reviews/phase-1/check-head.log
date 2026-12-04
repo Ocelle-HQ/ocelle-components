@@ -1,7 +1,7 @@
-{"mode":"head","revision":"b6e9d27f814cab08543d4b8d13355e4737743356","input":"0b25df927e16032f4ea6394549f8c923729e76185e6114a5c8da1753c4300d25","selected":[{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"},{"project":"gates","file":"gates/test/story-selection.test.ts"},{"project":"gates","file":"gates/test/test-evidence.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":224.479}
+{"mode":"head","revision":"001684beba2a3fc25f968ce36beaeaf93c4bbbb5","input":"9af3b1b8e95e984e240eae7e6388d232fd49e05843b9a7a254abb2103f7ad699","selected":[{"project":"gates-integration","file":"gates/test/integration/story-replay-setup.test.ts"},{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"},{"project":"gates","file":"gates/test/story-selection.test.ts"},{"project":"gates","file":"gates/test/test-evidence.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":284.718}
 Switched to a new branch 'feature'
 Switched to a new branch 'upstream'
 Switched to branch 'feature'
 Switched to a new branch 'future-main'
-HEAD is now at 332e3e4 advance the shared main history
-HEAD is now at 8247f1e local criss-cross merge
+HEAD is now at de2e41c advance the shared main history
+HEAD is now at 5f7ef89 local criss-cross merge
