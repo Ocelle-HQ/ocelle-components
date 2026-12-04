@@ -7,7 +7,9 @@ in_scope: [40, 38, 55]
 out_of_scope: [23, 33, 35, 39, 42]
 semver: patch
 spec_prompt: "From #40 and triage/046-elements-mutation-dry-run.md, reduce repeated required elements mutation dry-run work with measured CI savings and fail-closed evidence that the required gate still catches the same survivors. Compare alternatives against the full control for equivalent inputs and per-mutant findings, including static mutants, shared tests, browser coverage and failure paths. Report initial-run durations and distinguish timeouts from failed tests for #38. Measure the button range from #55 against the equivalent control and verify headroom without raising the caps. Preserve existing required check, mutation scope, shard entry bounds and gate exit behavior."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T00:33:34Z
 ---
 
 # Triage 046 — Repeated elements mutation dry runs
