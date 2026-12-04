@@ -17,7 +17,7 @@ Security (research.md R-16):
 | Unit tests | `pnpm run gate:unit-tests` | |
 | Test lint | `pnpm run gate:test-lint` | |
 | Mutation testing | verdict job `mutation`: `needs: [mutation-plan, mutation-shard]`, `if: always()`; passes only when `mutation-plan` succeeded and `mutation-shard` succeeded, or was skipped because the plan had zero shards (research.md R-08) | |
-| Content security | `pnpm -r build && pnpm run gate:csp` | |
+| Content security | `pnpm --filter "./packages/*" -r build && pnpm run gate:csp` | |
 | Prefix | `pnpm -r build && pnpm run gate:prefix` | |
 | Story config copies | `pnpm run gate:config-copies` | |
 | Install and pins | `pnpm run gate:pins` | |
