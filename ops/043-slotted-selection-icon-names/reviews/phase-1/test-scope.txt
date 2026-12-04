@@ -1,0 +1,2 @@
+packages/elements/test/selection-icon-names.test.ts
+packages/elements/test/browser/selection-icon-names.test.ts
