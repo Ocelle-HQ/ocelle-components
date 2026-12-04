@@ -2357,6 +2357,13 @@ describe("normalise(raw, names, exists): references the walk leaves alone, and e
     const out = normalise(raw, [], recording(["src/ocelle-a.ts"]).exists);
     expect(exportsOf(out, "dist/ocelle-a.js")).toEqual([own("A", "dist/ocelle-a.js"), definition("ocelle-a", "A", "dist/ocelle-a.js"), definition("ocelle-gone", "Gone", "dist/ocelle-a.js")]);
   });
+
+  it("rejects a named re-export of ../outside.ts as outside src/, not as a package specifier, without asking exists", () => {
+    const named = { kind: "js", name: "Outside", declaration: { name: "Outside", module: "../outside.ts" } };
+    const { exists, calls } = recording(true);
+    expect(() => normalise(rawOf(rawModule("src/ocelle-a.ts", [rawElement("A", "ocelle-a")], [named])), [], exists)).toThrow(new Error('src/ocelle-a.ts: reference "../outside.ts" resolves outside src/'));
+    expect(calls).toEqual([]);
+  });
 });
 
 describe("generate(root) with a field overridden by an internal superclass", () => {
