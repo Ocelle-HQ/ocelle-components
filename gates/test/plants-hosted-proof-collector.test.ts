@@ -128,7 +128,7 @@ async function fixture(variant?: "different preparation bytes" | "prefixed witne
     baseRef: "refs/heads/main", ref: "refs/pull/48/merge", pullRequest: source.pr, checkout: source.checkout, runId, attempt,
     workflow: { id: workflowId, path: workflow, ref: workflowRef, sha: workflowSha } };
   const review = { headRef: event.headRef, baseRef: event.baseRef, workflowRef, workflowSha, workflowBlob: source.workflowBlob,
-    overlayRoot: overlay, overlayFiles, resources: { minFreeBytes: 128 * 1024 * 1024, overlay: { files: 1, expandedBytes: 4_096, fileBytes: 4_096 } } };
+    overlayRoot: overlay, overlayFiles, scheduledKeyCount: scheduledKeys.length, scheduledKeysDigest: digest(Buffer.from(JSON.stringify([...scheduledKeys].sort()))), resources: { minFreeBytes: 128 * 1024 * 1024, overlay: { files: 1, expandedBytes: 4_096, fileBytes: 4_096 } } };
   return { request, options, fetcher, root: source.root, paths, index, prep, ready: { event, review } };
 }
 
@@ -165,7 +165,8 @@ it("runs the collector only after the actual Git, overlay and injected event pin
 });
 
 it.each(["foreign head", "wrong merge ref", "no registered workflow", "different workflow blob", "wrong parent order", "wrong tree",
-  "checkout bytes changed", "wrong case bytes", "overlay changed", "extra overlay file", "insufficient space"] as const)(
+  "checkout bytes changed", "wrong case bytes", "overlay changed", "extra overlay file", "insufficient space",
+  "oversized manifest", "invalid scratch path", "different scheduled keys"] as const)(
   "rejects %s without contacting Actions", async (variant) => {
     const { root, request, options, ready, fetcher } = await fixture(variant === "wrong case bytes" ? variant : undefined);
     const event = { ...ready.event, workflow: { ...ready.event.workflow } };
@@ -180,7 +181,11 @@ it.each(["foreign head", "wrong merge ref", "no registered workflow", "different
     if (variant === "overlay changed") writeFileSync(join(review.overlayRoot, "story.ts"), "shifted local input\n");
     if (variant === "extra overlay file") writeFileSync(join(review.overlayRoot, "extra.ts"), "unexpected local input\n");
     if (variant === "insufficient space") review.resources.minFreeBytes = Number.MAX_SAFE_INTEGER;
-    expect(await collectReadyPreparedPlantProof(root, request, options, { event, review })).toHaveProperty("unresolved");
+    const inputs = { ...request, paths: { ...request.paths } };
+    if (variant === "oversized manifest") inputs.manifest = Buffer.alloc(64 * 1024 + 1);
+    if (variant === "invalid scratch path") inputs.paths.staging = join(root, "invalid.staging");
+    if (variant === "different scheduled keys") inputs.scheduledKeys = scheduledKeys.slice(1);
+    expect(await collectReadyPreparedPlantProof(root, inputs, options, { event, review })).toHaveProperty("unresolved");
     expect(fetcher).not.toHaveBeenCalled();
   },
 );
