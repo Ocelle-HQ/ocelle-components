@@ -581,3 +581,49 @@ describe("historical test helper writer", () => {
     });
   });
 });
+
+it("reuses legacy base evidence but requires a fresh worker for a historical helper", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "story-helper-cache-"));
+  const checkout = join(scratch, "checkout");
+  const destination = join(checkout, changed);
+  try {
+    mkdirSync(join(checkout, "test"), { recursive: true });
+    writeFileSync(destination, restoredText);
+    const blob = (text: string) => execFileSync("git", ["hash-object", "--stdin"], { cwd: scratch, encoding: "utf8", input: text }).trim();
+    const effectiveBlob = blob(effectiveText);
+    const identity = {
+      label: "phase", path: changed, helpers: ["answer"], producer: "c".repeat(40),
+      producerBlob: effectiveBlob, finalBlob: blob(restoredText), effectiveBlob,
+    };
+    const overlay = "b".repeat(40);
+    const base: Check = { ...check, mode: "base", overlay, expected: red.assertions, missingModules: ["src/answer.ts"] };
+    const cachedMissing: StoryEvidence = { status: "missing-module", assertions: red.assertions };
+    const header = { mode: base.mode, revision, overlay, input: key, selected, evidence: cachedMissing, seconds: 3 };
+    const saved = { key, evidence: cachedMissing, selected, log: `${JSON.stringify(header)}\ncached log\n` };
+    const options = { workerReport: { evidence: red, selected } };
+    const legacy = fixture(options);
+    legacy.records.set(cache, saved);
+
+    expect(await runCheck(base, setup, legacy.tools)).toEqual({
+      evidence: cachedMissing, input: key, seconds: 0.75, resumed: true, selected,
+    });
+    expect(legacy.events.map(({ operation }) => operation)).toEqual(["key", "readJson", "writeLog"]);
+
+    const historical = fixture(options);
+    const request: Check = { ...base, missingModules: [], testHelperOverlays: [{ ...identity, contents: effectiveText }] };
+    // Match the later header and assertion checks so the cache outcome alone controls admission.
+    const historicalHeader = { ...header, testHelperOverlays: [identity] };
+    historical.records.set(cache, { ...saved, log: `${JSON.stringify(historicalHeader)}\ncached log\n` });
+
+    expect(await runCheck(request, setup, { ...historical.tools, tempDir: () => scratch })).toEqual({
+      evidence: red, input: key, seconds: 0.75, resumed: false, selected, testHelperOverlays: [identity],
+    });
+    expect(historical.events).toContainEqual({
+      operation: "worker", args: [checkout, join(scratch, "selection.json"), join(scratch, "result.json")],
+    });
+    expect(readFileSync(destination, "utf8")).toBe(effectiveText);
+    expect(historical.records.get(cache)).toMatchObject({ key, evidence: red, selected });
+  } finally {
+    rmSync(scratch, { force: true, recursive: true });
+  }
+});
