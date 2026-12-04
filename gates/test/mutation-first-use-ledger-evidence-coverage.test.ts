@@ -272,9 +272,9 @@ describe("ordinary first-use ledger evidence coverage", () => {
   ])("compares exact mutant identities and multiplicities for $candidate", ({ candidate, expected }) => {
     const { plan, observations } = fixture();
     const [standard, compact] = observations.timings;
-    const standardOutcomes = standard.outcomes?.map((row) =>
+    const standardOutcomes = standard?.outcomes?.map((row) =>
       row.input === input ? { ...row, mutants: ["\u00e9", "\u00e9", "e\u0301"] } : row);
-    const candidateOutcomes = compact.outcomes?.map((row) =>
+    const candidateOutcomes = compact?.outcomes?.map((row) =>
       row.input === input ? { ...row, mutants: candidate } : row);
     const withStandard = replaceRow(observations.timings, "job", standardJob, { outcomes: standardOutcomes });
     const timings = replaceRow(withStandard, "job", candidateJob, { outcomes: candidateOutcomes });
