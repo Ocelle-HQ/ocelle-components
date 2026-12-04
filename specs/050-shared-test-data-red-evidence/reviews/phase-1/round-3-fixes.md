@@ -16,3 +16,9 @@ All nine selected files were green on the integrated head in 156.759 seconds. Th
 T013 remains open. The independently authenticated original shard still lacks the received child status, stderr and ledger values needed to attribute its fixture-only failure. The isolated historical checkout and plan were prepared. The original shard includes the Docker Visual integration and its pinned image was absent from the local cache, so the full historical replay remains unstarted under the host disk limit. T014 and T015 remain open for the pilot and exact hosted evidence. [Historical failure diagnosis](round-3-unit-evidence.md)
 
 Full local Typecheck at `0d3b5057` exited 0 with no findings. The hosted diagnostic candidate uses the existing Unit parity marker to collect the complete Unit plan and shard results. The historical T013 failure cause remains unverified.
+
+## Exact representative pilot follow-up
+
+The draft's exact hosted candidate reported one remaining uncovered mutation for the ordinary pilot selector. Pinned Stryker 10.1.1 identifies it as the empty-string fallback after splitting the workspace package path. A nonempty string separator always yields a first segment, including when the relative path is empty. The fallback replacement left the ordinary behavior intact. The actual delimiter replacement reached the expected manifest key assertion. [Typed pilot](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47295882196/job/144915435326)
+
+Commit 8577f91a makes the same first segment available without an optional fallback. The empty, direct and nested path outputs matched byte for byte. The pinned instrumenter retains the delimiter replacement at the same source span and the ordinary workspace package case failed at its existing named assertion under that replacement. The selector remains at the same source lines. A fresh exact standard Mutation pilot judgment and the broader typed findings remain pending.
