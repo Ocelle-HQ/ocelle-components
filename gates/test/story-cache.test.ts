@@ -247,3 +247,32 @@ describe("phase cache key", () => {
     expect(missingPnpmVersion.key).not.toBe(initial().key);
   });
 });
+
+const verifiedHelper = {
+  label: "phase",
+  path: "test/answer.test.ts",
+  helpers: ["settledOffset", "reportField"],
+  producer: "1".repeat(40),
+  producerBlob: "2".repeat(40),
+  finalBlob: "3".repeat(40),
+  effectiveBlob: "4".repeat(40),
+  contents: 'function settledOffset() { return 0; }\nfunction reportField() { return "scroll"; }\n',
+};
+
+it("binds reuse to the verified historical helper overlay instead of only the final test blob", () => {
+  const withHelpers = { ...phase, testHelperOverlays: [verifiedHelper] };
+  const measured = checkKey(withHelpers, setup, runtime);
+  expect(measured).toMatchObject({ reusable: true, key: /^[a-f0-9]{64}$/ });
+  expect(checkKey({ ...withHelpers, testHelperOverlays: [{ ...verifiedHelper }] }, setup, runtime)).toEqual(measured);
+  expect(measured.key).not.toBe(initial().key);
+  const altered = { ...withHelpers, testHelperOverlays: [{ ...verifiedHelper, effectiveBlob: "5".repeat(40) }] };
+  expect(checkKey(altered, setup, runtime).key).not.toBe(measured.key);
+});
+
+it("keys the configured replay on the test-helper composer bytes", () => {
+  const withHelpers = { ...phase, testHelperOverlays: [verifiedHelper] };
+  const changed: StoryCacheRuntime = { ...runtime,
+    runnerFile: (path) => path === "gates/lib/story-test-overlay.ts" ? "changed historical helper composer" : runtime.runnerFile(path),
+  };
+  expect(checkKey(withHelpers, setup, changed).key).not.toBe(checkKey(withHelpers, setup, runtime).key);
+});

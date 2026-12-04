@@ -699,3 +699,36 @@ describe("Story file syntax boundaries", () => {
     expect(outputs).toMatchObject([{ output: { recorded: true } }]);
   });
 });
+
+const helperDeclaration = `${feature}/reviews/phase-1/replay-test-helpers.json`;
+const helperLedger = `${feature}/reviews/phase-1/red-commits`;
+const declaredHelper = {
+  label: "phase", path: file, helpers: ["settledOffset"],
+  producerBlob: "1".repeat(40), finalBlob: "2".repeat(40), effectiveBlob: "3".repeat(40),
+};
+const helperDeclarationText = (entry = declaredHelper) => JSON.stringify({ version: 1, entries: [entry] }) + "\n";
+
+it.each([
+  { name: "uncommitted helper descriptor", committed: undefined },
+  { name: "changed working-tree helper descriptor", committed: helperDeclarationText({ ...declaredHelper, effectiveBlob: "4".repeat(40) }) },
+])("does not grant historical replay from a $name", async ({ committed }) => {
+  const { tools, files, outputs, checks } = fixture();
+  files.set(join(root, helperDeclaration), helperDeclarationText());
+  const ledger = `phase ${initial}\n`;
+  files.set(join(root, helperLedger), ledger);
+  const committedFiles = new Map<string, string>([[helperLedger, ledger]]);
+  if (committed !== undefined) committedFiles.set(helperDeclaration, committed);
+  const lookup = (args: readonly string[], input?: string) => {
+    const spec = args.find((entry) => entry.includes(":") && entry.includes("/reviews/phase-1/"));
+    const path = spec?.slice(spec.indexOf(":") + 1);
+    if (path === undefined) return tools.git(args, input);
+    const value = committedFiles.get(path);
+    if (value === undefined) throw new Error("path does not exist in the committed tree");
+    return value;
+  };
+  await checkPhase(request, { ...tools, git: lookup });
+  expect(outputs.at(-1)?.output).toMatchObject({ status: "fail", head,
+    problems: expect.arrayContaining([expect.stringContaining("replay-test-helpers.json")]) as unknown,
+  });
+  expect(checks.filter(({ check }) => check.mode === "base" || check.mode === "fix")).toEqual([]);
+});
