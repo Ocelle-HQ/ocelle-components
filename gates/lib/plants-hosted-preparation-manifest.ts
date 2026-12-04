@@ -23,7 +23,7 @@ interface ManifestInputs {
 
 const manifestSchema = "hosted-plants-preparation-manifest/v1";
 const recordPrefix = "ocelle-plants-preparation-manifest/v1 ";
-const maxManifestBytes = 64 * 1024;
+export const maxHostedPreparationManifestBytes = 64 * 1024;
 const maxOriginalLogBytes = 4 * 1024 * 1024;
 const preparationLimits = { expandedBytes: 64 * 1024 * 1024, fileBytes: 8 * 1024 * 1024, files: 512 };
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -55,7 +55,7 @@ function readManifestRecord(approval: ManifestApproval, log: Uint8Array, start: 
 /** Bind literal output bytes to a reviewed exporter in the already acquired original job log. */
 export function bindHostedPlantPreparationManifest(approval: ManifestApproval, inputs: ManifestInputs) {
   const { bytes, log, observations } = inputs;
-  if (bytes.byteLength === 0 || bytes.byteLength > maxManifestBytes || log.byteLength === 0 || log.byteLength > maxOriginalLogBytes
+  if (bytes.byteLength === 0 || bytes.byteLength > maxHostedPreparationManifestBytes || log.byteLength === 0 || log.byteLength > maxOriginalLogBytes
     || !isPlantCheckout(approval.checkout) || approval.checkout.parents.length !== 2 || approval.checkout.parents[1] !== approval.upload.apiPrHead
     || approval.exporter.command.length === 0) return undefined;
   const bound = bindHostedPlantUpload(approval.upload, observations);
@@ -93,7 +93,7 @@ type ManifestProducerPins = Pick<ManifestApproval, "preparationId" | "caseId" | 
 
 function canonicalPreparationManifest(pins: ManifestProducerPins, bytes: Uint8Array) {
   const { preparationId, caseId, caseInputBytesDigest, checkout } = pins;
-  if (bytes.byteLength === 0 || bytes.byteLength > maxManifestBytes || !isPlantCheckout(checkout) || checkout.parents.length !== 2) return undefined;
+  if (bytes.byteLength === 0 || bytes.byteLength > maxHostedPreparationManifestBytes || !isPlantCheckout(checkout) || checkout.parents.length !== 2) return undefined;
   try {
     const text = utf8.decode(bytes);
     const manifest = fields(JSON.parse(text) as unknown);

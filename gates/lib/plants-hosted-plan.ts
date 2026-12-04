@@ -22,7 +22,7 @@ export interface PreparedCaseWork {
 type RecordValue = Record<string, unknown>;
 
 const maxManifestBytes = 16_000_000;
-const maxManifestKeys = 100_000;
+export const maxManifestKeys = 100_000;
 const maxJobOutput = 1_000_000;
 const maxWorkflowOutput = 50_000_000;
 const maxMatrixJobs = 256;

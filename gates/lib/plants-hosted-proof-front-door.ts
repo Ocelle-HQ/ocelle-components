@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open, opendir, realpath, statfs } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { currentPlantCheckout, plantInputDigests, samePlantCheckout } from "./plant-runner.ts";
+import { maxManifestKeys } from "./plants-hosted-plan.ts";
+import { maxHostedPreparationManifestBytes } from "./plants-hosted-preparation-manifest.ts";
 import { collectPreparedPlantProof, hostedProofCaseId, hostedProofLimits } from "./plants-hosted-proof-collector.ts";
 import { fileInventory } from "./plants-hosted-transfer.ts";
 import { runTool } from "./spawn.ts";
@@ -39,6 +41,8 @@ interface ProofReadiness {
     readonly workflowSha: string;
     readonly workflowBlob: string;
     readonly overlayRoot: string;
+    readonly scheduledKeyCount: number;
+    readonly scheduledKeysDigest: string;
     readonly overlayFiles: readonly { readonly path: string; readonly bytes: number; readonly digest: string }[];
     readonly resources: { readonly minFreeBytes: number; readonly overlay: { readonly files: number; readonly expandedBytes: number; readonly fileBytes: number } };
   };
@@ -79,7 +83,7 @@ async function scratchReady(root: string, paths: ProofRequest["paths"], review: 
     || !Number.isSafeInteger(resources.minFreeBytes) || resources.minFreeBytes < hostedProofLimits.compressedBytes + hostedProofLimits.expandedBytes
     || new Set(scratch).size !== scratch.length) return false;
   for (const path of scratch) {
-    if (path === overlayRoot || resolve(path) !== path || dirname(path) !== root) return false;
+    if (path === overlayRoot || resolve(path) !== path || dirname(path) !== root || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/u.test(basename(path))) return false;
     try {
       await lstat(path);
       return false;
@@ -139,16 +143,32 @@ async function overlayMatches(review: ProofReadiness["review"], expectedDigest: 
   return await visit("") && seen.size === inventory.size;
 }
 
+function scheduleMatches(request: ProofRequest, review: ProofReadiness["review"]): boolean {
+  const { scheduledKeys, manifest } = request;
+  if (manifest.byteLength === 0 || manifest.byteLength > maxHostedPreparationManifestBytes || scheduledKeys.length === 0
+    || scheduledKeys.length > maxManifestKeys || scheduledKeys.length !== review.scheduledKeyCount) return false;
+  const keys = new Set(scheduledKeys);
+  if (keys.size !== scheduledKeys.length) return false;
+  for (const key of keys) {
+    const [caseId, story, theme, extra] = key.split("|");
+    if (caseId !== hostedProofCaseId || story === undefined || !/^[\w-]+$/u.test(story) || extra !== undefined
+      || (theme !== "light" && theme !== "dark") || !keys.has(`${caseId}|${story}|${theme === "light" ? "dark" : "light"}`)) return false;
+  }
+  return sha256(JSON.stringify(scheduledKeys.toSorted((left, right) => left < right ? -1 : Number(left > right)))) === review.scheduledKeysDigest;
+}
+
 /** Validate the local proof inputs against reviewed, independently verified event and workflow claims. */
 export async function collectReadyPreparedPlantProof(root: string, request: ProofRequest, options: ProofActions, ready: ProofReadiness) {
   try {
     if (!eventMatches(request, options, ready)) return { unresolved: "reviewed event or workflow identity differs" };
+    if (!scheduleMatches(request, ready.review)) return { unresolved: "reviewed manifest or scheduled work bounds differ" };
     if (!(await scratchReady(root, request.paths, ready.review))) return { unresolved: "reviewed proof scratch resources are unavailable" };
     const tested = await currentPlantCheckout(root, gitEnv);
     const top = await runTool("/usr/bin/git", ["rev-parse", "--show-toplevel"], root, gitEnv);
     const blob = await runTool("/usr/bin/git", ["rev-parse", "--verify", `${ready.review.workflowSha}:${workflowPath}`], root, gitEnv);
+    const blobType = await runTool("/usr/bin/git", ["cat-file", "-t", ready.review.workflowBlob], root, gitEnv);
     if (!samePlantCheckout(tested, request.tested.checkout) || top.exitCode !== 0 || top.stdout.trim() !== root
-      || blob.exitCode !== 0 || blob.stdout.trim() !== ready.review.workflowBlob) return { unresolved: "tested checkout or workflow blob differs" };
+      || blob.exitCode !== 0 || blob.stdout.trim() !== ready.review.workflowBlob || blobType.exitCode !== 0 || blobType.stdout.trim() !== "blob") return { unresolved: "tested checkout or workflow blob differs" };
     if (request.approval.caseId !== hostedProofCaseId
       || (await plantInputDigests(root, hostedProofCaseId)).inputBytesDigest !== request.approval.caseInputBytesDigest
       || !(await overlayMatches(ready.review, request.overlayDigest))) return { unresolved: "reviewed case or effective overlay inventory differs" };
