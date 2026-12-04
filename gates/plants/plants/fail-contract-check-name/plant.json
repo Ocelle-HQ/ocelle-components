@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "The typecheck row names the right job ID with the wrong display label.",
+  "findings": [
+    {
+      "location": "ci-checks.md",
+      "rule": "contract-check-name",
+      "message": "typecheck is documented as \"Types checked\", expected \"Typecheck\""
+    }
+  ]
+}

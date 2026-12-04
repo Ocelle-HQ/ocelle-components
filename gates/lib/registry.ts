@@ -90,24 +90,68 @@ export function parseRegistry(text: string): readonly Gate[] {
   return gates;
 }
 
-/** The job ids of a GitHub Actions workflow text, in order: the keys one level below the top-level `jobs:`. */
-export function ciJobs(workflow: string): string[] {
-  const jobs: string[] = [];
+interface WorkflowJob {
+  readonly id: string;
+  readonly lines: string[];
+}
+
+/** Collect the keys under the top-level `jobs:` and the text belonging to each key. */
+function workflowJobs(workflow: string): WorkflowJob[] {
+  const jobs: WorkflowJob[] = [];
   let indent: number | undefined;
   let inJobs = false;
+  let current: WorkflowJob | undefined;
   for (const line of workflow.split(/\r?\n/)) {
     if (/^\s*(?:#.*)?$/.test(line)) continue;
     const depth = line.search(/\S/);
     if (depth === 0) {
-      inJobs = /^jobs:\s*$/.test(line);
+      inJobs = /^jobs:\s*(?:#.*)?$/.test(line);
+      current = undefined;
       continue;
     }
     if (!inJobs) continue;
     indent ??= depth;
+    if (depth > indent) {
+      current?.lines.push(line);
+      continue;
+    }
     const key = /^ *(['"]?)([\w-]+)\1:/.exec(line);
-    if (depth === indent && key !== null) jobs.push(String(key[2]));
+    current = depth === indent && key?.[2] !== undefined ? { id: key[2], lines: [] } : undefined;
+    if (current !== undefined) jobs.push(current);
   }
   return jobs;
+}
+
+/** The job IDs in workflow order. */
+export function ciJobs(workflow: string): string[] {
+  return workflowJobs(workflow).map(({ id }) => id);
+}
+
+function staticJobName(raw: string): string | undefined {
+  const value = raw.trim();
+  if (value.startsWith("'") || value.startsWith('"')) {
+    const quoted = /^(?:'([^']+)'|"([^"\\]+)")(?:[ \t]+#.*)?$/.exec(value);
+    const name = quoted?.[1] ?? quoted?.[2];
+    return name === undefined || name.includes("${{") ? undefined : name;
+  }
+  const plain = value.replace(/[ \t]+#.*$/, "").trim();
+  return plain === "" || /^[#!&*|>[\]{}@%]/.test(plain) || /:\s/.test(plain) || plain.includes("${{") ? undefined : plain;
+}
+
+/** The direct `name` declarations for each job, retaining unsupported and duplicate declarations for diagnostics. */
+export function ciJobNames(workflow: string): ReadonlyMap<string, readonly (string | undefined)[]> {
+  const names = new Map<string, (string | undefined)[]>();
+  for (const { id, lines } of workflowJobs(workflow)) {
+    const depth = lines[0]?.search(/\S/);
+    const declarations = names.get(id) ?? [];
+    for (const line of lines) {
+      if (line.search(/\S/) !== depth) continue;
+      const match = /^ *(['"]?)name\1:[ \t]*(.*)$/.exec(line);
+      if (match?.[2] !== undefined) declarations.push(staticJobName(match[2]));
+    }
+    names.set(id, declarations);
+  }
+  return names;
 }
 
 /** What the registry check compares, and where each part came from (finding locations). */
