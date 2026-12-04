@@ -6,6 +6,7 @@
 import { join, posix } from "node:path";
 import { isAffectedManifest, manifestImpact } from "./affected-manifests.ts";
 import type { ManifestChange } from "./affected-manifests.ts";
+import { ciContractPath } from "./ci-checks-contract.ts";
 import { plantArgs } from "./plant-judge.ts";
 import type { ExpectedFinding, Plant, PlantRun } from "./plant-judge.ts";
 import { baselineName } from "./visual-verdict.ts";
@@ -363,7 +364,7 @@ const specPlan = /^specs\/[^/]+\/plan\.md$/;
  * the configuration set of gates/lib/plant-repo.ts, and read by no gate a plant runs.
  */
 export function noPlantPath(path: string): boolean {
-  if (path.startsWith("specs/")) return !specPlan.test(path);
+  if (path.startsWith("specs/")) return path !== ciContractPath && !specPlan.test(path);
   return (
     /^(?:ops|triage|knowledge|\.claude|\.specify|tooling)\//.test(path) ||
     path.startsWith("gates/test/") ||
@@ -445,6 +446,10 @@ function pathPlants(path: string, input: AffectedInput): readonly string[] | Ful
     return "not mapped";
   }
   const names = input.plants.map((plant) => plant.name);
+  if (path === ".github/workflows/ci.yml" || path === ciContractPath
+    || /^gates\/plants\/plants\/pass-matching\/(?:gates\.json|ci\.yml|ci-checks\.md)$/.test(path)) {
+    return names.filter((name) => name.startsWith("plants/"));
+  }
   const inPlants = /^gates\/plants\/([^/]+)\/([^/]+)\/./.exec(path);
   if (inPlants !== null && (input.gates.includes(String(inPlants[1])) || inPlants[1] === "plants")) {
     const [gate, name] = [String(inPlants[1]), String(inPlants[2])];
@@ -456,7 +461,6 @@ function pathPlants(path: string, input: AffectedInput): readonly string[] | Ful
     const gates = [id, ...gateEntryImports.filter((pair) => pair.entry === id).map((pair) => pair.importer)];
     return names.filter((name) => gates.some((gate) => name.startsWith(`${gate}/`)));
   }
-  if (path === ".github/workflows/ci.yml") return names.filter((name) => name.startsWith("plants/"));
   if (repositoryContentPath(path)) {
     const element = elementPath.test(path);
     const token = path.startsWith("packages/tokens/");

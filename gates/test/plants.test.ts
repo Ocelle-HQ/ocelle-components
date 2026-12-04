@@ -15,6 +15,8 @@ import type { Gate } from "../lib/registry.ts";
 // gate runs are recorded results. The tests assert the job's exit code and output.
 const registryText = readFileSync(new URL("fixtures/registry/gates.json", import.meta.url), "utf8");
 const workflow = readFileSync(new URL("fixtures/registry/ci.yml", import.meta.url), "utf8");
+const contract = readFileSync(new URL("fixtures/registry/ci-checks.md", import.meta.url), "utf8");
+const contractPath = "specs/001-repository-foundation/contracts/ci-checks.md";
 const gateIds = (JSON.parse(registryText) as { id: string }[]).map((gate) => gate.id);
 
 const failPlant = (location: string, rule: string, message?: string): string =>
@@ -28,6 +30,7 @@ function world(): Map<string, string> {
   const files = new Map<string, string>([
     ["gates/gates.json", registryText],
     [".github/workflows/ci.yml", workflow],
+    [contractPath, contract],
   ]);
   for (const id of gateIds) {
     files.set(`gates/plants/${id}/fail-basic/plant.json`, failPlant("packages/tokens/src/x.ts:1", "rule-a", "planted"));
@@ -44,6 +47,8 @@ function world(): Map<string, string> {
   files.set("gates/plants/plants/matching/plant.json", passPlant);
   files.set("gates/plants/plants/matching/gates.json", registryText);
   files.set("gates/plants/plants/matching/ci.yml", workflow);
+  files.set("gates/plants/plants/matching/ci-checks.md", contract);
+  files.set("gates/plants/plants/pass-matching/ci-checks.md", contract);
   return files;
 }
 
@@ -1029,6 +1034,26 @@ describe("plants: plant times and shards (plan decisions 23 and 24)", () => {
       err: [],
       ran: [],
       read: ["storybook/.visual/plant-shards"],
+    });
+  });
+
+  it("--verdict rejects a stale live contract even with complete passing reports", async () => {
+    const files = sharded();
+    files.set(contractPath, contract.replace("Required check names: 19", "Required check names: 15"));
+    const run = await shardJob(files, ["--verdict", "dir"], { reports: reports(...complete()) });
+    expect({ code: run.code, out: run.out, err: run.err, ran: run.ran, read: run.read }).toEqual({
+      code: 1,
+      out: [`${contractPath}: plants: contract-required-count: Required check names is 15, expected 19`, "plants: 1 problem in 62 plants"],
+      err: [], ran: [], read: ["dir"],
+    });
+  });
+
+  it("--verdict reports exit 2 for an unreadable live contract and runs no plant", async () => {
+    const files = sharded();
+    files.delete(contractPath);
+    const run = await shardJob(files, ["--verdict", "dir"], { reports: reports(...complete()) });
+    expect({ code: run.code, out: run.out, err: run.err, ran: run.ran }).toEqual({
+      code: 2, out: [], err: [`plants: could not run: ${contractPath} is missing; restore it from git`], ran: [],
     });
   });
 

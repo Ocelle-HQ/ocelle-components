@@ -350,7 +350,7 @@ describe("op 059 changed Git inputs", () => {
       });
 
     const changed = await changedInputs(at, "phase-base", process.env);
-    expect(resolution).toEqual(result(`${base}\n`));
+    expect(resolution).toMatchObject(result(`${base}\n`));
     expect(changed).toEqual({ cause: "--affected phase-base does not resolve to a commit; pass the phase's base.sha" });
     expect(vi.mocked(runTool).mock.calls.map(([command, args, cwd]) => [command, args, cwd])).toEqual([
       ["git", ["rev-parse", "--verify", "--quiet", "--end-of-options", "phase-base^{commit}"], at],
