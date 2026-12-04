@@ -182,6 +182,52 @@ describe("plant job (gates/bin/plants.ts)", () => {
     expect(await list()).toEqual(listed(0, []));
   }, timeout);
 
+  it("--affected binds the nested Git manifest and selects narrow or full from its actual working bytes", async () => {
+    const { root, git, list, compared, full, manifest } = selectionRoot(true);
+    const at = join(root, manifest);
+    const original = {
+      name: "@ocelle/elements",
+      type: "module",
+      version: "1.0.0",
+      exports: { ".": "./dist/index.js" },
+      publishConfig: { access: "public", registry: "https://example.invalid/" },
+    };
+    const additive = { ...original, exports: { ...original.exports, "./ocelle-probe.js": "./dist/ocelle-probe.js" } };
+    const originalBytes = JSON.stringify(original);
+    const additiveBytes = JSON.stringify(additive);
+    const invalidBytes = JSON.stringify({ ...additive, publishConfig: { ...original.publishConfig, registry: false } });
+    write(at, originalBytes);
+    git("add", "--", manifest);
+    git("commit", "-qm", "Pin approved manifest fields");
+    git("tag", "-f", "phase-base");
+
+    const prefix = git("rev-parse", "--show-prefix").trim();
+    const base = git("rev-parse", "--verify", "phase-base^{commit}").trim();
+    const trackedPath = `${prefix}${manifest}`;
+    const baseBlob = git("rev-parse", `${base}:${trackedPath}`).trim();
+    expect(prefix).toBe("nested/");
+    expect(base).toBe(git("rev-parse", "HEAD").trim());
+    expect(git("-C", "..", "ls-tree", base, "--", trackedPath).trim()).toBe(`100644 blob ${baseBlob}\t${trackedPath}`);
+
+    write(at, invalidBytes);
+    git("add", "--", manifest);
+    const stagedBlob = git("-C", "..", "rev-parse", `:${trackedPath}`).trim();
+    write(at, additiveBytes);
+    expect(new Set([baseBlob, stagedBlob, git("hash-object", at).trim()]).size).toBe(3);
+    expect(git("diff", "--name-only", "--relative", base, "--").trim()).toBe(manifest);
+    expect([
+      git("cat-file", "blob", baseBlob),
+      git("cat-file", "blob", stagedBlob),
+      readFileSync(at, "utf8"),
+    ]).toEqual([originalBytes, invalidBytes, additiveBytes]);
+
+    const readers = ["typecheck", "lint", "unit-tests", "mutation", "manifest", "storybook-build", "visual", "axe"];
+    const notes = readers.flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by ${manifest}`));
+    expect(await list()).toEqual(compared(manifest)(notes.length, notes));
+    write(at, invalidBytes);
+    expect(await list()).toEqual(full(manifest));
+  }, timeout);
+
   it("--affected lists only the four actual root Vitest readers and leaves required registry validation live", async () => {
     const { root, run, list, compared, count } = selectionRoot();
     const path = join(root, "vitest.config.ts");
