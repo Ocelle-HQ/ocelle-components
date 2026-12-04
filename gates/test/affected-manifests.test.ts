@@ -85,6 +85,18 @@ describe("ordinary manifest metadata and JSON token boundaries", () => {
     current: JSON.stringify({ ...values, description: "Updated wording" }),
   });
 
+  it.each([
+    { kind: "empty array", scripts: [], expected: "full" },
+    { kind: "empty string", scripts: "", expected: "full" },
+    { kind: "empty record", scripts: {}, expected: "formatting" },
+  ])("classifies a root manifest with scripts as an $kind", ({ scripts, expected }) => {
+    const body = { name: "ocelle-components", type: "module", scripts };
+    expect(manifestImpact("package.json", {
+      base: JSON.stringify(body),
+      current: JSON.stringify(body, null, 2),
+    })).toBe(expected);
+  });
+
   it("accepts a description edit with all supported repository, publish and file metadata", () => {
     expect(descriptionImpact({
       ...manifest,
