@@ -26,12 +26,6 @@ export interface BoundHostedPlantUpload {
   readonly upload: { readonly artifactId: number; readonly digest: string };
 }
 
-export function bindHostedPlantUpload(
-  _expected: ExpectedHostedPlantUpload, _observations: unknown,
-): BoundHostedPlantUpload | undefined {
-  return undefined;
-}
-
 type Fields = Record<string, unknown>;
 
 interface Attempt {
@@ -76,6 +70,56 @@ function object(value: unknown): value is Fields {
 
 function list(value: unknown): readonly unknown[] | undefined {
   return Array.isArray(value) ? value : undefined;
+}
+
+function uniqueNamedRecord(value: unknown, name: string): Fields | undefined {
+  const entries = list(value);
+  if (name.length === 0 || !entries?.every(object)) return undefined;
+  const matching = entries.filter((entry) => entry.name === name);
+  const [found] = matching;
+  if (matching.length !== 1 || found === undefined
+    || entries.some((entry) => entry !== found && entry.id !== undefined && entry.id === found.id)) return undefined;
+  return found;
+}
+
+function hostedTime(value: unknown): number {
+  return typeof value === "string" && value.endsWith("Z") ? Date.parse(value) : Number.NaN;
+}
+
+/** Reconcile metadata after an independent collector establishes retrieval provenance and tested checkout. */
+export function bindHostedPlantUpload(expected: ExpectedHostedPlantUpload, observations: unknown): BoundHostedPlantUpload | undefined {
+  if (!object(observations) || !object(observations.runAttempt)) return undefined;
+  const { runAttempt } = observations;
+  const { runId, attempt, apiPrHead, repositoryId } = expected;
+  if (runAttempt.id !== runId || runAttempt.run_attempt !== attempt || runAttempt.path !== expected.workflow
+    || runAttempt.head_sha !== apiPrHead || !object(runAttempt.repository)
+    || runAttempt.repository.id !== repositoryId) return undefined;
+
+  const job = uniqueNamedRecord(observations.jobs, expected.jobName);
+  if (job === undefined || !positiveInteger(job.id) || job.run_id !== runId || job.run_attempt !== attempt
+    || job.head_sha !== apiPrHead || job.status !== "completed" || job.conclusion !== "success") return undefined;
+  const step = uniqueNamedRecord(job.steps, expected.uploadStep);
+  if (step === undefined || !positiveInteger(step.number) || step.status !== "completed" || step.conclusion !== "success") return undefined;
+
+  const artifact = uniqueNamedRecord(observations.artifacts, expected.artifactName);
+  if (artifact === undefined || !positiveInteger(artifact.id) || artifact.expired !== false
+    || typeof artifact.digest !== "string" || !uploadDigest.test(artifact.digest) || !object(artifact.workflow_run)
+    || artifact.workflow_run.id !== runId || artifact.workflow_run.head_sha !== apiPrHead
+    || artifact.workflow_run.repository_id !== repositoryId) return undefined;
+  const jobStart = hostedTime(job.started_at);
+  const jobEnd = hostedTime(job.completed_at);
+  const stepStart = hostedTime(step.started_at);
+  const stepEnd = hostedTime(step.completed_at);
+  const created = hostedTime(artifact.created_at);
+  if (!(jobStart <= stepStart && stepStart <= created && created <= stepEnd && stepEnd <= jobEnd)) return undefined;
+
+  const records = list(observations.uploadRecords);
+  const trace = records?.[0];
+  if (records?.length !== 1 || !object(trace) || !object(trace.source)
+    || trace.source.repositoryId !== repositoryId || trace.source.runId !== runId || trace.source.attempt !== attempt
+    || trace.source.jobId !== job.id || trace.source.stepNumber !== step.number
+    || trace.artifactId !== artifact.id || trace.name !== expected.artifactName || trace.digest !== artifact.digest) return undefined;
+  return { jobId: job.id, upload: { artifactId: artifact.id, digest: artifact.digest } };
 }
 
 function strings(value: unknown): value is readonly string[] {
