@@ -17,6 +17,11 @@ repository-relative paths it adds, modifies, deletes, or renames. Include both p
 shared file and generated result to one owner. Mark disjoint ready tasks in the same phase as `[P]` candidates so
 the integration owner can use these assignments with `tooling/speckit/bin/worktree-return-check.sh`.
 
+When a plan touches the shared test Driver, a browser command registration or an owned scenario, follow the
+[shared test Driver handoff](../../tooling/speckit/README.md#shared-test-driver-handoff). Put the exact contracts
+and write paths in the plan and carry the comparison with peer revisions and owner dispositions into the task
+handoff.
+
 When a task adds Storybook stories, inventory their final story IDs before implementation. Assign exact paths
 for the source stories, build-index checks, and each light and dark baseline. Include the repository Axe
 inventory and any negative fixture that adds a story in both themes. Assign the matching source stubs in the
