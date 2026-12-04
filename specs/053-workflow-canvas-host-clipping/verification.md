@@ -61,3 +61,39 @@ For the 96-node CSS and SVG cases, baseline page medians ranged from 28.85 to 31
 ## Landing evidence
 
 The benchmark complements the canonical behavioral evidence. Phase 1 retained 40 signed assertions and its candidate suites passed. The folded Phase 2 replay retained 17 signed assertions and passed the candidate suites. Full hosted checks, including Mutation and Plants, remain due. Repeat the benchmark if landing changes the browser bundle or the benchmark driver. [Phase 1 replay](reviews/phase-1/tdd-check.json) · [Phase 2 post-fold replay](reviews/phase-2/tdd-check.json) · [Local checks](reviews/phase-2/checks.md)
+
+## Landing benchmark for PR #140
+
+The integrated benchmark exited 0 on `4603604819ec9888e23863cc1df77441b3c69f5e`, which incorporates main `3b61feff1b9fd686c0890a696f38a1bc7516bc38`. Upstream source and lockfile changes required a fresh frozen offline install and Vite browser build for the candidate. The original baseline artifact, driver and toolchain pins were reused. The before and after revision, lockfile and bundle checks matched for both clean worktrees.
+
+| Build | Revision | Git tree | Browser bundle bytes | Browser bundle SHA-256 | Lockfile SHA-256 |
+| --- | --- | --- | ---: | --- | --- |
+| Baseline | `81f6b5ea41140459dbf8622bbf8c4b4e13372678` | `d12dbb23b467edc9de93057d83f2c87bbed2c523` | 389,477 | `6a4993dc46a495ec69f0fdc2aaf89ce784a6971dee50dbdc84dbe230d65b2f4d` | `844f5846b9d9baf66dc658c435cd7af0cf7e7e4b51bfacf9ce3fac5a02d012ab` |
+| Candidate | `4603604819ec9888e23863cc1df77441b3c69f5e` | `ff3c35d23c02324764b5c60b8dad9c0b05772f61` | 417,367 | `3a112d69ab5abd6b8c61c1aea02e1b1e8829aaecb970bad88a529ad0a6bc2d09` | `4a321a83271ee06f40536fda029886640d5ecc89348857e5174957bbc98c3a9c` |
+
+The raw benchmark JSON SHA-256 is `380da9e8f84c71b394df7313f292c2bd17bedb2ccc0747ff712a852e64e7fb78`. The integrated build receipt SHA-256 is `3a3b170b3dda6b4d0202bdc7bb8a6fa19a746884ad42dede6dff00a4ff87842c`. The driver SHA-256 remains `9113cc7a9b319bd101a3af02c0e227830067984da1dcb9007f4b62a9be1ac803`. [Benchmark recipe](quickstart.md#matched-performance-check)
+
+All 36 pages completed 10 warm-up and 40 measured samples each, with zero omissions, incomplete pages, candidate misses or cleanup errors. All 1,800 sample records matched the earlier run on geometry, viewport projection, action count and zero emitted requests. All pages recorded zero CSP, network and console diagnostics. The 108 trusted input records matched the earlier run, including target, focus, paint and request details. All 36 allowed Step 1 inputs emitted one selection. All 18 candidate pages intercepted the captured Step 2 click and sent exactly one Reveal viewport proposal while retaining focus on Reveal. The six baseline polygon pages behaved the same way, with the original baseline proposal geometry. The 12 baseline CSS and local SVG pages each emitted a selection from the clipped Step 2 click and focused the clipped action locally on Reveal. The candidate kept the original action unavailable while each proposal was held.
+
+The integrated run took 149.693 s including setup and cleanup. Page wall times summed to 149.198 s. For the 96-node CSS and local SVG pages, baseline medians ranged from 29.30 to 30.65 ms and candidate medians from 115.45 to 141.15 ms. The two builds produced the eligibility outcomes above, and the plan sets no independent latency threshold. Each timing cell gives the median and p95 in milliseconds, followed by the page wall time in seconds. [Measurement plan](plan.md#matched-performance-verification)
+
+| Nodes | Clip | Repetition | Order | Baseline median / p95 / wall | Candidate median / p95 / wall |
+| ---: | --- | ---: | --- | ---: | ---: |
+| 12 | polygon | 1 | Baseline first | 31.25 / 31.60 / 2.255 | 31.30 / 31.80 / 2.163 |
+| 12 | polygon | 2 | Candidate first | 31.50 / 31.70 / 2.101 | 31.25 / 31.90 / 2.133 |
+| 12 | polygon | 3 | Baseline first | 31.35 / 31.80 / 2.134 | 31.40 / 31.70 / 2.303 |
+| 12 | custom-css | 1 | Baseline first | 31.45 / 31.80 / 2.215 | 31.05 / 31.60 / 2.197 |
+| 12 | custom-css | 2 | Candidate first | 31.40 / 31.70 / 2.186 | 31.50 / 31.90 / 2.166 |
+| 12 | custom-css | 3 | Baseline first | 31.50 / 31.80 / 2.185 | 31.45 / 31.80 / 2.182 |
+| 12 | local-svg | 1 | Baseline first | 31.50 / 31.80 / 2.214 | 31.60 / 31.90 / 2.182 |
+| 12 | local-svg | 2 | Candidate first | 31.60 / 31.80 / 2.152 | 31.60 / 31.90 / 2.248 |
+| 12 | local-svg | 3 | Baseline first | 31.40 / 31.80 / 2.120 | 31.50 / 31.80 / 2.147 |
+| 96 | polygon | 1 | Baseline first | 115.10 / 215.20 / 7.204 | 119.70 / 218.60 / 7.841 |
+| 96 | polygon | 2 | Candidate first | 117.35 / 226.90 / 7.371 | 112.30 / 229.70 / 7.531 |
+| 96 | polygon | 3 | Baseline first | 114.85 / 222.80 / 7.582 | 117.50 / 243.20 / 7.978 |
+| 96 | custom-css | 1 | Baseline first | 29.60 / 56.70 / 2.565 | 116.10 / 229.50 / 7.692 |
+| 96 | custom-css | 2 | Candidate first | 30.50 / 38.50 / 2.676 | 115.45 / 225.70 / 7.861 |
+| 96 | custom-css | 3 | Baseline first | 29.30 / 36.30 / 2.679 | 119.40 / 232.10 / 7.645 |
+| 96 | local-svg | 1 | Baseline first | 30.65 / 37.70 / 2.562 | 116.40 / 253.00 / 8.250 |
+| 96 | local-svg | 2 | Candidate first | 30.35 / 46.40 / 2.747 | 141.15 / 285.70 / 9.121 |
+| 96 | local-svg | 3 | Baseline first | 29.90 / 36.80 / 2.420 | 127.55 / 253.60 / 8.190 |
