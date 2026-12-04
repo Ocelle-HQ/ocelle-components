@@ -3533,3 +3533,402 @@ it("composes a host CSS path with the established built Move handle overlap", as
   expect(await assertBuiltMoveHandleOverlap(true), "the existing Move handle still occludes Review independently of the host clip on Publish")
     .toEqual({ eligible: ["Publish"], hidden: [], restored: ["Publish"] });
 });
+
+type BuiltRevealClip = "none" | "unapplied" | "curve" | "notch" | "document" | "bounds" | "internal" | "slotted" | "provisional";
+type BuiltNamedRoute = "Reveal" | "Follow";
+type BuiltRevealDisplay = "light" | "dark" | "forced colors";
+
+async function builtRevealPocket(canvas: Locator, clip: BuiltRevealClip, readOnly = false) {
+  return canvas.evaluate(async (element: OcelleWorkflowCanvas, { clip, readOnly }) => {
+    const pane = element.parentElement;
+    const host = document.getElementById("host");
+    const root = pane?.getRootNode();
+    if (pane == null || host === null || !(root instanceof Document || root instanceof ShadowRoot)) {
+      throw new Error("The named handoff needs its real host pane");
+    }
+    const css = new CSSStyleSheet();
+    css.replaceSync(`
+      #pane { position: relative; overflow: scroll; }
+      #canvas { margin: 12px; }
+      #fixture-reveal-scroll, #fixture-reveal-paint { position: absolute; }
+      #fixture-reveal-scroll { inset: 520px auto auto 790px; inline-size: 1px; block-size: 1px; pointer-events: none; }
+      #fixture-reveal-paint { inset: 0; inline-size: 100%; block-size: 100%; z-index: 20; }
+    `);
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, css];
+    const spacer = document.createElement("div");
+    spacer.id = "fixture-reveal-scroll";
+    pane.append(spacer);
+    const slotRoot = clip === "slotted" ? host.attachShadow({ mode: "open" }) : null;
+    slotRoot?.append(document.createElement("slot"));
+    element.mode = readOnly ? "read-only" : "author";
+    element.graph = { nodes: element.graph.nodes.slice(0, 2), connections: element.graph.connections.slice(0, 1) };
+    const hasPocket = clip !== "none" && clip !== "unapplied";
+    element.layout = [{ nodeId: "review", x: 12, y: 95 }, { nodeId: "publish", x: hasPocket ? 395 : 321, y: 95 }];
+    await element.updateComplete;
+    await document.fonts.ready;
+    pane.scrollTo(5, 7);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => { resolve(); })));
+
+    const map = element.shadowRoot?.querySelector<SVGSVGElement>("svg.map");
+    const publish = [...element.shadowRoot?.querySelectorAll("ocelle-workflow-node") ?? []]
+      .find((node) => node.nodeId === "publish")?.shadowRoot?.querySelector("button");
+    if (map == null || publish == null) throw new Error("The named handoff needs the real map and Publish action");
+    const paneBox = pane.getBoundingClientRect();
+    const mapBox = map.getBoundingClientRect();
+    const action = publish.getBoundingClientRect();
+    const token = getComputedStyle(publish);
+    const outset = Number.parseFloat(token.getPropertyValue("--ocelle-focus-width"))
+      + Number.parseFloat(token.getPropertyValue("--ocelle-focus-offset"));
+    const halfWidth = action.width / 2 + outset;
+    const halfHeight = action.height / 2 + outset;
+    const cx = mapBox.left - paneBox.left + mapBox.width / 3;
+    const cy = mapBox.top - paneBox.top + mapBox.height * 0.57;
+    const rx = halfWidth * 1.29;
+    const ry = halfHeight * 1.95;
+    const top = mapBox.top - paneBox.top;
+    const bottom = mapBox.bottom - paneBox.top;
+    const cxScreen = cx + paneBox.left;
+    const cyScreen = cy + paneBox.top;
+    const columns = [mapBox.left + halfWidth, (mapBox.left + mapBox.right) / 2, mapBox.right - halfWidth];
+    const knownViewport = { x: cxScreen - (action.left + action.right) / 2, y: cyScreen - (action.top + action.bottom) / 2, scale: 1 };
+    const outlineFits = (left: number) => ((Math.abs(left - cxScreen) + halfWidth) / rx) ** 2 + (halfHeight / ry) ** 2 < 1;
+
+    const id = "fixture-phase-two-clip";
+    const objectBounds = clip === "bounds";
+    const x = (value: number) => String(objectBounds ? value / paneBox.width : value);
+    const y = (value: number) => String(objectBounds ? value / paneBox.height : value);
+    const rect = (left: number, top: number, right: number, bottom: number) => `M${x(left)} ${y(top)}H${x(right)}V${y(bottom)}H${x(left)}Z`;
+    const strips = `${rect(0, 0, paneBox.width, top)} ${rect(0, bottom, paneBox.width, paneBox.height)}`;
+    const oval = `M${x(cx - rx)} ${y(cy)}A${x(rx)} ${y(ry)} 0 1 0 ${x(cx + rx)} ${y(cy)}A${x(rx)} ${y(ry)} 0 1 0 ${x(cx - rx)} ${y(cy)}Z`;
+    const notch = `M${x(cx - rx)} ${y(cy - ry)}H${x(cx + rx)}V${y(cy - halfHeight * 0.8)}H${x(cx + rx * 0.9)}V${y(cy + halfHeight * 0.8)}H${x(cx + rx)}V${y(cy + ry)}H${x(cx - rx)}Z`;
+    const path = clip === "provisional" ? strips : `${strips} ${clip === "notch" ? notch : oval}`;
+
+    if (clip === "curve" || clip === "notch" || clip === "provisional") {
+      css.insertRule(`#pane.fixture-reveal-active { clip-path: path(evenodd, "${path}"); }`);
+    } else if (clip !== "none") {
+      const addDefinition = (tree: Document | ShadowRoot, d: string) => {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("width", "0");
+        svg.setAttribute("height", "0");
+        svg.setAttribute("aria-hidden", "true");
+        const definition = document.createElementNS(svg.namespaceURI, "clipPath");
+        definition.setAttribute("id", id);
+        definition.setAttribute("clipPathUnits", objectBounds ? "objectBoundingBox" : "userSpaceOnUse");
+        const shape = document.createElementNS(svg.namespaceURI, "path");
+        shape.setAttribute("d", d);
+        definition.append(shape);
+        svg.append(definition);
+        (tree instanceof Document ? tree.body : tree).append(svg);
+      };
+      if (clip !== "unapplied") addDefinition(root, path);
+      if (clip === "internal") {
+        pane.setAttribute("part", "fixture-handoff-pane");
+        const rule = new CSSStyleSheet();
+        rule.replaceSync(`#host::part(fixture-handoff-pane) { clip-path: url(#${id}); }`);
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, rule];
+        addDefinition(document, "M0 0H3V3H0Z");
+      } else if (slotRoot !== null) {
+        const rule = new CSSStyleSheet();
+        rule.replaceSync(`::slotted(#pane) { clip-path: url(#${id}); }`);
+        slotRoot.adoptedStyleSheets = [rule];
+        addDefinition(slotRoot, "M0 0H3V3H0Z");
+      } else css.insertRule(`#pane { clip-path: url(#${id}); }`);
+    }
+    pane.classList.add("fixture-reveal-active");
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => { resolve(); })));
+    return {
+      knownViewport, path, localTarget: root.getElementById(id)?.localName ?? null,
+      computed: getComputedStyle(pane).clipPath, scroll: [pane.scrollLeft, pane.scrollTop],
+      pocket: [cxScreen, cyScreen, rx, ry] as const, outline: [halfWidth, halfHeight] as const,
+      columns: columns.map((column) => ({ x: column, fits: outlineFits(column) })), centerFits: outlineFits(cxScreen),
+      mapInterior: [[mapBox.left + 25, cyScreen], [cxScreen, cyScreen], [mapBox.right - 25, cyScreen]],
+    };
+  }, { clip, readOnly });
+}
+
+async function builtRevealHits(canvas: Locator, control: Locator, extra: number[][] = []) {
+  const bounds = await control.evaluate((action) => {
+    const rect = action.getBoundingClientRect();
+    const style = getComputedStyle(action);
+    const outset = Number.parseFloat(style.getPropertyValue("--ocelle-focus-width"))
+      + Number.parseFloat(style.getPropertyValue("--ocelle-focus-offset"));
+    return { x: [rect.left - outset, (rect.left + rect.right) / 2, rect.right + outset],
+      y: [rect.top - outset, (rect.top + rect.bottom) / 2, rect.bottom + outset] };
+  });
+  return canvas.evaluate((element, { bounds, extra }) => {
+    const pane = element.parentElement;
+    const tree = pane?.getRootNode();
+    if (pane == null || !(tree instanceof Document || tree instanceof ShadowRoot)) throw new Error("Missing the original pane hit surface");
+    const probe = document.createElement("div");
+    probe.id = "fixture-reveal-paint";
+    probe.setAttribute("aria-hidden", "true");
+    pane.append(probe);
+    const hit = (x: number, y: number) => tree.elementFromPoint(x, y) === probe;
+    const outline = bounds.y.flatMap((y) => bounds.x.map((x) => hit(x, y)));
+    const points = extra.map(([x, y]) => x !== undefined && y !== undefined && hit(x, y));
+    probe.remove();
+    return { outline, points };
+  }, { bounds, extra });
+}
+
+async function builtPaintedFocus(page: Page, control: Locator) {
+  const outline = await control.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const offset = Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth) / 2;
+    const centerX = (bounds.left + bounds.right) / 2;
+    const centerY = (bounds.top + bounds.bottom) / 2;
+    const swatch = document.createElement("canvas").getContext("2d");
+    if (swatch === null) throw new Error("Cannot normalize the browser's actual outline color");
+    swatch.fillStyle = style.outlineColor;
+    swatch.fillRect(0, 0, 1, 1);
+    const color = [...swatch.getImageData(0, 0, 1, 1).data];
+    return { focused: element.matches(":focus-visible"), solid: style.outlineStyle === "solid", color,
+      points: [[centerX, bounds.top - offset, 0, -1], [bounds.right + offset, centerY, 1, 0],
+        [centerX, bounds.bottom + offset, 0, 1], [bounds.left - offset, centerY, -1, 0]] as const };
+  });
+  const image = PNG.sync.read(await page.screenshot());
+  const alpha = (outline.color[3] ?? 0) / 255;
+  const pixel = (x: number, y: number, channel: number) => image.data[(Math.floor(y) * image.width + Math.floor(x)) * 4 + channel];
+  const painted = outline.points.map(([x, y, nx, ny]) => {
+    if (!outline.solid || alpha === 0) return false;
+    return [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => {
+      return [-4, 4].some((distance) => outline.color.slice(0, 3).every((foreground, channel) => {
+        const background = pixel(x + nx * distance, y + ny * distance, channel) ?? 0;
+        const actual = pixel(x + dx, y + dy, channel) ?? 0;
+        return Math.abs(actual - (foreground * alpha + background * (1 - alpha))) <= 1;
+      }));
+    }));
+  });
+  return { focused: outline.focused, painted };
+}
+
+async function builtRevealControls(page: Page, route: BuiltNamedRoute) {
+  const picker = page.getByRole("combobox", { name: "Step" });
+  const reveal = page.getByRole("button", { name: "Reveal step", exact: true });
+  const follow = page.getByRole("button", { name: "Follow Publish from Initial review via Approved", exact: true });
+  await picker.selectOption("publish");
+  if (route === "Reveal") {
+    await picker.evaluate((control) => { control.focus({ preventScroll: true }); });
+    await page.keyboard.press("Tab");
+  } else {
+    await follow.evaluate((control) => { control.focus({ preventScroll: true }); });
+  }
+  return { picker, reveal, follow, initiator: route === "Reveal" ? reveal : follow };
+}
+
+async function acceptBuiltReveal(canvas: Locator, accepted: WorkflowCanvasViewportRequestDetail["viewport"]) {
+  await canvas.evaluate(async (element: OcelleWorkflowCanvas, accepted) => {
+    element.viewport = accepted;
+    await element.updateComplete;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => { resolve(); })));
+  }, accepted);
+}
+
+async function builtNamedProposal(page: Page) {
+  const stream = await requests(page) as readonly { readonly type: string; readonly detail: WorkflowCanvasViewportRequestDetail }[];
+  expect(stream, "one finite viewport request, with no selection or edit request").toHaveLength(1);
+  const proposal = stream[0];
+  if (proposal === undefined) throw new Error("Missing the viewport request");
+  expect(proposal).toEqual({ type: viewport, detail: { viewport: { x: expect.any(Number), y: expect.any(Number), scale: 1 } } });
+  expect(Object.values(proposal.detail.viewport).every(Number.isFinite), "the proposed viewport is finite").toBe(true);
+  return proposal;
+}
+
+describe("workflow canvas named handoff through a strict-CSP host clip", { timeout: 20_000 }, () => {
+  it.each(["Reveal", "Follow"] as const)("keeps %s local with equivalent no-clip and browser-proven unapplied paint", async (route) => {
+    const controls = [];
+    for (const clip of ["none", "unapplied"] as const) {
+      const { page, finish } = await mount();
+      const canvas = page.locator("#canvas");
+      const fixture = await builtRevealPocket(canvas, clip);
+      const publish = canvas.locator("ocelle-workflow-node").nth(1).locator("button");
+      const original = await publish.elementHandle();
+      expect(fixture.scroll).toEqual([5, 7]);
+      expect(fixture.localTarget).toBeNull();
+      expect(fixture.computed).toMatch(clip === "none" ? /^none$/ : /url\(.*#fixture-phase-two-clip/);
+      const paint = await builtRevealHits(canvas, publish, fixture.mapInterior);
+      expect(paint, "the map and whole native outline paint in both cases")
+        .toEqual({ outline: Array<boolean>(9).fill(true), points: [true, true, true] });
+      expect(await canvasActionNames(page)).toEqual(["Initial review", "Publish"]);
+      const { initiator } = await builtRevealControls(page, route);
+      const before = await controlledState(canvas);
+      controls.push({ paint, before });
+      expect(await initiator.evaluate((control) => control.matches(":focus"))).toBe(true);
+      await page.keyboard.press("Enter");
+      expect(await original.evaluate((button) => button.isConnected && button.matches(":focus"))).toBe(true);
+      expect(await controlledState(canvas)).toEqual(before);
+      expect(await requests(page)).toEqual([]);
+      expect(await finish()).toEqual(clean);
+      openPage = undefined;
+    }
+    expect(controls[1], "the unresolved reference leaves the same inputs, scroll and paint as the no-clip control").toEqual(controls[0]);
+  });
+
+  it.each(["light", "dark", "forced colors"] as const)("paints the measured pocket and actual native focus in %s", async (display) => {
+    const { page, finish } = await mount(true);
+    await page.emulateMedia({ colorScheme: display === "dark" ? "dark" : "light", forcedColors: display === "forced colors" ? "active" : "none" });
+    await page.evaluate((display) => { document.documentElement.dataset.theme = display === "dark" ? "dark" : "light"; }, display);
+    const canvas = page.locator("#canvas");
+    const fixture = await builtRevealPocket(canvas, "curve");
+    const original = canvas.locator("ocelle-workflow-node").nth(1).locator("button");
+    const before = await controlledState(canvas);
+    expect(await canvasActionNames(page)).toEqual([]);
+    await acceptBuiltReveal(canvas, fixture.knownViewport);
+    expect((await builtRevealHits(canvas, original)).outline).toEqual(Array<boolean>(9).fill(true));
+    expect(await canvasActionNames(page), "the clipped peer stays absent when the original Publish is exposed").toEqual(["Publish"]);
+    const reveal = page.getByRole("button", { name: "Reveal step", exact: true });
+    await reveal.evaluate((control) => { control.focus({ preventScroll: true }); });
+    await page.keyboard.press("Tab");
+    expect(await builtPaintedFocus(page, original)).toEqual({ focused: true, painted: [true, true, true, true] });
+    expect(await controlledState(canvas)).toEqual({ ...before, viewport: fixture.knownViewport });
+    expect(await requests(page)).toEqual([]);
+    expect(await finish()).toEqual(clean);
+  });
+
+  it.each([
+    { route: "Reveal", clip: "curve", display: "light" },
+    { route: "Follow", clip: "curve", display: "light" },
+    { route: "Reveal", clip: "curve", display: "dark" },
+    { route: "Follow", clip: "curve", display: "forced colors" },
+    { route: "Reveal", clip: "notch", display: "light" },
+    { route: "Reveal", clip: "document", display: "light" },
+    { route: "Reveal", clip: "bounds", display: "light" },
+    { route: "Reveal", clip: "internal", display: "light" },
+    { route: "Reveal", clip: "slotted", display: "light" },
+  ] satisfies { route: BuiltNamedRoute; clip: BuiltRevealClip; display: BuiltRevealDisplay }[])
+    ("exposes the original native action after one $route proposal through $clip in $display", async ({ route, clip, display }) => {
+      const { page, finish } = await mount(clip === "internal" || clip === "bounds");
+      await page.emulateMedia({ colorScheme: display === "dark" ? "dark" : "light", forcedColors: display === "forced colors" ? "active" : "none" });
+      await page.evaluate((display) => { document.documentElement.dataset.theme = display === "dark" ? "dark" : "light"; }, display);
+      const canvas = page.locator("#canvas");
+      const fixture = await builtRevealPocket(canvas, clip, display === "dark");
+      const publish = canvas.locator("ocelle-workflow-node").nth(1).locator("button");
+      const original = await publish.elementHandle();
+      expect(fixture.scroll).toEqual([5, 7]);
+      expect(fixture.centerFits && fixture.columns.every(({ fits }) => !fits), "the measured complete outline fits only between the inherited sample columns")
+        .toBe(true);
+      expect(await builtRevealHits(canvas, publish, fixture.mapInterior), "browser paint identifies the lone pocket and clips the initial destination")
+        .toEqual({ outline: Array<boolean>(9).fill(false), points: [false, true, false] });
+      expect(await canvasActionNames(page), "no native action seeds the custom placement").toEqual([]);
+      const { reveal, follow, initiator } = await builtRevealControls(page, route);
+      await reveal.evaluate((control) => { control.focus({ preventScroll: true }); });
+      await page.keyboard.press("Tab");
+      expect(await follow.evaluate((control) => control.matches(":focus")), "sequential entry skips the clipped native map").toBe(true);
+      await initiator.evaluate((control) => { control.focus({ preventScroll: true }); });
+      expect(await builtPaintedFocus(page, initiator), "the named strip paints all four sides of the initiating focus ring")
+        .toEqual({ focused: true, painted: [true, true, true, true] });
+      const before = await controlledState(canvas);
+      await page.keyboard.press("Enter");
+      const proposal = await builtNamedProposal(page);
+      expect(await initiator.evaluate((control) => control.matches(":focus-visible"))).toBe(true);
+      expect(await canvasActionNames(page)).toEqual([]);
+      expect(await controlledState(canvas)).toEqual(before);
+      const partial = { ...fixture.knownViewport, x: fixture.knownViewport.x + fixture.pocket[2] / 2 };
+      await acceptBuiltReveal(canvas, partial);
+      const partialPaint = (await builtRevealHits(canvas, publish)).outline;
+      expect([partialPaint[4], partialPaint.every(Boolean)], "a partial update paints the action center without exposing the whole outline")
+        .toEqual([true, false]);
+      expect(await requests(page)).toEqual([proposal]);
+      expect(await initiator.evaluate((control) => control.matches(":focus-visible"))).toBe(true);
+      expect(await canvasActionNames(page)).toEqual([]);
+      const accepted = proposal.detail.viewport;
+      await acceptBuiltReveal(canvas, accepted);
+      const observed = {
+        outline: (await builtRevealHits(canvas, publish)).outline,
+        original: await original.evaluate((button) => button.isConnected && button.matches(":focus-visible")),
+        focus: await builtPaintedFocus(page, publish), names: await canvasActionNames(page), state: await controlledState(canvas),
+        clip: await canvas.evaluate((element) => getComputedStyle(element.parentElement ?? element).clipPath), stream: await requests(page),
+      };
+      await reveal.evaluate((control) => { control.focus({ preventScroll: true }); });
+      await page.keyboard.press("Tab");
+      expect({ ...observed, sequential: await original.evaluate((button) => button.matches(":focus")),
+        traversalStream: await requests(page), diagnostics: await finish() },
+      "the one host-accepted proposal exposes the complete outline in the fixed pocket and focuses the identical action")
+        .toEqual({ outline: Array<boolean>(9).fill(true), original: true, focus: { focused: true, painted: [true, true, true, true] },
+          names: ["Publish"], state: { ...before, viewport: accepted }, clip: fixture.computed, stream: [proposal],
+          sequential: true, traversalStream: [proposal], diagnostics: clean });
+    });
+
+  it("keeps Follow provisional when even an accepted finite proposal cannot expose an action", async () => {
+    const { page, finish } = await mount(true);
+    const canvas = page.locator("#canvas");
+    await builtRevealPocket(canvas, "provisional");
+    const { initiator } = await builtRevealControls(page, "Follow");
+    const before = await controlledState(canvas);
+    await page.keyboard.press("Enter");
+    const proposal = await builtNamedProposal(page);
+    await acceptBuiltReveal(canvas, proposal.detail.viewport);
+    expect({ focused: await initiator.evaluate((button) => button.matches(":focus")), map: await canvasActionNames(page),
+      state: await controlledState(canvas), stream: await requests(page), diagnostics: await finish() })
+      .toEqual({ focused: true, map: [], state: { ...before, viewport: proposal.detail.viewport }, stream: [proposal], diagnostics: clean });
+  });
+
+  it("cancels a withheld Reveal when focus leaves and keeps unpositioned actions inert", async () => {
+    const { page, finish } = await mount(true);
+    const canvas = page.locator("#canvas");
+    const fixture = await builtRevealPocket(canvas, "curve");
+    const { reveal, follow } = await builtRevealControls(page, "Reveal");
+    const before = await controlledState(canvas);
+    await page.keyboard.press("Enter");
+    const proposal = await builtNamedProposal(page);
+    expect(await reveal.evaluate((button) => button.matches(":focus"))).toBe(true);
+    const after = page.getByRole("button", { name: "After canvas", exact: true });
+    await after.click();
+    await acceptBuiltReveal(canvas, fixture.knownViewport);
+    expect(await canvasActionNames(page)).toEqual(["Publish"]);
+    expect(await after.evaluate((button) => button.matches(":focus"))).toBe(true);
+    expect(await controlledState(canvas)).toEqual({ ...before, viewport: fixture.knownViewport });
+    await canvas.evaluate(async (element: OcelleWorkflowCanvas) => {
+      element.layout = element.layout.filter(({ nodeId }) => nodeId !== "publish");
+      await element.updateComplete;
+    });
+    expect(await reveal.isDisabled() && await follow.isDisabled()).toBe(true);
+    await reveal.evaluate((button: HTMLButtonElement) => { button.click(); });
+    await follow.evaluate((button: HTMLButtonElement) => { button.click(); });
+    expect(await requests(page)).toEqual([proposal]);
+    expect(await finish()).toEqual(clean);
+  });
+
+  it("recovers to a painted Step outline when the pending Reveal border fits and its ring is cut", async () => {
+    const { page, finish } = await mount(true);
+    const canvas = page.locator("#canvas");
+    const fixture = await builtRevealPocket(canvas, "curve");
+    const { reveal, picker } = await builtRevealControls(page, "Reveal");
+    expect(await builtPaintedFocus(page, reveal)).toEqual({ focused: true, painted: [true, true, true, true] });
+    const before = await controlledState(canvas);
+    await page.keyboard.press("Enter");
+    const proposal = await builtNamedProposal(page);
+    await reveal.evaluate(async (button, path) => {
+      const host = (button.getRootNode() as ShadowRoot).host;
+      const pane = host.parentElement;
+      if (pane === null || !(pane.getRootNode() instanceof ShadowRoot)) throw new Error("The named ring needs its shadow pane");
+      const paneBox = pane.getBoundingClientRect();
+      const bounds = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      const outset = Number.parseFloat(style.getPropertyValue("--ocelle-focus-width"))
+        + Number.parseFloat(style.getPropertyValue("--ocelle-focus-offset"));
+      const left = bounds.left - paneBox.left - 1;
+      const right = bounds.right - paneBox.left + 1;
+      const top = bounds.top - paneBox.top;
+      const notch = `M${left} ${top - outset - 1}H${right}V${top - 0.5}H${left}Z`;
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(`#pane.fixture-reveal-ring-cut { clip-path: path(evenodd, "${path} ${notch}"); }`);
+      const root = pane.getRootNode() as ShadowRoot;
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      pane.classList.add("fixture-reveal-ring-cut");
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => { resolve(); })));
+    }, fixture.path);
+    const cut = await builtRevealHits(canvas, reveal);
+    expect([cut.outline[1], cut.outline[4]], "native paint cuts the top prospective ring and leaves the control interior visible")
+      .toEqual([false, true]);
+    expect((await builtRevealHits(canvas, picker)).outline, "the recovery Step retains its complete prospective outline")
+      .toEqual(Array<boolean>(9).fill(true));
+    await acceptBuiltReveal(canvas, { ...before.viewport, x: 3, y: 2 });
+    const observed = { focus: await builtPaintedFocus(page, picker), state: await controlledState(canvas),
+      stream: await requests(page), action: await focusedId(page), diagnostics: await finish() };
+    expect(observed, "pending focus recovers only to the verified named outline while the map action remains clipped")
+      .toEqual({ focus: { focused: true, painted: [true, true, true, true] }, state: { ...before, viewport: { ...before.viewport, x: 3, y: 2 } },
+        stream: [proposal], action: null, diagnostics: clean });
+  });
+});
