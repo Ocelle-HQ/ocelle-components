@@ -33,6 +33,8 @@ import type { AxeRule } from "../../../gates/lib/axe-rules.ts";
 import { animationStatesOf, seekOf } from "./animations.ts";
 import { layoutSettle } from "./layout-wait.ts";
 import { overflowOf } from "./overflow.ts";
+import { observePixels } from "./pixel-text-node.ts";
+import type { RasterMode } from "./pixel-text-sample.ts";
 import type { AnimationState, AxeResult, AxState, ClickOptions, ElementTarget, Modifier } from "./scenarios/driver.ts";
 
 /**
@@ -891,8 +893,13 @@ export async function overflows(context: BrowserCommandContext, target: ElementT
   return readOverflows(await context.frame(), target);
 }
 
+export async function observePixelText(context: BrowserCommandContext): Promise<RasterMode> {
+  return observePixels(await context.frame(), context.page, "source");
+}
+
 declare module "vitest/browser" {
   interface BrowserCommands {
+    observePixelText: () => Promise<RasterMode>;
     /**
      * The unignored accessibility nodes of the element with `id` and of its shadow subtree, or with `"subtree"` of its
      * accessibility subtree.
