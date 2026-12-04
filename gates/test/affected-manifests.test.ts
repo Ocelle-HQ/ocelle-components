@@ -74,3 +74,78 @@ describe("op 059 hosted manifest boundaries", () => {
     expect(impact(tokens, { ...tokens, exports: { ...entry, ...added } }, "packages/tokens/package.json")).toBe("full");
   });
 });
+
+describe("ordinary manifest metadata and JSON token boundaries", () => {
+  const elements = "packages/elements/package.json";
+  const manifest = { name: "@ocelle/elements", type: "module", version: "1.0.0" };
+  const repository = { type: "git", url: "https://example.invalid/components", directory: "packages/elements" };
+  const publishConfig = { access: "public", registry: "https://example.invalid/" };
+  const descriptionImpact = (values: Readonly<Record<string, unknown>>, path = elements) => manifestImpact(path, {
+    base: JSON.stringify({ ...values, description: "Previous wording" }),
+    current: JSON.stringify({ ...values, description: "Updated wording" }),
+  });
+
+  it("accepts a description edit with all supported repository, publish and file metadata", () => {
+    expect(descriptionImpact({
+      ...manifest,
+      private: false,
+      files: ["dist", "README.md"],
+      repository,
+      publishConfig,
+      scripts: { build: "prepare docs", check: "verify docs" },
+    })).toBe("description");
+  });
+
+  it("accepts empty collections and the versionless root manifest", () => {
+    expect([
+      descriptionImpact({ ...manifest, private: true, files: [], repository: {}, publishConfig: {}, scripts: {} }),
+      descriptionImpact({ name: "ocelle-components", type: "module", private: true, scripts: {} }, "package.json"),
+    ]).toEqual(["description", "description"]);
+  });
+
+  it.each([
+    { label: "non-boolean private", fields: { private: "false" } },
+    { label: "mixed scripts", fields: { scripts: { build: "prepare docs", check: 1 } } },
+    { label: "non-array files", fields: { files: "dist" } },
+    { label: "mixed files", fields: { files: ["dist", 1] } },
+    { label: "non-record repository", fields: { repository: "https://example.invalid/components" } },
+    { label: "mixed repository values", fields: { repository: { ...repository, directory: false } } },
+    { label: "extra repository key", fields: { repository: { ...repository, label: "Components" } } },
+    { label: "non-record publish config", fields: { publishConfig: ["public"] } },
+    { label: "mixed publish config values", fields: { publishConfig: { ...publishConfig, registry: false } } },
+    { label: "extra publish config key", fields: { publishConfig: { ...publishConfig, tag: "latest" } } },
+    { label: "wrong package name", fields: { name: "@ocelle/other" } },
+    { label: "wrong module type", fields: { type: "commonjs" } },
+    { label: "missing package version", fields: { version: undefined } },
+  ])("requires full selection for $label despite an otherwise description-only edit", ({ fields }) => {
+    expect(descriptionImpact({ ...manifest, ...fields })).toBe("full");
+  });
+
+  it("ignores JSON indentation while retaining canonical quotes, backslashes and whitespace inside strings", () => {
+    const body = { ...manifest, description: 'Open "draft plan" in the \\ docs folder.\nKeep the second line.\tNext.' };
+    const compact = JSON.stringify(body);
+    const formatted = `\r\n\t${JSON.stringify(body, null, "\t").replaceAll("\n", "\r\n")}\r\n`;
+    expect(manifestImpact(elements, { base: compact, current: formatted })).toBe("formatting");
+  });
+
+  it("keeps whitespace inside scripts and the order of script keys material", () => {
+    const base = JSON.stringify({ ...manifest, scripts: { build: "prepare  docs", check: "verify docs" } });
+    const changed = JSON.stringify({ ...manifest, scripts: { build: "prepare docs", check: "verify docs" } });
+    const reordered = JSON.stringify({ ...manifest, scripts: { check: "verify docs", build: "prepare  docs" } });
+    expect([
+      manifestImpact(elements, { base, current: changed }),
+      manifestImpact(elements, { base, current: reordered }),
+    ]).toEqual(["full", "full"]);
+  });
+
+  it("falls back on malformed JSON, duplicate keys and noncanonical escapes despite matching retained values", () => {
+    const base = JSON.stringify({ ...manifest, description: "Ordinary wording" });
+    const duplicate = base.replace('"description":', '"description":"Earlier wording","description":');
+    const alias = base.replace("Ordinary", "\\u004frdinary");
+    expect([
+      manifestImpact(elements, { base, current: base.slice(0, -1) }),
+      manifestImpact(elements, { base, current: duplicate }),
+      manifestImpact(elements, { base, current: alias }),
+    ]).toEqual(["full", "full", "full"]);
+  });
+});
