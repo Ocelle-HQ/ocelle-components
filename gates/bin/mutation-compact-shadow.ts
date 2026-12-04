@@ -545,9 +545,9 @@ function hostedComparison(runtime: string, data: string): void {
   if (results.some(({ matched }) => !matched)) process.exitCode = 2;
 }
 
-if (import.meta.main) {
+export function runMutationCompactShadow(argv?: readonly string[]): void {
   try {
-    const [mode, runtime, name, source, output] = process.argv.slice(2);
+    const [mode, runtime, name, source, output] = argv ?? process.argv.slice(2);
     if (runtime === undefined) throw new Error("a measured runtime is required");
     if (mode === "matrix") console.log(JSON.stringify(armMatrix(runtime)));
     else if (mode === "collect" && name !== undefined && source !== undefined && output !== undefined) collectArm(runtime, name, resolve(source), output);
@@ -558,3 +558,5 @@ if (import.meta.main) {
     process.exitCode = 2;
   }
 }
+
+if (import.meta.main) runMutationCompactShadow();
