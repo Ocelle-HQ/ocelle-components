@@ -235,8 +235,37 @@ interface RevealPaneInset {
   readonly pixels: number;
 }
 
-function measuredRevealProposal(canvas: Locator, action: ElementHandle<HTMLElement | SVGElement>, bottomInset: RevealPaneInset | null = null) {
-  return canvas.evaluate((element: OcelleWorkflowCanvas, { action, bottomInset }) => {
+interface RevealEllipse {
+  readonly x: number;
+  readonly y: number;
+  readonly radiusX: number;
+  readonly radiusY: number;
+}
+
+interface RevealCap {
+  readonly x: number;
+  readonly gapFromMapTop: number;
+  readonly radiusX: number;
+  readonly radiusY: number;
+}
+
+const revealFixtures = {
+  notch: { left: 394, startFromActionTop: 5, height: 10 },
+  lowerArmTop: 360,
+  ellipse: { x: 300, y: 115, radiusX: 440, radiusY: 150 },
+  circle: { x: 228, y: 5, radiusX: 268, radiusY: 268 },
+  highEllipse: { x: 200, gapFromMapTop: 60, radiusX: 450, radiusY: 117 },
+  highCircle: { x: 200, gapFromMapTop: 389, radiusX: 450, radiusY: 450 },
+} as const;
+
+type RevealPane =
+  | { readonly kind: "client" }
+  | { readonly kind: "box"; readonly margin?: true; readonly bottomInset?: RevealPaneInset; readonly topInset?: number }
+  | { readonly kind: "ellipse"; readonly ellipse: RevealEllipse }
+  | { readonly kind: "cap"; readonly cap: RevealCap };
+
+function measuredRevealProposal(canvas: Locator, action: ElementHandle<HTMLElement | SVGElement>, paneGeometry: RevealPane = { kind: "client" }) {
+  return canvas.evaluate((element: OcelleWorkflowCanvas, { action, paneGeometry }) => {
     const pane = element.parentElement;
     const map = element.shadowRoot?.querySelector<SVGSVGElement>("svg.map");
     const transform = map?.getScreenCTM();
@@ -247,28 +276,71 @@ function measuredRevealProposal(canvas: Locator, action: ElementHandle<HTMLEleme
     const paneBox = pane.getBoundingClientRect();
     const mapBox = map.getBoundingClientRect();
     const actionBox = action.getBoundingClientRect();
-    // The fixture's paint and overflow panes clip at their client edges. The CSS inset rows use the border box.
-    const paneLeft = paneBox.left + (bottomInset === null ? pane.clientLeft : 0);
-    const paneTop = paneBox.top + (bottomInset === null ? pane.clientTop : 0);
-    const paneRight = bottomInset === null ? paneLeft + pane.clientWidth : paneBox.right;
-    const paneBottom = bottomInset === null ? paneTop + pane.clientHeight : paneBox.bottom - (bottomInset.fraction * paneBox.height + bottomInset.pixels);
+    let { left, top, right, bottom } = paneBox;
+    let cap: RevealEllipse | null = null;
+    switch (paneGeometry.kind) {
+      case "client":
+        left += pane.clientLeft;
+        top += pane.clientTop;
+        right = left + pane.clientWidth;
+        bottom = top + pane.clientHeight;
+        break;
+      case "box": {
+        if (paneGeometry.margin === true) {
+          const style = getComputedStyle(pane);
+          left -= Number.parseFloat(style.marginLeft);
+          top -= Number.parseFloat(style.marginTop);
+          right += Number.parseFloat(style.marginRight);
+          bottom += Number.parseFloat(style.marginBottom);
+        }
+        const inset = paneGeometry.bottomInset;
+        if (inset !== undefined) bottom -= inset.fraction * (bottom - top) + inset.pixels;
+        top += paneGeometry.topInset ?? 0;
+        break;
+      }
+      case "ellipse": {
+        const { x, y, radiusX, radiusY } = paneGeometry.ellipse;
+        left = paneBox.left + x - radiusX;
+        top = paneBox.top + y - radiusY;
+        right = paneBox.left + x + radiusX;
+        bottom = paneBox.top + y + radiusY;
+        break;
+      }
+      case "cap": {
+        const { x, gapFromMapTop, radiusX, radiusY } = paneGeometry.cap;
+        cap = { x: paneBox.left + x, y: mapBox.top - gapFromMapTop, radiusX, radiusY };
+        left = cap.x - radiusX;
+        top = cap.y - radiusY;
+        right = cap.x + radiusX;
+        bottom = cap.y + radiusY;
+        break;
+      }
+    }
     const usable = {
-      left: Math.max(0, paneLeft, mapBox.left),
-      top: Math.max(0, paneTop, mapBox.top),
-      right: Math.min(innerWidth, paneRight, mapBox.right),
-      bottom: Math.min(innerHeight, paneBottom, mapBox.bottom),
+      left: Math.max(0, left, mapBox.left),
+      top: Math.max(0, top, mapBox.top),
+      right: Math.min(innerWidth, right, mapBox.right),
+      bottom: Math.min(innerHeight, bottom, mapBox.bottom),
     };
     const center = { x: (usable.left + usable.right) / 2, y: (usable.top + usable.bottom) / 2 };
+    if (cap !== null) {
+      // The curve's center is above the map. The closest full outline starts at the first exposed map row.
+      const style = getComputedStyle(action);
+      const outset = Number.parseFloat(style.getPropertyValue("--ocelle-focus-width")) +
+        Number.parseFloat(style.getPropertyValue("--ocelle-focus-offset"));
+      center.x = cap.x;
+      center.y = usable.top + actionBox.height / 2 + outset;
+    }
     const delta = new DOMPoint(center.x - (actionBox.left + actionBox.right) / 2, center.y - (actionBox.top + actionBox.bottom) / 2, 0, 0)
       .matrixTransform(transform.inverse());
-    return { usable, center, proposed: { x: viewport.x + delta.x, y: viewport.y + delta.y, scale: viewport.scale } };
-  }, { action, bottomInset });
+    return { usable, center, cap, proposed: { x: viewport.x + delta.x, y: viewport.y + delta.y, scale: viewport.scale } };
+  }, { action, paneGeometry });
 }
 
 type PaneClip = "inset" | "calculated" | "margin-box" | "rounded" | "corner" | "notched" | "transformed-notch" | "c-shaped" | "ellipse" | "high-ellipse" | "circle" | "high-circle" | "fallback-notch" | "overflow" | "contents" | "ordinary";
 
 async function setUpClippingPane(canvas: Locator, mode: PaneClip, clipped = true): Promise<void> {
-  await canvas.evaluate(async (element: OcelleWorkflowCanvas, { mode, clipped }) => {
+  await canvas.evaluate(async (element: OcelleWorkflowCanvas, { mode, clipped, fixtures }) => {
     const pane = element.parentElement;
     const root = element.getRootNode();
     if (pane === null || !(root instanceof ShadowRoot)) throw new Error("The nested clipping fixture is missing its pane");
@@ -285,15 +357,10 @@ async function setUpClippingPane(canvas: Locator, mode: PaneClip, clipped = true
       #pane.rounded.clipped.reopened { clip-path: inset(0 round 4px); }
       #pane.corner.clipped { clip-path: inset(0 255px 72px 0 round 100px); }
       #pane.transformed-notch, #pane.c-shaped, #pane.high-ellipse, #pane.high-circle { transform: translateX(1px); }
-      #pane.ellipse.clipped { clip-path: ellipse(440px 150px at 300px 115px); }
-      #pane.high-ellipse.clipped { clip-path: ellipse(450px 117px at 200px 0px); }
-      #pane.circle.clipped { clip-path: circle(268px at 228px 5px); }
-      #pane.high-circle.clipped { clip-path: circle(450px at 200px -329px); }
-      #pane.notched.clipped, #pane.transformed-notch.clipped {
-        clip-path: polygon(0 0, 100% 0, 100% 318px, 394px 318px, 394px 328px, 100% 328px, 100% 100%, 0 100%);
-      }
+      #pane.ellipse.clipped { clip-path: ellipse(${String(fixtures.ellipse.radiusX)}px ${String(fixtures.ellipse.radiusY)}px at ${String(fixtures.ellipse.x)}px ${String(fixtures.ellipse.y)}px); }
+      #pane.circle.clipped { clip-path: circle(${String(fixtures.circle.radiusX)}px at ${String(fixtures.circle.x)}px ${String(fixtures.circle.y)}px); }
       #pane.c-shaped.clipped {
-        clip-path: polygon(0 0, 100% 0, 100% 65px, 180px 65px, 180px 360px, 100% 360px, 100% 100%, 0 100%);
+        clip-path: polygon(0 0, 100% 0, 100% 65px, 180px 65px, 180px ${String(fixtures.lowerArmTop)}px, 100% ${String(fixtures.lowerArmTop)}px, 100% 100%, 0 100%);
       }
       #pane.overflow { block-size: 250px; overflow: clip; }
       #pane.contents { display: contents; overflow: hidden; }
@@ -311,7 +378,35 @@ async function setUpClippingPane(canvas: Locator, mode: PaneClip, clipped = true
     await element.updateComplete;
     await document.fonts.ready;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  }, { mode, clipped });
+    const paneTop = pane.getBoundingClientRect().top;
+    let clipPath: string | undefined;
+    if (mode === "notched" || mode === "transformed-notch") {
+      const nodes = element.shadowRoot?.querySelectorAll<OcelleWorkflowNode>("ocelle-workflow-node") ?? [];
+      const publish = [...nodes].find(({ nodeId }) => nodeId === "publish")?.shadowRoot?.querySelector("button");
+      if (publish == null) throw new Error("The notch fixture has no rendered Publish action");
+      // The band cuts inside Publish without cutting its four sampled corners, even if the navigator moves the map.
+      const start = publish.getBoundingClientRect().top - paneTop + fixtures.notch.startFromActionTop;
+      const end = start + fixtures.notch.height;
+      const left = fixtures.notch.left;
+      clipPath = `polygon(0 0, 100% 0, 100% ${String(start)}px, ${String(left)}px ${String(start)}px, ${String(left)}px ${String(end)}px, 100% ${String(end)}px, 100% 100%, 0 100%)`;
+    } else if (mode === "high-ellipse" || mode === "high-circle") {
+      const map = element.shadowRoot?.querySelector("svg.map");
+      if (map == null) throw new Error("The translated cap fixture has no rendered map");
+      const ellipse = mode === "high-ellipse";
+      const cap = ellipse ? fixtures.highEllipse : fixtures.highCircle;
+      const y = map.getBoundingClientRect().top - paneTop - cap.gapFromMapTop;
+      // Keep the original curve and the same exposed depth above the translated map.
+      clipPath = ellipse
+        ? `ellipse(${String(cap.radiusX)}px ${String(cap.radiusY)}px at ${String(cap.x)}px ${String(y)}px)`
+        : `circle(${String(cap.radiusX)}px at ${String(cap.x)}px ${String(y)}px)`;
+    }
+    if (clipPath !== undefined) {
+      const anchored = new CSSStyleSheet();
+      anchored.replaceSync(`#pane.clipped { clip-path: ${clipPath}; }`);
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, anchored];
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+  }, { mode, clipped, fixtures: revealFixtures });
 }
 
 async function watchRoundFiveCapture(action: Locator, fallback: boolean): Promise<void> {
@@ -987,7 +1082,8 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     expect(await reveal.evaluate((button) => button.matches(":focus"))).toBe(true);
     expect(await requests(page)).toEqual([]);
     const before = await controlledState(canvas);
-    const { proposed } = await measuredRevealProposal(canvas, nativeAction, bottomInset);
+    const { proposed } = await measuredRevealProposal(canvas, nativeAction,
+      bottomInset === null ? { kind: "client" } : { kind: "box", bottomInset });
     await page.keyboard.press("Enter");
 
     const proposal = { type: viewport, detail: { viewport: proposed } };
@@ -1059,9 +1155,9 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
   });
 
   it.each([
-    { mode: "margin-box", y: -174.5 },
-    { mode: "rounded", y: -192.5 },
-  ] as const)("proposes a named reveal through $mode and waits for host exposure", async ({ mode, y }) => {
+    { mode: "margin-box" },
+    { mode: "rounded" },
+  ] as const)("proposes a named reveal through $mode and waits for host exposure", async ({ mode }) => {
     const { page, finish } = await mount(true);
     const canvas = page.locator("#canvas");
     await setUpClippingPane(canvas, mode);
@@ -1077,9 +1173,11 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     expect(await reveal.evaluate((button) => button.matches(":focus"))).toBe(true);
     expect(await requests(page)).toEqual([]);
     const before = await controlledState(canvas);
+    const { proposed } = await measuredRevealProposal(canvas, nativeAction, {
+      kind: "box", bottomInset: { fraction: 0, pixels: 220 }, ...(mode === "margin-box" ? { margin: true } : {}),
+    });
     await page.keyboard.press("Enter");
 
-    const proposed = { x: -58, y, scale: 1 };
     const proposal = { type: viewport, detail: { viewport: proposed } };
     expect(await controlledState(canvas)).toEqual(before);
     expect({
@@ -1295,9 +1393,9 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     expect(await reveal.evaluate((button) => button.matches(":focus"))).toBe(true);
     expect(await requests(page)).toEqual([]);
     const before = await controlledState(canvas);
+    const { proposed } = await measuredRevealProposal(canvas, handle, { kind: "box" });
     await page.keyboard.press("Enter");
 
-    const proposed = { x: -58, y: -90, scale: 1 };
     const proposal = { type: viewport, detail: { viewport: proposed } };
     expect({
       recorded: await requests(page), names: await canvasActionNames(page),
@@ -1349,10 +1447,10 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
   });
 
   it.each([
-    { mode: "transformed-notch", ratio: 1, viewX: -58, viewY: -90 },
-    { mode: "ellipse", ratio: 0, viewX: -58, viewY: -172.5 },
-    { mode: "circle", ratio: 0, viewX: -170, viewY: -168.5 },
-  ] as const)("proposes a usable $mode reveal and awaits the host before focusing Publish", async ({ mode, ratio, viewX, viewY }) => {
+    { mode: "transformed-notch", ratio: 1, pane: { kind: "box" } },
+    { mode: "ellipse", ratio: 0, pane: { kind: "ellipse", ellipse: revealFixtures.ellipse } },
+    { mode: "circle", ratio: 0, pane: { kind: "ellipse", ellipse: revealFixtures.circle } },
+  ] as const)("proposes a usable $mode reveal and awaits the host before focusing Publish", async ({ mode, ratio, pane }) => {
     const { page, finish } = await mount(true);
     const canvas = page.locator("#canvas");
     await setUpClippingPane(canvas, mode);
@@ -1368,9 +1466,9 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     await page.keyboard.press("Tab");
     expect(await reveal.evaluate((button) => button.matches(":focus"))).toBe(true);
     expect(await requests(page)).toEqual([]);
+    const { proposed } = await measuredRevealProposal(canvas, original, pane);
     await page.keyboard.press("Enter");
 
-    const proposed = { x: viewX, y: viewY, scale: 1 };
     const proposal = { type: viewport, detail: { viewport: proposed } };
     expect({
       recorded: await requests(page), focused: await reveal.evaluate((button) => button.matches(":focus")),
@@ -1406,9 +1504,10 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     expect(await reveal.evaluate((button) => button.matches(":focus"))).toBe(true);
     expect(await canvasActionNames(page)).toEqual([]);
     expect(await requests(page)).toEqual([]);
+    const { proposed } = await measuredRevealProposal(canvas, original, { kind: "box", topInset: revealFixtures.lowerArmTop });
     await page.keyboard.press("Enter");
 
-    const proposal = { type: viewport, detail: { viewport: { x: -58, y: 60, scale: 1 } } };
+    const proposal = { type: viewport, detail: { viewport: proposed } };
     const issued = await requests(page);
     expect(issued, "the one named Reveal proposal uses the exposed lower arm").toEqual([proposal]);
     expect(await reveal.evaluate((button) => button.matches(":focus"))).toBe(true);
@@ -1489,13 +1588,14 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
   });
 
   it.each([
-    { mode: "high-ellipse", shape: "ellipse" },
-    { mode: "high-circle", shape: "circle" },
-  ] as const)("reveals the original Publish action through the translated $shape's exposed cap", async ({ mode }) => {
+    { mode: "high-ellipse", shape: "ellipse", curve: revealFixtures.highEllipse },
+    { mode: "high-circle", shape: "circle", curve: revealFixtures.highCircle },
+  ] as const)("reveals the original Publish action through the translated $shape's exposed cap", async ({ mode, curve }) => {
     const { page, finish } = await mount(true);
     const canvas = page.locator("#canvas");
     await setUpClippingPane(canvas, mode);
-    const original = await canvas.locator("ocelle-workflow-node").nth(1).locator("button").elementHandle();
+    const publish = canvas.locator("ocelle-workflow-node").nth(1).locator("button");
+    const original = await publish.elementHandle();
     const picker = page.getByRole("combobox", { name: "Step" });
     const reveal = page.getByRole("button", { name: "Reveal step" });
     const before = await controlledState(canvas);
@@ -1505,9 +1605,11 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     expect(await reveal.evaluate((button) => button.matches(":focus"))).toBe(true);
     expect(await canvasActionNames(page)).toEqual([]);
     expect(await requests(page)).toEqual([]);
+    const { usable, center, cap, proposed } = await measuredRevealProposal(canvas, original, { kind: "cap", cap: curve });
+    if (cap === null) throw new Error("The translated fixture must expose a measured cap");
     await page.keyboard.press("Enter");
 
-    const proposal = { type: viewport, detail: { viewport: { x: -218, y: -248, scale: 1 } } };
+    const proposal = { type: viewport, detail: { viewport: proposed } };
     const issued = await requests(page);
     expect(issued, "the single rounded clip proposal fits the exposed map cap").toEqual([proposal]);
     expect(await reveal.evaluate((button) => button.matches(":focus"))).toBe(true);
@@ -1519,6 +1621,20 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     }, accepted);
     await expect.poll(() => focusedId(page)).toBe("publish");
     expect(await original.evaluate((button) => button.isConnected && button.matches(":focus"))).toBe(true);
+    const acceptedOutline = await original.evaluate((button, { cap, usable }) => {
+      const { left, top, right, bottom } = button.getBoundingClientRect();
+      const outline = getComputedStyle(button);
+      const inset = Number.parseFloat(outline.outlineWidth) + Number.parseFloat(outline.outlineOffset);
+      const corners = [left - inset, right + inset].flatMap((x) => [top - inset, bottom + inset].map((y) => ({ x, y })));
+      return {
+        center: { x: (left + right) / 2, y: (top + bottom) / 2 },
+        contained: corners.every(({ x, y }) => x >= usable.left && x <= usable.right && y >= usable.top && y <= usable.bottom &&
+          ((x - cap.x) / cap.radiusX) ** 2 + ((y - cap.y) / cap.radiusY) ** 2 <= 1),
+      };
+    }, { cap, usable });
+    expect(acceptedOutline, "the full outline of the accepted action fits the measured translated cap").toEqual({ center, contained: true });
+    expect(await builtPaintedFocus(page, publish), "the original native action paints all four focus edges in the cap")
+      .toEqual({ focused: true, painted: [true, true, true, true] });
     expect(await canvasActionNames(page)).toEqual(["Publish"]);
     expect(await controlledState(canvas)).toEqual({ ...before, viewport: accepted });
     expect(await requests(page)).toEqual([proposal]);
