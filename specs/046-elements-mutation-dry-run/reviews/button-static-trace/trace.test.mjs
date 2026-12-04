@@ -166,3 +166,13 @@ test("stock errors remain the original rejection objects", async () => {
     (error) => error === rawMutantError);
   assert.deepEqual(receipts, []);
 });
+
+test("a rejected evidence sink cannot produce an unhandled runner failure", async () => {
+  const { attachPinnedRunner } = await import("./trace.mjs");
+  const stock = { status: "killed", nrOfTests: 1100 };
+  const runner = { async init() { this.ctx = {}; }, async mutantRun() { return stock; } };
+  attachPinnedRunner(runner, { save: async () => { throw new Error("sink rejection control"); } });
+  await runner.init();
+  assert.equal(await runner.mutantRun({ activeMutant: active, mutantActivation: "static" }), stock);
+  await new Promise((resolve) => setImmediate(resolve));
+});
