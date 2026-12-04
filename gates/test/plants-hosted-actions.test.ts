@@ -40,7 +40,10 @@ function fixture(variant?: "wrong log" | "foreign redirect" | "missing blob" | "
   const run = { id: runId, run_attempt: attempt, path: workflow, workflow_id: workflowId, event: "pull_request", head_sha: apiPrHead, repository: owner,
     created_at: instant, run_started_at: instant };
   const job = { id: 431, name: expected.jobName, run_id: runId, run_attempt: attempt, head_sha: apiPrHead, status: "completed", conclusion: "success",
-    started_at: instant, completed_at: instant, steps: [{ name: expected.uploadStep, number: 8, started_at: instant, completed_at: instant, status: "completed", conclusion: "success" }] };
+    started_at: exporterTime, completed_at: instant, steps: [
+      { name: manifestApproval.exporter.name, number: 7, started_at: exporterTime, completed_at: exporterTime, status: "completed", conclusion: "success" },
+      { name: expected.uploadStep, number: 8, started_at: instant, completed_at: instant, status: "completed", conclusion: "success" },
+    ] };
   const artifact = { id: 701, name: expected.artifactName, digest: `sha256:${hash}`, size_in_bytes: content.length, expired: false, created_at: instant,
     workflow_run: { id: runId, head_sha: apiPrHead, repository_id: repositoryId } };
   const uploadLog = [
