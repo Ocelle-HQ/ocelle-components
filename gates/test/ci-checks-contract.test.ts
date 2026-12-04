@@ -95,7 +95,7 @@ it.each([
   expect(check(afterRequired([...preceding, "<docs-sample>", required, ""]))).toEqual([]);
 });
 
-it.each([
+it.each<readonly [line: string, description: string]>([
   ["    Gate IDs: 999", "four spaces"],
   ["\tGate IDs: 999", "a tab"],
   ["  \tGate IDs: 999", "spaces followed by a tab"],
