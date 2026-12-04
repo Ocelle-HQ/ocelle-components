@@ -1,0 +1,163 @@
+# Feature Specification — The published manifest names the shipped modules
+
+**Feature branch** `claude/027-manifest-dist-paths`
+**Created** 2026-12-04
+**Status** Draft
+**Input** Issue #27, approved triage 045 (`triage/045-manifest-dist-paths.md`), and the 005 landing review note L1-03.
+
+## User Scenarios & Testing
+
+### User Story 1 — Tools resolve every manifest path to a file in the installed package (Priority P1)
+
+A tool that reads `@ocelle/elements/custom-elements.json` from an installed copy of the package, such as an IDE
+plugin, a documentation generator or a framework wrapper generator, follows each module path and each export's module.
+Today all 52 modules and all 64 exports name source files (`src/*.ts`) or module-relative files (`./icons.ts`),
+and the package does not ship any of them. After this feature, every path names a JavaScript module that the package
+ships, written relative to the package root.
+
+**Why this priority**: A path that leads to no file is the defect the issue reports. Every other use of the manifest
+builds on it.
+
+**Independent test.** Generate the manifest from the repository's element source. For each module path and each
+export's module, check that it names a `dist/` JavaScript module relative to the package root and that the element
+source has the matching source module. Check that each element module's path is also the target of the package's
+public entry point for that element.
+
+1. **Given** the generated manifest, **when** a tool reads any module's path, **then** the path has the form
+   `dist/<name>.js`, relative to the package root, and `src/<name>.ts` exists in the element source.
+2. **Given** an element module's JavaScript export of its class, **when** a tool reads the export's module, **then**
+   it is the same `dist/<name>.js` path as the module that declares the class.
+3. **Given** a module that re-exports a name from another source module, such as `ocelle-icon`'s `IconName` from
+   `./icons.ts` or `ocelle-workflow-canvas`'s eleven types from `./workflow-canvas-types.ts`, **when** a tool reads
+   the export's module, **then** it is the re-exported module's shipped path relative to the package root
+   (`dist/icons.js`, `dist/workflow-canvas-types.js`). It is never relative to the re-exporting module.
+4. **Given** each element module in the manifest, **when** its path is compared with the package's public entry
+   points, **then** the entry point `./<name>.js` maps to that same `dist/<name>.js`.
+
+### User Story 2 — Tools map each tag to its class (Priority P1)
+
+A tool that builds a tag-to-class map reads the manifest's custom-element-definition exports, as the
+custom-elements manifest schema defines them. The library registers its tags through an internal guarded definition
+helper, which the analyzer does not see, so today the manifest has none. After this feature, every element module
+declares exactly one definition export for its tag.
+
+**Why this priority**: The issue names the tag-to-class mapping as part of the fix. Without it, a schema-following
+tool cannot connect a tag in a document to its class.
+
+**Independent test.** Generate the manifest. For each element declaration, find exactly one
+custom-element-definition export in the same module whose name is the declaration's tag name and whose declaration
+names the class and that module's shipped path.
+
+1. **Given** an element declaration with tag `ocelle-x` and class `OcelleX` in module `dist/ocelle-x.js`, **when** a
+   tool reads that module's exports, **then** it finds exactly one custom-element-definition export named
+   `ocelle-x`, whose declaration is `OcelleX` in `dist/ocelle-x.js`.
+2. **Given** the whole manifest, **when** a tool counts the definition exports, **then** there is one per element
+   declaration (52 today), no two share a tag, and no module that declares no element has one.
+3. **Given** the generator runs twice on the same source, **when** the outputs are compared, **then** they are
+   byte-identical, including the order of each module's exports.
+
+### User Story 3 — The repository keeps the published manifest correct (Priority P2)
+
+A maintainer changes element source and forgets to regenerate the manifest, or a hand edit puts a source path back.
+The `manifest` gate catches either case, as it already catches stale members.
+
+**Why this priority**: Without a guard, the defect could come back unnoticed. The gate and its plants are the
+repository's guard.
+
+**Independent test.** Run the `manifest` gate and its plants. A committed manifest that names a source path, or that
+lacks a definition export, makes the gate fail with a `stale` finding at the committed manifest. The committed
+manifest regenerated from the source passes.
+
+1. **Given** the committed manifest is regenerated from the source, **when** the `manifest` gate runs, **then** it
+   passes.
+2. **Given** a committed manifest that still names `src/<name>.ts` for a module or an export, **when** the gate runs,
+   **then** it fails with a `stale` finding at the committed manifest and the existing regeneration remedy.
+3. **Given** a committed manifest without the definition exports, **when** the gate runs, **then** it fails in the
+   same way.
+4. **Given** the existing `manifest` plants, **when** the plant run executes, **then** each one keeps its expected
+   outcome. Plants that carry their own copy of the manifest carry one that matches the new generator, wherever the
+   plant expects agreement outside its planted defect.
+
+### Edge Cases
+
+- **Type-only re-exports.** `IconName` and the eleven workflow canvas types are TypeScript types, which the compiled
+  JavaScript does not export at runtime. They stay in the manifest's exports, with their module fixed to the shipped
+  JavaScript path. The shipped type declarations sit beside it under the same name. A tool that loads the JavaScript
+  module and looks for the name at runtime finds none. That is the accepted behaviour, recorded in Assumptions, and
+  the tests assert only that the named file is shipped.
+- **Internal bases.** The internal bases (`form-control`, `overlay`) are not published modules. The members an element
+  inherits from them keep their `inheritedFrom`, and that reference's module also names a shipped path. A
+  superclass reference that names a base module also names its shipped path.
+- **Nested or parent-relative re-exports.** A re-export path that resolves outside the element source directory, or
+  that names a file that has no source module, is a generator error. It is never written as a guessed path.
+- **External references.** A reference to another package, such as `lit`'s `LitElement` superclass, keeps its package
+  reference unchanged.
+- **Ordering.** Modules stay ordered by path, by code point, after the rewrite. Every object's keys stay sorted. The
+  file stays stable across runs and locales.
+- **An element without a tag name.** A class the analyzer marks as a custom element but that has no tag name gets no
+  definition export. No such element exists today, and adding one is outside this feature.
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001.** Every module path in the published manifest names the shipped JavaScript module, relative to the
+  package root: `src/<name>.ts` becomes `dist/<name>.js`.
+- **FR-002.** Every reference to a module inside the manifest names the shipped path in the same form. This covers
+  export declarations, re-export declarations, `inheritedFrom`, superclass and any other module reference that names
+  a file of the element source. A module-relative source path (`./<name>.ts`) is resolved against the referring
+  module's directory first, then mapped.
+- **FR-003.** A reference to a source file that has no shipped module, or that resolves outside the element source
+  directory, makes the generator fail with a message that names the reference. It never writes the path unmapped.
+- **FR-004.** Each element declaration with a tag name gets exactly one export of kind
+  `custom-element-definition` in its own module. Its name is the tag name, and its declaration names the class and
+  that module's shipped path.
+- **FR-005.** Type-only re-exports stay in the exports, with their module mapped under FR-002.
+- **FR-006.** The output stays deterministic: modules ordered by path by code point, keys sorted, and within a
+  module, the exports ordered as the analyzer gives them, followed by the definition exports.
+- **FR-007.** The committed `packages/elements/custom-elements.json` is regenerated by the generator, never edited by
+  hand. The `manifest` gate passes on it.
+- **FR-008.** The `manifest` gate fails with `stale` when the committed manifest differs from a regeneration only in
+  paths or definition exports. New plants prove it: one where the committed manifest names a source path, and one
+  where it lacks a definition export.
+- **FR-009.** The existing `manifest` plants, and any other plant whose copy of the manifest must agree with a
+  regeneration, keep their expected outcomes.
+- **FR-010.** Every new behaviour is proven test-first: the generator's unit tests and a repository test over the
+  real element source fail on the current generator before the change.
+- **FR-011.** The package changelog records the fix under Unreleased as a MINOR change, because definition exports
+  are a new public manifest kind and the paths change. The package README's description of the manifest stays
+  accurate.
+- **FR-012.** This feature changes neither `packages/elements/package.json` nor `gates/lib/plant-repo.ts`. Open pull
+  request #121 edits both.
+
+### Key Entities
+
+- **Module entry** — One published element module. It has a path, its declarations and its exports.
+- **Module reference** — A `{ module, name }` pair inside the manifest that points at a declaration in a module.
+- **Definition export** — The schema's tag-to-class record: the tag name and a reference to the class.
+
+## Success Criteria
+
+- **SC-001.** 100% of the module paths and module references in the published manifest that name this package's
+  files resolve to files present in the packed package: 52 modules and 64 existing exports today, plus the
+  inherited and superclass references.
+- **SC-002.** The manifest declares exactly one definition export per element: 52 of 52 today, each naming the
+  element's own class and module.
+- **SC-003.** The generator's new tests and the repository test fail on the current main before the change and pass
+  after it. Red evidence is recorded.
+- **SC-004.** The `manifest` gate passes on the committed manifest. Each new plant fails as expected, each existing
+  plant keeps its outcome, and the full plant run is green.
+- **SC-005.** Two consecutive generator runs produce byte-identical files.
+
+## Assumptions
+
+- **Type-only re-exports (orchestrator ruling within the standing decisions, 2026-12-04).** Keep them, with paths
+  fixed to `dist/*.js`. The plan squad may revisit this; a real fork goes back to the orchestrator.
+- The compiler's layout maps `src/<name>.ts` to `dist/<name>.js`, because `rootDir` is `src` and `outDir` is `dist`.
+  `dist/icons.js` and `dist/workflow-canvas-types.js` are emitted, and the plan confirms it with a build.
+- The manifest schema version stays 1.0.0, and the package's `customElements` field and its export of the manifest
+  are unchanged.
+- Release pull request #121 reads the manifest only for tags and members, which this feature does not change. Its
+  plants' own manifest copies are its owner's to refresh after merging main. The changelog entry this feature adds
+  under Unreleased is #121's to carry into its release section.
+- Issue #58, which edits another part of the same generator, is out of scope. Whichever lands second rebases.
