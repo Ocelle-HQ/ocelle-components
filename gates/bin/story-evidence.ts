@@ -522,6 +522,7 @@ async function helperReplay(current: string, dir: string, tools: PhaseTools): Pr
     if (tools.hasCommittedHelperFile !== undefined) return committedStoryFile(tools.git, revision, file)?.contents;
     try {
       return tools.git(["show", `${revision}:${file}`]);
+    // Stryker disable next-line BlockStatement: equivalent, an empty catch also returns undefined.
     } catch {
       return undefined;
     }
@@ -693,6 +694,7 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
       continue;
     }
     let producerScope = phaseScope;
+    // Stryker disable next-line BooleanLiteral: equivalent, only labels with a helper entry read the map, and their scope comparison overwrites this value.
     let helperScopeMatches = false;
     const suppliesHelper = helpers?.entries.some((entry) => entry.label === name) === true;
     if (suppliesHelper) {

@@ -79,7 +79,9 @@ export function committedStoryFile(git: Git, revision: string, path: string): { 
   const entry = git(["ls-tree", "--full-tree", "-z", revision, "--", `:(literal)${path}`]);
   if (entry === "") return undefined;
   const [record, end, extra] = entry.split("\0");
+  // Stryker disable next-line ArrayDeclaration: equivalent, splitting a string always returns at least its first string, which can be empty.
   const [header, filename] = record?.split("\t") ?? [];
+  // Stryker disable next-line StringLiteral: equivalent, the tab split always supplies a first string for header.
   const id = /^100(?:644|755) blob ([a-f0-9]+)$/.exec(header ?? "")?.[1];
   if (id === undefined || !gitObjectId.test(id) || filename !== path || end !== "" || extra !== undefined) {
     throw new Error("expected an exact committed regular file");
@@ -188,6 +190,7 @@ export function composeTestHelperOverlay(
   let cursor = 0;
   const pieces: string[] = [];
   for (const { start, end, replacement } of replacements) {
+    // Stryker disable next-line StringLiteral: equivalent, distinct top-level function declarations in the pinned parser have disjoint body spans.
     if (start < cursor) throw new Error("test helper bodies overlap");
     pieces.push(after.text.slice(cursor, start), replacement);
     cursor = end;
@@ -207,6 +210,7 @@ function replayFile(root: string, path: string): string {
     parent = join(parent, part);
     if (!lstatSync(parent).isDirectory()) throw new Error("test helper destination has a non-directory parent");
   }
+  // Stryker disable next-line StringLiteral: equivalent, a valid path has a nonempty final segment.
   const filename = join(parent, parts.at(-1) ?? "");
   if (!lstatSync(filename).isFile()) throw new Error("test helper destination is not a regular file");
   return filename;
