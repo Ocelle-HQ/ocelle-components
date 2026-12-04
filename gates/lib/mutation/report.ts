@@ -48,16 +48,13 @@ interface DryRunRecord {
 }
 
 // Stryker 10.1.1 logging-event.js and 3-dry-run-executor.js define the record envelope and messages.
-const dryRunLogger = /^([01]\d|2[0-3]):([0-5]\d):([0-5]\d) \(([1-9]\d*)\) (INFO|ERROR) DryRunExecutor (.+)$/;
-const dryRunStart = /^Starting initial test run \([\w-]+ test runner with "(?:off|all|perTest)" coverage analysis\)\. This may take a while\.$/;
-const dryRunPassed = /^Initial test run succeeded\. Ran (\d+) tests in [^()]+ \(net (\d+(?:\.\d+)?(?:e[+-]?\d+)?) ms, overhead (\d+(?:\.\d+)?(?:e[+-]?\d+)?) ms\)\.$/;
-
 const dryRunFailed = "One or more tests failed in the initial test run:";
 const dryRunTimedOut = "Initial test run timed out!";
 const dryRunFailedSummary = "There were failed tests in the initial test run.";
 const initialRunErrors = [dryRunFailed, dryRunTimedOut, dryRunFailedSummary, "Something went wrong in the initial test run"];
 
 function dryRunRecords(stream: string, pid: number): DryRunRecord[] {
+  const dryRunLogger = /^([01]\d|2[0-3]):([0-5]\d):([0-5]\d) \(([1-9]\d*)\) (INFO|ERROR) DryRunExecutor (.+)$/;
   return stripVTControlCharacters(stream).split(/\r?\n/).flatMap((line) => {
     // Stryker disable next-line ArrayDeclaration: equivalent, a fallback array's first item is discarded and the missing owner still rejects the line
     const [, hour, minute, second, owner, level, message] = dryRunLogger.exec(line) ?? [];
@@ -75,13 +72,15 @@ export function initialTestRun(run: ToolRun, invocationMs: number): InitialTestR
   if (records === undefined) return undefined;
   const [start, complete] = records;
   const unknown = { kind: "indeterminate" } as const;
-  if (conflict !== undefined || records.length !== 2 || start?.level !== "INFO" || !dryRunStart.test(start.message) || complete === undefined) {
+  if (conflict !== undefined || records.length !== 2 || start?.level !== "INFO"
+    || !/^Starting initial test run \([\w-]+ test runner with "(?:off|all|perTest)" coverage analysis\)\. This may take a while\.$/.test(start.message)
+    || complete === undefined) {
     return unknown;
   }
 
   if (complete.level === "INFO") {
     // Stryker disable next-line ArrayDeclaration: equivalent, a fallback array's first item is discarded and the missing count and times still give an indeterminate outcome
-    const [, count, net, overhead] = dryRunPassed.exec(complete.message) ?? [];
+    const [, count, net, overhead] = /^Initial test run succeeded\. Ran (\d+) tests in [^()]+ \(net (\d+(?:\.\d+)?(?:e[+-]?\d+)?) ms, overhead (\d+(?:\.\d+)?(?:e[+-]?\d+)?) ms\)\.$/.exec(complete.message) ?? [];
     const tests = Number(count);
     const elapsedMs = Number(net) + Number(overhead);
     return Number.isSafeInteger(tests) && tests > 0 && Number.isFinite(elapsedMs)
