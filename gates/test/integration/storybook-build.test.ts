@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildRepoTree } from "../../lib/plant-repo.ts";
@@ -118,6 +118,32 @@ describe("storybook-build gate (gates/bin/storybook-build.ts)", () => {
         code: 2,
         stdout: [],
         stderr: ["storybook-build: could not run: storybook is not installed; run pnpm install"],
+      });
+    },
+    timeout,
+  );
+
+  it.each([
+    { boundary: "LF", separator: "\n", errorName: "TypeError", terminal: "linux" },
+    { boundary: "CRLF", separator: "\r\n", errorName: "Error", terminal: "unset" },
+    { boundary: "bare CR", separator: "\r", errorName: "Error", terminal: "linux" },
+    { boundary: "U+2028", separator: "\u2028", errorName: "TypeError", terminal: "unset" },
+    { boundary: "U+2029", separator: "\u2029", errorName: "TypeError", terminal: "linux" },
+  ])(
+    "emits one cause for a direct $errorName with $boundary in the config (TERM=$terminal)",
+    async ({ separator, errorName, terminal }) => {
+      const root = tempDir("storybook-build");
+      await buildRepoTree(repo, join(repo, "gates/plants/storybook-build/error-config-unreadable"), root);
+      const message = JSON.stringify(`Broken settings${separator}Additional context`);
+      writeFileSync(join(root, "storybook/.storybook/main.ts"), `throw new ${errorName}(${message});\n`);
+      const env = baseEnv();
+      if (terminal === "unset") delete env.TERM;
+      else env.TERM = terminal;
+      const result = await runGate("gates/bin/storybook-build.ts", ["--root", root], { cwd: tempDir("cwd"), env });
+      expect(result).toEqual({
+        code: 2,
+        stdout: [],
+        stderr: [`storybook-build: could not run: storybook/.storybook/main.ts cannot be evaluated (${errorName}: Broken settings)`],
       });
     },
     timeout,

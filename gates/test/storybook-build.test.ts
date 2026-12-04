@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Io } from "../lib/cli.ts";
-import { formatFinding } from "../lib/findings.ts";
+import { emit, formatFinding } from "../lib/findings.ts";
 import type { GateResult } from "../lib/findings.ts";
 import { buildCommand, buildEnv, buildFindings, classifyBuild, cliProblem, storybookBuild } from "../lib/storybook-build.ts";
 import type { BuildRun, BuildTools } from "../lib/storybook-build.ts";
@@ -431,5 +431,45 @@ describe("storybookBuild (the gate on a root)", () => {
   it("fails a successful build of an empty index", async () => {
     const { done } = gate({ files: { "storybook/package.json": manifest, "storybook/dist/index.json": emptyIndex }, run: recorded("empty-index") });
     expect(printed(await done).lines[0]).toBe("storybook/dist/index.json: storybook-build: empty-index: the built index holds no story");
+  });
+});
+
+describe("one-line configuration diagnostics", () => {
+  const original = `x  ${evaluationWrapper}\n|  evaluate your .storybook/main.ts file.\n\n|  Original error:\n`;
+  const boundaries = [
+    { boundary: "LF", separator: "\n" },
+    { boundary: "CRLF", separator: "\r\n" },
+    { boundary: "bare CR", separator: "\r" },
+    { boundary: "U+2028", separator: "\u2028" },
+    { boundary: "U+2029", separator: "\u2029" },
+  ];
+
+  function output(log: string): { code: number; stdout: string[]; stderr: string[] } {
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const code = emit(
+      classifyBuild({ exitCode: 1, stdout: log, stderr: "" }, okIndex),
+      (line) => { stdout.push(line); },
+      (line) => { stderr.push(line); },
+    );
+    return { code, stdout, stderr };
+  }
+
+  const cause = (detail: string) => ({ code: 2, stdout: [], stderr: [`${configFailure} (${detail})`] });
+
+  it.each(boundaries)("emits only the direct detail before $boundary", ({ separator }) => {
+    const typed = `${original}|  TypeError: Broken settings${separator}Additional typed context\n`;
+    const ordinary = `${original}|  Error: Broken settings${separator}Additional ordinary context\n`;
+    expect([output(typed), output(ordinary)]).toEqual([cause("TypeError: Broken settings"), cause("Error: Broken settings")]);
+  });
+
+  it.each(boundaries)("keeps the wrapper for a generic transform summary before $boundary", ({ separator }) => {
+    const generic = `${original}|  Error: Transform failed with 1 error:${separator}Unrecognized continuation\n`;
+    expect(output(generic)).toEqual(cause(evaluationWrapper));
+  });
+
+  it.each(boundaries)("keeps only the recognized wrapper line across $boundary", ({ separator }) => {
+    const wrapped = `Earlier context${separator}x  ${evaluationWrapper}${separator}Unrelated context\n`;
+    expect(output(wrapped)).toEqual(cause(evaluationWrapper));
   });
 });
