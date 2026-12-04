@@ -7,8 +7,10 @@ import type { Assertion, ShardResult } from "../../lib/test-evidence.ts";
 
 const repository = resolve(import.meta.dirname, "../../..");
 const redactor = "tooling/speckit/bin/redact-sandbox-paths.sh";
+const testHelperCompanion = "gates/lib/story-test-overlay.ts";
 const storyFiles = [
   "gates/bin/story-evidence.ts",
+  ...(existsSync(join(repository, testHelperCompanion)) ? [testHelperCompanion] : []),
   "gates/lib/story-cache.ts",
   "gates/lib/test-evidence.ts",
   "gates/lib/story-selection.ts",
@@ -655,6 +657,231 @@ it("prints invalid red labels and sends invalid worker commands to stderr with e
 });
 
 const returnCheck = join(repository, "tooling/speckit/bin/worktree-return-check.sh");
+
+const helperTest = "test/helper-history.test.ts";
+const helperScope = `${storyReviews}/test-scope.txt`;
+const helperDescriptor = `${storyReviews}/replay-test-helpers.json`;
+const helperNames = ["settledOffset", "reportField"] as const;
+const helperWitnesses = [
+  ["the phase observes settled movement", "expect(settledOffset().phase).toBe(80);"],
+  ["the phase reports the exact field", 'expect(reportField().phase).toBe("outline-width");'],
+  ["the fix observes its own settled movement", "expect(settledOffset().fix).toBe(90);"],
+  ["the fix reports its own exact field", 'expect(reportField().fix).toBe("accessible-name");'],
+] as const;
+
+interface HelperValues {
+  readonly phase: readonly [number, string];
+  readonly fix: readonly [number, string];
+}
+
+const phaseValues: HelperValues = { phase: [0, "scroll"], fix: [0, "none"] };
+const fixValues: HelperValues = { phase: [80, "outline-width"], fix: [12, "unknown"] };
+const finalValues: HelperValues = { phase: [80, "outline-width"], fix: [90, "accessible-name"] };
+
+function helperSource(values: HelperValues, witnessCount: 2 | 4, marker?: { path: string; value: string }): string {
+  return [
+    'import { expect, it } from "vitest";',
+    ...(marker === undefined ? [] : ['import { appendFileSync } from "node:fs";']),
+    "function settledOffset(): { readonly phase: number; readonly fix: number } {",
+    `  return { phase: ${String(values.phase[0])}, fix: ${String(values.fix[0])} };`,
+    "}",
+    "function reportField(): { readonly phase: string; readonly fix: string } {",
+    `  return { phase: ${JSON.stringify(values.phase[1])}, fix: ${JSON.stringify(values.fix[1])} };`,
+    "}",
+    ...helperWitnesses.slice(0, witnessCount).flatMap(([name, assertion]) => [
+      `it(${JSON.stringify(name)}, () => {`, `  ${assertion}`, "});",
+    ]),
+    ...(marker === undefined ? [] : [
+      'it("independently checks the extra committed-head case", () => {',
+      `  const observed = ${JSON.stringify(marker.value)};`,
+      `  appendFileSync(${JSON.stringify(marker.path)}, observed + "\\n");`,
+      '  expect(observed).toBe("committed");',
+      "});",
+    ]),
+    "",
+  ].join("\n");
+}
+
+function helperAssertion(file: string, test: string, text: string) {
+  return { project: "fixture", file, test, source: { text, occurrence: 1 } };
+}
+
+const phaseAssertions = helperWitnesses.slice(0, 2).map(([name, text]) => helperAssertion(helperTest, name, text));
+const fixAssertions = helperWitnesses.slice(2).map(([name, text]) => helperAssertion(helperTest, name, text));
+
+function blob(root: string, source: string): string {
+  return execFileSync("git", ["hash-object", "--stdin"], { cwd: root, encoding: "utf8", input: source }).trim();
+}
+
+function helperFixture(root: string) {
+  // The actual descriptor, original selection and red ledger are tracked in this disposable repository.
+  write(root, ".gitignore", "node_modules\n/reports/\n");
+  const base = prepareStoryWrappers(root);
+  write(root, helperScope, `${helperTest}\n`);
+  write(root, helperTest, helperSource(phaseValues, 2));
+  const phaseProducer = commit(root, "record the same-file phase witnesses");
+  const first = storyWrapper(root, "red", "phase");
+
+  write(root, helperTest, helperSource(fixValues, 2));
+  const fixBase = commit(root, "correct the phase helpers before the separate fix");
+  write(root, helperTest, helperSource(fixValues, 4));
+  const fixProducer = commit(root, "record the independent same-file fix witnesses");
+  const second = storyWrapper(root, "red", "fix-1");
+  const marker = join(root, "reports", "head-only.txt");
+  mkdirSync(dirname(marker), { recursive: true });
+  const finish = (value: string, render: (source: string) => string = (source) => source) => {
+    const observation = { path: marker, value };
+    const final = render(helperSource(finalValues, 4, observation));
+    const entry = (label: string, producer: string, historical: HelperValues) => ({
+      label, path: helperTest, helpers: helperNames,
+      producerBlob: git(root, "rev-parse", `${producer}:${helperTest}`),
+      finalBlob: blob(root, final), effectiveBlob: blob(root, render(helperSource(historical, 4, observation))),
+    });
+    const entries = [entry("phase", phaseProducer, phaseValues), entry("fix-1", fixProducer, fixValues)] as const;
+    write(root, helperTest, final);
+    write(root, helperDescriptor, JSON.stringify({ version: 1, entries }) + "\n");
+    const head = commit(root, `record the final candidate with head control ${value}`);
+    return { head, entries };
+  };
+  return { base, first, phaseProducer, fixBase, second, fixProducer, marker, finish };
+}
+
+function requireHelperProducers(fixture: ReturnType<typeof helperFixture>): void {
+  expect([fixture.first.status, fixture.second.status]).toEqual([0, 0]);
+  expect(JSON.parse(fixture.first.stdout) as unknown).toMatchObject({ sha: fixture.phaseProducer, tests_only: true, red: true, recorded: true,
+    evidence: { status: "red", assertions: phaseAssertions },
+  });
+  expect(JSON.parse(fixture.second.stdout) as unknown).toMatchObject({ sha: fixture.fixProducer, tests_only: true, red: true, recorded: true,
+    evidence: { status: "red", assertions: fixAssertions },
+  });
+}
+
+it("runs the configured phase and fix replays with their own same-file helper bodies", () => {
+  const root = fixture();
+  try {
+    const prepared = helperFixture(root);
+    const { head, entries } = prepared.finish("committed");
+    const checked = storyWrapper(root, "tdd-check");
+    expect([checked.status, checked.stderr]).toEqual([0, ""]);
+    requireHelperProducers(prepared);
+    expect(readFileSync(prepared.marker, "utf8")).toBe("committed\n");
+    const result = JSON.parse(checked.stdout) as { readonly focused: { readonly head: unknown } };
+    expect(result.focused.head).not.toHaveProperty("testHelperOverlays");
+    expect(result).toMatchObject({ status: "pass", base: prepared.base, head,
+      final_tests_on_base_exit: 1, head_exit: 0, problems: [],
+      focused: {
+        base: { evidence: { status: "red", assertions: phaseAssertions },
+          testHelperOverlays: [{ ...entries[0], producer: prepared.phaseProducer }] },
+        fixes: [{ label: "fix-1", base: prepared.fixBase, evidence: { status: "red", assertions: fixAssertions },
+          testHelperOverlays: [{ ...entries[1], producer: prepared.fixProducer }] }],
+        head: { evidence: { status: "green", assertions: [] }, selected: [{ project: "fixture", file: helperTest }] },
+      },
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
+it("blocks a matching historical helper replay when the independent head-only assertion fails", () => {
+  const root = fixture();
+  try {
+    const prepared = helperFixture(root);
+    const { head } = prepared.finish("wrong committed value");
+    const checked = storyWrapper(root, "tdd-check");
+    expect([checked.status, checked.stderr]).toEqual([0, ""]);
+    requireHelperProducers(prepared);
+    expect(readFileSync(prepared.marker, "utf8")).toBe("wrong committed value\n");
+    expect(JSON.parse(checked.stdout) as unknown).toMatchObject({ status: "fail", head, final_tests_on_base_exit: 1,
+      focused: {
+        base: { evidence: { status: "red", assertions: phaseAssertions } },
+        fixes: [{ label: "fix-1", evidence: { status: "red", assertions: fixAssertions } }],
+        head: { evidence: { status: "invalid", problem: "expected assertion failures did not match replayed failures" } },
+      },
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
+it.each([
+  { name: "settledOffset", historical: { phase: [0, "outline-width"], fix: [0, "accessible-name"] } },
+  { name: "reportField", historical: { phase: [80, "scroll"], fix: [90, "none"] } },
+] as const)("requires both replayed assertion failures when only $name is declared", ({ name, historical }) => {
+  const root = fixture();
+  try {
+    const prepared = helperFixture(root);
+    const { entries } = prepared.finish("committed");
+    const phase = { ...entries[0], helpers: [name],
+      effectiveBlob: blob(root, helperSource(historical, 4, { path: prepared.marker, value: "committed" })),
+    };
+    write(root, helperDescriptor, JSON.stringify({ version: 1, entries: [phase, entries[1]] }) + "\n");
+    const head = commit(root, `declare only ${name} for historical phase replay`);
+    const checked = storyWrapper(root, "tdd-check");
+    expect([checked.status, checked.stderr]).toEqual([0, ""]);
+    requireHelperProducers(prepared);
+    expect(readFileSync(prepared.marker, "utf8")).toBe("committed\n");
+    expect(JSON.parse(checked.stdout) as unknown).toMatchObject({ status: "fail", head, final_tests_on_base_exit: 2, head_exit: 0,
+      focused: {
+        base: { evidence: { status: "invalid", problem: "expected assertion failures did not match replayed failures" } },
+        fixes: [{ label: "fix-1", evidence: { status: "red", assertions: fixAssertions } }],
+      },
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
+it.each([
+  { reason: "different producer", edit: (phase: { producerBlob: string }, fix: { producerBlob: string }) => ({ ...phase, producerBlob: fix.producerBlob }) },
+  { reason: "different candidate blob", edit: (phase: { producerBlob: string }) => ({ ...phase, finalBlob: phase.producerBlob }) },
+  { reason: "different effective blob", edit: (phase: { finalBlob: string }) => ({ ...phase, effectiveBlob: phase.finalBlob }) },
+  { reason: "duplicate helper declaration", edit: (phase: { helpers: readonly string[] }) => ({ ...phase, helpers: [phase.helpers[0], phase.helpers[0]] }) },
+  { reason: "nested fixture path traversal", edit: (phase: { path: string }) => ({ ...phase, path: "test/../test/helper-history.test.ts" }) },
+  { reason: "pathspec magic", edit: (phase: { path: string }) => ({ ...phase, path: `:(literal)${phase.path}` }) },
+])("invalidates a committed helper entry with a $reason", ({ reason, edit }) => {
+  const root = fixture();
+  try {
+    const prepared = helperFixture(root);
+    const { entries } = prepared.finish("committed");
+    write(root, helperDescriptor, JSON.stringify({ version: 1, entries: [{ ...entries[0], ...edit(entries[0], entries[1]) }, entries[1]] }) + "\n");
+    const head = commit(root, `commit a declared helper entry with ${reason}`);
+    const checked = storyWrapper(root, "tdd-check");
+    expect([checked.status, checked.stderr]).toEqual([0, ""]);
+    requireHelperProducers(prepared);
+    expect(readFileSync(prepared.marker, "utf8")).toBe("committed\n");
+    expect(JSON.parse(checked.stdout) as unknown).toMatchObject({ status: "fail", head, final_tests_on_base_exit: 2, head_exit: 0,
+      focused: { base: { evidence: { status: "invalid", assertions: [] } }, head: { evidence: { status: "green" } } },
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
+it.each([
+  { reason: "a changed declaration signature", render: (text: string) => text.replace(
+    "readonly phase: number; readonly fix: number", "readonly phase: number; readonly fix: number; readonly optional?: true",
+  ) },
+  { reason: "a nested declaration", render: (text: string) => text.replace(
+    /function reportField\(\)[^}]+\} \{\n[^\n]*\n\}/u,
+    (functionSource) => `const reportField = (() => {\n${functionSource}\nreturn reportField;\n})();`,
+  ) },
+])("invalidates an otherwise exact overlay with $reason", ({ render }) => {
+  const root = fixture();
+  try {
+    const prepared = helperFixture(root);
+    const { head } = prepared.finish("committed", render);
+    expect(render(helperSource(finalValues, 4))).not.toBe(helperSource(finalValues, 4));
+    const checked = storyWrapper(root, "tdd-check");
+    expect([checked.status, checked.stderr]).toEqual([0, ""]);
+    requireHelperProducers(prepared);
+    expect(readFileSync(prepared.marker, "utf8")).toBe("committed\n");
+    expect(JSON.parse(checked.stdout) as unknown).toMatchObject({ status: "fail", head, final_tests_on_base_exit: 2, head_exit: 0,
+      focused: { base: { evidence: { status: "invalid", assertions: [] } }, head: { evidence: { status: "green" } } },
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
 
 function returnedWorktree(verify: (root: string, base: string, worker: string) => void): void {
   expect(existsSync(returnCheck), "the worktree return checker is available").toBe(true);

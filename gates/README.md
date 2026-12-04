@@ -39,10 +39,11 @@ and changes nothing else. The registry of gates is `gates/gates.json`; the FR-02
 | `visual` | Visual regression | `pnpm run gate:visual -- --engine both --remove-docker-image` | since 006 (FR-003 to FR-012, FR-026 to FR-028, FR-030, FR-031): every story of the built Storybook index in light and dark, captured twice in the pinned linux/amd64 container (`storybook/visual/container.json`; docker and podman in CI) and compared byte for byte with `storybook/baselines/`: `nondeterministic`, `missing-baseline`, `differs`, `stray-baseline`, and the render, `font`, `network`, `io`, `closed-shadow-root` and `pointer-target` checks; the baselines are written by `pnpm run visual:update` (`storybook/README.md`) | `fail-one-pixel`, `fail-token-changed`, `fail-same-pixels-other-bytes`, `fail-missing-baseline`, `fail-stray-baseline`, `fail-random`, `fail-below-fold`, `fail-overflow-changed`, `fail-popover-changed`, `fail-hover-style-changed`, `fail-press-style-changed`, `fail-pointer-target-below-fold`, `fail-pointer-target-missing`, `fail-closed-shadow-root`, `fail-render-throws`, `fail-throws-on-load`, `fail-other-font`, `fail-input-system-font`, `fail-font-file-missing`, `fail-font-not-loaded`, `fail-network`, `fail-same-origin-fetch`, `fail-xhr`, `fail-websocket`, `fail-beacon`, `fail-cache-api`, `fail-clipboard-write`, `fail-exec-copy`, `fail-cookie`, `fail-indexeddb`, `fail-local-storage`, `fail-session-storage`, `fail-storage-property`, `fail-storage-left-by-worker`; pass: `pass-repository`, `pass-animation-and-caret`, `pass-below-fold`, `pass-focus-below-fold`, `pass-hover-and-press`, `pass-input-font`, `pass-overflow-and-popover`, `pass-second-render`, `pass-unused-face`; breaking: `error-no-engine`, `error-host`, `error-index-pin`, `error-tag-pin`, `error-build-fails` |
 | `axe` | Accessibility | `pnpm run gate:axe` | since 006 (FR-013 to FR-016, FR-029): every story of the built Storybook index in light and dark, in the host browser with the capture's context options: axe-core 4.14.0 with the FR-016 rule set on the whole document less Storybook's harness nodes, one finding per serious or critical node of a violation or an incomplete result (`<rule>-incomplete`), the `empty`, `outside-root`, `closed-shadow-root`, `pointer-target` and render checks, and the exceptions of `storybook/a11y-exceptions.json` honoured only with their plan's Complexity Tracking row (`stale-exception`, `unrecorded-exception`); an entry's `plan` must be a feature plan, `specs/<feature>/plan.md`, or the gate exits 2 | `fail-unlabelled-button`, `fail-two-low-contrast`, `fail-incomplete`, `fail-open-shadow-unlabelled`, `fail-closed-shadow-root`, `fail-empty`, `fail-no-box`, `fail-outside-root`, `fail-hover-near-fold`, `fail-hover-reveals-unlabelled`, `fail-pointer-target-below-fold`, `fail-render-throws`, `fail-throws-on-load`, `fail-stale-exception`, `fail-unrecorded-exception`, `fail-excepted-second-node`; pass: `pass-repository`, `pass-minor-only`, `pass-excepted`, `pass-excepted-incomplete`, `pass-excepted-shadow`, `pass-second-render`; breaking: `error-build-fails`, `error-bad-exceptions`, `error-exception-plan-not-a-plan` |
 | `sandbox-paths` | Sandbox paths | `pnpm run gate:sandbox-paths` | since op 023 (#60): every tracked file of the checkout (`git grep -E -I -z`, binary by content alone: git reads no attribute from any `.gitattributes`, the user or the system, so none exempts a file), `gates/plants/` and `gates/test/fixtures/` included, but the four allowed files of `gates/lib/sandbox-paths.ts`: no line may match the sandbox-path rule (`sandboxPathRule`, the rule of `ops/023-public-repo-hygiene/op.md`); one finding per line at `path:line`, which never echoes the line and names the fix, `tooling/speckit/bin/redact-sandbox-paths.sh --in-place`; a branch in flight from before op 023 is redacted when it lands, by the sanctioned landing step of `/ocelle-land` (step 2.9), with `redact-sandbox-paths.sh --verify HEAD` as its proof that the commit is only the redaction; a root that is not the top of a git work tree, or tracks no file, exits 2; plants of the `tracked-tree` form | `fail-store-and-repo-root`, `fail-file-url-in-json`, `fail-allowed-name-elsewhere`, `fail-gitattributes-diff`; pass: `pass-near-misses`, `pass-allowed-files`, `pass-binary-file`; breaking: `error-no-tracked-file` |
-| `plants` | Plants | `pnpm run gate:plants` (CI: `pnpm run gate:plants -- --verdict storybook/.visual/plant-shards` after the helper jobs `plants-plan` and `plants-shard`) | `gates/plants/` only, and the registry check | registry plants in `gates/plants/plants/`: a gate without an entry, a gate without a CI job, `--skip-container` in the plants job (`fail-skip-container-in-ci`) or in plants-shard (`fail-skip-container-in-shard`), `--shard` in the plants job (`fail-shard-in-plant-check`), `--affected` in a CI plant job (`fail-affected-in-plant-check`); pass: a matching pair, the three plant jobs (`pass-split-plant-jobs`) |
+| `plants` | Plants | `pnpm run gate:plants` (CI: `pnpm run gate:plants -- --verdict storybook/.visual/plant-shards` after the helper jobs `plants-plan` and `plants-shard`) | `gates/plants/`, the registry and the current CI contract | registry plants in `gates/plants/plants/`: missing entry or CI job, required check row/name/ID drift, stale count, missing helper, and the CI workflow policy cases for `--skip-container`, `--shard` and `--affected`. Passing controls cover a matching inventory and the three plant jobs (`pass-split-plant-jobs`). |
 
-The plant job (`gates/bin/plants.ts`) first checks that `gates/gates.json`, the gate jobs of
-`.github/workflows/ci.yml` and the FR-020 list are one set, then runs every plant through its gate in normal mode on
+The plant job (`gates/bin/plants.ts`) checks that `gates/gates.json`, the gate jobs of `.github/workflows/ci.yml`
+and the FR-020 list are one set. It checks the current CI contract's required names, helper IDs and counts against
+those inputs. It then runs every plant through its gate in normal mode on
 a temporary repository built from the plant and the repository's own configuration (only the inputs are swapped;
 since 002 the configuration set also holds the token source `packages/tokens/src/source.ts`, its overrides
 `overrides.ts`, the generator `generate.ts` and the pair list `packages/tokens/contrast/pairs.json`, so a plant sees
@@ -91,12 +92,13 @@ files that are not ignored), runs the registry check and the structural checks o
 plants those paths select (`affectedPlants` in `gates/lib/plant-runner.ts`), notes each on stderr
 (`note: affected: <gate>/<case>, by <path>`), and says in its summary that it is not the Plants check; with `--list`
 it prints the same selection and judges no plant. Each path is tried against these classes in order. Paths no plant
-reads (`specs/**` but a plan, `ops/`, `triage/`, `knowledge/`, `.claude/`, `.specify/`, `tooling/`, `gates/test/`,
+reads (`specs/**` except feature plans and the current CI contract, `ops/`, `triage/`, `knowledge/`, `.claude/`, `.specify/`, `tooling/`, `gates/test/`,
 `gates/README.md`, test directories and top-level `*.md` files) select nothing. A path in
 `gates/plants/<gate>/<case>/` selects that plant and every plant whose `baselinesOf` names it. `gates/bin/<gate>.ts`
 selects that gate's plants, and those of each gate whose entry imports it (`gateEntryImports`: today `brand-rules`
-imports `gates/bin/prefix.ts`; a test reads every gate entry's imports and pins the pairs). `.github/workflows/ci.yml`
-selects the registry's plants. Repository content (stories, the Storybook configuration and scripts, baselines,
+imports `gates/bin/prefix.ts`; a test reads every gate entry's imports and pins the pairs). The CI workflow, current
+CI contract and three shared inputs of `gates/plants/plants/pass-matching/` select every registry plant. A contract
+override in another case selects that case. Repository content (stories, the Storybook configuration and scripts, baselines,
 `storybook/a11y-exceptions.json`, plans, package source, token files and the element manifest) selects
 `repositoryContentPlants`, the fixed list of plants whose expectation names repository content; an element path
 (`packages/elements/src/`, `packages/elements/custom-elements.json`) also selects every `manifest` plant, and a token
@@ -273,6 +275,28 @@ verdicts fail the comparison.
 
 The opt-in `--shadow-grouped` option pairs adjacent element ranges in the plan. With `--files`, it emits a
 comparison receipt for the selected range. The required mutation workflow continues to use its standard planner.
+
+### Exact element mutation compaction trial
+
+An explicitly opted-in same-repository pull request with `<!-- verify-mutation-compact-shadow -->` runs the
+historical canvas and chrome pairs and the two historical button samples in mission 046. The optional
+`--shadow-compact-elements --plan` pairs compatible, distinct-file element-only jobs. It preserves each original
+entry, existing cut, 10-entry limit and 250-changed-line limit. `--shadow-compact-elements --files <entries>`
+runs the full elements selection and records both the requested entries and effective Stryker ranges. Any raw
+mutant outside an effective range invalidates the receipt.
+
+The hosted comparison checks the exact run, attempt, artifacts, job conclusions, selected source range and
+coverage witnesses before comparing the complete mutant outcomes. The button samples retain their historical
+45-minute limit. A missing or failed job leaves headroom unresolved. Paired measurements are advisory and cannot
+establish full required-check savings. The required Mutation testing check continues to use the standard plan.
+
+### Mutation initial test runs
+
+Each mutation invocation reports an observed Stryker initial test result on stderr with the configuration name.
+A completed baseline names the test count and duration. A confirmed deadline names the configured limit and, where
+the logger provides usable timestamps, the seconds between startup and completion. Failed tests and indeterminate
+causes have separate diagnostics. The mutation report still determines the verdict, and a failed initial run with
+no report still exits 2.
 
 ## Deferred gates (FR-026)
 

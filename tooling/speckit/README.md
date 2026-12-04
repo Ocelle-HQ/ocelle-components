@@ -224,6 +224,21 @@ passes in the control. Both runs keep the same executable tests. The comparison 
 cases and outcomes and does not reuse the direct replay cache. The ordinary red flow continues to handle direct
 test changes.
 
+If a final test file has corrected a same-file helper that its historical assertions depend on, commit
+`reviews/phase-N/replay-test-helpers.json` with `version` set to `1` and an `entries` array. Each entry has a
+`label` (`phase` or the matching `fix-N`), a repository-relative `path` to the changed `.test.ts` or `.spec.ts` file,
+a `helpers` array of distinct top-level function names, and the full Git blob IDs `producerBlob`, `finalBlob` and
+`effectiveBlob`. The committed red ledger identifies the producer. Its committed `test-scope.txt` must match the
+candidate's scope, including when both omit the file. The ordinary producer proof must reach the assertions for
+that test file.
+
+The historical base or matching fix replay restores the committed final file, then copies only the verified helper
+bodies from the producer. The declaration headers and recorded assertion sites are protected. The runner verifies
+the effective blob before accepting the historical proof and records the overlay identities in the check receipt
+and cache key. An invalid declaration or incomplete historical proof blocks approval. The full committed-head test
+selection runs independently and must pass.
+A single replay label must use at most one of the shared causal input and historical helper declarations.
+
 When a Storybook story implements the requested behavior, add a reviewed `implementation-story <path>`
 line to the same file. For example, `implementation-story storybook/stories/change-list-plan.stories.ts`
 keeps that file at its base, scaffold, review-fix parent, or head revision during replay. The phase's

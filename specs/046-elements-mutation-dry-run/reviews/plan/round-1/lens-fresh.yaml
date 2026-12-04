@@ -1,0 +1,38 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: fresh
+findings:
+  - id: PLAN-FRESH-1-001
+    severity: 3
+    title: "Shard timings leave the required-check critical path unmeasured"
+    evidence:
+      - artifact: "plan.md § Design, Phase 1 steps 2 and 4 and § Verification prescribe selected compatible pairs, per-job elapsed times, and a concurrent-control critical path. spec.md SC-002 makes the required-job critical path an adoption criterion."
+      - code: ".github/workflows/ci.yml:160–217 starts the matrix after Mutation plan and produces the required Mutation testing check after the whole matrix. ops/030-ci-critical-path/reviews/phase-1/pilot.md:13–23 reports the older one-pair Stryker timing as support for keeping the experiment opt-in."
+    claim: |
+      Taking the maximum job duration of an isolated pair omits the rest of the matrix, the time jobs spend waiting to start, and the planner and verdict jobs. A pair can finish sooner in isolation while the candidate workflow reaches the required verdict later. The measurements prescribed for the pairs leave SC-002 unverified for required adoption.
+    remedies:
+      - "Label pair timings as advisory. Before adoption, run matched complete standard and candidate plans on the same representative input and define the wall-clock interval from the same workflow start boundary through the required verdict, including scheduling, setup and unchanged jobs. If only paired timing is available, retain the standard required path."
+  - id: PLAN-FRESH-1-002
+    severity: 3
+    title: "Evidence conflates shard selectors and Stryker's changed ranges"
+    evidence:
+      - artifact: "plan.md § Design, Phase 1 steps 2 and 3 record the standard selector list and require unchanged selection. data-model.md § Comparison describes a single selected-entry list, and quickstart.md step 3 calls for three exact selections."
+      - code: "gates/lib/mutation/shards.ts:58 and :175–199 and gates/lib/mutation/ranges.ts:123–126 distinguish planner entries, selected files and concrete mutate arguments. gates/bin/mutation.ts:232–250 puts the concrete arguments in the existing shadow receipt's ranges field."
+      - code: "A read-only planShards → selectFiles → mutateSpecs probe produced planned entries a.ts and b.ts and actual arguments a.ts:2-6, a.ts:12-15 and b.ts:1-1 for nine changed lines across two hunks of a.ts and one changed line of b.ts under packages/elements/src."
+    claim: |
+      Borrowing the existing shadow pattern of comparing a receipt's ranges to a planner selector list will reject legitimate short or gapped changes. Checking the planner list alone leaves the actual Stryker invocation unverified. Keeping the two representations explicit also makes a gap-widening error distinguishable from ordinary selector expansion.
+    remedies:
+      - "Record requested planner entries and effective Stryker mutate arguments as distinct fields. Derive and verify each against the pinned diff and unchanged standard cuts. Add a matched short or gapped shard case and reject a receipt whose effective ranges omit a hunk or fill an unchanged gap."
+  - id: PLAN-FRESH-1-003
+    severity: 2
+    title: "The planned receipts cannot show which coverage cases were exercised"
+    evidence:
+      - artifact: "spec.md FR-003 requires static, indirect and browser coverage. plan.md § Design, Phase 1 steps 3 and 4 compare mutation identities and statuses and instruct the implementer to verify case coverage before running."
+      - code: "gates/lib/mutation/report.ts:171–177 and :202–216 retains location, mutator, replacement and status in the shadow inventory. gates/test/fixtures/stryker/report.json:12–16 and :332–343 shows separate static, coveredBy and testFiles fields available in the raw report."
+      - code: "vitest.mutation.elements.config.ts:1–12 uses the in-process elements and elements-touch browser projects. vitest.config.ts:249–258 defines a separate built browser suite outside that configuration."
+    claim: |
+      The planned identity and status inventory can pass with matching compile errors or an empty witness for a promised coverage category. It also leaves it to the implementer to infer which browser suite counts. Reviewers need at least one observable positive witness per category to establish what the historical or seeded comparison actually exercised.
+    remedies:
+      - "Name the in-process Chromium projects in the plan. For each required coverage category publish a fixture or historical witness tied to its source range and actual run evidence, such as a known static report marker or a mapped covering test in the expected browser suite. Mark the comparison incomplete for adoption when a required witness is absent."
