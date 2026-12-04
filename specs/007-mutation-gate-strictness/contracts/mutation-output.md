@@ -39,6 +39,18 @@ Within groups 2 and 3 the order is the changed files' order, then start line, th
 id compared as a number (a non-numeric id sorts after every numeric one, by string); group 4 follows the changed files'
 order. Nothing is truncated.
 
+## Initial test run diagnostics (mission 046, #38)
+
+The gate may print a line on stderr for each configuration it invokes. It reports a passed baseline with test count
+and duration, a completed baseline with failed tests, a reached deadline with the effective configured limit, or an
+indeterminate cause. When the two logger timestamps support elapsed time, the failed-test or deadline diagnostic can
+include the seconds between those records. The gate matches the start and outcome from Stryker 10.1.1 in the same
+process and captured stream. When the gate cannot identify a record from its process, it emits no initial-run claim.
+
+These diagnostics leave the stdout report order and exit semantics intact. A missing report still exits 2. Its cause
+distinguishes a confirmed deadline or indeterminate initial outcome and retains the existing cause for a confirmed
+failed test. The gate ignores initial-run status when interpreting a usable mutation report.
+
 ## New exit-2 cause (`--files`)
 
 Operator decision, human:jeroennouwsdev, 2026-11-10, plan squad round 1, PLAN-CORRECTNESS-1-005 (a): a `--files` list

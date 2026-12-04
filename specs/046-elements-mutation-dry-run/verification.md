@@ -22,3 +22,10 @@ The canvas pair selects lines 511–540 of `ocelle-workflow-canvas.ts` and lines
 The button baseline resolves the original `ocelle-button.ts:511-540` entry from the issue's recorded head and its original base `b594b7e98bb5480aad9cc8dcf0bd3f7f378f920f`. That entry remains unpaired in the compacted plan. The two independent jobs use the historical 45-minute cap and separately record their hosted conclusion and elapsed time. On an additional workflow attempt, the expected job list is the same and receipts carry its new attempt number. Record failed, cancelled or missing jobs before any headroom conclusion. Compare the slowest eligible passing job × 1.5 with the cap only after every expected button job is accounted for and passed.
 
 The hosted comparison is pending. Advisory pair results establish neither full first-use cost nor required eligibility. Required promotion of #40 and evidence to close #55 are both pending. The required mutation planner and required checks retain their existing behavior.
+
+## Phase 2 local evidence for #38
+
+- The signed test-only red commit `ac4169d2` recorded 17 expected assertion failures in the focused replay. The changed tests cover actual integration outcomes, configuration-specific elapsed timing, authenticated logger records, and ambiguous output.
+- The pinned Stryker 10.1.1 failed-baseline case uses the repository's `error-dry-run-fails` plant. The second process runs a fixture with a 600 ms Stryker dry-run limit. Both produce no mutation report and exit 2. The gate reports failed tests in the first case and the configured deadline in the second.
+- The comparison and gate tests cover conflicting records, different process IDs or streams, forwarded marker text, invalid counts, malformed timing and an invalid clock value. Baseline diagnostics keep the original exact unread-entry error and the original stdout report order.
+- Phase 2 affected Plants selected 326 of 326 plants and judged none locally. Full hosted Plants, full required CI and the independent phase review are outstanding. The diagnostics deliver #38 after verification. The advisory comparison and the decisions for #40 and #55 remain separate.

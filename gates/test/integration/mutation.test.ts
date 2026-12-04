@@ -106,15 +106,12 @@ describe("mutation gate (gates/bin/mutation.ts)", () => {
         cwd: tempDir("cwd"),
         env: baseEnv(),
       });
-      expect({ code: ran.code, stdout: ran.stdout, stderr: ran.stderr }).toEqual({
-        code: 2,
-        stdout: [],
-        stderr: [
-          "mutation: could not run: Stryker did not read these mutate entries (it skips every file under a folder " +
-            "named node_modules, .git, .next, .nuxt, .svelte-kit or .stryker-tmp, in any case): " +
-            "packages/tokens/src/.next/y.ts:1-2; move the files out of such a folder",
-        ],
-      });
+      expect({ code: ran.code, stdout: ran.stdout }).toEqual({ code: 2, stdout: [] });
+      expect(ran.stderr).toHaveLength(2);
+      expect(ran.stderr[0]).toMatch(passedBaseline);
+      expect(ran.stderr[1]).toBe("mutation: could not run: Stryker did not read these mutate entries (it skips every file under a folder " +
+        "named node_modules, .git, .next, .nuxt, .svelte-kit or .stryker-tmp, in any case): " +
+        "packages/tokens/src/.next/y.ts:1-2; move the files out of such a folder");
     },
     timeout,
   );
