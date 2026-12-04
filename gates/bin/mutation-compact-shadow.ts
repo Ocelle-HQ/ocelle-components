@@ -86,6 +86,14 @@ function ordered(actual: unknown, expected: readonly string[]): boolean {
   return Array.isArray(actual) && actual.length === expected.length && expected.every((value, index) => actual[index] === value);
 }
 
+function compareExact(left: string, right: string): number {
+  return left.localeCompare(right, "en") || (left < right ? -1 : Number(left > right));
+}
+
+function sameMutants(left: readonly { readonly key: string }[], right: readonly { readonly key: string }[]): boolean {
+  return ordered(left.map(({ key }) => key).sort(compareExact), right.map(({ key }) => key).sort(compareExact));
+}
+
 function duration(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
@@ -142,7 +150,7 @@ function hostedInventory(plan: CompactComparisonPlan, jobs: readonly HostedJob[]
   return arms.every(({ name }) => {
     const matching = jobs.filter((job) => job.name === name);
     const [job] = matching;
-    const uploaded = artifacts.filter((item) => item.name === `mutation-compact-${name}-${String(pins.attempt)}`);
+    const uploaded = artifacts.filter((item) => item.name === artifactName(name, pins.attempt));
     const [artifact] = uploaded;
     return matching.length === 1 && job !== undefined && Number.isSafeInteger(job.id) && job.id > 0 &&
       job.attempt === pins.attempt && hostedJobMatches(job, pins, pins.attempt) &&
@@ -166,8 +174,9 @@ function checkedArm(arm: Arm, pins: ComparisonPins, receipt: Readonly<Record<str
   const occupied = new Set(mutants.map(({ path }) => path));
   const zeroEntries = arm.selectors.filter((entry) => !occupied.has(selectedPath(entry)));
   if (!ordered(receipt.zeroEntries, zeroEntries)) return { reason: "inventory" } as const;
-  if (receipt.verdict !== arm.verdict) return { reason: "verdict" } as const;
-  return { mutants, baseline: { tests: baseline.tests, elapsedMs: baseline.elapsedMs }, verdict: arm.verdict };
+  const verdict = mutants.some(({ status }) => failing.has(status)) ? 1 : 0;
+  if (receipt.verdict !== verdict) return { reason: "verdict" } as const;
+  return { mutants, baseline: { tests: baseline.tests, elapsedMs: baseline.elapsedMs }, verdict } as const;
 }
 
 export function compareMutationCompactShadow(
@@ -189,6 +198,7 @@ export function compareMutationCompactShadow(
     if (matches.length !== 1 || receipt === undefined) return reject("receipts");
     const result = checkedArm(arm, pins, receipt, jobs.find(({ name }) => name === arm.name));
     if ("reason" in result) return reject(result.reason);
+    if (result.verdict !== arm.verdict) return reject("verdict");
     const selectors = new Set(arm.selectors.map(selectedPath));
     for (const witness of witnesses.filter(({ mutantPath }) => selectors.has(mutantPath))) {
       const observed = result.mutants.find((mutant) => mutant.path === witness.mutantPath && (witness.static !== true || mutant.static) &&
@@ -203,10 +213,9 @@ export function compareMutationCompactShadow(
   const [first, second, candidate] = results;
   if (first === undefined || second === undefined || candidate === undefined) return reject("receipts");
   const control = [...first.mutants, ...second.mutants];
-  if (!ordered(candidate.mutants.map(({ key }) => key).sort(), control.map(({ key }) => key).sort())) return reject("parity");
+  if (!sameMutants(candidate.mutants, control)) return reject("parity");
   if (control.length === 0 || first.baseline.tests !== candidate.baseline.tests || second.baseline.tests !== candidate.baseline.tests ||
-    candidate.verdict !== Math.max(first.verdict, second.verdict) ||
-    (candidate.verdict === 1 && !candidate.mutants.some(({ status }) => failing.has(status)))) return reject("verdict");
+    candidate.verdict !== Math.max(first.verdict, second.verdict)) return reject("verdict");
   return { matched: true, verdict: candidate.verdict,
     baselineMs: { controls: first.baseline.elapsedMs + second.baseline.elapsedMs, candidate: candidate.baseline.elapsedMs }, coverage };
 }
@@ -215,7 +224,7 @@ export function provesFirstUseMeasurement(measurement: FirstUseMeasurement): boo
   const { expectedEligibilityJobs, observedEligibilityJobs } = measurement;
   return !measurement.previousEvidence && measurement.completePlan &&
     new Set(expectedEligibilityJobs).size === expectedEligibilityJobs.length &&
-    ordered([...observedEligibilityJobs].sort(), [...expectedEligibilityJobs].sort());
+    ordered([...observedEligibilityJobs].sort(compareExact), [...expectedEligibilityJobs].sort(compareExact));
 }
 
 interface Source {
@@ -275,7 +284,7 @@ const button = {
 } as const;
 
 function git(root: string, ...args: readonly string[]): string {
-  return execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }).trimEnd();
+  return execFileSync("/usr/bin/git", args, { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }).trimEnd();
 }
 
 function sourcePlan(source: Source) {
@@ -400,7 +409,7 @@ function metadataJobs(input: unknown, pins: ComparisonPins, attempt: number, nam
       run_attempt: typeof job.run_attempt === "number" ? job.run_attempt : null,
     };
     const verified = hostedJobMatches(identity, pins, attempt);
-    const elapsed = verified ? Date.parse(String(job.completed_at)) - Date.parse(String(job.started_at)) : NaN;
+    const elapsed = verified ? Date.parse(String(job.completed_at)) - Date.parse(String(job.started_at)) : Number.NaN;
     return [{
       ...identity,
       id: Number(job.id), name: job.name, status: String(job.status), attempt,
@@ -419,17 +428,92 @@ function verifyRun(input: unknown, pins: ComparisonPins): void {
   }
 }
 
+function artifactName(arm: string, attempt: number): string {
+  return `mutation-compact-${arm}-${String(attempt)}`;
+}
+
 function hostedArtifacts(input: unknown, pins: ComparisonPins, names: readonly string[]): HostedArtifact[] {
   const current = `-${String(pins.attempt)}`;
+  const expected = new Set(names.map((name) => artifactName(name, pins.attempt)));
+  for (let attempt = 1; attempt < pins.attempt; attempt += 1) {
+    for (const name of button.names) expected.add(artifactName(name, attempt));
+  }
   return array(input).flatMap((value) => {
     const artifact = record(value);
     if (artifact === undefined || typeof artifact.name !== "string" || !artifact.name.startsWith("mutation-compact-") ||
-      !artifact.name.endsWith(current) || artifact.name === `mutation-compact-comparison${current}`) return [];
-    if (!names.some((name) => artifact.name === `mutation-compact-${name}${current}`)) throw new Error("unexpected current-attempt artifact");
+      artifact.name === `mutation-compact-comparison${current}`) return [];
+    if (!expected.has(artifact.name)) {
+      if (artifact.name.endsWith(current)) throw new Error("unexpected current-attempt artifact");
+      return [];
+    }
     const run = record(artifact.workflow_run);
-    if (run?.head_sha !== pins.prHead || typeof artifact.expired !== "boolean") throw new Error("artifact workflow head differs");
-    return [{ id: Number(artifact.id), name: artifact.name, runId: String(run.id), expired: artifact.expired }];
+    const runId = run?.head_sha === pins.prHead ? String(run.id) : "";
+    return [{ id: typeof artifact.id === "number" ? artifact.id : Number.NaN, name: artifact.name, runId, expired: artifact.expired !== false }];
   });
+}
+
+function optionalEvidence(filename: string): unknown {
+  try {
+    return readJson(filename);
+  } catch {
+    return undefined;
+  }
+}
+
+function duplicates(ids: readonly number[]): ReadonlySet<number> {
+  const seen = new Set<number>();
+  const repeated = new Set<number>();
+  for (const id of ids) {
+    if (seen.has(id)) repeated.add(id);
+    seen.add(id);
+  }
+  return repeated;
+}
+
+interface JobHistory {
+  readonly name: string;
+  readonly attempt: number;
+  readonly jobs: readonly HostedJob[];
+}
+
+function compareButtonHistory(
+  plan: CompactComparisonPlan, data: string, jobs: readonly JobHistory[], artifacts: readonly HostedArtifact[],
+) {
+  const arms = plan.arms.map(({ name }) => name);
+  const repeatedJobs = duplicates(jobs.flatMap((entry) => entry.jobs.map(({ id }) => id)));
+  const repeatedArtifacts = duplicates(artifacts.map(({ id }) => id));
+  const attempts = Array.from({ length: plan.pins.attempt }, (_, index) => {
+    const attempt = index + 1;
+    const pins = { ...plan.pins, attempt };
+    return plan.arms.map((arm) => {
+      const matches = jobs.find((job) => job.name === arm.name && job.attempt === attempt)?.jobs ?? [];
+      const name = artifactName(arm.name, attempt);
+      const uploads = artifacts.filter((artifact) => artifact.name === name);
+      const [job] = matches;
+      const [artifact] = uploads;
+      const timing = { arm: arm.name, attempt, jobId: job?.id ?? null, artifactId: artifact?.id ?? null, elapsedMs: job?.elapsedMs ?? null };
+      if (!hostedInventory({ ...plan, pins, arms: [arm] }, matches, uploads) ||
+        job === undefined || artifact === undefined || repeatedJobs.has(job.id) || repeatedArtifacts.has(artifact.id)) {
+        return { diagnostic: { ...timing, verdict: null, problem: "hosted" } };
+      }
+      const receipt = record(optionalEvidence(join(data, "receipts", name, "receipt.json")));
+      if (receipt?.arm !== arm.name) return { diagnostic: { ...timing, verdict: null, problem: "receipts" } };
+      const checked = checkedArm(arm, pins, receipt, job);
+      if ("reason" in checked) return { diagnostic: { ...timing, verdict: null, problem: checked.reason } };
+      if (checked.verdict !== arm.verdict) return { diagnostic: { ...timing, verdict: checked.verdict, problem: "gate-verdict" } };
+      return { checked, diagnostic: { ...timing, verdict: checked.verdict } };
+    });
+  });
+  const history = attempts.flatMap((entries) => entries.map(({ diagnostic }) => diagnostic));
+  const matched = attempts.every(([first, second]) => {
+    const left = first?.checked;
+    const right = second?.checked;
+    return left !== undefined && right?.baseline.tests === left.baseline.tests && sameMutants(left.mutants, right.mutants);
+  });
+  if (!matched) return { arms, ...reject("button"), history };
+  const slowestMs = Math.max(...history.map(({ elapsedMs }) => elapsedMs ?? Infinity));
+  const marginMs = button.capMs - slowestMs * 1.5;
+  return { arms, matched: true, history, slowestMs, capMs: button.capMs, marginMs, headroom: attempts.length >= 2 && marginMs >= 0 };
 }
 
 function hostedComparison(runtime: string, data: string): void {
@@ -441,43 +525,21 @@ function hostedComparison(runtime: string, data: string): void {
   const names = expected.flatMap(({ arms }) => arms.map(({ name }) => name));
   const histories = Array.from({ length: pins.attempt }, (_, index) => {
     const attempt = index + 1;
-    const jobs = metadataJobs(readJson(join(data, `jobs-${String(attempt)}.json`)), pins, attempt, names);
+    const jobs = metadataJobs(optionalEvidence(join(data, `jobs-${String(attempt)}.json`)), pins, attempt, names);
     return names.map((name) => ({
       name, attempt, jobs: jobs.filter((job) => job.name === name),
     }));
   }).flat();
   const current = histories.filter(({ attempt }) => attempt === pins.attempt);
-  const artifacts = hostedArtifacts(readJson(join(data, "artifacts.json")), pins, names);
+  const artifacts = hostedArtifacts(optionalEvidence(join(data, "artifacts.json")), pins, names);
   const results = expected.map((plan) => {
     const { arms } = plan;
+    if (arms.length === button.names.length) return compareButtonHistory(plan, data, histories, artifacts);
     const armNames = arms.map(({ name }) => name);
     const jobs = current.filter(({ name }) => armNames.includes(name)).flatMap((entry) => entry.jobs);
-    const uploads = artifacts.filter((artifact) => armNames.some((name) => artifact.name === `mutation-compact-${name}-${String(pins.attempt)}`));
-    if (!hostedInventory(plan, jobs, uploads)) return reject("hosted");
-    const receipts = arms.map(({ name }) => {
-      try {
-        return readJson(join(data, "receipts", `mutation-compact-${name}-${String(pins.attempt)}`, "receipt.json"));
-      } catch {
-        return undefined;
-      }
-    });
-    if (arms.length === 3) return { arms: armNames, ...compareMutationCompactShadow(plan, receipts, jobs, uploads) };
-
-    const observed = arms.map((arm) => {
-      const receipt = receipts.map(record).find((value) => value?.arm === arm.name);
-      return receipt === undefined ? { reason: "receipts" } : checkedArm(arm, plan.pins, receipt, jobs.find(({ name }) => name === arm.name));
-    });
-    const [left, right] = observed;
-    const prior = histories.filter(({ name }) => armNames.includes(name));
-    const allPassed = prior.every(({ jobs }) => jobs.length === 1 && jobs[0]?.conclusion === "success" &&
-      jobs[0].status === "completed" && duration(jobs[0].elapsedMs));
-    if (left === undefined || right === undefined || "reason" in left || "reason" in right || !allPassed ||
-      left.baseline.tests !== right.baseline.tests || !ordered(left.mutants.map(({ key }) => key).sort(), right.mutants.map(({ key }) => key).sort())) {
-      return { arms: armNames, ...reject("button") };
-    }
-    const slowestMs = Math.max(...prior.flatMap(({ jobs }) => jobs.map(({ elapsedMs }) => elapsedMs ?? Infinity)));
-    const marginMs = button.capMs - slowestMs * 1.5;
-    return { arms: armNames, matched: true, slowestMs, capMs: button.capMs, marginMs, headroom: marginMs >= 0 };
+    const uploads = artifacts.filter((artifact) => armNames.some((name) => artifact.name === artifactName(name, pins.attempt)));
+    const receipts = arms.map(({ name }) => optionalEvidence(join(data, "receipts", artifactName(name, pins.attempt), "receipt.json")));
+    return { arms: armNames, ...compareMutationCompactShadow(plan, receipts, jobs, uploads) };
   });
   console.log(JSON.stringify({ candidate: pins, histories, results, firstUseMeasured: false, promotionEligible: false }, null, 2));
   if (results.some(({ matched }) => !matched)) process.exitCode = 2;
