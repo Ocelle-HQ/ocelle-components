@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { bindHostedPlantPreparationManifest } from "../lib/plants-hosted-preparation-manifest.ts";
@@ -53,11 +54,55 @@ function fixture(change: Readonly<Record<string, unknown>> = {}, encode: (body: 
   return { bytes, log, observations, job, record };
 }
 
+const manifestModule = new URL("../lib/plants-hosted-preparation-manifest.ts", import.meta.url).href;
+const emitterHarness = `
+  import { hostedPlantPreparationManifestRecord } from ${JSON.stringify(manifestModule)};
+  const pins = JSON.parse(process.argv[1]);
+  const bytes = Buffer.from(process.argv[2], "base64");
+  const record = hostedPlantPreparationManifestRecord(pins, bytes);
+  if (record === undefined) process.exitCode = 2;
+  else console.log(record);
+`;
+
+function runEmitter(bytes: Buffer) {
+  const { preparationId, caseId, caseInputBytesDigest } = approval;
+  const pins = { preparationId, caseId, caseInputBytesDigest, checkout };
+  return spawnSync(process.execPath, ["--input-type=module", "--eval", emitterHarness, JSON.stringify(pins), bytes.toString("base64")], {
+    encoding: "utf8", timeout: 5_000, maxBuffer: 8_192, env: {},
+  });
+}
+
 describe("out-of-band Plants preparation manifest binding", () => {
   it("returns the exact file list only after the approved original job and exporter record match", () => {
     const inputs = fixture();
     expect(bindHostedPlantPreparationManifest(approval, inputs)).toMatchObject({ files, bytes: inputs.bytes.length, sha256: digest(inputs.bytes),
       jobId, artifactId, archiveDigest, exporterStep: 7, originalJobLogSha256: digest(inputs.log) });
+  });
+
+  it("binds the literal record emitted by the local Node exporter harness", () => {
+    const input = fixture();
+    const emitted = runEmitter(input.bytes);
+    expect(emitted.error).toBeUndefined();
+    expect(emitted.signal).toBeNull();
+    expect(emitted.status).toBe(0);
+    expect(emitted.stderr).toBe("");
+    const lines = input.log.toString("utf8").split("\n");
+    expect(`${exporterTime} ${emitted.stdout}`).toBe(`${lines[2]}\n`);
+    lines[2] = `${exporterTime} ${emitted.stdout.slice(0, -1)}`;
+    const log = Buffer.from(lines.join("\n"));
+    expect(bindHostedPlantPreparationManifest(approval, { ...input, log, observations: { ...input.observations,
+      uploadRecords: [{ ...input.record, logSha256: digest(log) }] } })).toMatchObject({ files, originalExporterRecord: lines[2] });
+  });
+
+  it("emits no record for oversized, noncanonical or differently scoped manifest bytes", () => {
+    const invalid = [Buffer.alloc(64 * 1024 + 1), fixture({}, (body) => Buffer.from(JSON.stringify(body, null, 2))).bytes,
+      fixture({ archiveDigest }).bytes, fixture({ caseId: "axe/elsewhere" }).bytes];
+    for (const bytes of invalid) {
+      const emitted = runEmitter(bytes);
+      expect(emitted.error).toBeUndefined();
+      expect(emitted.signal).toBeNull();
+      expect({ status: emitted.status, stdout: emitted.stdout, stderr: emitted.stderr }).toEqual({ status: 2, stdout: "", stderr: "" });
+    }
   });
 
   it("refuses later-attempt metadata, unapproved exporter and original-log substitution", () => {
