@@ -1,0 +1,56 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: correctness
+findings:
+  - id: PLAN-CORRECTNESS-1-001
+    severity: 4
+    title: "Per-case reconciliation can miss existing Plants registry and structure failures"
+    evidence:
+      - artifact: "plan.md Phase 1 steps 1, 3 and 5 and contracts/hosted-plants.md lines 5–6 and 13–14 derive the staged inventory from the registered cases and define success over reconciled work and registered plant judgments."
+      - code: "gates/bin/plants.ts:277–287 and :378–395 enumerate registered case directories for planning. The current whole-set judgment additionally runs workflow policy checks and detects unregistered gate directories at :485–504, and checks required pass, fail and error kinds at :227–231."
+    claim: |
+      Matching all expected shard and case reports does not establish the legacy whole-set Plants verdict. An unknown gate directory never receives an inventory ID, and removing the last error case from a registered gate leaves a smaller inventory whose remaining cases can all match. The legacy final judgment reports the respective unknown-gate or missing-plant finding in either case. Registry-to-workflow policy is also a whole-set judgment independent of the browser reports. The promoted check needs to retain these conditions even when its case inventory and all observed reports match exactly.
+    remedies:
+      - "Require the staged required verdict to apply the current whole-set registry, workflow-policy, descriptor and plant-kind checks against the exact tested tree, reusing the legacy judgment where possible. Preserve their findings and exit 1 with otherwise complete execution. Add controls with all planned receipts valid for an unknown directory, an omitted required plant kind and a registry-to-workflow mismatch."
+  - id: PLAN-CORRECTNESS-1-002
+    severity: 4
+    title: "An unchanged owned fixture can omit findings from newly relevant excluded stories"
+    evidence:
+      - artifact: "plan.md Phase 1 steps 1–2 use a plant-owned overlay and private closure for local admission, forbid changed shared inputs and require one full positive and one failed control. Step 4 places the new-finding story in repository-dependent controls. data-model.md line 6 falls back for an unsupported or changed local closure."
+      - code: "gates/lib/plant-repo.ts:81–107 and :607–627 include repository Storybook sources and baselines before laying over fail-xhr. gates/bin/visual.ts:66–76 and :111–121 capture and judge all indexed stories. gates/plants/visual/fail-xhr/plant.json:2–14 expects exactly two owned I/O findings, and gates/lib/plant-judge.ts:356–364 rejects additional findings."
+    claim: |
+      Proving that the owned XHR story cannot be affected by excluded imports does not prove excluded stories contribute no findings to the current whole-root result. A new repository story with a distinct ID and its own render-time I/O can leave the fixture, shared styles, preview and dependencies unchanged. The whole root sees the additional finding while the closed fixture still sees exactly the expected two. Previously passing full-root controls do not establish exclusion safety on that new inventory. The local fast path therefore needs an operative current-input admission rule for excluded story contributions, including additions and edits outside the owned closure.
+    remedies:
+      - "Bind local admission to a checked proof on the tested inputs that omitted stories cannot add, remove or change any gate outcome under that plant overlay. Reuse only separately verified equivalent observations with explicit input and isolation conditions, or use full scope when that proof is unavailable. Give fail-xhr itself paired controls for a proven unrelated addition and for an excluded story producing an additional finding without a shared or owned fixture change."
+  - id: PLAN-CORRECTNESS-1-003
+    severity: 3
+    title: "Paired Visual observations do not produce the independent freshness capture"
+    evidence:
+      - artifact: "plan.md Phase 1 steps 2–3 preserve the run 1/run 2 pair and existing judges. contracts/hosted-plants.md lines 13–14 covers observations and findings without retaining the separate Plants failure-artifact rule defined in specs/006-storybook-workbench/contracts/gates.md line 157."
+      - code: "gates/plants/visual/pass-second-render/plant.json:1–4 enables captureAlone. gates/lib/plant-runner.ts:145–164 and :187–192 separately capture an unexpected pass-plant failure story/theme and either save its independently captured bytes or emit freshness evidence. .github/workflows/ci.yml:394–407 publishes the plant-tree capture artifact on failure."
+    claim: |
+      The existing plant judge alone does not preserve the output contributors use to investigate or update a failing Visual pass plant. In particular pass-second-render can report a mismatch from a batch capture and match the committed baseline when captured alone. Keeping or publishing the batch PNG as the baseline candidate would defeat the freshness control. Separating worker job success from a verified unexpected plant result also means the current if-failure artifact condition cannot be carried over unchanged.
+    remedies:
+      - "Preserve the existing Visual pass-plant diagnostic contract explicitly, including tree-layout artifacts and the separate one-story-theme capture or freshness note for captureAlone. Keep this path atomic until equivalence is established or schedule and verify the conditional diagnostic work with the same prepared root and pins, include its cost, and assert that a verified mismatch still publishes the correct result when its worker completed successfully."
+  - id: PLAN-CORRECTNESS-1-004
+    severity: 3
+    title: "A required reducer cannot certify its own completed hosted job"
+    evidence:
+      - artifact: "plan.md Phase 1 steps 3 and 5 include reduction in the staged work and apply the limits to every job that performs shard work. contracts/hosted-plants.md lines 12–19 requires terminal job evidence and official start-to-completion timing for the final successful result. data-model.md line 8 includes reduction as a planned work unit."
+      - code: ".github/workflows/ci.yml:408–423 has the terminal Plants job execute the whole verdict. gates/bin/plants.ts:395–419 reads case reports during that job. .github/workflows/mutation-config-shadow.yml:127–147 obtains terminal metadata for preceding jobs from a separate comparison job."
+    claim: |
+      Putting scale-dependent observation reconciliation and plant judgment directly in the named Plants job is compatible with the described stages, but that job cannot read its own terminal conclusion, completion time or later step outcomes before deciding its result. Conversely, checking only jobs called shards can exclude moved reduction or preparation from the time and disk denominators. This becomes visible if all browser jobs are within budget while the job doing material reduction exceeds the wall cap after its final verdict command begins.
+    remedies:
+      - "Specify which stages perform bounded shard work, including moved preparation and material reduction, and which already-completed job each independent verifier covers. Keep the terminal required certifier limited to verifying completed bounded execution when possible, and use subsequent independent attempt collection for its own qualification measurements. Add a control where browser jobs meet both thresholds but a moved reduction or preparation job fails one."
+  - id: PLAN-CORRECTNESS-1-005
+    severity: 3
+    title: "Promotion lacks an exact verified route for the reusable release CI callers"
+    evidence:
+      - artifact: "plan.md Phase 2 steps 1, 3 and 5 and contracts/hosted-plants.md lines 11–12 and 23–25 introduce trusted exact-attempt evidence via a same-repository PR pilot and promote it into required Plants. plan.md line 57 also requires preserving PR #121 release jobs."
+      - code: "PR #121 branch origin/claude/011-release-v1 at b5729a13536532a3f8573ede8c8ee9e3b8fe5c28 adds workflow_call in .github/workflows/ci.yml:12–30. .github/workflows/release.yml:14–19 and :42–47 calls it from a tag with contents: read. .github/workflows/release-dry-run.yml:11–15 and :38–42 also calls it with contents: read. The current exact-attempt verifier precedent requests job-scoped actions: read in .github/workflows/mutation-config-shadow.yml:127–147."
+    claim: |
+      A staged verifier that depends on PR merge parents, PR-only opt-in state, or an Actions-read token declared only inside the reused workflow can prevent the release gate from running. The tag invocation has no PR merge inputs, and a reusable workflow cannot elevate the caller's token. The dry-run caller also needs a verified route. Exercise of one ordinary PR synthetic merge does not demonstrate either callable path.
+    remedies:
+      - "Define and verify the Plants route for both PR #121 callers before promotion. If staged, bind the tag or PR tested commit to the actual call and provide the minimum required read permission at the caller boundary. If a caller keeps the existing full route, require its complete Plants verdict and identify it separately from scaling qualification. Record hosted release-dry-run and tag-workflow routing controls without altering publish permissions."

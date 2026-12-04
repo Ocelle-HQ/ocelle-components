@@ -1,0 +1,56 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: fresh
+findings:
+  - id: PLAN-FRESH-1-001
+    severity: 4
+    title: "The required Plants job needs explicit failure-safe scheduling"
+    evidence:
+      - artifact: "plan.md:38–39,45 and contracts/hosted-plants.md:11–14 promise diagnostics for failed, cancelled and absent jobs, but specify no conditions for the verifier and final job after an upstream failure or a legitimately empty matrix lane."
+      - code: ".github/workflows/ci.yml:374–381,408–423 explicitly keeps sibling shards running and uses if: always() on the final required Plants job. GitHub documents that a skipped job reports Success even when it is required: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions"
+    claim: |
+      Under the default success dependency condition, a failed preparation or intentionally skipped lane can skip the second planner, the verifier and Plants. The report-level rejection rules do not execute in that case. A skipped required job can be treated as successful, and verified findings from independent completed work are lost. An empty lane declared by a valid plan also differs from a planned lane that never executes.
+    remedies:
+      - "Specify and test the staged dependency conditions: suppress work that has no valid prepared input, keep independent workers running, and make the required reducer run after upstream failures and intentional skips. Derive empty lanes from the validated plan, preserve known findings, emit exit 2 for missing expected evidence, and verify that full cancellation cannot make the required check successful."
+  - id: PLAN-FRESH-1-002
+    severity: 4
+    title: "Case completeness cannot replace the existing whole-run registry verdict"
+    evidence:
+      - artifact: "plan.md:35–39,57 and contracts/hosted-plants.md:5–6,13–14 specify planning and judging listed cases and updating the checked-in CI contract, but give no production-stage owner for checking live registry and whole-run structural claims."
+      - code: "gates/bin/plants.ts:229–230 checks required plant kinds. The ordinary plan at :365–385 returns before the whole-run judge invoked at :395–405, whose registry/CI policies and unknown-gate directory checks are at :489–503. The #32/#28 implementation at 552c3f6b:gates/bin/plants.ts:75–83,413–419,521–524 adds live CI contract validation to the whole verdict and rejects a missing contract with exit 2."
+    claim: |
+      All jobs can return complete results for the planner's listed cases even if the last plant of a required kind was deleted, an unknown gate directory was added, or the live CI check contract drifted. A staged reducer that only reconciles reports and judges listed cases can pass those exact revisions. Preserving the ordinary CLI and updating registry fixtures leave this gap on the promoted required path.
+    remedies:
+      - "Assign the staged required aggregate one shared live whole-run validation of the exact tested tree, independent of receipt completeness. Preserve required plant kinds, unknown directories, registry/workflow rules and the integrated #32/#28 Markdown check. Prove complete reports still yield exit 1 for structural drift and exit 2 for an unreadable required input."
+  - id: PLAN-FRESH-1-003
+    severity: 3
+    title: "The staged verifier has no compatible execution path for the release callers"
+    evidence:
+      - artifact: "plan.md:20,43–45,57 requires a separate read-only hosted metadata verifier while preserving PR #121 release behavior. contracts/hosted-plants.md:6,11–12 defines exact-attempt job lookup but does not establish the supported reusable caller paths."
+      - code: "PR #121 observed head b5729a13536532a3f8573ede8c8ee9e3b8fe5c28:.github/workflows/ci.yml:12–30 exposes a reusable CI workflow. Its release.yml:14–19,42–47 calls it for pushed tags with contents: read and release: true. Its release-dry-run.yml:11–15,38–42 calls it for pull requests with contents: read and release: false. Reusable workflow permissions can only be maintained or reduced: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows"
+    claim: |
+      A verifier that adds Actions metadata reads inside the reusable workflow cannot elevate the existing callers' contents-only token. A direct PR and the reusable dry run both see a PR event, and the dry run passes the default release value. Selecting staging by PR event or the release flag alone can therefore route the dry run to the incompatible path. On a tag the tested input is also a tagged commit, without PR parents.
+    remedies:
+      - "Use an explicit direct-CI versus reusable-caller discriminator at promotion. Keep the existing full Plants path for both reusable callers with the existing permissions, and test the tagged release and PR dry-run cases alongside direct PR staging. Require separately reviewed caller identity and permission changes before enabling staging for reusable calls."
+  - id: PLAN-FRESH-1-004
+    severity: 3
+    title: "The pilot must measure new workload budgets before pinned admission can use them"
+    evidence:
+      - artifact: "plan.md:43 and research.md:25–31 require an empirically bounded workload profile before admission and treat unknown storage as a failure. quickstart.md:22–25 collects peak disk data in the candidate advisory path but defines no initial calibration run for new prep/build, transfer and browser job classes."
+      - code: ".github/workflows/ci.yml:382–400 records rounded root filesystem samples and performs deletion before checkout, with the post-gate sample before upload. research.md:5 records that the only cited byte sample is a historical font-file case and cannot establish a safe matrix minimum."
+    claim: |
+      The new workload classes have no observations from which to pin the required admission budgets. Using the qualifying admission path to gather their first observations blocks unknown classes before the operations that produce those observations. Reusing the old rounded samples would leave setup, transfer, image stores and peak coexistence unmeasured.
+    remedies:
+      - "Add a bounded advisory calibration step before pinned-budget qualification. Check the actual mounts and conservative starting reserve before disk-intensive setup, record high-water demand per class across setup through upload, and abort when the safety limit is reached. Mark calibration ineligible for required or qualifying receipts, then pin the measured profiles and run a fresh paired qualification."
+  - id: PLAN-FRESH-1-005
+    severity: 3
+    title: "The phase sequence permits promotion before all exact-candidate integration evidence exists"
+    evidence:
+      - artifact: "plan.md:41–53 places promotion in Phase 2 and normal integration optimization and receipts in Phase 3. quickstart.md:23–30 requires integrated evidence and the three normal test selections. spec.md:67,83 requires separate matched proof for each suite on the exact candidate."
+      - code: ".claude/skills/ocelle-run/SKILL.md:121–130,150 implements, reviews and folds each numbered phase in order before feature approval."
+    claim: |
+      Phase 2 can change the required workflow and be folded before the Phase 3 changes to the Visual, Axe or robustness execution used by qualification are known. Any later executable change can invalidate the candidate identity or budget evidence attached to the promotion. Final feature approval does not specify a new authoritative unit that must repeat the advisory proof and switch the required workflow after all three integration witnesses are available.
+    remedies:
+      - "Place required-path promotion in a numbered phase after the integration work. Make its entry conditions independent approval of the matched advisory proof and all three normal integration witnesses on the final pre-switch inputs. Make exit require a fresh full integrated required run and exact-candidate acceptance receipts before feature approval."

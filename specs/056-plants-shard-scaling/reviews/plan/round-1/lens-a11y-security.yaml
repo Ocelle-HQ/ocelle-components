@@ -1,0 +1,81 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: a11y-security
+findings:
+  - id: PLAN-A11Y-SECURITY-1-001
+    severity: 3
+    title: "A rendered receipt can omit the Axe audit and still pass"
+    evidence:
+      - artifact: "plan.md:37 merges raw observations into the existing Axe verdict. contracts/hosted-plants.md:13 requires complete planned keys and preservation of raw outcomes but does not define the required payload of a rendered audit."
+      - code: "gates/lib/axe-verdict.ts:43–44 permits a rendered outcome without results, and :95–98 turns missing results into empty violations and incomplete arrays. gates/bin/axe.ts:65–69 omits results only when a verified pre-audit blocker exists. A read-only Node probe of the current reducer with two rendered light/dark receipts, no blocker and no results returned exit 0 with '2 story-theme runs, 0 serious or critical'."
+    claim: |
+      In the single-process gate an omitted Axe result is coupled to a
+      specific earlier blocker. Moving that structure across a receipt
+      boundary separates those facts. A complete set of story/theme keys
+      from a successful job can therefore conceal a skipped Axe call or
+      a lost findings payload. The unchanged reducer would count all
+      keys and print a clean accessibility result.
+    remedies:
+      - "Specify status-dependent payload validation before calling the existing verdict. Require evidence of a completed Axe evaluation and explicit, valid violations and incomplete arrays for every rendered non-blocked key. Admit a missing results field only for a complete, independently validated pre-audit blocker. Test removal of results from one completed two-theme unlabelled-button witness, with plan, job success and all keys intact, alongside clean empty arrays and legitimate pre-audit blocker controls."
+  - id: PLAN-A11Y-SECURITY-1-002
+    severity: 3
+    title: "An authenticated prepared index can still omit required story coverage"
+    evidence:
+      - artifact: "plan.md:35,37,39 and contracts/hosted-plants.md:6 derive all browser work from the preparation job's validated built index. data-model.md:7 lists source and output hashes but gives no independent completeness condition for the repository-dependent index."
+      - code: "gates/lib/storybook-index.ts:37–47 checks that entries have IDs and types and returns the story subset it was handed. gates/lib/storybook-build.ts:138–162 checks empty or malformed output, not presence of any particular story in a nonempty index. gates/bin/axe.ts:143–149 applies the supplied entries to both themes and can reduce a strict subset normally."
+    claim: |
+      A successful, authenticated preparation can accidentally build or serialize
+      an incomplete repository-dependent index. All later jobs and receipts
+      can match that smaller plan, and the complete ordinary Accessibility
+      check on a different root does not establish that the omitted story
+      was judged in this plant's post-overlay root. The same gap can hide a
+      newly affected story in a token or exception case.
+    remedies:
+      - "Add an independently checked coverage boundary for repository-dependent preparation before second-stage dispatch. Bind the prepared index to the full post-overlay source build, and verify exact story IDs against the full-scope control or an independently derived complete inventory, with an explicit fail-closed route where coverage cannot be established. Seed a correctly attributed, nonempty preparation index omitting one expected story while all of its downstream records agree with the diminished plan."
+  - id: PLAN-A11Y-SECURITY-1-003
+    severity: 3
+    title: "Prepared browser archives need an isolated and bounded extraction contract"
+    evidence:
+      - artifact: "plan.md:37 and data-model.md:7 introduce shared prepared archives. contracts/hosted-plants.md:11–12 requires a digest check before unpacking and prohibits arbitrary writes from receipt archives, while leaving the new prepared build extraction and serving boundary unspecified."
+      - code: "gates/lib/storybook-serve.ts:9–22 and :51–64 confine URL paths lexically and read files without resolving links against the served root. gates/lib/container.ts:193–210 keeps Visual offline and mounts source and plant roots read-only. gates/bin/axe.ts:128–138 launches the separate host-browser server."
+    claim: |
+      The archive digest and producer identity authenticate the bytes but
+      do not establish a safe extracted tree. A prepared artifact containing
+      links, unexpected entries or unbounded expanded data can escape the
+      intended serving root or consume the disk reserve before normal
+      work is checked. An archive overlaid onto the checkout can also
+      invalidate the separation between the browser input and gate code.
+    remedies:
+      - "Apply a prepared-build extraction contract as well as a receipt contract. Verify archive ID/digest and the exact permitted file manifest, reject links, non-regular files, unsafe or duplicate paths and excess expanded bytes before serving, and extract into a fresh bounded root separate from source, tools and receipt data. Keep the prepared tree read-only for capture and preserve the container and host-browser network boundaries. Add a harmless outside-root sentinel and an oversized archive control."
+  - id: PLAN-A11Y-SECURITY-1-004
+    severity: 3
+    title: "The cleanup allowlist does not verify what recursive deletion would traverse"
+    evidence:
+      - artifact: "plan.md:43–44 checks work and scratch storage but bounds deletion only by toolset names, measured recovery and elapsed time. contracts/hosted-plants.md:21 likewise identifies allowlisted actions without requiring validation of the target tree."
+      - code: ".github/workflows/ci.yml:377–388 runs privileged recursive deletion of paths under /usr/local, /usr/share and /opt on the hosted runner. These paths are outside the measured workspace and can have their own device and mount boundaries."
+    claim: |
+      A time limit does not constrain the filesystem reach of a privileged
+      recursive deletion. The plan can select a nominally allowlisted
+      toolset under a different mount or image layout and traverse content
+      other than the validated removable toolset. It can also count reclaimed
+      space on a filesystem that does not supply the work's shortage.
+    remedies:
+      - "Pin cleanup to fixed disposable hosted paths with preflight target and parent identity, intended filesystem and nested-mount checks. Skip any candidate that cannot be verified, and never cross into a different mount or follow an unverified alias. Include an isolated fixture with an allowlisted-looking redirected or mounted path and prove its sentinel and protected files remain intact while admission still fails safely if space is insufficient."
+  - id: PLAN-A11Y-SECURITY-1-005
+    severity: 3
+    title: "The hosted job head does not identify the tested PR merge"
+    evidence:
+      - artifact: "data-model.md:10 puts the current tested revision in the independently fetched hosted job record. plan.md:43,45 and contracts/hosted-plants.md:6,11–12 require both merge identity and exact job/attempt evidence without specifying which source can attest each."
+      - code: "The actual PR #120 baseline run 47235399789 and job 144713335476 report head_sha 05f953995c5033ceaae2f07145b8b4ec91ed195d, the PR head. The artifact's workflow_run.head_sha is that same PR head. The run API returned an empty pull_requests array. The existing advisory workflow separately compares its checkout with GITHUB_SHA and verifies the merge parents in .github/workflows/mutation-config-shadow.yml:143–147."
+    claim: |
+      The API's head and the event merge are distinct evidence. Treating
+      the job or artifact head as proof of the tested tree can authenticate
+      a report made from a bare PR head, even though the expected work was
+      supplied by a merge with the base. Requiring the API head to equal
+      the merge would instead reject legitimate hosted evidence. The run
+      response may not include the PR parent information needed to recover
+      the merge identity.
+    remedies:
+      - "Separate API PR-head pins from the event's tested merge in the plan and receipt schema. Independently check each stage's checkout, tree and merge parents against the trusted event, then match exact-attempt job and artifact metadata against the distinct API head and verify the exact producer's upload record. Exercise a normal run with dissimilar PR head and merge, a green job whose correct-run artifact was built from the bare head, and a run response without pull_requests."

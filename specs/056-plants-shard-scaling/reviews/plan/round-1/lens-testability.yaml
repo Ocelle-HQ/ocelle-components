@@ -1,0 +1,56 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: testability
+findings:
+  - id: PLAN-TESTABILITY-1-001
+    severity: 3
+    title: "The required integration run has no per-case budget or witness receipt"
+    evidence:
+      - artifact: "spec.md:44–48,67,83 requires exact-candidate required execution and separate elapsed times and witnesses for every named Visual, Axe and robustness case. plan.md:49–53 and quickstart.md:28–40 direct equivalent hosted selections and per-case records without identifying how the required run produces them."
+      - code: "gates/lib/vitest-run.ts:52–75 and gates/lib/test-evidence.ts:17–29 report one summed duration per file, with only name, state and errors per test. .github/workflows/ci.yml:82–90 uploads that result. gates/test/visual-timeout.test.ts:35–39 accepts any declared limit from 1,200 through 1,800 seconds."
+    claim: |
+      The required result cannot show the longest Axe case or synthetic variant or distinguish an unchanged effective case budget from a widened one. The fixtures assert subprocess outputs inside Vitest, so passing case names alone also supply no retained witness for the preserved assertions. An isolated timing command can improve the numbers without proving that the same coverage and budgets held in the required shard run.
+    remedies:
+      - "Specify a versioned per-case evidence path from the normal hosted test entry point. Bind elapsed time, effective budget, state and the relevant measurements and observed assertions to the exact case and required job attempt. Keep independent paired timing samples. Include a red receipt or command test for a missing named case, a widened configured budget, a passing case above its approved limit and missing workload evidence. Cover the two Visual captures, all four Axe cases and all three synthetic variants separately."
+  - id: PLAN-TESTABILITY-1-002
+    severity: 3
+    title: "Threshold tests can pass without measuring either end-to-end boundary"
+    evidence:
+      - artifact: "plan.md:45–46 and contracts/hosted-plants.md:18–20 require authoritative whole-job time and post-sample disk deductions. The listed exact boundary checks do not make the earlier step and raw disk sample disagree with those final values."
+      - code: ".github/workflows/ci.yml:383–407 has rounded root disk readings and takes the last one before the report and failure-artifact uploads. triage/056-plants-shard-scaling.md:38 records both step times and longer total hosted job times."
+    claim: |
+      Tests of a time or byte threshold helper can be green even if the assembled verifier feeds it the gate-step duration or the raw disk reading taken before later writes. Published acceptance depends on proving which measurements the verifier actually consumes. A runner step name alone cannot establish the storage mount or account for later writes.
+    remedies:
+      - "Add an integrated verifier fixture in which Plants takes less than 570 seconds and authoritative job timestamps exceed 570, plus equality at 570 for the whole job. Give the same filesystem a raw sample above 4 GiB and accounted later writes that reduce the lower bound to exactly 4,294,967,295 bytes, with an equality control at 4,294,967,296. Use the production sample parsing and post-step accounting path. Include a bounded real late write on a test mount and fail qualification for an early sample, wrong filesystem or unaccounted later stage."
+  - id: PLAN-TESTABILITY-1-003
+    severity: 3
+    title: "The retained Plants defects do not exercise the promoted verifier"
+    evidence:
+      - artifact: "plan.md:20,58 and quickstart.md:18,24 list focused and pilot negatives and retaining existing placed defects. contracts/hosted-plants.md:5,11–14 introduces a separate hosted entry point and requires exact exit and diagnostic behavior for mixed verified findings and evidence gaps."
+      - code: "gates/plants/plants/fail-shard-in-plant-check/plant.json:2–8 and gates/plants/plants/fail-affected-in-plant-check/plant.json:2–9 exercise registry checks on legacy workflow commands. .github/workflows/ci.yml:408–423 downloads artifacts before calling the legacy verdict command. gates/bin/plants.ts:333–362 processes legacy shard JSON independently of hosted jobs."
+    claim: |
+      The old placed defects can stay green while the new required path mishandles a missing upload, a late failed or cancelled job or an exact case mismatch. A direct parser test also cannot show that a failed download or absent plan leaves the actual workflow able to report the missing job and preserve already verified findings. The plan needs retained evidence at the replacement checker boundary under Principle VIII.
+    remedies:
+      - "Wire a bounded placed-defect process proof into normal CI for the exact promoted verifier entry point and its workflow invocation. Pair a completed plant with an unexpected result and exact finding with a different required job that has no artifact or carries a plausible incomplete receipt. Require exit 2 and both the known finding and the unresolved work in diagnostics, and separately exercise the completed mismatch as exit 1 and the fully verified result as exit 0. Ensure artifact-collection failure reaches the verifier's diagnostic path."
+  - id: PLAN-TESTABILITY-1-004
+    severity: 2
+    title: "Growth evidence can miss successful band and lane expansion"
+    evidence:
+      - artifact: "spec.md:19–22,81 requires comparison on two representative story inventories. plan.md:39 promises deterministic lane splitting but specifies a lane overflow negative. quickstart.md:24 varies only an unrelated and a relevant story without choosing an input that crosses a configured boundary."
+      - code: ".github/workflows/ci.yml:369–381 currently dispatches one JSON matrix. research.md R1 and triage/056-plants-shard-scaling.md:36 show the cost problem persists even with one current browser plant per shard."
+    claim: |
+      Both churn controls can run entirely inside one existing band and lane. A planner that handles the current inventory and fails at the first future lane boundary could pass the specified negatives without demonstrating that the planned topology can scale. Coverage counts only after the resulting second plan and all assigned work reach the same reducer.
+    remedies:
+      - "Choose a representative growth fixture whose real planned added observations cross a measured band boundary. Also exercise below, at and just above the configured single-lane capacity while remaining inside the supported multi-lane envelope. Verify the production dispatch plan stays deterministic and each original and added story, theme and capture role reaches reduction exactly once. Keep a distinct beyond-supported-capacity negative."
+  - id: PLAN-TESTABILITY-1-005
+    severity: 2
+    title: "Story churn controls do not prove case-local closure invalidation"
+    evidence:
+      - artifact: "plan.md:35–36 requires shared-input and baseline changes to disqualify local mode. quickstart.md:24 exercises unrelated and relevant added stories and the token case that is already full scope."
+      - code: "gates/lib/plant-repo.ts:488–517 copies shared configuration and links package and Storybook dependencies. gates/lib/plant-repo.ts:607–627 overlays cases, their baseline sources and repository exceptions. gates/plants/visual/fail-xhr/plant.json:2–15 asserts only the two fixture XHR findings."
+    claim: |
+      Checking a benign local addition and a separate full-scope plant can leave the local selector's closure fallback untested. A matcher based only on the descriptor and case-owned IDs would pass those controls even if a shared edit outside the scanned paths changes the ordinary whole-root verdict while preserving the story inventory.
+    remedies:
+      - "Add a red production-selector and real fixture control for an admitted local case whose shared preview, transitively linked input or out-of-scope baseline changes while its case-owned IDs and descriptor stay fixed. Show the changed input disqualifies local execution and the ordinary whole-root invocation retains the affected finding. Keep a valid unrelated story addition as the positive unchanged-work control."
