@@ -779,3 +779,205 @@ describe("classifyMutants: a checker failure (019, gate gap rule (c))", () => {
     expect(classifyMutants(run, [changed(x, [{ start: 5, end: 6 }])])).toEqual({ ok: true, mutants: 2, findings: [], timeouts: [], compileErrors: [compileError(5), compileError(6)], zeroEntries: [] });
   });
 });
+
+describe("normalized initial test evidence", () => {
+  const pid = 421;
+  const start = 'Starting initial test run (vitest test runner with "perTest" coverage analysis). This may take a while.';
+  const success = "Initial test run succeeded. Ran 1 tests in 1 s (net 2.5e+1 ms, overhead 0.25 ms).";
+  const failed = "One or more tests failed in the initial test run:";
+  const timeout = "Initial test run timed out!";
+  const unknown = { kind: "indeterminate" };
+  const line = (time: string, level: string, message: string, owner = pid): string =>
+    `${time} (${String(owner)}) ${level} DryRunExecutor ${message}`;
+  const run = (stdout: string, stderr = "") => ({ stdout, stderr, pid, exitCode: 0 });
+  const begins = line("09:12:11", "INFO", start);
+  const passes = line("09:12:12", "INFO", success);
+
+  it("attributes and normalizes one real-format pair to the launched PID", () => {
+    const output = [line("09:12:10", "INFO", start, 777), `\u001b[32m${begins}\u001b[0m`, passes].join("\r\n");
+    const observed = mutationReport.initialTestRun(run(output, line("09:12:12", "INFO", success, 777)), 1000);
+    expect(observed).toEqual({ kind: "passed", baseline: { tests: 1, elapsedMs: 25.25 } });
+    expect(mutationReport.initialRunDiagnostic({ kind: "passed", baseline: { tests: 1, elapsedMs: 25.25 } }, "default", 300_000))
+      .toBe("mutation: initial test run (default): passed; 1 test; 25.25 ms");
+  });
+
+  it("recognizes a complete pair on stderr and ignores a run with no owner or no matching records", () => {
+    const stderr = `${begins}\n${line("09:12:12", "ERROR", failed)}`;
+    expect(mutationReport.initialTestRun(run("ordinary output", stderr), 1000)).toEqual({ kind: "failed tests", loggedSeconds: 1 });
+    expect(mutationReport.initialTestRun({ stdout: begins, stderr, exitCode: 0 }, 1000)).toBeUndefined();
+    expect(mutationReport.initialTestRun(run(line("24:12:11", "INFO", start), line("09:60:12", "ERROR", failed)), 1000)).toBeUndefined();
+  });
+
+  it.each([
+    { label: "a missing outcome", stdout: begins, stderr: "" },
+    { label: "the outcome before its start", stdout: `${passes}\n${begins}`, stderr: "" },
+    { label: "an error-level start", stdout: `${line("09:12:11", "ERROR", start)}\n${passes}`, stderr: "" },
+    { label: "a non-start INFO message", stdout: `${line("09:12:11", "INFO", "Unrelated message.")}\n${passes}`, stderr: "" },
+    { label: "the outcome in another stream", stdout: begins, stderr: passes },
+    { label: "the whole pair repeated in another stream", stdout: `${begins}\n${passes}`, stderr: `${begins}\n${passes}` },
+    { label: "the outcome duplicated in one stream", stdout: `${begins}\n${passes}\n${passes}`, stderr: "" },
+    { label: "an error-level success message", stdout: `${begins}\n${line("09:12:12", "ERROR", success)}`, stderr: "" },
+    { label: "an info-level failure message", stdout: `${begins}\n${line("09:12:12", "INFO", failed)}`, stderr: "" },
+    { label: "a generic error summary", stdout: `${begins}\n${line("09:12:12", "ERROR", "Something went wrong in the initial test run")}`, stderr: "" },
+  ])("leaves cause indeterminate for $label", ({ stdout, stderr }) => {
+    expect(mutationReport.initialTestRun(run(stdout, stderr), 1000)).toEqual(unknown);
+  });
+
+  it.each([
+    { label: "zero tests", message: success.replace("Ran 1", "Ran 0") },
+    { label: "an unsafe test count", message: success.replace("Ran 1", "Ran 9007199254740992") },
+    { label: "a nonfinite elapsed value", message: success.replace("2.5e+1", "1e+999") },
+    { label: "an unrecognized success message", message: success.replace("net", "total") },
+  ])("rejects a reported pass with $label", ({ message }) => {
+    expect(mutationReport.initialTestRun(run(`${begins}\n${line("09:12:12", "INFO", message)}`), 1000)).toEqual(unknown);
+  });
+
+  it.each([
+    { startTime: "23:59:58", endTime: "00:00:01", invocationMs: 3000, message: timeout, kind: "deadline", loggedSeconds: 3 },
+    { startTime: "23:59:58", endTime: "00:00:01", invocationMs: 2999, message: timeout, kind: "deadline", loggedSeconds: undefined },
+    { startTime: "12:34:57", endTime: "12:35:01", invocationMs: 4500, message: failed, kind: "failed tests", loggedSeconds: 4 },
+    { startTime: "09:12:11", endTime: "09:12:11", invocationMs: 1000, message: timeout, kind: "deadline", loggedSeconds: undefined },
+    { startTime: "09:12:13", endTime: "09:12:11", invocationMs: 1000, message: failed, kind: "failed tests", loggedSeconds: undefined },
+  ])("keeps the $kind outcome from $startTime to $endTime under $invocationMs ms", ({ startTime, endTime, invocationMs, message, kind, loggedSeconds }) => {
+    const output = `${line(startTime, "INFO", start)}\n${line(endTime, "ERROR", message)}`;
+    expect(mutationReport.initialTestRun(run(output), invocationMs)).toEqual({ kind, loggedSeconds });
+  });
+
+  it.each([
+    { config: "{}", limit: 300_000 },
+    { config: '{"dryRunTimeoutMinutes":45}', limit: 2_700_000 },
+    { config: '{"dryRunTimeoutMinutes":0.5}', limit: 30_000 },
+    { config: '{"dryRunTimeoutMinutes":0}', limit: 0 },
+    { config: '{"dryRunTimeoutMinutes":-0.5}', limit: undefined },
+    { config: '{"dryRunTimeoutMinutes":"45"}', limit: undefined },
+    { config: '{"dryRunTimeoutMinutes":1e306}', limit: undefined },
+    { config: "[]", limit: undefined },
+    { config: "false", limit: undefined },
+    { config: "null", limit: undefined },
+    { config: "{", limit: undefined },
+    { config: undefined, limit: undefined },
+  ])("reads a configured dry-run limit from $config", ({ config, limit }) => {
+    expect(mutationReport.dryRunLimitMs(config)).toBe(limit);
+  });
+
+  it("keeps exact failure, indeterminate and timeout diagnostic fields independent", () => {
+    const config = "stryker.elements.config.json";
+    expect(mutationReport.initialRunDiagnostic({ kind: "indeterminate" }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): cause indeterminate`);
+    expect(mutationReport.initialRunDiagnostic({ kind: "failed tests", loggedSeconds: undefined }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): failed tests`);
+    expect(mutationReport.initialRunDiagnostic({ kind: "failed tests", loggedSeconds: 4 }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): failed tests; 4 s between logger records`);
+    expect(mutationReport.initialRunDiagnostic({ kind: "deadline", loggedSeconds: 3 }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): deadline reached; configured limit 2700000 ms; 3 s between logger records`);
+    expect(mutationReport.initialRunDiagnostic({ kind: "deadline", loggedSeconds: undefined }, config, undefined)).toBe(`mutation: initial test run (${config}): deadline reached; configured limit unavailable`);
+  });
+
+  it("keeps the existing report verdict and unread-path diagnosis ahead of timing detail", () => {
+    const scope = [changed(sample, [{ start: 1, end: 9 }])];
+    const absent = { report: undefined, exitCode: 2, output: "ERROR Stryker some other error", initialRun: "deadline" } as const;
+    expect(classifyMutants(absent, scope)).toEqual({
+      ok: false, cause: "mutation: could not run: Stryker wrote no report (initial test run reached its deadline); run pnpm test and check stryker.config.json",
+    });
+    expect(classifyMutants({ ...absent, report: JSON.stringify({ files: {} }) }, scope)).toEqual({
+      ok: true, mutants: 0, findings: [], timeouts: [], compileErrors: [], zeroEntries: [sample],
+    });
+    expect(classifyMutants({ ...absent, output: `Glob pattern "${sample}" did not result in any files.` }, scope)).toEqual({
+      ok: false, cause: "mutation: could not run: Stryker did not read these mutate entries " +
+        "(it skips every file under a folder named node_modules, .git, .next, .nuxt, .svelte-kit or .stryker-tmp, in any case): " +
+        `${sample}; move the files out of such a folder`,
+    });
+  });
+});
+
+describe("compact mutation report admission", () => {
+  const second = "gates/lib/second.ts";
+  const scope = [changed(second, [{ start: 9, end: 9 }]), changed(sample, [{ start: 3, end: 5 }, { start: 8, end: 9 }])];
+  const position = (start: number, end: number) => ({ start: { line: start, column: 0 }, end: { line: end, column: 2 } });
+  const valid = { id: "m1", mutatorName: "StringLiteral", status: "Killed", location: position(3, 5) };
+  const invalid = { ok: false, cause: "mutation compact shadow: malformed or incomplete coverage report" };
+  const malformed = { ok: false, cause: "mutation shadow: malformed Stryker mutants" };
+  const check = (contents: unknown, exitCode: number | null = 0) => mutationReport.compactMutantInventory({
+    report: JSON.stringify(contents), exitCode, output: "",
+  }, scope);
+
+  it("keeps selected file order, exact endpoints, status, replacements and file/name coverage", () => {
+    const other = { ...valid, id: "m2", location: position(9, 9), status: "NoCoverage", replacement: "" };
+    const survivor = { ...valid, id: "m3", status: "Survived", replacement: '"variant"', static: true, coveredBy: ["z", "az", "aa"] };
+    const testFiles = {
+      "test/z.test.ts": { tests: [{ id: "z", name: "alpha" }] },
+      "test/a.test.ts": { tests: [{ id: "az", name: "zulu" }, { id: "aa", name: "alpha" }] },
+    };
+    const contents = { files: { [sample]: { mutants: [valid, survivor] }, [second]: { mutants: [other] } }, testFiles };
+    expect(check(contents, 1)).toEqual({ ok: true, mutants: [
+      { path: second, location: other.location, mutatorName: "StringLiteral", status: "NoCoverage", replacement: "", static: false, coveredBy: [] },
+      { path: sample, location: valid.location, mutatorName: "StringLiteral", status: "Killed", replacement: undefined, static: false, coveredBy: [] },
+      { path: sample, location: survivor.location, mutatorName: "StringLiteral", status: "Survived", replacement: '"variant"', static: true, coveredBy: [
+        { file: "test/a.test.ts", name: "alpha" }, { file: "test/a.test.ts", name: "zulu" }, { file: "test/z.test.ts", name: "alpha" },
+      ] },
+    ] });
+  });
+
+  it("accepts absent or empty scoped files and explicit empty dynamic coverage", () => {
+    expect(check({ files: {} })).toEqual({ ok: true, mutants: [] });
+    expect(check({ files: { [second]: { mutants: [] } } })).toEqual({ ok: true, mutants: [] });
+    const single = { ...valid, static: false, coveredBy: [] };
+    expect(check({ files: { [sample]: { mutants: [single] } }, testFiles: {} })).toEqual({ ok: true, mutants: [
+      { path: sample, location: valid.location, mutatorName: "StringLiteral", status: "Killed", replacement: undefined, static: false, coveredBy: [] },
+    ] });
+  });
+
+  it.each([
+    { label: "a null inventory", testFiles: null },
+    { label: "a primitive inventory", testFiles: "tests" },
+    { label: "an empty string inventory", testFiles: "" },
+    { label: "a boolean inventory", testFiles: false },
+    { label: "an array inventory", testFiles: [] },
+    { label: "a null test-file entry", testFiles: { "test/a.test.ts": null } },
+    { label: "a missing tests field", testFiles: { "test/a.test.ts": {} } },
+    { label: "a non-array tests field", testFiles: { "test/a.test.ts": { tests: {} } } },
+    { label: "a non-string test ID", testFiles: { "test/a.test.ts": { tests: [{ id: 1, name: "test" }] } } },
+    { label: "a non-string test name", testFiles: { "test/a.test.ts": { tests: [{ id: "1", name: null }] } } },
+    { label: "a duplicate test ID across files", testFiles: {
+      "test/a.test.ts": { tests: [{ id: "1", name: "first" }] }, "test/b.test.ts": { tests: [{ id: "1", name: "second" }] },
+    } },
+  ])("rejects $label even without any coverage references", ({ testFiles }) => {
+    expect(check({ files: { [sample]: { mutants: [valid] } }, testFiles })).toEqual(invalid);
+  });
+
+  it.each([
+    { label: "non-boolean static coverage", change: { static: "true" } },
+    { label: "null static coverage", change: { static: null } },
+    { label: "non-array dynamic coverage", change: { coveredBy: "1" } },
+    { label: "null dynamic coverage", change: { coveredBy: null } },
+    { label: "a non-string coverage ID", change: { coveredBy: [1] } },
+    { label: "an unknown coverage ID", change: { coveredBy: ["unknown"] } },
+  ])("rejects $label with all other fields valid", ({ change }) => {
+    expect(check({
+      files: { [sample]: { mutants: [{ ...valid, ...change }] } }, testFiles: { "test/a.test.ts": { tests: [{ id: "1", name: "known" }] } },
+    })).toEqual(invalid);
+  });
+
+  it.each([
+    { path: sample, location: position(2, 3) }, { path: sample, location: position(4, 6) },
+    { path: sample, location: position(5, 8) }, { path: sample, location: position(6, 7) },
+    { path: "gates/lib/outside.ts", location: position(3, 3) },
+  ])("rejects $path at $location.start.line–$location.end.line outside a single selected range", ({ path, location }) => {
+    expect(check({ files: { [path]: { mutants: [{ ...valid, location }] } } })).toEqual({
+      ok: false, cause: `mutation compact shadow: mutant outside the effective selection at ${path}:${String(location.start.line)}`,
+    });
+  });
+
+  it("keeps malformed mutant and incomplete-run errors distinct", () => {
+    expect(check({ files: { [sample]: { mutants: [{ ...valid, status: 1 }] } } })).toEqual(malformed);
+    expect(check({ files: { [sample]: { mutants: [{ ...valid, location: position(5, 3) }] } } })).toEqual(malformed);
+    for (const exitCode of [2, null]) expect(check({ files: { [sample]: { mutants: [valid] } } }, exitCode)).toEqual(invalid);
+  });
+
+  it("preserves overlap-based findings through the ordinary report path", () => {
+    const location = position(2, 3);
+    const mutant = { ...valid, location, status: "Survived", replacement: '"outside"' };
+    const files = { [sample]: { mutants: [mutant] } };
+    expect(check({ files })).toEqual({ ok: false, cause: `mutation compact shadow: mutant outside the effective selection at ${sample}:2` });
+    expect(classifyMutants({ report: JSON.stringify({ files }), exitCode: 1, output: "" }, scope)).toEqual({
+      ok: true, mutants: 1, findings: [survivor(2, "StringLiteral", 'Survived: replaced by "outside"')],
+      timeouts: [], compileErrors: [], zeroEntries: [second],
+    });
+  });
+});

@@ -1,6 +1,10 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import childProcess from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { format } from "node:util";
+import { vi } from "vitest";
 import { changedFiles, mutateSpecs } from "../../lib/mutation/ranges.ts";
 import { selectFiles } from "../../lib/mutation/shards.ts";
 import { baseEnv, cleanUp, repo, runGate, tempDir } from "../integration/workspace.ts";
@@ -79,6 +83,8 @@ export function hostedFixture(attempts = 1) {
   const histories: Job[][] = Array.from({ length: attempts }, () => []);
   const artifacts: Artifact[] = [];
   const receiptPath = (arm: string, attempt: number) => `receipts/mutation-compact-${arm}-${String(attempt)}/receipt.json`;
+  const inputs = { GITHUB_REPOSITORY: repository, GITHUB_SHA: merge, GITHUB_RUN_ID: String(runId), GITHUB_RUN_ATTEMPT: String(attempts),
+    PR_HEAD: prHead, PR_BASE: prBase, PR_NUMBER: String(prNumber), GITHUB_EVENT_PATH: join(root, "event.json") };
   for (const { name, head, base, tree, diff } of sources) {
     const pieces = designs[name];
     const files = changedFiles(diff);
@@ -112,7 +118,13 @@ export function hostedFixture(attempts = 1) {
       }
     }
   }
+  const populate = (jobs: readonly Job[], prior: readonly (readonly Job[])[], uploads: readonly Artifact[]) => {
+    put("artifacts.json", uploads);
+    for (const [index, rows] of [...prior, jobs].entries()) put(`jobs-${String(index + 1)}.json`, rows);
+  };
+  populate(histories.at(-1) ?? [], histories.slice(0, -1), artifacts);
   return {
+    root, sources, put, populate, inputs,
     jobs: histories.at(-1) ?? [],
     history: histories,
     artifacts,
@@ -123,13 +135,108 @@ export function hostedFixture(attempts = 1) {
       put(file, change(JSON.parse(readFileSync(join(root, file), "utf8")) as Record<string, unknown>));
     },
     compare: (selectedJobs: readonly Job[], prior: readonly (readonly Job[])[] = histories.slice(0, -1), uploads: readonly Artifact[] = artifacts) => {
-      put("artifacts.json", uploads);
-      for (const [index, jobs] of [...prior, selectedJobs].entries()) put(`jobs-${String(index + 1)}.json`, jobs);
+      populate(selectedJobs, prior, uploads);
       return runGate("gates/bin/mutation-compact-shadow.ts", ["compare", runtime, root], { cwd: root, env: {
-        ...baseEnv(), GITHUB_REPOSITORY: repository, GITHUB_SHA: merge, GITHUB_RUN_ID: String(runId), GITHUB_RUN_ATTEMPT: String(attempts),
-        PR_HEAD: prHead, PR_BASE: prBase, PR_NUMBER: String(prNumber), GITHUB_EVENT_PATH: join(root, "event.json"),
+        ...baseEnv(), ...inputs,
         NODE_OPTIONS: `--import=${pathToFileURL(preload).href}`, SHADOW_FIXTURE_SOURCES: sourcePath, SHADOW_GIT_REQUESTS: gitLog,
       } });
     },
+  };
+}
+
+interface Request {
+  readonly executable: string;
+  readonly args: readonly string[];
+  readonly cwd: string | undefined;
+  readonly encoding: string | undefined;
+  readonly maxBuffer: number | undefined;
+}
+
+interface ChildReply {
+  readonly status: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly error?: Error;
+}
+
+interface Boundary {
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly argv?: readonly string[];
+  readonly git?: (request: Request, fallback: () => string) => string;
+  readonly child?: ChildReply;
+}
+
+/** Exercise the production entry in the ordinary Vitest process. Only actual child-process requests are intercepted. */
+export function commandFixture(attempts = 1) {
+  const fixture = hostedFixture(attempts);
+  const collectRoot = tempDir("compact-collect");
+  const output = join(fixture.root, "collected.json");
+  const canvas = fixture.sources.find(({ name }) => name === "canvas");
+  if (canvas === undefined) throw new Error("Missing historical canvas fixture");
+  const workspaceGit = (request: Request): string => {
+    const [verb, ...args] = request.args;
+    if (request.cwd === collectRoot) {
+      if (verb === "rev-parse" && args[0] === "HEAD") return canvas.head;
+      if (verb === "rev-parse" && args[0] === "HEAD^{tree}") return canvas.tree;
+      if (verb === "status") return "";
+    }
+    if (verb === "rev-parse" && args[0] === "HEAD") return merge;
+    if (verb === "show" && args.at(-1) === merge) return `${prBase} ${prHead}`;
+    const source = fixture.sources.find(({ head }) => args.includes(head) || args.includes(`${head}^{tree}`));
+    if (source !== undefined) {
+      if (verb === "rev-parse") return `${source.tree}\n`;
+      if (verb === "merge-base" && args[1] === source.base) return "";
+      if (verb === "diff" && args.includes(source.base)) return source.diff;
+    }
+    throw new Error(`Unexpected Git fixture request ${request.args.join(" ")}`);
+  };
+
+  const run = async (args: readonly string[] | undefined, boundary: Boundary = {}) => {
+    const { runMutationCompactShadow } = await import("../../bin/mutation-compact-shadow.ts");
+    const requests: Request[] = [];
+    const spawned: Request[] = [];
+    let stdout = "";
+    let stderr = "";
+    const git = vi.spyOn(childProcess, "execFileSync").mockImplementation((executable, argv = [], options) => {
+      const cwd = typeof options?.cwd === "string" ? options.cwd : undefined;
+      const request = { executable, args: argv, cwd, encoding: options?.encoding ?? undefined, maxBuffer: options?.maxBuffer };
+      requests.push(request);
+      return boundary.git === undefined ? workspaceGit(request) : boundary.git(request, () => workspaceGit(request));
+    });
+    const spawn = vi.spyOn(childProcess, "spawnSync").mockImplementation(((executable, argv, options) => {
+      spawned.push({ executable, args: argv, cwd: options?.cwd, encoding: options?.encoding, maxBuffer: options?.maxBuffer });
+      if (boundary.child === undefined) throw new Error("Unexpected Mutation process request");
+      return boundary.child;
+    }) as (executable: string, argv: readonly string[], options?: Request) => ChildReply as typeof childProcess.spawnSync);
+    syncBuiltinESMExports();
+    const out = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => { stdout += String(chunk); return true; });
+    const err = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => { stderr += String(chunk); return true; });
+    const log = vi.spyOn(console, "log").mockImplementation((...values: unknown[]) => { stdout += `${format(...values)}\n`; });
+    const error = vi.spyOn(console, "error").mockImplementation((...values: unknown[]) => { stderr += `${format(...values)}\n`; });
+    const savedArgs = process.argv;
+    const savedExit = process.exitCode;
+    process.exitCode = undefined;
+    if (boundary.argv !== undefined) process.argv = [process.execPath, "mutation-compact-shadow.ts", ...boundary.argv];
+    for (const [key, value] of Object.entries({ ...fixture.inputs, ...boundary.env })) vi.stubEnv(key, value);
+    try {
+      runMutationCompactShadow(args);
+      return { code: process.exitCode ?? 0, stdout, stderr, requests, spawned };
+    } finally {
+      vi.unstubAllEnvs();
+      process.exitCode = savedExit;
+      process.argv = savedArgs;
+      error.mockRestore();
+      log.mockRestore();
+      err.mockRestore();
+      out.mockRestore();
+      spawn.mockRestore();
+      git.mockRestore();
+      syncBuiltinESMExports();
+    }
+  };
+  return { ...fixture, run, runtime, collectRoot, canvas, output,
+    collectArgs: ["collect", runtime, "canvas-first", collectRoot, output] as const,
+    compareArgs: ["compare", runtime, fixture.root] as const,
+    collected: () => existsSync(output) ? readFileSync(output, "utf8") : undefined,
   };
 }

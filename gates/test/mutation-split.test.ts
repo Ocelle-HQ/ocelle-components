@@ -497,3 +497,83 @@ describe("mutation gate: initial test run diagnostics", () => {
     ]);
   });
 });
+
+describe("mutation gate: compact admission and standard routing", () => {
+  const compact = "--shadow-compact-elements";
+  const grouped = "--shadow-grouped";
+  const related = "--shadow-related-elements";
+  const elementSelector = `${elementFile}:2-3`;
+  const files = ["--files", elementSelector];
+  const compactMode = "--shadow-compact-elements needs either --plan or --files and no other shadow mode";
+  const relatedMode = "--shadow-related-elements needs --shadow-grouped and --files without --plan";
+  const compactSelection = "--shadow-compact-elements needs a nonempty element-only selection";
+
+  it.each([
+    { label: "no plan or files", flags: [], diagnostic: compactMode },
+    { label: "both plan and files", flags: ["--plan", ...files], diagnostic: compactMode },
+    { label: "grouped plan", flags: [grouped, "--plan"], diagnostic: compactMode },
+    { label: "grouped files", flags: [grouped, ...files], diagnostic: compactMode },
+    { label: "grouped and related files", flags: [grouped, related, ...files], diagnostic: compactMode },
+    { label: "related files without grouped", flags: [related, ...files], diagnostic: relatedMode },
+    { label: "related plan with grouped", flags: [grouped, related, "--plan"], diagnostic: relatedMode },
+  ])("rejects compact with $label before selecting files or running Stryker", async ({ flags, diagnostic }) => {
+    const fixture = tools({ [elementFile]: 4 }, killed);
+    const git = vi.fn(fixture.git);
+    const stryker = vi.fn(fixture.stryker);
+    expect(await gate({ ...fixture, git, stryker }, [compact, ...flags])).toEqual({
+      code: 2, out: [], err: [`mutation: could not run: ${diagnostic}`],
+    });
+    expect(git).not.toHaveBeenCalled();
+    expect(stryker).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { label: "empty selection", selection: " , ", diagnostic: compactSelection },
+    { label: "ordinary source", selection: `${tokenFile}:1-1`, diagnostic: compactSelection },
+    { label: "element followed by ordinary source", selection: `${elementSelector},${tokenFile}:1-1`, diagnostic: compactSelection },
+  ])("refuses compact $label after selection and before Stryker", async ({ selection, diagnostic }) => {
+    const fixture = tools({ [elementFile]: 4, [tokenFile]: 2 }, killed);
+    const git = vi.fn(fixture.git);
+    const stryker = vi.fn(fixture.stryker);
+    expect(await gate({ ...fixture, git, stryker }, [compact, "--files", selection])).toEqual({
+      code: 2, out: [], err: [`mutation: could not run: ${diagnostic}`],
+    });
+    expect(git).toHaveBeenCalledTimes(2);
+    expect(stryker).not.toHaveBeenCalled();
+  });
+
+  it("keeps the standard whole-diff and other advisory routes available beside compact selection", async () => {
+    const fixture = tools({ [elementFile]: 4, [tokenFile]: 2 }, killed);
+    const stryker = vi.fn(fixture.stryker);
+    const observed = { ...fixture, stryker };
+    const standard = await gate(observed);
+    const standardFile = await gate(observed, files);
+    const groupedFile = await gate(observed, [grouped, ...files]);
+    const relatedFile = await gate(observed, [grouped, related, ...files]);
+    const compactFile = await gate(observed, [compact, ...files]);
+
+    expect(standard.code).toBe(0);
+    expect(standard.err).toEqual([]);
+    expect(standardFile.code).toBe(0);
+    expect(standardFile.err).toEqual([]);
+    expect(groupedFile.code).toBe(0);
+    expect(relatedFile.code).toBe(0);
+    expect(compactFile.code).toBe(0);
+    expect([groupedFile.out, relatedFile.out, compactFile.out]).toEqual([
+      standardFile.out, standardFile.out, standardFile.out,
+    ]);
+    expect(shadowReceipt(groupedFile.err)).toMatchObject({ testSelection: "full", ranges: [elementSelector] });
+    expect(shadowReceipt(relatedFile.err)).toMatchObject({ testSelection: "related", ranges: [elementSelector] });
+    expect(shadowReceipt(compactFile.err)).toMatchObject({
+      testSelection: "full", selectors: [elementSelector], ranges: [elementSelector],
+    });
+    expect(stryker.mock.calls).toEqual([
+      [[`${tokenFile}:1-2`], "stryker.config.json"],
+      [[`${elementFile}:1-4`], "stryker.elements.config.json"],
+      [[elementSelector], "stryker.elements.config.json"],
+      [[elementSelector], "stryker.elements.config.json"],
+      [[elementSelector], "stryker.elements.config.json", { related: true }],
+      [[elementSelector], "stryker.elements.config.json"],
+    ]);
+  });
+});
