@@ -68,13 +68,13 @@ test.** `packages/elements/test/node/manifest.test.ts`, `packages/elements/test/
 **Goal.** The changelog and README describe the change. **Independent test.**
 `packages/elements/test/node/changelog.test.ts` and `readme.test.ts`.
 
-- [ ] T019 Red (tests only):
+- [X] T019 Red (tests only):
   - add to `packages/elements/test/node/changelog.test.ts` the statement for the Unreleased MINOR entry for #27;
   - add to `packages/elements/test/node/readme.test.ts` the **Manifest** sentence: module paths are the shipped `dist/` files, each element has a definition export, and a `dist/<name>.js` element module is imported as `@ocelle/elements/<name>.js`.
 
   Commit and prove red with `red.sh`.
-- [ ] T020 Green: add the entry under Unreleased in `packages/elements/CHANGELOG.md` and the sentence in the **Manifest** paragraph of `packages/elements/README.md`, worded to pass T019 unchanged. No `package.json` change.
-- [ ] T021 Verify: the `elements-node` project, `pnpm run gate:lint`, and the sandbox-paths and signoff gates on the branch. Confirm again that `packages/elements/package.json` and `gates/lib/plant-repo.ts` are unchanged (FR-012).
+- [X] T020 Green: add the entry under Unreleased in `packages/elements/CHANGELOG.md` and the sentence in the **Manifest** paragraph of `packages/elements/README.md`, worded to pass T019 unchanged. No `package.json` change.
+- [X] T021 Verify: the `elements-node` project, `pnpm run gate:lint`, and the sandbox-paths and signoff gates on the branch. Confirm again that `packages/elements/package.json` and `gates/lib/plant-repo.ts` are unchanged (FR-012).
 
 ## Dependencies
 

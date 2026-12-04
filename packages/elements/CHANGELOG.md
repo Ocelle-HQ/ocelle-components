@@ -5,6 +5,11 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
+**Shipped module paths in the manifest (#27, MINOR).** The manifest names the files the package ships: every module `path` and module
+reference in `custom-elements.json` is now the shipped `dist/<name>.js` file instead of the source `src/<name>.ts`, and
+each element has a `custom-element-definition` export for its tag, after the module's other exports. A reference to a source that does not
+exist makes the manifest generator fail.
+
 **Compact workflow node cards (#117, MINOR).** Opt into a full-face selection button with type or provider
 text, a decorative icon and an optional token tint using `presentation`, `typeLabel`, `icon` and `iconTint`.
 The card preserves the stable selection request, host-managed focus and ordered accessible step context.
