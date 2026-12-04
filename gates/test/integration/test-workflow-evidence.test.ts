@@ -792,7 +792,10 @@ it("rejects overlapping path ownership in a group of worktree returns", () => {
 
 const causalFixtureFile = "gates/test/fixtures/registry/gates.json";
 
-function captureCausalRed(kind: "fixture-only" | "mixed" | "coincident" | "unknown-consumer" | "invalid-fixture" | "tainted-setup") {
+type CausalFixtureKind = "fixture-only" | "mixed" | "coincident" | "unknown-consumer" | "invalid-fixture"
+  | "tainted-setup" | "checkout-profile" | "generated-input" | "generated-consumer" | "generated-helper";
+
+function captureCausalRed(kind: CausalFixtureKind) {
   const root = fixture();
   try {
     for (const file of storyFiles) {
@@ -810,7 +813,7 @@ function captureCausalRed(kind: "fixture-only" | "mixed" | "coincident" | "unkno
     write(root, forbidden, '{"name":"fixture"}\n');
     write(root, "answer.ts", 'export const answer = "old";\n');
     write(root, related, 'import { expect, it } from "vitest";\nimport { answer } from "../answer.ts";\nit("keeps source behavior", () => { expect(answer).toBe("old"); });\n');
-    write(root, consumer, [
+    const registryTest = [
       'import { readFileSync } from "node:fs";',
       'import { expect, it } from "vitest";',
       'import { answer } from "../answer.ts";',
@@ -818,7 +821,28 @@ function captureCausalRed(kind: "fixture-only" | "mixed" | "coincident" | "unkno
       'it("matches the shared registry", () => {',
       '  expect(answer).toBe(data.expected);',
       '});',
-    ].join("\n"));
+    ].join("\n");
+    const generatedProfileTest = [
+      'import { readFileSync } from "node:fs";',
+      'import { expect, it } from "vitest";',
+      'it("accepts the generated workspace profile", () => {',
+      '  const profile = readFileSync(new URL("../generated-profile.txt", import.meta.url), "utf8");',
+      '  expect(profile).toBe("expected");',
+      '});',
+    ].join("\n");
+    const helperTest = [
+      'import { it } from "vitest";',
+      'import { check } from "./generated-helper.ts";',
+      'it("checks the registry through its helper", () => { check(); });',
+    ].join("\n");
+    if (kind === "generated-consumer") write(root, "registry-template.ts", registryTest);
+    else if (kind === "generated-helper") {
+      write(root, consumer, helperTest);
+      write(root, "registry-template.ts", registryTest.replace('import { expect, it } from "vitest";', 'import { expect } from "vitest";')
+        .replace('it("matches the shared registry", () => {', 'export function check() {').replace('});', '}'));
+    } else {
+      write(root, consumer, kind === "checkout-profile" || kind === "generated-input" ? generatedProfileTest : registryTest);
+    }
     commit(root, "base fixture and consumers");
     write(root, causalFixtureFile, '{"expected":"new"}\n');
     write(root, forbidden, '{"name":"ignored-fixture"}\n');
@@ -841,7 +865,14 @@ function captureCausalRed(kind: "fixture-only" | "mixed" | "coincident" | "unkno
     git(root, "add", "-f", "--", scope);
     const red = commit(root, isMixed ? "mixed tests-only fixture edit" : "data-only fixture edit");
     const install = `ln -s "${join(repository, "node_modules")}" node_modules`;
-    const setup = kind === "tainted-setup" ? `${install} && printf 'tracked change\\n' >> answer.ts` : install;
+    const generatedSetup: Partial<Record<CausalFixtureKind, string>> = {
+      "tainted-setup": "printf 'tracked change\\n' >> answer.ts",
+      "checkout-profile": 'case "$PWD" in */candidate) printf unexpected ;; *) printf expected ;; esac > generated-profile.txt',
+      "generated-input": `if grep -q '"new"' ${causalFixtureFile}; then printf unexpected; else printf expected; fi > generated-profile.txt`,
+      "generated-consumer": `cp registry-template.ts ${consumer}`,
+      "generated-helper": "cp registry-template.ts test/generated-helper.ts",
+    };
+    const setup = [install, generatedSetup[kind]].filter((command) => command !== undefined).join(" && ");
     const result = node(root, join(root, "gates/bin/story-evidence.ts"), "red", feature, "1", setup,
       ":(glob)**/*.test.ts :(glob)**/test/**", "phase");
     const recorded = join(root, feature, "reviews/phase-1/red-commits");
@@ -874,4 +905,22 @@ it.each([
   const report = JSON.parse(result.stdout) as { recorded: boolean; problem?: string; evidence?: { problem?: string } };
   expect({ recorded: report.recorded, record }).toEqual({ recorded: false, record: null });
   expect(report.problem ?? report.evidence?.problem).toMatch(problem);
+}, 60_000);
+
+it("uses the same checkout for both causal arms when setup reads its working directory", () => {
+  const { result, record } = captureCausalRed("checkout-profile");
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+    record: null, report: { recorded: false, evidence: { status: "green", assertions: [] } },
+  });
+}, 60_000);
+
+it.each([
+  { kind: "generated-input", problem: /generated setup inputs differ/i },
+  { kind: "generated-consumer", problem: /consumer.*test\/registry\.test\.ts.*tracked/i },
+  { kind: "generated-helper", problem: /assertion source.*test\/generated-helper\.ts.*tracked/i },
+] as const)("rejects $kind as causal red evidence", ({ kind, problem }) => {
+  const { result, record } = captureCausalRed(kind);
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+    record: null, report: { recorded: false, evidence: { status: "invalid", assertions: [], problem: expect.stringMatching(problem) } },
+  });
 }, 60_000);
