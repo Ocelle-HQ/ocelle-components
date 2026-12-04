@@ -248,6 +248,20 @@ verdicts fail the comparison.
 The opt-in `--shadow-grouped` option pairs adjacent element ranges in the plan. With `--files`, it emits a
 comparison receipt for the selected range. The required mutation workflow continues to use its standard planner.
 
+### Exact element mutation compaction trial
+
+An explicitly opted-in same-repository pull request with `<!-- verify-mutation-compact-shadow -->` runs the
+historical canvas and chrome pairs and the two historical button samples in mission 046. The optional
+`--shadow-compact-elements --plan` pairs compatible, distinct-file element-only jobs. It preserves each original
+entry, existing cut, 10-entry limit and 250-changed-line limit. `--shadow-compact-elements --files <entries>`
+runs the full elements selection and records both the requested entries and effective Stryker ranges. Any raw
+mutant outside an effective range invalidates the receipt.
+
+The hosted comparison checks the exact run, attempt, artifacts, job conclusions, selected source range and
+coverage witnesses before comparing the complete mutant outcomes. The button samples retain their historical
+45-minute limit. A missing or failed job leaves headroom unresolved. Paired measurements are advisory and cannot
+establish full required-check savings. The required Mutation testing check continues to use the standard plan.
+
 ## Deferred gates (FR-026)
 
 These gates of the constitution are not delivered by this feature; each is delivered with the issue named:

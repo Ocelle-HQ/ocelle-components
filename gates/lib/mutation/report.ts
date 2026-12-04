@@ -66,6 +66,8 @@ interface Mutant {
   readonly replacement?: string;
   readonly status: string;
   readonly statusReason?: string;
+  readonly static?: boolean;
+  readonly coveredBy?: readonly string[];
   readonly location: {
     readonly start: { readonly line: number; readonly column: number };
     readonly end: { readonly line: number; readonly column: number };
@@ -176,6 +178,16 @@ interface ShadowMutant {
   readonly status: string;
 }
 
+interface ShadowTest {
+  readonly file: string;
+  readonly name: string;
+}
+
+interface CompactMutant extends ShadowMutant {
+  readonly static: boolean;
+  readonly coveredBy: readonly ShadowTest[];
+}
+
 function validPosition(position: Mutant["location"]["start"] | null | undefined): boolean {
   return position !== undefined && position !== null &&
     Number.isSafeInteger(position.line) && position.line > 0 &&
@@ -214,6 +226,56 @@ export function shadowMutantInventory(run: StrykerRun, changed: readonly RunEntr
       ({ path, location, mutatorName, replacement, status })),
   );
   return { ok: true, mutants };
+}
+
+function reportTests(report: string): Map<string, ShadowTest> | undefined {
+  const raw = (JSON.parse(report) as { readonly testFiles?: unknown }).testFiles;
+  const tests = new Map<string, ShadowTest>();
+  if (raw === undefined) return tests;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  for (const [file, entry] of Object.entries(raw) as [string, { readonly tests?: unknown } | null][]) {
+    if (!Array.isArray(entry?.tests)) return undefined;
+    for (const value of entry.tests as readonly (Partial<{ id: string; name: string }> | null)[]) {
+      if (typeof value?.id !== "string" || typeof value.name !== "string" || tests.has(value.id)) return undefined;
+      tests.set(value.id, { file, name: value.name });
+    }
+  }
+  return tests;
+}
+
+/** Check the complete raw inventory against effective ranges before recording any mutant. */
+export function compactMutantInventory(run: StrykerRun, changed: readonly RunEntry[]):
+  { readonly ok: true; readonly mutants: readonly CompactMutant[] } | ReportFailure {
+  const loaded = readReport(run, true);
+  if (!loaded.ok) return loaded;
+  const invalid = { ok: false, cause: "mutation compact shadow: malformed or incomplete coverage report" } as const;
+  if (run.report === undefined || (run.exitCode !== 0 && run.exitCode !== 1)) return invalid;
+  const tests = reportTests(run.report);
+  if (tests === undefined) return invalid;
+  const byPath = new Map(changed.map((file) => [file.path, file.ranges]));
+  const inventory = new Map<string, CompactMutant[]>();
+  for (const [path, file] of Object.entries(loaded.files)) {
+    const mutants: CompactMutant[] = [];
+    for (const { location, mutatorName, replacement, status, static: staticCoverage, coveredBy } of file?.mutants ?? []) {
+      const { start, end } = location;
+      if (!byPath.get(path)?.some((range) => start.line >= range.start && end.line <= range.end)) {
+        return { ok: false, cause: `mutation compact shadow: mutant outside the effective selection at ${path}:${String(start.line)}` };
+      }
+      if ((staticCoverage !== undefined && typeof staticCoverage !== "boolean") ||
+        (coveredBy !== undefined && !Array.isArray(coveredBy))) return invalid;
+      const coverage: ShadowTest[] = [];
+      for (const id of (coveredBy ?? []) as readonly unknown[]) {
+        if (typeof id !== "string") return invalid;
+        const test = tests.get(id);
+        if (test === undefined) return invalid;
+        coverage.push(test);
+      }
+      mutants.push({ path, location, mutatorName, replacement, status, static: staticCoverage === true,
+        coveredBy: coverage.sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name)) });
+    }
+    inventory.set(path, mutants);
+  }
+  return { ok: true, mutants: changed.flatMap(({ path }) => inventory.get(path) ?? []) };
 }
 
 function mutantsOnChanged(files: Files, path: string, ranges: ChangedFile["ranges"]): Mutant[] {

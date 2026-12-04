@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 import { compareMutationCompactShadow, provesFirstUseMeasurement } from "../bin/mutation-compact-shadow.ts";
 import type { CompactComparisonPlan, HostedArtifact, HostedJob } from "../bin/mutation-compact-shadow.ts";
 
@@ -79,8 +79,9 @@ describe("mutation compaction comparison", () => {
   it("rejects duplicate or expired current artifacts", () => {
     const { expected, receipts, jobs, artifacts } = receiptFixture();
     const [first, ...rest] = artifacts;
-    const duplicate = [...artifacts, { ...first!, id: 100 }];
-    const expired = [{ ...first!, expired: true }, ...rest];
+    assert.isDefined(first);
+    const duplicate = [...artifacts, { ...first, id: 100 }];
+    const expired = [{ ...first, expired: true }, ...rest];
     expect(compareMutationCompactShadow(expected, receipts, jobs, duplicate)).toMatchObject({ matched: false, reason: "hosted" });
     expect(compareMutationCompactShadow(expected, receipts, jobs, expired)).toMatchObject({ matched: false, reason: "hosted" });
   });

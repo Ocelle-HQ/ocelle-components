@@ -32,9 +32,9 @@ import { changedFiles, mutateSpecs, scopePathspecs, unusableMutatePaths } from "
 import type { ChangedFile } from "../lib/mutation/ranges.ts";
 import { formatRecord, scanRecords } from "../lib/mutation/records.ts";
 import type { EquivalentRecord } from "../lib/mutation/records.ts";
-import { classifyMutants, shadowMutantInventory } from "../lib/mutation/report.ts";
+import { classifyMutants, compactMutantInventory, shadowMutantInventory } from "../lib/mutation/report.ts";
 import type { RunEntry, StrykerRun, UndecidedMutant } from "../lib/mutation/report.ts";
-import { countCuts, formatPlan, planShards, selectFiles } from "../lib/mutation/shards.ts";
+import { compactElementShards, countCuts, formatPlan, planShards, selectFiles } from "../lib/mutation/shards.ts";
 import { runTool } from "../lib/spawn.ts";
 import type { ToolRun } from "../lib/spawn.ts";
 
@@ -58,6 +58,7 @@ interface Options {
   readonly files: string | undefined;
   readonly shadowGrouped: boolean;
   readonly shadowRelatedElements: boolean;
+  readonly shadowCompactElements: boolean;
 }
 
 /**
@@ -116,6 +117,7 @@ function parseOptions(args: readonly string[]): Options | string {
   let plan = false;
   let shadowGrouped = false;
   let shadowRelatedElements = false;
+  let shadowCompactElements = false;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === "--") continue;
@@ -131,6 +133,10 @@ function parseOptions(args: readonly string[]): Options | string {
       shadowRelatedElements = true;
       continue;
     }
+    if (arg === "--shadow-compact-elements") {
+      shadowCompactElements = true;
+      continue;
+    }
     if (arg !== "--base" && arg !== "--files") return `unknown argument ${String(arg)}`;
     const value = args[i + 1];
     if (value === undefined || value === "") return `${arg} needs a value`;
@@ -138,7 +144,7 @@ function parseOptions(args: readonly string[]): Options | string {
     else files = value;
     i += 1;
   }
-  return { base, plan, files, shadowGrouped, shadowRelatedElements };
+  return { base, plan, files, shadowGrouped, shadowRelatedElements, shadowCompactElements };
 }
 
 /** Stryker logs its completed initial test run time as net and overhead milliseconds. */
@@ -162,6 +168,10 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
   if (options.shadowGrouped && !options.plan && options.files === undefined) {
     return fail("--shadow-grouped needs an explicit --files selection or --plan");
   }
+  const compact = options.shadowCompactElements;
+  if (compact && (options.shadowGrouped || options.shadowRelatedElements || options.plan === (options.files !== undefined))) {
+    return fail("--shadow-compact-elements needs either --plan or --files and no other shadow mode");
+  }
   const resolved = await tools.git(["rev-parse", "--verify", "--quiet", `${base}^{commit}`]);
   if (resolved.exitCode !== 0) {
     return fail(`--base ${base} does not resolve to a commit; pass an existing commit (in CI, check out with fetch-depth: 0)`);
@@ -180,10 +190,12 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
     return fail(`Stryker cannot take these changed paths as mutate input (${unusableKinds}): ${paths}; rename them`);
   }
   if (options.plan) {
-    const shards = planShards(changed, options.shadowGrouped);
+    const standard = planShards(changed, options.shadowGrouped);
+    const shards = compact ? compactElementShards(standard) : standard;
     io.out(formatPlan(shards));
     const counts = `${plural(shards.length, "shard")}, ${plural(countCuts(shards), "cut")}`;
-    io.err(options.shadowGrouped
+    if (compact) io.err(`mutation compact shadow: plan: ${counts} within files`);
+    else io.err(options.shadowGrouped
       ? `mutation shadow: plan: ${counts} within files`
       : `mutation: plan: ${counts} within files (a mutant spanning a cut is mutated in no shard, see gates/README.md)`);
     return 0;
@@ -200,6 +212,9 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
   }
   if (options.shadowRelatedElements && selected.some((file) => !elementSource(file.path))) {
     return fail("--shadow-related-elements needs element source only");
+  }
+  if (compact && (selected.length === 0 || selected.some((file) => !elementSource(file.path)))) {
+    return fail("--shadow-compact-elements needs a nonempty element-only selection");
   }
   if (selected.length === 0) {
     if (options.shadowRelatedElements) {
@@ -231,11 +246,12 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
     if (group.length === 0) continue;
     await tools.remove(configuration.report);
     const ranges = mutateSpecs(group);
-    const start = options.shadowGrouped ? performance.now() : 0;
+    const shadow = options.shadowGrouped || compact;
+    const start = shadow ? performance.now() : 0;
     const ran = options.shadowRelatedElements
       ? await tools.stryker(ranges, configuration.file, { related: true })
       : await tools.stryker(ranges, configuration.file);
-    const elapsedMs = options.shadowGrouped ? performance.now() - start : 0;
+    const elapsedMs = shadow ? performance.now() - start : 0;
     const report = await tools.read(configuration.report);
     const stryker: StrykerRun = { report, exitCode: ran.exitCode, output: `${ran.stdout}${ran.stderr}` };
     if (options.shadowGrouped) {
@@ -250,7 +266,15 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
         mutants: inventory.mutants,
       })}`);
     }
+    const inventory = compact ? compactMutantInventory(stryker, group) : undefined;
+    if (inventory?.ok === false) return emit({ exit: 2, cause: inventory.cause }, io.out, io.err);
     const verdict = classifyMutants(stryker, group);
+    if (inventory?.ok === true && verdict.ok) {
+      io.err(`mutation shadow receipt: ${JSON.stringify({
+        configuration: configuration.file, testSelection: "full", selectors: options.files?.split(",").map((value) => value.trim()), ranges,
+        baseline: shadowBaseline(stryker.output), totalMs: elapsedMs, mutants: inventory.mutants, zeroEntries: verdict.zeroEntries,
+      })}`);
+    }
     if (!verdict.ok) return emit({ exit: 2, cause: verdict.cause }, io.out, io.err);
     findings.push(...verdict.findings);
     mutants += verdict.mutants;
