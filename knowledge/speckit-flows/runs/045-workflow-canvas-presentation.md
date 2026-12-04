@@ -23,8 +23,8 @@ sources:
 
 | Phase | Title | Tasks done | Rounds | Blocking per round | Verdict | TDD check | Red commits | Disputed | Accepted |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | User Story 1 — Follow directional connections | 5/5 | 1 | 0 | approved | red | 5 | 0 | no |
-| 2 | User Story 2 — Reach zoom and editing controls | 5/5 | 1 | 0 | approved | red | 4 | 0 | no |
-| 3 | User Story 3 — Verify the real compact composition | 6/6 | 1 | 0 | approved | red | 2 | 0 | no |
+| 1 | User Story 1 — Follow directional connections | 5/5 | 1 | 0 | approved | pass | 5 | 0 | no |
+| 2 | User Story 2 — Reach zoom and editing controls | 5/5 | 1 | 0 | approved | pass | 4 | 0 | no |
+| 3 | User Story 3 — Verify the real compact composition | 6/6 | 1 | 0 | approved | pass | 2 | 0 | no |
 
 Review files: `specs/045-workflow-canvas-presentation/reviews/`.
