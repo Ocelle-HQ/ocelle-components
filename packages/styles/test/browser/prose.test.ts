@@ -1,5 +1,5 @@
 import type { CDPSession, Page } from "playwright";
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 import { monospaceFamilies } from "../../../../gates/bin/prefix.ts";
 import { emit } from "../../../../gates/lib/findings.ts";
 import { classifyVitest } from "../../../../gates/lib/vitest-report.ts";
@@ -106,29 +106,37 @@ interface ScrollObservation {
   readonly samples: readonly (number | null)[];
 }
 
-/** The table's scrollLeft once a smooth scroll has settled: two equal readings 50 ms apart (spike, Notes for the tests). */
+/** Wait for positive movement, then for two equal readings of the moved offset. */
 async function settledScroll(
   table: string, start: number | null, read: () => Promise<number | null>, wait: () => Promise<void>, limit = 40,
 ): Promise<ScrollObservation> {
-  let last = Number.NaN;
-  const samples: number[] = [];
+  const samples: (number | null)[] = [];
+  if (start === null) return { table, start, stage: "missing target", left: null, samples };
+  let previous = start;
+  let moved = false;
   for (let reading = 0; reading < limit; reading += 1) {
-    const now = (await read()) ?? 0;
+    const now = await read();
     samples.push(now);
-    if (now === last) return { table, start, stage: "settled", left: now, samples };
-    last = now;
-    await wait();
+    if (now === null) return { table, start, stage: "missing target", left: null, samples };
+    if (now > start && now === previous) return { table, start, stage: "settled", left: now, samples };
+    moved ||= now > start;
+    previous = now;
+    if (reading + 1 < limit) await wait();
   }
-  return { table, start, stage: "settled", left: last, samples };
+  return { table, start, stage: moved ? "not settled" : "no movement", left: previous, samples };
 }
 
-/** Presses ArrowRight twice where focus is and returns the settled scrollLeft of the table `id`. */
-async function arrowRight(page: Page, id: string): Promise<number> {
+function scrollDescription({ table, stage, start, left, samples }: ScrollObservation): string {
+  return `#${table} ${stage} (start ${String(start)}, scrollLeft ${String(left)}, samples ${JSON.stringify(samples)})`;
+}
+
+/** Presses ArrowRight twice where focus is and observes the table's scroll from its current offset. */
+async function arrowRight(page: Page, id: string): Promise<ScrollObservation> {
+  const read = () => page.evaluate((id) => document.getElementById(id)?.scrollLeft ?? null, id);
+  const start = await read();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
-  await page.waitForTimeout(50);
-  const result = await settledScroll(id, 0, () => page.evaluate((id) => document.getElementById(id)?.scrollLeft ?? 0, id), () => page.waitForTimeout(50));
-  return result.left ?? 0;
+  return settledScroll(id, start, read, () => page.waitForTimeout(50));
 }
 
 describe("the prose table scroll observation", () => {
@@ -160,13 +168,13 @@ async function fullTree(session: CDPSession): Promise<{ readonly nodes: readonly
 }
 
 /** The role and accessible name of the focused node of the accessibility tree (CDP Accessibility.getFullAXTree). */
-async function focusedNode(page: Page): Promise<{ readonly role: string; readonly name: string }> {
+async function focusedNode(page: Page): Promise<{ readonly role: string | null; readonly name: string | null }> {
   const session = await page.context().newCDPSession(page);
   const { nodes } = await fullTree(session);
   await session.detach();
   // The document's root node also carries `focused` while its frame has focus; the focused element is the other one.
   const node = nodes.find((each) => each.role?.value !== "RootWebArea" && each.properties?.some((property) => property.name === "focused" && property.value.value === true));
-  return { role: node?.role?.value ?? "", name: node?.name?.value ?? "" };
+  return node === undefined ? { role: null, name: null } : { role: node.role?.value ?? null, name: node.name?.value ?? "" };
 }
 
 interface TableTree {
@@ -375,41 +383,115 @@ describe("US3-3: each wide table scrolls in its own box at 320 px, every cell ke
   });
 });
 
-/** The keyboard-focused table's ring must lie inside the viewport on all four sides (an inset ring, US3-3). */
-async function tableRingProblems(page: Page, id: string): Promise<string[]> {
-  if (!(await reaches(page, id))) return [`${id}: not a tab stop`];
-  const outside = await page.evaluate((id) => {
+interface RingBounds {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly viewportWidth: number;
+  readonly viewportHeight: number;
+}
+
+interface TableFocus {
+  readonly reached: boolean;
+  readonly focusedId: string | null;
+  readonly bounds: RingBounds | null;
+  readonly outline: Readonly<Record<string, string>> | null;
+}
+
+async function observeTableFocus(page: Page, id: string): Promise<TableFocus> {
+  const reached = await reaches(page, id);
+  const observation = await page.evaluate((id) => {
     const element = document.getElementById(id);
-    if (element === null) throw new Error(`no #${id}`);
+    const focusedId = document.activeElement?.id ?? null;
+    if (element === null) return { focusedId, bounds: null, outline: null };
     const style = getComputedStyle(element);
     const reach = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
     const box = element.getBoundingClientRect();
-    return box.left - reach < 0 || box.top - reach < 0 || box.right + reach > window.innerWidth || box.bottom + reach > window.innerHeight;
+    return {
+      focusedId,
+      bounds: { left: box.left - reach, top: box.top - reach, right: box.right + reach, bottom: box.bottom + reach,
+        viewportWidth: window.innerWidth, viewportHeight: window.innerHeight },
+      outline: { "outline-style": style.outlineStyle, "outline-width": style.outlineWidth,
+        "outline-color": style.outlineColor, "outline-offset": style.outlineOffset },
+    };
   }, id);
-  return outside ? [`${id}: ring outside the viewport`] : [];
+  return { reached, ...observation };
+}
+
+/** The keyboard-focused table's ring must lie inside the viewport on all four sides (an inset ring, US3-3). */
+function insideViewport({ left, top, right, bottom, viewportWidth, viewportHeight }: RingBounds): boolean {
+  return left >= 0 && top >= 0 && right <= viewportWidth && bottom <= viewportHeight;
+}
+
+async function tableRingProblems(page: Page, id: string): Promise<string[]> {
+  const { reached, bounds } = await observeTableFocus(page, id);
+  if (!reached) return [`${id}: not a tab stop`];
+  if (bounds === null) return [`${id}: missing table`];
+  return insideViewport(bounds) ? [] : [`${id}: ring outside the viewport`];
 }
 
 const keyboardTables = ["wide", "wide-plain"] as const;
+const keyboardScenario = "US3-3: Tab moves onto each wide table, which shows the inset ring, scrolls with ArrowRight and is named by its caption (FR-017)";
 type KeyboardTable = (typeof keyboardTables)[number];
 
-interface KeyboardReading {
-  readonly ring: readonly string[];
-  readonly outline: Readonly<Record<string, string>>;
-  readonly node: { readonly role: string; readonly name: string | null };
-  readonly scrolled: boolean;
-  readonly page: boolean;
+interface KeyboardReading extends TableFocus {
+  readonly node: Awaited<ReturnType<typeof focusedNode>>;
+  readonly scroll: ScrollObservation;
+  readonly page: { readonly scrollWidth: number; readonly viewportWidth: number };
+}
+
+function expectedTableOutline(theme: Theme): Readonly<Record<string, string>> {
+  return { "outline-style": "solid", "outline-width": "3px", "outline-color": colours[theme].focus, "outline-offset": "-3px" };
 }
 
 function expectedKeyboardRows(theme: Theme): Record<KeyboardTable, KeyboardReading> {
-  const outline = { "outline-style": "solid", "outline-width": "3px", "outline-color": colours[theme].focus, "outline-offset": "-3px" };
+  const observation = (table: KeyboardTable, name: string): KeyboardReading => ({
+    reached: true, focusedId: table,
+    bounds: { left: 0, top: 70, right: 320, bottom: 180, viewportWidth: 320, viewportHeight: 800 },
+    outline: expectedTableOutline(theme), node: { role: "table", name },
+    scroll: { table, stage: "settled", start: 0, left: 80, samples: [50, 80, 80] },
+    page: { scrollWidth: 320, viewportWidth: 320 },
+  });
   return {
-    wide: { ring: [], outline, node: { role: "table", name: caption }, scrolled: true, page: false },
-    "wide-plain": { ring: [], outline, node: { role: "table", name: "" }, scrolled: true, page: false },
+    wide: observation("wide", caption),
+    "wide-plain": observation("wide-plain", ""),
   };
 }
 
+function reportValue(value: string | boolean | null | undefined): string {
+  return value == null ? "<missing>" : JSON.stringify(value);
+}
+
 function assertKeyboardRows(theme: Theme, found: Readonly<Partial<Record<KeyboardTable, KeyboardReading>>>): void {
-  expect(found).toEqual(expectedKeyboardRows(theme));
+  const outline = expectedTableOutline(theme);
+  const mismatches: string[] = [];
+  for (const id of keyboardTables) {
+    const prefix = `${theme} 320 px #${id}`;
+    const reading = found[id];
+    if (reading === undefined) {
+      mismatches.push(`${prefix} measurement expected a table reading, actual <missing>`);
+      continue;
+    }
+    const fields = [
+      ["Tab reachable", true, reading.reached], ["focused ID", id, reading.focusedId],
+      ...Object.entries(outline).map(([field, expected]) => [field, expected, reading.outline?.[field]] as const),
+      ["role", "table", reading.node.role], ["name", id === "wide" ? caption : "", reading.node.name],
+    ] as const;
+    for (const [field, expected, actual] of fields) {
+      if (actual !== expected) mismatches.push(`${prefix} ${field} expected ${reportValue(expected)}, actual ${reportValue(actual)}`);
+    }
+    if (reading.bounds === null || !insideViewport(reading.bounds)) {
+      mismatches.push(`${prefix} ring bounds expected inside the viewport, actual ${reading.bounds === null ? "<missing>" : JSON.stringify(reading.bounds)}`);
+    }
+    if (reading.scroll.stage !== "settled" || reading.scroll.left === null || reading.scroll.left <= 0) {
+      mismatches.push(`${prefix} scrollLeft expected a positive settled offset, actual ${scrollDescription(reading.scroll)}`);
+    }
+    if (reading.page.scrollWidth > reading.page.viewportWidth) {
+      mismatches.push(`${prefix} page overflow expected false, actual true (scrollWidth ${String(reading.page.scrollWidth)}, viewportWidth ${String(reading.page.viewportWidth)})`);
+    }
+  }
+  assert.deepEqual(mismatches, [], mismatches.join(" | "));
 }
 
 describe("the prose table Unit tests finding", () => {
@@ -429,7 +511,7 @@ describe("the prose table Unit tests finding", () => {
     if (!(failure instanceof Error)) throw new Error("the controlled keyboard measurement did not produce a failed assertion");
     const root = process.cwd();
     const path = "packages/styles/test/browser/prose.test.ts";
-    const row = `US3-3: the keyboard prose tables in ${theme} at 320 px`;
+    const row = `${keyboardScenario} in ${theme} at 320 px`;
     const report = JSON.stringify({ success: false, testResults: [{
       name: `${root}/${path}`, status: "failed", assertionResults: [{ fullName: row, status: "failed", failureMessages: [failure.stack ?? failure.message] }],
     }] });
@@ -439,16 +521,16 @@ describe("the prose table Unit tests finding", () => {
   });
 });
 
-describe("US3-3: Tab moves onto each wide table, which shows the inset ring, scrolls with ArrowRight and is named by its caption (FR-017)", { timeout: 60_000 }, () => {
+describe(keyboardScenario, { timeout: 60_000 }, () => {
   it.each(themes)("in %s at 320 px", async (theme) => {
     const page = await open("prose.html", { colorScheme: theme, width: 320 });
     const found: Partial<Record<KeyboardTable, KeyboardReading>> = {};
     for (const id of keyboardTables) {
-      const ring = await tableRingProblems(page, id);
-      const outline = await computed(page, id, ["outline-style", "outline-width", "outline-color", "outline-offset"]);
+      const focus = await observeTableFocus(page, id);
       const node = await focusedNode(page);
-      const scrolled = await arrowRight(page, id);
-      found[id] = { ring, outline, node, scrolled: scrolled > 0, page: await pageScrolls(page) };
+      const scroll = await arrowRight(page, id);
+      const viewport = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, viewportWidth: window.innerWidth }));
+      found[id] = { ...focus, node, scroll, page: viewport };
     }
     await close(page);
     const planted = await open("prose.html?after=plants/table-ring", { colorScheme: theme, width: 320 });
@@ -515,19 +597,19 @@ async function captionProblems(page: Page, id: string, direction: Direction): Pr
     });
   }
   const problems = lineProblems(await captionLines(page, id), direction, "at 0", true);
-  let scrolled: number;
   if (direction === "ltr") {
-    if (!(await reaches(page, id))) problems.push("scrolled: the table is not a tab stop");
-    scrolled = await arrowRight(page, id);
+    if (!(await reaches(page, id))) return [...problems, "scrolled: the table is not a tab stop"];
+    const scroll = await arrowRight(page, id);
+    if (scroll.stage !== "settled" || scroll.left === null || scroll.left <= 0) return [...problems, `scrolled: ${scrollDescription(scroll)}`];
   } else {
-    scrolled = await page.evaluate((id) => {
+    const scrolled = await page.evaluate((id) => {
       const table = document.getElementById(id);
       if (table === null) throw new Error(`no #${id}`);
       table.scrollLeft = -(table.scrollWidth - table.clientWidth);
       return table.scrollLeft;
     }, id);
+    if (scrolled === 0) problems.push("scrolled: the table did not scroll");
   }
-  if (scrolled === 0) problems.push("scrolled: the table did not scroll");
   return [...problems, ...lineProblems(await captionLines(page, id), direction, "scrolled", false)];
 }
 
@@ -944,7 +1026,8 @@ describe("US3-12: in the wide table with a link, Tab lands on the link, which sh
     expect(before).toBe(true);
     expect(focused).toBe("cell-link");
     expect(ring).toEqual({ "outline-style": "solid", "outline-width": "3px", "outline-color": colours[theme].focus, "outline-offset": "2px" });
-    expect(scrolled).toBeGreaterThan(0);
+    assert.strictEqual(scrolled.stage, "settled", scrollDescription(scrolled));
+    expect(scrolled.left).toBeGreaterThan(0);
     expect(still).toBe("cell-link");
     expect(scroll).toEqual({ x: 0, wide: false });
   });
