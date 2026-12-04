@@ -1,7 +1,7 @@
 # Verify shared-data red evidence
 
-1. Install with pinned Node/pnpm and run the focused classifier and story evidence integration tests.
-2. In an isolated fixture checkout, update shared registry data in a tests-only red commit. Declare the actual paths and select the tests that consume them. Run `.specify/extensions/story/scripts/red.sh 1 phase`. Confirm that the assertions are attributed to changed data and complete successfully in the control.
-3. Repeat with a coincident failure that persists when only the data is restored. The phase must reject that replay instead of recording a red checkpoint.
-4. Apply the intended green implementation and run `.specify/extensions/story/scripts/tdd-check.sh 1`. Verify that the exact expected tests fail on the base and pass at the head.
-5. Apply the repository's normal phase fold and rerun `tdd-check.sh`. Missing or changed evidence cannot substitute for the recorded test case.
+1. Install with pinned Node and pnpm. Run the retained selector, phase runner, replay and classifier suites and the focused story evidence integration tests.
+2. In an isolated fixture checkout, update one or both audited registry files in a tests-only red commit. Include the phase `test-scope.txt` in that tree with both the data declaration and exact runnable consumers. Run `.specify/extensions/story/scripts/red.sh 1 phase`. Confirm that pre-run checks verify both effective tracked snapshots and that the same assertions fail in the candidate and have completed passing cases in the control. Repeat with a data-only change using unchanged consumers.
+3. Repeat with a coincident failure that persists when only the data is restored, an undiscovered declared consumer beside a valid one, an ineligible setup file declared as data, and a tracked edit produced by setup. Each case must leave the red checkpoint unrecorded.
+4. Apply the intended green implementation and run `.specify/extensions/story/scripts/tdd-check.sh 1`. Verify that the exact historical cases fail on base and pass on head with the original changed fixture blobs. Verify that a later scope edit does not replace the historical selection and that an unexpected fixture replacement is rejected even when assertion text is unchanged.
+5. In an attached branch with tracked evidence, apply the normal phase fold to a range that rewrites both the red revision and its parent. Confirm both new SHAs and matching trees, check the current red record and history map, and rerun `tdd-check.sh`. The remapped proof must pass and an obsolete red reference must fail.

@@ -25,6 +25,8 @@ A contributor changes a shared fixture or test expectation. The red checkpoint c
 6. Given a commit that changes only recognized shared test data and leaves all runnable test files untouched, when the exact selected case fails at an assertion in the candidate and completes and passes in the matched control, then the red checkpoint accepts and records the commit and the causal evidence, provided the other selected cases satisfy the normal evidence checks.
 7. Given a mixed tests-only commit with a fixture-caused failure and a second failure at an unchanged assertion caused by a separate test edit, when a matched control removes only the attributed fixture change and keeps that edit, then the second case still fails. Reject the red result and leave the commit unrecorded. Reverting the unrelated edit in the control would hide the failure and makes that control ineligible.
 8. Given a candidate case fails at an assertion but the same case is absent, skipped, interrupted, or still failing in the control, when the checkpoint evaluates the causal evidence, then it rejects the red result and leaves the commit unrecorded.
+9. Given a declared fixture outside the audited shared-data set or a declared consumer that discovery cannot find, when the checkpoint validates input, then it rejects the declaration before either arm executes tests.
+10. Given setup changes a tracked test, declared fixture, or other tracked input in an isolated arm, when the checkpoint verifies the effective inputs before the test run, then it rejects the changed input and leaves the commit unrecorded.
 
 ### User Story 2 - Preserve the proof through review and folding (Priority: P2)
 
@@ -38,7 +40,9 @@ A reviewer can independently verify the qualifying red failures from their recor
 
 1. Given matching source, test input, and run evidence for the recorded revisions, when an independent reviewer replays the phase, then the same red assertions and green verdict are verified.
 2. Given missing, stale, forged, or mismatched evidence, when replay or folding verifies the records, then it does not report a passing proof.
-3. Given a verified phase, when the evidence-preserving fold rewrites commit IDs, then the remapped records still independently establish the red failure and green result.
+3. Given a verified phase, when the evidence-preserving fold rewrites the red commit and its parent, then the respective trees are preserved and the remapped records still independently establish the red failure and green result.
+4. Given a historical red checkpoint and a later scope edit, when review replays the checkpoint, then it reuses the declaration and runnable selection bound to the historical revision.
+5. Given a later fixture version that keeps the same assertion source and identity, when review checks the existing phase, then the later fixture cannot satisfy the existing causal proof. An intentional new expectation needs independent red evidence for that data.
 
 ### Edge Cases
 
@@ -54,11 +58,11 @@ A reviewer can independently verify the qualifying red failures from their recor
 ### Functional Requirements
 
 - **FR-001** Allow qualifying assertion-level failures on unchanged lines to establish red evidence for tests-only commits that change recognized shared test data, including data-only commits and commits that also edit runnable tests. Record a data-only commit when its selected cases and causal evidence meet the same requirements as a mixed commit.
-- **FR-002** Require independently reproducible, revision-bound proof for each shared-data failure. The candidate must fail at the named assertion. The control must preserve the same source, other test edits, run inputs and selection while removing only the attributed shared change. The exact candidate case must execute to completion and pass in the control. Authorization alone cannot establish the proof.
+- **FR-002** Require independently reproducible, revision-bound proof for each shared-data failure. The candidate must fail at the named assertion. Compare only audited shared-data inputs and verify the effective tracked state in both arms after setup. The control must preserve the same source, other test edits, run inputs and selection while removing only the attributed shared change. The exact candidate case must execute to completion and pass in the control. Authorization alone cannot establish the proof.
 - **FR-003** Preserve tests-only red commits, precise test inventory, rejection of unrelated failures, setup and load error rejection, and the current behavior of direct red evidence.
-- **FR-004** Require the same selected runnable inventory and exact project, file and case identities in both runs. Reject attribution when the inventory cannot be matched or a case proposed for attribution lacks a completed passing control result.
-- **FR-005** Record enough detail for a reviewer to reproduce the qualifying failures and verify green on the intended implemented state.
-- **FR-006** Preserve qualifying evidence across the normal history fold and subsequent independent verification. Missing or mismatched red records cannot establish a passing phase.
+- **FR-004** Require every declared consumer to resolve and require the same selected runnable inventory and exact project, file and case identities in both runs. Reject attribution when the inventory cannot be matched or a case proposed for attribution lacks a completed passing control result.
+- **FR-005** Record enough detail for a reviewer to reproduce the qualifying failures from the historical scope and verify green on the intended implemented state using the same proven data. An assertion match with different fixture content cannot satisfy the proof.
+- **FR-006** Preserve qualifying evidence across the normal history fold and subsequent independent verification. Recompute it from the remapped revisions and reject missing or mismatched red records.
 - **FR-007** Keep existing direct-evidence records readable and replayable.
 
 ### Key Entities
@@ -72,8 +76,8 @@ A reviewer can independently verify the qualifying red failures from their recor
 ### Measurable Outcomes
 
 - **SC-001** A release-like mixed tests-only commit and a shared-data-only commit both record the intended unchanged assertions as red. In both cases each recorded case completes and passes in the control that varies only the attributed data. The post-fix replay turns those assertions green.
-- **SC-002** Tests reject every deliberately introduced unrelated, setup, load, inventory and identity failure in the acceptance cases. This includes a mixed-commit failure that persists when unrelated edits are preserved and controls that lack a completed pass for the exact case.
-- **SC-003** The representative phase passes independent red/green replay before and after the normal evidence-preserving fold.
+- **SC-002** Tests reject every deliberately introduced unrelated, setup, load, inventory and identity failure in the acceptance cases. This includes a mixed-commit failure that persists when unrelated edits are preserved, an ineligible fixture or undiscovered declared consumer, a tracked input changed during setup, and controls that lack a completed pass for the exact case.
+- **SC-003** The representative phase passes independent red/green replay before and after the normal evidence-preserving fold actually remaps the recorded red and parent revisions. A later scope or data change does not substitute for the original proof.
 - **SC-004** Existing supported direct-red fixtures and their verdicts continue to pass the same checks.
 
 ## Assumptions
