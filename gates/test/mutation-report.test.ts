@@ -285,8 +285,8 @@ describe("classifyMutants", () => {
     });
   });
 
-  it("cannot decide without a report, naming Stryker's error (a failed dry run)", () => {
-    const run = { report: undefined, exitCode: 1, output: fixture("dry-run-failed.output.txt") };
+  it("cannot decide without a report, naming the attributed failed dry run", () => {
+    const run = { report: undefined, exitCode: 1, output: fixture("dry-run-failed.output.txt"), initialRun: "failed tests" as const };
     expect(classifyMutants(run, [changed(sample, [{ start: 3, end: 3 }])])).toEqual({
       ok: false,
       cause:

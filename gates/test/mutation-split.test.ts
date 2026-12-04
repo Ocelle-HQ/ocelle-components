@@ -407,6 +407,55 @@ describe("mutation gate: initial test run diagnostics", () => {
     ]);
   });
 
+  it.each([
+    ["a timeout marker from another PID", deadline.replace("(166)", "(167)")],
+    ["a timeout marker with a malformed clock", deadline.replace("18:00:01", "18:77:01")],
+    ["a failed-test marker from another PID", failed.replace("(166)", "(167)")],
+    ["a generic failed-test summary", generic],
+    ["a generic initial-run error summary", "18:00:01 (166) ERROR Stryker Something went wrong in the initial test run\n"],
+    ["a forwarded terminal marker", "18:00:01 (166) INFO Worker output:\n\t" + deadline],
+  ])("uses the actual exit when the missing report only has %s", async (_label, stdout) => {
+    const stopped: FakeStryker = () => ({ exitCode: 1, pid, stdout, stderr: "" });
+    const result = await gate(tools({ [gateFile]: 3 }, stopped));
+    expect(result.code).toBe(2);
+    expect(result.out).toEqual([]);
+    expect(result.err).toEqual([
+      "mutation: could not run: Stryker wrote no report (Stryker exited 1); run pnpm test and check stryker.config.json",
+    ]);
+  });
+
+  it("keeps the ordinary tool error when an unrelated timeout marker comes later", async () => {
+    const stopped: FakeStryker = () => ({
+      exitCode: 1,
+      pid,
+      stdout: '18:00:00 (166) ERROR Stryker Cannot find TestRunner plugin "nonexistent".\n',
+      stderr: deadline.replace("(166)", "(167)"),
+    });
+    const result = await gate(tools({ [gateFile]: 3 }, stopped));
+    expect(result.code).toBe(2);
+    expect(result.out).toEqual([]);
+    expect(result.err).toEqual([
+      'mutation: could not run: Stryker wrote no report (Cannot find TestRunner plugin "nonexistent".); ' +
+        "run pnpm test and check stryker.config.json",
+    ]);
+  });
+
+  it("uses the attributed failed-test cause when an unrelated timeout marker comes later", async () => {
+    const stopped: FakeStryker = () => ({
+      exitCode: 1,
+      pid,
+      stdout: start + failed + generic,
+      stderr: deadline.replace("(166)", "(167)"),
+    });
+    const result = await gate(tools({ [gateFile]: 3 }, stopped));
+    expect(result.code).toBe(2);
+    expect(result.out).toEqual([]);
+    expect(result.err).toEqual([
+      "mutation: initial test run (stryker.config.json): failed tests",
+      "mutation: could not run: Stryker wrote no report (There were failed tests in the initial test run.); run pnpm test and check stryker.config.json",
+    ]);
+  });
+
   it("names the effective deadline and a bounded elapsed time without reporting failed tests", async () => {
     let now = 150;
     const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
