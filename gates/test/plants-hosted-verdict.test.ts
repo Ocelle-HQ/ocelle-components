@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { verifyHostedPlants } from "../lib/plants-hosted-verdict.ts";
+import { bindHostedPlantUpload, verifyHostedPlants } from "../lib/plants-hosted-verdict.ts";
 
 const registryPath = "gates/gates.json";
 const workflowPath = ".github/workflows/ci.yml";
@@ -18,6 +18,105 @@ const attempt = 2;
 const roots: string[] = [];
 const sample = "packages/tokens/src/sample.ts";
 const digest = (text: string): string => createHash("sha256").update(text).digest("hex");
+
+const expectedUpload = {
+  repositoryId: 210, workflow: ".github/workflows/plants-scaling-shadow.yml", runId: 43, attempt: 2,
+  apiPrHead: "a".repeat(40), jobName: "prepare-axe", uploadStep: "Upload prepared Axe inputs", artifactName: "prepare-axe-attempt-2",
+};
+
+function uploadObservations() {
+  const { repositoryId, workflow, runId: id, attempt: run_attempt, apiPrHead: head_sha } = expectedUpload;
+  const uploaded = { id: 701, name: expectedUpload.artifactName, digest: `sha256:${digest("prepared archive")}` };
+  const step = {
+    name: expectedUpload.uploadStep, number: 8, status: "completed", conclusion: "success",
+    started_at: "2026-12-04T07:02:00Z", completed_at: "2026-12-04T07:03:00Z",
+  };
+  const job = {
+    id: 431, name: expectedUpload.jobName, run_id: id, run_attempt, head_sha,
+    status: "completed", conclusion: "success",
+    started_at: "2026-12-04T07:01:00Z", completed_at: "2026-12-04T07:04:00Z", steps: [step],
+  };
+  const artifact = {
+    ...uploaded, expired: false, created_at: "2026-12-04T07:02:30Z",
+    workflow_run: { id, head_sha, repository_id: repositoryId },
+  };
+  return {
+    runAttempt: { id, path: workflow, run_attempt, head_sha, repository: { id: repositoryId } },
+    jobs: [job] as const,
+    artifacts: [artifact] as const,
+    uploadRecords: [{
+      source: { repositoryId, runId: id, attempt: run_attempt, jobId: job.id, stepNumber: step.number },
+      artifactId: uploaded.id, name: uploaded.name, digest: uploaded.digest,
+    }] as const,
+  };
+}
+
+describe("hosted Plants producer metadata binding", () => {
+  it("binds the current attempt's exact job, step and immutable artifact", () => {
+    const observed = uploadObservations();
+    expect(bindHostedPlantUpload(expectedUpload, observed)).toEqual({
+      jobId: observed.jobs[0].id,
+      upload: { artifactId: observed.artifacts[0].id, digest: observed.artifacts[0].digest },
+    });
+  });
+
+  it.each([
+    { path: ".github/workflows/ci.yml" },
+    { run_attempt: 1 },
+    { head_sha: "b".repeat(40) },
+    { repository: { id: 211 } },
+  ])("rejects a run-attempt record with a conflicting identity %j", (change) => {
+    const observed = uploadObservations();
+    expect(bindHostedPlantUpload(expectedUpload, { ...observed, runAttempt: { ...observed.runAttempt, ...change } })).toBeUndefined();
+  });
+
+  it("requires one complete successful producer and upload step", () => {
+    const observed = uploadObservations();
+    const [job] = observed.jobs;
+    const [step] = job.steps;
+    const altered = [
+      [],
+      [job, { ...job, id: job.id + 1 }],
+      [{ ...job, run_attempt: 1 }],
+      [{ ...job, conclusion: "cancelled" }],
+      [{ ...job, steps: [{ ...step, conclusion: "failure" }] }],
+      [{ ...job, steps: [step, { ...step, number: step.number + 1 }] }],
+    ];
+    expect(altered.map((jobs) => bindHostedPlantUpload(expectedUpload, { ...observed, jobs }))).toEqual(Array(altered.length).fill(undefined));
+  });
+
+  it("rejects an ambiguous or mismatched job-log upload record", () => {
+    const observed = uploadObservations();
+    const [trace] = observed.uploadRecords;
+    const altered = [
+      [],
+      [trace, trace],
+      [{ ...trace, source: { ...trace.source, attempt: 1 } }],
+      [{ ...trace, source: { ...trace.source, jobId: trace.source.jobId + 1 } }],
+      [{ ...trace, source: { ...trace.source, stepNumber: trace.source.stepNumber + 1 } }],
+      [{ ...trace, artifactId: trace.artifactId + 1 }],
+      [{ ...trace, digest: `sha256:${digest("different archive")}` }],
+    ];
+    expect(altered.map((uploadRecords) => bindHostedPlantUpload(expectedUpload, { ...observed, uploadRecords })))
+      .toEqual(Array(altered.length).fill(undefined));
+  });
+
+  it("rejects expired, stale, differently owned and duplicate artifact records", () => {
+    const observed = uploadObservations();
+    const [artifact] = observed.artifacts;
+    const altered = [
+      [],
+      [artifact, { ...artifact, id: artifact.id + 1 }],
+      [{ ...artifact, expired: true }],
+      [{ ...artifact, created_at: "2026-12-04T07:01:30Z" }],
+      [{ ...artifact, created_at: "2026-12-04T07:03:30Z" }],
+      [{ ...artifact, workflow_run: { ...artifact.workflow_run, repository_id: 211 } }],
+      [{ ...artifact, workflow_run: { ...artifact.workflow_run, head_sha: "b".repeat(40) } }],
+    ];
+    expect(altered.map((artifacts) => bindHostedPlantUpload(expectedUpload, { ...observed, artifacts })))
+      .toEqual(Array(altered.length).fill(undefined));
+  });
+});
 
 type Kind = "pass" | "fail" | "error";
 
