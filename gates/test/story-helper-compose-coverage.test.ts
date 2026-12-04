@@ -5,7 +5,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { composeTestHelperOverlay } from "../lib/story-test-overlay.ts";
-import type { TestHelperOverlayIdentity } from "../lib/story-test-overlay.ts";
+import type { TestHelperDeclaration, TestHelperOverlayIdentity } from "../lib/story-test-overlay.ts";
 import type { AssertionSource } from "../lib/test-evidence.ts";
 
 const before = 'expect("before".length).toBe(6);';
@@ -72,7 +72,10 @@ const changedLines = [
   { start: 11, end: 13 },
 ];
 
-type Compose = (assertions: readonly AssertionSource[]) => ReturnType<typeof composeTestHelperOverlay>;
+type Compose = (
+  assertions: readonly AssertionSource[],
+  overrides?: Partial<TestHelperDeclaration>,
+) => ReturnType<typeof composeTestHelperOverlay>;
 
 function withCommittedComposer(
   { producer: original, candidate, effective }: typeof sources,
@@ -99,7 +102,7 @@ function withCommittedComposer(
       finalBlob: git(["rev-parse", `${final}:${path}`]).trim(),
       effectiveBlob: git(["hash-object", "--stdin"], effective).trim(),
     };
-    check((assertions) => composeTestHelperOverlay(ts, declaration, producer, final, git, assertions, changedLines),
+    check((assertions, overrides) => composeTestHelperOverlay(ts, { ...declaration, ...overrides }, producer, final, git, assertions, changedLines),
       { ...declaration, producer });
   } finally {
     rmSync(repository, { force: true, recursive: true });
@@ -116,6 +119,45 @@ describe("historical helper assertion ranges", () => {
       });
       const lines = actual.overlay.contents.split("\n");
       expect([lines[0], lines[7], lines[12]]).toEqual([before, between, after]);
+    });
+  });
+
+  it("composes both bodies in source order when the declaration lists them in reverse", () => {
+    withCommittedComposer(sources, (compose, identity) => {
+      const helpers = ["tail", "bridge"];
+      expect(compose(outsideAssertions, { helpers })).toEqual({
+        overlay: { ...identity, helpers, contents: sources.effective },
+        changedLines: [{ start: 1, end: 1 }, { start: 8, end: 9 }, { start: 13, end: 13 }],
+      });
+    });
+  });
+
+  it("refuses a destination that is not a runnable test path", () => {
+    withCommittedComposer(sources, (compose) => {
+      expect(() => compose(outsideAssertions, { path: "composition.ts" }))
+        .toThrow(new Error("expected a literal repository-relative runnable TypeScript test path"));
+    });
+  });
+
+  it("refuses a repeated helper before composing either body", () => {
+    withCommittedComposer(sources, (compose) => {
+      expect(() => compose(outsideAssertions, { helpers: ["bridge", "bridge"] }))
+        .toThrow(new Error("duplicate test helper name"));
+    });
+  });
+
+  it.each(["producerBlob", "finalBlob", "effectiveBlob"] as const)("refuses an incompatible %s identity", (field) => {
+    withCommittedComposer(sources, (compose, identity) => {
+      const blob = field === "effectiveBlob" ? `${identity.effectiveBlob}${"0".repeat(24)}` : identity.effectiveBlob;
+      expect(() => compose(outsideAssertions, { [field]: blob }))
+        .toThrow(new Error("historical or final test blob does not match the declaration"));
+    });
+  });
+
+  it("refuses a same-width blob that does not identify the composed test bytes", () => {
+    withCommittedComposer(sources, (compose, { finalBlob }) => {
+      expect(() => compose(outsideAssertions, { effectiveBlob: finalBlob }))
+        .toThrow(new Error("effective test blob does not match the declaration"));
     });
   });
 

@@ -329,6 +329,45 @@ async function withWriterFixture(run: (fixture: WriterFixture) => void): Promise
 }
 
 describe("historical test helper writer", () => {
+  it("refuses a non-test path even when its bytes match the verified test blob", async () => {
+    await withWriterFixture(({ root, destination, neighbor, overlay, materialize }) => {
+      const path = "test/answer.ts";
+      const nonTest = join(root, path);
+      writeFileSync(nonTest, restoredText);
+      expect(() => { materialize(root, [{ ...overlay, path }]); }).toThrow(new Error("invalid test helper destination"));
+      expect(readFileSync(nonTest, "utf8")).toBe(restoredText);
+      expect(readFileSync(destination, "utf8")).toBe(restoredText);
+      expect(readFileSync(neighbor, "utf8")).toBe(untouchedText);
+    });
+  });
+
+  it("writes only the nested destination when its basename also exists in an ancestor directory", async () => {
+    await withWriterFixture(({ root, destination, neighbor, overlay, materialize, verify }) => {
+      const path = "test/nested/answer.test.ts";
+      const nested = join(root, path);
+      mkdirSync(join(root, "test/nested"));
+      writeFileSync(nested, restoredText);
+      const request = { ...overlay, path };
+      materialize(root, [request]);
+      verify(root, [request]);
+      expect(readFileSync(nested, "utf8")).toBe(effectiveText);
+      expect(readFileSync(destination, "utf8")).toBe(restoredText);
+      expect(readFileSync(neighbor, "utf8")).toBe(untouchedText);
+    });
+  });
+
+  it("refuses a regular file in place of a nested parent directory", async () => {
+    await withWriterFixture(({ root, destination, neighbor, overlay, materialize }) => {
+      const parent = join(root, "test/blocked");
+      writeFileSync(parent, untouchedText);
+      expect(() => { materialize(root, [{ ...overlay, path: "test/blocked/answer.test.ts" }]); })
+        .toThrow(new Error("test helper destination has a non-directory parent"));
+      expect(readFileSync(parent, "utf8")).toBe(untouchedText);
+      expect(readFileSync(destination, "utf8")).toBe(restoredText);
+      expect(readFileSync(neighbor, "utf8")).toBe(untouchedText);
+    });
+  });
+
   it("writes the exact shorter verified helper, discards the old tail and closes the file", async () => {
     await withWriterFixture(({ root, destination, neighbor, overlay, materialize, verify, expectClosed }) => {
       expect(statSync(destination).size).toBeGreaterThan(Buffer.byteLength(effectiveText));
@@ -359,7 +398,8 @@ describe("historical test helper writer", () => {
       const marker = join(root, directory, "marker.txt");
       mkdirSync(join(root, directory));
       writeFileSync(marker, untouchedText);
-      expect(() => { materialize(root, [{ ...overlay, path: directory }]); }).toThrow("test helper destination is not a regular file");
+      expect(() => { materialize(root, [{ ...overlay, path: directory }]); })
+        .toThrow(new Error("test helper destination is not a regular file"));
       expect(readFileSync(marker, "utf8")).toBe(untouchedText);
       expect(readFileSync(destination, "utf8")).toBe(restoredText);
       expect(readFileSync(neighbor, "utf8")).toBe(untouchedText);
