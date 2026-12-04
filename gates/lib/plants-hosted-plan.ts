@@ -19,18 +19,6 @@ export interface PreparedCaseWork {
   readonly keys: readonly string[];
 }
 
-export function derivePreparedCaseWork(
-  _tested: unknown, _producerJobs: unknown, _preparation: unknown, _casePlan: unknown,
-): PreparedCaseWork {
-  return { caseId: "", keys: [] };
-}
-
-export function partitionsPreparedCaseWork(
-  _inventory: PreparedCaseWork, _scheduled: readonly string[], _omitted: readonly string[],
-): boolean {
-  return false;
-}
-
 type RecordValue = Record<string, unknown>;
 
 const maxManifestBytes = 16_000_000;
@@ -196,6 +184,27 @@ function exactKeys(entry: RecordValue, stories: readonly string[]): string[] {
   return stories.flatMap((story) => themes.flatMap((theme) =>
     engines.flatMap((engine) => runs.map((run) => `${caseId}|${story}|${theme}|${engine}|${run}`)),
   ));
+}
+
+/** Derive case work by checking the supplied preparation against its producer records and discovery witness. */
+export function derivePreparedCaseWork(
+  tested: unknown, producerJobs: unknown, preparation: unknown, casePlan: unknown,
+): PreparedCaseWork {
+  const source = record(tested);
+  testedCheckout(source);
+  const prepared = record(preparation);
+  const entry = record(casePlan);
+  requireEvidence(isText(entry.caseId), "invalid browser case");
+  requireEvidence(isText(prepared.id) && entry.preparationId === prepared.id, "browser case references a different preparation");
+  const stories = verifiedInventory(prepared, source, keyed(producerJobs, "name"));
+  return { caseId: entry.caseId, keys: exactKeys(entry, stories) };
+}
+
+/** Check the planned partition of an independently derived inventory. The omitted keys still need their own proof. */
+export function partitionsPreparedCaseWork(
+  inventory: PreparedCaseWork, scheduled: readonly string[], omitted: readonly string[],
+): boolean {
+  return sameKeys([...scheduled, ...omitted], inventory.keys);
 }
 
 function rendered(value: unknown): Rendered {
