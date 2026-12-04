@@ -188,6 +188,30 @@ zero. These are reports to read, not findings: they change no exit code, and the
 findings; a mutation plant may assert them with `reports` in its `plant.json` (contracts/plants.md). A `--files` list
 that names one file more than once is exit 2, since one file's entries never share a shard.
 
+## Reproduce hosted text rasterization in pixel tests
+
+On Linux, after `pnpm run setup:online`, use the verified reference from a completed Unit test shard observation:
+
+```sh
+node tooling/speckit/bin/pixel-text.ts run --reference <hosted-pixel-text.json>
+```
+
+The command checks the browser revision and bytes, the vendored Schibsted Grotesk sample, and an independent screenshot
+before running the exact Link, Copy field, Segmented choice, Listbox and Tabs pixel cases in both harnesses. It also
+runs the separate LCD link guard. It reports the actual executable, raster arguments and observed mode on a profile
+failure. If `OCELLE_CHROMIUM_PATH` points at a wrapper that disables LCD text, use the matching raw Playwright pin or
+unset the override to use the stock headless launch. The command applies the RGB fontconfig to its own run only.
+
+On a same-repository PR, `<!-- verify-pixel-text-profile -->` runs a small diagnostic in Unit test shard 0. Use the
+`Pixel text observation` JSON from the completed observation step. Check the tested SHA against the Unit plan and
+the run and attempt against GitHub's job metadata. Record the numeric job ID as `host.jobId` in the saved reference.
+An ambient grayscale receipt is a grayscale reference. To run independent LCD compatibility coverage, use
+`node tooling/speckit/bin/pixel-text.ts run --profile lcd-compat`. This mode proves its own rendering and makes no
+claim about the current hosted mode.
+
+The ordinary Unit tests and Mutation launches keep their existing settings. Visual regression uses its own required
+pinned Docker and Podman capture and committed baselines.
+
 ## The Storybook scope of `prefix` (002 FR-023, 006 FR-022)
 
 The Storybook (`storybook/`, a private workspace, nothing of it published) is not a CSP target (006 FR-020, operator

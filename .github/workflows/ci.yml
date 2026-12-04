@@ -82,6 +82,13 @@ jobs:
       - env:
           SHARD: ${{ matrix.shard }}
         run: node gates/bin/test-shards.ts run "$RUNNER_TEMP/unit-test-plan.json" "$SHARD" "$RUNNER_TEMP/result.json"
+      - name: Observe Unit Chromium text rasterization
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && matrix.shard == 0 && contains(github.event.pull_request.body, '<!-- verify-pixel-text-profile -->')
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          OCELLE_PIXEL_TEXT_SHARD: ${{ matrix.shard }}
+        run: node tooling/speckit/bin/pixel-text.ts observe
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
