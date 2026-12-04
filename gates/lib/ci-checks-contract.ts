@@ -11,13 +11,13 @@ interface Contract {
   readonly checks: number;
 }
 
-const blankLine = /^[ \t]*$/;
-const tableLine = /^ {0,3}\|/;
-const atxHeading = /^ {0,3}(#{1,6})(?=[ \t]|$)/;
-const otherBlockLine = /^ {0,3}(?:[>|]|=+[ \t]*$|(?:-[ \t]*){3,}$|(?:\*[ \t]*){3,}$|(?:_[ \t]*){3,}$)/;
-
-function trimMarkdownSpace(text: string): string {
-  return text.replace(/^[ \t]+|[ \t]+$/g, "");
+function createMarkdownGrammar() {
+  return {
+    blankLine: /^[ \t]*$/,
+    tableLine: /^ {0,3}\|/,
+    atxHeading: /^ {0,3}(#{1,6})(?=[ \t]|$)/,
+    otherBlockLine: /^ {0,3}(?:[>|]|=+[ \t]*$|(?:-[ \t]*){3,}$|(?:\*[ \t]*){3,}$|(?:_[ \t]*){3,}$)/,
+  };
 }
 
 function createHtmlBlockTags(): ReadonlySet<string> {
@@ -28,6 +28,12 @@ function createHtmlBlockTags(): ReadonlySet<string> {
     "main", "menu", "menuitem", "nav", "noframes", "ol", "optgroup", "option", "p", "param", "search", "section",
     "summary", "table", "tbody", "td", "tfoot", "th", "thead", "title", "tr", "track", "ul",
   ]);
+}
+
+type MarkdownGrammar = ReturnType<typeof createMarkdownGrammar>;
+
+function trimMarkdownSpace(text: string): string {
+  return text.replace(/^[ \t]+|[ \t]+$/g, "");
 }
 
 const htmlName = "[A-Za-z][A-Za-z0-9-]*";
@@ -67,7 +73,7 @@ function visibleInline(line: string): { readonly text: string; readonly commentO
 /** Collect source lines in the two visible top-level inventory sections. */
 const fenceMarker = /^ {0,3}(`{3,}|~{3,})/;
 
-function inventorySections(text: string): ReadonlyMap<string, string[]> {
+function inventorySections(text: string, { atxHeading, blankLine, otherBlockLine }: MarkdownGrammar): ReadonlyMap<string, string[]> {
   const htmlBlockTags = createHtmlBlockTags();
 
   /** GFM raw blocks can hide Markdown headings and tables even when their source text is unchanged. */
@@ -189,7 +195,7 @@ interface InventoryTable {
 }
 
 /** A later GFM table can omit either outer pipe even though the inventory itself requires both. */
-function hasOptionalPipeTable(header: string, delimiter: string | undefined): boolean {
+function hasOptionalPipeTable(header: string, delimiter: string | undefined, atxHeading: RegExp): boolean {
   if (delimiter === undefined) return false;
   const heading = trimMarkdownSpace(header);
   if (atxHeading.test(heading) || /^(?:>|[-+*][ \t]|\d{1,9}[.)][ \t])/.test(heading)) return false;
@@ -205,7 +211,8 @@ function hasOptionalPipeTable(header: string, delimiter: string | undefined): bo
   return fields.length === columns && fields.every((field) => /^[ \t]*:?-+:?[ \t]*$/.test(field));
 }
 
-function table(lines: readonly string[], header: readonly string[], section: string): InventoryTable {
+function table(lines: readonly string[], header: readonly string[], section: string, grammar: MarkdownGrammar): InventoryTable {
+  const { tableLine, blankLine, atxHeading } = grammar;
   const start = lines.findIndex((line) => tableLine.test(line));
   const first = lines[start];
   if (first === undefined || !cells(first, header.length, section).every((cell, index) => cell === header[index])) {
@@ -223,7 +230,7 @@ function table(lines: readonly string[], header: readonly string[], section: str
     rows.push(cells(line, header.length, section));
     index += 1;
   }
-  if (lines.slice(index).some((line, i, tail) => tableLine.test(line) || hasOptionalPipeTable(line, tail[i + 1]))) {
+  if (lines.slice(index).some((line, i, tail) => tableLine.test(line) || hasOptionalPipeTable(line, tail[i + 1], atxHeading))) {
     throw new Error(`${section} must contain only one inventory table`);
   }
   return { start, rows };
@@ -239,13 +246,14 @@ function jobId(cell: string | undefined, section: string, known: Set<string>): s
 
 function parseContract(text: string): Contract {
   if (/\r(?!\n)/.test(text)) throw new Error("CI contract contains a bare carriage return. Use LF or CRLF");
-  const sections = inventorySections(text);
+  const grammar = createMarkdownGrammar();
+  const sections = inventorySections(text, grammar);
   const checks = sections.get("Required checks");
   const helpers = sections.get("Helper jobs");
   if (checks === undefined) throw new Error("## Required checks must appear exactly once");
   if (helpers === undefined) throw new Error("## Helper jobs must appear exactly once");
-  const requiredTable = table(checks, ["Check", "Job id", "Job runs", "Checkout and limits"], "Required checks");
-  const helperTable = table(helpers, ["Job id", "Runs", "Checkout and limits"], "Helper jobs");
+  const requiredTable = table(checks, ["Check", "Job id", "Job runs", "Checkout and limits"], "Required checks", grammar);
+  const helperTable = table(helpers, ["Job id", "Runs", "Checkout and limits"], "Helper jobs", grammar);
   const gates = count(checks, requiredTable.start, "Gate IDs");
   const requiredChecks = count(checks, requiredTable.start, "Required check names");
   const ids = new Set<string>();
