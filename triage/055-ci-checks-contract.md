@@ -7,7 +7,9 @@ in_scope: [32, 28]
 out_of_scope: [11]
 semver: none
 spec_prompt: "Op for #32 and #28 (triage/055-ci-checks-contract.md): make the existing Plants registry check validate the CI contract's required check names and job IDs, helper job IDs, and current counts against the gate registry, FR-020 and ci.yml, bring the contract into alignment, and prove the validation with registry plants."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T02:16:29Z
 ---
 
 # Triage 055 — Check the CI contract against the registry
