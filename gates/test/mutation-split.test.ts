@@ -336,3 +336,35 @@ describe("the split of the mutation gate (005 research.md R-12)", () => {
     });
   });
 });
+
+describe("mutation gate: strict compact shadow receipt", () => {
+  const compact = "--shadow-compact-elements";
+
+  it("records requested planner entries and effective arguments separately in the selected order", async () => {
+    const second = "packages/elements/src/y.ts";
+    const extraHunk = newFilesDiff({ [elementFile]: 5, [second]: 1 }).replace(
+      /@@ -0,0 \+1,5 @@\n([^\n]*\n[^\n]*\n)/, "@@ -0,0 +2,2 @@\n$1@@ -0,0 +12,3 @@\n",
+    );
+    const run = configuredStryker(() => "Killed");
+    const result = await gate({ ...tools({ [elementFile]: 15, [second]: 1 }, run), git: fakeGit(extraHunk) }, [
+      compact, "--files", `${elementFile},${second}`,
+    ]);
+    expect(result.code).toBe(0);
+    expect(shadowReceipt(result.err)).toMatchObject({
+      selectors: [elementFile, second], testSelection: "full",
+      ranges: [`${elementFile}:2-3`, `${elementFile}:12-14`, `${second}:1-1`],
+    });
+  });
+
+  it.each([[elementFile, 12], [gateFile, 1]])("rejects a raw mutant outside the effective selection in %s at line %i", async (path, line) => {
+    const contaminated: FakeStryker = (_ranges, files) => {
+      const inventory: Record<string, object[]> = { [elementFile]: [mutant("1", 1, "Killed")] };
+      (inventory[path] ??= []).push(mutant("2", line, "Killed"));
+      files.set(elementsReportPath, strykerReport(inventory));
+      return { exitCode: 0, stdout: "", stderr: "" };
+    };
+    const result = await gate(tools({ [elementFile]: 7 }, contaminated), [compact, "--files", elementFile]);
+    expect(result.code).toBe(2);
+    expect(result.err).toContain(`mutation compact shadow: mutant outside the effective selection at ${path}:${String(line)}`);
+  });
+});

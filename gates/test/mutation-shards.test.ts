@@ -1132,3 +1132,52 @@ describe("mutation gate: the report of undecided mutants and zero-mutant entries
     });
   });
 });
+
+describe("mutation compaction advisory plan", () => {
+  async function compactPlan(changes: Readonly<Record<string, number>>) {
+    const { io, out, err } = capture();
+    const tools = { git: fakeGit(newFilesDiff(changes)), ...fakeRepo({}) };
+    const code = await mutation(context(["--base", base, "--plan", "--shadow-compact-elements"]), tools, io);
+    return { code, out, err };
+  }
+
+  it("pairs compatible whole shards in stable order without joining ranges or changing mixed work", async () => {
+    const first = "packages/elements/src/a.ts";
+    const second = "packages/elements/src/b.ts";
+    const mixed = "storybook/scripts/script.ts";
+    const standalone = "gates/lib/large.ts";
+    const { code, out, err } = await compactPlan({
+      [first]: 90, [second]: 90, [mixed]: 1, [standalone]: 60,
+    });
+    expect(code).toBe(0);
+    expect(JSON.parse(out.join(""))).toEqual([
+      { files: `${standalone}:1-30`, lines: 30 },
+      { files: `${standalone}:31-60,${first}:1-30`, lines: 60 },
+      { files: `${first}:31-60,${second}:31-60`, lines: 60 },
+      { files: `${first}:61-90,${second}:1-30`, lines: 60 },
+      { files: `${second}:61-90,${mixed}`, lines: 31 },
+    ]);
+    expect(err).toContain("mutation compact shadow: plan: 5 shards, 5 cuts within files");
+  });
+
+  it("leaves overlapping paths in separate jobs regardless of spare capacity", async () => {
+    const path = "packages/elements/src/a.ts";
+    const { code, out } = await compactPlan({ [path]: 60 });
+    expect(code).toBe(0);
+    expect(JSON.parse(out.join(""))).toEqual([
+      { files: `${path}:1-30`, lines: 30 }, { files: `${path}:31-60`, lines: 30 },
+    ]);
+  });
+
+  it.each([
+    [11, 1, 10, 1],
+    [9, 30, 8, 1],
+  ])("keeps a plan of %i files under both combined shard bounds", async (count, lines, firstCount, lastCount) => {
+    const paths = Array.from({ length: count }, (_value, index) => `packages/elements/src/f${String(index).padStart(2, "0")}.ts`);
+    const { code, out } = await compactPlan(Object.fromEntries(paths.map((path) => [path, lines])));
+    expect(code).toBe(0);
+    const shards = JSON.parse(out.join("")) as { readonly files: string; readonly lines: number }[];
+    expect(shards.map((shard) => shard.files.split(",").length)).toEqual([firstCount, lastCount]);
+    expect(shards.map((shard) => shard.lines)).toEqual([firstCount * lines, lastCount * lines]);
+  });
+});

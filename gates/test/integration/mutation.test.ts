@@ -204,3 +204,61 @@ describe("mutation gate (gates/bin/mutation.ts)", () => {
     timeout,
   );
 });
+
+describe("full mutation compaction with a bounded real Stryker fixture", () => {
+  it("preserves the real seeded survivor and blocking exit across the two standard selectors and their pair", async () => {
+    const root = tempDir("compact-mutation");
+    mkdirSync(join(root, "packages/elements/src"), { recursive: true });
+    writeFileSync(join(root, ".gitignore"), "node_modules\nreports/\n.stryker-tmp/\n");
+    writeFileSync(join(root, "stryker.elements.config.json"), JSON.stringify({
+      testRunner: "vitest", vitest: { configFile: "vitest.fixture.config.ts", related: false },
+      coverageAnalysis: "perTest", concurrency: 1, incremental: false, dryRunTimeoutMinutes: 1, mutate: [],
+      reporters: ["json"], jsonReporter: { fileName: "reports/mutation/mutation-elements.json" },
+      thresholds: { high: 100, low: 100, break: 100 }, plugins: ["@stryker-mutator/vitest-runner"],
+    }));
+    writeFileSync(join(root, "vitest.fixture.config.ts"), 'export default { test: { include: ["fixture.test.ts"] } };\n');
+    writeFileSync(join(root, "fixture.test.ts"), [
+      'import { expect, it } from "vitest";',
+      'import { read } from "./packages/elements/src/a.ts";',
+      'it("reads the reference", () => expect(read().reference).toBe("reviewed"));',
+    ].join("\n"));
+    git(root, ["init", "-q", "-b", "main"]);
+    git(root, ["add", "-A"]);
+    git(root, ["commit", "-q", "-m", "base"]);
+    const fixtureBase = git(root, ["rev-parse", "HEAD"]);
+    const a = "packages/elements/src/a.ts";
+    const b = "packages/elements/src/b.ts";
+    writeFileSync(join(root, a), 'export function read() { return { reference: "reviewed", detail: "seeded survivor" }; }\n' + "// padding\n".repeat(59));
+    writeFileSync(join(root, b), "// padding\n".repeat(59) + "export type Empty = never;\n");
+    git(root, ["add", "-A"]);
+    git(root, ["commit", "-q", "-m", "seed mutant"]);
+    symlinkSync(join(repo, "node_modules"), join(root, "node_modules"), "dir");
+
+    const invoke = (args: readonly string[]) => runGate(
+      "gates/bin/mutation.ts", ["--root", root, "--base", fixtureBase, "--shadow-compact-elements", ...args],
+      { cwd: root, env: baseEnv() },
+    );
+    const plan = await invoke(["--plan"]);
+    expect(plan.code).toBe(0);
+    expect(JSON.parse(plan.stdout[0] ?? "null")).toContainEqual({ files: `${a}:1-30,${b}:31-60`, lines: 60 });
+
+    const first = await invoke(["--files", `${a}:1-30`]);
+    const second = await invoke(["--files", `${b}:31-60`]);
+    const paired = await invoke(["--files", `${a}:1-30,${b}:31-60`]);
+    expect([first.code, second.code, paired.code]).toEqual([1, 0, 1]);
+    expect(first.stdout).toContain(`${a}:1: mutation: StringLiteral: Survived: replaced by ""`);
+    expect(paired.stdout).toContain(`${a}:1: mutation: StringLiteral: Survived: replaced by ""`);
+
+    const readReceipt = (output: readonly string[]) => {
+      const prefix = "mutation shadow receipt: ";
+      const payload = output.find((line) => line.startsWith(prefix));
+      return JSON.parse(payload?.slice(prefix.length) ?? "null") as
+        { readonly mutants: readonly unknown[]; readonly zeroEntries: readonly string[] };
+    };
+    const left = readReceipt(first.stderr);
+    const right = readReceipt(second.stderr);
+    const combined = readReceipt(paired.stderr);
+    expect(combined.mutants).toEqual([...left.mutants, ...right.mutants]);
+    expect(combined.zeroEntries).toEqual([...left.zeroEntries, ...right.zeroEntries]);
+  }, timeout);
+});
