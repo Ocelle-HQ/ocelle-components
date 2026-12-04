@@ -162,8 +162,10 @@ function fixture(options: FixtureOptions = {}) {
   const expectedJobs = jobs.map(({ name, role }) => ({ name, role }));
   const records = (job: (plant: Case) => ReturnType<typeof successfulJob>) => inventory.map((plant) => {
     const folder = `gates/plants/${plant.caseId}/`;
-    const inputs = [...files].filter(([path]) => path.startsWith(folder));
-    return caseReceipt(plant, job(plant), checkout, digest(JSON.stringify(inputs)));
+    const inputs = [...files].filter(([path]) => path.startsWith(folder)).sort(([first], [second]) =>
+      first === second ? 0 : first < second ? -1 : 1);
+    const inputBytesDigest = digest(JSON.stringify(inputs.map(([path, text]) => [path, Buffer.byteLength(text), digest(text)])));
+    return { ...caseReceipt(plant, job(plant), checkout, digest(JSON.stringify(inputs))), inputBytesDigest };
   });
   const findings = options.structuralFindings ?? [];
   const evidence = {
@@ -261,6 +263,19 @@ describe("hosted Plants verdict on a live tested checkout", () => {
     const control = evidence.control.map((receipt) => receipt.caseId === "lint/pass-basic" ? { ...receipt, attempt: attempt - 1 } : receipt);
     expect(await verifyHostedPlants(root, { ...evidence, control })).toMatchObject({ exit: 2, findings: [],
       unresolved: expect.arrayContaining([expect.stringMatching(/lint\/pass-basic.*attempt/i)]) as unknown });
+  });
+
+  it.each(["wrong", "missing", "stale readable digest"] as const)("rejects agreeing receipts with %s exact case bytes", async (variant) => {
+    const { root, evidence } = fixture();
+    const change = (receipt: (typeof evidence.control)[number]) => {
+      if (receipt.caseId !== "lint/pass-basic") return receipt;
+      if (variant === "stale readable digest") return { ...receipt, inputDigest: digest("other readable bytes") };
+      return { ...receipt, inputBytesDigest: variant === "wrong" ? digest("other case bytes") : undefined };
+    };
+    expect(await verifyHostedPlants(root, {
+      ...evidence, control: evidence.control.map(change), staged: evidence.staged.map(change),
+    })).toMatchObject({ exit: 2, findings: [],
+      unresolved: expect.arrayContaining([expect.stringMatching(/lint\/pass-basic.*(?:bytes|digest)/i)]) as unknown });
   });
 
   it("rejects a plausible full-control summary when the actual Axe stages and work outcomes are absent", async () => {

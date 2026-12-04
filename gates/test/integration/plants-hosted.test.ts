@@ -278,11 +278,21 @@ function fixtureCases(root: string) {
   return [...cases, ...plants.map((item) => ({ ...item, cause: undefined, notes: [], stdout: item.findings, stderr: [], reachedStages: ["inputs", "evaluate"], terminalStage: "evaluate", work: [] }))];
 }
 
-function caseDigest(root: string, caseId: string): string {
+function caseFiles(root: string, caseId: string): string[] {
   const relative = `gates/plants/${caseId}`;
-  const inputs = readdirSync(join(root, relative), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+  return readdirSync(join(root, relative), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
     .map((entry) => `${entry.parentPath.slice(root.length + 1)}/${entry.name}`).sort();
-  return inputDigest(JSON.stringify(inputs.map((file) => [file, readFileSync(join(root, file), "utf8")])));
+}
+
+function caseDigest(root: string, caseId: string): string {
+  return inputDigest(JSON.stringify(caseFiles(root, caseId).map((file) => [file, readFileSync(join(root, file), "utf8")])));
+}
+
+function caseBytesDigest(root: string, caseId: string): string {
+  return inputDigest(JSON.stringify(caseFiles(root, caseId).map((file) => {
+    const bytes = readFileSync(join(root, file));
+    return [file, bytes.byteLength, inputDigest(bytes)];
+  })));
 }
 
 async function verify(variant: EvidenceVariant) {
@@ -305,6 +315,7 @@ async function verify(variant: EvidenceVariant) {
     ...observation,
     ...binding(job),
     inputDigest: caseDigest(root, observation.caseId),
+    inputBytesDigest: caseBytesDigest(root, observation.caseId),
   });
   const rejectAxe = variant === "missing artifact" || variant === "mixed";
   if (variant === "skipped") axeJob.conclusion = "skipped";
