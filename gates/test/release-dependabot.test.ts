@@ -23,6 +23,15 @@ function productionNames(project: Dependency): string[] {
 }
 
 it("resolves the patched development versions from release triage and leaves them out of production", () => {
+  const whyArguments = ["why", "--lockfile-only", "--recursive", "--json", "qs", "minimatch"];
+  const resolutions = JSON.parse(
+    execFileSync("pnpm", whyArguments, { cwd: root, encoding: "utf8" }),
+  ) as Resolution[];
+  expect(resolutions.map(({ name, version }) => [name, version]).sort()).toEqual([
+    ["minimatch", "11.0.9"],
+    ["qs", "6.16.1"],
+  ]);
+
   const production = JSON.parse(execFileSync(
     "pnpm",
     ["list", "--lockfile-only", "--recursive", "--prod", "--depth", "Infinity", "--json"],
@@ -31,14 +40,4 @@ it("resolves the patched development versions from release triage and leaves the
   const shipped = production.flatMap(productionNames);
   expect(shipped).not.toContain("qs");
   expect(shipped).not.toContain("minimatch");
-
-  const resolutions = JSON.parse(execFileSync(
-    "pnpm",
-    ["why", "--lockfile-only", "--recursive", "--json", "qs", "minimatch"],
-    { cwd: root, encoding: "utf8" },
-  )) as Resolution[];
-  expect(resolutions.map(({ name, version }) => [name, version]).sort()).toEqual([
-    ["minimatch", "11.0.1"],
-    ["qs", "6.16.1"],
-  ]);
 });
