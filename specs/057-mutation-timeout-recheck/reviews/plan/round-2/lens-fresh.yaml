@@ -1,0 +1,36 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 2
+lens: fresh
+findings:
+  - id: PLAN-FRESH-2-001
+    severity: 4
+    title: "Match the effective test order as well as membership"
+    evidence:
+      - artifact: "contracts/mutation-recheck-evidence.md:11 and data-model.md:10,22 compare the complete eligible project/file/test set and activation mode. quickstart.md:13 requires a dispatch or activation negative, without a same-set order-only control."
+      - code: "vitest.mutation.config.ts:11–24 documents that ordering alone turned kills into Timeouts and reserves the first slot for the token source witness. Pinned @stryker-mutator/vitest-runner 10.1.1 dist/src/vitest-test-runner.js:129–139,195–234 uses maxConcurrency 1, bail and an expanded membership filter. Pinned Vitest 5.0.5 dist/chunks/index.1TqnEahn.js:7781–7809 orders same-project specifications using cached failures, durations or file sizes."
+    claim: |
+      The admitted mutation, test set and activation can all match while the fresh worker executes the same tests in a different order. A fresh retry can initialize different sequencing state even with identical held test and configuration bytes. Under bail and a wall deadline, one order can reach a decisive assertion and another can time out before that assertion. The current evidence contract could credit the latter as a verified repeat even though sequencing changed an existing result-sensitive rule. The repository explicitly preserves a required order to avoid this effect in its ordinary Stryker configuration.
+    remedies:
+      - "Bind and compare the pre-outcome order that Vitest will dispatch, including file sequencing inputs and bail policy. Verify that the observed prefix follows this order in each leg. Add a pinned same-membership, same-activation control that changes the effective sequence within one project and must reject qualification. Leave unverified sequencing advisory."
+  - id: PLAN-FRESH-2-002
+    severity: 3
+    title: "Account for target dispatch before timer installation"
+    evidence:
+      - artifact: "plan.md:39, contracts/mutation-recheck-evidence.md:27 and quickstart.md:23 admit an exact fit of timer plus shutdown/reporting reserve at dispatch and require no target worker start in the refusal arm. They prescribe no check for elapsed time between admitting dispatch and arming the timer."
+      - code: "Pinned Stryker core 10.1.1 dist/src/test-runner/timeout-decorator.js:25–26,42–49 calls actRun() before ExpirableTask.timeout can arm the timer. Pinned @stryker-mutator/util 10.1.1 dist/src/task.js:39–41 installs setTimeout only inside ExpirableTask.timeout."
+    claim: |
+      The stock boundary has two observable moments. It can dispatch work before its timer exists. Positive elapsed time between them takes time away from an exact-fit allowance. Checking only before dispatch can start work that cannot fit, and checking only when arming can discover refusal after a target request has already gone out. The prescribed exact-fit and one-tick cases can both pass in a witness that advances the clock only during preparation and omits this interval.
+    remedies:
+      - "Define the admission-to-timer transition and reserve its bounded cost, or prove a supervised ordering that arms before any target activity and charges the whole transition. Retain independent records of admission, target dispatch and actual timer installation. Add a positive-fit control and a boundary control with elapsed time between admission and arming that proves refusal before any target activity when the complete allowance cannot fit."
+  - id: PLAN-FRESH-2-003
+    severity: 3
+    title: "Prove cleanup of Chromium outside the worker process group"
+    evidence:
+      - artifact: "contracts/mutation-recheck-evidence.md:19 and research.md:41 use worker process-group or descendant-group closure as completion evidence. quickstart.md:15,23 calls for browser cleanup, without requiring a forced worker disappearance while Chromium is alive in its own group."
+      - code: "vitest.mutation.elements.config.ts:1–10 keeps Playwright-backed elements and elements-touch. Pinned playwright-core 1.64.1 lib/coreBundle.js:10026–10031 launches detached process groups on Linux, and :10110–10117 uses a separate negative-PID kill for Chromium's process group."
+    claim: |
+      A closed Stryker worker process group does not establish that its Chromium leader and renderer descendants are gone. Normal Playwright shutdown can make a generic cleanup trial pass, while forced termination of the worker can prevent that cleanup from running. A later retry can then start alongside live browser work even though the earlier attempt's process group is empty and its reserve appears satisfied.
+    remedies:
+      - "Make completion depend on independently verified closure of the full attempt containment boundary, including Playwright's separate groups. In the pinned element trial, prove a launched Chromium group is still alive when the worker is forcibly stopped, then observe the original browser group and renderers gone before the reserve expires and before the next retry is admitted. Treat unavailable closure evidence as an unverified outcome."
