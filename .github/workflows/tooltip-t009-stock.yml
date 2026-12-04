@@ -1,0 +1,192 @@
+name: Hosted tooltip T009 stock Mutation proof
+on:
+  push:
+    branches: [ci/064-t009-shard-4-34d20499]
+permissions:
+  contents: read
+env:
+  PAYLOAD: 34d204992e35485a23c38d48b76d47eb3ed4d532
+  PAYLOAD_TREE: 06bff68406f5a341da4d773dca07086ab1b259c9
+  BASE: a71681895a15b788b7b8e1df75839f2b0fcc76d2
+  STOCK_SELECTOR: packages/elements/src/ocelle-tooltip.ts:431-460
+  PROOF_WORKFLOW: .github/workflows/tooltip-t009-stock.yml
+jobs:
+  plan:
+    name: Exact tooltip T009 Mutation plan
+    runs-on: ubuntu-24.04
+    outputs:
+      files: ${{ steps.plan.outputs.files }}
+      sha256: ${{ steps.plan.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PAYLOAD }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/tooltip-t009-plan"
+          mkdir "$out"
+          test "$(git rev-parse HEAD)" = "$PAYLOAD"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$PAYLOAD_TREE"
+          test "$(git rev-parse "$GITHUB_SHA^")" = "$PAYLOAD"
+          test "$(git diff --name-only "$PAYLOAD" "$GITHUB_SHA")" = "$PROOF_WORKFLOW"
+          test "$(git merge-base "$BASE" HEAD)" = "$BASE"
+          test "$(cat specs/064-tooltip-button-trigger/reviews/phase-1/base.sha)" = "$BASE"
+          test -z "$(git status --porcelain)"
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$out/plan.json"
+          jq -e '. == [
+            {"files":"packages/elements/src/ocelle-button.ts:45-608","lines":30},
+            {"files":"packages/elements/src/ocelle-button.ts:609-700","lines":30},
+            {"files":"packages/elements/src/ocelle-button.ts:701-726,packages/elements/src/ocelle-tooltip.ts:15-430","lines":35},
+            {"files":"packages/elements/src/ocelle-tooltip.ts:431-460","lines":30},
+            {"files":"packages/elements/src/ocelle-tooltip.ts:461-515,packages/elements/src/tooltip-button.ts:1-30","lines":57},
+            {"files":"packages/elements/src/tooltip-button.ts:31-47","lines":17}
+          ]' "$out/plan.json" >/dev/null
+          files=$(jq -er '.[3].files' "$out/plan.json")
+          test "$files" = "$STOCK_SELECTOR"
+          plan_sha=$(sha256sum "$out/plan.json" | cut -d ' ' -f 1)
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg workflow "$GITHUB_SHA" --arg head "$PAYLOAD" --arg tree "$PAYLOAD_TREE" \
+            --arg base "$BASE" --arg files "$files" --arg sha256 "$plan_sha" \
+            '{run: $run, attempt: $attempt, workflow: $workflow, head: $head, tree: $tree, base: $base,
+              shard: 4, files: $files, planSha256: $sha256}' > "$out/revisions.json"
+          cat "$out/plan.json"
+          printf 'files=%s\nsha256=%s\n' "$files" "$plan_sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tooltip-t009-mutation-plan-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tooltip-t009-plan/
+          if-no-files-found: warn
+          retention-days: 7
+
+  stock:
+    name: Exact tooltip T009 Mutation shard 4
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PAYLOAD }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Run stock Mutation and capture its result
+        shell: bash
+        env:
+          FILES: ${{ needs.plan.outputs.files }}
+          PLAN_SHA256: ${{ needs.plan.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/tooltip-t009-stock"
+          raw=$(mktemp -d "$RUNNER_TEMP/tooltip-t009-raw.XXXXXXXX")
+          mkdir "$out"
+          report=reports/mutation/mutation-elements.json
+          test "$(git rev-parse HEAD)" = "$PAYLOAD"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$PAYLOAD_TREE"
+          test "$(git rev-parse "$GITHUB_SHA^")" = "$PAYLOAD"
+          test "$(git diff --name-only "$PAYLOAD" "$GITHUB_SHA")" = "$PROOF_WORKFLOW"
+          test "$(git merge-base "$BASE" HEAD)" = "$BASE"
+          test "$(cat specs/064-tooltip-button-trigger/reviews/phase-1/base.sha)" = "$BASE"
+          test -z "$(git status --porcelain)"
+          test "$FILES" = "$STOCK_SELECTOR"
+          [[ "$PLAN_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ ! -e "$report" && ! -L "$report" ]]
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg workflow "$GITHUB_SHA" --arg head "$PAYLOAD" --arg tree "$PAYLOAD_TREE" \
+            --arg base "$BASE" --arg files "$FILES" --arg plan "$PLAN_SHA256" \
+            --arg image "${ImageOS:-}" --arg imageVersion "${ImageVersion:-}" --arg arch "$RUNNER_ARCH" \
+            --arg node "$(node --version)" --arg pnpm "$(pnpm --version)" \
+            --arg stryker "$(node -p "require('./node_modules/@stryker-mutator/core/package.json').version")" \
+            --arg playwright "$(node -p "require('./node_modules/playwright/package.json').version")" \
+            '{run: $run, attempt: $attempt, workflow: $workflow, head: $head, tree: $tree, base: $base,
+              shard: 4, files: $files, planSha256: $plan, reportInitiallyAbsent: true,
+              runner: {image: $image, imageVersion: $imageVersion, arch: $arch},
+              tools: {node: $node, pnpm: $pnpm, stryker: $stryker, playwright: $playwright},
+              command: ["pnpm", "run", "gate:mutation", "--", "--base", $base, "--files", $files]}' > "$out/revisions.json"
+          sha256sum .node-version package.json pnpm-lock.yaml node_modules/.pnpm/lock.yaml \
+            .github/actions/setup/action.yml .github/workflows/ci.yml stryker.elements.config.json \
+            vitest.config.ts vitest.mutation.elements.config.ts gates/bin/mutation.ts > "$out/inputs.sha256"
+          cat "$out/revisions.json"
+
+          date -u +%FT%TZ > "$out/started-at"
+          status=0
+          pnpm run gate:mutation -- --base "$BASE" --files "$FILES" \
+            > "$raw/stdout" 2> "$raw/stderr" || status=$?
+          printf '%s\n' "$status" > "$out/gate.exit"
+          date -u +%FT%TZ > "$out/finished-at"
+
+          python3 - "$raw" "$out" "$report" <<'PY'
+          import hashlib
+          import json
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          raw, out, report = map(Path, sys.argv[1:])
+          limit = 8 * 1024 * 1024
+          marker = b"\n[Middle omitted by capture limit]\n"
+
+          def clipped(data):
+              edge = (limit - len(marker)) // 2
+              return data[:edge] + marker + data[-edge:]
+
+          def capture(source, name, allow_excerpt):
+              if source.is_symlink() or not source.is_file():
+                  return {"kind": "absent" if not source.exists() and not source.is_symlink() else "nonregular"}
+              size = source.stat().st_size
+              with source.open("rb") as stream:
+                  digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                  stream.seek(0)
+                  info = {"kind": "file", "rawBytes": size, "rawSha256": digest, "artifactFile": None}
+                  if size <= limit:
+                      data = stream.read()
+                  elif allow_excerpt:
+                      edge = (limit - len(marker)) // 2
+                      first = stream.read(edge)
+                      stream.seek(-edge, os.SEEK_END)
+                      data = first + marker + stream.read(edge)
+                  else:
+                      return info
+              redacted = subprocess.run(
+                  ["bash", "tooling/speckit/bin/redact-sandbox-paths.sh"],
+                  check=True, input=data, stdout=subprocess.PIPE,
+              ).stdout
+              for variable, label in (("GITHUB_WORKSPACE", "<repo>"), ("RUNNER_TEMP", "<runner temp>"), ("HOME", "<home>")):
+                  path = os.environ.get(variable, "").encode()
+                  if path:
+                      redacted = redacted.replace(path, label.encode())
+              complete = size <= limit and len(redacted) <= limit
+              if not complete and not allow_excerpt:
+                  return info
+              if len(redacted) > limit:
+                  redacted = clipped(redacted)
+              artifact = out / name
+              artifact.write_bytes(redacted)
+              return {**info, "artifactFile": name, "complete": complete, "artifactBytes": len(redacted),
+                      "artifactSha256": hashlib.sha256(redacted).hexdigest()}
+
+          receipts = {
+              "stdout": capture(raw / "stdout", "gate.stdout", True),
+              "stderr": capture(raw / "stderr", "gate.stderr", True),
+              "report": capture(report, "mutation-elements.json", False),
+          }
+          (out / "capture.json").write_text(json.dumps(receipts, indent=2) + "\n")
+          PY
+          test "$(git rev-parse HEAD)" = "$PAYLOAD"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          printf 'Stock Mutation gate exit %s\n' "$status"
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tooltip-t009-mutation-shard-4-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tooltip-t009-stock/
+          if-no-files-found: warn
+          retention-days: 7
