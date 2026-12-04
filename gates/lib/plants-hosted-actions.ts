@@ -280,16 +280,25 @@ function actionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOpti
     return { ...manifest, compressedBytes: snapshot.binding.upload.bytes };
   }
 
+  function verifyAdmission(binding: Admission, current: boolean): void {
+    if (admitted !== binding) throw new Error("discovery data admission was superseded");
+    if (!current) {
+      admitted = undefined;
+      throw new Error("discovery workflow attempt changed during retrieval");
+    }
+  }
+
   async function* download(request: { readonly repositoryId: number; readonly artifactId: number }): AsyncIterable<Uint8Array> {
     const binding = admitted;
     if (binding === undefined || request.repositoryId !== repositoryId || request.artifactId !== binding.upload.id) {
       throw new Error("discovery data has no admitted exact-attempt upload");
     }
+    verifyAdmission(binding, await admitsCurrent(binding));
     const archive = await reader.bytes(`${root}/actions/artifacts/${String(binding.upload.id)}/zip`, binding.upload.bytes);
     if (archive?.length !== binding.upload.bytes || `sha256:${createHash("sha256").update(archive).digest("hex")}` !== binding.upload.digest) {
       throw new Error("discovery direct artifact bytes are unavailable or differ from the upload");
     }
-    if (!(await admitsCurrent(binding)) || admitted !== binding) throw new Error("discovery workflow attempt changed during retrieval");
+    verifyAdmission(binding, await admitsCurrent(binding));
     yield archive;
   }
 
