@@ -492,7 +492,7 @@ export function generatedInputManifest(cwd: string, tracked: ReadonlySet<string>
       return;
     }
     if (workspacePackages !== undefined && inside(workspacePackages, target)) {
-      const name = relative(workspacePackages, target).split("/")[0] ?? "";
+      const name = relative(workspacePackages, target).split("/", 1).join();
       sharedRoots.set(join(workspacePackages, name), `<installed workspace packages>/${name}`);
       return;
     }
