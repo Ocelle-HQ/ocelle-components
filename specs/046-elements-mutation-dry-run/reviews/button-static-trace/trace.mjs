@@ -17,12 +17,21 @@ function sameMutant(mutant, offset) {
     end?.line === 668 - offset && end.column === 23 - offset;
 }
 
-function relativePath(root, path) {
-  return typeof path === "string" && isAbsolute(path) ? relative(root, path) : path;
+function admittedPath(root, path, requireAbsolute) {
+  if (typeof path !== "string" || (requireAbsolute && !isAbsolute(path))) return undefined;
+  const local = isAbsolute(path) ? relative(root, path) : path;
+  return local && !isAbsolute(local) && !local.split("/").includes("..") ? local : undefined;
+}
+
+function isTarget(options, checkoutRoot, sandboxRoot) {
+  const mutant = options?.activeMutant;
+  const separateRoots = checkoutRoot !== sandboxRoot;
+  return sameMutant(mutant, 1) && admittedPath(checkoutRoot, mutant.fileName, separateRoots) === file &&
+    (!separateRoots || admittedPath(sandboxRoot, options.sandboxFileName, true) === file);
 }
 
 /** One bounded capture per worker instance, with no I/O on the timed path. */
-export function createObserver({ root = process.cwd(), monotonic = () => performance.now(), wall = Date.now } = {}) {
+export function createObserver({ checkoutRoot = process.cwd(), sandboxRoot = checkoutRoot, monotonic = () => performance.now(), wall = Date.now } = {}) {
   let initStart, ready, invocation, firstEpoch, arrival, failed, mutationId, startEpoch, nativeId;
   let invalid = false;
   let serviceMs = 0;
@@ -45,7 +54,7 @@ export function createObserver({ root = process.cwd(), monotonic = () => perform
     },
     mutantStarted(options) {
       const mutant = options?.activeMutant;
-      if (!sameMutant(mutant, 1) || relativePath(root, mutant.fileName) !== file) return;
+      if (!isTarget(options, checkoutRoot, sandboxRoot)) return;
       if (ready === undefined || invocation || options.mutantActivation !== "static" ||
           options.testFilter !== undefined || typeof mutant.id !== "string" || !mutant.id) {
         invalid = true;
@@ -58,11 +67,13 @@ export function createObserver({ root = process.cwd(), monotonic = () => perform
       if (!invocation || completed || task?.type !== "test" ||
           !["elements", "elements (chromium)", "elements-touch", "elements-touch (chromium)"].includes(task.project) ||
           !task.id || event?.[0] !== task.id) return;
+      const nativeFile = admittedPath(sandboxRoot, task.file, checkoutRoot !== sandboxRoot);
+      if (nativeFile === undefined) return;
       const entered = monotonic();
       if (event[1] === "test-prepare" && ["run", "pass", "fail"].includes(task.state) &&
           Number.isSafeInteger(task.startTime)) firstEpoch = Math.min(firstEpoch ?? Infinity, task.startTime);
       if (!["elements", "elements (chromium)"].includes(task.project) ||
-          relativePath(root, task.file) !== testFile || task.name !== testName ||
+          nativeFile !== testFile || task.name !== testName ||
           task.line !== 20 || task.column !== 3) {
         serviceMs += monotonic() - entered;
         return;
@@ -161,11 +172,11 @@ export function reconcile(trace, report) {
 const attached = new WeakSet();
 
 /** Prepare an opt-in attachment for a disposable copy of the exact locked runner. */
-export function attachPinnedRunner(runner, { root = process.cwd(), save } = {}) {
+export function attachPinnedRunner(runner, { checkoutRoot = process.cwd(), sandboxRoot = checkoutRoot, save } = {}) {
   if (!runner || attached.has(runner) || runner.ctx !== undefined || typeof runner.init !== "function" ||
       typeof runner.mutantRun !== "function" || typeof save !== "function") return false;
   attached.add(runner);
-  const observer = createObserver({ root });
+  const observer = createObserver({ checkoutRoot, sandboxRoot });
   const { init, mutantRun } = runner;
   let evidenceFailed = false;
 
@@ -197,8 +208,7 @@ export function attachPinnedRunner(runner, { root = process.cwd(), save } = {}) 
   runner.mutantRun = async function (options) {
     let target = false;
     try {
-      const mutant = options?.activeMutant;
-      target = sameMutant(mutant, 1) && relativePath(root, mutant.fileName) === file;
+      target = isTarget(options, checkoutRoot, sandboxRoot);
     } catch {
       evidenceFailed = true;
     }
