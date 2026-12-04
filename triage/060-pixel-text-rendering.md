@@ -7,7 +7,9 @@ in_scope: [63]
 out_of_scope: [14, 34, 48, 71, 112]
 semver: none
 spec_prompt: "Op for #63 (triage/060-pixel-text-rendering.md): provide one opt-in local Chromium pixel-test run matching the measured CI raster mode with a pixel preflight and focused in-process and strict-CSP fixture coverage, keep the existing link guard, and preserve required Visual capture and its baselines."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T03:31:09Z
 ---
 
 # Triage 060 — Match CI text rendering in local pixel tests
