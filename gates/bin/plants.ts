@@ -637,8 +637,9 @@ async function checkoutDirectory(root: string): Promise<CheckoutDirectory | unde
     const info = await lstat(at, { bigint: true });
     return info.isDirectory() ? { at, info } : undefined;
   } catch {
-    return undefined;
+    // A checkout that could not be read cannot establish its identity.
   }
+  return undefined;
 }
 
 const descriptorPath = (handle: FileHandle): string => `/proc/self/fd/${String(handle.fd)}`;
@@ -664,8 +665,8 @@ async function comparableFile(root: CheckoutDirectory | undefined, git: GitRun, 
       if (!sameIdentity(root.info, await parent.stat({ bigint: true }))) return undefined;
 
       // Each lookup starts at its held parent. Verify the resulting handles still name their checkout entries.
-      const parts = path.split("/");
-      const leaf = parts.pop() ?? "";
+      const parts = path.split("/").slice(0, -1);
+      const leaf = path.slice(path.lastIndexOf("/") + 1);
       for (const part of parts) {
         parent = await open(join(descriptorPath(parent), part), directoryFlags);
         at = join(at, part);
@@ -691,8 +692,9 @@ async function comparableFile(root: CheckoutDirectory | undefined, git: GitRun, 
       await Promise.all(opened.map(({ handle }) => handle.close()));
     }
   } catch {
-    return undefined;
+    // File comparison requires every descriptor observation to succeed.
   }
+  return undefined;
 }
 
 async function changedInputs(root: string, base: string, env: Io["env"]): Promise<AffectedChanges | { readonly cause: string }> {
