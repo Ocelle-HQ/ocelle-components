@@ -76,14 +76,18 @@ describe("committed story file reads", () => {
     });
   });
 
-  it("refuses an empty path segment before invoking Git", () => {
+  it.each([
+    { boundary: "an empty path segment", path: "test//committed observer.test.ts" },
+    { boundary: "a control character", path: "test/committed\tobserver.test.ts" },
+    { boundary: "a delete character", path: "test/committed\x7fobserver.test.ts" },
+  ])("refuses $boundary before invoking Git", ({ path }) => {
     withRepository("sha1", ({ git, historical }) => {
       const calls: string[] = [];
       const observed: Git = (args) => {
         calls.push(args.join(" "));
         return git(args);
       };
-      expect(() => committedStoryFile(observed, historical, "test//committed observer.test.ts"))
+      expect(() => committedStoryFile(observed, historical, path))
         .toThrow(new Error("expected a literal repository-relative path"));
       expect(calls).toEqual([]);
     });
