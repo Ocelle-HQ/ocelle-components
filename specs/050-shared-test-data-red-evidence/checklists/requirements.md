@@ -13,6 +13,8 @@
 
 - [x] No open clarification markers remain.
 - [x] Acceptance cases cover valid, unrelated, unsuccessful, and unavailable evidence.
+- [x] Data-only and mixed tests-only red commits have explicit eligibility and recording outcomes.
+- [x] Controls preserve unrelated edits and exact case identities and require the attributed case to complete and pass.
 - [x] Requirements cover preservation of old records and evidence through folding.
 - [x] Scope and assumptions are documented.
 
