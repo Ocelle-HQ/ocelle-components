@@ -47,12 +47,14 @@ function manifest(path: string, text: string): Fields | undefined {
   try {
     const data: unknown = JSON.parse(text);
     if (!object(data) || data.name !== shape.name || data.type !== "module" || (path !== "package.json" && typeof data.version !== "string")) return undefined;
-    const tokenText = text.replace(/"(?:[^"\\]|\\[\s\S])*"|[ \t\r\n]+/g, (token) => token.startsWith('"') ? token : "");
+    // A valid JSON escape never has a line terminator immediately after the backslash.
+    const tokenText = text.replace(/"(?:[^"\\]|\\.)*"|[ \t\r\n]/g, (token) => token[0] === '"' ? token : "");
     if (JSON.stringify(data) !== tokenText) return undefined;
     return Object.entries(data).every(([key, value]) => shape.fields.includes(key) && fieldChecks.get(key)?.(value) === true) ? data : undefined;
   } catch {
-    return undefined;
+    // An unreadable manifest requires full selection.
   }
+  return undefined;
 }
 
 function without(data: Fields, field: string): string {
