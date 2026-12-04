@@ -33,9 +33,10 @@ interface ProofActionsOptions extends ActionsOptions {
   readonly discoveryUploadStepNumber: number;
 }
 
-const caseId = "axe/pass-second-render";
+export const hostedProofCaseId = "axe/pass-second-render";
+const caseId = hostedProofCaseId;
 const gitEnv = { PATH: "/usr/bin:/bin", GIT_NO_REPLACE_OBJECTS: "1", GIT_OPTIONAL_LOCKS: "0" };
-const proofLimits = { compressedBytes: 4 * 1024 * 1024, expandedBytes: 64 * 1024 * 1024, fileBytes: 8 * 1024 * 1024, files: 512 };
+export const hostedProofLimits = Object.freeze({ compressedBytes: 4 * 1024 * 1024, expandedBytes: 64 * 1024 * 1024, fileBytes: 8 * 1024 * 1024, files: 512 });
 const sha256 = /^[a-f0-9]{64}$/u;
 const archiveSha256 = /^sha256:([a-f0-9]{64})$/u;
 
@@ -72,7 +73,7 @@ export async function collectPreparedPlantProof(root: string, request: ProofRequ
     digest: prepared.job.upload.digest, compressedBytes: prepared.compressedBytes };
   const received = await receiveHostedPlants(root, {
     schema: "hosted-plants-receive/v1", tested, producer, authoritativeUpload: { ...tested, ...producer, conclusion: prepared.job.conclusion },
-    limits: proofLimits, files: prepared.files, paths,
+    limits: hostedProofLimits, files: prepared.files, paths,
   }, source.download({ repositoryId: tested.repositoryId, artifactId: producer.artifactId }));
   if (received.exit !== 0 || received.evidence.terminalStage !== "ready" || received.evidence.ready !== paths.ready) {
     return { unresolved: "original prepared archive could not be verified and received" };
