@@ -30,7 +30,7 @@ interface Producer {
 interface CaseReceipt {
   readonly caseId: string;
   readonly inputDigest: string;
-  readonly inputBytesDigest?: string | undefined;
+  readonly inputBytesDigest: string;
   readonly gateExit: 0 | 1 | 2;
   readonly stdout: readonly string[];
   readonly stderr: readonly string[];
@@ -176,7 +176,7 @@ function parseCaseReceipt(receipt: Fields, gate: string): CaseReceipt | undefine
     || !strings(reachedStages) || reachedStages[0] !== "inputs" || new Set(reachedStages).size !== reachedStages.length
     || !reachedStages.every((stage) => stages.has(stage)) || typeof terminalStage !== "string" || reachedStages.at(-1) !== terminalStage
     || typeof inputDigest !== "string" || !hexDigest.test(inputDigest) || work === undefined
-    || (inputBytesDigest !== undefined && (typeof inputBytesDigest !== "string" || !hexDigest.test(inputBytesDigest)))) return undefined;
+    || typeof inputBytesDigest !== "string" || !hexDigest.test(inputBytesDigest)) return undefined;
   if (gateExit === 2 ? typeof cause !== "string" || cause === "" || !stderr.includes(cause)
     : cause !== undefined || terminalStage !== "evaluate") return undefined;
   const observations = new Map<string, Fields>();
@@ -235,26 +235,32 @@ export async function verifyHostedPlants(root: string, evidence: unknown): Promi
     || !strings(structural.unresolved) || structural.unresolved.length !== 0) unresolved.push("structural receipt differs from the live Plants verdict");
   const controlRecords = indexReceipts(full, wanted, unresolved, "full-control");
   const stagedRecords = indexReceipts(staged, wanted, unresolved, "staged");
-  const readCase = (raw: Fields | undefined, caseId: string, gate: string, role: string): CaseReceipt | undefined => {
+  const readCase = (raw: Fields | undefined, caseId: string, gate: string, role: string,
+    inputs: Awaited<ReturnType<typeof plantInputDigests>>): CaseReceipt | undefined => {
     const problem = raw === undefined ? "missing case receipt" : bindingProblem(raw, tested, producers, role);
     if (raw === undefined || problem !== undefined) {
       unresolved.push(`${caseId}: ${role}: ${problem ?? "missing case receipt"}`);
       return undefined;
     }
     const receipt = parseCaseReceipt(raw, gate);
-    if (receipt === undefined) unresolved.push(`${caseId}: ${role}: incomplete stages, work observations or gate output`);
+    if (receipt === undefined) {
+      unresolved.push(`${caseId}: ${role}: incomplete stages, work observations, case input bytes or gate output`);
+      return undefined;
+    }
+    if (receipt.inputDigest !== inputs.inputDigest || receipt.inputBytesDigest !== inputs.inputBytesDigest) {
+      unresolved.push(`${caseId}: ${role}: observed case bytes differ from the live tested inputs`);
+      return undefined;
+    }
     return receipt;
   };
   for (const [caseId, { gate, path, plant }] of live.cases) {
-    const ordinary = readCase(controlRecords.get(caseId), caseId, gate, "full-control");
-    const candidate = readCase(stagedRecords.get(caseId), caseId, gate, "staged");
-    if (ordinary?.inputBytesDigest !== undefined || candidate?.inputBytesDigest !== undefined) {
-      const inputs = await plantInputDigests(root, caseId);
-      if (ordinary?.inputBytesDigest !== inputs.inputBytesDigest || candidate?.inputBytesDigest !== inputs.inputBytesDigest) {
-        unresolved.push(`${caseId}: observed case bytes differ from the live tested inputs`);
-        continue;
-      }
+    const inputs = await plantInputDigests(root, caseId).catch(() => undefined);
+    if (inputs === undefined) {
+      unresolved.push(`${caseId}: could not read live case bytes`);
+      continue;
     }
+    const ordinary = readCase(controlRecords.get(caseId), caseId, gate, "full-control", inputs);
+    const candidate = readCase(stagedRecords.get(caseId), caseId, gate, "staged", inputs);
     const judgments = new Set<string>();
     for (const receipt of [ordinary, candidate]) if (receipt !== undefined) {
       const problem = judgePlant(gate, plant, { exit: receipt.gateExit, stdout: receipt.stdout, stderr: receipt.stderr });
@@ -262,9 +268,8 @@ export async function verifyHostedPlants(root: string, evidence: unknown): Promi
     }
     const rule = { pass: "not-accepted", fail: "not-caught", error: "not-reported-broken" }[plant.expect];
     for (const problem of judgments) findings.push(`${path}: plants: ${rule}: ${problem}`);
-    if (ordinary !== undefined && candidate !== undefined) {
-      if (ordinary.inputDigest !== candidate.inputDigest) unresolved.push(`${caseId}: full-control and staged input digests differ`);
-      else if (judgments.size === 0 && caseMismatch(ordinary, candidate)) unresolved.push(`${caseId}: full-control and staged observations differ`);
+    if (ordinary !== undefined && candidate !== undefined && judgments.size === 0 && caseMismatch(ordinary, candidate)) {
+      unresolved.push(`${caseId}: full-control and staged observations differ`);
     }
   }
   return { exit: unresolved.length > 0 ? 2 : findings.length > 0 ? 1 : 0, findings, unresolved };
