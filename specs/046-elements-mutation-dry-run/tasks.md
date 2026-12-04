@@ -47,11 +47,11 @@ Use the exact hosted inventory and proof rules in the [round 5 remediation plan]
 
 ## Phase 2 operator round 7 — Exact hosted Mutation correction
 
-- [ ] T025 [P] [US2] Add strict candidate-multiset superset and first-use extra-job pairs for the final count check. Own only `gates/test/mutation-compact-comparison.test.ts`. Depends on the [round 7 operator scope](reviews/phase-2/operator-round-7.md).
-- [ ] T026 [P] [US2] Return independent exact selection, Git separator, historical pair and attempt controls and bounded structural proofs. Own only `gates/test/mutation-compact-cli.test.ts`. Depends on the [round 7 plan](reviews/phase-2/round-7-hosted-plan.md).
-- [ ] T027 [P] [US2] Add the named tiny physical entry witness and paired false-guard failure. Own only `gates/test/integration/mutation-compact-shadow-entry.test.ts`. Preserve direct comparison and import purity in the ordinary suite.
-- [ ] T029 [P] [US2] Sign the padded compact selector receipt witness in `gates/test/mutation-split.test.ts` with exact paired L274 emission evidence. Coordinate the test pin and stock contact with #33. The shared executable source belongs to the single #33 owner.
-- [ ] T028 [US2] Apply only the independently proved advisory structural dispositions and the exact R-08 entry record. Own only `gates/bin/mutation-compact-shadow.ts`. Depends on T025–T027 signed evidence. Preserve T024 counted exact comparisons and all unexplained variants.
+- [X] T025 [P] [US2] Add strict candidate-multiset superset and first-use extra-job pairs for the final count check. Own only `gates/test/mutation-compact-comparison.test.ts`. Depends on the [round 7 operator scope](reviews/phase-2/operator-round-7.md).
+- [X] T026 [P] [US2] Return independent exact selection, Git separator, historical pair and attempt controls and bounded structural proofs. Own only `gates/test/mutation-compact-cli.test.ts`. Depends on the [round 7 plan](reviews/phase-2/round-7-hosted-plan.md).
+- [X] T027 [P] [US2] Add the named tiny physical entry witness and paired false-guard failure. Own only `gates/test/integration/mutation-compact-shadow-entry.test.ts`. Preserve direct comparison and import purity in the ordinary suite.
+- [X] T029 [P] [US2] Sign the padded compact selector receipt witness in `gates/test/mutation-split.test.ts` with exact paired L274 emission evidence. Coordinate the test pin and stock contact with #33. The shared executable source belongs to the single #33 owner.
+- [X] T028 [US2] Apply only the independently proved advisory structural dispositions and the exact R-08 entry record. Own only `gates/bin/mutation-compact-shadow.ts`. Depends on T025–T027 signed evidence. Preserve T024 counted exact comparisons and all unexplained variants.
 - [ ] T030 [US2] Integrate the signed returns, #33 stock reconciliation, both canonical phases and fresh exact required CI. Record the supported outcomes in `specs/046-elements-mutation-dry-run/reviews/phase-2/round-7-hosted-proof.md` and the existing scoped replay evidence files. Depends on T025–T029. Preserve T018/T022 acceptance. Independent reviewers own phase and landing verdicts.
 
 ## Dependencies and parallel work

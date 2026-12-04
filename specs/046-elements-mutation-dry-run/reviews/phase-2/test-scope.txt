@@ -1,4 +1,5 @@
 # All changed runnable tests and the only consumer of the folded hosted fixture.
+gates/test/integration/mutation-compact-shadow-entry.test.ts
 gates/test/integration/mutation.test.ts
 gates/test/mutation-compact-cli.test.ts
 gates/test/mutation-compact-comparison.test.ts
