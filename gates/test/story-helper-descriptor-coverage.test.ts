@@ -254,10 +254,12 @@ describe("committed descriptor admission during phase checks", () => {
     expect(checks.map(({ mode }) => mode)).toEqual(["red", "base", "head"]);
     expect(checks[1]?.testHelperOverlays).toEqual([{ ...entry, producer, contents: effective }]);
     const descriptorPath = `${phaseDir}/${descriptor}`;
-    expect(calls).toContainEqual(adapter === "native"
-      ? ["ls-tree", "--full-tree", "-z", head, "--", `:(literal)${descriptorPath}`]
-      : ["show", `${head}:${descriptorPath}`]);
-    if (adapter === "native") expect(calls).not.toContainEqual(["show", `${head}:${descriptorPath}`]);
+    const descriptorReads = calls.filter((args) => (
+      args[0] === "show" && args[1] === `${head}:${descriptorPath}`
+      || args[0] === "ls-tree" && args[3] === head && args.at(-1) === `:(literal)${descriptorPath}`
+    ));
+    const expectedRead = ["ls-tree", "--full-tree", "-z", head, "--", `:(literal)${descriptorPath}`];
+    expect(descriptorReads).toEqual(adapter === "native" ? [expectedRead, expectedRead] : [["show", `${head}:${descriptorPath}`]]);
     expect(report).toMatchObject({ status: "pass", problems: [] });
   });
 
