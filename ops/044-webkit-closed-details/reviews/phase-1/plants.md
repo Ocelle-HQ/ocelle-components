@@ -1,6 +1,6 @@
 # Plants of phase 1
 
-Review round 1 fix. The local CI-first check repeated the affected selection and judged zero plants. Hosted Plants remains required. The original implementation receipt at `a5893863` records the interrupted local run.
+Review round 2 fix. The local CI-first check reproduced all 21 selections from round 1 and judged zero plants. Hosted Plants remains required. The original implementation receipt at `a5893863` records the interrupted local run.
 
 - base: b02181df321238a96421db44b263cb4034b2bbd4
 - command: pnpm run gate:plants -- --affected b02181df321238a96421db44b263cb4034b2bbd4 --list

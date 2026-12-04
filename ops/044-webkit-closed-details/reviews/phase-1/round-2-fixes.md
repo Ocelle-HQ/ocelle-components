@@ -2,7 +2,7 @@
 
 | ID | Resolution | Red test | Where |
 | --- | --- | --- | --- |
-| R2-01 | Planned | Test-only Chromium cases for the CSS `auto` panel in `ocelle-dialog` and `ocelle-drawer`. Both verify paint, candidate identity and the trusted cycle in each direction. | `packages/elements/test/focusable-details.test.ts`, `packages/elements/src/focusable.ts`, `ops/044-webkit-closed-details/verification.md` |
+| R2-01 | Fixed. The shared focus walker follows a closed panel when its computed `::details-content` value is `visible` or `auto` and keeps the first-summary path for hidden and unknown panels. | Signed tests-only `2c8e9f8f31408a8ce2b766ed0e1eb4344fc8fb0d` produced two located Chromium assertion failures through `red.sh 1 fix-2`, one per overlay. Both fixtures established native paint and hit-testing before testing candidate identities and both trusted keyboard directions. [Red receipt](red-fix-2.log) | [Retained tests](../../../../packages/elements/test/focusable-details.test.ts) · [Focus traversal](../../../../packages/elements/src/focusable.ts#L123) · [Verification](../../verification.md) |
 
 ## Test-only red
 
