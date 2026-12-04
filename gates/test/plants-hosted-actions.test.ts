@@ -23,6 +23,18 @@ const directStore = "https://results.blob.core.windows.net/artifact?signed=artif
 const content = Buffer.from("original bytes");
 const hash = createHash("sha256").update(content).digest("hex");
 
+const exporterTime = "2026-12-04T07:02:29Z";
+const checkout = { commit: "b".repeat(40), tree: "c".repeat(40), parents: ["d".repeat(40), apiPrHead] };
+const manifestApproval = { upload: expected, exporter: { name: "Emit canonical manifest", number: 7, command: "node tooling/manifest-export.ts" },
+  preparationId: "prepared-axe", caseId: "axe/pass-basic", caseInputBytesDigest: "e".repeat(64), checkout };
+const files = [{ path: "index.json", bytes: 42, digest: `sha256:${"1".repeat(64)}` }];
+const manifest = Buffer.from(JSON.stringify({ schema: "hosted-plants-preparation-manifest/v1", preparationId: manifestApproval.preparationId,
+  caseId: manifestApproval.caseId, caseInputBytesDigest: manifestApproval.caseInputBytesDigest, checkout, files }));
+const manifestMarker = `ocelle-plants-preparation-manifest/v1 ${JSON.stringify({ preparationId: manifestApproval.preparationId,
+  caseId: manifestApproval.caseId, caseInputBytesDigest: manifestApproval.caseInputBytesDigest,
+  bytes: manifest.length, sha256: createHash("sha256").update(manifest).digest("hex") })}`;
+const privateLogSentinel = "unrelated private original job log text";
+
 function fixture(variant?: "wrong log" | "foreign redirect" | "missing blob" | "wrong blob" | "stale refresh" | "changed page" | "artifact detail") {
   const owner = { id: repositoryId, full_name: repository };
   const run = { id: runId, run_attempt: attempt, path: workflow, workflow_id: workflowId, event: "pull_request", head_sha: apiPrHead, repository: owner,
@@ -31,10 +43,13 @@ function fixture(variant?: "wrong log" | "foreign redirect" | "missing blob" | "
     started_at: instant, completed_at: instant, steps: [{ name: expected.uploadStep, number: 8, started_at: instant, completed_at: instant, status: "completed", conclusion: "success" }] };
   const artifact = { id: 701, name: expected.artifactName, digest: `sha256:${hash}`, size_in_bytes: content.length, expired: false, created_at: instant,
     workflow_run: { id: runId, head_sha: apiPrHead, repository_id: repositoryId } };
-  const log = [
+  const uploadLog = [
     `##[group]Run ${variant === "wrong log" ? "bash" : uploadAction}`, `  name: ${expected.artifactName}`, "##[endgroup]",
     `SHA256 digest of uploaded artifact is ${hash}`, `Artifact ${expected.artifactName} has been successfully uploaded! Final size is ${String(content.length)} bytes. Artifact ID is 701`,
   ].map((line) => `${logTime} ${line}`).join("\n");
+  const log = [
+    `##[group]Run ${manifestApproval.exporter.command}`, "##[endgroup]", privateLogSentinel, manifestMarker,
+  ].map((line) => `${exporterTime} ${line}`).concat(uploadLog).join("\n");
   let currentRunCalls = 0;
   const fetcher = vi.fn<typeof fetch>(async (url) => {
     const path = new URL(String(url));
@@ -87,4 +102,29 @@ it.each(["missing blob", "wrong blob", "stale refresh"] as const)("never yields 
   }
   await expect(collect()).rejects.toThrow();
   expect(yielded).toEqual([]);
+});
+
+it("binds preparation bytes inside the source and only returns the authenticated manifest evidence", async () => {
+  const { source, fetcher } = fixture();
+  const result = await source.bindPreparationManifest(manifestApproval, manifest);
+  expect(result).toMatchObject({ files, artifactId: upload.artifactId, exporterStep: 7, originalExporterRecord: expect.stringContaining(manifestMarker) as unknown });
+  expect(JSON.stringify(result)).not.toContain(privateLogSentinel);
+  expect(Buffer.concat(await Array.fromAsync(source.download(upload)))).toEqual(content);
+  const urls = fetcher.mock.calls.map(([url]) => String(url));
+  expect(urls.filter((url) => url.endsWith(logPath))).toHaveLength(1);
+});
+
+it("declines the handoff if the approved attempt differs without contacting the provider", async () => {
+  const { source, fetcher } = fixture();
+  expect(await source.bindPreparationManifest({ ...manifestApproval, upload: { ...expected, attempt: attempt - 1 } }, manifest)).toBeUndefined();
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("declines a stale recheck or different manifest and leaves direct bytes unadmitted", async () => {
+  const stale = fixture("stale refresh").source;
+  expect(await stale.bindPreparationManifest(manifestApproval, manifest)).toBeUndefined();
+  await expect(Array.fromAsync(stale.download(upload))).rejects.toThrow();
+  const changed = fixture().source;
+  expect(await changed.bindPreparationManifest(manifestApproval, Buffer.from(`${manifest.toString("utf8")} `))).toBeUndefined();
+  await expect(Array.fromAsync(changed.download(upload))).rejects.toThrow();
 });
