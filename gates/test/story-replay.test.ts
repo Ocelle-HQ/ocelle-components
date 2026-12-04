@@ -361,7 +361,7 @@ describe("causal replay restoration boundary", () => {
     ...check, mode: "red" as const, selection: { changed: [data], deleted: [], extra: [ordinary], changedLines: {}, causal: true as const },
     causal: { comparator, fixtures: [{ path: data, oldBlob, newBlob }] },
   };
-  const tree = (blob: string, format: "index" | "tree") => [[data, blob], [ordinary, ordinaryBlob]]
+  const tree = (blob: string, format: "index" | "tree") => ([[data, blob], [ordinary, ordinaryBlob]] as const)
     .map(([name, oid]) => format === "index" ? `100644 ${oid} 0\t${name}\0` : `100644 blob ${oid}\t${name}\0`).join("");
 
   it.each([
