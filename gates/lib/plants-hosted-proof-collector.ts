@@ -81,7 +81,7 @@ export async function collectPreparedPlantProof(root: string, request: ProofRequ
   const collectVerifiedIndex = async () => {
     const indexBytes = await readFile(join(paths.ready, "index.json"));
     const indexSha256 = createHash("sha256").update(indexBytes).digest("hex");
-    if (indexBytes.length !== file?.bytes || `sha256:${indexSha256}` !== file.digest
+    if (indexBytes.length !== file.bytes || `sha256:${indexSha256}` !== file.digest
       || received.evidence.compressedBytes !== producer.compressedBytes) return { unresolved: "received index or archive length differs" };
     const index: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(indexBytes));
     const job = { ...prepared.job, upload: { artifactId: producer.artifactId, digest: bareArchiveDigest } };
