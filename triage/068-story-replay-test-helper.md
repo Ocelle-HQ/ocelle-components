@@ -7,7 +7,9 @@ in_scope: [29]
 out_of_scope: [27, 30, 61, 68, 111]
 semver: none
 spec_prompt: "From #29 and triage/068-story-replay-test-helper.md, make the configured story runner preserve verified historical test-helper behavior during canonical final-witness replay and independently validate the complete committed candidate. Prove the same-file helper case test-first, bind each replay to its actual tracked inputs, and preserve the existing failure and review requirements."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T08:57:05Z
 ---
 
 # Triage 068 — Preserve historical test helpers in story replay
