@@ -42,7 +42,8 @@ A reviewer can independently verify the qualifying red failures from their recor
 2. Given missing, stale, forged, or mismatched evidence, when replay or folding verifies the records, then it does not report a passing proof.
 3. Given a verified phase, when the evidence-preserving fold rewrites the red commit and its parent, then the respective trees are preserved and the remapped records still independently establish the red failure and green result.
 4. Given a historical red checkpoint and a later scope edit, when review replays the checkpoint, then it reuses the declaration and runnable selection bound to the historical revision.
-5. Given a later fixture version that keeps the same assertion source and identity, when review checks the existing phase, then the later fixture cannot satisfy the existing causal proof. An intentional new expectation needs independent red evidence for that data.
+5. Given a later phase in the same PR records independent red evidence for a new fixture version while keeping the same assertion source and identity, when landing checks the earlier phase against the common final head, then the earlier phase rejects the fixture version mismatch.
+6. Given the original fixture version and its proof have landed, when a separate PR starts from that version and independently proves a new expectation, then review can verify the new PR's red and green results from its own records.
 
 ### Edge Cases
 
@@ -61,7 +62,7 @@ A reviewer can independently verify the qualifying red failures from their recor
 - **FR-002** Require independently reproducible, revision-bound proof for each shared-data failure. The candidate must fail at the named assertion. Compare only audited shared-data inputs and verify the effective tracked state in both arms after setup. The control must preserve the same source, other test edits, run inputs and selection while removing only the attributed shared change. The exact candidate case must execute to completion and pass in the control. Authorization alone cannot establish the proof.
 - **FR-003** Preserve tests-only red commits, precise test inventory, rejection of unrelated failures, setup and load error rejection, and the current behavior of direct red evidence.
 - **FR-004** Require every declared consumer to resolve and require the same selected runnable inventory and exact project, file and case identities in both runs. Reject attribution when the inventory cannot be matched or a case proposed for attribution lacks a completed passing control result.
-- **FR-005** Record enough detail for a reviewer to reproduce the qualifying failures from the historical scope and verify green on the intended implemented state using the same proven data. An assertion match with different fixture content cannot satisfy the proof.
+- **FR-005** Record enough detail for a reviewer to reproduce the qualifying failures from the historical scope and verify green on the intended implemented state using the same proven data. The final PR head must retain the proven fixture data for every phase checked at landing. An intentional later fixture version requires independent red evidence in a separate PR based on the landed version.
 - **FR-006** Preserve qualifying evidence across the normal history fold and subsequent independent verification. Recompute it from the remapped revisions and reject missing or mismatched red records.
 - **FR-007** Keep existing direct-evidence records readable and replayable.
 
@@ -77,7 +78,7 @@ A reviewer can independently verify the qualifying red failures from their recor
 
 - **SC-001** A release-like mixed tests-only commit and a shared-data-only commit both record the intended unchanged assertions as red. In both cases each recorded case completes and passes in the control that varies only the attributed data. The post-fix replay turns those assertions green.
 - **SC-002** Tests reject every deliberately introduced unrelated, setup, load, inventory and identity failure in the acceptance cases. This includes a mixed-commit failure that persists when unrelated edits are preserved, an ineligible fixture or undiscovered declared consumer, a tracked input changed during setup, and controls that lack a completed pass for the exact case.
-- **SC-003** The representative phase passes independent red/green replay before and after the normal evidence-preserving fold actually remaps the recorded red and parent revisions. A later scope or data change does not substitute for the original proof.
+- **SC-003** The representative phase passes independent red/green replay before and after the normal evidence-preserving fold actually remaps the recorded red and parent revisions. A later scope edit preserves the historical selection. The earlier phase rejects a new fixture version on the same PR even with a locally passing later phase. A separately based PR with fresh proof can validate the new version.
 - **SC-004** Existing supported direct-red fixtures and their verdicts continue to pass the same checks.
 
 ## Assumptions

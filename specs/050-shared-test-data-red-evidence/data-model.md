@@ -10,4 +10,4 @@ A completed comparison names the effective candidate and comparator revisions, t
 
 ## Phase proof
 
-The existing red commit records and focused replay remain authoritative. The causal proof is additive and is rederived on replay from the red tree and its parent, including after a history fold. Final head scope is separate, retains the proven cases, and must carry the same changed fixture blobs for each assertion. The source and fixture identities both matter. Direct assertions remain valid through the existing classification and identity rules.
+The existing red commit records and focused replay remain authoritative. The causal proof is additive and is rederived on replay from the red tree and its parent, including after a history fold. Final head scope is separate and retains the proven cases. Every phase checked at landing uses the same final PR head, which must carry that phase's proven fixture blobs. A separate PR based on the landed original can establish its own fixture identity with independent proof. Direct assertions remain valid through the existing classification and identity rules.

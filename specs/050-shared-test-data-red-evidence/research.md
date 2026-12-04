@@ -12,6 +12,8 @@ Release red commit `1a24aa0b` changed `gates/test/fixtures/registry/ci.yml` and 
 
 The red commit already provides a stable place to keep its scope and fixture identities. The history fold preserves the relevant trees, so review can independently rediscover the historical selection without trusting a mutable phase checkout. Check the effective tracked input after setup because a correct Git object alone cannot prove what the worker receives.
 
+Landing replays every phase against the common final head. Replacing a proven fixture between phases would make the earlier proof unverifiable at that head. First land the original version with its proof, then prove the new fixture in a separate PR starting from the landed version.
+
 ## Alternatives considered
 
 - Broadening selection alone still cannot establish cause.
