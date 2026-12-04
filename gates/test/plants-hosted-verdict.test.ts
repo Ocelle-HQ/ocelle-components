@@ -74,6 +74,7 @@ describe("hosted Plants producer metadata binding", () => {
     const observed = uploadObservations();
     const [job] = observed.jobs;
     const [step] = job.steps;
+    if (!step) throw new Error("Upload test fixture must contain one step");
     const altered = [
       [],
       [job, { ...job, id: job.id + 1 }],
