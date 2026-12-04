@@ -121,7 +121,7 @@ export function planShards(files: readonly ChangedFile[], shadowGrouped = false)
 }
 
 function selectorPath(entry: string): string {
-  return /^(.*):\d+-\d+$/.exec(entry)?.[1] ?? entry;
+  return entry.slice(0, /:\d+-\d+$/.exec(entry)?.index);
 }
 
 /** Pair standard element-only jobs without changing any entry or its effective mutation range. */
@@ -130,14 +130,15 @@ export function compactElementShards(standard: readonly Shard[]): Shard[] {
   const elementOnly = (paths: readonly string[]) => paths.every((path) => path.startsWith("packages/elements/src/"));
   const plan: Shard[] = [];
   for (const [index, { shard, paths }] of remaining.entries()) {
-    const target = elementOnly(paths) ? remaining.findIndex((other, position) => position > index &&
+    const firstLater = index + 1;
+    const target = elementOnly(paths) ? remaining.slice(firstLater).findIndex((other) =>
       elementOnly(other.paths) && shard.files.length + other.shard.files.length <= maxEntries &&
       shard.lines + other.shard.lines <= maxLines && other.paths.every((path) => !paths.includes(path))) : -1;
     if (target === -1) {
       plan.push(shard);
       continue;
     }
-    const [paired] = remaining.splice(target, 1);
+    const [paired] = remaining.splice(firstLater + target, 1);
     if (paired !== undefined) plan.push({ files: [...shard.files, ...paired.shard.files], lines: shard.lines + paired.shard.lines });
   }
   return plan;

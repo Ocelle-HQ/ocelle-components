@@ -59,6 +59,7 @@ const initialRunErrors = [dryRunFailed, dryRunTimedOut, dryRunFailedSummary, "So
 
 function dryRunRecords(stream: string, pid: number): DryRunRecord[] {
   return stripVTControlCharacters(stream).split(/\r?\n/).flatMap((line) => {
+    // Stryker disable next-line ArrayDeclaration: equivalent, a fallback array's first item is discarded and the missing owner still rejects the line
     const [, hour, minute, second, owner, level, message] = dryRunLogger.exec(line) ?? [];
     if (owner !== String(pid) || (level !== "INFO" && level !== "ERROR") || message === undefined) return [];
     return [{ level, message, timestampSeconds: Number(hour) * 3600 + Number(minute) * 60 + Number(second) }];
@@ -79,6 +80,7 @@ export function initialTestRun(run: ToolRun, invocationMs: number): InitialTestR
   }
 
   if (complete.level === "INFO") {
+    // Stryker disable next-line ArrayDeclaration: equivalent, a fallback array's first item is discarded and the missing count and times still give an indeterminate outcome
     const [, count, net, overhead] = dryRunPassed.exec(complete.message) ?? [];
     const tests = Number(count);
     const elapsedMs = Number(net) + Number(overhead);
@@ -96,13 +98,16 @@ export function initialTestRun(run: ToolRun, invocationMs: number): InitialTestR
 /** The related-elements configuration inherits the JSON options. Stryker 10.1.1 defaults to 5 minutes. */
 export function dryRunLimitMs(config: string | undefined): number | undefined {
   try {
+    // Stryker disable next-line StringLiteral: equivalent, absent config returns undefined whether parsing yields null or throws on the empty string
     const settings: unknown = JSON.parse(config ?? "null");
     if (settings === null || typeof settings !== "object" || Array.isArray(settings)) return undefined;
     const minutes: unknown = "dryRunTimeoutMinutes" in settings ? settings.dryRunTimeoutMinutes : 5;
     if (typeof minutes !== "number" || minutes < 0) return undefined;
     const ms = minutes * 60_000;
     return Number.isFinite(ms) ? ms : undefined;
-  } catch {
+  }
+  // Stryker disable next-line BlockStatement: equivalent, an empty terminal catch also returns undefined on a parse failure
+  catch {
     return undefined;
   }
 }
