@@ -1,7 +1,7 @@
-{"mode":"head","revision":"c12b191cdb5492ea64e54efd3ff2ead85b85d8c3","input":"30208f059fb16a4e9a9add7aee05d51fed56d74ed4e392796ef20abca89896aa","selected":[{"project":"gates-integration","file":"gates/test/integration/story-replay-setup.test.ts"},{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-causal-replay.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"},{"project":"gates","file":"gates/test/story-runner-options.test.ts"},{"project":"gates","file":"gates/test/story-selection.test.ts"},{"project":"gates","file":"gates/test/story-snapshot.test.ts"},{"project":"gates","file":"gates/test/test-evidence.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":156.759}
+{"mode":"head","revision":"23cc036facbd7b23f7c4e4eb313ce5bcc00f1fd2","input":"f7f103139341add5d5212102bbc50a19c8e9b9bdbbb88dfb79aa65e761cc95af","selected":[{"project":"gates-integration","file":"gates/test/integration/story-replay-setup.test.ts"},{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-causal-replay.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"},{"project":"gates","file":"gates/test/story-runner-options.test.ts"},{"project":"gates","file":"gates/test/story-selection.test.ts"},{"project":"gates","file":"gates/test/story-snapshot.test.ts"},{"project":"gates","file":"gates/test/test-evidence.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":130.115}
 Switched to a new branch 'feature'
 Switched to a new branch 'upstream'
 Switched to branch 'feature'
 Switched to a new branch 'future-main'
-HEAD is now at 49d5a37 advance the shared main history
-HEAD is now at caf12b7 local criss-cross merge
+HEAD is now at 8b06fdf advance the shared main history
+HEAD is now at cc4300e local criss-cross merge
