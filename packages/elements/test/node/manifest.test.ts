@@ -2047,3 +2047,115 @@ export class Grand {
     });
   });
 });
+
+describe("generate(root) hosted superclass coverage", () => {
+  it("follows a parent-relative import through an ancestor in the same helper file", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-review.ts": `import { Middle as Middle } from "./helpers/ocelle-internal.ts";
+/** A review element.
+ * @tagname ocelle-review
+ */
+export class Review extends Middle {}`,
+      "packages/elements/src/helpers/ocelle-internal.ts": `import { Grand } from "../grand.ts";
+export class Local extends Grand {
+  /** The same-file property. */
+  local: string = "local";
+}
+export class Middle extends Local {
+  /** The immediate property. */
+  middle: string = "middle";
+}`,
+      "packages/elements/src/grand.ts": `export class Grand {
+  /** The parent-relative property. */
+  grand: string = "grand";
+}`,
+    });
+    const manifest = await generate(dir);
+    const modules = manifest.modules as Json[];
+    expect(modules.map(({ path, declarations }) => ({
+      path,
+      declarations: (declarations as Json[]).map(({ name, tagName, superclass, members }) => ({ name, tagName, superclass, members })),
+    }))).toEqual([{
+      path: "src/ocelle-review.ts",
+      declarations: [{
+        name: "Review", tagName: "ocelle-review", superclass: { name: "Middle", module: "/src/helpers/ocelle-internal.ts" },
+        members: [
+          { kind: "field", name: "middle", type: { text: "string" }, default: '"middle"', description: "The immediate property.", inheritedFrom: { name: "Middle", module: "src/helpers/ocelle-internal.ts" } },
+          { kind: "field", name: "local", type: { text: "string" }, default: '"local"', description: "The same-file property.", inheritedFrom: { name: "Local", module: "src/helpers/ocelle-internal.ts" } },
+          { kind: "field", name: "grand", type: { text: "string" }, default: '"grand"', description: "The parent-relative property.", inheritedFrom: { name: "Grand", module: "src/grand.ts" } },
+        ],
+      }],
+    }]);
+  });
+
+  it.each([
+    { kind: "an alias that changes the declaring name", binding: "Base as Parent", base: "Base", message: "the manifest analyzer cannot link aliased superclass Parent in src/ocelle-review.ts" },
+    { kind: "an undeclared import", binding: "Parent", base: "Other", message: "superclass Parent is not declared in src/helpers/base.ts" },
+  ])("rejects $kind with its exact diagnostic", async ({ binding, base, message }) => {
+    const dir = root({
+      "packages/elements/src/ocelle-review.ts": `import { ${binding} } from "./helpers/base.ts";
+/** A review element.
+ * @tagname ocelle-review
+ */
+export class Review extends Parent {}`,
+      "packages/elements/src/helpers/base.ts": `export class ${base} {}`,
+    });
+    await expect(generate(dir)).rejects.toThrow(new Error(message));
+  });
+
+  function linkedSourceRoot() {
+    const dir = root({
+      "packages/elements/src/ocelle-review.ts": `import { Base } from "./helpers/reference.ts";
+/** A review element.
+ * @tagname ocelle-review
+ */
+export class Review extends Base {}`,
+      "packages/elements/src/helpers/base.ts": `export class Base {
+  /** A property in the permitted tree. */
+  label: string = "inside";
+}`,
+      "packages/elements/outside.ts": "export class Base {}",
+    });
+    const pkg = join(dir, "packages/elements");
+    return { dir, pkg, link: join(pkg, "src/helpers/reference.ts") };
+  }
+
+  it("retains provenance for a linked source resolved inside src", async () => {
+    const { symlinkSync } = await import("node:fs");
+    const { dir, link } = linkedSourceRoot();
+    symlinkSync("base.ts", link);
+    const manifest = await generate(dir);
+    const modules = manifest.modules as Json[];
+    expect(modules.map(({ path, declarations }) => ({ path, members: (declarations as Json[])[0]?.members }))).toEqual([{
+      path: "src/ocelle-review.ts",
+      members: [{ kind: "field", name: "label", type: { text: "string" }, default: '"inside"', description: "A property in the permitted tree.", inheritedFrom: { name: "Base", module: "src/helpers/base.ts" } }],
+    }]);
+  });
+
+  it.each([
+    { label: "the package parent itself", target: "." },
+    { label: "a sibling file outside src", target: "outside.ts" },
+  ])("rejects a link that resolves to $label with the source-boundary diagnostic", async ({ target }) => {
+    const { symlinkSync } = await import("node:fs");
+    const { dir, pkg, link } = linkedSourceRoot();
+    symlinkSync(join(pkg, target), link);
+    await expect(generate(dir)).rejects.toThrow(new Error("superclass source escapes src/: helpers/reference.ts"));
+  });
+
+  it("rejects a duplicate class between selected source modules", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-first.ts": "export class Duplicate {}",
+      "packages/elements/src/ocelle-second.ts": "export class Duplicate {}",
+    });
+    await expect(generate(dir)).rejects.toThrow(new Error("ambiguous superclass declaration Duplicate in src/ocelle-first.ts and src/ocelle-second.ts"));
+  });
+
+  it("rejects a selected local class that has the same name as an external superclass", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-first.ts": `import { External } from "example-external";
+export class First extends External {}`,
+      "packages/elements/src/ocelle-second.ts": "export class External {}",
+    });
+    await expect(generate(dir)).rejects.toThrow(new Error("external superclass External conflicts with a selected class"));
+  });
+});

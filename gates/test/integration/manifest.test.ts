@@ -315,3 +315,18 @@ describe("manifest provenance when internal bases document the same names", () =
     });
   });
 });
+
+describe("normal Manifest gate hosted superclass coverage", () => {
+  it("uses the existing committed manifest, then reports an incompatible local alias as an invocation error", async () => {
+    const source = chainRoot();
+    writeExpected(source, expectedDeclaration());
+    expect(await checkChain(source)).toEqual({ code: 0, stdout: ["manifest: 1 element checked, no finding"], stderr: [] });
+    writeFileSync(join(source, "packages/elements/src/form-control.ts"), `import { Grand as Renamed } from "./chain/grand.ts";
+export class Middle extends Renamed {}`);
+    expect(await checkChain(source)).toEqual({
+      code: 2,
+      stdout: [],
+      stderr: ["manifest: could not run: the manifest analyzer cannot link aliased superclass Renamed in src/form-control.ts"],
+    });
+  });
+});
