@@ -825,3 +825,87 @@ describe("custom host outline geometry", () => {
     expect(inert(), "each pane excludes its own action and the action clear of both stays available").toEqual([true, true, false]);
   });
 });
+
+async function rectangularPaneFixture() {
+  const { canvas, pane, map, inert } = await customPaneFixture();
+  const action = (id: string) => {
+    const node = [...canvas.shadowRoot?.querySelectorAll("ocelle-workflow-node") ?? []].find((item) => item.nodeId === id);
+    const button = node?.shadowRoot?.querySelector("button");
+    if (button == null) throw new Error(`The rectangular fixture needs the ${id} action`);
+    return button;
+  };
+  const target = action("target");
+  const peer = action("peer");
+  canvas.style.width = `${String(canvas.offsetWidth)}px`;
+  const peerBox = peer.getBoundingClientRect();
+  const edge = peerBox.left + peerBox.width * 0.75;
+  pane.style.width = `${String(edge - pane.getBoundingClientRect().left)}px`;
+  pane.style.overflow = "hidden";
+  await refreshGeometry(canvas);
+
+  const measure = () => {
+    const frame = pane.getBoundingClientRect();
+    const left = frame.left + pane.clientLeft;
+    const top = frame.top + pane.clientTop;
+    const clip = { left, top, right: left + pane.clientWidth, bottom: top + pane.clientHeight };
+    const read = (button: HTMLButtonElement) => {
+      const { left, top, right, bottom } = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      const outset = Number.parseFloat(style.getPropertyValue("--ocelle-focus-width"))
+        + Number.parseFloat(style.getPropertyValue("--ocelle-focus-offset"));
+      const outline = { left: left - outset, top: top - outset, right: right + outset, bottom: bottom + outset };
+      return {
+        bounds: { left, top, right, bottom },
+        outline,
+        intersection: {
+          left: Math.max(left, clip.left), top: Math.max(top, clip.top),
+          right: Math.min(right, clip.right), bottom: Math.min(bottom, clip.bottom),
+        },
+      };
+    };
+    return { clip, target: read(target), peer: read(peer), liveClip: effectiveCanvasClip(map) };
+  };
+  return { canvas, pane, inert, measure };
+}
+
+describe("rectangular host effects on workflow actions", () => {
+  it.each(["grayscale(1)", "opacity(1)"])("keeps the fully contained native action available through %s", async (filter) => {
+    const { canvas, pane, inert, measure } = await rectangularPaneFixture();
+    const before = measure();
+    expect(getComputedStyle(pane).filter).toBe("none");
+    expect(before.target.intersection).toEqual(before.target.bounds);
+    expect(before.target.outline.left).toBeLessThan(before.target.bounds.left);
+    expect(isInsideCanvasClip(before.liveClip, before.target.outline), "the original full outline fits the live rectangular clip").toBe(true);
+    expect(before.peer.intersection.right).toBeLessThan(before.peer.bounds.right);
+    expect(before.peer.intersection.right).toBeGreaterThan(before.peer.bounds.left);
+    expect(inert().slice(0, 2), "the ordinary rectangular pane admits only the full action").toEqual([false, true]);
+
+    pane.style.filter = filter;
+    await refreshGeometry(canvas);
+
+    const after = measure();
+    expect(getComputedStyle(pane).filter).toBe(filter);
+    expect(after).toEqual(before);
+    expect(isInsideCanvasClip(after.liveClip, after.target.outline), "the same full outline fits the live filtered clip").toBe(true);
+    expect(inert().slice(0, 2), "the verified filter retains native eligibility only for the full outline").toEqual([false, true]);
+  });
+
+  it.each([
+    ["filter", "opacity(0)"],
+    ["filter", "blur(1px)"],
+    ["mask-image", "linear-gradient(to right, black 50%, transparent 50%)"],
+  ] as const)("withholds native eligibility under applied %s %s", async (property, effect) => {
+    const { canvas, pane, inert, measure } = await rectangularPaneFixture();
+    const before = measure();
+    expect(getComputedStyle(pane).getPropertyValue(property)).toBe("none");
+    expect(inert().slice(0, 2)).toEqual([false, true]);
+
+    pane.style.setProperty(property, effect);
+    await refreshGeometry(canvas);
+
+    const applied = getComputedStyle(pane).getPropertyValue(property);
+    expect(property === "mask-image" ? applied.startsWith("linear-gradient(") : applied === effect).toBe(true);
+    expect(measure()).toEqual(before);
+    expect(inert().slice(0, 2), "an applied effect without paint proof cannot admit the action").toEqual([true, true]);
+  });
+});

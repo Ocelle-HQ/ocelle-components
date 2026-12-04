@@ -4105,3 +4105,249 @@ describe("workflow canvas named handoff through a strict-CSP host clip", { timeo
         stream: [proposal], action: null, diagnostics: clean });
   });
 });
+
+async function builtRectangularEffects(canvas: Locator) {
+  const review = canvas.locator("ocelle-workflow-node").nth(0).locator("button");
+  const publish = canvas.locator("ocelle-workflow-node").nth(1).locator("button");
+  const original = await review.elementHandle();
+  await canvas.evaluate(async (element: OcelleWorkflowCanvas) => {
+    const pane = element.parentElement;
+    const root = pane?.getRootNode();
+    const nodes = element.shadowRoot?.querySelectorAll("ocelle-workflow-node");
+    const review = nodes?.[0]?.shadowRoot?.querySelector("button");
+    const publish = nodes?.[1]?.shadowRoot?.querySelector("button");
+    if (pane == null || !(root instanceof ShadowRoot) || review == null || publish == null) {
+      throw new Error("The rectangular paint fixture needs the pane and both original actions");
+    }
+    await document.fonts.ready;
+    const peer = publish.getBoundingClientRect();
+    const frame = pane.getBoundingClientRect();
+    const width = peer.left + peer.width * 0.75 - frame.left;
+    const height = element.getBoundingClientRect().height * 0.9;
+    const style = new CSSStyleSheet();
+    style.replaceSync(`#pane { inline-size: ${String(width)}px; block-size: ${String(height)}px; overflow: hidden; }`);
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, style];
+    pane.scrollTop = 7;
+
+    const input: { type: string; key?: string; target: string; trusted: boolean; point?: [number, number] }[] = [];
+    const listen = (event: MouseEvent | KeyboardEvent) => {
+      const path = event.composedPath();
+      const target = path.includes(review) ? "review" : path.includes(publish) ? "publish" : path.includes(pane) ? "pane" : "other";
+      const origin = event instanceof KeyboardEvent ? { key: event.key } : { point: [event.clientX, event.clientY] as [number, number] };
+      input.push({ type: event.type, target, trusted: event.isTrusted, ...origin });
+      element.dataset.rectangularInput = JSON.stringify(input);
+    };
+    document.addEventListener("keydown", listen, true);
+    document.addEventListener("click", listen, true);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  return { review, publish, original };
+}
+
+async function builtRectangularGeometry(canvas: Locator) {
+  return canvas.evaluate((element: OcelleWorkflowCanvas) => {
+    const pane = element.parentElement;
+    const nodes = element.shadowRoot?.querySelectorAll("ocelle-workflow-node");
+    const review = nodes?.[0]?.shadowRoot?.querySelector("button");
+    const publish = nodes?.[1]?.shadowRoot?.querySelector("button");
+    if (pane === null || review == null || publish == null) throw new Error("Missing the measured rectangular fixture");
+    const { left, top } = pane.getBoundingClientRect();
+    const clip = { left, top, right: left + pane.clientWidth, bottom: top + pane.clientHeight };
+    const measure = (button: HTMLButtonElement) => {
+      const { left, top, right, bottom } = button.getBoundingClientRect();
+      const css = getComputedStyle(button);
+      const outset = Number.parseFloat(css.getPropertyValue("--ocelle-focus-width"))
+        + Number.parseFloat(css.getPropertyValue("--ocelle-focus-offset"));
+      return {
+        bounds: { left, top, right, bottom },
+        fullOutline: outset > 0 && clip.left < left - outset && clip.top < top - outset
+          && right + outset < clip.right && bottom + outset < clip.bottom,
+        intersection: {
+          left: Math.max(left, clip.left), top: Math.max(top, clip.top),
+          right: Math.min(right, clip.right), bottom: Math.min(bottom, clip.bottom),
+        },
+      };
+    };
+    return { clip, review: measure(review), publish: measure(publish) };
+  });
+}
+
+async function applyBuiltRectangularEffect(canvas: Locator, property: "filter" | "mask-image", value: string) {
+  return canvas.evaluate(async (element: OcelleWorkflowCanvas, { property, value }) => {
+    const pane = element.parentElement;
+    const root = pane?.getRootNode();
+    if (pane == null || !(root instanceof ShadowRoot)) throw new Error("Missing the rectangular effect pane");
+    const effect = new CSSStyleSheet();
+    effect.replaceSync(`#pane.effect { ${property}: ${value}; }`);
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, effect];
+    pane.classList.add("effect");
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await element.updateComplete;
+    return getComputedStyle(pane).getPropertyValue(property);
+  }, { property, value });
+}
+
+async function builtRectangularRing(page: Page, original: ElementHandle<HTMLElement | SVGElement>, filter: string) {
+  const ring = await original.evaluate((button, filter) => {
+    const box = button.getBoundingClientRect();
+    const css = getComputedStyle(button);
+    const distance = Number.parseFloat(css.outlineOffset) + Number.parseFloat(css.outlineWidth) / 2;
+    const centerX = (box.left + box.right) / 2;
+    const centerY = (box.top + box.bottom) / 2;
+    const sample = document.createElement("canvas").getContext("2d");
+    if (sample === null) throw new Error("The browser cannot represent the filtered focus color");
+    sample.filter = filter;
+    sample.fillStyle = css.outlineColor;
+    sample.fillRect(0, 0, 1, 1);
+    return {
+      visible: button.isConnected && button.matches(":focus-visible") && css.outlineStyle === "solid",
+      rgba: [...sample.getImageData(0, 0, 1, 1).data],
+      points: [[centerX, box.top - distance, 0, -1], [box.right + distance, centerY, 1, 0],
+        [centerX, box.bottom + distance, 0, 1], [box.left - distance, centerY, -1, 0]] as const,
+    };
+  }, filter);
+  const image = PNG.sync.read(await page.screenshot());
+  const alpha = (ring.rgba[3] ?? 0) / 255;
+  const pixel = (x: number, y: number, channel: number) => image.data[(Math.floor(y) * image.width + Math.floor(x)) * 4 + channel];
+  return ring.points.map(([x, y, nx, ny]) => ring.visible && alpha > 0 && [-1, 0, 1].some((dx) => {
+    return [-1, 0, 1].some((dy) => [-4, 4].some((distance) => ring.rgba.slice(0, 3).every((foreground, channel) => {
+      const background = pixel(x + nx * distance, y + ny * distance, channel) ?? 0;
+      const actual = pixel(x + dx, y + dy, channel) ?? 0;
+      return Math.abs(actual - (foreground * alpha + background * (1 - alpha))) <= 2;
+    })));
+  }));
+}
+
+async function rectangularClick(page: Page, part: { left: number; right: number; top: number; bottom: number }) {
+  const point = [Math.floor((part.left + part.right) / 2), Math.floor((part.top + part.bottom) / 2)] as const;
+  await page.mouse.click(...point);
+  return { type: "click", target: "pane", trusted: true, point };
+}
+
+function rectangularInput(canvas: Locator): Promise<readonly unknown[]> {
+  return canvas.evaluate((element) => JSON.parse(element.dataset.rectangularInput ?? "[]") as readonly unknown[]);
+}
+
+async function builtRectangularEffectSample(canvas: Locator, page: Page) {
+  const [x, y] = await canvas.evaluate((element) => {
+    const pane = element.parentElement;
+    const root = pane?.getRootNode();
+    if (pane == null || !(root instanceof ShadowRoot)) throw new Error("Missing the pane's paint witness surface");
+    const style = new CSSStyleSheet();
+    style.replaceSync(`#pane { position: relative; }
+      #fixture-effect-swatch { position: absolute; left: ${String(Math.floor(pane.clientWidth * 0.75))}px; top: 24px;
+        width: 3px; height: 3px; background: rgb(255, 0, 255); z-index: 20; pointer-events: none; }`);
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, style];
+    const swatch = element.ownerDocument.createElement("span");
+    swatch.id = "fixture-effect-swatch";
+    swatch.setAttribute("aria-hidden", "true");
+    pane.append(swatch);
+    const box = swatch.getBoundingClientRect();
+    return [Math.floor(box.left + box.width / 2), Math.floor(box.top + box.height / 2)] as const;
+  });
+  return async () => {
+    const image = PNG.sync.read(await page.screenshot());
+    const start = (y * image.width + x) * 4;
+    return [...image.data.subarray(start, start + 3)];
+  };
+}
+
+describe("workflow canvas rectangular host effects in the strict-CSP aggregate", () => {
+  it.each(["grayscale(1)", "opacity(1)"])("retains the original fully painted native action through %s", async (filter) => {
+    const { page, finish } = await mount(true);
+    const canvas = page.locator("#canvas");
+    const { review, publish, original } = await builtRectangularEffects(canvas);
+    const before = await controlledState(canvas);
+    const geometry = await builtRectangularGeometry(canvas);
+    const intersection = [await observeClipping(review), await observeClipping(publish)];
+    expect(before.scroll).toEqual([0, 7]);
+    expect(geometry.review.fullOutline).toBe(true);
+    expect(geometry.review.intersection).toEqual(geometry.review.bounds);
+    expect(geometry.publish.fullOutline).toBe(false);
+    expect(geometry.publish.intersection.right).toBeLessThan(geometry.publish.bounds.right);
+    expect(geometry.publish.intersection.right).toBeGreaterThan(geometry.publish.bounds.left);
+    expect(intersection[0]?.intersectionRatio).toBe(1);
+    const peerRatio = intersection[1]?.intersectionRatio ?? 0;
+    expect(peerRatio).toBeGreaterThan(0);
+    expect(peerRatio).toBeLessThan(1);
+    expect(await canvasActionNames(page)).toEqual(["Initial review"]);
+    const reveal = page.getByRole("button", { name: "Reveal step" });
+    await reveal.evaluate((button: HTMLButtonElement) => { button.focus({ preventScroll: true }); });
+    await page.keyboard.press("Tab");
+    expect(await original.evaluate((button) => button.matches(":focus-visible"))).toBe(true);
+    expect(await builtRectangularRing(page, original, "none")).toEqual([true, true, true, true]);
+    await reveal.evaluate((button: HTMLButtonElement) => { button.focus({ preventScroll: true }); });
+    const oldInputCount = (await rectangularInput(canvas)).length;
+
+    expect(await applyBuiltRectangularEffect(canvas, "filter", filter)).toBe(filter);
+    expect(await builtRectangularGeometry(canvas)).toEqual(geometry);
+    expect([await observeClipping(review), await observeClipping(publish)]).toEqual(intersection);
+    expect(await requests(page), "a host-only filter update emits no requests").toEqual([]);
+
+    const names = await canvasActionNames(page);
+    await page.keyboard.press("Tab");
+    const originalFocused = await original.evaluate((button) => button.isConnected && button.matches(":focus-visible"));
+    const painted = await builtRectangularRing(page, original, filter);
+    if (originalFocused) {
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
+    }
+    const beforePeer = await requests(page);
+    const peerGesture = await rectangularClick(page, geometry.publish.intersection);
+    const focusedPeer = await publish.evaluate((button: HTMLButtonElement) => {
+      button.focus({ preventScroll: true });
+      return button.matches(":focus");
+    });
+    expect(focusedPeer, "the partly painted peer cannot take native focus").toBe(false);
+    expect(await requests(page), "a trusted click in the exposed part of the peer emits no selection").toEqual(beforePeer);
+    expect(await rectangularInput(canvas)).toEqual(expect.arrayContaining([peerGesture]));
+    expect(await controlledState(canvas)).toEqual(before);
+    expect(await finish()).toEqual(clean);
+    const input = (await rectangularInput(canvas)).slice(oldInputCount);
+    expect({ names, originalFocused, painted, selection: beforePeer, input },
+      "the verified filter retains raw AX, trusted keyboard entry and activation, and every painted edge on the original action").toMatchObject({
+      names: ["Initial review"], originalFocused: true, painted: [true, true, true, true],
+      selection: [{ type: selection, detail: { nodeId: "review" } }],
+      input: expect.arrayContaining([
+        { type: "keydown", key: "Tab", target: "pane", trusted: true },
+        { type: "keydown", key: "Enter", target: "review", trusted: true },
+        { type: "click", target: "review", trusted: true, point: [0, 0] },
+      ]) as unknown,
+    });
+  });
+
+  it.each([
+    ["filter", "opacity(0)"],
+    ["filter", "blur(1px)"],
+    ["mask-image", "linear-gradient(to right, black 50%, transparent 50%)"],
+  ] as const)("withholds native focus and activation with applied %s %s", async (property, effect) => {
+    const { page, finish } = await mount(true);
+    const canvas = page.locator("#canvas");
+    await builtRectangularEffects(canvas);
+    const samplePaint = await builtRectangularEffectSample(canvas, page);
+    const originalPaint = await samplePaint();
+    const before = await controlledState(canvas);
+    const geometry = await builtRectangularGeometry(canvas);
+    expect(originalPaint).toEqual([255, 0, 255]);
+    expect(geometry.review.fullOutline).toBe(true);
+    expect(await canvasActionNames(page)).toEqual(["Initial review"]);
+
+    const applied = await applyBuiltRectangularEffect(canvas, property, effect);
+    expect(property === "mask-image" ? applied.startsWith("linear-gradient(") : applied === effect).toBe(true);
+    expect(await samplePaint(), "the applied host effect changes the real swatch pixels").not.toEqual(originalPaint);
+    expect(await builtRectangularGeometry(canvas)).toEqual(geometry);
+    expect(await requests(page)).toEqual([]);
+    await page.getByRole("button", { name: "Reveal step" })
+      .evaluate((button: HTMLButtonElement) => { button.focus({ preventScroll: true }); });
+    await page.keyboard.press("Tab");
+    const focused = await focusedId(page);
+    const gesture = await rectangularClick(page, geometry.review.intersection);
+
+    expect(await canvasActionNames(page)).toEqual([]);
+    expect(focused).toBeNull();
+    expect(await rectangularInput(canvas)).toEqual(expect.arrayContaining([gesture]));
+    expect(await requests(page)).toEqual([]);
+    expect(await controlledState(canvas)).toEqual(before);
+    expect(await finish()).toEqual(clean);
+  });
+});
