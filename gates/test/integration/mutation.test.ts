@@ -365,6 +365,57 @@ it("owns both complete original reports when identical selections finish in reve
   }
 }, timeout);
 
+it("keeps same-span original replacements and ordinary and static activation distinct in the native report", async () => {
+  const { root, base } = mutationRepo();
+  const source = "gates/lib/recheck-activation.ts";
+  writeFileSync(join(root, source), [
+    'export const bootLabel = "loaded";',
+    "export function label(value: number): string {",
+    '  if (value > 0) return "positive";',
+    '  return "other";',
+    "}",
+    "",
+  ].join("\n"));
+  writeFileSync(join(root, "gates/test/recheck-activation.test.ts"), [
+    'import { expect, it } from "vitest";',
+    'import { bootLabel, label } from "../lib/recheck-activation.ts";',
+    'it("retains the startup value", () => expect(bootLabel).toBe("loaded"));',
+    'it("labels a positive number", () => expect(label(1)).toBe("positive"));',
+  ].join("\n"));
+  const configPath = join(root, "stryker.config.json");
+  const config = JSON.parse(readFileSync(configPath, "utf8")) as object;
+  writeFileSync(configPath, JSON.stringify({ ...config, concurrency: 1 }));
+  git(root, ["add", "-A"]);
+  git(root, ["commit", "-q", "-m", "original activation fixture"]);
+
+  const result = await runGate("gates/bin/mutation.ts", ["--root", root, "--base", base, "--files", source], { cwd: root, env: baseEnv() });
+  expect(result.code).toBe(1);
+  expect(result.stderr).toEqual([expect.stringMatching(passedBaseline)]);
+  expect(result.stdout).toContain(`${source}:3: mutation: ConditionalExpression: Survived: replaced by true`);
+
+  const raw = JSON.parse(readFileSync(join(root, "reports/mutation/mutation.json"), "utf8")) as {
+    readonly files: Readonly<Record<string, { readonly mutants: readonly {
+      readonly mutatorName: string;
+      readonly replacement: string;
+      readonly status: string;
+      readonly static: boolean;
+      readonly location: { readonly start: { readonly line: number; readonly column: number }; readonly end: { readonly line: number; readonly column: number } };
+    }[] } | undefined>>;
+  };
+  const mutants = raw.files[source]?.mutants ?? [];
+  const siblings = mutants.filter(({ mutatorName }) => mutatorName === "ConditionalExpression")
+    .sort((left, right) => left.replacement.localeCompare(right.replacement));
+  expect(siblings).toMatchObject([
+    { replacement: "false", status: "Killed", static: false, location: { start: { line: 3 }, end: { line: 3 } } },
+    { replacement: "true", status: "Survived", static: false, location: { start: { line: 3 }, end: { line: 3 } } },
+  ]);
+  expect(siblings[0]?.location).toEqual(siblings[1]?.location);
+  expect(mutants).toContainEqual(expect.objectContaining({
+    mutatorName: "StringLiteral", replacement: '""', status: "Killed", static: true,
+    location: expect.objectContaining({ start: expect.objectContaining({ line: 1 }) }),
+  }));
+}, timeout);
+
 describe("full mutation compaction with a bounded real Stryker fixture", () => {
   it("preserves the real seeded survivor and blocking exit across the two standard selectors and their pair", async () => {
     const root = tempDir("compact-mutation");
