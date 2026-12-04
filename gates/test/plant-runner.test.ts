@@ -1080,6 +1080,29 @@ describe("affectedPlants: audited local inputs (op 059)", () => {
     ]);
   });
 
+  it("falls back for the first path with an applicable registered release family missing from the inventory", () => {
+    const changelogPath = "packages/elements/CHANGELOG.md";
+    const readmePath = "packages/elements/README.md";
+    const registered = [...gates, ...release];
+    const unit = { name: "unit-tests/pass-repository" };
+    const pack = { name: "pack-contents/pass-repository" };
+    const readiness = { name: "release-readiness/pass-repository" };
+    const base = JSON.stringify(elements);
+    const metadata = entry(base, JSON.stringify({ ...elements, description: "Package text" }));
+    const addedExports = entry(base, JSON.stringify({ ...elements, exports: nextExports }));
+    expect([
+      affectedPlants({ plants: [unit, pack], gates: registered, changed: [vitest, changelogPath], rootVitestModified: true }),
+      affectedPlants({ plants: [unit, readiness], gates: registered, changed: [readmePath] }),
+      affectedPlants({ plants: [unit, readiness], gates: registered, changed: [elementsManifest], manifestChanges: metadata }),
+      affectedPlants({ plants: [unit, readiness], gates: registered, changed: [elementsManifest], manifestChanges: addedExports }),
+    ]).toEqual([
+      { full: { path: changelogPath, reason: "not mapped" } },
+      { full: { path: readmePath, reason: "not mapped" } },
+      { full: { path: elementsManifest, reason: "not mapped" } },
+      { full: { path: elementsManifest, reason: "not mapped" } },
+    ]);
+  });
+
   it("fails closed for malformed, ambiguous and material manifest changes", () => {
     const base = JSON.stringify(elements);
     const broken = [
