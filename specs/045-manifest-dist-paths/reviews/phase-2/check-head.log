@@ -1,0 +1,1 @@
+{"mode":"head","revision":"5adcfaa1c8ca47fce19ab0ff0e8aaca49a53bead","input":"347d7388dc89d66a5e220997876362faf8a5ae2a1c152b2738a3ac5731ad3ceb","selected":[{"project":"elements-node","file":"packages/elements/test/node/changelog.test.ts"},{"project":"elements-node","file":"packages/elements/test/node/readme.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":5.156}
