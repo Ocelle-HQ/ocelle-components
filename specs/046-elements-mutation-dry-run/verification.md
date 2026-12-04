@@ -55,3 +55,7 @@ The third advisory comparison matched all eight jobs and still reported `firstUs
 ## Round seven current-main checks
 
 Both stock replays passed all eight selected head files at `819180c27d6c4a28441b6855d609183aaf5a169f` with main `7913a21c3ac49da8c07e4d90bf52d9529ae5ff97`. All 59 historical assertion identities match the prior signed receipts. Phase 1 also retained the expected pre-scaffold missing-module result. The additional selected file exercises the ordinary advisory CLI entry in a child process. The signed reviews approve the scoped changes. The earlier stock shard cancelled after reporting a receipt finding. Fresh exact required Mutation, Plants and SonarCloud results remain due for #38. [Phase 1 replay](reviews/phase-1/tdd-check.json) · [Phase 2 replay](reviews/phase-2/tdd-check.json) · [Landing review](reviews/landing/round-6.md)
+
+## Round eight current-main checks
+
+Both replays on `160c05f0460710eed0f7be11cc8e3710d7ce86bc` preserved all 59 historical assertion identities and passed all eight files in each head. All 158 ordinary report cases passed before and after the recognizer relocation. Scoped Code lint, Test lint and repository Typecheck passed. The bounded local stock run ended at the workspace memory watchdog without a verdict. The signed reviews approve the scoped change for fresh required CI. [Stock proof](reviews/phase-2/round-8-stock-proof.md) · [Phase review](reviews/phase-2/round-8.md) · [Landing review](reviews/landing/round-7.md)
