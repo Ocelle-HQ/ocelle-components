@@ -18,3 +18,9 @@
 - [X] T013 [P] [US1] Add signed ordinary composer assertion and range controls in `gates/test/story-helper-compose-coverage.test.ts` only. Prerequisite T012's shared scope, with separate file ownership.
 - [X] T014 [P] [US1] Add signed ordinary descriptor and parser controls in `gates/test/story-helper-descriptor-coverage.test.ts` only. Prerequisite T012's shared scope, with separate file ownership.
 - [ ] T015 [US1] Integrate signed T012–T014 handoffs and verify normal discovery, the unchanged canonical proof, separate #29 and #111 compatibility, and current exact required gates. Integration owner writes phase receipts and task status. Independent reviewers write separate reviews.
+
+- [ ] T016 [P] [US1] Add signed ordinary producer assertion-binding controls in `gates/test/story-helper-assertion-binding.test.ts` only. Prerequisite [round 7 scope](reviews/phase-1/round-7-stock-plan.md).
+- [ ] T017 [P] [US1] Add signed ordinary historical cache reuse and precise refusal controls in `gates/test/story-helper-cache-coverage.test.ts` only. Prerequisite the shared round 7 scope.
+- [ ] T018 [P] [US1] Add signed ordinary exact committed-file controls in `gates/test/story-helper-committed-file-coverage.test.ts` only. Prerequisite the shared round 7 scope.
+- [ ] T019 [P] [US1] Classify the real descriptor cancellation and 61–90 per-mutant timeouts from current stock evidence. Retain earlier reports and propose only exact, proven compatible improvements. Evidence owner writes an isolated phase review receipt. No product or required workflow edits in this task.
+- [ ] T020 [US1] Integrate signed T016–T018 returns and T019 evidence, replay current main, verify native and stock discovery, preserve the earlier consumer proof and obtain exact complete CI and independent review. Integration owner writes phase evidence and task state.
