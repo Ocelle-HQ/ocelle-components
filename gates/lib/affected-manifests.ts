@@ -48,7 +48,7 @@ function manifest(path: string, text: string): Fields | undefined {
     const data: unknown = JSON.parse(text);
     if (!object(data) || data.name !== shape.name || data.type !== "module" || (path !== "package.json" && typeof data.version !== "string")) return undefined;
     // A valid JSON escape never has a line terminator immediately after the backslash.
-    const tokenText = text.replace(/"(?:[^"\\]|\\.)*"|[ \t\r\n]/g, (token) => token[0] === '"' ? token : "");
+    const tokenText = text.replace(/"(?:[^"\\]|\\.)*"|[ \t\r\n]/g, (token) => token.trim());
     if (JSON.stringify(data) !== tokenText) return undefined;
     return Object.entries(data).every(([key, value]) => shape.fields.includes(key) && fieldChecks.get(key)?.(value) === true) ? data : undefined;
   } catch {
