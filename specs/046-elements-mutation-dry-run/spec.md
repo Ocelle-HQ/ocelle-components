@@ -53,7 +53,7 @@ A maintainer can see what the initial test run did, how long it took, and whethe
 - **FR-001** Evaluate a candidate that reduces redundant initial test work for representative element changes. Retain the required Mutation testing check and the complete control.
 - **FR-002** Preserve changed-source selection, shard entry bounds, configured limits, per-mutant verdict policy, and documented exit semantics.
 - **FR-003** Adopt the faster path in required CI only when the matched comparison meets the parity and performance criteria in SC-001 and SC-002 and the failure cases meet SC-003. The comparison includes known failures and static, indirect, and browser coverage.
-- **FR-004** Verify that evidence used to enable the faster path is complete and belongs to the exact run inputs. Use the complete control or fail closed when that evidence cannot be established.
+- **FR-004** Verify independently that evidence used to enable the faster path is complete and belongs to the exact current run inputs. Use the complete control or fail closed when that evidence cannot be established.
 - **FR-005** Report the initial-run duration when a reliable measurement exists. Distinguish deadlines from failed tests only when supported by the evidence, and keep both outcomes blocking.
 - **FR-006** Record the equivalent button range, its derivation if the current range differs from the historical one, each matched timing result, and remaining headroom. Resolve #55 only when the required path meets SC-005.
 - **FR-007** If any adoption criterion is missed or lacks evidence, keep the faster path advisory and retain the full required control. Publish the evidence, the unmet criteria, and the decision to leave #40 open. Deliver the independently verified diagnostics for #38.
@@ -68,11 +68,11 @@ A maintainer can see what the initial test run did, how long it took, and whethe
 
 ### Measurable Outcomes
 
-- **SC-001** For required adoption, the matched comparison records zero missing, extra, or changed mutation outcomes and the same overall verdict for each representative range.
-- **SC-002** For required adoption, the matched candidate spends less aggregate runner time on initial tests than the control across measured element shards, and its measured required-job critical path is no longer. Publish both measurements and the slowest shard's headroom whether or not the candidate qualifies.
+- **SC-001** For required adoption, the matched comparison demonstrates that every required coverage case ran, records zero missing, extra, or changed mutation outcomes, and shows the same overall verdict for each representative range.
+- **SC-002** For required adoption, the matched candidate spends less aggregate runner time on initial tests than the control across measured element shards. A matched comparison of complete plans shows that the elapsed time from the same workflow start boundary to the required verdict is no longer. Publish the measurements available and the slowest shard's headroom whether or not the candidate qualifies.
 - **SC-003** For required adoption, every tested missing, mismatched, or incomplete-evidence case exercises the full control or produces a blocking result.
 - **SC-004** Each diagnostic scenario emits the expected cause and available timing. A failed or uncertain initial run remains blocking.
-- **SC-005** Publish each button-range job's elapsed time and headroom against the existing limit. Close #55 only if all measured attempts on the required path pass and 1.5 times the longest complete job fits within the existing limit. This uses op 015's approved margin for runner variation. If the required path lacks enough matched measurements or misses that margin, leave #55 open and report the evidence.
+- **SC-005** Account for every expected button-range job. Publish each observed conclusion, available elapsed time, and headroom against the existing limit. Close #55 only if every expected job on the required path passes and 1.5 times the longest complete job fits within the existing limit. This uses op 015's approved margin for runner variation. Failed, cancelled, or missing required-path jobs leave #55 open.
 
 ## Assumptions
 

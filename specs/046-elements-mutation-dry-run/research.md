@@ -8,7 +8,7 @@ Compare compaction across files of compatible whole standard shards. Retain all 
 
 The existing planner scans path-sorted entries and considers only its last shard. Multiple separate ranges in adjacent files can leave otherwise compatible jobs underfilled. Two independent 60-line changes can produce three jobs, then compact to two by pairing the first and last jobs across different files. The compaction removes one full initial test run and preserves the planner's one-range-per-file rule.
 
-A projection over the #105 squash diff identified 9 compatible pairs among 37 element-only jobs. The #110 squash diff has one compatible pair among five element-only jobs. Several other recent diffs have no compatible pairs. These counts establish eligible cases, not reduced elapsed time or mutation parity. Combining work can lengthen the longest job, so report both aggregate seconds and critical path.
+A projection over the #105 squash diff identified 9 compatible pairs among 37 element-only jobs. The #110 squash diff has one compatible pair among five element-only jobs. Several other recent diffs have no compatible pairs. These counts identify where pairing is possible. Combining work can lengthen the longest job, so establish parity and measure aggregate initial-run work, then use matched complete plans to verify the required verdict's critical path before adoption.
 
 ## Alternatives considered
 
@@ -19,4 +19,4 @@ A projection over the #105 squash diff identified 9 compatible pairs among 37 el
 
 ## Diagnostic source
 
-Stryker's pinned DryRunExecutor distinguishes a reached deadline from a failed initial test run in its own log markers. It can later print a generic failure summary for both. Use the specific markers only when independently attributable to that process and configuration. Keep existing report classification authoritative.
+Stryker's pinned `DryRunExecutor` distinguishes a reached deadline from a completed baseline with failed tests in its own log records. Later generic summaries or forwarded test text cannot establish which branch ran. Normalize terminal color and attribute the complete logger envelope and a matching start to the same process, invocation, stream and configuration. Check the effective configuration for the configured deadline. Exercise both real branches through the gate with the pinned runner and keep the existing report classification authoritative.
