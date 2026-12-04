@@ -373,4 +373,5 @@ export function runFirstUseLedger(argv: readonly string[]): number {
   }
 }
 
+// Stryker disable next-line ConditionalExpression: process boundary, the Node subprocess in gates/test/mutation-first-use-ledger-window-coverage.test.ts "writes the exact JSON report and exits distinctly for matched and rejected observations" requires the real main entry
 if (import.meta.main) process.exitCode = runFirstUseLedger(process.argv);
