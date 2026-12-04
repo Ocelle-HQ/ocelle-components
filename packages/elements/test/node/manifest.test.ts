@@ -1,6 +1,5 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { isDeepStrictEqual } from "node:util";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
@@ -2151,6 +2150,14 @@ interface GeneratedModule {
   exports?: Json[];
 }
 
+/** A copy of a JSON value with every object's keys in code-point order, as the generator serialises them. */
+function keysSorted(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(keysSorted);
+  if (value === null || typeof value !== "object") return value;
+  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return Object.fromEntries(entries.map(([key, inner]) => [key, keysSorted(inner)]));
+}
+
 /** The `define(<tag>, <Class>)` call of an element source, with `satisfies` unwrapped, or undefined. */
 function defineCall(text: string): { tag: string; name: string } | undefined {
   const call = /\bdefine\(\s*"([^"]+)"(?:\s+satisfies\s+[^,]+?)?\s*,\s*(\w+)\s*\)/.exec(text);
@@ -2179,9 +2186,9 @@ describe("generate(root) on the repository's element source: shipped paths and d
       const defined = (module.exports ?? []).filter((each) => each.kind === "custom-element-definition");
       tags.push(...defined.map((each) => String(each.name)));
       const call = defineCall(readFileSync(sourceFile(module.path), "utf8"));
-      found.push({ path: module.path, defined, call: call === undefined ? undefined : [definition(call.tag, call.name, module.path)] });
+      found.push({ path: module.path, defined, call: call === undefined ? undefined : [keysSorted(definition(call.tag, call.name, module.path))] });
     }
-    expect(found.filter((each) => !isDeepStrictEqual(each.defined, each.call)).map((each) => each.path)).toEqual([]);
+    expect(found.filter((each) => JSON.stringify(each.defined) !== JSON.stringify(each.call)).map((each) => each.path)).toEqual([]);
     expect(found.filter((each) => each.call === undefined).map((each) => each.path)).toEqual([]);
     expect({ count: tags.length, duplicates: tags.filter((tag, index) => tags.indexOf(tag) !== index) }).toEqual({ count: 52, duplicates: [] });
   });
