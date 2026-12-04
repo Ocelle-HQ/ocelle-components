@@ -2,8 +2,14 @@
 
 | ID | Resolution | Red test | Where |
 | --- | --- | --- | --- |
-| R3-01 | Planned | The real `--verdict` rejects U+00A0 before the first pipe and after the last pipe of the required delimiter, with all shard reports passing. | `gates/test/integration/plants.test.ts`, `gates/lib/ci-checks-contract.ts` |
-| R3-02 | Planned | The real `--verdict` rejects the required inventory inside a raw HTML preformatted block while the helper inventory remains visible and all shard reports pass. | `gates/test/integration/plants.test.ts`, `gates/lib/ci-checks-contract.ts` |
+| R3-01 | fixed | The real `--verdict` rejects U+00A0 before the first pipe and after the last pipe of the required delimiter, with all shard reports passing. | `gates/test/integration/plants.test.ts`, `gates/lib/ci-checks-contract.ts` |
+| R3-02 | fixed | The real `--verdict` rejects the required inventory inside a raw HTML preformatted block while the helper inventory remains visible and all shard reports pass. | `gates/test/integration/plants.test.ts`, `gates/lib/ci-checks-contract.ts` |
+
+Signed test-only commit `ed4ec042853faf6cf365f61db385ca549ddc5b21` recorded the three intended assertion failures through `red.sh 1 fix-3`. Each variant returned the ordinary passing aggregate on the base. The correction rejects them with their exact contract findings. The visible aligned inventory with inline and historical examples still passes. [Recorded red run](red-fix-3.log)
+
+The five focused suites passed all 303 cases. Typecheck and scoped Code and Test lint passed. The independent real CLI and GFM replay passed the reported variants and retained controls. The live registry and the normalized exact PR #121 registry both matched, with 18 and 21 gate IDs respectively and the escaped release description retained. The complete affected list again selected 331 cases, and all 13 registry-only Plants matched their expectations. [Plants evidence](plants.md)
+
+Local Mutation was left to the standing CI-first path for this correction. Canonical final replay, independent phase review and full hosted checks remain required.
 
 ## Test-only red
 

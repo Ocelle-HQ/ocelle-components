@@ -11,6 +11,41 @@ interface Contract {
   readonly checks: number;
 }
 
+const blankLine = /^[ \t]*$/;
+const tableLine = /^ {0,3}\|/;
+const atxHeading = /^ {0,3}(#{1,6})(?=[ \t]|$)/;
+const otherBlockLine = /^ {0,3}(?:[>|]|=+[ \t]*$|(?:-[ \t]*){3,}$|(?:\*[ \t]*){3,}$|(?:_[ \t]*){3,}$)/;
+
+function trimMarkdownSpace(text: string): string {
+  return text.replace(/^[ \t]+|[ \t]+$/g, "");
+}
+
+const htmlBlockTags = new Set([
+  "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col", "colgroup",
+  "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "frame",
+  "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "iframe", "legend", "li", "link",
+  "main", "menu", "menuitem", "nav", "noframes", "ol", "optgroup", "option", "p", "param", "search", "section",
+  "summary", "table", "tbody", "td", "tfoot", "th", "thead", "title", "tr", "track", "ul",
+]);
+
+const htmlName = "[A-Za-z][A-Za-z0-9-]*";
+const htmlAttribute = "[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \\t]*=[ \\t]*(?:\"[^\"]*\"|'[^']*'|[^ \\t\"'=<>`]+))?";
+const standaloneHtmlTag = new RegExp(`^ {0,3}(?:</${htmlName}[ \\t]*>|<${htmlName}(?:[ \\t]+${htmlAttribute})*[ \\t]*/?>)[ \\t]*$`);
+
+/** GFM raw blocks can hide Markdown headings and tables even when their source text is unchanged. */
+function htmlBlockEnd(line: string, inParagraph: boolean): RegExp | undefined {
+  const rawText = /^ {0,3}<(pre|script|style|textarea)(?=[ \t>]|$)/i.exec(line)?.[1];
+  if (rawText !== undefined) return new RegExp(`</${rawText}>`, "i");
+  if (/^ {0,3}<!--/.test(line)) return /-->/;
+  if (/^ {0,3}<\?/.test(line)) return /\?>/;
+  if (/^ {0,3}<![A-Z]/.test(line)) return />/;
+  if (/^ {0,3}<!\[CDATA\[/.test(line)) return /\]\]>/;
+  const blockTag = /^ {0,3}<\/?([A-Za-z][A-Za-z0-9-]*)(?=[ \t]|\/?>|$)/.exec(line)?.[1]?.toLowerCase();
+  if (blockTag !== undefined && htmlBlockTags.has(blockTag)) return blankLine;
+  if (!inParagraph && standaloneHtmlTag.test(line)) return blankLine;
+  return undefined;
+}
+
 /** Hide HTML comments while preserving the source of escaped characters and inline code. */
 function visibleInline(line: string): { readonly text: string; readonly commentOpen: boolean } {
   const tokens = /\\[\\`<]|`+|<!--/g;
@@ -42,7 +77,13 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
   let section: string[] | undefined;
   let fence: string | undefined;
   let commentOpen = false;
+  let rawHtmlEnd: RegExp | undefined;
+  let inParagraph = false;
   for (const raw of text.split(/\r?\n/)) {
+    if (rawHtmlEnd !== undefined) {
+      if (rawHtmlEnd.test(raw)) rawHtmlEnd = undefined;
+      continue;
+    }
     if (commentOpen) {
       commentOpen = !raw.includes("-->");
       section?.push("");
@@ -50,11 +91,12 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
     }
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(raw);
     if (fence !== undefined) {
-      if (marker?.[1]?.startsWith(fence) === true && marker[2]?.trim() === "") fence = undefined;
+      if (marker?.[1]?.startsWith(fence) === true && blankLine.test(marker[2] ?? "")) fence = undefined;
       continue;
     }
     if (marker?.[1] !== undefined && (!marker[1].startsWith("`") || marker[2]?.includes("`") === false)) {
       fence = marker[1];
+      inParagraph = false;
       section?.push("");
       continue;
     }
@@ -62,15 +104,20 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
       section?.push("");
       continue;
     }
-    if (/^ {0,3}<!--/.test(raw)) {
-      commentOpen = !raw.includes("-->");
+    const htmlEnd = htmlBlockEnd(raw, inParagraph);
+    if (htmlEnd !== undefined) {
+      if (!htmlEnd.test(raw)) rawHtmlEnd = htmlEnd;
+      inParagraph = false;
       section?.push("");
       continue;
     }
     const inline = visibleInline(raw);
     commentOpen = inline.commentOpen;
-    const headingMarker = /^ {0,3}##(?=[ \t]|$)/.exec(raw)?.[0];
-    const heading = headingMarker === undefined ? undefined : inline.text.slice(headingMarker.length).trim();
+    const headingMarker = atxHeading.exec(raw);
+    inParagraph = headingMarker === null && !blankLine.test(raw) && !otherBlockLine.test(raw);
+    const heading = headingMarker?.[1] === "##"
+      ? trimMarkdownSpace(inline.text.slice(headingMarker[0].length))
+      : undefined;
     if (heading === undefined) {
       section?.push(raw);
       continue;
@@ -86,7 +133,7 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
 
 function count(lines: readonly string[], start: number, label: string): number {
   const prefix = `${label}:`;
-  const matching = lines.map((line, index) => ({ line: visibleInline(line).text.trim(), index })).filter(({ line }) => line.startsWith(prefix));
+  const matching = lines.map((line, index) => ({ line: trimMarkdownSpace(visibleInline(line).text), index })).filter(({ line }) => line.startsWith(prefix));
   const first = matching[0];
   const token = first?.line.slice(prefix.length);
   const value = token !== undefined && /^[ \t]+(?:0|[1-9]\d*)$/.test(token) ? Number(token) : NaN;
@@ -98,7 +145,7 @@ function count(lines: readonly string[], start: number, label: string): number {
 
 /** Split at unescaped source separators, then read the visible text of each cell. */
 function cells(line: string, columns: number, section: string): string[] {
-  const text = line.trim();
+  const text = trimMarkdownSpace(line);
   if (!text.startsWith("|") || !text.endsWith("|")) throw new Error(`${section} table row must have outer pipes`);
   const result: string[] = [];
   let start = 1;
@@ -123,24 +170,24 @@ interface InventoryTable {
 }
 
 function table(lines: readonly string[], header: readonly string[], section: string): InventoryTable {
-  const start = lines.findIndex((line) => line.trimStart().startsWith("|"));
+  const start = lines.findIndex((line) => tableLine.test(line));
   const first = lines[start];
   if (first === undefined || !cells(first, header.length, section).every((cell, index) => cell === header[index])) {
     throw new Error(`${section} has no matching table header`);
   }
   const delimiter = lines[start + 1];
-  if (delimiter === undefined || !/^\|(?:[ \t]*:?-+:?[ \t]*\|){1,}$/.test(delimiter.trim())
+  if (delimiter === undefined || !/^ {0,3}\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$/.test(delimiter)
     || delimiter.split("|").length !== header.length + 2) {
     throw new Error(`${section} has a malformed table delimiter`);
   }
   const rows: string[][] = [];
   let index = start + 2;
   for (const line of lines.slice(index)) {
-    if (line.trim() === "") break;
+    if (blankLine.test(line)) break;
     rows.push(cells(line, header.length, section));
     index += 1;
   }
-  if (lines.slice(index).some((line) => line.trimStart().startsWith("|"))) throw new Error(`${section} must contain only one inventory table`);
+  if (lines.slice(index).some((line) => tableLine.test(line))) throw new Error(`${section} must contain only one inventory table`);
   return { start, rows };
 }
 
