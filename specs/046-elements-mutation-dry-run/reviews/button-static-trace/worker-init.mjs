@@ -1,5 +1,6 @@
 import { realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { types } from "node:util";
 import { attachPinnedRunner } from "./trace.mjs";
 
 function canonicalRoot(path) {
@@ -15,6 +16,14 @@ function admitRoots(binding) {
     /^sandbox-[a-zA-Z0-9_-]+$/u.test(basename(sandboxRoot)) && process.cwd() === sandboxRoot;
 }
 
+function pendingRunner(worker, workerPrototype, adapterPrototype) {
+  if (types.isProxy(worker) || Object.getPrototypeOf(worker) !== workerPrototype) return undefined;
+  const runner = Object.getOwnPropertyDescriptor(worker, "underlyingTestRunner")?.value;
+  if (!runner || types.isProxy(runner) || Object.getPrototypeOf(runner) !== adapterPrototype) return undefined;
+  const ctx = Object.getOwnPropertyDescriptor(runner, "ctx");
+  return ctx && Object.hasOwn(ctx, "value") && ctx.value === undefined ? runner : undefined;
+}
+
 /** Only an independently admitted launcher can supply the canonical classes and live worker binding. */
 export function installPinnedWorkerInit({ Worker, Adapter, originalInit, admit, attach = attachPinnedRunner }) {
   const workerPrototype = Worker.prototype;
@@ -25,13 +34,11 @@ export function installPinnedWorkerInit({ Worker, Adapter, originalInit, admit, 
 
   function init(...args) {
     try {
-      if (Object.getPrototypeOf(this) === workerPrototype) {
-        const runner = Object.getOwnPropertyDescriptor(this, "underlyingTestRunner")?.value;
-        const ctx = runner && Object.getOwnPropertyDescriptor(runner, "ctx");
-        if (runner && Object.getPrototypeOf(runner) === adapterPrototype && ctx && Object.hasOwn(ctx, "value") &&
-            ctx.value === undefined) {
-          const binding = admit(this, runner);
-          if (admitRoots(binding)) attach(runner, binding);
+      const runner = pendingRunner(this, workerPrototype, adapterPrototype);
+      if (runner !== undefined) {
+        const binding = admit(this, runner);
+        if (admitRoots(binding) && pendingRunner(this, workerPrototype, adapterPrototype) === runner) {
+          attach(runner, binding);
         }
       }
     } catch {

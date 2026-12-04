@@ -1,4 +1,5 @@
 import { isAbsolute, relative } from "node:path";
+import { types } from "node:util";
 
 const file = "packages/elements/src/ocelle-button.ts";
 const testFile = "packages/elements/test/exports.test.ts";
@@ -171,13 +172,31 @@ export function reconcile(trace, report) {
 
 const attached = new WeakSet();
 
+function methodSlot(runner, prototype, name) {
+  const own = Object.getOwnPropertyDescriptor(runner, name);
+  const method = own ?? (prototype && Object.getOwnPropertyDescriptor(prototype, name));
+  if (method?.writable !== true || typeof method.value !== "function" ||
+      (own === undefined && !Object.isExtensible(runner))) return undefined;
+  const flags = own ?? { configurable: true, enumerable: true, writable: true };
+  return { stock: method.value, flags };
+}
+
 /** Prepare an opt-in attachment for a disposable copy of the exact locked runner. */
 export function attachPinnedRunner(runner, { checkoutRoot = process.cwd(), sandboxRoot = checkoutRoot, save } = {}) {
-  if (!runner || attached.has(runner) || runner.ctx !== undefined || typeof runner.init !== "function" ||
-      typeof runner.mutantRun !== "function" || typeof save !== "function") return false;
-  attached.add(runner);
+  if (typeof runner !== "object" || runner === null || types.isProxy(runner) ||
+      attached.has(runner) || typeof save !== "function") return false;
+  const prototype = Object.getPrototypeOf(runner);
+  if (types.isProxy(prototype)) return false;
+  const ctx = Object.getOwnPropertyDescriptor(runner, "ctx") ??
+    (prototype && Object.getOwnPropertyDescriptor(prototype, "ctx"));
+  if (ctx && (!Object.hasOwn(ctx, "value") || ctx.value !== undefined)) return false;
+  const initSlot = methodSlot(runner, prototype, "init");
+  const mutationSlot = methodSlot(runner, prototype, "mutantRun");
+  if (initSlot === undefined || mutationSlot === undefined) return false;
+
   const observer = createObserver({ checkoutRoot, sandboxRoot });
-  const { init, mutantRun } = runner;
+  const { stock: init } = initSlot;
+  const { stock: mutantRun } = mutationSlot;
   let evidenceFailed = false;
 
   function observe(callback) {
@@ -190,7 +209,7 @@ export function attachPinnedRunner(runner, { checkoutRoot = process.cwd(), sandb
     }
   }
 
-  runner.init = async function (...args) {
+  async function observeInit(...args) {
     observe(() => observer.initStarted());
     const result = await init.apply(this, args);
     observe(() => {
@@ -204,8 +223,8 @@ export function attachPinnedRunner(runner, { checkoutRoot = process.cwd(), sandb
       }
     });
     return result;
-  };
-  runner.mutantRun = async function (options) {
+  }
+  async function observeMutantRun(options) {
     let target = false;
     try {
       target = isTarget(options, checkoutRoot, sandboxRoot);
@@ -224,6 +243,12 @@ export function attachPinnedRunner(runner, { checkoutRoot = process.cwd(), sandb
       }
     }
     return result;
-  };
+  }
+  // With ordinary non-proxy objects and both data slots proven writable, neither definition can call user code.
+  Object.defineProperties(runner, {
+    init: { ...initSlot.flags, value: observeInit },
+    mutantRun: { ...mutationSlot.flags, value: observeMutantRun },
+  });
+  attached.add(runner);
   return true;
 }
