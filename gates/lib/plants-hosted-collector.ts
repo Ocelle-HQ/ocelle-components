@@ -65,7 +65,12 @@ export async function collectPreparedPlantDiscovery(
     || discovery.workflow !== tested.workflow || discovery.runId !== tested.runId || discovery.attempt !== tested.attempt
     || discovery.apiPrHead !== tested.apiPrHead || discovery.jobName === preparation.producer) return badProvenance;
 
-  const observations = fields(await source.metadata(discovery).catch(() => undefined));
+  let observations: Fields | undefined;
+  try {
+    observations = fields(await source.metadata(discovery));
+  } catch {
+    return badProvenance;
+  }
   const bound = bindHostedPlantUpload(discovery, observations);
   if (bound === undefined || bound.jobId === preparedUpload.jobId || bound.upload.artifactId === preparedUpload.artifactId) return badProvenance;
   const { artifactId, digest } = bound.upload;
