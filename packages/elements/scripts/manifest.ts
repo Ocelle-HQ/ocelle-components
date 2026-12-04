@@ -3,8 +3,8 @@
 // Lit plugin over packages/elements/src/ocelle-*.ts and their reachable internal superclass modules (op 063), as
 // its CLI does with custom-elements-manifest.config.mjs, and the output is normalised: the internal bases' modules are
 // removed, so the manifest publishes the element modules only, while the members an element inherits from a base stay
-// listed on it with `inheritedFrom` and its superclass names the base. For shadowed inherited fields, the metadata
-// and origin come from the nearest internal declaration.
+// listed on it with `inheritedFrom` and its superclass names the base. When internal ancestors redeclare a field,
+// attribute or event, its metadata and origin come from the nearest declaration.
 // Every element declaration states its slots, events, CSS parts and CSS custom
 // properties, empty when it has none (FR-007); `IconName` in a type is expanded to the union of the icon names, read
 // from the `IconName` type of src/icons.ts (US1-11); modules are ordered by path, by code point; members and attributes
@@ -127,6 +127,11 @@ interface SourceModule {
   readonly classes: ReadonlyMap<string, TypeScript.ClassDeclaration>;
 }
 
+interface SourceClass {
+  readonly path: string;
+  readonly parent?: string;
+}
+
 function superclass(declaration: TypeScript.ClassDeclaration): string | undefined {
   const expression = declaration.heritageClauses?.find((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
   return expression !== undefined && ts.isIdentifier(expression) ? expression.text : undefined;
@@ -150,12 +155,11 @@ function superclassImport(file: TypeScript.SourceFile, name: string): string | u
   return undefined;
 }
 
-function selectSources(pkg: string, parents: Map<string, string>): TypeScript.SourceFile[] {
+function selectSources(pkg: string, selectedClasses: Map<string, SourceClass>): TypeScript.SourceFile[] {
   const src = join(pkg, "src");
   if (!existsSync(src)) return [];
   const dir = realpathSync(src);
   const inputs = new Map<string, SourceModule>();
-  const classNames = new Map<string, string>();
   const external = new Set<string>();
   const active = new Set<TypeScript.ClassDeclaration>();
   const complete = new Set<TypeScript.ClassDeclaration>();
@@ -175,9 +179,9 @@ function selectSources(pkg: string, parents: Map<string, string>): TypeScript.So
     for (const statement of file.statements) {
       if (!ts.isClassDeclaration(statement) || statement.name === undefined) continue;
       const name = statement.name.text;
-      const previous = classNames.get(name);
-      if (previous !== undefined) throw new Error(`ambiguous superclass declaration ${name} in ${previous} and ${key}`);
-      classNames.set(name, key);
+      const previous = selectedClasses.get(name);
+      if (previous !== undefined) throw new Error(`ambiguous superclass declaration ${name} in ${previous.path} and ${key}`);
+      selectedClasses.set(name, { path: key });
       classes.set(name, statement);
     }
     const input = { file, classes };
@@ -198,10 +202,10 @@ function selectSources(pkg: string, parents: Map<string, string>): TypeScript.So
       if (specifier !== undefined) {
         const target = posix.join(posix.dirname(path), specifier);
         visit(load(target, posix.normalize(specifier)), parent);
-        parents.set(name, parent);
+        selectedClasses.set(name, { path, parent });
       } else if (input.classes.has(parent)) {
         visit(input, parent);
-        parents.set(name, parent);
+        selectedClasses.set(name, { path, parent });
       } else {
         external.add(parent);
       }
@@ -215,69 +219,92 @@ function selectSources(pkg: string, parents: Map<string, string>): TypeScript.So
     for (const name of input.classes.keys()) visit(input, name);
   }
   for (const name of external) {
-    if (classNames.has(name)) throw new Error(`external superclass ${name} conflicts with a selected class`);
+    if (selectedClasses.has(name)) throw new Error(`external superclass ${name} conflicts with a selected class`);
   }
   return [...inputs.values()].map(({ file }) => file);
 }
 
-/** The exact source inputs shared by the package writer, gate and raw CLI. */
-export function manifestSources(pkg: string): TypeScript.SourceFile[] {
-  return selectSources(pkg, new Map());
+/** The exact source inputs and their provenance plugin shared by the writer, gate and raw CLI. */
+export function manifestSources(pkg: string): { readonly sources: TypeScript.SourceFile[]; readonly provenance: Plugin } {
+  const classes = new Map<string, SourceClass>();
+  const sources = selectSources(pkg, classes);
+  return { sources, provenance: inheritedOriginPlugin(classes) };
 }
 
 function isElementModule(path: unknown): boolean {
   return typeof path === "string" && posix.dirname(path) === "src" && element.test(posix.basename(path));
 }
 
-interface ClassFields {
+const originLists = ["members", "attributes", "events"] as const;
+type OriginList = typeof originLists[number];
+
+interface ClassRows {
   readonly name: string;
   readonly path: string;
-  readonly fields: ReadonlyMap<string, Json>;
+  readonly own: Record<OriginList, ReadonlyMap<string, Json>>;
 }
 
-function nearestInheritedField(member: Json, chain: readonly ClassFields[]): Json {
-  const { name, inheritedFrom } = member;
-  if (member.kind !== "field" || typeof name !== "string" || !isObject(inheritedFrom)) return member;
+function nearestOrigin(row: Json, key: OriginList, chain: readonly ClassRows[]): Json {
+  const { name, inheritedFrom } = row;
+  if ((key === "members" && row.kind !== "field") || typeof name !== "string" || !isObject(inheritedFrom)) return row;
   const reported = chain.findIndex((owner) =>
-    owner.name === inheritedFrom.name && owner.path === inheritedFrom.module && owner.fields.has(name));
-  if (reported <= 0 || isElementModule(chain[reported]?.path)) return member;
-  const nearest = chain.slice(0, reported).find(({ fields }) => fields.has(name));
-  if (nearest === undefined || isElementModule(nearest.path)) return member;
-  return { ...nearest.fields.get(name), inheritedFrom: { name: nearest.name, module: nearest.path } };
-}
-
-function fieldChain(start: string, parents: ReadonlyMap<string, string>, fieldsByClass: ReadonlyMap<string, ClassFields>): ClassFields[] {
-  const chain: ClassFields[] = [];
-  for (let name: string | undefined = start; name !== undefined; name = parents.get(name)) {
-    const own = fieldsByClass.get(name);
-    if (own !== undefined) chain.push(own);
+    owner.name === inheritedFrom.name && owner.path === inheritedFrom.module && owner.own[key].has(name));
+  if (reported <= 0 || isElementModule(chain[reported]?.path)) return row;
+  const nearest = chain.slice(1, reported).find((owner) => owner.own[key].has(name));
+  if (nearest === undefined || isElementModule(nearest.path)) return row;
+  const direct = chain[0]?.own[key].get(name);
+  if (direct === undefined) {
+    return { ...nearest.own[key].get(name), inheritedFrom: { name: nearest.name, module: nearest.path } };
   }
-  return chain;
+  // The same repeated internal declarations also overwrite the published class's directly owned row.
+  const own = { ...direct };
+  delete own.inheritedFrom;
+  return own;
 }
 
-function inheritedFieldPlugin(parents: ReadonlyMap<string, string>): Plugin {
-  const fieldsByClass = new Map<string, ClassFields>();
+function originRows(value: unknown, fieldsOnly = false): ReadonlyMap<string, Json> {
+  const rows = new Map<string, Json>();
+  for (const row of list(value)) {
+    if (typeof row.name === "string" && (!fieldsOnly || row.kind === "field")) rows.set(row.name, row);
+  }
+  return rows;
+}
+
+function inheritedOriginPlugin(classes: ReadonlyMap<string, SourceClass>): Plugin {
+  const rowsByClass = new Map<string, ClassRows>();
   return {
-    name: "ocelle: nearest inherited field",
+    name: "ocelle: nearest inherited origin",
+    initialize() {
+      rowsByClass.clear();
+    },
     moduleLinkPhase({ moduleDoc }: { readonly moduleDoc: { readonly path: string; readonly declarations?: unknown } }) {
       for (const declaration of list(moduleDoc.declarations)) {
         if (declaration.kind !== "class" || typeof declaration.name !== "string") continue;
-        const fields = new Map<string, Json>();
-        for (const member of list(declaration.members)) {
-          if (member.kind === "field" && typeof member.name === "string") fields.set(member.name, member);
-        }
-        // The original rows still receive the analyzer's initializer resolution before inheritance links them.
-        fieldsByClass.set(declaration.name, { name: declaration.name, path: moduleDoc.path, fields });
+        if (classes.get(declaration.name)?.path !== moduleDoc.path) continue;
+        // Capture own rows before linking replaces them. The original fields still receive initializer resolution.
+        const own = {
+          members: originRows(declaration.members, true),
+          attributes: originRows(declaration.attributes),
+          events: originRows(declaration.events),
+        };
+        rowsByClass.set(declaration.name, { name: declaration.name, path: moduleDoc.path, own });
       }
     },
     packageLinkPhase({ customElementsManifest }: { readonly customElementsManifest: { readonly modules: unknown } }) {
       for (const module of list(customElementsManifest.modules)) {
         if (!isElementModule(module.path)) continue;
         for (const declaration of list(module.declarations)) {
-          if (declaration.kind !== "class" || typeof declaration.name !== "string" || !Array.isArray(declaration.members)) continue;
-          const chain = fieldChain(declaration.name, parents, fieldsByClass);
-          // Package linking may have merged in the deeper field's type and overwritten the source of the whole row.
-          declaration.members = list(declaration.members).map((member) => nearestInheritedField(member, chain));
+          if (declaration.kind !== "class" || typeof declaration.name !== "string") continue;
+          if (rowsByClass.get(declaration.name)?.path !== module.path) continue;
+          const chain: ClassRows[] = [];
+          for (let name: string | undefined = declaration.name; name !== undefined; name = classes.get(name)?.parent) {
+            const own = rowsByClass.get(name);
+            if (own !== undefined) chain.push(own);
+          }
+          // The linker's row may carry metadata and origin from different declarations.
+          for (const key of originLists) {
+            if (Array.isArray(declaration[key])) declaration[key] = list(declaration[key]).map((row) => nearestOrigin(row, key, chain));
+          }
         }
       }
     },
@@ -287,10 +314,9 @@ function inheritedFieldPlugin(parents: ReadonlyMap<string, string>): Plugin {
 export function generate(root: string): Promise<Manifest> {
   return Promise.resolve().then(() => {
     const pkg = join(root, packageDir);
-    const parents = new Map<string, string>();
-    const sources = selectSources(pkg, parents);
+    const { sources, provenance } = manifestSources(pkg);
     if (sources.length === 0) throw new Error(`no element module ${packageDir}/src/ocelle-*.ts under ${root}`);
-    const analysed = create({ modules: sources, plugins: [...litPlugin(), inheritedFieldPlugin(parents)] });
+    const analysed = create({ modules: sources, plugins: [...litPlugin(), provenance] });
     const modules = list(analysed.modules).filter(({ path }) => isElementModule(path));
     const icons = join(pkg, "src", iconsFile);
     return normalise({ ...analysed, modules }, existsSync(icons) ? iconNames(readFileSync(icons, "utf8")) : []);

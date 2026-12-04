@@ -76,7 +76,7 @@ export class Grand extends LitElement {
   return root;
 }
 
-function writeExpected(root: string, declaration: { readonly name: string; readonly tagName: string }): void {
+function writeExpected(root: string, declaration: { readonly name: string; readonly tagName: string } & Record<string, unknown>): void {
   const path = `src/${declaration.tagName}.ts`;
   const expected = {
     schemaVersion: "1.0.0",
