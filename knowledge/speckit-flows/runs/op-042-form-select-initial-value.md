@@ -3,7 +3,7 @@ type: Run Summary
 title: op-042-form-select-initial-value
 description: Review rounds, findings and TDD checks per phase of op-042-form-select-initial-value, generated from its review files
 tags: [run, op-042-form-select-initial-value]
-generated: { by: process:story-summary, at: 2026-12-04T02:21:35Z }
+generated: { by: process:story-summary, at: 2026-12-04T02:56:49Z }
 sources:
   - id: p1-r1
     resource: ../../../ops/042-form-select-initial-value/reviews/phase-1/round-1.md
