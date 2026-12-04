@@ -108,6 +108,8 @@ path, shared gate source (`gates/lib/`, `gates/gates.json`, `gates/bin/plants.ts
 plants, which the selection leaves out; only CI's full set judges those. The registry check fails (`affected-in-ci`)
 when a step of any of the three CI plant jobs passes `--affected`.
 
+On a Docker-only development machine, use `OCELLE_VISUAL_ENGINE=docker pnpm run gate:plants -- --affected <base>` with the phase's recorded base. In `reviews/phase-<N>/plants.md`, retain that exact command with the resolved base, exit and output, and record that no Podman comparison was run. The required hosted Plants check runs the full set with both engines.
+
 In CI the job `plants-plan` ("Plants plan") prints the plan. The matrix job `plants-shard` ("Plants shard") first
 prints the free disk (`df -h /`), removes the runner's unused toolsets and prints it again, then judges one shard each under both engines and uploads its report
 (`plant-shard-<k>`), and on failure its captures (`plants-<k>`). The job `plants` ("Plants", the required check) runs
