@@ -1,0 +1,173 @@
+name: T028 historical initial-only diagnostic
+on:
+  push:
+    branches: [ci/053-t028-historical-initial-0462ab4c]
+permissions:
+  contents: read
+jobs:
+  historical-initial:
+    name: T028 advisory historical initial arm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit the isolated historical checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          historical=0462ab4c9a532ef7a2d8fcb3923502866ea977b3
+          base=3b61feff1b9fd686c0890a696f38a1bc7516bc38
+          head=1782a1aea31867cbc80faee1ad31a57e6a0e8fd6
+          tree=8a61caf47318fce8646b7b109e9171ada1859db1
+          path=.github/workflows/mutation-t028-historical-initial.yml
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/ci/053-t028-historical-initial-0462ab4c
+          test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git cat-file commit "$GITHUB_SHA" | sed -n 's/^parent //p')" = "$historical"
+          test "$(git diff --name-status "$historical" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$path")"
+          git switch --detach "$historical"
+          test "$(git rev-parse HEAD)" = "$historical"
+          test "$(git rev-parse HEAD^{tree})" = "$tree"
+          test "$(git cat-file commit HEAD | sed -n 's/^parent //p' | paste -sd ' ')" = "$base $head"
+          out="$RUNNER_TEMP/t028-historical"
+          mkdir "$out"
+          git ls-tree HEAD -- \
+            .github/actions/setup/action.yml .github/workflows/ci.yml .node-version \
+            gates/bin/mutation.ts package.json packages/elements/src/workflow-canvas-custom-clip.ts \
+            pnpm-lock.yaml stryker.elements.config.json tsconfig.json vitest.mutation.elements.config.ts \
+            > "$out/checkout-inputs.txt"
+          git status --porcelain --untracked-files=no > "$out/checkout-tracked-status.txt"
+          test ! -s "$out/checkout-tracked-status.txt"
+          date +%s > "$out/setup-start.txt"
+      - uses: ./.github/actions/setup
+      - name: Run and retain the single historical initial-test arm
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/t028-historical"
+          report=reports/mutation/mutation-elements.json
+          test ! -e "$report"
+          test ! -L "$report"
+          test "$(git rev-parse HEAD)" = 0462ab4c9a532ef7a2d8fcb3923502866ea977b3
+          git diff --exit-code HEAD --
+          test "$(git rev-parse HEAD:pnpm-lock.yaml)" = 7b883ac9dbdd3866f907a7102f401575bb1f1a69
+          test "$(git rev-parse HEAD:stryker.elements.config.json)" = f1a52542503f80fbe36da9271db6b1ebb7846957
+          test "$(git rev-parse HEAD:vitest.mutation.elements.config.ts)" = 1f258ed297a5a7e8e932e8f54b016d75cae4ef48
+          test "$(node --version)" = v26.13.0
+          test "$(pnpm --version)" = 12.16.1
+          test "$(node -p "require('./node_modules/@stryker-mutator/core/package.json').version")" = 10.1.1
+          test "$(node -p "require('./node_modules/playwright/package.json').version")" = 1.64.1
+          node -p "require('playwright').chromium.executablePath()" > "$out/chromium-path.txt"
+          test -x "$(cat "$out/chromium-path.txt")"
+          sha256sum pnpm-lock.yaml > "$out/frozen-lock.sha256"
+          elapsed=$(( $(date +%s) - $(cat "$out/setup-start.txt") ))
+          budget=$(( 4320 - elapsed ))
+          test "$budget" -ge 2730
+          if test "$budget" -gt 4200; then budget=4200; fi
+          export T028_OUTPUT="$out" T028_BUDGET="$budget"
+          export NODE_OPTIONS="$(node --input-type=module -e '
+            import { strykerEnv } from "./gates/lib/mutation/coverage.ts";
+            process.stdout.write(strykerEnv(process.env).NODE_OPTIONS);
+          ')"
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import shutil
+          import subprocess
+          import threading
+          import time
+          from pathlib import Path
+
+          output = Path(os.environ["T028_OUTPUT"])
+          report = Path("reports/mutation/mutation-elements.json")
+          budget = int(os.environ["T028_BUDGET"])
+          limit = 8 * 1024 * 1024
+          command = [
+              "timeout", "--signal=TERM", "--kill-after=30s", f"{budget}s",
+              "node", "node_modules/@stryker-mutator/core/bin/stryker.js",
+              "run", "stryker.elements.config.json",
+              "--mutate", "packages/elements/src/workflow-canvas-custom-clip.ts:331-360",
+              "--dryRunOnly",
+          ]
+          started = time.time()
+          process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+          streams = {}
+
+          def retain(name, stream):
+              received = 0
+              digest = hashlib.sha256()
+              with stream, (output / name).open("xb") as target:
+                  for chunk in iter(lambda: stream.read(65536), b""):
+                      prefix = chunk[:max(0, limit - received)]
+                      target.write(prefix)
+                      digest.update(prefix)
+                      received += len(chunk)
+              streams[name] = {
+                  "receivedBytes": received,
+                  "retainedBytes": min(received, limit),
+                  "retainedSha256": digest.hexdigest(),
+                  "truncated": received > limit,
+              }
+
+          workers = [
+              threading.Thread(target=retain, args=(name, stream))
+              for name, stream in (("stdout.log", process.stdout), ("stderr.log", process.stderr))
+          ]
+          for worker in workers:
+              worker.start()
+          status = process.wait()
+          for worker in workers:
+              worker.join()
+          report_state = {"state": "absent"}
+          if report.is_symlink() or (report.exists() and not report.is_file()):
+              report_state = {"state": "unexpected-file-type"}
+          elif report.is_file():
+              size = report.stat().st_size
+              report_state = {"state": "oversize", "bytes": size}
+              if size <= 16 * 1024 * 1024:
+                  retained = output / "mutation-elements.json"
+                  shutil.copyfile(report, retained)
+                  report_state = {
+                      "state": "retained",
+                      "bytes": size,
+                      "sha256": hashlib.sha256(retained.read_bytes()).hexdigest(),
+                  }
+
+          keys = (
+              "GITHUB_REPOSITORY", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT",
+              "GITHUB_JOB", "GITHUB_REF", "GITHUB_SHA", "GITHUB_WORKFLOW_SHA",
+              "GITHUB_WORKFLOW_REF", "RUNNER_OS", "RUNNER_ARCH", "ImageOS", "ImageVersion",
+          )
+          receipt = {
+              "workflow": {key: os.environ.get(key) for key in keys},
+              "historicalCheckout": "0462ab4c9a532ef7a2d8fcb3923502866ea977b3",
+              "historicalRun": 47301242728,
+              "historicalJob": 144933254350,
+              "command": command,
+              "startedEpoch": started,
+              "finishedEpoch": time.time(),
+              "exitCode": status,
+              "streams": streams,
+              "report": report_state,
+          }
+          (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+          if len(streams) != 2 or any(stream["truncated"] for stream in streams.values()):
+              raise SystemExit(2)
+          if report_state["state"] not in {"absent", "retained"}:
+              raise SystemExit(2)
+          raise SystemExit(status)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: t028-historical-initial-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/t028-historical/
+          if-no-files-found: warn
+          retention-days: 7
