@@ -1,6 +1,9 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { judgePlant, parsePlant, plantArgs, plants } from "../bin/plants.ts";
+import { judgePlant, parsePlant, plantArgs, plants, run } from "../bin/plants.ts";
 import type { Plant, PlantRun, PlantTools } from "../bin/plants.ts";
 import type { Context, Io } from "../lib/cli.ts";
 import type { Gate } from "../lib/registry.ts";
@@ -1321,4 +1324,67 @@ describe("plants: --affected <base> (op 016)", () => {
     expect(await affectedJob(world(), ["--affected", "no-such-ref"], { cause })).toEqual({ code: 2, out: [], err: [`plants: could not run: ${cause}`], ran: [], asked: ["no-such-ref"] });
     expect(await affectedJob(world(), ["--affected", "abc123"], undefined)).toEqual({ code: 2, out: [], err: ["plants: could not run: --affected needs git to read the changed paths"], ran: [], asked: [] });
   });
+});
+
+it("op 059 lists actual regular-file comparisons and conservatively falls back through the native entry", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ocelle-affected-in-process-"));
+  const file = (path: string, data: string): void => {
+    const full = join(root, path);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, data);
+  };
+  const git = (...args: string[]): string => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: root, encoding: "utf8" });
+  const listing = async (base: string) => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await run(["--root", root, "--affected", base, "--list"], { cwd: root, env: process.env, out: (line) => out.push(line), err: (line) => err.push(line) });
+    return { code, out, err };
+  };
+  const listed = (selected: number, err: string[] = []) => ({
+    code: 0, out: [`plants: affected since phase-base: ${String(selected)} of 56 plants selected, none judged (--list)`], err,
+  });
+  const full = (path: string) => listed(56, [`note: affected: every plant, by ${path} (not mapped)`]);
+  try {
+    for (const [path, data] of world()) file(path, data);
+    const manifest = '{"name":"ocelle-components","type":"module"}';
+    file("package.json", manifest);
+    file("vitest.config.ts", "export default {};\n");
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-qm", "affected input baseline");
+    git("tag", "phase-base");
+    expect(await listing("phase-base")).toEqual(listed(0));
+
+    file("package.json", '{"name":"ocelle-components","type":"module","description":"Library metadata"}');
+    git("add", "package.json");
+    file("vitest.config.ts", "export default {};\n// tracked configuration edit\n");
+    file("README.md", "Independent untracked documentation\n");
+    const canLocate = (path: string): boolean => {
+      if (process.platform !== "linux") return false;
+      const descriptor = openSync(join(root, path), "r");
+      try {
+        return readlinkSync(`/proc/self/fd/${String(descriptor)}`) === realpathSync(join(root, path));
+      } catch {
+        return false;
+      } finally {
+        closeSync(descriptor);
+      }
+    };
+    const hasManifest = canLocate("package.json");
+    const hasVitest = canLocate("vitest.config.ts");
+    const readers = ["typecheck", "lint", "unit-tests", "mutation"].flatMap((gate) => ["error", "fail", "pass"].map((kind) =>
+      `note: affected: ${gate}/${kind}-basic, by vitest.config.ts`));
+    const expected = !hasManifest ? full("package.json") : hasVitest ? listed(readers.length, readers) : full("vitest.config.ts");
+    expect(await listing("phase-base")).toEqual(expected);
+
+    rmSync(join(root, "vitest.config.ts"));
+    expect(await listing("phase-base")).toEqual(full(hasManifest ? "vitest.config.ts" : "package.json"));
+    file("package.json", "{incomplete json");
+    expect(await listing("phase-base")).toEqual(full("package.json"));
+    expect(await listing("missing-base")).toEqual({
+      code: 2, out: [], err: ["plants: could not run: --affected missing-base does not resolve to a commit; pass the phase's base.sha"],
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
