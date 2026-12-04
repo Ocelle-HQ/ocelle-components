@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, cpSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, constants, cpSync, lstatSync, mkdirSync, openSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
@@ -92,6 +92,31 @@ function times(stderr: readonly string[]): string[] {
   return stderr.map(timeless).filter((line) => line.startsWith("note: plant time: ")).sort();
 }
 
+/** Observe this fixture's descriptor support independently of the selector, without reading file contents. */
+function descriptorAccess(root: string, relative: string): { openedLeaf: boolean; canLocate: boolean } {
+  if (process.platform !== "linux") return { openedLeaf: false, canLocate: false };
+  const opened: [number, string][] = [];
+  const segments = relative.split("/");
+  let openedLeaf = false;
+  try {
+    let at = realpathSync(root);
+    let fd = openSync(at, constants.O_RDONLY | constants.O_DIRECTORY);
+    opened.push([fd, at]);
+    for (const [index, segment] of segments.entries()) {
+      const directory = index < segments.length - 1;
+      fd = openSync(join("/proc/self/fd", String(fd), segment), constants.O_RDONLY | (directory ? constants.O_DIRECTORY : constants.O_NONBLOCK));
+      at = join(at, segment);
+      opened.push([fd, at]);
+    }
+    openedLeaf = true;
+    return { openedLeaf, canLocate: opened.every(([handle, expected]) => readlinkSync(`/proc/self/fd/${String(handle)}`) === expected) };
+  } catch {
+    return { openedLeaf, canLocate: false };
+  } finally {
+    for (const [fd] of opened.reverse()) closeSync(fd);
+  }
+}
+
 function selectionRoot(nested = false) {
   const checkout = tempDir("plants-select");
   const root = nested ? join(checkout, "nested") : checkout;
@@ -125,25 +150,30 @@ function selectionRoot(nested = false) {
   const list = () => run("--affected", "phase-base", "--list");
   const count = gates.length * kinds.length + 2;
   const listed = (selected: number, stderr: readonly string[]) => ({ code: 0, stdout: [`plants: affected since phase-base: ${String(selected)} of ${String(count)} plants selected, none judged (--list)`], stderr });
-  return { root, git, run, list, listed, count, manifest };
+  const full = (path: string) => listed(count, [`note: affected: every plant, by ${path} (not mapped)`]);
+  // Keep the assertion unconditional. Only expected output for a comparison depends on the probe.
+  const compared = (path: string): typeof listed => descriptorAccess(root, path).canLocate ? listed : () => full(path);
+  return { root, git, run, list, listed, full, compared, count, manifest };
 }
 
 afterEach(cleanUp);
 
 describe("plant job (gates/bin/plants.ts)", () => {
   it("--affected compares the resolved Git base with effective contents beyond the staged manifest", async () => {
-    const { root, git, list, listed, count } = selectionRoot(true);
+    const { root, git, list, listed: ordinaryListing, full, compared } = selectionRoot(true);
     const path = join(root, "package.json");
     const baseText = readFileSync(path, "utf8");
     const metadata = ["{", '  "description": "Records for operators",', ...baseText.split("\n").slice(1)].join("\n");
+    let listed = ordinaryListing;
     expect(await list()).toEqual(listed(0, []));
     write(path, metadata);
     git("add", "package.json");
+    listed = compared("package.json");
     expect(await list()).toEqual(listed(0, []));
     write(path, metadata.replace('"private": true', '"private": false'));
-    expect(await list()).toEqual(listed(count, ["note: affected: every plant, by package.json (not mapped)"]));
+    expect(await list()).toEqual(full("package.json"));
     write(path, baseText);
-    expect(await list()).toEqual(listed(0, []));
+    expect(await list()).toEqual(ordinaryListing(0, []));
     git("reset", "--quiet", "phase-base", "--", "package.json");
     const stagedMaterial = baseText.replace('"private": true', '"private": false');
     write(path, stagedMaterial);
@@ -153,7 +183,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
   }, timeout);
 
   it("--affected lists only the four actual root Vitest readers and leaves required registry validation live", async () => {
-    const { root, run, list, listed, count } = selectionRoot();
+    const { root, run, list, compared, count } = selectionRoot();
     const path = join(root, "vitest.config.ts");
     write(path, `${readFileSync(path, "utf8")}\n// A root Vitest edit\n`);
     write(join(root, "README.md"), "New root guidance\n");
@@ -161,6 +191,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
     write(join(root, "gates/test/probe.test.ts"), "Independent test path\n");
     write(join(root, "new.ignored"), "Ignored\n");
     const notes = ["typecheck", "lint", "unit-tests", "mutation"].flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by vitest.config.ts`));
+    const listed = compared("vitest.config.ts");
     expect(await list()).toEqual(listed(notes.length, notes));
     const workflow = join(root, ".github/workflows/ci.yml");
     write(path, readFileSync(join(repo, "vitest.config.ts"), "utf8"));
@@ -176,11 +207,11 @@ describe("plant job (gates/bin/plants.ts)", () => {
   }, timeout);
 
   it("--affected keeps unproved manifest sides and unrelated unknown paths on the full path", async () => {
-    const { root, list, listed, count, manifest } = selectionRoot();
+    const { root, list, full, compared, manifest } = selectionRoot();
     const path = join(root, manifest);
     const baseText = readFileSync(path, "utf8");
-    const full = (by: string) => listed(count, [`note: affected: every plant, by ${by} (not mapped)`]);
     write(path, `${baseText}\n`);
+    const listed = compared(manifest);
     expect(await list()).toEqual(listed(0, []));
     write(path, "{bad json");
     expect(await list()).toEqual(full(manifest));
@@ -195,15 +226,16 @@ describe("plant job (gates/bin/plants.ts)", () => {
     chmodSync(path, 0o755);
     expect(await list()).toEqual(full(manifest));
     chmodSync(path, 0o644);
+    const canLocateManifest = descriptorAccess(root, manifest).canLocate;
     write(join(root, "packages/new/package.json"), '{"name":"new","type":"module"}');
-    expect(await list()).toEqual(full("packages/new/package.json"));
+    expect(await list()).toEqual(full(canLocateManifest ? "packages/new/package.json" : manifest));
     rmSync(join(root, "packages/new"), { recursive: true });
     write(join(root, "zz-unknown.txt"), "Unknown\n");
-    expect(await list()).toEqual(full("zz-unknown.txt"));
+    expect(await list()).toEqual(full(canLocateManifest ? "zz-unknown.txt" : manifest));
   }, timeout);
 
   it("--affected accepts exactly the PR #82 literal export additions through the real CLI", async () => {
-    const { root, git, list, listed, manifest } = selectionRoot();
+    const { root, git, list, compared, manifest } = selectionRoot();
     const at = join(root, manifest);
     const current = readFileSync(at, "utf8");
     const data = JSON.parse(current) as { exports: Record<string, string> };
@@ -217,13 +249,14 @@ describe("plant job (gates/bin/plants.ts)", () => {
     write(at, current);
     const readers = ["typecheck", "lint", "unit-tests", "mutation", "manifest", "storybook-build", "visual", "axe"];
     const notes = readers.flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by ${manifest}`));
+    const listed = compared(manifest);
     expect(await list()).toEqual(listed(notes.length, notes));
   }, timeout);
 
   it.each(["packages/elements/package.json", "vitest.config.ts"])(
     "--affected lists %s narrowly only when the opened input is bound to the checkout",
     async (path) => {
-      const { root, listed, count } = selectionRoot(true);
+      const { root, listed, full } = selectionRoot(true);
       const at = join(realpathSync(root), path);
       const current = `${readFileSync(at, "utf8")}\n`;
       const actual = await vi.importActual<typeof fs>("node:fs/promises");
@@ -231,7 +264,8 @@ describe("plant job (gates/bin/plants.ts)", () => {
       const info = lstatSync(at);
       const exactInfo = lstatSync(at, { bigint: true });
       const contents = path.endsWith("package.json");
-      const list = async (verified: boolean) => {
+      const { openedLeaf, canLocate } = descriptorAccess(root, path);
+      const list = async (verified: boolean, observationAvailable = true) => {
         const stdout: string[] = [];
         const stderr: string[] = [];
         const readFile = vi.fn(() => Promise.resolve(Buffer.from(current)));
@@ -246,8 +280,11 @@ describe("plant job (gates/bin/plants.ts)", () => {
         const location = vi.mocked(fs.readlink);
         opened.mockImplementation((name, flags, mode) => typeof name === "string" && basename(name) === basename(path)
           ? Promise.resolve(file) : actual.open(name, flags, mode));
-        location.mockImplementation((name, options) => name === `/proc/self/fd/${String(file.fd)}`
-          ? Promise.resolve(verified ? at : join(root, "unbound-observation", basename(path))) : actual.readlink(name, options));
+        location.mockImplementation(async (name, options) => {
+          if (name !== `/proc/self/fd/${String(file.fd)}`) return actual.readlink(name, options);
+          if (!observationAvailable) throw new Error("descriptor observation unavailable");
+          return verified ? at : join(root, "unbound-observation", basename(path));
+        });
         try {
           const code = await runPlants(["--root", root, "--affected", "phase-base", "--list"], {
             cwd: root, env: baseEnv(), out: (line) => stdout.push(line), err: (line) => stderr.push(line),
@@ -259,10 +296,12 @@ describe("plant job (gates/bin/plants.ts)", () => {
         }
       };
       const notes = contents ? [] : ["typecheck", "lint", "unit-tests", "mutation"].flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by ${path}`));
+      const unproved = { ...full(path), reads: 0, closes: openedLeaf ? 1 : 0 };
       expect([await list(true), await list(false)]).toEqual([
-        { ...listed(notes.length, notes), reads: contents ? 1 : 0, closes: 1 },
-        { ...listed(count, [`note: affected: every plant, by ${path} (not mapped)`]), reads: 0, closes: 1 },
+        canLocate ? { ...listed(notes.length, notes), reads: contents ? 1 : 0, closes: 1 } : unproved,
+        unproved,
       ]);
+      expect(await list(true, false)).toEqual(unproved);
     },
     timeout,
   );

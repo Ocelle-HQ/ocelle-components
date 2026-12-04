@@ -25,3 +25,17 @@ The real CLI also checked the five literal PR #82 export additions, staged and e
 Five focused suites passed 244 tests. The final in-process rerun passed 96 runner tests, including three additional published-package reader controls. Typecheck and changed-file Code lint and Test lint passed.
 
 The narrow local `pnpm run gate:mutation -- --base 110917f2 --files gates/lib/plant-runner.ts:412-418` invocation was stopped at four minutes under the CI-first policy. It ended with SIGTERM and exit 143 before producing a verdict. The complete hosted Mutation check remains required.
+
+## Review round 1 fix
+
+Against the original base, the corrected CLI again listed all 327 Plants and judged zero. The full plan again returned shards 1–77. All five declared test files passed 252 tests, including the full-plan partition, completed required-verdict controls and the release and checkout-observation regressions. Typecheck, changed-file Code lint and Test lint passed.
+
+The candidate scratch checkout repeated the normal affected run with a single untracked probe in the placed selector Plant. It exited 0 and judged exactly `unit-tests/pass-affected-selector-consumers`, with a 9.2-second Plant time. The prior local scoped Mutation result remains exit 143 without a report. Full Plants and Mutation remain required through hosted CI. [Round 1 fix](round-1-fixes.md)
+
+## Review round 2 fix
+
+The affected listing against the phase base `110917f2e4ab12cfffe6e85923480518a1dd0548` exited 0 and selected all 327, with `gates/bin/plants.ts (shared gate source)` as the reason and none judged. The full plan still printed shards 1 through 77. The unchanged runnable inventory passed 252 native focused tests, including the complete-report verdict controls. The nine selected affected integration cases passed with descriptor-location proof unavailable.
+
+The ordinary targeted outer Plant command exited 0 and judged only `unit-tests/pass-affected-selector-consumers` with native descriptor observations (5.2 s) and with unavailable descriptor observations (4.4 s). The Plant checks the nested list-only result against the exact four native families or the exact full fallback as appropriate. The three isolated negative selector controls all returned exit 1. [Round 2 fix and exact inputs](round-2-fixes.md)
+
+The previous scoped Mutation run remains exit 143 without a report. Full hosted Mutation, Plants and the rest of required CI remain pending, along with the orchestrator's fresh canonical replay of the test-only candidate.
