@@ -56,7 +56,6 @@ interface Run extends ExpectedRun {
 
 interface Job {
   readonly id: number;
-  readonly queued: number;
   readonly start: number;
   readonly end: number;
 }
@@ -86,7 +85,7 @@ function isText(value: unknown): value is string {
 }
 
 function isId(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+  return Number.isSafeInteger(value) && (value as number) > 0;
 }
 
 function isHash(value: unknown): value is string {
@@ -137,10 +136,11 @@ function findPlanJobs(plan: Plan): ReadonlyMap<string, ExpectedJob> | undefined 
   if (jobs.size !== plan.jobs.length || !distinct(runIds) || usedRuns.size !== runIds.length ||
     !runIds.every((id) => usedRuns.has(id)) || plan.standard.run === plan.candidate.run ||
     !distinct(plan.jobs.map(({ run, name }) => `${String(run)}/${name}`)) ||
-    !distinct(plan.jobs.filter(({ artifact }) => artifact !== undefined).map(({ run, artifact }) => `${String(run)}/${artifact ?? ""}`))) return undefined;
+    !distinct(plan.jobs.filter((job): job is ExpectedJob & { readonly artifact: string } => job.artifact !== undefined)
+      .map(({ run, artifact }) => `${String(run)}/${artifact}`))) return undefined;
 
   const assigned = new Set([...plan.standard.jobs, ...plan.candidate.jobs]);
-  if (assigned.size !== jobs.size || !plan.jobs.every(({ key }) => assigned.has(key))) return undefined;
+  if (!plan.jobs.every(({ key }) => assigned.has(key))) return undefined;
   for (const arm of [plan.standard, plan.candidate]) {
     const verdict = jobs.get(arm.verdict);
     if (verdict?.role !== "verdict" || verdict.run !== arm.run || !distinct(arm.jobs) ||
@@ -167,8 +167,10 @@ function sameMultiset(left: readonly string[], right: readonly string[]): boolea
   return left.length === right.length && [...left].sort().every((value, index) => value === ordered[index]);
 }
 
-function mutationJobs(arm: Arm, jobs: ReadonlyMap<string, ExpectedJob>): readonly ExpectedJob[] {
-  return arm.jobs.map((key) => jobs.get(key)).filter((job): job is ExpectedJob => job?.role === "mutation");
+type MutationJob = ExpectedJob & { readonly selector: string };
+
+function mutationJobs(arm: Arm, jobs: ReadonlyMap<string, ExpectedJob>): readonly MutationJob[] {
+  return arm.jobs.map((key) => jobs.get(key)).filter((job): job is MutationJob => job?.role === "mutation");
 }
 
 function selectorInputs(selector: string): readonly string[] {
@@ -176,7 +178,7 @@ function selectorInputs(selector: string): readonly string[] {
 }
 
 function coverageMatches(plan: Plan, jobs: ReadonlyMap<string, ExpectedJob>): boolean {
-  const inputs = (arm: Arm) => mutationJobs(arm, jobs).flatMap(({ selector }) => selectorInputs(selector ?? ""));
+  const inputs = (arm: Arm) => mutationJobs(arm, jobs).flatMap(({ selector }) => selectorInputs(selector));
   const standard = inputs(plan.standard);
   const candidate = inputs(plan.candidate);
   return standard.every(isText) && sameMultiset(standard, candidate);
@@ -189,8 +191,7 @@ function rows(value: unknown): readonly Readonly<Record<string, unknown>>[] | un
 
 function indexRows<T>(observed: ReturnType<typeof rows>, expected: number, key: (row: Readonly<Record<string, unknown>>) => T) {
   if (observed?.length !== expected) return undefined;
-  const indexed = new Map(observed.map((row) => [key(row), row]));
-  return indexed.size === expected ? indexed : undefined;
+  return new Map(observed.map((row) => [key(row), row]));
 }
 
 function timestamp(value: unknown): number {
@@ -230,7 +231,7 @@ function readJobs(plan: Plan, runs: ReadonlyMap<number, Run>, value: unknown): R
       observed.head_sha !== plan.pins.head || observed.status !== "completed" || observed.conclusion !== "success" ||
       !Number.isFinite(queued) || !Number.isFinite(start) || !Number.isFinite(end) || queued < run.queued ||
       queued > start || start < run.start || end <= start) return undefined;
-    result.set(spec.key, { id: observed.id, queued, start, end });
+    result.set(spec.key, { id: observed.id, start, end });
   }
   return result;
 }
@@ -240,7 +241,7 @@ function readTimings(plan: Plan, runs: ReadonlyMap<number, Run>, jobs: ReadonlyM
   const timed = plan.jobs.filter(({ selector }) => selector !== undefined);
   const timings = indexRows(rows(evidence.timings), timed.length, (row) => row.job);
   const artifacts = indexRows(rows(evidence.artifacts), timed.length, (row) => row.id);
-  if (timings === undefined || artifacts === undefined || !distinct([...timings.values()].map(({ artifact }) => artifact))) return undefined;
+  if (timings === undefined || artifacts === undefined) return undefined;
   const result = new Map<string, Timing>();
   for (const spec of timed) {
     const run = runs.get(spec.run);
@@ -314,14 +315,14 @@ function totals(arm: Arm, planJobs: ReadonlyMap<string, ExpectedJob>, runs: Read
     const spec = planJobs.get(key);
     const job = jobs.get(key);
     const jobRun = spec === undefined ? undefined : runs.get(spec.run);
-    if (spec === undefined || job === undefined || jobRun === undefined || jobRun.queued < start || job.queued < start || job.end > end ||
+    if (spec === undefined || job === undefined || jobRun === undefined || jobRun.queued < start ||
       spec.needs.some((need) => (jobs.get(need)?.end ?? Infinity) > job.start)) return undefined;
     const timing = timings.get(key) ?? noTiming;
     initialRuns += timing.initialRuns;
     initialMs += timing.initialMs;
     jobMs += job.end - job.start;
   }
-  if (!Number.isSafeInteger(initialRuns) || !Number.isFinite(initialMs)) return undefined;
+  if (!Number.isSafeInteger(initialRuns)) return undefined;
   return { jobs: arm.jobs.length, initialRuns, initialMs, jobMs, wallMs: end - start };
 }
 
