@@ -51,3 +51,5 @@ After the round 3 Markdown correction, the same full affected list exited 0 with
 After the round 4 line-ending correction, the same full affected list exited 0 with 331 selections and no judged cases.
 
 For round 6 the same full affected list exited 0 with 331 selections and no judged cases. The registry-only scratch run with the exact live files and a historical prose edit judged 13 of 331 cases as expected and exited 0.
+
+For the hosted round 7 correction at `d41e010d`, the phase-base affected list selected all 331 cases and judged none. The real `plants.ts --root <fixture> --affected HEAD` command on the scratch registry, workflow and contract judged all 13 registry cases as expected and exited 0. The fixture uses the candidate bytes and changes only live contract prose after its initial commit. Full hosted Plants remains required.
