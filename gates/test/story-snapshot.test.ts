@@ -1,4 +1,6 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -21,6 +23,42 @@ function write(path: string, contents: string): void {
   writeFileSync(path, contents);
   chmodSync(path, 0o644);
 }
+
+describe("tracked replay snapshot routes", () => {
+  it.each(["sha1", "sha256"] as const)("matches Git %s object IDs with the original tracked modes", (format) => {
+    const root = fixture();
+    const git = (args: readonly string[], input?: string) => execFileSync("git", args, { cwd: root, input, encoding: "utf8" }).trim();
+    git(["init", "--quiet", `--object-format=${format}`]);
+    const contents = "fixture data Ω\n";
+    write(join(root, "regular"), contents);
+    write(join(root, "executable"), contents);
+    chmodSync(join(root, "executable"), 0o755);
+    symlinkSync("regular", join(root, "link"));
+    const regular = git(["hash-object", "--stdin"], contents);
+    const link = git(["hash-object", "--stdin"], "regular");
+    const length = regular.length;
+    expect(story.verifiedWorkingBlob(root, "regular", length)).toEqual({ mode: "100644", oid: regular });
+    expect(story.verifiedWorkingBlob(root, "executable", length)).toEqual({ mode: "100755", oid: regular });
+    expect(story.verifiedWorkingBlob(root, "link", length)).toEqual({ mode: "120000", oid: link });
+  });
+
+  it("rejects both a path outside the checkout and an aliased parent inside it", () => {
+    const root = fixture();
+    const checkout = join(root, "checkout");
+    write(join(checkout, "direct", "fixture"), "local bytes\n");
+    write(join(root, "neighbor", "fixture"), "outside witness bytes\n");
+    symlinkSync("direct", join(checkout, "alias"));
+    expect(story.verifiedWorkingBlob(checkout, "direct/fixture", 40)?.mode).toBe("100644");
+    expect(story.verifiedWorkingBlob(checkout, "../neighbor/fixture", 40)).toBeUndefined();
+    expect(story.verifiedWorkingBlob(checkout, "alias/fixture", 40)).toBeUndefined();
+  });
+
+  it("does not mistake a directory for a tracked blob", () => {
+    const root = fixture();
+    mkdirSync(join(root, "directory"));
+    expect(story.verifiedWorkingBlob(root, "directory", 40)).toBeUndefined();
+  });
+});
 
 describe("generated replay snapshot routes", () => {
   it("keeps local links and all three installed roots distinct", () => {
@@ -50,6 +88,45 @@ describe("generated replay snapshot routes", () => {
     ]);
     expect(manifest.get("local-root")?.identity).toBeUndefined();
     expect(manifest.get("<installed dependencies>/dependency.txt")?.fingerprint).not.toBe(manifest.get("local/data.txt")?.fingerprint);
+  });
+
+  it("omits only the root worktree pointer during independent setup comparison", () => {
+    const root = fixture();
+    const modules = join(root, "absent-deps");
+    write(join(root, ".git"), "worktree pointer\n");
+    write(join(root, "nested", ".git"), "nested generated input\n");
+    expect([...story.generatedInputManifest(root, new Set(), modules, false).keys()]).toEqual([
+      ".", "nested", "nested/.git",
+    ]);
+    expect([...story.generatedInputManifest(root, new Set(), modules, true).keys()]).toEqual([
+      ".", ".git", "nested", "nested/.git",
+    ]);
+  });
+
+  it("compares generated files in JavaScript path order when UTF-8 byte order differs", () => {
+    const root = fixture();
+    const supplementary = "\u{10000}.txt";
+    const privateUse = "\uE000.txt";
+    write(join(root, privateUse), "first write\n");
+    write(join(root, supplementary), "second write\n");
+    const manifest = story.generatedInputManifest(root, new Set(), join(root, "absent-deps"), false);
+    expect([...manifest.keys()]).toEqual([".", supplementary, privateUse]);
+  });
+
+  it("keeps an independent directory and symbolic link distinct in the fingerprint", () => {
+    const root = fixture();
+    const directory = join(root, "directory");
+    const link = join(root, "link");
+    mkdirSync(directory);
+    chmodSync(directory, 0o755);
+    symlinkSync("directory", link);
+
+    const manifest = story.generatedInputManifest(root, new Set(), join(root, "absent-deps"), false);
+    const targetDigest = createHash("sha256").update("directory").digest("hex");
+    expect(manifest.get("directory")).toEqual({ fingerprint: JSON.stringify([0o755, "directory", null]) });
+    expect(manifest.get("link")).toEqual({
+      fingerprint: JSON.stringify([lstatSync(link).mode & 0o7777, "link", targetDigest]),
+    });
   });
 
   it.each([false, true])("rejects a neighboring path that shares only the checkout prefix with installed modules present=%s", (installed) => {
@@ -125,6 +202,24 @@ describe("generated replay snapshot comparison", () => {
     chmodSync(file, 0o755);
     expect(readFileSync(file, "utf8")).toBe("same bytes\n");
     expect(story.changedInput(after, snapshot())).toBe("generated.txt");
+  });
+
+  it("observes timestamp-only drift only while holding the same checkout", () => {
+    const root = fixture();
+    const file = join(root, "generated.txt");
+    write(file, "fixed bytes\n");
+    utimesSync(file, 1000, 1000);
+    const snapshot = (held: boolean) => story.generatedInputManifest(root, new Set(), join(root, "absent-deps"), held);
+    const independent = snapshot(false);
+    const held = snapshot(true);
+
+    utimesSync(file, 2000, 2000);
+
+    const changed = snapshot(true);
+    expect(changed.get("generated.txt")?.identity).toBe(held.get("generated.txt")?.identity);
+    expect(story.changedInput(independent, snapshot(false))).toBeUndefined();
+    expect(story.changedInput(held, changed)).toBe("generated.txt");
+    expect(readFileSync(file, "utf8")).toBe("fixed bytes\n");
   });
 
   it("allows only the chosen fixture fingerprint to change while requiring its physical identity", () => {
