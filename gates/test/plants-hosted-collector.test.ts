@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { collectPreparedPlantDiscovery } from "../lib/plants-hosted-collector.ts";
+import { discoveryZip } from "./fixtures/plants-hosted-discovery-zip.ts";
 import { fixturePreparedWork } from "./fixtures/plants-hosted-work.ts";
 
 const digest = (bytes: Uint8Array): string => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -18,14 +19,14 @@ const jobId = 431;
 const artifactId = 701;
 const stamp = "2026-12-04T07:02:30Z";
 
-function fixture(change: Readonly<Record<string, unknown>> = {}) {
+function fixture(change: Readonly<Record<string, unknown>> = {}, encode: (data: Buffer) => Buffer = discoveryZip) {
   const caseInputBytesDigest = "e".repeat(64);
   const prepared = fixturePreparedWork(tested, [{ caseId, caseInputBytesDigest, earlyInputError: false }]);
   const row = prepared.cases[0];
   if (row === undefined) throw new Error("missing prepared fixture");
   const { inventoryWitness, ...preparation } = row.preparation;
   const receipt = { ...inventoryWitness, runId, attempt, preparationId: preparation.id, preparationArchiveDigest: preparation.receipt.digest, ...change };
-  const archive = Buffer.from(JSON.stringify(receipt));
+  const archive = encode(Buffer.from(JSON.stringify(receipt)));
   const upload = { id: artifactId, name: expectedUpload.artifactName, digest: digest(archive) };
   const observations = {
     runAttempt: { id: runId, run_attempt: attempt, path: workflow, head_sha: head, repository: { id: repositoryId } },
@@ -38,8 +39,6 @@ function fixture(change: Readonly<Record<string, unknown>> = {}) {
   const source = {
     metadata: vi.fn(async () => observations),
     download: vi.fn(() => bytes(archive)),
-    // The test port treats JSON as the fixture's complete archive representation.
-    decodeDataArchive: vi.fn((content: Uint8Array): unknown => JSON.parse(Buffer.from(content).toString("utf8")) as unknown),
   };
   const expected = { tested, discovery: expectedUpload, preparation, preparationJobs: prepared.jobs, casePlan: row, caseInputBytesDigest };
   return { expected, source, observations, archive, bytes };
@@ -54,7 +53,6 @@ describe("independent hosted Plants discovery collection", () => {
     });
     expect(source.metadata).toHaveBeenCalledExactlyOnceWith(expectedUpload);
     expect(source.download).toHaveBeenCalledExactlyOnceWith({ repositoryId, artifactId });
-    expect(source.decodeDataArchive).toHaveBeenCalledOnce();
   });
 
   it("does not download an upload whose authoritative attempt differs", async () => {
@@ -96,7 +94,6 @@ describe("independent hosted Plants discovery collection", () => {
     expect(await collectPreparedPlantDiscovery(expected, source)).toMatchObject({ unresolved: "discovery archive bytes differ from the upload" });
     expect(close).toHaveBeenCalledOnce();
     expect(afterLimit).not.toHaveBeenCalled();
-    expect(source.decodeDataArchive).not.toHaveBeenCalled();
   });
 
   it.each(["truncated", "different digest", "oversized"])("does not decode %s bytes", async (variant) => {
@@ -105,7 +102,13 @@ describe("independent hosted Plants discovery collection", () => {
     changed[1] = 0;
     source.download.mockReturnValue(bytes(variant === "truncated" ? archive.subarray(0, -1) : variant === "oversized" ? Buffer.concat([archive, Buffer.from("x")]) : changed));
     expect(await collectPreparedPlantDiscovery(expected, source)).toMatchObject({ unresolved: "discovery archive bytes differ from the upload" });
-    expect(source.decodeDataArchive).not.toHaveBeenCalled();
+  });
+
+  it("refuses raw JSON and a ZIP with an alternate member even with exact authorized bytes", async () => {
+    for (const encode of [(data: Buffer) => data, (data: Buffer) => discoveryZip(data, { name: "other.json" })]) {
+      const { expected, source } = fixture({}, encode);
+      expect(await collectPreparedPlantDiscovery(expected, source)).toMatchObject({ unresolved: "discovery upload does not contain valid bounded ZIP data" });
+    }
   });
 
   it.each([{ storyIds: ["sample", "omitted"] }, { attempt: attempt - 1 }, { preparationId: "another-preparation" },
