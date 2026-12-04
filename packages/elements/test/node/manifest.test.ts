@@ -1918,3 +1918,56 @@ describe("generate(root) on the repository's element source", () => {
     await expect(generate(fileURLToPath(new URL(".", import.meta.url)))).rejects.toThrow(/packages\/elements\/src/);
   });
 });
+
+describe("generate(root) with a field overridden by an internal superclass", () => {
+  it("keeps the nearer declaration's metadata and origin beside the disjoint grandbase field", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-review.ts": `import { Middle } from "./form-control.ts";
+/** Review element.
+ * @tagname ocelle-review
+ */
+export class Review extends Middle {}`,
+      "packages/elements/src/form-control.ts": `import { Grand } from "./helpers/grand.ts";
+export class Middle extends Grand {
+  /** The nearest declaration. */
+  override label: string = "near";
+}`,
+      "packages/elements/src/helpers/grand.ts": `export class Grand {
+  /** The deeper declaration. */
+  label: string | undefined = "far";
+  /** A separate grandbase field. */
+  grand: string = "present";
+}`,
+    });
+    const manifest = await generate(dir);
+    const published = (manifest.modules as Json[]).map(({ path, declarations }) => ({
+      path,
+      declarations: (declarations as Json[]).map(({ name, superclass, members }) => ({ name, superclass, members })),
+    }));
+    expect(published).toEqual([{
+      path: "src/ocelle-review.ts",
+      declarations: [{
+        name: "Review",
+        superclass: { name: "Middle", module: "/src/form-control.ts" },
+        members: [
+          {
+            name: "label",
+            kind: "field",
+            description: "The nearest declaration.",
+            default: '"near"',
+            type: { text: "string" },
+            inheritedFrom: { name: "Middle", module: "src/form-control.ts" },
+          },
+          {
+            name: "grand",
+            kind: "field",
+            description: "A separate grandbase field.",
+            default: '"present"',
+            type: { text: "string" },
+            inheritedFrom: { name: "Grand", module: "src/helpers/grand.ts" },
+          },
+        ],
+      }],
+    }]);
+  });
+});
