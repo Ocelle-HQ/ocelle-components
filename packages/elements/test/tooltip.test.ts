@@ -258,7 +258,8 @@ describe("ocelle-tooltip and native button description, in process (US1 and US2)
   for (const { label, markup, name, baseDescription, declaredIds, fallback } of [
     { label: "title as description", markup: buttonMarkup(`aria-label="${triggerName}" title="${authorTitle}"`), name: triggerName, baseDescription: authorTitle, declaredIds: null, fallback: true },
     { label: "author ID precedence over title", markup: buttonMarkup(`aria-label="${triggerName}" title="${authorTitle}" aria-describedby="${authoredIds}"`), name: triggerName, baseDescription: authored, declaredIds: authoredIds, fallback: false },
-    { label: "title as name", markup: `<ocelle-button id="${buttonId}" title="${authorTitle}"></ocelle-button>`, name: authorTitle, baseDescription: "", declaredIds: null, fallback: false },
+    { label: "title as name", markup: `<ocelle-button id="${buttonId}" title="${authorTitle}" aria-describedby="${authoredIds}"></ocelle-button>`, name: authorTitle, baseDescription: authored, declaredIds: authoredIds, fallback: false },
+    { label: "title with no authored description", markup: `<ocelle-button id="${buttonId}" title="${authorTitle}"></ocelle-button>`, name: authorTitle, baseDescription: "", declaredIds: null, fallback: false },
   ]) {
     it(`preserves ${label} before, during and after the exact tooltip contribution`, async () => {
       await driver.pointer([rest]);
@@ -274,7 +275,6 @@ describe("ocelle-tooltip and native button description, in process (US1 and US2)
       const dismissed = await read(trigger, tooltip, references);
       await move(trigger, origin);
       const released = await read(trigger, tooltip, references);
-
       const extended = baseDescription === "" ? tooltipText : `${baseDescription} ${tooltipText}`;
       expect(painted).toBe(true);
       expect(shown.tooltip?.bubble).toEqual({ open: true, painted: true, text: tooltipText });
