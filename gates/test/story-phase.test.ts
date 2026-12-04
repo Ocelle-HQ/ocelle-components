@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkPhase } from "../bin/story-evidence.ts";
@@ -458,7 +461,9 @@ describe("phase verdict", () => {
         return args.includes("--unified=0") ? patch : result;
       },
     });
-    expect(calls).toContainEqual(["diff", "--no-renames", "--no-color", "--no-ext-diff", "--unified=0", anchor, head, "--", file]);
+    const headDiff = calls.find((args) => args.includes("--unified=0") && args.includes(anchor) && args.includes(head));
+    expect(headDiff?.slice(0, -1)).toEqual(["diff", "--no-renames", "--no-color", "--no-ext-diff", "--unified=0", anchor, head, "--"]);
+    expect(headDiff?.at(-1)?.replace(/^:\(literal\)/, "")).toBe(file);
     expect(checks.at(-1)?.check.selection).toEqual({
       changed: [file], deleted: [], extra: ["test/extra.test.ts", "test/other.test.ts"],
       changedLines: { [file]: [{ start: 120, end: 131 }, { start: 141, end: 141 }] },
@@ -698,6 +703,42 @@ describe("Story file syntax boundaries", () => {
     expect(files.get(history)).toBe("phase " + initial + "\nfix-1 " + head + "\n");
     expect(outputs).toMatchObject([{ output: { recorded: true } }]);
   });
+});
+
+it("attributes changed lines to the exact Git test file when a lookalike is also changed", async () => {
+  const repository = mkdtempSync(join(tmpdir(), "story-literal-hunks-"));
+  const literal = "test/ranges[ab].test.ts";
+  const lookalike = "test/rangesa.test.ts";
+  const git = (args: readonly string[], input?: string) =>
+    execFileSync("git", ["-c", "user.name=Replay fixture", "-c", "user.email=replay-fixture@example.com",
+      "-c", "commit.gpgsign=false", ...args], { cwd: repository, encoding: "utf8", input });
+  const source = (edited?: number) => Array.from({ length: 10 }, (_, index) => {
+    const line = index + 1;
+    const value = line === edited ? "new" : "old";
+    return `const row${String(line)} = "${value}";\n`;
+  }).join("");
+  try {
+    git(["init", "--quiet"]);
+    mkdirSync(join(repository, "test"));
+    for (const path of [literal, lookalike]) writeFileSync(join(repository, path), source());
+    git(["add", "--", "test"]);
+    git(["commit", "--quiet", "-s", "-m", "record baseline test sources"]);
+    writeFileSync(join(repository, literal), source(3));
+    writeFileSync(join(repository, lookalike), source(8));
+    git(["add", "--", "test"]);
+    git(["commit", "--quiet", "-s", "-m", "change separate source lines"]);
+
+    const { tools, checks } = fixture();
+    await checkPhase({ ...request, mode: "red", label: "phase" }, { ...tools, root: repository, git });
+    expect(checks).toHaveLength(1);
+    expect(checks[0]?.check.selection.changed).toEqual([literal, lookalike]);
+    expect(checks[0]?.check.selection.changedLines).toEqual({
+      [literal]: [{ start: 3, end: 3 }],
+      [lookalike]: [{ start: 8, end: 8 }],
+    });
+  } finally {
+    rmSync(repository, { force: true, recursive: true });
+  }
 });
 
 const helperDeclaration = `${feature}/reviews/phase-1/replay-test-helpers.json`;
