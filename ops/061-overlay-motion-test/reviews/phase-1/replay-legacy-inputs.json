@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "support": [
+    {
+      "path": "packages/elements/test/scenarios/dialog.ts",
+      "producerBlob": "dcb5f87bcc2299bbba0841cc2323bdfc06bd0df2",
+      "finalBlob": "89395d8bdfc8224f6795b624bd42408dc7c2e3e3"
+    },
+    {
+      "path": "packages/elements/test/scenarios/overlay-entry-toggle-witness.ts",
+      "producerBlob": "2cea5c9a2a16bb815d7abb539241f839d8d83342",
+      "finalBlob": "68225efb46aa280404a9df9ff86ebe20c13b784a"
+    }
+  ]
+}
