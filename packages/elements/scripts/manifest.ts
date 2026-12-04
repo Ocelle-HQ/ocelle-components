@@ -1,11 +1,10 @@
 // The custom-elements manifest generator (005 FR-007, research.md R-06; reviews/phase-2/spike.md § 2): the analyzer
 // (@custom-elements-manifest/analyzer 0.11.0, a root devDependency) runs in process through its `create` API with its
-// Lit plugin over packages/elements/src/ocelle-*.ts and the named internal bases, the form controls' src/form-control.ts
-// (specs/010-feedback-forms FR-034, O3-01) and, where present, the overlays' src/overlay.ts (008 research.md R-01), as
+// Lit plugin over packages/elements/src/ocelle-*.ts and their reachable internal superclass modules (op 063), as
 // its CLI does with custom-elements-manifest.config.mjs, and the output is normalised: the internal bases' modules are
 // removed, so the manifest publishes the element modules only, while the members an element inherits from a base stay
-// listed on it with `inheritedFrom` and its superclass names the base, as the analyzer writes them (no fold); a base in
-// any other file of src/ is not read; every element declaration states its slots, events, CSS parts and CSS custom
+// listed on it with `inheritedFrom` and its superclass names the base, as the analyzer writes them (no fold).
+// Every element declaration states its slots, events, CSS parts and CSS custom
 // properties, empty when it has none (FR-007); `IconName` in a type is expanded to the union of the icon names, read
 // from the `IconName` type of src/icons.ts (US1-11); modules are ordered by path, by code point; members and attributes
 // that are not public are dropped, and so are the observed `aria-label`, `role`, `hidden`, `form`, `aria-invalid`,
@@ -14,8 +13,8 @@
 // controls' moved attributes); every object's keys are sorted, so the file is stable. `node scripts/manifest.ts`
 // (the package's `manifest` script) writes custom-elements.json; the manifest gate (gates/bin/manifest.ts) generates the
 // same into memory and compares.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as analyzer from "@custom-elements-manifest/analyzer";
 import type { Plugin } from "@custom-elements-manifest/analyzer";
@@ -39,15 +38,8 @@ export type Manifest = Record<string, unknown>;
 
 type Json = Record<string, unknown>;
 
-const sourceDir = "packages/elements/src";
+const packageDir = "packages/elements";
 const element = /^ocelle-[\w-]+\.ts$/;
-/**
- * The internal bases (008 research.md R-01, operator decision "analyse, then drop it", 2026-11-14; specs/010-feedback-forms
- * operator round 3, "Main's rule + FormControl", 2026-11-17): read with the element modules, so the members an element
- * inherits from one are listed on the element with `inheritedFrom`, then removed from the published manifest, which
- * holds no internal module.
- */
-const internalBases = ["form-control.ts", "overlay.ts"];
 /** Attributes every element may observe that are standard attributes, not its members (FR-034). */
 const standardAttributes = new Set(["aria-label", "role", "hidden", "form", "aria-invalid", "aria-required", "aria-disabled", "aria-description"]);
 const memberLists = ["slots", "events", "cssParts", "cssProperties"] as const;
@@ -129,18 +121,114 @@ export function iconNames(text: string): string[] {
   return [];
 }
 
+interface SourceModule {
+  readonly file: TypeScript.SourceFile;
+  readonly classes: ReadonlyMap<string, TypeScript.ClassDeclaration>;
+}
+
+function superclass(declaration: TypeScript.ClassDeclaration): string | undefined {
+  const expression = declaration.heritageClauses?.find((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
+  return expression !== undefined && ts.isIdentifier(expression) ? expression.text : undefined;
+}
+
+/** The analyzer links unaliased class names. Relative named imports are the local superclass edges used by the elements. */
+function superclassImport(file: TypeScript.SourceFile, name: string): string | undefined {
+  for (const statement of file.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    const path = statement.moduleSpecifier.text;
+    if (!path.startsWith("./") && !path.startsWith("../")) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings === undefined || !ts.isNamedImports(bindings)) continue;
+    const imported = bindings.elements.find((binding) => binding.name.text === name);
+    if (imported === undefined) continue;
+    if (imported.propertyName !== undefined && imported.propertyName.text !== name) {
+      throw new Error(`the manifest analyzer cannot link aliased superclass ${name} in ${file.fileName}`);
+    }
+    return path;
+  }
+  return undefined;
+}
+
+/** The exact source inputs shared by the package writer, gate and raw CLI. */
+export function manifestSources(pkg: string): TypeScript.SourceFile[] {
+  const src = join(pkg, "src");
+  if (!existsSync(src)) return [];
+  const dir = realpathSync(src);
+  const inputs = new Map<string, SourceModule>();
+  const classNames = new Map<string, string>();
+  const external = new Set<string>();
+  const active = new Set<TypeScript.ClassDeclaration>();
+  const complete = new Set<TypeScript.ClassDeclaration>();
+
+  function load(path: string, specifier: string): SourceModule {
+    if (!path.startsWith("src/")) throw new Error(`superclass source escapes src/: ${specifier}`);
+    const absolute = realpathSync(join(dir, path.slice("src/".length)));
+    const local = relative(dir, absolute);
+    if (isAbsolute(local) || local === ".." || local.startsWith(`..${sep}`)) {
+      throw new Error(`superclass source escapes src/: ${specifier}`);
+    }
+    const key = `src/${local.split(sep).join("/")}`;
+    const cached = inputs.get(key);
+    if (cached !== undefined) return cached;
+    const file = ts.createSourceFile(key, readFileSync(absolute, "utf8"), ts.ScriptTarget.ES2015, true);
+    const classes = new Map<string, TypeScript.ClassDeclaration>();
+    for (const statement of file.statements) {
+      if (!ts.isClassDeclaration(statement) || statement.name === undefined) continue;
+      const name = statement.name.text;
+      const previous = classNames.get(name);
+      if (previous !== undefined) throw new Error(`ambiguous superclass declaration ${name} in ${previous} and ${key}`);
+      classNames.set(name, key);
+      classes.set(name, statement);
+    }
+    const input = { file, classes };
+    inputs.set(key, input);
+    return input;
+  }
+
+  function visit(input: SourceModule, name: string): void {
+    const declaration = input.classes.get(name);
+    const path = input.file.fileName;
+    if (declaration === undefined) throw new Error(`superclass ${name} is not declared in ${path}`);
+    if (complete.has(declaration)) return;
+    if (active.has(declaration)) throw new Error(`superclass cycle at ${path}: ${name}`);
+    active.add(declaration);
+    const parent = superclass(declaration);
+    if (parent !== undefined) {
+      const specifier = superclassImport(input.file, parent);
+      if (specifier !== undefined) {
+        const target = posix.join(posix.dirname(path), specifier);
+        visit(load(target, posix.normalize(specifier)), parent);
+      } else if (input.classes.has(parent)) {
+        visit(input, parent);
+      } else {
+        external.add(parent);
+      }
+    }
+    active.delete(declaration);
+    complete.add(declaration);
+  }
+
+  const elements = readdirSync(dir).filter((name) => element.test(name)).sort().map((name) => load(`src/${name}`, name));
+  for (const input of elements) {
+    for (const name of input.classes.keys()) visit(input, name);
+  }
+  for (const name of external) {
+    if (classNames.has(name)) throw new Error(`external superclass ${name} conflicts with a selected class`);
+  }
+  return [...inputs.values()].map(({ file }) => file);
+}
+
 export function generate(root: string): Promise<Manifest> {
-  const dir = join(root, sourceDir);
-  // Stryker disable next-line ArrayDeclaration: equivalent, a missing directory then lists one name, "Stryker was here", which is neither an ocelle-*.ts module nor an internal base, so nothing is read and the generator rejects as with none (T025)
-  const names = existsSync(dir) ? readdirSync(dir) : [];
-  const files = names.filter((name) => element.test(name));
-  if (files.length === 0) return Promise.reject(new Error(`no element module ${sourceDir}/ocelle-*.ts under ${root}`));
-  const read = [...files, ...names.filter((name) => internalBases.includes(name))];
-  const modules = read.map((name) => ts.createSourceFile(`src/${name}`, readFileSync(join(dir, name), "utf8"), ts.ScriptTarget.ES2015, true));
-  const analysed = create({ modules, plugins: litPlugin() });
-  const raw = { ...analysed, modules: list(analysed.modules).filter((module) => !internalBases.some((name) => module.path === `src/${name}`)) };
-  const icons = join(dir, iconsFile);
-  return Promise.resolve(normalise(raw, existsSync(icons) ? iconNames(readFileSync(icons, "utf8")) : []));
+  return Promise.resolve().then(() => {
+    const pkg = join(root, packageDir);
+    const sources = manifestSources(pkg);
+    if (sources.length === 0) throw new Error(`no element module ${packageDir}/src/ocelle-*.ts under ${root}`);
+    const analysed = create({ modules: sources, plugins: litPlugin() });
+    const modules = list(analysed.modules).filter(({ path }) =>
+      typeof path === "string" && posix.dirname(path) === "src" && element.test(posix.basename(path)));
+    const icons = join(pkg, "src", iconsFile);
+    return normalise({ ...analysed, modules }, existsSync(icons) ? iconNames(readFileSync(icons, "utf8")) : []);
+  });
 }
 
 export function serialise(manifest: Manifest): string {
