@@ -387,10 +387,17 @@ script-src 'self'; style-src 'self'; font-src 'self'`, the same pattern as `pack
 (reimplemented in `gates/lib`, since a gate does not import package test code). The page links `tokens.css` and
 `base.css` and loads `browser.js` as a module. Playwright routes every request: one not to the page's origin is
 aborted and recorded (`network-request`); every `securitypolicyviolation` event and CSP console report is recorded
-(`csp-violation`); `ocelle-button` must be defined (`element-undefined`). The server reads only inside the installed `@ocelle/` tree:
-it resolves the request path, and the file's real path, against `<root>/@ocelle/`, and answers 404 without reading for
-any path that resolves outside it, including through a symlink (operator round `reviews/phase-4/round-4.md` O4-01,
-SonarCloud tssecurity:S2083 and S6549).
+(`csp-violation`); `ocelle-button` must be defined (`element-undefined`). The server reads only inside the installed `@ocelle/` tree.
+When it starts it walks the real `<root>/@ocelle/` once and builds a map from request path to the real path of each
+regular file whose real path lies inside it; a symlink that leads out, a dangling symlink or a loop is left out. Each
+request is a lookup in that map, a missing key answers 404, and only paths from the map are read. Round 4's design
+(resolve the request path and its real path per request, then check it lies inside `@ocelle/`) was sound, but the
+request path still reached `existsSync`, `realpathSync`, `statSync` and, through the returned real path,
+`readFileSync`, so SonarCloud's taint analysis kept tssecurity:S2083 and S6549 open on the pushed head; it also left an
+existence oracle on any path and a check-then-read race (phase 4 round 5 R5-01). With the map no request data reaches
+the filesystem, which removes the oracle and the race. The installed tree is a fresh install owned by the gate and does
+not change while the server runs, so a map built at start serves the same files (operator rounds
+`reviews/phase-4/round-4.md` O4-01 and `reviews/phase-4/round-6.md` O6-01).
 
 **Signatures and provenance (FR-031; PLAN-FRESH-1-005, PLAN-A11Y-SECURITY-1-007).** `npm audit signatures` always
 initialises Sigstore's TUF client over the network and a stub cannot produce a Sigstore-valid bundle, so the
