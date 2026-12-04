@@ -139,3 +139,7 @@ pnpm exec stryker run stryker.elements.config.json --mutate 'packages/elements/s
 ## Independent landing
 
 The integrated preview passed the seven focused Chromium checks and two strict-CSP first-summary probes. The reviewer verified the exact archived WebKit floor, built Chromium cases, mutation receipts and the folded replay. The final candidate requires full hosted CI, including Mutation and Plants. [Landing review](reviews/landing/round-1.md) · [PR #129 checks](https://github.com/Ocelle-HQ/ocelle-components/pull/129/checks)
+
+## Integration after PR #126
+
+The independent landing approval and all 19 required checks passed before main advanced. The new main merge preserves both changelog entries and both workflow log and run index entries. The historical fix overlays needed a process-scoped Git merge attribute for the changelog only. All source and test paths merged normally. The canonical replay passed on the new integration, including the original and both follow-up assertion sets. [Previous hosted CI](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47266282497) · [Integrated replay](reviews/phase-1/tdd-check.json)
