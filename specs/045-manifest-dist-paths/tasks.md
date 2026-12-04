@@ -52,7 +52,7 @@ test.** `packages/elements/test/node/manifest.test.ts`, `packages/elements/test/
   - each `plant.json` pins the exact stale message or cause.
 - [X] T016 [US3] Green: add `fail-source-path` and `fail-no-definition` to `fullManifestOverlays` (`gates/test/manifest.test.ts:22-31`). Change the plant count pin in `gates/test/plant-runner.test.ts` from `others: 253` to `others: 256`; no other change to that file.
 - [X] T017 [US3] Green: in `gates/README.md`, add the three new plants and the unmappable-reference exit 2 to the `manifest` row (row 37).
-- [ ] T018 [US1] Verify the phase:
+- [X] T018 [US1] Verify the phase:
   - `pnpm run gate:manifest`;
   - `pnpm run gate:typecheck` and `pnpm run gate:lint`;
   - the `elements-node`, `elements-build` and gates unit-test projects;
@@ -60,6 +60,8 @@ test.** `packages/elements/test/node/manifest.test.ts`, `packages/elements/test/
   - changed-source mutation of `scripts/manifest.ts` and `gates/bin/manifest.ts`.
 
   Record any surviving equivalent mutant with its reason. Confirm that `packages/elements/package.json` and `gates/lib/plant-repo.ts` are unchanged.
+
+  Note: the 256 non-visual, non-axe plants were run and judged as expected (shards 1-4). The 73 axe and visual plants are deferred to CI's Plants check on the draft PR, under operator ruling (a) as recorded in `reviews/phase-1/plants.md`; the landing pass quotes CI's verdict for them.
 
 ## Phase 2: Documentation (FR-011)
 
