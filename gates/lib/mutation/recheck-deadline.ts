@@ -66,16 +66,178 @@ export interface RecheckDeadline {
   readonly close: (closure: AttemptClosure) => DeadlineDecision;
 }
 
-const unavailable = (): DeadlineDecision => ({ kind: "unverified", reason: "scaffold" });
+const allowed = (remainingMs: number): DeadlineDecision => ({ kind: "allowed", remainingMs });
+const refused = (reason: string): DeadlineDecision => ({ kind: "refused", reason });
+const unverified = (reason: string): DeadlineDecision => ({ kind: "unverified", reason });
+const nonnegative = (ms: number): boolean => Number.isFinite(ms) && ms >= 0;
+const positive = (ms: number): boolean => Number.isFinite(ms) && ms > 0;
 
-export const createRecheckDeadline: (options: DeadlineOptions, hooks: DeadlineHooks) => RecheckDeadline = () => ({
-  cutoffMs: undefined,
-  prepare: unavailable,
-  admit: unavailable,
-  queue: unavailable,
-  arm: unavailable,
-  send: unavailable,
-  enterChild: unavailable,
-  enterDownstream: unavailable,
-  close: unavailable,
-});
+interface Window {
+  readonly startMs: number;
+  readonly cutoffMs: number;
+  readonly stopMs: number;
+}
+
+function verifiedWindow({ scopes, origin, reserveMs }: DeadlineOptions): Window | undefined {
+  const budgetMs = scopes.includes("elements") ? 4_500_000 : 600_000;
+  const hosted = origin.kind === "hosted" ? origin.verifiedStart : undefined;
+  const startMs = origin.kind === "local" ? origin.gateEntryMs : hosted?.monotonicStartMs;
+  if (startMs === undefined || !Number.isFinite(startMs) || !positive(reserveMs)) return undefined;
+  const ceiling = startMs + budgetMs;
+  const cutoffMs = origin.kind === "local" ? ceiling : hosted?.monotonicCutoffMs;
+  if (cutoffMs === undefined || !Number.isFinite(cutoffMs) || cutoffMs > ceiling || cutoffMs - reserveMs <= startMs) return undefined;
+  return { startMs, cutoffMs, stopMs: cutoffMs - reserveMs };
+}
+
+type Stage = "admitted" | "queued" | "arming" | "armed" | "sent" | "child" | "downstream" | "closing";
+
+interface Attempt {
+  readonly target: TargetTiming;
+  readonly stage: Stage;
+  readonly admittedAtMs: number;
+  /** Latest authorized transition, on the trusted monotonic clock. */
+  readonly atMs: number;
+  readonly deadlineMs?: number;
+}
+
+export function createRecheckDeadline(options: DeadlineOptions, hooks: DeadlineHooks): RecheckDeadline {
+  const window = verifiedWindow(options);
+  const used = new Set<string>();
+  let attempt: Attempt | undefined;
+  let lastNowMs = window?.startMs ?? 0;
+  let blocked = false;
+
+  function fence(current: Attempt, atMs: number): void {
+    if (current.stage === "closing") return;
+    attempt = { ...current, stage: "closing", atMs };
+    if (current.stage === "arming" || current.deadlineMs !== undefined) hooks.clearTimer(current.target.requestId);
+    if (current.stage !== "admitted") hooks.settleRequest(current.target.requestId);
+  }
+
+  function sample(): number | undefined {
+    if (window === undefined || blocked) return undefined;
+    const now = hooks.nowMs();
+    if (!Number.isFinite(now) || now < lastNowMs) {
+      blocked = true;
+      if (attempt !== undefined) fence(attempt, lastNowMs);
+      return undefined;
+    }
+    lastNowMs = now;
+    return now;
+  }
+
+  function awaiting(requestId: string, stage: Stage): Attempt | undefined {
+    return attempt?.target.requestId === requestId && attempt.stage === stage ? attempt : undefined;
+  }
+
+  function prepare(estimate: PreparationEstimate): DeadlineDecision {
+    const now = sample();
+    if (now === undefined || window === undefined) return unverified("retry preparation has no verified clock or closed boundary");
+    if (attempt !== undefined) return refused("an earlier retry has not closed");
+    const { preparationMs, admissionToArmMs, timerMs } = estimate;
+    if (!nonnegative(preparationMs) || !nonnegative(admissionToArmMs) || !positive(timerMs)) {
+      return unverified("retry preparation bounds are invalid");
+    }
+    const remaining = window.stopMs - now;
+    return preparationMs + admissionToArmMs + timerMs <= remaining ? allowed(remaining) : refused("retry preparation exceeds the remaining budget");
+  }
+
+  function admit(target: TargetTiming): DeadlineDecision {
+    const now = sample();
+    if (now === undefined || window === undefined) return unverified("retry admission has no verified clock or closed boundary");
+    if (attempt !== undefined || used.has(target.requestId)) return refused("retry requires a new request and proved prior closure");
+    const { requestId, timerMs, originalTimerMs, admissionToArmMs, sendToChildMs, originalChildRemainingUpperMs, originalDownstreamRemainingUpperMs } = target;
+    if (requestId.trim() === "" || !positive(originalTimerMs) || !positive(originalChildRemainingUpperMs) || !positive(originalDownstreamRemainingUpperMs)
+      || originalChildRemainingUpperMs > originalTimerMs || originalDownstreamRemainingUpperMs > originalTimerMs
+      || !positive(timerMs) || !nonnegative(admissionToArmMs) || !nonnegative(sendToChildMs)) return unverified("retry timing bounds are invalid");
+    const remaining = window.stopMs - now;
+    if (timerMs <= originalTimerMs || admissionToArmMs + timerMs > remaining) return refused("retry cannot install a longer timer within budget");
+    used.add(requestId);
+    attempt = { target: { ...target }, stage: "admitted", admittedAtMs: now, atMs: now };
+    return allowed(remaining);
+  }
+
+  function queue(requestId: string): DeadlineDecision {
+    const current = awaiting(requestId, "admitted");
+    const now = sample();
+    if (current === undefined || now === undefined || window === undefined) return unverified("retry request has no live admission");
+    attempt = { ...current, stage: "queued", atMs: now };
+    return allowed(window.stopMs - now);
+  }
+
+  function arm(requestId: string, remainingInstallationBoundMs: number): DeadlineDecision {
+    const current = awaiting(requestId, "queued");
+    const now = sample();
+    if (current === undefined || now === undefined || window === undefined) return unverified("retry request is not authorized to arm");
+    const { timerMs, admissionToArmMs } = current.target;
+    const latest = now + remainingInstallationBoundMs;
+    const armBy = Math.min(current.admittedAtMs + admissionToArmMs, window.stopMs - timerMs);
+    if (!nonnegative(remainingInstallationBoundMs) || latest > armBy) {
+      fence(current, now);
+      return refused("retry timer no longer fits before the arm boundary");
+    }
+    const arming = { ...current, stage: "arming", atMs: now } as const;
+    attempt = arming;
+    const timer = hooks.installTimer(requestId, timerMs);
+    const verifiedAt = sample();
+    if (verifiedAt === undefined) return unverified("retry timer observation has no verified clock");
+    if (timer === undefined || !Number.isFinite(timer.armedAtMs) || timer.armedAtMs < now || timer.armedAtMs > Math.min(latest, verifiedAt)
+      || timer.deadlineMs !== timer.armedAtMs + timerMs || timer.deadlineMs > window.stopMs || timer.deadlineMs <= verifiedAt) {
+      fence(arming, verifiedAt);
+      return unverified("observed timer does not match the authorized arm and envelope");
+    }
+    attempt = { ...current, stage: "armed", atMs: verifiedAt, deadlineMs: timer.deadlineMs };
+    return allowed(timer.deadlineMs - verifiedAt);
+  }
+
+  function send(requestId: string): DeadlineDecision {
+    const current = awaiting(requestId, "armed");
+    const now = sample();
+    if (current?.deadlineMs === undefined || now === undefined) return unverified("retry request has no live armed timer");
+    const { sendToChildMs, originalChildRemainingUpperMs } = current.target;
+    const remaining = current.deadlineMs - now - sendToChildMs;
+    if (remaining <= originalChildRemainingUpperMs) {
+      fence(current, now);
+      return refused("retry cannot reach the child with a longer remaining allowance");
+    }
+    attempt = { ...current, stage: "sent", atMs: now };
+    hooks.sendTarget(requestId);
+    return allowed(remaining);
+  }
+
+  function enter(entry: ProtectedEntry, boundary: "child" | "downstream"): DeadlineDecision {
+    const child = boundary === "child";
+    const current = awaiting(entry.requestId, child ? "sent" : "child");
+    const now = sample();
+    if (current?.deadlineMs === undefined || now === undefined) return unverified("retry has no matching prior boundary");
+    const { originalChildRemainingUpperMs, originalDownstreamRemainingUpperMs, sendToChildMs } = current.target;
+    const { contextId, earliestMs, latestMs } = entry;
+    const ordered = contextId.trim() !== "" && Number.isFinite(earliestMs) && Number.isFinite(latestMs)
+      && earliestMs >= current.atMs && earliestMs <= latestMs && latestMs <= now;
+    const remaining = current.deadlineMs - now;
+    if (!ordered || (child && latestMs > current.atMs + sendToChildMs)
+      || remaining <= (child ? originalChildRemainingUpperMs : originalDownstreamRemainingUpperMs)) {
+      fence(current, now);
+      return unverified(`retry ${boundary} entry does not prove a longer authorized remaining allowance`);
+    }
+    attempt = { ...current, stage: boundary, atMs: now };
+    return allowed(remaining);
+  }
+
+  function close(closure: AttemptClosure): DeadlineDecision {
+    const current = attempt;
+    const now = sample();
+    if (current?.target.requestId !== closure.requestId || now === undefined || window === undefined) return unverified("retry closure has no matching live attempt and clock");
+    fence(current, now);
+    if (!closure.boundaryClosed || !Number.isFinite(closure.closedAtMs) || closure.closedAtMs < current.atMs
+      || closure.closedAtMs > now || now > window.cutoffMs) {
+      blocked = true;
+      return unverified("retry boundary closure was not proved within reserve");
+    }
+    attempt = undefined;
+    return allowed(window.cutoffMs - now);
+  }
+
+  return { cutoffMs: window?.cutoffMs, prepare, admit, queue, arm, send,
+    enterChild: (entry) => enter(entry, "child"), enterDownstream: (entry) => enter(entry, "downstream"), close };
+}
