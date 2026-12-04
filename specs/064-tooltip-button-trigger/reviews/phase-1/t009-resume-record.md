@@ -15,3 +15,9 @@ The local `gate:plants -- --affected <phase-base> --list` selected the same 21 o
 ## Focused ownership controls
 
 The six selected tests passed against the archived executable and test files with Node 26.13.0, pnpm 12.16.1 and the configured local Chromium 156.0.8078.79 override. Both established native-title cases passed (log SHA-256 `998f495adeaacdbea0fa0366c69318890d167e31df3db1d23e744c8a6d303577`). The source and built late-owner cleanup controls and the built stale-root refresh passed (log SHA-256 `282962c0c7377eb45677160fb505d8b1a86774432fd9e9d4c8cbf23452164232`). The separately selected source stale-root refresh also passed (log SHA-256 `d18db63b83c940a711e5b694c5d713c8cc635b9418f1e0ef50cafb318af241c5`). The title-only invocation reported three Vite dependency optimization warnings and completed successfully. These targeted results cover the two archive branches' distinct ownership assertions.
+
+## Fresh canonical replay
+
+`tdd-check.sh 1` passed on the exact promoted archive head, using the configured local Chromium executable above. The original signed phase and fix producers reproduced all 34 and two assertions, respectively. Their final historical overlays recovered the same archived project, file, case, assertion source, occurrence and physical line identities. The committed-head lane passed all nine selected files, matching the prior complete scope. The structured [replay receipt](tdd-check.json) has SHA-256 `9bb6109acd3ff8c58ddc10bbfe9955998429945a4f6271337734ac66df502c1b`.
+
+All ten hashes from the hosted shard artifact also matched the locally installed lockfile and checked-out gate, workflow, configuration and toolchain input files. The hosted job still has no terminal stock verdict.
