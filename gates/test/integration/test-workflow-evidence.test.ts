@@ -793,7 +793,8 @@ it("rejects overlapping path ownership in a group of worktree returns", () => {
 const causalFixtureFile = "gates/test/fixtures/registry/gates.json";
 
 type CausalFixtureKind = "fixture-only" | "mixed" | "coincident" | "unknown-consumer" | "invalid-fixture"
-  | "tainted-setup" | "checkout-profile" | "generated-input" | "generated-consumer" | "generated-helper";
+  | "tainted-setup" | "checkout-profile" | "generated-input" | "generated-consumer" | "generated-helper"
+  | "generated-timestamp" | "held-candidate-timestamp" | "held-control-timestamp";
 
 function captureCausalRed(kind: CausalFixtureKind) {
   const root = fixture();
@@ -830,6 +831,21 @@ function captureCausalRed(kind: CausalFixtureKind) {
       '  expect(profile).toBe("expected");',
       '});',
     ].join("\n");
+    const timestampTest = [
+      'import { statSync } from "node:fs";',
+      'import { expect, it } from "vitest";',
+      'it("reads the generated profile timestamp", () => {',
+      '  const profile = new URL("../generated-profile.txt", import.meta.url);',
+      '  expect(statSync(profile).mtimeMs).toBe(1700000000000);',
+      '});',
+    ].join("\n");
+    const heldProfileTest = registryTest.replace('import { readFileSync }', 'import { readFileSync, utimesSync }')
+      .replace('  expect(answer)', [
+        `  if (data.expected === ${JSON.stringify(kind === "held-candidate-timestamp" ? "new" : "old")}) {`,
+        '    utimesSync(new URL("../generated-profile.txt", import.meta.url), 1700000001, 1700000001);',
+        '  }',
+        '  expect(answer)',
+      ].join("\n"));
     const helperTest = [
       'import { it } from "vitest";',
       'import { check } from "./generated-helper.ts";',
@@ -840,9 +856,9 @@ function captureCausalRed(kind: CausalFixtureKind) {
       write(root, consumer, helperTest);
       write(root, "registry-template.ts", registryTest.replace('import { expect, it } from "vitest";', 'import { expect } from "vitest";')
         .replace('it("matches the shared registry", () => {', 'export function check() {').replace('});', '}'));
-    } else {
-      write(root, consumer, kind === "checkout-profile" || kind === "generated-input" ? generatedProfileTest : registryTest);
-    }
+    } else if (kind === "generated-timestamp") write(root, consumer, timestampTest);
+    else if (kind === "held-candidate-timestamp" || kind === "held-control-timestamp") write(root, consumer, heldProfileTest);
+    else write(root, consumer, kind === "checkout-profile" || kind === "generated-input" ? generatedProfileTest : registryTest);
     commit(root, "base fixture and consumers");
     write(root, causalFixtureFile, '{"expected":"new"}\n');
     write(root, forbidden, '{"name":"ignored-fixture"}\n');
@@ -865,18 +881,32 @@ function captureCausalRed(kind: CausalFixtureKind) {
     git(root, "add", "-f", "--", scope);
     const red = commit(root, isMixed ? "mixed tests-only fixture edit" : "data-only fixture edit");
     const install = `ln -s "${join(repository, "node_modules")}" node_modules`;
+    const profile = "printf expected > generated-profile.txt && chmod 644 generated-profile.txt";
+    const equalizedProfile = `${profile} && touch -m -d @1700000000 generated-profile.txt`;
     const generatedSetup: Partial<Record<CausalFixtureKind, string>> = {
+      "generated-timestamp": `${profile} && if grep -q '"new"' ${causalFixtureFile}; then ` +
+        "touch -m -d @1700000001 generated-profile.txt; else touch -m -d @1700000000 generated-profile.txt; fi",
+      "held-candidate-timestamp": equalizedProfile,
+      "held-control-timestamp": equalizedProfile,
       "tainted-setup": "printf 'tracked change\\n' >> answer.ts",
       "checkout-profile": 'case "$PWD" in */candidate) printf unexpected ;; *) printf expected ;; esac > generated-profile.txt',
       "generated-input": `if grep -q '"new"' ${causalFixtureFile}; then printf unexpected; else printf expected; fi > generated-profile.txt`,
       "generated-consumer": `cp registry-template.ts ${consumer}`,
       "generated-helper": "cp registry-template.ts test/generated-helper.ts",
     };
-    const setup = [install, generatedSetup[kind]].filter((command) => command !== undefined).join(" && ");
-    const result = node(root, join(root, "gates/bin/story-evidence.ts"), "red", feature, "1", setup,
-      ":(glob)**/*.test.ts :(glob)**/test/**", "phase");
     const recorded = join(root, feature, "reviews/phase-1/red-commits");
-    return { result, red, record: existsSync(recorded) ? readFileSync(recorded, "utf8").trim() : null };
+    const run = (workspaceSetup: string | undefined) => {
+      const setup = [install, workspaceSetup].filter((command) => command !== undefined).join(" && ");
+      const result = node(root, join(root, "gates/bin/story-evidence.ts"), "red", feature, "1", setup,
+        ":(glob)**/*.test.ts :(glob)**/test/**", "phase");
+      const logPath = join(root, feature, "reviews/phase-1/red-phase.log");
+      return { result, record: existsSync(recorded) ? readFileSync(recorded, "utf8").trim() : null,
+        log: existsSync(logPath) ? readFileSync(logPath, "utf8") : "" };
+    };
+    const capture = run(generatedSetup[kind]);
+    if (kind !== "generated-timestamp") return { ...capture, red };
+    rmSync(recorded, { force: true });
+    return { ...capture, red, equalized: run(equalizedProfile) };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -922,5 +952,33 @@ it.each([
   const { result, record } = captureCausalRed(kind);
   expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
     record: null, report: { recorded: false, evidence: { status: "invalid", assertions: [], problem: expect.stringMatching(problem) } },
+  });
+}, 60_000);
+
+
+it("rejects a generated timestamp difference with the same fixture diff that passes after equalizing the timestamp", () => {
+  const { result, record, log, equalized, red } = captureCausalRed("generated-timestamp");
+  expect({ status: equalized?.result.status, stderr: equalized?.result.stderr, record: equalized?.record }).toEqual({
+    status: 0, stderr: "", record: null,
+  });
+  expect(JSON.parse(equalized?.result.stdout ?? "null") as unknown).toMatchObject({
+    sha: red, recorded: false, evidence: { status: "green", assertions: [] },
+  });
+  expect(result.status).toBe(0);
+  expect(result.stderr).toBe("");
+  expect(log).toContain("observation (candidate)");
+  expect(log).toContain("observation (control)");
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+    record: null, report: { sha: red, recorded: false, evidence: { assertions: [] } },
+  });
+}, 80_000);
+
+it.each(["candidate", "control"] as const)("rejects a timestamp-only write to a held generated file by the %s worker", (arm) => {
+  const { result, record, log } = captureCausalRed(arm === "candidate" ? "held-candidate-timestamp" : "held-control-timestamp");
+  expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: "" });
+  expect(log).toContain(`observation (${arm})`);
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+    record: null, report: { recorded: false, evidence: { status: "invalid", assertions: [],
+      problem: expect.stringMatching(/held.*generated-profile\.txt/i) } },
   });
 }, 60_000);
