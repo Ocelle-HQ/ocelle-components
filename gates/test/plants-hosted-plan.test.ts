@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { planHostedPlants } from "../lib/plants-hosted-plan.ts";
+import { derivePreparedCaseWork, partitionsPreparedCaseWork, planHostedPlants } from "../lib/plants-hosted-plan.ts";
 
 const digest = (text: string): string => createHash("sha256").update(text).digest("hex");
 const checkout = { commit: "a".repeat(40), tree: "b".repeat(40), parents: ["c".repeat(40), "d".repeat(40)] };
@@ -208,6 +208,49 @@ function visualDispatch(input: Fixture) {
 function rejectedVisual(reason: string) {
   return { assignments: [{ lane: "axe-1", keys: axeKeys }], unresolved: [reason], findings: axeFindings };
 }
+
+describe("prepared Plants case work inventory", () => {
+  it("derives full case-qualified Visual and Axe keys without reading observations", () => {
+    const { tested: source, jobs, preparations: [visual, axe], plan } = evidence();
+    const [visualPlan, axePlan] = plan.cases;
+    expect(derivePreparedCaseWork(source, jobs, visual, visualPlan)).toEqual({ caseId: visualCase, keys: [...owned, ...omitted] });
+    expect(derivePreparedCaseWork(source, jobs, axe, axePlan)).toEqual({ caseId: axeCase, keys: axeKeys });
+  });
+
+  it("derives both Visual engines and capture roles but excludes docs entries", () => {
+    const { tested: source, jobs, preparations: [visual], plan } = evidence();
+    const [visualPlan] = plan.cases;
+    const doc = { id: "scope-proof--docs", type: "docs" };
+    const preparation = { ...visual, index: { ...visual.index, entries: { ...visual.index.entries, [doc.id]: doc } } };
+    const engines = ["docker", "podman"];
+    const expected = [ownedStory, omittedStory].flatMap((story) =>
+      themes.flatMap((theme) => engines.flatMap((engine) =>
+        captureRuns.map((run) => `${visualCase}|${story}|${theme}|${engine}|${run}`),
+      )),
+    );
+    expect(derivePreparedCaseWork(source, jobs, preparation, { ...visualPlan, engines })).toEqual({ caseId: visualCase, keys: expected });
+  });
+
+  it("rejects a diminished index, a wrong preparation and a mismatched producer receipt", () => {
+    const { tested: source, jobs, preparations: [visual, axe], plan } = evidence();
+    const [visualPlan] = plan.cases;
+    const diminished = { ...visual, index: { ...visual.index, entries: { [ownedStory]: { id: ownedStory, type: "story" } } } };
+    const mismatched = { ...visual, receipt: { ...visual.receipt, jobId: axe.receipt.jobId } };
+    expect(() => derivePreparedCaseWork(source, jobs, diminished, visualPlan)).toThrow("prepared index does not match complete inventory");
+    expect(() => derivePreparedCaseWork(source, jobs, axe, visualPlan)).toThrow("browser case references a different preparation");
+    expect(() => derivePreparedCaseWork(source, jobs, mismatched, visualPlan)).toThrow("preparation was uploaded by a different job");
+  });
+
+  it("requires a complete disjoint scheduled and omitted partition of the independently derived keys", () => {
+    const { tested: source, jobs, preparations: [visual], plan } = evidence();
+    const [visualPlan] = plan.cases;
+    const inventory = derivePreparedCaseWork(source, jobs, visual, visualPlan);
+    expect(partitionsPreparedCaseWork(inventory, owned, omitted)).toBe(true);
+    expect(partitionsPreparedCaseWork(inventory, owned, omitted.slice(1))).toBe(false);
+    expect(partitionsPreparedCaseWork(inventory, owned, [...owned.slice(0, 1), ...omitted.slice(1)])).toBe(false);
+    expect(partitionsPreparedCaseWork(inventory, owned, [...axeKeys.slice(0, 1), ...omitted.slice(1)])).toBe(false);
+  });
+});
 
 describe("hosted Plants scope and browser evidence", () => {
   it("assigns the actual owned keys once, verifies four omitted contributions and declares an empty lane", () => {
