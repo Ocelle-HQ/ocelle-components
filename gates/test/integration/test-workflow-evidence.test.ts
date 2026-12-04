@@ -904,7 +904,7 @@ function captureCausalRed(kind: CausalFixtureKind) {
         log: existsSync(logPath) ? readFileSync(logPath, "utf8") : "" };
     };
     const capture = run(generatedSetup[kind]);
-    if (kind !== "generated-timestamp") return { ...capture, red };
+    if (kind !== "generated-timestamp") return { ...capture, red, equalized: undefined };
     rmSync(recorded, { force: true });
     return { ...capture, red, equalized: run(equalizedProfile) };
   } finally {
@@ -939,7 +939,9 @@ it.each([
 
 it("uses the same checkout for both causal arms when setup reads its working directory", () => {
   const { result, record } = captureCausalRed("checkout-profile");
-  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+  const report = JSON.parse(result.stdout) as RedResult;
+  expect(report.evidence?.problem).toBeUndefined();
+  expect({ report, record }).toMatchObject({
     record: null, report: { recorded: false, evidence: { status: "green", assertions: [] } },
   });
 }, 60_000);

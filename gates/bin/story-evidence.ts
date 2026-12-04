@@ -1,7 +1,8 @@
 // Focused red/green evidence for the repository's installed and source Spec Kit story extension.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, ftruncateSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import type { BigIntStats } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -65,6 +66,7 @@ interface CheckResult {
     readonly comparator: string;
     readonly fixtures: readonly FixtureChange[];
     readonly generatedInputs: string;
+    readonly heldInputs: string;
     readonly snapshots: readonly { readonly arm: string; readonly tree: string; readonly cases: ReturnType<typeof observedCases> }[];
   };
 }
@@ -100,8 +102,8 @@ export interface CheckTools {
   readonly key: (check: Check, setup: string) => { key: string; reusable: boolean };
   readonly git: (args: readonly string[], cwd?: string) => string;
   readonly workingBlob?: (cwd: string, file: string, oidLength: number) => TrackedBlob | undefined;
-  readonly stabilizePnpmMetadata?: (cwd: string, started: number) => void;
-  readonly generatedInputs?: (cwd: string, tracked: ReadonlySet<string>) => ReadonlyMap<string, string>;
+  readonly generatedInputs?: (cwd: string, tracked: ReadonlySet<string>, held: boolean) => InputManifest;
+  readonly swapFixture?: (cwd: string, fixture: FixtureChange) => void;
   readonly tempDir: () => string;
   readonly exists: (filename: string) => boolean;
   readonly readJson: (filename: string) => unknown;
@@ -447,42 +449,40 @@ function verifyTrackedInput(tools: CheckTools, cwd: string, index: TrackedTree, 
   }
 }
 
-function stabilizePnpmMetadata(cwd: string, started: number): void {
-  const modules = join(cwd, "node_modules");
-  if (!existsSync(modules) || realpathSync(modules) !== modules) return;
-  // Fresh offline installs write wall-clock and lockfile stat times even when all resolved bytes match.
-  // Give both runs identical values on disk so tests cannot distinguish the arms through those files.
-  const timestamp = String(started);
-  for (const file of [".modules.yaml", ".pnpm-workspace-state-v1.json"]) {
-    const path = join(modules, file);
-    if (!existsSync(path) || realpathSync(path) !== path) continue;
-    const info = lstatSync(path);
-    if (!info.isFile()) continue;
-    const original = readFileSync(path, "utf8");
-    const updated = file === ".modules.yaml"
-      ? original.replace(/^( {2}"prunedAt": )"[^"\r\n]+"(?=,?$)/m, (_field, prefix: string) =>
-        prefix + JSON.stringify(new Date(started).toUTCString()))
-      : original
-        .replace(/^( {2}"lastValidatedTimestamp": )\d+(?=,?$)/m, (_field, prefix: string) => prefix + timestamp)
-        .replace(/^( {4}"recordedAtNs": | {8}"(?:mtimeNs|ctimeNs)": )\d+(?=,?$)/gm,
-          (_field, prefix: string) => `${prefix}${timestamp}000000`);
-    if (updated === original) continue;
-    const staging = mkdtempSync(join(modules, ".story-metadata-"));
-    try {
-      const fresh = join(staging, file);
-      writeFileSync(fresh, updated, { mode: info.mode & 0o7777 });
-      renameSync(fresh, path);
-    } finally {
-      rmSync(staging, { recursive: true, force: true });
-    }
+/** Compare only the pinned pnpm clock fields across independent installs. Keep the installed bytes intact. */
+function setupComparisonBytes(path: string, bytes: Buffer): Buffer {
+  if (path === "node_modules/.modules.yaml") {
+    return Buffer.from(bytes.toString().replace(/^( {2}"prunedAt": )"[^"\r\n]+"(?=,?$)/m, '$1"<clock>"'));
   }
+  if (path === "node_modules/.pnpm-workspace-state-v1.json") {
+    return Buffer.from(bytes.toString()
+      .replace(/^( {2}"lastValidatedTimestamp": )\d+(?=,?$)/m, (_field, prefix: string) => `${prefix}0`)
+      .replace(/^( {4}"recordedAtNs": | {8}"(?:mtimeNs|ctimeNs)": )\d+(?=,?$)/gm, (_field, prefix: string) => `${prefix}0`));
+  }
+  return bytes;
 }
 
-function generatedInputManifest(cwd: string, tracked: ReadonlySet<string>, installedModules: string): ReadonlyMap<string, string> {
+interface InputStamp {
+  readonly identity?: string;
+  readonly fingerprint: string;
+}
+
+type InputManifest = ReadonlyMap<string, InputStamp>;
+
+function changedInput(before: InputManifest, after: InputManifest, swapped?: ReadonlySet<string>): string | undefined {
+  const paths = new Set([...before.keys(), ...after.keys()]);
+  return [...paths].find((path) => {
+    const first = before.get(path);
+    const second = after.get(path);
+    return first?.identity !== second?.identity || (!swapped?.has(path) && first?.fingerprint !== second?.fingerprint);
+  });
+}
+
+function generatedInputManifest(cwd: string, tracked: ReadonlySet<string>, installedModules: string, held: boolean): InputManifest {
   const dependencies = existsSync(installedModules) ? realpathSync(installedModules) : undefined;
   const workspacePackages = dependencies === undefined ? undefined : join(dirname(dependencies), "packages");
   const workspaceStorybook = dependencies === undefined ? undefined : join(dirname(dependencies), "storybook");
-  const entries = new Map<string, string>();
+  const entries = new Map<string, InputStamp>();
   const sharedRoots = new Map<string, string>();
   const inside = (root: string, path: string): boolean => path === root || path.startsWith(`${root}/`);
   const registerLinkTarget = (target: string, file: string): void => {
@@ -502,35 +502,62 @@ function generatedInputManifest(cwd: string, tracked: ReadonlySet<string>, insta
     }
     throw new Error(`causal generated setup link leaves the checkout and installed dependencies: ${file}`);
   };
-  const entry = (file: string, mode: number, type: string, bytes?: Buffer): void => {
+  const entry = (file: string, info: BigIntStats, type: string, bytes?: Buffer): void => {
+    const mode = Number(info.mode & 0o7777n);
     const content = bytes === undefined ? undefined : createHash("sha256").update(bytes).digest("hex");
-    entries.set(file, JSON.stringify([mode, type, content]));
+    const identity = held ? JSON.stringify([type, mode, ...[info.dev, info.ino, info.nlink, info.uid, info.gid].map(String)]) : undefined;
+    const data = held ? [info.size, info.mtimeNs, info.ctimeNs].map(String) : [];
+    entries.set(file, { fingerprint: JSON.stringify([mode, type, content, ...data]), ...(identity === undefined ? {} : { identity }) });
   };
   const walk = (directory: string, prefix: string, shared: boolean): void => {
     for (const name of readdirSync(directory).sort()) {
-      if (prefix === "" && name === ".git") continue;
+      if (!held && prefix === "" && name === ".git") continue;
       const path = join(directory, name);
       const file = prefix === "" ? name : `${prefix}/${name}`;
-      const info = lstatSync(path);
-      const mode = info.mode & 0o7777;
+      const info = lstatSync(path, { bigint: true });
       const untracked = shared || !tracked.has(file);
       if (info.isDirectory()) {
-        entry(file, mode, "directory");
+        entry(file, info, "directory");
         walk(path, file, shared);
       } else if (info.isSymbolicLink()) {
         const target = existsSync(path) ? realpathSync(path) : resolve(dirname(path), readlinkSync(path));
         registerLinkTarget(target, file);
-        entry(file, mode, "link", untracked ? readlinkSync(path, { encoding: "buffer" }) : undefined);
+        entry(file, info, "link", untracked ? readlinkSync(path, { encoding: "buffer" }) : undefined);
       } else if (info.isFile()) {
-        entry(file, mode, "file", untracked ? readFileSync(path) : undefined);
+        const bytes = untracked ? readFileSync(path) : undefined;
+        entry(file, info, "file", held || bytes === undefined ? bytes : setupComparisonBytes(file, bytes));
       } else throw new Error(`causal generated setup input is not a regular file, directory, or link: ${file}`);
     }
   };
+  entry(".", lstatSync(cwd, { bigint: true }), "directory");
   walk(cwd, "", false);
   for (const [path, label] of sharedRoots) {
-    if (existsSync(path)) walk(path, label, true);
+    if (existsSync(path)) {
+      entry(label, lstatSync(path, { bigint: true }), "directory");
+      walk(path, label, true);
+    }
   }
   return entries;
+}
+
+/** Replace the approved bytes in place without changing the index, path, or parent directory. */
+function swapCausalFixture(cwd: string, fixture: FixtureChange): void {
+  const path = resolve(cwd, fixture.path);
+  if (!path.startsWith(`${cwd}/`) || realpathSync(dirname(path)) !== dirname(path)) {
+    throw new Error(`causal replay cannot substitute an aliased fixture: ${fixture.path}`);
+  }
+  const bytes = execFileSync("git", ["--no-replace-objects", "cat-file", "blob", fixture.oldBlob], {
+    cwd, maxBuffer: 32 * 1024 * 1024,
+  });
+  const fd = openSync(path, constants.O_WRONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.nlink !== 1) throw new Error(`causal replay cannot substitute an aliased fixture: ${fixture.path}`);
+    writeFileSync(fd, bytes);
+    ftruncateSync(fd, bytes.length);
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function controlTree(candidate: TrackedTree, parent: TrackedTree, causal: CausalCheck): TrackedTree {
@@ -601,6 +628,21 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
     const candidate = trackedTree(tools.git, check.revision);
     const comparator = trackedTree(tools.git, causal.comparator);
     const control = controlTree(candidate, comparator, causal);
+    const tracked = new Set(candidate.keys());
+    const fixturePaths = new Set(causal.fixtures.map(({ path }) => path));
+    const manifest = (held: boolean): InputManifest => {
+      const inputs = tools.generatedInputs?.(cwd, tracked, held);
+      if (inputs === undefined) throw new Error("causal replay could not verify generated setup inputs");
+      return inputs;
+    };
+    const heldManifest = (tree: TrackedTree): InputManifest => {
+      verifyTrackedInput(tools, cwd, candidate, tree);
+      return manifest(true);
+    };
+    const verifyHeld = (before: InputManifest, after: InputManifest, swapped?: ReadonlySet<string>): void => {
+      const changed = changedInput(before, after, swapped);
+      if (changed !== undefined) throw new Error(`causal held inputs differ at ${changed}`);
+    };
 
     const worker = async (
       name: string, capture: NonNullable<WorkerInput["capture"]>, expectedInventory?: readonly TestFile[],
@@ -627,48 +669,44 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
       const prepared = await tools.setup(setup, cwd);
       transcript.push(`setup (${name})\n${prepared.stdout}${prepared.stderr}`);
       if (prepared.exitCode !== 0) throw new Error(`causal replay ${name} setup failed`);
-      tools.stabilizePnpmMetadata?.(cwd, started);
       verifyTrackedInput(tools, cwd, candidate, tree);
       const result = decodeWorkerResult(await worker(name, "discovery"));
       verifyTrackedInput(tools, cwd, candidate, tree);
       if (result?.evidence.status !== "green") throw new Error(result?.evidence.problem ?? "causal discovery did not produce a selection");
       for (const { file } of result.selected) trackedSource(tree, file, "consumer");
-      const generated = tools.generatedInputs?.(cwd, new Set(tree.keys()));
-      if (generated === undefined) throw new Error("causal replay could not verify generated setup inputs");
-      return { name, tree, selected: result.selected, generated };
+      return { selected: result.selected, generated: manifest(false) };
     };
 
     const observe = async (
-      arm: Awaited<ReturnType<typeof prepare>>, inventory: readonly TestFile[], sources: readonly string[],
+      name: "candidate" | "control", tree: TrackedTree, held: InputManifest, inventory: readonly TestFile[], sources: readonly string[],
     ): Promise<StoryObservation> => {
-      const raw = await worker(arm.name, "observation", inventory);
-      verifyTrackedInput(tools, cwd, candidate, arm.tree);
+      verifyHeld(held, heldManifest(tree));
+      const raw = await worker(name, "observation", inventory);
+      verifyHeld(held, heldManifest(tree));
       const observation = decodeStoryObservation(raw);
-      if (observation === undefined || inventoryIdentity(observation.selected) !== inventoryIdentity(arm.selected)) {
-        throw new Error(decodeWorkerResult(raw)?.evidence.problem ?? `causal replay ${arm.name} observation differs from discovery`);
+      if (observation === undefined || inventoryIdentity(observation.selected) !== inventoryIdentity(inventory)) {
+        throw new Error(decodeWorkerResult(raw)?.evidence.problem ?? `causal replay ${name} observation differs from discovery`);
       }
-      return boundSources(observation, arm.tree, check.expected, sources, tools.git);
+      return boundSources(observation, tree, check.expected, sources, tools.git);
     };
 
-    const compare = (control: Awaited<ReturnType<typeof prepare>>, candidate: Awaited<ReturnType<typeof prepare>>): void => {
-      const paths = new Set([...control.generated.keys(), ...candidate.generated.keys()]);
-      const changed = [...paths].find((path) => control.generated.get(path) !== candidate.generated.get(path));
-      if (changed !== undefined) throw new Error(`causal generated setup inputs differ at ${changed}`);
-      if (inventoryIdentity(control.selected) !== inventoryIdentity(candidate.selected)) {
-        throw new Error("causal discovery candidate and control inventories differ");
-      }
-    };
-
-    // Check both selections before running tests, using fresh setup at the same path each time.
+    // Establish independent setup and discovery parity before either worker runs the cases.
     const firstControl = await prepare("control", control);
     removeCheckout();
     const preparedCandidate = await prepare("candidate", candidate);
-    compare(firstControl, preparedCandidate);
-    const red = await observe(preparedCandidate, firstControl.selected, []);
-    removeCheckout();
-    const preparedControl = await prepare("control", control);
-    compare(preparedControl, preparedCandidate);
-    const baseline = await observe(preparedControl, firstControl.selected, Object.keys(red.sources));
+    const changed = changedInput(firstControl.generated, preparedCandidate.generated);
+    if (changed !== undefined) throw new Error(`causal generated setup inputs differ at ${changed}`);
+    if (inventoryIdentity(firstControl.selected) !== inventoryIdentity(preparedCandidate.selected)) {
+      throw new Error("causal discovery candidate and control inventories differ");
+    }
+
+    const heldCandidate = heldManifest(candidate);
+    const red = await observe("candidate", candidate, heldCandidate, preparedCandidate.selected, []);
+    if (tools.swapFixture === undefined) throw new Error("causal replay could not substitute verified fixture blobs");
+    for (const fixture of causal.fixtures) tools.swapFixture(cwd, fixture);
+    const heldControl = heldManifest(control);
+    verifyHeld(heldCandidate, heldControl, fixturePaths);
+    const baseline = await observe("control", control, heldControl, firstControl.selected, Object.keys(red.sources));
     selected = red.selected;
     evidence = classifyStoryEvidence({
       ...red,
@@ -680,6 +718,7 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
     proof = {
       ...causal,
       generatedInputs: storyEvidenceKey([...preparedCandidate.generated]),
+      heldInputs: storyEvidenceKey([...heldCandidate]),
       snapshots: [
         { arm: "candidate", tree: storyEvidenceKey([...candidate]), cases: observedCases(red) },
         { arm: "control", tree: storyEvidenceKey([...control]), cases: observedCases(baseline) },
@@ -1019,8 +1058,8 @@ export async function runStoryCommand(args: readonly string[], tools: StoryComma
 if (import.meta.main) {
   const checkTools: CheckTools = {
     ...storyFiles, root, pid: process.pid, now: Date.now, key: checkKey, git, readJson, writeJson, rename: renameSync, workingBlob: verifiedWorkingBlob,
-    stabilizePnpmMetadata,
-    generatedInputs: (cwd, tracked) => generatedInputManifest(cwd, tracked, join(root, "node_modules")),
+    generatedInputs: (cwd, tracked, held) => generatedInputManifest(cwd, tracked, join(root, "node_modules"), held),
+    swapFixture: swapCausalFixture,
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/story-redaction.test.ts "tdd-check.sh 1 after a green commit writes every check log and tdd-check.json, and prints it, with the placeholders and no line that matches the rule"
     writeLog: (filename, log) => { storyFiles.write(filename, redact(log)); },
     // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "runs real clean-worktree red, base and green checks and refuses malformed cache reuse"

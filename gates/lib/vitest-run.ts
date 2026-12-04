@@ -91,7 +91,8 @@ export async function withVitest<T>(
   // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "runs real clean-worktree red, base and green checks and refuses malformed cache reuse"
   const context = await runner.createVitest({
     root, run: true, watch: false, reporters: [], includeTaskLocation,
-    ...(isolatedCache === undefined ? {} : { cache: false, fsModuleCache: false }),
+    // The bundled config loader writes .vite-temp beside dependencies. The pinned Node can load the config in place.
+    ...(isolatedCache === undefined ? {} : { cache: false, fsModuleCache: false, configLoader: "native" }),
   }, isolatedCache === undefined ? undefined : { cacheDir: isolatedCache });
   // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "executes a complete configured inventory and compares it with the full Vitest run"
   return Promise.resolve().then(() => operation(context)).finally(() => context.close());
