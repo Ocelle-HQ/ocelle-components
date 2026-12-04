@@ -887,7 +887,7 @@ describe("rectangular host effects on workflow actions", () => {
     expect(getComputedStyle(pane).filter).toBe(filter);
     expect(after).toEqual(before);
     expect(isInsideCanvasClip(after.liveClip, after.target.outline), "the same full outline fits the live filtered clip").toBe(true);
-    expect(inert().slice(0, 2), "the verified filter retains only the original fully contained native action").toEqual([false, true]);
+    expect(inert().slice(0, 2), "the verified rectangle admits the original action and excludes its clipped peer").toEqual([false, true]);
   });
 
   it.each([

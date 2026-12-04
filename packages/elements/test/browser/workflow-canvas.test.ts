@@ -4305,7 +4305,7 @@ describe("workflow canvas rectangular host effects in the strict-CSP aggregate",
     const input = (await rectangularInput(canvas)).slice(oldInputCount);
     expect(await finish()).toEqual(clean);
     expect({ names, originalFocused, painted, selection: beforePeer, input, state },
-      "the verified filter retains raw AX, trusted activation, every painted edge, and unchanged host state").toMatchObject({
+      "the verified filter preserves the original action, its painted outline, and the controlled host state").toMatchObject({
       names: ["Initial review"], originalFocused: true, painted: [true, true, true, true],
       selection: [{ type: selection, detail: { nodeId: "review" } }],
       state: before,
