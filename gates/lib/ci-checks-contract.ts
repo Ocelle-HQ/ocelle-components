@@ -53,17 +53,22 @@ function visibleInline(line: string): { readonly text: string; readonly commentO
   let start = 0;
   for (let token = tokens.exec(line); token !== null; token = tokens.exec(line)) {
     const marker = token[0];
-    if (marker === "<!--") {
-      visible += line.slice(start, token.index);
-      const end = line.indexOf("-->", tokens.lastIndex);
-      if (end === -1) return { text: visible, commentOpen: true };
-      start = end + 3;
-      tokens.lastIndex = start;
-    } else if (marker.startsWith("`")) {
-      const after = tokens.lastIndex;
-      for (const close of line.slice(after).matchAll(/`+/g)) {
-        if (close[0] !== marker) continue;
-        tokens.lastIndex = after + close.index + marker.length;
+    switch (marker[0]) {
+      case "<": {
+        visible += line.slice(start, token.index);
+        const end = line.indexOf("-->", tokens.lastIndex);
+        if (end === -1) return { text: visible, commentOpen: true };
+        start = end + 3;
+        tokens.lastIndex = start;
+        break;
+      }
+      case "`": {
+        const after = tokens.lastIndex;
+        for (const close of line.slice(after).matchAll(/`+/g)) {
+          if (close[0] !== marker) continue;
+          tokens.lastIndex = after + close.index + marker.length;
+          break;
+        }
         break;
       }
     }
@@ -72,6 +77,8 @@ function visibleInline(line: string): { readonly text: string; readonly commentO
 }
 
 /** Collect source lines in the two visible top-level inventory sections. */
+const fenceMarker = /^ {0,3}(`{3,}|~{3,})/;
+
 function inventorySections(text: string): ReadonlyMap<string, string[]> {
   const sections = new Map<string, string[]>();
   let section: string[] | undefined;
@@ -89,17 +96,23 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
       section?.push("");
       continue;
     }
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/s.exec(raw);
-    if (fence !== undefined) {
-      if (marker?.[1]?.startsWith(fence) === true && blankLine.test(marker[2] ?? "")) fence = undefined;
-      continue;
+    const marker = fenceMarker.exec(raw) as [prefix: string, run: string] | null;
+    if (marker !== null) {
+      const [prefix, run] = marker;
+      const info = raw.slice(prefix.length);
+      const delimiter = run[0];
+      if (fence !== undefined) {
+        if (delimiter === fence[0] && run.length >= fence.length && blankLine.test(info)) fence = undefined;
+        continue;
+      }
+      if (delimiter !== "`" || !info.includes("`")) {
+        fence = run;
+        inParagraph = false;
+        section?.push("");
+        continue;
+      }
     }
-    if (marker?.[1] !== undefined && (!marker[1].startsWith("`") || marker[2]?.includes("`") === false)) {
-      fence = marker[1];
-      inParagraph = false;
-      section?.push("");
-      continue;
-    }
+    if (fence !== undefined) continue;
     if (/^(?: {4}| {0,3}\t)/.test(raw)) {
       section?.push("");
       continue;
@@ -125,6 +138,7 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
     section = undefined;
     if (heading !== "Required checks" && heading !== "Helper jobs") continue;
     if (sections.has(heading)) throw new Error(`## ${heading} must appear exactly once`);
+    // Stryker disable next-line ArrayDeclaration: equivalent, the replacement adds only leading prose and shifts both count and header positions equally
     section = [];
     sections.set(heading, section);
   }
@@ -133,11 +147,12 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
 
 function count(lines: readonly string[], start: number, label: string): number {
   const prefix = `${label}:`;
-  const matching = lines.map((line, index) => ({ line: trimMarkdownSpace(visibleInline(line).text), index })).filter(({ line }) => line.startsWith(prefix));
+  const visible = lines.map((line) => trimMarkdownSpace(visibleInline(line).text));
+  const matching = visible.filter((line) => line.startsWith(prefix));
   const first = matching[0];
-  const token = first?.line.slice(prefix.length);
+  const token = first?.slice(prefix.length);
   const value = token !== undefined && /^[ \t]+(?:0|[1-9]\d*)$/.test(token) ? Number(token) : NaN;
-  if (matching.length !== 1 || first === undefined || first.index >= start || !Number.isSafeInteger(value)) {
+  if (matching.length !== 1 || !visible.slice(0, start).some((line) => line === first) || !Number.isSafeInteger(value)) {
     throw new Error(`${label} must appear once before the table as a canonical nonnegative decimal integer`);
   }
   return value;
@@ -149,14 +164,14 @@ function cells(line: string, columns: number, section: string): string[] {
   if (!text.startsWith("|") || !text.endsWith("|")) throw new Error(`${section} table row must have outer pipes`);
   const result: string[] = [];
   let start = 1;
-  let escapes = 0;
-  for (let cursor = start; cursor < text.length; cursor += 1) {
+  let escapeParity = 0;
+  for (let cursor = start; cursor !== text.length; cursor += 1) {
     const char = text[cursor];
-    if (char === "|" && escapes % 2 === 0) {
+    if (char === "|" && escapeParity === 0) {
       result.push(visibleInline(text.slice(start, cursor)).text.trim());
       start = cursor + 1;
     }
-    escapes = char === "\\" ? escapes + 1 : 0;
+    escapeParity = char === "\\" ? 1 - escapeParity : 0;
   }
   if (start !== text.length || result.length !== columns) {
     throw new Error(`${section} table row must have ${String(columns)} columns`);
@@ -211,7 +226,7 @@ function table(lines: readonly string[], header: readonly string[], section: str
 }
 
 function jobId(cell: string | undefined, section: string, known: Set<string>): string {
-  const id = /^`([A-Za-z_][A-Za-z0-9_-]*)`$/.exec(cell ?? "")?.[1];
+  const id = /^`([A-Za-z_][A-Za-z0-9_-]*)`$/.exec(String(cell))?.[1];
   if (id === undefined) throw new Error(`${section} table row must contain one backtick-delimited workflow job ID`);
   if (known.has(id)) throw new Error(`${section} has duplicate job ID ${id}`);
   known.add(id);
