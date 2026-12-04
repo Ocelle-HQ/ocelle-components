@@ -1,9 +1,9 @@
+import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { changedFiles, mutateSpecs, scopePathspecs, unusableMutatePaths } from "../lib/mutation/ranges.ts";
 import { compactElementShards, planShards, selectFiles } from "../lib/mutation/shards.ts";
-import type { SelectedFile } from "../lib/mutation/shards.ts";
 
 export interface ComparisonPins {
   readonly repository: string;
@@ -309,8 +309,8 @@ function sourcePlan(source: Source) {
   const isStandard = (selectors: readonly string[]) => standard.some(({ files }) => ordered(files, selectors));
   const arm = (name: string, selectors: readonly string[]): Arm => {
     // Both callers match the fixed, distinct element selectors to the plan before constructing arms.
-    // selectFiles supplies one intersected file per selector, and mutateSpecs requires that payload.
-    const { files } = selectFiles(change, selectors.join(",")) as { readonly files: readonly SelectedFile[] };
+    const selection = selectFiles(change, selectors.join(","));
+    const files = "files" in selection ? selection.files : assert.fail(JSON.stringify(selection));
     return { name, selectors, ranges: mutateSpecs(files), verdict: 0 };
   };
   return { standard, isStandard, arm };
@@ -451,8 +451,8 @@ function artifactName(arm: string, attempt: number): string {
 function hostedArtifacts(input: unknown, pins: ComparisonPins, names: readonly string[]): HostedArtifact[] {
   const current = `-${String(pins.attempt)}`;
   const expected = new Set(names.map((name) => artifactName(name, pins.attempt)));
-  const lastPriorAttempt = pins.attempt - 1;
-  for (let attempt = 1; attempt <= lastPriorAttempt; attempt += 1) {
+  // The admitted attempt is a positive safe integer reached by unit increments.
+  for (let attempt = 1; attempt !== pins.attempt; attempt += 1) {
     for (const name of button.names) expected.add(artifactName(name, attempt));
   }
   return array(input).flatMap((value) => {
