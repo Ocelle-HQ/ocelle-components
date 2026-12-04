@@ -1062,8 +1062,9 @@ if (import.meta.main) {
     swapFixture: swapCausalFixture,
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/story-redaction.test.ts "tdd-check.sh 1 after a green commit writes every check log and tdd-check.json, and prints it, with the placeholders and no line that matches the rule"
     writeLog: (filename, log) => { storyFiles.write(filename, redact(log)); },
-    // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "runs real clean-worktree red, base and green checks and refuses malformed cache reuse"
-    setup: (command, cwd) => runTool("bash", ["-c", command], cwd, environment),
+    // Held checks read dependency link counts and ctimes, which must stay stable when another checkout installs packages.
+    // Stryker disable next-line all: process boundary, covered by gates/test/integration/story-replay-setup.test.ts "isolates native dependency imports for cold HEAD and both causal setups"
+    setup: (command, cwd) => runTool("bash", ["-c", command], cwd, command === "pnpm run setup:offline" ? { ...environment, PNPM_CONFIG_PACKAGE_IMPORT_METHOD: "copy" } : environment),
     // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "runs real clean-worktree red, base and green checks and refuses malformed cache reuse"
     worker: (cwd, input, output) => runTool(process.execPath, [path, "worker", input, output], cwd, environment),
   };

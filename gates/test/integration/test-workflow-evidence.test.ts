@@ -951,7 +951,7 @@ it.each([
 ] as const)("rejects $kind as causal red evidence", ({ kind, problem }) => {
   const { result, record } = captureCausalRed(kind);
   expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
-    record: null, report: { recorded: false, evidence: { status: "invalid", assertions: [], problem: expect.stringMatching(problem) } },
+    record: null, report: { recorded: false, evidence: { status: "invalid", assertions: [], problem: expect.stringMatching(problem) as unknown } },
   });
 }, 60_000);
 
@@ -979,6 +979,6 @@ it.each(["candidate", "control"] as const)("rejects a timestamp-only write to a 
   expect(log).toContain(`observation (${arm})`);
   expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
     record: null, report: { recorded: false, evidence: { status: "invalid", assertions: [],
-      problem: expect.stringMatching(/held.*generated-profile\.txt/i) } },
+      problem: expect.stringMatching(/held.*generated-profile\.txt/i) as unknown } },
   });
 }, 60_000);
