@@ -36,3 +36,30 @@ The prior terminal inset also imposed a `space-1` floor. A host that increases `
 pnpm exec vitest run --project elements packages/elements/test/workflow-canvas.test.ts -t 'handles a synchronous host resize|custom clipping retained evidence|phase 2 named handoff retained evidence'
 pnpm exec vitest run --project elements-browser packages/elements/test/browser/workflow-canvas.test.ts -t 'recovers from disabled Fit only to a control with a fully painted scaled outline|workflow canvas named handoff through a strict-CSP host clip'
 ```
+
+### Measured correction
+
+Pinned baseline `d7cc5ece6e4deb2ce723a36db4ba1c45e6f7c67f` and signed source candidate `9f61211009280ac63e596abdfc00d8f1bc13e9c8` differ by the one terminal padding declaration. The baseline scoped Stylelint JSON contained one `ocelle/token-only` warning at line 406 and empty `parseErrors` and `invalidOptionWarnings`. Its exit was `2`. The ordinary gate exited `1` with this output.
+
+```text
+packages/elements/src/ocelle-workflow-canvas.ts:406: style-lint: ocelle/token-only: padding-block-end: raw max(var(--ocelle-space-1), calc(var(--ocelle-focus-width) + var(--ocelle-focus-offset))); use a --ocelle-* token (FR-024)
+style-lint: 1 finding in 1 file
+```
+
+The candidate scoped Stylelint command exited `0` with empty warning, parse error and invalid option arrays. The ordinary gate exited `0` and printed `style-lint: 89 files checked, no finding`.
+
+Each revision was built independently in a disposable checkout using the pinned offline setup, Node 26.13.0, pnpm 12.16.1, Playwright 1.64.1 and Chromium 156.0.8078.4. The existing built canvas fixture served the strict-CSP page and vendored fonts. The scratch probe adopted the overrides into its authored host root. Its ordinary viewport was 1280 × 800 at device pixel ratio 1. CSS values and ordinary screen measurements agreed at scale 1 × 1. The rectangles below show screen `left, top, width, height` in pixels.
+
+| Profile and CSS tokens `space-1 / width / offset` | Terminal padding and actual last-row clearance | Dock rectangle | Usable map rectangle in both builds |
+| --- | --- | --- | --- |
+| Default `4 / 3 / 2` | `5 → 5 px` | `8, 406, 156, 53` in both | `8, 91, 720, 315` |
+| Larger outline `4 / 5 / 3` | `8 → 8 px` | `8, 403, 156, 56` in both | `8, 97, 720, 306` |
+| Enlarged spacing `12 / 3 / 2` | `12 → 5 px` | `8, 391, 172, 68` → `8, 398, 172, 61` | `8, 107, 720, 284` |
+
+The enlarged-spacing dock's block-end edge stayed at y=459 as its last button's block-end edge moved from y=447 to y=454. Block-start padding and row gap remained 12 px for that profile and 4 px in the other profiles. Inline padding measured 8 px throughout. PNG samples across the flat last-button outline showed RGB `180, 17, 233` on all three block-end stroke pixels at y=456–458 by default and on all five at y=454–458 with the larger outline. The enlarged-spacing stroke painted all three pixels at y=449–451 on the baseline and y=456–458 on the candidate.
+
+The real keyboard moved backward from the fixture's After canvas button through Zoom in to Fit. A trusted Enter produced one trusted Fit click with `detail: 0` and one viewport request in each profile. Each request was identical across revisions. The requested `(x, y, scale)` triples were `(120, 1.25, 1)`, `(120, -3.25, 1)` and `(120, -18.25, 1)`, respectively. The host's supplied viewport stayed at its original value.
+
+The separate scaled clip used a 1720 × 800 viewport at device pixel ratio 1 and pane scale 2 × 1. The 5 CSS px outset mapped to 10 screen px horizontally and 5 vertically. The clipped outer stroke sample went from RGB `180, 17, 233` to `255, 255, 255`, while the retained stroke sample stayed RGB `180, 17, 233`. The real browser tabbed to Fit again. On clipping, Fit became disabled and recovery skipped Zoom out, focused the eligible Zoom in and painted its complete sampled block-end stroke in both the default and enlarged-spacing profiles. The supplemental larger-outline clip mapped the outset to 16 screen px horizontally. Zoom in was ineligible and focus landed on the document body in both revisions under that clip. All comparisons recorded host scroll `[0, 0]`, zero added recovery requests and clean CSP, network and console diagnostics.
+
+The baseline scratch build passed the three geometry profiles. The candidate scratch build passed 21 cases, of which 18 were the signed built regressions and three were temporary geometry probes. The signed focused source selection passed 33 cases, including four synchronous host-resize recoveries with exactly one viewport request and unchanged host scroll in each. The scratch probes were discarded. T017 still owns canonical replay and independent Phase 2 review. Required hosted checks remain pending.
