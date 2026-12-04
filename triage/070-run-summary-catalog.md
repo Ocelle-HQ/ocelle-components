@@ -7,7 +7,9 @@ in_scope: [30]
 out_of_scope: [27]
 semver: patch
 spec_prompt: "For issue #30 and triage 070, make independent mission and op summary writes merge cleanly so ordinary pull-request CI can start, while preserving navigation to each signed per-run summary and its evidence."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T17:18:06Z
 ---
 
 # Triage 070 — Run-summary catalog conflicts
