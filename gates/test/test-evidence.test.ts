@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   classifyStoryEvidence,
   decodeCachedEvidence,
+  decodeStoryObservation,
   decodeWorkerResult,
   planTestShards,
   storyEvidenceKey,
@@ -433,5 +434,116 @@ describe("causal assertion evidence with a matched control", () => {
     expect(classifyStoryEvidence(evidence)).toEqual({
       status: "invalid", assertions: [], problem: "causal control contains an unmatched direct failure",
     });
+  });
+
+  it("matches the exact project and case even when the control starts with a different file and case", () => {
+    const shared = { ...input, project: "elements-fixture" };
+    const adjacent = { name: "another assertion in the same suite", state: "passed" as const, startLine: 4, errors: [] };
+    const extra: TestFileResult = { ...file(shared), tests: [{ ...adjacent, startLine: 1 }] };
+    const observed = locate(file(input, failure, "failed"));
+    const passed = locate(file(input));
+    const run = { errors: [], files: [{ ...observed, tests: [...observed.tests, adjacent] }, extra] };
+    const matching = { ...passed, tests: [adjacent, ...passed.tests] };
+    const selected = [input, shared];
+    expect(classifyStoryEvidence({ ...candidate, run, selected, control: { ...control, selected, run: { errors: [], files: [extra, matching] } } })).toEqual({
+      status: "red", assertions: [{ ...assertion, source: { text: source, occurrence: 1, line: 2 }, diagnostic: assertionError.message }],
+    });
+  });
+
+  it("keeps a matched causal case and a common direct failure in the same failed suite", () => {
+    const directText = "expect(configured).toBe(value);";
+    const direct = { name: "verifies configured value", state: "failed" as const, startLine: 4, errors: [{ ...assertionError, line: 5 }] };
+    const observed = locate(file(input, failure, "failed"));
+    const passing = locate(file(input));
+    const lines = { [input.file]: ["it(...) {", source, "}", "it(...) {", directText, "}"] };
+    expect(classifyStoryEvidence({
+      ...candidate, sources: lines, changedTests: [input.file], changedLines: { [input.file]: [{ start: 5, end: 5 }] },
+      run: { errors: [], files: [{ ...observed, tests: [...observed.tests, direct] }] },
+      control: { ...control, sources: lines, run: { errors: [], files: [{ ...observed, tests: [...passing.tests, direct] }] } },
+    })).toEqual({
+      status: "red", assertions: [
+        { ...assertion, source: { text: source, occurrence: 1, line: 2 }, diagnostic: assertionError.message },
+        { ...input, test: direct.name, source: { text: directText, occurrence: 1, line: 5 }, diagnostic: assertionError.message },
+      ],
+    });
+  });
+
+  it("rejects a passing control row that still reports an error", () => {
+    const passed = locate(file(input, failure));
+    expect(classifyStoryEvidence({ ...candidate, control: { ...control, run: { errors: [], files: [passed] } } })).toEqual({
+      status: "invalid", assertions: [], problem: `causal assertion in ${input.file}:2: ${assertion.test} has no matching passing control case`,
+    });
+  });
+
+  it("rejects a different control project before comparing case identities", () => {
+    const otherProject = { ...input, project: "elements-fixture" };
+    expect(classifyStoryEvidence({ ...candidate, control: comparison([file(otherProject)], [otherProject]) })).toEqual({
+      status: "invalid", assertions: [], problem: "causal control inventory differs from the candidate",
+    });
+  });
+
+  it("rejects multiple control declarations of the same named case at distinct source locations", () => {
+    const observed = locate(file(input, failure, "failed"));
+    const passed = locate(file(input));
+    const duplicate = { name: assertion.test, state: "passed" as const, startLine: 4, errors: [] };
+    expect(classifyStoryEvidence({
+      ...candidate, run: { errors: [], files: [{ ...observed, tests: [...observed.tests, duplicate] }] },
+      control: { ...control, run: { errors: [], files: [{ ...passed, tests: [...passed.tests, duplicate] }] } },
+    })).toEqual({ status: "invalid", assertions: [], problem: `causal assertion in ${input.file}:2: ${assertion.test} has no matching passing control case` });
+  });
+
+  it("rejects an otherwise matching control when no changed-line map is present", () => {
+    expect(classifyStoryEvidence(story(candidate.run.files, { changedTests: [], sources, control }))).toEqual({
+      status: "invalid", assertions: [], problem: "causal assertions require located source and changed hunks",
+    });
+  });
+
+  it("rejects a duplicate unchanged case identity even when the control repeats it in the same way", () => {
+    const extra = { name: "duplicate passing sibling", startLine: 4, state: "passed" as const, errors: [] };
+    const observed = locate(file(input, failure, "failed"));
+    const passed = locate(file(input));
+    expect(classifyStoryEvidence({
+      ...candidate, run: { errors: [], files: [{ ...observed, tests: [...observed.tests, extra, extra] }] },
+      control: { ...control, run: { errors: [], files: [{ ...passed, tests: [...passed.tests, extra, extra] }] } },
+    })).toEqual({ status: "invalid", assertions: [], problem: "causal control case inventory differs from the candidate" });
+  });
+
+  it("preserves the ordinary scaffold-only exception while rejecting the same collection failure in either causal arm", () => {
+    const module = "../src/ocelle-form-textarea.ts";
+    const message = `Cannot find module '${module}' imported from test file`;
+    const collection: TestFileResult = { ...file(input), state: "failed", tests: [], errors: [{ name: "Error", message }] };
+    const allowance = { changedTests: [input.file], allowMissingModule: true, missingModules: ["packages/elements/src/ocelle-form-textarea.ts"] };
+    const absent = { ...candidate, ...allowance, run: { errors: [], files: [collection] } };
+    expect(classifyStoryEvidence(absent)).toEqual({ status: "missing-module", assertions: [] });
+    expect(classifyStoryEvidence({ ...absent, control })).toEqual({
+      status: "invalid", assertions: [], problem: "causal control case inventory differs from the candidate",
+    });
+    expect(classifyStoryEvidence({ ...candidate, ...allowance, control: { ...control, run: absent.run } })).toEqual({
+      status: "invalid", assertions: [], problem: `causal control: file error in ${input.file}: ${message}`,
+    });
+  });
+});
+
+describe("causal observation payload", () => {
+  const source = ["it(...) {", "  expect(answer).toBe(expected);", "}", ""];
+  const run = { errors: [], files: [file(input), file(other)] };
+  const selected = [input, other];
+  const sources = { [input.file]: source, [other.file]: [] };
+  const observation = { run, selected, sources };
+
+  it("retains both result files and ordered source lines by repository-relative path", () => {
+    expect(decodeStoryObservation(observation)).toEqual(observation);
+  });
+
+  it.each([
+    { label: "one invalid result among valid results", change: { run: { ...run, files: [run.files[0], { ...run.files[1], durationMs: -1 }] } } },
+    { label: "an invalid worker error", change: { run: { ...run, errors: [{ name: "Error", message: null }] } } },
+    { label: "a current-directory source key", change: { sources: { ...sources, ".": source } } },
+    { label: "a source key outside the checkout", change: { sources: { ...sources, "../escaped.test.ts": source } } },
+    { label: "a scalar source slot", change: { sources: { ...sources, [other.file]: "plain text" } } },
+    { label: "one non-string source line among valid lines", change: { sources: { ...sources, [other.file]: [source[0], false] } } },
+    { label: "all source lines invalid", change: { sources: { ...sources, [other.file]: [5] } } },
+  ])("refuses $label without a partial observation", ({ change }) => {
+    expect(decodeStoryObservation({ ...observation, ...change })).toBeUndefined();
   });
 });

@@ -222,4 +222,12 @@ describe("declared causal consumer selection", () => {
     const causalScope = { ...scope({ mode: "red", changed: [support] }), causal: true as const };
     expect(selectStoryTests(inventory, causalScope)).toEqual({ problem: "causal scope selects no runnable test file" });
   });
+
+  it("keeps a changed local test and an unchanged consumer while deferring the registered CI-only suite", () => {
+    const visual = { project: "gates-integration", file: "gates/test/integration/visual.test.ts" };
+    const selected = selectStoryTests([visual, ...inventory], scope({
+      mode: "head", causal: true, changed: [support, ...changed, visual.file], extra: [related.file], ciOnly: [visual.file],
+    }));
+    expect(selected).toEqual({ changedTests: changed, files: [{ test: browser }, { test: desktop }, { test: related }] });
+  });
 });

@@ -1,5 +1,9 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { runCheck } from "../bin/story-evidence.ts";
+import type { TestSpecification } from "vitest/node";
+import { replayStoryWorker, runCheck } from "../bin/story-evidence.ts";
 import type { CheckTools } from "../bin/story-evidence.ts";
 import type { ToolRun } from "../lib/spawn.ts";
 import type { StoryEvidence } from "../lib/test-evidence.ts";
@@ -388,5 +392,115 @@ describe("causal replay restoration boundary", () => {
     expect({ evidence: result.evidence, workers: events.filter(({ operation }) => operation === "worker") })
       .toMatchObject({ evidence: { status: "invalid", assertions: [] }, workers: [] });
     expect(result.evidence.problem).toMatch(problem);
+  });
+
+  it("does not resume or publish ordinary cache evidence for a causal check", async () => {
+    const { tools, records, events } = fixture();
+    const cached = cacheRecord(red, "red");
+    records.set(cache, cached);
+    const result = await runCheck(request, setup, {
+      ...tools,
+      git: (args, cwd) => args[0] === "ls-tree" ? tree(newBlob, "tree") : tools.git(args, cwd),
+    });
+    expect(result).toMatchObject({ resumed: false, evidence: { status: "invalid", assertions: [] } });
+    expect(result.evidence.problem).toMatch(/object identity/i);
+    expect(events.filter(({ operation }) => ["key", "readJson", "worker", "rename"].includes(operation))).toEqual([]);
+    expect(events).toContainEqual({ operation: "remove", args: [temp, true] });
+    expect(records.get(cache)).toEqual(cached);
+  });
+});
+
+describe("causal worker discovery and observation", () => {
+  const inventory = [
+    { project: "other-project", file: "test/a.test.ts" },
+    { project: "gates", file: "test/z.test.ts" },
+    { project: "gates", file: "test/a.test.ts" },
+  ] as const;
+  const sorted = [inventory[2], inventory[1], inventory[0]];
+  type Runner = Parameters<typeof replayStoryWorker>[3];
+  type WorkerContext = Parameters<Parameters<Runner>[1]>[0];
+
+  async function replay(overrides: Readonly<Record<string, unknown>>, isolated: boolean) {
+    const directory = mkdtempSync(join(tmpdir(), "ocelle-replay-worker-test-"));
+    try {
+      const pending = join(directory, "selection.json");
+      const receipt = join(directory, "result.json");
+      const cache = join(directory, "private-cache");
+      mkdirSync(join(directory, "test"));
+      for (const file of new Set(inventory.map((entry) => entry.file))) {
+        writeFileSync(join(directory, file), "it('reads the fixture', () => {\n  expect(parsed).toBe(expected);\n});\n");
+      }
+      writeFileSync(pending, JSON.stringify({
+        changed: [], deleted: [], extra: inventory.map(({ file }) => file), changedLines: {},
+        mode: "red", causal: true, expected: [], missingModules: [], ...overrides,
+        ...(isolated ? { cacheDir: cache } : {}),
+      }));
+      const specs = inventory.map((entry) => ({ moduleId: join(directory, entry.file), project: { name: entry.project } }));
+      const dispatched: { project: string; file: string }[][] = [];
+      const options: unknown[][] = [];
+      const context = {
+        globTestSpecifications: () => Promise.resolve(specs),
+        runTestSpecifications: (picked: readonly TestSpecification[]) => {
+          dispatched.push(picked.map((spec) => ({ project: spec.project.name, file: spec.moduleId.slice(directory.length + 1) })));
+          const test = {
+            fullName: "reads the fixture", location: { line: 1 },
+            result: () => ({ state: "passed" }), diagnostic: () => ({ duration: 2 }),
+          };
+          return Promise.resolve({
+            testModules: picked.map((spec) => ({
+              project: spec.project, moduleId: spec.moduleId, state: () => "passed", errors: () => [],
+              children: { allTests: () => [test] },
+            })),
+            unhandledErrors: [],
+          });
+        },
+      } as unknown as WorkerContext;
+      const run: Runner = (cwd, operation, ...settings) => {
+        options.push([cwd, ...settings]);
+        return operation(context);
+      };
+      await replayStoryWorker(directory, pending, receipt, run);
+      const result: unknown = JSON.parse(readFileSync(receipt, "utf8"));
+      return { result, dispatched, options, directory, cache };
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+
+  it("discovers the exact inventory without dispatching any test and supplies the private cache", async () => {
+    const { result, dispatched, options, directory, cache } = await replay({ capture: "discovery" }, true);
+    expect(result).toEqual({ evidence: green, selected: inventory });
+    expect(dispatched).toEqual([]);
+    expect(options).toEqual([[directory, true, cache]]);
+  });
+
+  it("executes an observation in project and file order and preserves discovery identity order", async () => {
+    const { result, dispatched, options, directory, cache } = await replay({ capture: "observation", expectedInventory: sorted }, true);
+    expect(dispatched).toEqual([sorted]);
+    expect(options).toEqual([[directory, true, cache]]);
+    expect(result).toEqual({
+      selected: inventory, sources: {}, run: {
+        errors: [], files: sorted.map((file) => ({
+          ...file, state: "passed", errors: [], durationMs: 2,
+          tests: [{ name: "reads the fixture", state: "passed", startLine: 1, errors: [] }],
+        })),
+      },
+    });
+  });
+
+  it("refuses a changed project identity before starting observation", async () => {
+    const expectedInventory = inventory.map((file) => file.project === "other-project" ? { ...file, project: "formerly-assigned" } : file);
+    const { result, dispatched } = await replay({ capture: "observation", expectedInventory }, true);
+    expect(result).toEqual({
+      selected: [], evidence: { status: "invalid", assertions: [], problem: "causal observation inventory differs from discovery" },
+    });
+    expect(dispatched).toEqual([]);
+  });
+
+  it("keeps ordinary worker dispatch in inventory order with the normal cache option", async () => {
+    const { result, dispatched, options, directory } = await replay({}, false);
+    expect(result).toEqual({ evidence: green, selected: inventory });
+    expect(dispatched).toEqual([inventory]);
+    expect(options).toEqual([[directory, true]]);
   });
 });

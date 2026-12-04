@@ -767,4 +767,59 @@ describe("causal red checkpoints", () => {
     await expect(checkPhase({ ...request, mode: "red", label: "phase" }, tools)).rejects.toThrow(/committed causal scope/i);
     expect(checks).toEqual([]);
   });
+
+  it("binds a new causal label and an earlier listed label within a multi-entry committed ledger", async () => {
+    const ledger = join(dir, "red-commits");
+    const declaration = `shared-test-input\tphase  ${data}\nshared-test-input  fix-2\t${data}\n${file}\n`;
+    const { tools, files, checks, outputs } = causalFixture(declaration, declaration);
+    files.set(ledger, `phase ${initial}\nfix-1 ${fix}\n`);
+    const git: PhaseTools["git"] = (args) => args[0] === "rev-parse" && args[1] === `${head}^`
+      ? ` ${anchor}\n`
+      : tools.git(args);
+    await checkPhase({ ...request, mode: "red", label: "fix-2" }, { ...tools, git });
+    expect(checks).toHaveLength(1);
+    expect(checks[0]?.check.causal).toEqual({ comparator: anchor, fixtures: [{ path: data, oldBlob, newBlob }] });
+    expect(outputs[0]?.output).toMatchObject({ label: "fix-2", sha: head, tests_only: true, red: true, recorded: true, exit_code: 1 });
+    expect(files.get(ledger)).toBe(`phase ${initial}\nfix-1 ${fix}\nfix-2 ${head}\n`);
+  });
+
+  it("refuses a declared causal red that also edits product code without running either arm", async () => {
+    const { tools, files, dirty, checks, outputs } = causalFixture(committedScope, committedScope);
+    dirty.add(head);
+    await checkPhase({ ...request, mode: "red", label: "phase" }, tools);
+    expect(checks).toEqual([]);
+    expect(outputs).toEqual([{ output: {
+      phase: "1", label: "phase", sha: head, tests_only: false, red: false, recorded: false,
+      exit_code: 2, problem: "causal red commit changes non-test files",
+    } }]);
+    expect(files.get(join(dir, "red-commits"))).toBe(`phase ${initial}\n`);
+  });
+
+  it.each([
+    { line: "shared-test-input", diagnostic: "shared-test-input requires a red label and one exact audited fixture path" },
+    { line: `shared-test-input fix-2suffix ${data}`, diagnostic: "shared-test-input requires a red label and one exact audited fixture path" },
+    { line: `shared-test-input prefix-fix-2 ${data}`, diagnostic: "shared-test-input requires a red label and one exact audited fixture path" },
+    { line: "shared-test-input phase gates/test/fixtures/registry/another.json", diagnostic: "unaudited shared test input: gates/test/fixtures/registry/another.json" },
+  ])("rejects the malformed or unaudited declaration $line", async ({ line, diagnostic }) => {
+    const { tools, checks } = causalFixture(line, line);
+    await expect(checkPhase({ ...request, mode: "red", label: "phase" }, tools)).rejects.toThrow(diagnostic);
+    expect(checks).toEqual([]);
+  });
+
+  it("requires committed scope when the historical scope cannot be read", async () => {
+    const { tools, files, checks } = fixture();
+    files.set(scopePath, committedScope);
+    await expect(checkPhase({ ...request, mode: "red", label: "phase" }, tools)).rejects.toThrow("red requires committed causal scope");
+    expect(checks).toEqual([]);
+  });
+
+  it("keeps an ordinary scope path containing the directive text even when an older ordinary scope exists", async () => {
+    const { tools, files, checks, outputs } = fixture();
+    const embedded = "test/shared-test-input local.test.ts";
+    files.set(scopePath, embedded);
+    const git: PhaseTools["git"] = (args) => args[0] === "show" ? "test/older.test.ts\n" : tools.git(args);
+    await checkPhase({ ...request, mode: "red", label: "phase" }, { ...tools, git });
+    expect(checks[0]?.check.selection.extra).toEqual([embedded]);
+    expect(outputs[0]?.output).toMatchObject({ tests_only: true, red: true, recorded: true });
+  });
 });
