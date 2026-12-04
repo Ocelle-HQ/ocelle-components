@@ -705,7 +705,6 @@ function runnerTools(root: string, io: Io, observation?: PlantObservationSink): 
 }
 
 /** Only a missing directory entry permits the registry fixture to borrow a shared input. */
-// Stryker disable all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected rejects a present but unreadable %s override without borrowing the shared contract"
 async function readRegistryInput(root: string, path: string): Promise<RegistryInput> {
   const at = join(root, path);
   const unreadable = { cause: `${path} cannot be read` };
@@ -722,7 +721,6 @@ async function readRegistryInput(root: string, path: string): Promise<RegistryIn
     return unreadable;
   }
 }
-// Stryker restore all
 
 /** The file system and gate processes of the repository at `root`. */
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"

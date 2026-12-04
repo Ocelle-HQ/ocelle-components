@@ -110,6 +110,8 @@ path, shared gate source (`gates/lib/`, `gates/gates.json`, `gates/bin/plants.ts
 plants, which the selection leaves out; only CI's full set judges those. The registry check fails (`affected-in-ci`)
 when a step of any of the three CI plant jobs passes `--affected`.
 
+On a Docker-only development machine, use `OCELLE_VISUAL_ENGINE=docker pnpm run gate:plants -- --affected <base>` with the phase's recorded base. In `reviews/phase-<N>/plants.md`, retain that exact command with the resolved base, exit and output, and record that no Podman comparison was run. The required hosted Plants check runs the full set with both engines.
+
 In CI the job `plants-plan` ("Plants plan") prints the plan. The matrix job `plants-shard` ("Plants shard") first
 prints the free disk (`df -h /`), removes the runner's unused toolsets and prints it again, then judges one shard each under both engines and uploads its report
 (`plant-shard-<k>`), and on failure its captures (`plants-<k>`). The job `plants` ("Plants", the required check) runs
@@ -174,6 +176,30 @@ what no test was seen killing on changed lines, after the equivalent records and
 zero. These are reports to read, not findings: they change no exit code, and the plant judge never counts them as
 findings; a mutation plant may assert them with `reports` in its `plant.json` (contracts/plants.md). A `--files` list
 that names one file more than once is exit 2, since one file's entries never share a shard.
+
+## Reproduce hosted text rasterization in pixel tests
+
+On Linux, after `pnpm run setup:online`, use the verified reference from a completed Unit test shard observation:
+
+```sh
+node tooling/speckit/bin/pixel-text.ts run --reference <hosted-pixel-text.json>
+```
+
+The command checks the browser revision and bytes, the vendored Schibsted Grotesk sample, and an independent screenshot
+before running the exact Link, Copy field, Segmented choice, Listbox and Tabs pixel cases in both harnesses. It also
+runs the separate LCD link guard. It reports the actual executable, raster arguments and observed mode on a profile
+failure. If `OCELLE_CHROMIUM_PATH` points at a wrapper that disables LCD text, use the matching raw Playwright pin or
+unset the override to use the stock headless launch. The command applies the RGB fontconfig to its own run only.
+
+On a same-repository PR, `<!-- verify-pixel-text-profile -->` runs a small diagnostic in Unit test shard 0. Use the
+`Pixel text observation` JSON from the completed observation step. Check the tested SHA against the Unit plan and
+the run and attempt against GitHub's job metadata. Record the numeric job ID as `host.jobId` in the saved reference.
+An ambient grayscale receipt is a grayscale reference. To run independent LCD compatibility coverage, use
+`node tooling/speckit/bin/pixel-text.ts run --profile lcd-compat`. This mode proves its own rendering and makes no
+claim about the current hosted mode.
+
+The ordinary Unit tests and Mutation launches keep their existing settings. Visual regression uses its own required
+pinned Docker and Podman capture and committed baselines.
 
 ## The Storybook scope of `prefix` (002 FR-023, 006 FR-022)
 
@@ -249,6 +275,28 @@ verdicts fail the comparison.
 
 The opt-in `--shadow-grouped` option pairs adjacent element ranges in the plan. With `--files`, it emits a
 comparison receipt for the selected range. The required mutation workflow continues to use its standard planner.
+
+### Exact element mutation compaction trial
+
+An explicitly opted-in same-repository pull request with `<!-- verify-mutation-compact-shadow -->` runs the
+historical canvas and chrome pairs and the two historical button samples in mission 046. The optional
+`--shadow-compact-elements --plan` pairs compatible, distinct-file element-only jobs. It preserves each original
+entry, existing cut, 10-entry limit and 250-changed-line limit. `--shadow-compact-elements --files <entries>`
+runs the full elements selection and records both the requested entries and effective Stryker ranges. Any raw
+mutant outside an effective range invalidates the receipt.
+
+The hosted comparison checks the exact run, attempt, artifacts, job conclusions, selected source range and
+coverage witnesses before comparing the complete mutant outcomes. The button samples retain their historical
+45-minute limit. A missing or failed job leaves headroom unresolved. Paired measurements are advisory and cannot
+establish full required-check savings. The required Mutation testing check continues to use the standard plan.
+
+### Mutation initial test runs
+
+Each mutation invocation reports an observed Stryker initial test result on stderr with the configuration name.
+A completed baseline names the test count and duration. A confirmed deadline names the configured limit and, where
+the logger provides usable timestamps, the seconds between startup and completion. Failed tests and indeterminate
+causes have separate diagnostics. The mutation report still determines the verdict, and a failed initial run with
+no report still exits 2.
 
 ## Deferred gates (FR-026)
 

@@ -1,0 +1,1 @@
+{"mode":"head","revision":"506ed6d918ae1665ebe8635e117b2e6fccc2eafe","input":"73d0036fef893a39695d2301e9dc2bb32a3b0e0065267b4529029b3f72e37384","selected":[{"project":"gates-integration","file":"gates/test/integration/storybook-build.test.ts"},{"project":"gates","file":"gates/test/storybook-build.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":29.16}

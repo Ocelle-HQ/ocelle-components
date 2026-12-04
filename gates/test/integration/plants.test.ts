@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { otherShardSize, plantShards, shardSize } from "../../lib/plant-runner.ts";
@@ -598,3 +598,53 @@ describe("additional visible CI contract tables", () => {
     });
   }, timeout);
 });
+
+it("--affected uses a regular or symlinked local registry contract before the shared contract", async () => {
+  const root = tempDir("plants-local-override");
+  const registry = readFileSync(join(repo, registryPath), "utf8");
+  const workflow = readFileSync(join(repo, workflowPath), "utf8");
+  const contract = readFileSync(join(repo, contractPath), "utf8");
+  write(join(root, registryPath), registry);
+  write(join(root, workflowPath), workflow);
+  write(join(root, contractPath), contract);
+  const matching = `${plantPath}/plants/pass-matching`;
+  write(join(root, matching, "plant.json"), JSON.stringify({ expect: "pass", why: "Unselected shared input" }));
+  write(join(root, matching, "ci-checks.md"), "A conflicting shared contract.\n");
+  write(join(root, plantPath, "plants/fail-marker/plant.json"), JSON.stringify({
+    expect: "fail", why: "Unselected registry control", findings: [{ location: "ci-checks.md", rule: "contract-missing-check" }],
+  }));
+  const name = "plants/pass-local-override";
+  const folder = `${plantPath}/${name}`;
+  const descriptor = `${folder}/plant.json`;
+  const override = join(root, folder, "ci-checks.md");
+  write(join(root, descriptor), JSON.stringify({ expect: "pass", why: "A valid local contract" }));
+  write(join(root, folder, "gates.json"), registry);
+  write(join(root, folder, "ci.yml"), workflow);
+  write(override, contract);
+
+  const git = (...args: string[]): void => {
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: root, env: baseEnv(), stdio: "ignore" });
+  };
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "registry inputs");
+  write(join(root, descriptor), JSON.stringify({ expect: "pass", why: "Select only the valid local contract" }));
+  const missingPlants = (JSON.parse(registry) as { id: string }[]).flatMap(({ id }) => missing(id, []));
+  const observe = async () => {
+    const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD"], { cwd: tempDir("cwd"), env: baseEnv() });
+    return { ...ran, stderr: ran.stderr.map(timeless) };
+  };
+  const expected = {
+    code: 1,
+    stdout: [...missingPlants, `plants: ${String(missingPlants.length)} problems in 1 plant (affected since HEAD; not the Plants check)`],
+    stderr: [`note: affected: ${name}, by ${descriptor}`, `note: plant time: ${name}: <s> s`],
+  };
+  expect(await observe()).toEqual(expected);
+
+  unlinkSync(override);
+  symlinkSync(join(root, contractPath), override);
+  expect(await observe()).toEqual({
+    ...expected,
+    stderr: [`note: affected: ${name}, by ${folder}/ci-checks.md`, `note: plant time: ${name}: <s> s`],
+  });
+}, timeout);

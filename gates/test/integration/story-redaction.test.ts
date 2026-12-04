@@ -41,8 +41,8 @@ function storyRepo(copy: string): { readonly dir: string; readonly base: string 
   return { dir, base: git(dir, ["rev-parse", "HEAD"]) };
 }
 
-function script(dir: string, copy: string, name: string, args: readonly string[]): { code: number | null; stdout: string; stderr: string } {
-  const ran = spawnSync("bash", [join(dir, copy, "scripts", name), ...args], { cwd: dir, env: baseEnv(), encoding: "utf8" });
+function script(dir: string, copy: string, name: string, args: readonly string[], env: Record<string, string> = {}): { code: number | null; stdout: string; stderr: string } {
+  const ran = spawnSync("bash", [join(dir, copy, "scripts", name), ...args], { cwd: dir, env: { ...baseEnv(), ...env }, encoding: "utf8" });
   return { code: ran.status, stdout: ran.stdout, stderr: ran.stderr };
 }
 
@@ -160,6 +160,134 @@ describe.each([".specify/extensions/story", "tooling/speckit/extensions/story"])
     },
     timeout,
   );
+});
+
+function fallbackRepo(copy: string, withScaffold: boolean): { readonly dir: string; readonly base: string } {
+  const { dir } = storyRepo(copy);
+  writeFileSync(join(dir, copy, "story-config.yml"), config.replace('setup_command: ""', 'setup_command: "bash setup.sh"'));
+  writeFileSync(join(dir, "setup.sh"), [
+    `printf '%s\\n' ' RUN  v5.0.5 ${checkout}'`,
+    'exit "${STORY_FIXTURE_SETUP_EXIT:-0}"',
+    "",
+  ].join("\n"));
+  writeFileSync(join(dir, "emit.sh"), [
+    'echo "fixture executed the test command"',
+    'stage=$(cat stage)',
+    'if [[ $(cat a.test.ts) = "// a test" ]]; then',
+    '  override=${STORY_FIXTURE_RED_EXIT:-}',
+    'elif [[ "$stage" = base ]]; then',
+    '  override=${STORY_FIXTURE_BASE_EXIT:-}',
+    'elif [[ "$stage" = scaffold ]]; then',
+    '  override=${STORY_FIXTURE_SCAFFOLD_EXIT:-}',
+    "fi",
+    'if [[ -n "${override:-}" ]]; then exit "$override"; fi',
+    'node --input-type=module -e \'import assert from "node:assert/strict"; assert.equal(process.argv[1], "green", "stage implements the behavior")\' "$stage"',
+    "",
+  ].join("\n"));
+  writeFileSync(join(dir, "stage"), "base\n");
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-qm", "establish fallback fixture"]);
+  const base = git(dir, ["rev-parse", "HEAD"]);
+  mkdirSync(join(dir, reviews), { recursive: true });
+  writeFileSync(join(dir, reviews, "base.sha"), `${base}\n`);
+  if (withScaffold) {
+    writeFileSync(join(dir, "stage"), "scaffold\n");
+    git(dir, ["add", "stage"]);
+    git(dir, ["commit", "-qm", "add neutral scaffold"]);
+    writeFileSync(join(dir, reviews, "scaffold.sha"), `${git(dir, ["rev-parse", "HEAD"])}\n`);
+  }
+  return { dir, base };
+}
+
+function fallbackReplay(copy: string, withScaffold: boolean): { readonly dir: string; readonly base: string; readonly red: string; readonly head: string } {
+  const { dir, base } = fallbackRepo(copy, withScaffold);
+  const recorded = redCommit(dir, copy);
+  expect(recorded.code).toBe(0);
+  expect(JSON.parse(recorded.stdout) as unknown).toMatchObject({ tests_only: true, red: true, recorded: true, exit_code: 1 });
+  const red = git(dir, ["rev-parse", "HEAD"]);
+  writeFileSync(join(dir, "a.test.ts"), "// final test\n");
+  writeFileSync(join(dir, "stage"), "green\n");
+  git(dir, ["add", "a.test.ts", "stage"]);
+  git(dir, ["commit", "-qm", "finish the behavior"]);
+  return { dir, base, red, head: git(dir, ["rev-parse", "HEAD"]) };
+}
+
+function fallbackCheck(dir: string, copy: string, env: Record<string, string> = {}): unknown {
+  const ran = script(dir, copy, "tdd-check.sh", ["1"], env);
+  expect(ran.code).toBe(0);
+  const checked = readFileSync(join(dir, reviews, "tdd-check.json"), "utf8");
+  expect(ran.stdout).toBe(checked);
+  return JSON.parse(checked) as unknown;
+}
+
+describe.each([".specify/extensions/story", "tooling/speckit/extensions/story"])("shell fallback in %s", (copy) => {
+  it.each([2, 127])("keeps the ledger intact when a test exits %i", (exit) => {
+    const { dir } = fallbackRepo(copy, false);
+    const ledger = join(dir, reviews, "red-commits");
+    redCommit(dir, copy);
+    const previous = readFileSync(ledger, "utf8");
+    const ran = script(dir, copy, "red.sh", ["1", "phase"], { STORY_FIXTURE_RED_EXIT: String(exit) });
+    expect(ran.code).toBe(0);
+    expect(JSON.parse(ran.stdout) as unknown).toMatchObject({ red: false, recorded: false, exit_code: exit });
+    expect(readFileSync(ledger, "utf8")).toBe(previous);
+  }, timeout);
+
+  it("classifies setup exit 1 as invalid evidence before the tests run", () => {
+    const { dir } = fallbackRepo(copy, false);
+    const ledger = join(dir, reviews, "red-commits");
+    redCommit(dir, copy);
+    const previous = readFileSync(ledger, "utf8");
+    const ran = script(dir, copy, "red.sh", ["1", "fix-2"], { STORY_FIXTURE_SETUP_EXIT: "1" });
+    expect(ran.code).toBe(0);
+    expect(JSON.parse(ran.stdout) as unknown).toMatchObject({ red: false, recorded: false, exit_code: 2 });
+    expect(readFileSync(ledger, "utf8")).toBe(previous);
+    const log = readFileSync(join(dir, reviews, "red-fix-2.log"), "utf8");
+    expect(log).toContain("setup failed (exit 1)");
+    expect(log).toContain(" RUN  v5.0.5 <repo>");
+    expect(log).not.toContain("fixture executed the test command");
+  }, timeout);
+
+  it("does not credit a failed log capture even when the test exits 1", () => {
+    const { dir } = fallbackRepo(copy, false);
+    redCommit(dir, copy);
+    writeFileSync(join(dir, redactor), "#!/usr/bin/env bash\ncat >/dev/null\nexit 3\n");
+    const ran = script(dir, copy, "red.sh", ["1", "fix-2"]);
+    expect(ran.code).toBe(0);
+    expect(JSON.parse(ran.stdout) as unknown).toMatchObject({ red: false, recorded: false, exit_code: 2 });
+    expect(ran.stderr).toContain("log redaction failed (exit 3)");
+  }, timeout);
+
+  it.each([
+    { label: "red commit phase", variable: "STORY_FIXTURE_RED_EXIT", exit: 2, redExit: 2, baseExit: 1, scaffoldExit: 1 },
+    { label: "final tests on base", variable: "STORY_FIXTURE_BASE_EXIT", exit: 2, redExit: 1, baseExit: 2, scaffoldExit: 1 },
+    { label: "final tests on scaffold", variable: "STORY_FIXTURE_SCAFFOLD_EXIT", exit: 2, redExit: 1, baseExit: 1, scaffoldExit: 2 },
+    { label: "final tests on base", variable: "STORY_FIXTURE_BASE_EXIT", exit: 3, redExit: 1, baseExit: 3, scaffoldExit: 1 },
+  ])("reports exit $exit as unusable evidence for $label with a passing head", ({ label, variable, exit, redExit, baseExit, scaffoldExit }) => {
+    const { dir, base, head, red } = fallbackReplay(copy, true);
+    expect(fallbackCheck(dir, copy, { [variable]: String(exit) })).toMatchObject({
+      status: "fail",
+      base,
+      head,
+      red_commits: [{ label: "phase", sha: red, exit_code: redExit }],
+      final_tests_on_base_exit: baseExit,
+      final_tests_on_scaffold_exit: scaffoldExit,
+      head_exit: 0,
+      problems: [expect.stringContaining(label)],
+    });
+  }, timeout);
+
+  it.each([false, true])("accepts real assertion red with a green head (scaffold=%s)", (withScaffold) => {
+    const { dir, red } = fallbackReplay(copy, withScaffold);
+    expect(fallbackCheck(dir, copy)).toMatchObject({
+      status: "pass",
+      red_commits: [{ label: "phase", sha: red, exit_code: 1 }],
+      final_tests_on_base_exit: 1,
+      final_tests_on_scaffold_exit: withScaffold ? 1 : null,
+      head_exit: 0,
+      problems: [],
+    });
+    expect(readFileSync(join(dir, reviews, "check-final-tests-on-base.log"), "utf8")).toContain("AssertionError");
+  }, timeout);
 });
 
 // Operator round 4, O4-01 (plan.md *Focused runner*, *Test approach* 9; spec.md FR-007): the same scripts with

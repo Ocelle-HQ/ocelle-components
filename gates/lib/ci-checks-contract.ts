@@ -11,40 +11,34 @@ interface Contract {
   readonly checks: number;
 }
 
-const blankLine = /^[ \t]*$/;
-const tableLine = /^ {0,3}\|/;
-const atxHeading = /^ {0,3}(#{1,6})(?=[ \t]|$)/;
-const otherBlockLine = /^ {0,3}(?:[>|]|=+[ \t]*$|(?:-[ \t]*){3,}$|(?:\*[ \t]*){3,}$|(?:_[ \t]*){3,}$)/;
+function createMarkdownGrammar() {
+  return {
+    blankLine: /^[ \t]*$/,
+    tableLine: /^ {0,3}\|/,
+    atxHeading: /^ {0,3}(#{1,6})(?=[ \t]|$)/,
+    otherBlockLine: /^ {0,3}(?:[>|]|=+[ \t]*$|(?:-[ \t]*){3,}$|(?:\*[ \t]*){3,}$|(?:_[ \t]*){3,}$)/,
+  };
+}
+
+function createHtmlBlockTags(): ReadonlySet<string> {
+  return new Set([
+    "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col", "colgroup",
+    "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "frame",
+    "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "iframe", "legend", "li", "link",
+    "main", "menu", "menuitem", "nav", "noframes", "ol", "optgroup", "option", "p", "param", "search", "section",
+    "summary", "table", "tbody", "td", "tfoot", "th", "thead", "title", "tr", "track", "ul",
+  ]);
+}
+
+type MarkdownGrammar = ReturnType<typeof createMarkdownGrammar>;
 
 function trimMarkdownSpace(text: string): string {
   return text.replace(/^[ \t]+|[ \t]+$/g, "");
 }
 
-const htmlBlockTags = new Set([
-  "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col", "colgroup",
-  "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "frame",
-  "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "iframe", "legend", "li", "link",
-  "main", "menu", "menuitem", "nav", "noframes", "ol", "optgroup", "option", "p", "param", "search", "section",
-  "summary", "table", "tbody", "td", "tfoot", "th", "thead", "title", "tr", "track", "ul",
-]);
-
 const htmlName = "[A-Za-z][A-Za-z0-9-]*";
 const htmlAttribute = "[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \\t]*=[ \\t]*(?:\"[^\"]*\"|'[^']*'|[^ \\t\"'=<>`]+))?";
 const standaloneHtmlTag = new RegExp(`^ {0,3}(?:</${htmlName}[ \\t]*>|<${htmlName}(?:[ \\t]+${htmlAttribute})*[ \\t]*/?>)[ \\t]*$`);
-
-/** GFM raw blocks can hide Markdown headings and tables even when their source text is unchanged. */
-function htmlBlockEnd(line: string, inParagraph: boolean): RegExp | undefined {
-  const rawText = /^ {0,3}<(pre|script|style|textarea)(?=[ \t>]|$)/i.exec(line)?.[1];
-  if (rawText !== undefined) return new RegExp(`</${rawText}>`, "i");
-  if (/^ {0,3}<!--/.test(line)) return /-->/;
-  if (/^ {0,3}<\?/.test(line)) return /\?>/;
-  if (/^ {0,3}<![A-Z]/.test(line)) return />/;
-  if (/^ {0,3}<!\[CDATA\[/.test(line)) return /\]\]>/;
-  const blockTag = /^ {0,3}<\/?([A-Za-z][A-Za-z0-9-]*)(?=[ \t]|\/?>|$)/.exec(line)?.[1]?.toLowerCase();
-  if (blockTag !== undefined && htmlBlockTags.has(blockTag)) return blankLine;
-  if (!inParagraph && standaloneHtmlTag.test(line)) return blankLine;
-  return undefined;
-}
 
 /** Hide HTML comments while preserving the source of escaped characters and inline code. */
 function visibleInline(line: string): { readonly text: string; readonly commentOpen: boolean } {
@@ -53,17 +47,22 @@ function visibleInline(line: string): { readonly text: string; readonly commentO
   let start = 0;
   for (let token = tokens.exec(line); token !== null; token = tokens.exec(line)) {
     const marker = token[0];
-    if (marker === "<!--") {
-      visible += line.slice(start, token.index);
-      const end = line.indexOf("-->", tokens.lastIndex);
-      if (end === -1) return { text: visible, commentOpen: true };
-      start = end + 3;
-      tokens.lastIndex = start;
-    } else if (marker.startsWith("`")) {
-      const after = tokens.lastIndex;
-      for (const close of line.slice(after).matchAll(/`+/g)) {
-        if (close[0] !== marker) continue;
-        tokens.lastIndex = after + close.index + marker.length;
+    switch (marker[0]) {
+      case "<": {
+        visible += line.slice(start, token.index);
+        const end = line.indexOf("-->", tokens.lastIndex);
+        if (end === -1) return { text: visible, commentOpen: true };
+        start = end + 3;
+        tokens.lastIndex = start;
+        break;
+      }
+      case "`": {
+        const after = tokens.lastIndex;
+        for (const close of line.slice(after).matchAll(/`+/g)) {
+          if (close[0] !== marker) continue;
+          tokens.lastIndex = after + close.index + marker.length;
+          break;
+        }
         break;
       }
     }
@@ -72,7 +71,25 @@ function visibleInline(line: string): { readonly text: string; readonly commentO
 }
 
 /** Collect source lines in the two visible top-level inventory sections. */
-function inventorySections(text: string): ReadonlyMap<string, string[]> {
+const fenceMarker = /^ {0,3}(`{3,}|~{3,})/;
+
+function inventorySections(text: string, { atxHeading, blankLine, otherBlockLine }: MarkdownGrammar): ReadonlyMap<string, string[]> {
+  const htmlBlockTags = createHtmlBlockTags();
+
+  /** GFM raw blocks can hide Markdown headings and tables even when their source text is unchanged. */
+  function htmlBlockEnd(line: string, inParagraph: boolean): RegExp | undefined {
+    const rawText = /^ {0,3}<(pre|script|style|textarea)(?=[ \t>]|$)/i.exec(line)?.[1];
+    if (rawText !== undefined) return new RegExp(`</${rawText}>`, "i");
+    if (/^ {0,3}<!--/.test(line)) return /-->/;
+    if (/^ {0,3}<\?/.test(line)) return /\?>/;
+    if (/^ {0,3}<![A-Z]/.test(line)) return />/;
+    if (/^ {0,3}<!\[CDATA\[/.test(line)) return /\]\]>/;
+    const blockTag = /^ {0,3}<\/?([A-Za-z][A-Za-z0-9-]*)(?=[ \t]|\/?>|$)/.exec(line)?.[1]?.toLowerCase();
+    if (blockTag !== undefined && htmlBlockTags.has(blockTag)) return blankLine;
+    if (!inParagraph && standaloneHtmlTag.test(line)) return blankLine;
+    return undefined;
+  }
+
   const sections = new Map<string, string[]>();
   let section: string[] | undefined;
   let fence: string | undefined;
@@ -89,17 +106,23 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
       section?.push("");
       continue;
     }
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(raw);
-    if (fence !== undefined) {
-      if (marker?.[1]?.startsWith(fence) === true && blankLine.test(marker[2] ?? "")) fence = undefined;
-      continue;
+    const marker = fenceMarker.exec(raw) as [prefix: string, run: string] | null;
+    if (marker !== null) {
+      const [prefix, run] = marker;
+      const info = raw.slice(prefix.length);
+      const delimiter = run[0];
+      if (fence !== undefined) {
+        if (delimiter === fence[0] && run.length >= fence.length && blankLine.test(info)) fence = undefined;
+        continue;
+      }
+      if (delimiter !== "`" || !info.includes("`")) {
+        fence = run;
+        inParagraph = false;
+        section?.push("");
+        continue;
+      }
     }
-    if (marker?.[1] !== undefined && (!marker[1].startsWith("`") || marker[2]?.includes("`") === false)) {
-      fence = marker[1];
-      inParagraph = false;
-      section?.push("");
-      continue;
-    }
+    if (fence !== undefined) continue;
     if (/^(?: {4}| {0,3}\t)/.test(raw)) {
       section?.push("");
       continue;
@@ -125,6 +148,7 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
     section = undefined;
     if (heading !== "Required checks" && heading !== "Helper jobs") continue;
     if (sections.has(heading)) throw new Error(`## ${heading} must appear exactly once`);
+    // Stryker disable next-line ArrayDeclaration: equivalent, the replacement adds only leading prose and shifts both count and header positions equally
     section = [];
     sections.set(heading, section);
   }
@@ -133,11 +157,12 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
 
 function count(lines: readonly string[], start: number, label: string): number {
   const prefix = `${label}:`;
-  const matching = lines.map((line, index) => ({ line: trimMarkdownSpace(visibleInline(line).text), index })).filter(({ line }) => line.startsWith(prefix));
+  const visible = lines.map((line) => trimMarkdownSpace(visibleInline(line).text));
+  const matching = visible.filter((line) => line.startsWith(prefix));
   const first = matching[0];
-  const token = first?.line.slice(prefix.length);
+  const token = first?.slice(prefix.length);
   const value = token !== undefined && /^[ \t]+(?:0|[1-9]\d*)$/.test(token) ? Number(token) : NaN;
-  if (matching.length !== 1 || first === undefined || first.index >= start || !Number.isSafeInteger(value)) {
+  if (matching.length !== 1 || !visible.slice(0, start).some((line) => line === first) || !Number.isSafeInteger(value)) {
     throw new Error(`${label} must appear once before the table as a canonical nonnegative decimal integer`);
   }
   return value;
@@ -149,14 +174,14 @@ function cells(line: string, columns: number, section: string): string[] {
   if (!text.startsWith("|") || !text.endsWith("|")) throw new Error(`${section} table row must have outer pipes`);
   const result: string[] = [];
   let start = 1;
-  let escapes = 0;
-  for (let cursor = start; cursor < text.length; cursor += 1) {
+  let escapeParity = 0;
+  for (let cursor = start; cursor !== text.length; cursor += 1) {
     const char = text[cursor];
-    if (char === "|" && escapes % 2 === 0) {
+    if (char === "|" && escapeParity === 0) {
       result.push(visibleInline(text.slice(start, cursor)).text.trim());
       start = cursor + 1;
     }
-    escapes = char === "\\" ? escapes + 1 : 0;
+    escapeParity = char === "\\" ? 1 - escapeParity : 0;
   }
   if (start !== text.length || result.length !== columns) {
     throw new Error(`${section} table row must have ${String(columns)} columns`);
@@ -170,7 +195,7 @@ interface InventoryTable {
 }
 
 /** A later GFM table can omit either outer pipe even though the inventory itself requires both. */
-function hasOptionalPipeTable(header: string, delimiter: string | undefined): boolean {
+function hasOptionalPipeTable(header: string, delimiter: string | undefined, atxHeading: RegExp): boolean {
   if (delimiter === undefined) return false;
   const heading = trimMarkdownSpace(header);
   if (atxHeading.test(heading) || /^(?:>|[-+*][ \t]|\d{1,9}[.)][ \t])/.test(heading)) return false;
@@ -186,7 +211,8 @@ function hasOptionalPipeTable(header: string, delimiter: string | undefined): bo
   return fields.length === columns && fields.every((field) => /^[ \t]*:?-+:?[ \t]*$/.test(field));
 }
 
-function table(lines: readonly string[], header: readonly string[], section: string): InventoryTable {
+function table(lines: readonly string[], header: readonly string[], section: string, grammar: MarkdownGrammar): InventoryTable {
+  const { tableLine, blankLine, atxHeading } = grammar;
   const start = lines.findIndex((line) => tableLine.test(line));
   const first = lines[start];
   if (first === undefined || !cells(first, header.length, section).every((cell, index) => cell === header[index])) {
@@ -204,14 +230,14 @@ function table(lines: readonly string[], header: readonly string[], section: str
     rows.push(cells(line, header.length, section));
     index += 1;
   }
-  if (lines.slice(index).some((line, i, tail) => tableLine.test(line) || hasOptionalPipeTable(line, tail[i + 1]))) {
+  if (lines.slice(index).some((line, i, tail) => tableLine.test(line) || hasOptionalPipeTable(line, tail[i + 1], atxHeading))) {
     throw new Error(`${section} must contain only one inventory table`);
   }
   return { start, rows };
 }
 
 function jobId(cell: string | undefined, section: string, known: Set<string>): string {
-  const id = /^`([A-Za-z_][A-Za-z0-9_-]*)`$/.exec(cell ?? "")?.[1];
+  const id = /^`([A-Za-z_][A-Za-z0-9_-]*)`$/.exec(String(cell))?.[1];
   if (id === undefined) throw new Error(`${section} table row must contain one backtick-delimited workflow job ID`);
   if (known.has(id)) throw new Error(`${section} has duplicate job ID ${id}`);
   known.add(id);
@@ -220,13 +246,14 @@ function jobId(cell: string | undefined, section: string, known: Set<string>): s
 
 function parseContract(text: string): Contract {
   if (/\r(?!\n)/.test(text)) throw new Error("CI contract contains a bare carriage return. Use LF or CRLF");
-  const sections = inventorySections(text);
+  const grammar = createMarkdownGrammar();
+  const sections = inventorySections(text, grammar);
   const checks = sections.get("Required checks");
   const helpers = sections.get("Helper jobs");
   if (checks === undefined) throw new Error("## Required checks must appear exactly once");
   if (helpers === undefined) throw new Error("## Helper jobs must appear exactly once");
-  const requiredTable = table(checks, ["Check", "Job id", "Job runs", "Checkout and limits"], "Required checks");
-  const helperTable = table(helpers, ["Job id", "Runs", "Checkout and limits"], "Helper jobs");
+  const requiredTable = table(checks, ["Check", "Job id", "Job runs", "Checkout and limits"], "Required checks", grammar);
+  const helperTable = table(helpers, ["Job id", "Runs", "Checkout and limits"], "Helper jobs", grammar);
   const gates = count(checks, requiredTable.start, "Gate IDs");
   const requiredChecks = count(checks, requiredTable.start, "Required check names");
   const ids = new Set<string>();
