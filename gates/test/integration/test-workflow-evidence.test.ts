@@ -912,9 +912,56 @@ function captureCausalRed(kind: CausalFixtureKind) {
   }
 }
 
+const causalSignals = new Set(["SIGTERM", "SIGKILL", "SIGINT", "SIGABRT", "SIGSEGV"]);
+const causalSpawnErrors = new Set(["ETIMEDOUT", "ENOENT", "EACCES", "EAGAIN", "EINVAL", "ENOBUFS"]);
+const causalProblemKinds = [
+  [/^causal generated setup inputs differ at /, "generated-input-drift"],
+  [/^causal held inputs differ at /, "held-input-drift"],
+  [/^causal replay (candidate|control) setup failed$/, "setup-failed"],
+  [/^causal replay (candidate|control) (discovery|observation) did not complete$/, "worker-incomplete"],
+  [/^causal discovery candidate and control inventories differ$/, "inventory-drift"],
+  [/^causal replay tracked snapshot differs at /, "tracked-input-drift"],
+] as const;
+
+function causalReportKind(stdout: unknown): string {
+  if (typeof stdout !== "string" || stdout === "") return "missing";
+  if (stdout.length > 65_536) return "oversize";
+  try {
+    const report = JSON.parse(stdout) as (Partial<RedResult> & { problem?: unknown }) | null;
+    if (report === null || typeof report !== "object" || Array.isArray(report)) return "malformed";
+    const problem = report.problem ?? report.evidence?.problem;
+    if (typeof problem === "string") return causalProblemKinds.find(([pattern]) => pattern.test(problem))?.[1] ?? "unrecognized-problem";
+    const status = report.evidence?.status;
+    if (status === "red" || status === "green" || status === "invalid" || status === "missing-module") return status;
+    return "unrecognized";
+  } catch {
+    return "malformed";
+  }
+}
+
+function causalCheckpointFailure(result: ReturnType<typeof node>, record: string | null, expectedRecord: string): string {
+  const { status, signal } = result;
+  const code = (result.error as NodeJS.ErrnoException | undefined)?.code;
+  return `Causal checkpoint equality failed ${JSON.stringify({
+    childStatus: status !== null && Number.isInteger(status) && status >= 0 && status <= 255 ? status : null,
+    childSignal: signal === null || causalSignals.has(signal) ? signal : "other",
+    childError: result.error === undefined ? null : code !== undefined && causalSpawnErrors.has(code) ? code : "other",
+    stderrPresent: typeof result.stderr === "string" && result.stderr.length > 0,
+    reportKind: causalReportKind(result.stdout),
+    recordPresent: record !== null,
+    recordMatches: record === expectedRecord,
+  })}`;
+}
+
 it.each(["fixture-only", "mixed"] as const)("records a real %s causal red checkpoint with exact located assertions", (kind) => {
   const { result, red, record } = captureCausalRed(kind);
-  expect({ status: result.status, stderr: result.stderr, record }).toEqual({ status: 0, stderr: "", record: `phase ${red}` });
+  try {
+    expect({ status: result.status, stderr: result.stderr, record }).toEqual({ status: 0, stderr: "", record: `phase ${red}` });
+  } catch (error) {
+    // The Unit shard encoder keeps the error message, not the expected and received operands.
+    if (error instanceof Error) error.message = causalCheckpointFailure(result, record, `phase ${red}`);
+    throw error;
+  }
   const report = JSON.parse(result.stdout) as RedResult;
   expect(report).toMatchObject({ recorded: true, evidence: { status: "red" } });
   const located = report.evidence.assertions.find(({ file }) => file === "test/registry.test.ts");
