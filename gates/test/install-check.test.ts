@@ -1,10 +1,11 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { browserCheck, servedFile } from "../bin/install-check.ts";
+import { browserCheck, servedFiles } from "../bin/install-check.ts";
 import {
   browserFindings,
   childEnv,
@@ -902,17 +903,19 @@ describe("the browser server serves only real files inside <root>/@ocelle/ (cont
     const linked = join(dir, "linked-node_modules");
     symlinkSync(root, linked);
     const real = join(realpathSync(root), "@ocelle", "elements", "ok.js");
-    expect([servedFile(root, "@ocelle/elements/ok.js"), servedFile(linked, "@ocelle/elements/ok.js")]).toEqual([real, real]);
+    expect([servedFiles(root).get("@ocelle/elements/ok.js"), servedFiles(linked).get("@ocelle/elements/ok.js")]).toEqual([real, real]);
   });
 
   it("answers undefined for a missing file, a directory, a file outside @ocelle/ and a sibling whose name only starts with @ocelle", () => {
     const { root } = tree();
-    expect(["@ocelle/elements/missing.js", "@ocelle/elements/dist", "@ocelle", "inside-root.js", "@ocelle-other/x.js"].map((path) => servedFile(root, path))).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    const files = servedFiles(root);
+    expect(["@ocelle/elements/missing.js", "@ocelle/elements/dist", "@ocelle", "inside-root.js", "@ocelle-other/x.js"].map((path) => files.get(path))).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
   it("answers undefined for a .. that leads out of @ocelle/, whatever the server's normalisation left", () => {
     const { root } = tree();
-    expect(["@ocelle/../inside-root.js", "@ocelle/elements/../../../secret.js", "@ocelle/../@ocelle-other/x.js"].map((path) => servedFile(root, path))).toEqual([undefined, undefined, undefined]);
+    const files = servedFiles(root);
+    expect(["@ocelle/../inside-root.js", "@ocelle/elements/../../../secret.js", "@ocelle/../@ocelle-other/x.js"].map((path) => files.get(path))).toEqual([undefined, undefined, undefined]);
   });
 
   it("answers undefined for a symlink inside @ocelle/ to a file or a directory outside it, or to the sibling @ocelle-other", () => {
@@ -920,13 +923,46 @@ describe("the browser server serves only real files inside <root>/@ocelle/ (cont
     symlinkSync(join(dir, "secret.js"), join(root, "@ocelle", "elements", "leak.js"));
     symlinkSync(dir, join(root, "@ocelle", "escape"));
     symlinkSync(join(root, "@ocelle-other"), join(root, "@ocelle", "other"));
-    expect(["@ocelle/elements/leak.js", "@ocelle/escape/secret.js", "@ocelle/other/x.js"].map((path) => servedFile(root, path))).toEqual([undefined, undefined, undefined]);
+    const files = servedFiles(root);
+    expect(["@ocelle/elements/leak.js", "@ocelle/escape/secret.js", "@ocelle/other/x.js"].map((path) => files.get(path))).toEqual([undefined, undefined, undefined]);
   });
 
   it("answers the target's real path for a symlink inside @ocelle/ to another file inside it", () => {
     const { root } = tree();
     symlinkSync(join(root, "@ocelle", "elements", "ok.js"), join(root, "@ocelle", "elements", "alias.js"));
-    expect(servedFile(root, "@ocelle/elements/alias.js")).toBe(join(realpathSync(root), "@ocelle", "elements", "ok.js"));
+    expect(servedFiles(root).get("@ocelle/elements/alias.js")).toBe(join(realpathSync(root), "@ocelle", "elements", "ok.js"));
+  });
+
+  it("maps exactly the regular files inside @ocelle/, keyed by their request paths, and maps nothing when root has no @ocelle/ or does not exist (operator round O6-01)", () => {
+    const { dir, root } = tree();
+    mkdirSync(join(dir, "empty"));
+    expect([[...servedFiles(root)], [...servedFiles(join(dir, "empty"))], [...servedFiles(join(dir, "none"))]]).toEqual([[["@ocelle/elements/ok.js", join(realpathSync(root), "@ocelle", "elements", "ok.js")]], [], []]);
+  });
+
+  it("answers a file below a directory symlink inside @ocelle/ to another directory inside it by the file's real path (operator round O6-01)", () => {
+    const { root } = tree();
+    writeFileSync(join(root, "@ocelle", "elements", "dist", "ok.js"), "export {};\n");
+    symlinkSync(join(root, "@ocelle", "elements", "dist"), join(root, "@ocelle", "elements", "build"));
+    expect(servedFiles(root).get("@ocelle/elements/build/ok.js")).toBe(join(realpathSync(root), "@ocelle", "elements", "dist", "ok.js"));
+  });
+
+  it("leaves out a dangling symlink inside @ocelle/ (operator round O6-01)", () => {
+    const { root } = tree();
+    symlinkSync(join(root, "@ocelle", "elements", "gone.js"), join(root, "@ocelle", "elements", "dangling.js"));
+    expect([...servedFiles(root).keys()]).toEqual(["@ocelle/elements/ok.js"]);
+  });
+
+  it("leaves out a symlink loop inside @ocelle/: a symlink to itself and a directory symlink back to its parent (operator round O6-01)", () => {
+    const { root } = tree();
+    symlinkSync(join(root, "@ocelle", "elements", "self.js"), join(root, "@ocelle", "elements", "self.js"));
+    symlinkSync(join(root, "@ocelle", "elements"), join(root, "@ocelle", "elements", "loop"));
+    expect([...servedFiles(root).keys()]).toEqual(["@ocelle/elements/ok.js"]);
+  });
+
+  it("leaves out a file inside @ocelle/ that is neither a regular file nor a directory, such as a named pipe (operator round O6-01)", () => {
+    const { root } = tree();
+    execFileSync("mkfifo", [join(root, "@ocelle", "elements", "pipe")]);
+    expect([...servedFiles(root).keys()]).toEqual(["@ocelle/elements/ok.js"]);
   });
 });
 

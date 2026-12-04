@@ -8,7 +8,7 @@
 // not import package test code), the signature adapter (`npm audit signatures --json` in the installed project, and the
 // registry's attestations endpoint), and the wall clock. The browser adapter is tested in process with real Chromium
 // (gates/test/install-check.test.ts); the entry by gates/test/integration/install-check.test.ts.
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -42,16 +42,32 @@ const types: Readonly<Record<string, string>> = {
 };
 
 /**
- * The real path of the file that `path` (a request path, normalised, without its leading /) names below `root`, when
- * that real path lies inside `<root>/@ocelle/`; otherwise undefined. A symlink, or a `..` that survives normalisation,
- * that leads out of `@ocelle/` is not served, and nothing outside it is read (contracts/install-check.md, Steps;
- * operator round reviews/phase-4/round-4.md O4-01).
+ * The files the browser server may answer, built once when it starts: each request path (`@ocelle/<package>/<file>`,
+ * `/`-separated, as the normalised URL path without its leading /) mapped to the real path of a regular file whose real
+ * path lies inside the real `<root>/@ocelle/`. A symlink that leads out, a dangling symlink and a symlink loop are left
+ * out, so a request is answered by a lookup in this map only and no request path reaches the filesystem
+ * (contracts/install-check.md, Steps; research.md R-11; operator rounds reviews/phase-4/round-4.md O4-01 and
+ * round-6.md O6-01).
  */
-export function servedFile(root: string, path: string): string | undefined {
-  const file = join(root, path);
-  if (!existsSync(file)) return undefined;
-  const real = realpathSync(file);
-  return real.startsWith(`${realpathSync(root)}${sep}@ocelle${sep}`) && statSync(real).isFile() ? real : undefined;
+export function servedFiles(root: string): Map<string, string> {
+  const files = new Map<string, string>();
+  // A root without @ocelle/, or none at all, serves nothing.
+  if (!existsSync(join(root, "@ocelle"))) return files;
+  const base = join(realpathSync(root), "@ocelle");
+  // `chain` holds the real directories below base down to `dir`, so a directory symlink back into one is not walked again.
+  const walk = (dir: string, key: string, chain: ReadonlySet<string>): void => {
+    for (const name of readdirSync(dir)) {
+      const entry = join(dir, name);
+      if (!existsSync(entry)) continue;
+      const real = realpathSync(entry);
+      if (!real.startsWith(`${base}${sep}`)) continue;
+      const stats = statSync(real);
+      if (stats.isFile()) files.set(`${key}/${name}`, real);
+      else if (stats.isDirectory() && !chain.has(real)) walk(real, `${key}/${name}`, new Set([...chain, real]));
+    }
+  };
+  walk(base, "@ocelle", new Set<string>());
+  return files;
 }
 
 /**
@@ -63,11 +79,12 @@ export function servedFile(root: string, path: string): string | undefined {
  */
 export async function browserCheck(root: string, assets: readonly string[]): Promise<BrowserReport> {
   const page = pageHtml(assets);
+  const files = servedFiles(root);
   const server = createServer((request, response) => {
     // A URL's pathname starts with one /, which normalize() keeps single.
     const path = normalize(new URL(String(request.url), "http://localhost").pathname).slice(1);
     const headers = { "Content-Security-Policy": policy };
-    const file = servedFile(root, path);
+    const file = files.get(path);
     if (path === pagePath) response.writeHead(200, { ...headers, "Content-Type": types[".html"] }).end(page);
     else if (file === undefined) response.writeHead(404, headers).end();
     else response.writeHead(200, { ...headers, "Content-Type": types[extname(path)] ?? "application/octet-stream" }).end(readFileSync(file));
