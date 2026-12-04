@@ -1,0 +1,11 @@
+# Private advisory browser inventory verification
+
+The verification change runs through the existing `plants-hosted verify --evidence` route on the private integrated observer preview. The `preparedWork` block supplies preparation jobs and separate case plans. Each prepared case carries its case and preparation identities, the live case input-byte digest, a corresponding build-inventory witness, and the exact scheduled and omitted partition. The verifier uses the existing preparation and partition checks to derive the full case work. Both receipts must match that set independently. A preparation cannot reuse a comparison producer or its upload identity. Any declared omission remains unresolved until the trusted omission proof and reducer are available.
+
+An early input error needs a separate zero-work entry in `preparedWork.earlyInputCases`. That entry names the live case and its input-byte digest and binds the tested checkout, run, and attempt. The local descriptor must expect an error, and both receipts must end at the input stage and pass the ordinary verdict comparison. Their agreement alone cannot establish that the expected inventory is empty.
+
+Test-only `a41675278` reached six native failures, including the archived jointly omitted `axe/pass-basic` key and the five new inventory refusal controls. The verifier wrongly returned exit 0 in all six. Transcript SHA-256 `0e9dd4058cd86525814688a0dc918ec6c85fe64c2dce4825dec34624fdd3225b`. Test-only `207a342b0` reached two further failures where agreeing early input refusals omitted a valid independent zero-work entry. Transcript SHA-256 `617fcbd49c254b7f39a76f125ae5a8988a3467cc2679fc2b25e1b63db095b4e1`.
+
+The local validation binds supplied evidence consistently. Trusted collection of hosted producer logs, uploads and complete discovery witnesses still needs implementation. The workflow, required Plants entry point and #66-owned code are outside this preview.
+
+At `2d34eedf500938b7f730bd82fa0145a7efe8b1cc`, all 68 targeted cases passed across the prepared-plan, advisory verifier and native CLI suites. Nine out-of-scope transfer and legacy execution cases were skipped. The archived jointly omitted work case now returns exit 2. Transcript SHA-256 `5dc7c451723b6b5abfab9ef9ebc9588b06b2b2300efff672a3276dcc986f023a`.
