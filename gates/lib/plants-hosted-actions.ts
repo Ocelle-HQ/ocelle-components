@@ -149,6 +149,11 @@ interface Upload {
   readonly logRecords: readonly string[];
 }
 
+interface Admission {
+  readonly upload: Upload;
+  readonly clocks: Row;
+}
+
 function readUpload(artifactName: string, uploader: string, window: Window, log: string): Upload | undefined {
   if (typeof log !== "string" || Buffer.byteLength(log) > textLimit) return undefined;
   const rows = originalHostedActionLogLines(log);
@@ -200,7 +205,6 @@ function actionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOpti
   const matchesRun = (run: Row | undefined): run is Row => run !== undefined
     && fields(run.repository, ownership) && fields(run, { id: runId, run_attempt: attempt, path: workflow, workflow_id: workflowId,
       event: "pull_request", head_sha: apiPrHead });
-  type Admission = { readonly upload: Upload; readonly clocks: Row };
   let admitted: Admission | undefined;
   let pending: symbol | undefined;
   const begin = (): symbol => {
@@ -259,14 +263,14 @@ function actionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOpti
   };
 
   return {
-    async metadata(request: ExpectedHostedPlantUpload): Promise<unknown> {
+    async metadata(this: void, request: ExpectedHostedPlantUpload): Promise<unknown> {
       const acquisition = begin();
       const snapshot = await acquire(request);
       if (snapshot === undefined || acquisition !== pending) return undefined;
       admitted = snapshot.binding;
       return snapshot.observations;
     },
-    async bindPreparationManifest(approval: ManifestApproval, bytes: Uint8Array) {
+    async bindPreparationManifest(this: void, approval: ManifestApproval, bytes: Uint8Array) {
       const acquisition = begin();
       const snapshot = await acquire(approval.upload);
       if (snapshot === undefined || acquisition !== pending) return undefined;
@@ -275,7 +279,7 @@ function actionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOpti
       admitted = snapshot.binding;
       return { ...manifest, compressedBytes: snapshot.binding.upload.bytes };
     },
-    async *download(request: { readonly repositoryId: number; readonly artifactId: number }): AsyncIterable<Uint8Array> {
+    async *download(this: void, request: { readonly repositoryId: number; readonly artifactId: number }): AsyncIterable<Uint8Array> {
       const binding = admitted;
       if (binding === undefined || request.repositoryId !== repositoryId || request.artifactId !== binding.upload.id) {
         throw new Error("discovery data has no admitted exact-attempt upload");
