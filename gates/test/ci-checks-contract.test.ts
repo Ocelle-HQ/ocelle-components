@@ -237,3 +237,24 @@ it.each([
 ])("hides a fenced heading when its info string contains $name", ({ separator }) => {
   expect(check(afterRequired([`~~~~info${separator}tail`, required, "~~~~"]))).toEqual([]);
 });
+
+it.each([
+  {
+    name: "accepts a closed cell with escaped pipe",
+    row: "| Typecheck | `typecheck` | Describe the command | Checkout \\| setup |",
+    finding: [],
+  },
+  {
+    name: "rejects escaped pipe after four cells",
+    row: `${typecheckRow} Checkout \\|`,
+    finding: invalid("Required checks table row must have 4 columns"),
+  },
+  {
+    name: "rejects a fifth structurally closed cell",
+    row: `${typecheckRow} Checkout |`,
+    finding: invalid("Required checks table row must have 4 columns"),
+  },
+] as const)("$name", ({ row, finding }) => {
+  const edited = contract.replace(typecheckRow, row);
+  expect(check(edited)).toEqual(finding);
+});
