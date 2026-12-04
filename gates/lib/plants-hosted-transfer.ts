@@ -105,7 +105,7 @@ function canonicalPath(value: unknown): value is string {
     && value.split("/").every((part) => part !== "" && part !== "." && part !== ".." && Buffer.byteLength(part, "utf8") <= 255);
 }
 
-function fileInventory(value: unknown, limits: Data): Map<string, ExpectedFile> {
+export function fileInventory(value: unknown, limits: Data): Map<string, ExpectedFile> {
   const { expandedBytes, files, fileBytes } = limits;
   requireTransfer(integer(expandedBytes, 0, zipLimit) && integer(files, 1, fileLimit)
     && integer(fileBytes, 0, expandedBytes), "invalid expanded receiver limits");

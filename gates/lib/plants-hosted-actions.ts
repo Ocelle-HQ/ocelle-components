@@ -162,7 +162,7 @@ interface Line {
   readonly raw: string;
 }
 
-function lines(log: string): Line[] {
+export function originalHostedActionLogLines(log: string): Line[] {
   return log.replace(/^\uFEFF/, "").split(/\r?\n/).flatMap((line): Line[] => {
     const boundary = line.indexOf(" ");
     if (boundary < 0) return [];
@@ -170,7 +170,7 @@ function lines(log: string): Line[] {
   });
 }
 
-function inUpload(time: number, window: Window): boolean {
+export function hostedActionLogLineInStep(time: number, window: Window): boolean {
   // REST step times have whole-second precision, while runner log timestamps have fractional seconds.
   const second = Math.floor(time / 1000) * 1000;
   return window.start <= second && second <= window.end;
@@ -178,19 +178,19 @@ function inUpload(time: number, window: Window): boolean {
 
 function readUpload(artifactName: string, uploader: string, window: Window, log: string): Upload | undefined {
   if (typeof log !== "string" || Buffer.byteLength(log) > textLimit) return undefined;
-  const rows = lines(log);
+  const rows = originalHostedActionLogLines(log);
   const opening = `##[group]Run ${uploader}`;
   const start = rows.findIndex(({ text }) => text === opening);
   const openingLine = rows[start];
-  if (openingLine === undefined || !inUpload(openingLine.time, window) || rows.findLastIndex(({ text }) => text === opening) !== start) return undefined;
+  if (openingLine === undefined || !hostedActionLogLineInStep(openingLine.time, window) || rows.findLastIndex(({ text }) => text === opening) !== start) return undefined;
   const groupEnd = rows.findIndex(({ text }, index) => index > start && text === "##[endgroup]");
   const input = `  name: ${artifactName}`;
   const inputLines = rows.slice(start + 1, groupEnd).filter(({ text }) => text === input);
   const [inputLine] = inputLines;
-  if (groupEnd <= start || inputLines.length !== 1 || inputLine === undefined || !inUpload(inputLine.time, window)) return undefined;
+  if (groupEnd <= start || inputLines.length !== 1 || inputLine === undefined || !hostedActionLogLineInStep(inputLine.time, window)) return undefined;
   const next = rows.findIndex(({ text }, index) => index > start && text.startsWith("##[group]Run "));
   if (next !== -1 && next <= groupEnd) return undefined;
-  const output = rows.slice(groupEnd + 1, next === -1 ? undefined : next).filter(({ time }) => inUpload(time, window));
+  const output = rows.slice(groupEnd + 1, next === -1 ? undefined : next).filter(({ time }) => hostedActionLogLineInStep(time, window));
   const finalMessage = " has been successfully uploaded! Final size is ";
   const prefix = `Artifact ${artifactName}${finalMessage}`;
   const ends = output.filter(({ text }) => text.startsWith("Artifact ") && text.includes(finalMessage));
