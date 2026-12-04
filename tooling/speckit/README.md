@@ -234,6 +234,8 @@ For new or changed baselines, use `pnpm run visual:update -- --engine both --sto
 
 For the Visual evidence reuse trial, first collect successful control CI on a source candidate and its evidence-only successor. Once the successor's exact run has completed, add `<!-- verify-evidence-reuse: RUN_ID/ATTEMPT -->` to the same-repository PR body using the earlier run and attempt. Read `visual-evidence-reuse-shadow` for eligibility on the current head, verified inputs, and the reason for any mismatch. Both candidates have their own required CI and the current candidate needs fresh Sign-off and Sandbox paths results. Count possible savings separately from executed runner time.
 
+The observer checks the Visual job, the pull-request entry point and workflow-wide execution settings in each exact tested merge and the verified common base. Re-audit that contract when any of those definitions or the Visual job's prerequisites change. The supported workflow uses explicit block mappings. Ambiguous or unsupported definitions leave the observation ineligible. Unrelated jobs and separate workflow invocations can change without repinning the Visual audit. The receipt still records each workflow blob, and the observer still checks the exact run's job inventory, the shared setup and the runtime recorder.
+
 After each pilot ticket, attach the control and pilot links to its retrospective. Record elapsed time from issue pickup, time to the first actionable failure and to verified green, runner minutes, failures and retries, verdict and coverage parity, and preflight misses or rework. Apply and verify any workflow adjustment on its own evidence before selecting the next eligible ticket. When no adjustment is warranted, record the observed results that support continuing.
 
 ## Configuration
@@ -242,6 +244,8 @@ After each pilot ticket, attach the control and pilot links to its retrospective
 `focused_runner`, `setup_command`, `test_pathspec`, `mutation_command`. Until `test_command` is set the check reports
 `unavailable`, which the review treats as blocking for any phase with behaviour, so the first feature
 must set up the test runner and fill these in.
+
+Without `focused_runner`, the shell fallback uses the configured test command's exit status. Return 0 when tests pass, 1 when an assertion fails, and 2 or another non-assertion status for usage, missing modules and other tooling errors. A failed setup command is itself unusable evidence. The fallback requires exit 1 at the recorded red, final base, and scaffold when present. `tdd-check.sh` writes and prints its JSON verdict on normal completion and returns process exit 0, so read the JSON `status` for the review result. The configured structured runner can also recognize a missing module on the final base when the final tests fail an assertion on the scaffold.
 
 ## Running the agent steps headless
 

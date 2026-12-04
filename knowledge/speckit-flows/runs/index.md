@@ -26,6 +26,7 @@
 * [040-chrome-glyphs-initials](040-chrome-glyphs-initials.md) - Review rounds, findings and TDD checks per phase of 040-chrome-glyphs-initials, generated from its review files
 * [043-single-link-action-row](043-single-link-action-row.md) - Review rounds, findings and TDD checks per phase of 043-single-link-action-row, generated from its review files
 * [044-workflow-node-presentation](044-workflow-node-presentation.md) - Review rounds, findings and TDD checks per phase of 044-workflow-node-presentation, generated from its review files
+* [045-workflow-canvas-presentation](045-workflow-canvas-presentation.md) - Review rounds, findings and TDD checks per phase of 045-workflow-canvas-presentation, generated from its review files
 * [046-elements-mutation-dry-run](046-elements-mutation-dry-run.md) - Review rounds, findings and TDD checks per phase of 046-elements-mutation-dry-run, generated from its review files
 * [op-004-token-source-mutation](op-004-token-source-mutation.md) - Review rounds, findings and TDD checks per phase of op-004-token-source-mutation, generated from its review files
 * [op-015-mutation-shard-timeout](op-015-mutation-shard-timeout.md) - Review rounds, findings and TDD checks per phase of op-015-mutation-shard-timeout, generated from its review files
@@ -34,3 +35,7 @@
 * [op-022-focus-trap-details-icon-name](op-022-focus-trap-details-icon-name.md) - Review rounds, findings and TDD checks per phase of op-022-focus-trap-details-icon-name, generated from its review files
 * [op-023-public-repo-hygiene](op-023-public-repo-hygiene.md) - Review rounds, findings and TDD checks per phase of op-023-public-repo-hygiene, generated from its review files
 * [op-032-workflow-hardening](op-032-workflow-hardening.md) - Review rounds, findings and TDD checks per phase of op-032-workflow-hardening, generated from its review files
+* [op-038-release-dependabot-alerts](op-038-release-dependabot-alerts.md) - Review rounds, findings and TDD checks per phase of op-038-release-dependabot-alerts, generated from its review files
+* [op-039-visual-evidence-workflow-pin](op-039-visual-evidence-workflow-pin.md) - Review rounds, findings and TDD checks per phase of op-039-visual-evidence-workflow-pin, generated from its review files
+* [op-042-form-select-initial-value](op-042-form-select-initial-value.md) - Review rounds, findings and TDD checks per phase of op-042-form-select-initial-value, generated from its review files
+* [op-058-story-fallback-red-evidence](op-058-story-fallback-red-evidence.md) - Review rounds, findings and TDD checks per phase of op-058-story-fallback-red-evidence, generated from its review files
