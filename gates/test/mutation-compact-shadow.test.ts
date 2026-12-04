@@ -204,7 +204,7 @@ describe("historical Mutation button evidence", () => {
       comparison: { results: [{ matched: true }, { matched: true }, { matched: true, slowestMs: 20_000, marginMs: 2_670_000, headroom: true }],
         firstUseMeasured: false, promotionEligible: false },
       executable: ["/usr/bin/git"],
-      invalidTiming: { histories: expect.arrayContaining([{ name: "button-first", attempt: 1, jobs: [expect.objectContaining({ elapsedMs: null })] }]) },
+      invalidTiming: { histories: expect.arrayContaining([{ name: "button-first", attempt: 1, jobs: [expect.objectContaining({ elapsedMs: null })] }]) as unknown },
       single: { results: [{ matched: true }, { matched: true }, { matched: true, headroom: false }] },
       distinct: true,
       duplicates: false,
@@ -242,12 +242,12 @@ describe("historical Mutation button evidence", () => {
         code: 2,
         report: {
           histories: expect.arrayContaining([{ name: earlier.name, attempt: 1, jobs: jobs.filter(({ name }) => name === earlier.name)
-            .map((job) => expect.objectContaining({ id: job.id, conclusion: job.conclusion, elapsedMs: 20_000 })) }]),
+            .map((job) => expect.objectContaining({ id: job.id, conclusion: job.conclusion, elapsedMs: 20_000 }) as unknown) }]) as unknown,
           results: [{ matched: true }, { matched: true }, expect.objectContaining({
             matched: false, reason: "button", history: expect.arrayContaining([expect.objectContaining({
-              arm: earlier.name, attempt: 1, problem: expect.any(String),
+              arm: earlier.name, attempt: 1, problem: expect.any(String) as unknown,
               verdict: fault === "blocking gate" ? 1 : null,
-            })]),
+            })]) as unknown,
           })],
         },
       });
