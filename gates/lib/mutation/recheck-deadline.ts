@@ -46,7 +46,8 @@ export interface DeadlineHooks {
   readonly nowMs: () => number;
   readonly installTimer: (requestId: string, timerMs: number) => InstalledTimer | undefined;
   readonly clearTimer: (requestId: string) => void;
-  readonly sendTarget: (requestId: string) => void;
+  /** The trusted adapter calls authorize synchronously at the actual IPC send, and sends only on true. */
+  readonly sendTarget: (requestId: string, authorize: () => boolean) => void;
   readonly settleRequest: (requestId: string) => void;
 }
 
@@ -89,7 +90,7 @@ function verifiedWindow({ scopes, origin, reserveMs }: DeadlineOptions): Window 
   return { startMs, cutoffMs, stopMs: cutoffMs - reserveMs };
 }
 
-type Stage = "admitted" | "queued" | "arming" | "armed" | "sent" | "child" | "downstream" | "closing";
+type Stage = "admitted" | "queued" | "arming" | "armed" | "sending" | "sent" | "child" | "downstream" | "fencing" | "closing";
 
 interface Attempt {
   readonly target: TargetTiming;
@@ -100,18 +101,33 @@ interface Attempt {
   readonly deadlineMs?: number;
 }
 
+function latestArm(current: Attempt, window: Window): number {
+  return Math.min(current.admittedAtMs + current.target.admissionToArmMs, window.stopMs - current.target.timerMs);
+}
+
 export function createRecheckDeadline(options: DeadlineOptions, hooks: DeadlineHooks): RecheckDeadline {
   const window = verifiedWindow(options);
   const used = new Set<string>();
   let attempt: Attempt | undefined;
+  let callbackRequest: string | undefined;
   let lastNowMs = window?.startMs ?? 0;
   let blocked = false;
 
   function fence(current: Attempt, atMs: number): void {
-    if (current.stage === "closing") return;
-    attempt = { ...current, stage: "closing", atMs };
+    if (current.stage === "fencing" || current.stage === "closing") return;
+    attempt = { ...current, stage: "fencing", atMs };
     if (current.stage === "arming" || current.deadlineMs !== undefined) hooks.clearTimer(current.target.requestId);
     if (current.stage !== "admitted") hooks.settleRequest(current.target.requestId);
+    attempt = { ...current, stage: "closing", atMs };
+  }
+
+  function duringCallback(requestId: string, operation: () => DeadlineDecision): DeadlineDecision {
+    callbackRequest = requestId;
+    try {
+      return operation();
+    } finally {
+      callbackRequest = undefined;
+    }
   }
 
   function sample(): number | undefined {
@@ -161,6 +177,10 @@ export function createRecheckDeadline(options: DeadlineOptions, hooks: DeadlineH
     const current = awaiting(requestId, "admitted");
     const now = sample();
     if (current === undefined || now === undefined || window === undefined) return unverified("retry request has no live admission");
+    if (now > latestArm(current, window)) {
+      fence(current, now);
+      return refused("retry request cannot queue outside the arm window");
+    }
     attempt = { ...current, stage: "queued", atMs: now };
     return allowed(window.stopMs - now);
   }
@@ -169,40 +189,70 @@ export function createRecheckDeadline(options: DeadlineOptions, hooks: DeadlineH
     const current = awaiting(requestId, "queued");
     const now = sample();
     if (current === undefined || now === undefined || window === undefined) return unverified("retry request is not authorized to arm");
-    const { timerMs, admissionToArmMs } = current.target;
+    const { timerMs } = current.target;
     const latest = now + remainingInstallationBoundMs;
-    const armBy = Math.min(current.admittedAtMs + admissionToArmMs, window.stopMs - timerMs);
-    if (!nonnegative(remainingInstallationBoundMs) || latest > armBy) {
+    if (!nonnegative(remainingInstallationBoundMs) || latest > latestArm(current, window)) {
       fence(current, now);
       return refused("retry timer no longer fits before the arm boundary");
     }
     const arming = { ...current, stage: "arming", atMs: now } as const;
     attempt = arming;
-    const timer = hooks.installTimer(requestId, timerMs);
-    const verifiedAt = sample();
-    if (verifiedAt === undefined) return unverified("retry timer observation has no verified clock");
-    if (timer === undefined || !Number.isFinite(timer.armedAtMs) || timer.armedAtMs < now || timer.armedAtMs > Math.min(latest, verifiedAt)
-      || timer.deadlineMs !== timer.armedAtMs + timerMs || timer.deadlineMs > window.stopMs || timer.deadlineMs <= verifiedAt) {
-      fence(arming, verifiedAt);
-      return unverified("observed timer does not match the authorized arm and envelope");
-    }
-    attempt = { ...current, stage: "armed", atMs: verifiedAt, deadlineMs: timer.deadlineMs };
-    return allowed(timer.deadlineMs - verifiedAt);
+    return duringCallback(requestId, () => {
+      const timer = hooks.installTimer(requestId, timerMs);
+      const verifiedAt = sample();
+      if (verifiedAt === undefined) return unverified("retry timer observation has no verified clock");
+      if (attempt !== arming) {
+        hooks.clearTimer(requestId);
+        return unverified("retry timer returned after its installation was fenced");
+      }
+      if (timer === undefined || !Number.isFinite(timer.armedAtMs) || timer.armedAtMs < now || timer.armedAtMs > Math.min(latest, verifiedAt)
+        || timer.deadlineMs !== timer.armedAtMs + timerMs || timer.deadlineMs > window.stopMs || timer.deadlineMs <= verifiedAt) {
+        fence(arming, verifiedAt);
+        return unverified("observed timer does not match the authorized arm and envelope");
+      }
+      attempt = { ...current, stage: "armed", atMs: verifiedAt, deadlineMs: timer.deadlineMs };
+      return allowed(timer.deadlineMs - verifiedAt);
+    });
   }
 
   function send(requestId: string): DeadlineDecision {
     const current = awaiting(requestId, "armed");
     const now = sample();
     if (current?.deadlineMs === undefined || now === undefined) return unverified("retry request has no live armed timer");
-    const { sendToChildMs, originalChildRemainingUpperMs } = current.target;
-    const remaining = current.deadlineMs - now - sendToChildMs;
-    if (remaining <= originalChildRemainingUpperMs) {
+    const { deadlineMs, target: { sendToChildMs, originalChildRemainingUpperMs } } = current;
+    const remainingAt = (timeMs: number): number => deadlineMs - timeMs - sendToChildMs;
+    const insufficient = "retry cannot reach the child with a longer remaining allowance";
+    if (remainingAt(now) <= originalChildRemainingUpperMs) {
       fence(current, now);
-      return refused("retry cannot reach the child with a longer remaining allowance");
+      return refused(insufficient);
     }
-    attempt = { ...current, stage: "sent", atMs: now };
-    hooks.sendTarget(requestId);
-    return allowed(remaining);
+    const sending = { ...current, stage: "sending", atMs: now } as const;
+    attempt = sending;
+    return duringCallback(requestId, () => {
+      let decision = unverified("retry dispatch did not obtain actual-send authorization");
+      hooks.sendTarget(requestId, () => {
+        if (attempt !== sending) return false;
+        const actual = sample();
+        if (actual === undefined) return false;
+        const remaining = remainingAt(actual);
+        if (remaining <= originalChildRemainingUpperMs) {
+          fence(sending, actual);
+          decision = refused(insufficient);
+          return false;
+        }
+        attempt = { ...sending, stage: "sent", atMs: actual };
+        decision = allowed(remaining);
+        return true;
+      });
+      const returnedAt = sample();
+      if (returnedAt === undefined) return unverified("retry dispatch returned without a verified clock");
+      if (attempt === sending) fence(sending, returnedAt);
+      if (decision.kind === "allowed" && attempt !== undefined && (attempt.stage === "closing" || returnedAt >= deadlineMs)) {
+        fence(attempt, returnedAt);
+        return unverified("retry dispatch returned after being fenced or expiring");
+      }
+      return decision;
+    });
   }
 
   function enter(entry: ProtectedEntry, boundary: "child" | "downstream"): DeadlineDecision {
@@ -228,14 +278,19 @@ export function createRecheckDeadline(options: DeadlineOptions, hooks: DeadlineH
     const current = attempt;
     const now = sample();
     if (current?.target.requestId !== closure.requestId || now === undefined || window === undefined) return unverified("retry closure has no matching live attempt and clock");
+    if (current.stage === "fencing") return unverified("retry cannot close during unfinished cleanup");
     fence(current, now);
-    if (!closure.boundaryClosed || !Number.isFinite(closure.closedAtMs) || closure.closedAtMs < current.atMs
-      || closure.closedAtMs > now || now > window.cutoffMs) {
+    if (callbackRequest === closure.requestId || current.stage === "arming" || current.stage === "sending") {
+      return unverified("retry cannot close during an unfinished callback");
+    }
+    const afterCleanup = sample();
+    if (afterCleanup === undefined || !closure.boundaryClosed || !Number.isFinite(closure.closedAtMs) || closure.closedAtMs < current.atMs
+      || closure.closedAtMs > now || afterCleanup > window.cutoffMs) {
       blocked = true;
       return unverified("retry boundary closure was not proved within reserve");
     }
     attempt = undefined;
-    return allowed(window.cutoffMs - now);
+    return allowed(window.cutoffMs - afterCleanup);
   }
 
   return { cutoffMs: window?.cutoffMs, prepare, admit, queue, arm, send,
