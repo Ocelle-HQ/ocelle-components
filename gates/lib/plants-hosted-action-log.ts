@@ -28,4 +28,3 @@ export function hostedActionLogLineInStep(time: number, window: Window): boolean
   const second = Math.floor(time / 1000) * 1000;
   return window.start <= second && second <= window.end;
 }
-
