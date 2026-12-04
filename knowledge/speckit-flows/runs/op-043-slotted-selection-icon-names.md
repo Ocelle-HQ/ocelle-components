@@ -3,7 +3,7 @@ type: Run Summary
 title: op-043-slotted-selection-icon-names
 description: Review rounds, findings and TDD checks per phase of op-043-slotted-selection-icon-names, generated from its review files
 tags: [run, op-043-slotted-selection-icon-names]
-generated: { by: process:story-summary, at: 2026-12-04T02:22:57Z }
+generated: { by: process:story-summary, at: 2026-12-04T02:57:11Z }
 sources:
   - id: p1-r1
     resource: ../../../ops/043-slotted-selection-icon-names/reviews/phase-1/round-1.md
