@@ -16,6 +16,7 @@ The shared gate edit selects the full inventory. Following the standing CI-first
 
 ```text
 note: affected: storybook-build/error-config-unreadable, by gates/plants/storybook-build/error-config-unreadable/probe.txt
+note: plant time: storybook-build/error-config-unreadable: 1.4 s
 plants: affected since HEAD: 1 of 326 plants judged, every plant as expected; not the Plants check
 ```
 
@@ -38,3 +39,7 @@ The two Content security contract entries were checked against the package-only 
 ## Storybook and local checks
 
 The signed tests-only checkpoint `f35bd8fefbabf85bdb44851777450c33b457b176` recorded six intended failures and selected only the two Storybook test files. All 57 tests in those files passed on the correction, including the two real exit-2 configuration cases, the two real exit-1 story cases and the successful 445-story build. Typecheck and changed-file Code lint and Test lint passed. Full hosted Plants and Mutation remain required. [Recorded red](red-phase.log)
+
+Canonical replay reproduced all six failures with the final tests applied to the base and passed on signed source `2d9c5fe54b5e4d9eed0a6ed515f6820952d650eb`. Sandbox paths and Sign-off passed. The native Mutation plan selected one shard for the 22 changed lines in `gates/lib/storybook-build.ts`, with no within-file cuts. [Canonical replay](tdd-check.json)
+
+The first local Stryker run with the TypeScript checker was stopped under shared memory pressure after five minutes. It exited 143 before producing a report. The single-worker diagnostic with the pinned Stryker 10.1.1 runner and the 51 in-process Storybook tests finished on `2d9c5fe54b5e4d9eed0a6ed515f6820952d650eb`. It killed all 52 mutants in `gates/lib/storybook-build.ts:119-131` and `gates/lib/storybook-build.ts:135-143`, with zero survivors, timeouts, uncovered mutants or errors. The diagnostic ran without Stryker's TypeScript checker. The separate Typecheck and the required hosted Mutation check use their standard configurations.
