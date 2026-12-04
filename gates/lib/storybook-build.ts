@@ -122,12 +122,11 @@ function configErrorDetail(lines: readonly string[]): string | undefined {
   if (lines[block] !== "Original error:") return undefined;
 
   const first = lines[block + 1];
-  if (first === undefined) return undefined;
   // esbuild puts the useful text on the next line after its transform summary.
-  if (/^Error: Transform failed with \d+ errors?:$/.test(first)) {
+  if (first?.match(/^Error: Transform failed with \d+ errors?:$/)) {
     return lines[block + 2]?.match(/^.+:\d+:\d+: ERROR: (.+)$/)?.[1];
   }
-  return /^\w*Error: \S/.test(first) ? first : undefined;
+  return first?.match(/^\w*Error: \S/) ? first : undefined;
 }
 
 /** Why a failed build could not run, before any finding: a signal ended it, or Storybook cannot evaluate its configuration. */
