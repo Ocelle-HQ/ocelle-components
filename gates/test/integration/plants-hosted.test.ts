@@ -377,6 +377,7 @@ describe("the native staged Plants verifier", () => {
 
 const visualStory = "unused-face--declared";
 const axeStory = "ordinary-button--button";
+const axeButtonTarget = 'button[type="button"]';
 const visualError = "visual: could not run: no container engine: ocelle-no-such-engine not found";
 const axeError = "axe: could not run: storybook/a11y-exceptions.json#0: reason must be a non-empty string";
 const visualBaseline = `gates/plants/visual/pass-unused-face/tree/storybook/baselines/${visualStory}`;
@@ -384,22 +385,27 @@ const visualWork = (missing: boolean) => themes.flatMap((theme) => ["first", "se
   const imageDigest = inputDigest(readFileSync(join(repo, `${visualBaseline}.${theme}.png`)));
   return { key: `${visualStory}/${theme}/docker/${run}`, outcome: "captured", result: { imageDigest, baselineDigest: missing && theme === "light" ? null : imageDigest } };
 }));
-const axeClean = themes.flatMap((theme) => [
-  { key: `${axeStory}/${theme}`, outcome: "evaluated", result: { violations: [], incomplete: [] } },
-  { key: `${visualStory}/${theme}`, outcome: "evaluated", result: { violations: [], incomplete: [] } },
-]);
+const axeWork = (unlabelled: boolean) => [axeStory, visualStory].flatMap((story) => themes.map((theme) => ({
+  key: `${story}/${theme}`,
+  outcome: "evaluated",
+  result: {
+    kind: "rendered",
+    closed: [],
+    empty: false,
+    outside: [],
+    violations: unlabelled && story === axeStory
+      ? [{ id: "button-name", impact: "critical", nodes: [{ impact: "critical", target: [axeButtonTarget] }] }]
+      : [],
+    incomplete: [],
+  },
+})));
 const legacyCases = [
   { caseId: "visual/error-no-engine", shard: 2, gateExit: 2, cause: visualError, reachedStages: ["inputs"], work: [] },
   { caseId: "visual/fail-missing-baseline", shard: 3, gateExit: 1, reachedStages: ["inputs", "build", "capture", "evaluate"], work: visualWork(true) },
   { caseId: "visual/pass-unused-face", shard: 4, gateExit: 0, reachedStages: ["inputs", "build", "capture", "evaluate"], work: visualWork(false) },
   { caseId: "axe/error-bad-exceptions", shard: 5, gateExit: 2, cause: axeError, reachedStages: ["inputs"], work: [] },
-  { caseId: "axe/fail-unlabelled-button", shard: 6, gateExit: 1, reachedStages: ["inputs", "build", "render", "audit", "evaluate"], work: [
-    ...axeClean.filter(({ key }) => key.startsWith(visualStory)),
-    ...themes.map((theme) => ({ key: `${axeStory}/${theme}`, outcome: "evaluated", result: {
-      violations: expect.arrayContaining([expect.objectContaining({ id: "button-name" }) as unknown]) as unknown, incomplete: [],
-    } })),
-  ] },
-  { caseId: "axe/pass-labelled-button", shard: 7, gateExit: 0, reachedStages: ["inputs", "build", "render", "audit", "evaluate"], work: axeClean },
+  { caseId: "axe/fail-unlabelled-button", shard: 6, gateExit: 1, reachedStages: ["inputs", "build", "render", "audit", "evaluate"], work: axeWork(true) },
+  { caseId: "axe/pass-labelled-button", shard: 7, gateExit: 0, reachedStages: ["inputs", "build", "render", "audit", "evaluate"], work: axeWork(false) },
 ] as const;
 
 function browserRoot(axe: boolean) {
@@ -442,7 +448,7 @@ function browserRoot(axe: boolean) {
 }
 
 const visualFinding = `${visualStory}/light: visual: missing-baseline: no baseline ${visualStory}.light.png`;
-const axeFindings = themes.map((theme) => `${axeStory}/${theme}: axe: button-name: critical: button`);
+const axeFindings = themes.map((theme) => `${axeStory}/${theme}: axe: button-name: critical: ${axeButtonTarget}`);
 const legacyOutputs = {
   "visual/error-no-engine": { findings: [], stdout: [], stderr: [visualError] },
   "visual/fail-missing-baseline": { findings: [visualFinding], stdout: [visualFinding, "visual: 1 finding in 2 story-themes (docker only: no cross-engine comparison)"], stderr: [] },
