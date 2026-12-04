@@ -23,7 +23,7 @@ const directStore = "https://results.blob.core.windows.net/artifact?signed=artif
 const content = Buffer.from("original bytes");
 const hash = createHash("sha256").update(content).digest("hex");
 
-function fixture(variant?: "wrong log" | "foreign redirect" | "missing blob" | "stale refresh" | "changed page" | "artifact detail") {
+function fixture(variant?: "wrong log" | "foreign redirect" | "missing blob" | "wrong blob" | "stale refresh" | "changed page" | "artifact detail") {
   const owner = { id: repositoryId, full_name: repository };
   const run = { id: runId, run_attempt: attempt, path: workflow, workflow_id: workflowId, event: "pull_request", head_sha: apiPrHead, repository: owner,
     created_at: instant, run_started_at: instant };
@@ -39,7 +39,7 @@ function fixture(variant?: "wrong log" | "foreign redirect" | "missing blob" | "
   const fetcher = vi.fn<typeof fetch>(async (url) => {
     const path = new URL(String(url));
     if (path.href === logStore) return new Response(log);
-    if (path.href === directStore) return new Response(new Uint8Array(content));
+    if (path.href === directStore) return new Response(variant === "wrong blob" ? new Uint8Array(content.length) : new Uint8Array(content));
     switch (path.pathname) {
       case root: return Response.json(owner);
       case runPath: return Response.json({ ...run, run_attempt: ++currentRunCalls > 1 && variant === "stale refresh" ? 3 : attempt });
@@ -78,7 +78,7 @@ it.each(["wrong log", "foreign redirect", "changed page", "artifact detail"] as 
   expect(fetcher.mock.calls.some(([url]) => String(url).includes("/701/zip") || String(url).includes("example.invalid"))).toBe(false);
 });
 
-it.each(["missing blob", "stale refresh"] as const)("never yields bytes for %s", async (variant) => {
+it.each(["missing blob", "wrong blob", "stale refresh"] as const)("never yields bytes for %s", async (variant) => {
   const { source } = fixture(variant);
   expect(await source.metadata(expected)).toBeDefined();
   const yielded: Uint8Array[] = [];
