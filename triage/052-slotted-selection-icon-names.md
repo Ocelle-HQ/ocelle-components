@@ -7,7 +7,9 @@ in_scope: [70]
 out_of_scope: [1, 7, 11, 14, 17, 56, 57, 69, 71, 90]
 semver: patch
 spec_prompt: "For #70 (triage/052-slotted-selection-icon-names.md), restore the existing decorative icon contract of ocelle-option, ocelle-tab and ocelle-segment in @ocelle/elements. Prove red first in their supported containers with a titled bare SVG and visible text, verify exact control and tab-panel names and decorative image absence in the browser accessibility tree, and preserve name precedence, slot updates, keyboard, selection and strict-CSP behavior. Use the landed #69 action-row fix as precedent and a passing control."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T01:20:38Z
 ---
 
 # Triage 052 — Decorative icon names on selection controls
