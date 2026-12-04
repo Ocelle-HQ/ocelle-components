@@ -1,0 +1,92 @@
+name: Isolated #33 Mutation capability inventory
+
+on:
+  push:
+    branches: [codex/33-hosted-capability-probe]
+
+permissions:
+  contents: read
+
+env:
+  PAYLOAD: 2a7bc14510cd6a6839ea180304a2d02d6c56b3b2
+  PAYLOAD_TREE: 97396b171a2d9d54f755efa576d6da74d8c3b294
+  BASE: 7200ba9edcbdebe26fcfe2486a7831e60caf93ad
+  PROBE: tooling/speckit/bin/mutation-recheck-capability.ts
+  PROBE_SHA256: c06a5ac557ecf23fc822f9ed1893cfe14e0ce345fb40739ea369c2ba934d8378
+
+jobs:
+  inventory:
+    name: Advisory capability inventory
+    if: github.repository == 'Ocelle-HQ/ocelle-components'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PAYLOAD }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '26.13.0'
+          package-manager-cache: false
+      - name: Inventory the pinned runner capability as an ordinary user
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/issue-33-capability"
+          mkdir "$out"
+          jq -n '{status: "unavailable", reason: "checkout-or-runtime-unverified"}' > "$out/result.json"
+
+          test "$(git rev-parse HEAD)" = "$PAYLOAD"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$PAYLOAD_TREE"
+          git merge-base --is-ancestor "$BASE" "$PAYLOAD"
+          git merge-base --is-ancestor "$PAYLOAD" "$GITHUB_SHA"
+          test "$(git diff --name-only "$PAYLOAD" "$GITHUB_SHA")" = '.github/workflows/issue-33-capability-probe.yml'
+          test -z "$(git status --porcelain)"
+          printf '%s  %s\n' "$PROBE_SHA256" "$PROBE" | sha256sum --check
+          test "$(node --version)" = v26.13.0
+          test "$(id -u)" -ne 0
+          test "$ImageOS/$RUNNER_OS/$RUNNER_ARCH/$RUNNER_ENVIRONMENT" = ubuntu24/Linux/X64/github-hosted
+          [[ "$ImageVersion" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg workflow "$GITHUB_SHA" --arg job "$GITHUB_JOB" --arg payload "$PAYLOAD" \
+            --arg tree "$PAYLOAD_TREE" --arg base "$BASE" --arg probe "$PROBE_SHA256" --arg image "$ImageVersion" \
+            '{run: $run, attempt: $attempt, workflow: $workflow, job: $job, payload: $payload,
+              tree: $tree, base: $base, probeSha256: $probe, runnerImageVersion: $image}' > "$out/identity.json"
+
+          code=0
+          (
+            ulimit -f 16
+            timeout --signal=KILL 15s env -i PATH="$PATH" GITHUB_ACTIONS=true RUNNER_ENVIRONMENT=github-hosted node "$PROBE"
+          ) > "$out/raw.tmp" 2>/dev/null || code=$?
+
+          if [[ "$code" == 2 ]] && [[ "$(wc -c < "$out/raw.tmp")" -le 8192 ]] &&
+            jq -se --arg head "$PAYLOAD" --arg tree "$PAYLOAD_TREE" --arg base "$BASE" '
+              length == 1 and (.[0] |
+                .kind == "advisory-capability" and .context == "declared-github-hosted" and
+                .checkout == {head: $head, tree: $tree} and .pins.main == $base and .status == "unavailable" and
+                (if .reason == "protected-authority-unverified" then
+                  (.ownedProcess | IN("closed", "unverified"))
+                else
+                  (.reason | IN("cgroup-v2-mount-unverified", "cgroup-read-only", "delegated-group-absent", "delegated-group-unverified")) and
+                  .ownedProcess == "not-run"
+                end))
+            ' "$out/raw.tmp" >/dev/null; then
+            mv "$out/raw.tmp" "$out/result.json"
+          else
+            jq -n --argjson code "$code" '{status: "unavailable", reason: "probe-exit-or-receipt-unverified", probeExit: $code}' > "$out/result.json"
+            rm -f "$out/raw.tmp"
+          fi
+          cat "$out/result.json"
+          exit 2
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: issue-33-capability-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/issue-33-capability/identity.json
+            ${{ runner.temp }}/issue-33-capability/result.json
+          if-no-files-found: warn
+          retention-days: 7
