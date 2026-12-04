@@ -284,6 +284,19 @@ it.each([
 });
 
 it.each([
+  ["an inline comment on an unrelated job header", (source: string) => source.replace("  mutation-plan:\n", "  mutation-plan: # Plan the mutation shards\n")],
+  ["an unrelated job with a mixed-case ID", (source: string) => `${source}\n  Preview_Report:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo ok\n`],
+] as const)("accepts %s at the Visual workflow audit", (_description, apply) => {
+  const result = replay("advanced", { apply });
+  expect(result?.run.status).toBe(0);
+  expect(result?.currentWorkflowBlob).not.toBe(result?.priorWorkflowBlob);
+  expect(result?.receipt?.current).toMatchObject({
+    audit: { workflowBlob: result?.currentWorkflowBlob },
+    problem: "the Visual attempt did not identify its pin-record upload",
+  });
+});
+
+it.each([
   ["Visual steps", (source: string) => source.replace("--engine both --remove-docker-image", "--engine docker --remove-docker-image"), false],
   ["workflow defaults", (source: string) => source.replace("\njobs:", "\ndefaults:\n  run:\n    shell: sh\njobs:"), false],
   ["the pull request event", (source: string) => source.replace("  pull_request:\n", "  pull_request:\n    branches: [main]\n"), false],
