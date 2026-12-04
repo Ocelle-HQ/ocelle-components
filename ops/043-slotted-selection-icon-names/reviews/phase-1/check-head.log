@@ -1,4 +1,4 @@
-{"mode":"head","revision":"b72fcb0e45400b9bba4c04b7c061bc4e35b24dc9","input":"c1416ee142c1a80f2df09a689c7751974f17449bac8bf0d75eb09936522d1719","selected":[{"project":"elements-browser","file":"packages/elements/test/browser/selection-icon-names.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/selection-icon-names.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":53.757}
+{"mode":"head","revision":"fc7f7547ab6ed17dc43da599bbd45e614a9204e8","input":"c2efaf174b57b7bde05be4376c2babf691e2ac177acf6a696c2307b997b3d4d2","selected":[{"project":"elements-browser","file":"packages/elements/test/browser/selection-icon-names.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/selection-icon-names.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":68.892}
 Failed to resolve dependency: lit/directives/class-map.js, present in client 'optimizeDeps.include'
 Failed to resolve dependency: lit/directives/if-defined.js, present in client 'optimizeDeps.include'
 Failed to resolve dependency: lit/directives/live.js, present in client 'optimizeDeps.include'
