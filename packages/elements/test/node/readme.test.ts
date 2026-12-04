@@ -1142,8 +1142,7 @@ describe("packages/elements/README.md", () => {
 
   it("publishes the ordered input and an event-free step indicator in the committed manifest", () => {
     const manifest = JSON.parse(read("custom-elements.json")) as { modules: { path: string; declarations: unknown[] }[] };
-    const declaration = manifest.modules.find(({ path }) => path === "src/ocelle-step-indicator.ts")?.declarations[0];
-    expect(declaration).toMatchObject({
+    expect(manifest.modules.find(({ path }) => path === "dist/ocelle-step-indicator.js")?.declarations[0]).toMatchObject({
       tagName: "ocelle-step-indicator",
       members: [{ name: "steps", type: { text: "readonly StepIndicatorStep[]" }, default: "[]", privacy: "public" }],
       attributes: [],
