@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import { hostedActionLogLineInStep, hostedActionTimestamp as timestamp, originalHostedActionLogLines } from "./plants-hosted-action-log.ts";
+import type { Window } from "./plants-hosted-action-log.ts";
+import { bindHostedPlantPreparationManifest } from "./plants-hosted-preparation-manifest.ts";
 import type { ManifestApproval } from "./plants-hosted-preparation-manifest.ts";
 import { maxDiscoveryArchiveBytes } from "./plants-hosted-transfer.ts";
 import { bindHostedPlantUpload } from "./plants-hosted-verdict.ts";
@@ -139,42 +142,11 @@ async function inventory(reader: Reader, path: string, key: "jobs" | "artifacts"
   return undefined;
 }
 
-function timestamp(value: unknown): number {
-  if (typeof value !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(value)) return Number.NaN;
-  const time = Date.parse(value);
-  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 19) === value.slice(0, 19) ? time : Number.NaN;
-}
-
-interface Window {
-  readonly start: number;
-  readonly end: number;
-}
-
 interface Upload {
   readonly id: number;
   readonly bytes: number;
   readonly digest: string;
   readonly logRecords: readonly string[];
-}
-
-interface Line {
-  readonly time: number;
-  readonly text: string;
-  readonly raw: string;
-}
-
-export function originalHostedActionLogLines(log: string): Line[] {
-  return log.replace(/^\uFEFF/, "").split(/\r?\n/).flatMap((line): Line[] => {
-    const boundary = line.indexOf(" ");
-    if (boundary < 0) return [];
-    return [{ time: timestamp(line.slice(0, boundary)), text: line.slice(boundary + 1), raw: line }];
-  });
-}
-
-export function hostedActionLogLineInStep(time: number, window: Window): boolean {
-  // REST step times have whole-second precision, while runner log timestamps have fractional seconds.
-  const second = Math.floor(time / 1000) * 1000;
-  return window.start <= second && second <= window.end;
 }
 
 function readUpload(artifactName: string, uploader: string, window: Window, log: string): Upload | undefined {
@@ -214,7 +186,7 @@ function uniqueName(entries: readonly Row[], name: string): Row | undefined {
 }
 
 /** Bind a single private Actions source to the reviewed reader endpoint and producer pins. */
-export function hostedPlantsActionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOptions) {
+function actionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOptions) {
   const { repository, workflowId, uploader, uploadStepNumber, token } = options;
   const { repositoryId, runId, attempt, apiPrHead, workflow, jobName, artifactName } = expected;
   const allowed = authorizedRepository(repository) && /^[^\s]+$/.test(token) && isId(repositoryId) && isId(workflowId)
@@ -228,56 +200,80 @@ export function hostedPlantsActionsSource(expected: ExpectedHostedPlantUpload, o
   const matchesRun = (run: Row | undefined): run is Row => run !== undefined
     && fields(run.repository, ownership) && fields(run, { id: runId, run_attempt: attempt, path: workflow, workflow_id: workflowId,
       event: "pull_request", head_sha: apiPrHead });
-  let admitted: { readonly upload: Upload; readonly clocks: Row } | undefined;
+  type Admission = { readonly upload: Upload; readonly clocks: Row };
+  let admitted: Admission | undefined;
+  let pending: symbol | undefined;
+  const begin = (): symbol => {
+    admitted = undefined;
+    pending = Symbol();
+    return pending;
+  };
+
+  async function acquire(request: ExpectedHostedPlantUpload) {
+    if (!allowed || !isDeepStrictEqual(request, expected) || !fields(await reader.json(root), ownership)) return undefined;
+    const current = await reader.json(runPath);
+    if (!matchesRun(current) || !Number.isFinite(timestamp(current.created_at)) || !Number.isFinite(timestamp(current.run_started_at))) return undefined;
+    const clocks = { created_at: current.created_at, run_started_at: current.run_started_at };
+    const runAttempt = await reader.json(attemptPath);
+    if (!matchesRun(runAttempt) || !fields(runAttempt, clocks)) return undefined;
+    const jobs = await inventory(reader, `${attemptPath}/jobs`, "jobs");
+    const job = jobs === undefined ? undefined : uniqueName(jobs, jobName);
+    if (job === undefined || !isId(job.id) || !fields(job, { run_id: runId, run_attempt: attempt, head_sha: apiPrHead,
+      status: "completed", conclusion: "success" })) return undefined;
+    const steps: readonly unknown[] = Array.isArray(job.steps) ? job.steps : [];
+    const matches = steps.map(row).filter((step) => step !== undefined && (step.number === uploadStepNumber || step.name === expected.uploadStep));
+    const [step] = matches;
+    if (matches.length !== 1 || step === undefined || !fields(step, { number: uploadStepNumber, name: expected.uploadStep,
+      status: "completed", conclusion: "success" })) return undefined;
+    const window = { start: timestamp(step.started_at), end: timestamp(step.completed_at) };
+    if (!(timestamp(job.started_at) <= window.start && window.start <= window.end && window.end <= timestamp(job.completed_at))) return undefined;
+    const artifacts = await inventory(reader, `${runPath}/artifacts`, "artifacts");
+    const listed = artifacts === undefined ? undefined : uniqueName(artifacts, artifactName);
+    if (listed === undefined || !isId(listed.id) || !isId(listed.size_in_bytes) || listed.size_in_bytes > maxDiscoveryArchiveBytes
+      || listed.expired !== false || !fields(listed.workflow_run, { id: runId, head_sha: apiPrHead, repository_id: repositoryId })) return undefined;
+    const artifact = await reader.json(`${root}/actions/artifacts/${String(listed.id)}`);
+    if (artifact === undefined || !fields(artifact, { id: listed.id, name: artifactName, size_in_bytes: listed.size_in_bytes,
+      created_at: listed.created_at, expired: false, digest: listed.digest })
+      || !isDeepStrictEqual(artifact.workflow_run, listed.workflow_run)
+      || (artifact.run_attempt !== undefined && artifact.run_attempt !== attempt)
+      || (artifact.uploader_job_id !== undefined && artifact.uploader_job_id !== job.id)) return undefined;
+    const rawLog = await reader.bytes(`${root}/actions/jobs/${String(job.id)}/logs`, textLimit);
+    if (rawLog === undefined) return undefined;
+    let upload: Upload | undefined;
+    try {
+      upload = readUpload(artifactName, uploader, window, new TextDecoder("utf-8", { fatal: true }).decode(rawLog));
+    } catch {
+      return undefined;
+    }
+    if (upload === undefined || upload.id !== artifact.id || upload.bytes !== artifact.size_in_bytes || upload.digest !== artifact.digest) return undefined;
+    const observations = { runAttempt, jobs, artifacts, uploadRecords: [{ source: { repositoryId, runId, attempt, jobId: job.id,
+      stepNumber: uploadStepNumber }, artifactId: upload.id, name: artifactName, digest: upload.digest,
+      logSha256: createHash("sha256").update(rawLog).digest("hex"), logRecords: upload.logRecords }] };
+    if (bindHostedPlantUpload(expected, observations) === undefined) return undefined;
+    return { binding: { upload, clocks }, observations, rawLog };
+  }
+
+  const admitsCurrent = async (binding: Admission): Promise<boolean> => {
+    const current = await reader.json(runPath);
+    return matchesRun(current) && fields(current, binding.clocks);
+  };
 
   return {
     async metadata(request: ExpectedHostedPlantUpload): Promise<unknown> {
-      admitted = undefined;
-      if (!allowed || !isDeepStrictEqual(request, expected) || !fields(await reader.json(root), ownership)) return undefined;
-      const current = await reader.json(runPath);
-      if (!matchesRun(current) || !Number.isFinite(timestamp(current.created_at)) || !Number.isFinite(timestamp(current.run_started_at))) return undefined;
-      const clocks = { created_at: current.created_at, run_started_at: current.run_started_at };
-      const runAttempt = await reader.json(attemptPath);
-      if (!matchesRun(runAttempt) || !fields(runAttempt, clocks)) return undefined;
-      const jobs = await inventory(reader, `${attemptPath}/jobs`, "jobs");
-      const job = jobs === undefined ? undefined : uniqueName(jobs, jobName);
-      if (job === undefined || !isId(job.id) || !fields(job, { run_id: runId, run_attempt: attempt, head_sha: apiPrHead,
-        status: "completed", conclusion: "success" })) return undefined;
-      const steps: readonly unknown[] = Array.isArray(job.steps) ? job.steps : [];
-      const matches = steps.map(row).filter((step) => step !== undefined && (step.number === uploadStepNumber || step.name === expected.uploadStep));
-      const [step] = matches;
-      if (matches.length !== 1 || step === undefined || !fields(step, { number: uploadStepNumber, name: expected.uploadStep,
-        status: "completed", conclusion: "success" })) return undefined;
-      const window = { start: timestamp(step.started_at), end: timestamp(step.completed_at) };
-      if (!(timestamp(job.started_at) <= window.start && window.start <= window.end && window.end <= timestamp(job.completed_at))) return undefined;
-      const artifacts = await inventory(reader, `${runPath}/artifacts`, "artifacts");
-      const listed = artifacts === undefined ? undefined : uniqueName(artifacts, artifactName);
-      if (listed === undefined || !isId(listed.id) || !isId(listed.size_in_bytes) || listed.size_in_bytes > maxDiscoveryArchiveBytes
-        || listed.expired !== false || !fields(listed.workflow_run, { id: runId, head_sha: apiPrHead, repository_id: repositoryId })) return undefined;
-      const artifact = await reader.json(`${root}/actions/artifacts/${String(listed.id)}`);
-      if (artifact === undefined || !fields(artifact, { id: listed.id, name: artifactName, size_in_bytes: listed.size_in_bytes,
-        created_at: listed.created_at, expired: false, digest: listed.digest })
-        || !isDeepStrictEqual(artifact.workflow_run, listed.workflow_run)
-        || (artifact.run_attempt !== undefined && artifact.run_attempt !== attempt)
-        || (artifact.uploader_job_id !== undefined && artifact.uploader_job_id !== job.id)) return undefined;
-      const rawLog = await reader.bytes(`${root}/actions/jobs/${String(job.id)}/logs`, textLimit);
-      if (rawLog === undefined) return undefined;
-      let upload: Upload | undefined;
-      try {
-        upload = readUpload(artifactName, uploader, window, new TextDecoder("utf-8", { fatal: true }).decode(rawLog));
-      } catch {
-        return undefined;
-      }
-      if (upload === undefined || upload.id !== artifact.id || upload.bytes !== artifact.size_in_bytes || upload.digest !== artifact.digest) return undefined;
-      const observations = { runAttempt, jobs, artifacts, uploadRecords: [{ source: { repositoryId, runId, attempt, jobId: job.id,
-        stepNumber: uploadStepNumber }, artifactId: upload.id, name: artifactName, digest: upload.digest,
-        logSha256: createHash("sha256").update(rawLog).digest("hex"), logRecords: upload.logRecords }] };
-      if (bindHostedPlantUpload(expected, observations) === undefined) return undefined;
-      admitted = { upload, clocks };
-      return observations;
+      const acquisition = begin();
+      const snapshot = await acquire(request);
+      if (snapshot === undefined || acquisition !== pending) return undefined;
+      admitted = snapshot.binding;
+      return snapshot.observations;
     },
-    bindPreparationManifest(_approval: ManifestApproval, _bytes: Uint8Array): Promise<unknown> {
-      return Promise.resolve(undefined);
+    async bindPreparationManifest(approval: ManifestApproval, bytes: Uint8Array) {
+      const acquisition = begin();
+      const snapshot = await acquire(approval.upload);
+      if (snapshot === undefined || acquisition !== pending) return undefined;
+      const manifest = bindHostedPlantPreparationManifest(approval, { bytes, log: snapshot.rawLog, observations: snapshot.observations });
+      if (manifest === undefined || !(await admitsCurrent(snapshot.binding)) || acquisition !== pending) return undefined;
+      admitted = snapshot.binding;
+      return { ...manifest, compressedBytes: snapshot.binding.upload.bytes };
     },
     async *download(request: { readonly repositoryId: number; readonly artifactId: number }): AsyncIterable<Uint8Array> {
       const binding = admitted;
@@ -288,9 +284,19 @@ export function hostedPlantsActionsSource(expected: ExpectedHostedPlantUpload, o
       if (archive?.length !== binding.upload.bytes || `sha256:${createHash("sha256").update(archive).digest("hex")}` !== binding.upload.digest) {
         throw new Error("discovery direct artifact bytes are unavailable or differ from the upload");
       }
-      const current = await reader.json(runPath);
-      if (admitted !== binding || !matchesRun(current) || !fields(current, binding.clocks)) throw new Error("discovery workflow attempt changed during retrieval");
+      if (!(await admitsCurrent(binding)) || admitted !== binding) throw new Error("discovery workflow attempt changed during retrieval");
       yield archive;
     },
   };
+}
+
+export function hostedPlantsActionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOptions) {
+  const { metadata, download } = actionsSource(expected, options);
+  return { metadata, download };
+}
+
+/** Preparation cannot admit raw archive retrieval until its approved manifest has bound. */
+export function hostedPlantsPreparationActionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOptions) {
+  const { bindPreparationManifest, download } = actionsSource(expected, options);
+  return { bindPreparationManifest, download };
 }

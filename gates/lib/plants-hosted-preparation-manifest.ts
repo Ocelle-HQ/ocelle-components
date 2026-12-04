@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { hostedActionLogLineInStep, originalHostedActionLogLines } from "./plants-hosted-actions.ts";
+import { hostedActionLogLineInStep, hostedActionTimestamp, originalHostedActionLogLines } from "./plants-hosted-action-log.ts";
 import { isPlantCheckout } from "./plant-runner.ts";
 import type { PlantCheckout } from "./plant-runner.ts";
 import { fileInventory } from "./plants-hosted-transfer.ts";
@@ -34,10 +34,6 @@ function fields(value: unknown): Readonly<Record<string, unknown>> | undefined {
 
 function records(value: unknown): readonly unknown[] {
   return Array.isArray(value) ? value : [];
-}
-
-function time(value: unknown): number {
-  return typeof value === "string" && value.endsWith("Z") ? Date.parse(value) : Number.NaN;
 }
 
 function readManifestRecord(approval: ManifestApproval, log: Uint8Array, start: number, end: number, expected: string): string | undefined {
@@ -76,9 +72,9 @@ export function bindHostedPlantPreparationManifest(approval: ManifestApproval, i
   const uploader = steps.find((step) => step?.number === source.stepNumber);
   if (candidates.length !== 1 || exporter?.number !== approval.exporter.number || exporter.name !== approval.exporter.name
     || exporter.status !== "completed" || exporter.conclusion !== "success" || approval.exporter.number >= source.stepNumber) return undefined;
-  const start = time(exporter.started_at);
-  const end = time(exporter.completed_at);
-  if (!(time(job?.started_at) <= start && start <= end && end <= time(uploader?.started_at))) return undefined;
+  const start = hostedActionTimestamp(exporter.started_at);
+  const end = hostedActionTimestamp(exporter.completed_at);
+  if (!(hostedActionTimestamp(job?.started_at) <= start && start <= end && end <= hostedActionTimestamp(uploader?.started_at))) return undefined;
 
   const { preparationId, caseId, caseInputBytesDigest, checkout } = approval;
   const sha256 = createHash("sha256").update(bytes).digest("hex");

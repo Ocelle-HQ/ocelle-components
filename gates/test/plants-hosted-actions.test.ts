@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, it, vi } from "vitest";
-import { hostedPlantsActionsSource } from "../lib/plants-hosted-actions.ts";
+import { hostedPlantsActionsSource, hostedPlantsPreparationActionsSource } from "../lib/plants-hosted-actions.ts";
 
 const repository = "Ocelle-HQ/ocelle-components";
 const repositoryId = 210;
@@ -69,7 +69,8 @@ function fixture(variant?: "wrong log" | "foreign redirect" | "missing blob" | "
       default: throw new Error("unexpected fetch route");
     }
   });
-  return { fetcher, source: hostedPlantsActionsSource(expected, { repository, workflowId, uploader: uploadAction, uploadStepNumber: 8, token: "fixture-token", fetch: fetcher }) };
+  const options = { repository, workflowId, uploader: uploadAction, uploadStepNumber: 8, token: "fixture-token", fetch: fetcher };
+  return { fetcher, source: hostedPlantsActionsSource(expected, options), preparationSource: hostedPlantsPreparationActionsSource(expected, options) };
 }
 
 const upload = { repositoryId, artifactId: 701 };
@@ -105,26 +106,27 @@ it.each(["missing blob", "wrong blob", "stale refresh"] as const)("never yields 
 });
 
 it("binds preparation bytes inside the source and only returns the authenticated manifest evidence", async () => {
-  const { source, fetcher } = fixture();
+  const { preparationSource: source, fetcher } = fixture();
   const result = await source.bindPreparationManifest(manifestApproval, manifest);
   expect(result).toMatchObject({ files, artifactId: upload.artifactId, exporterStep: 7, originalExporterRecord: expect.stringContaining(manifestMarker) as unknown });
   expect(JSON.stringify(result)).not.toContain(privateLogSentinel);
+  expect(source).not.toHaveProperty("metadata");
   expect(Buffer.concat(await Array.fromAsync(source.download(upload)))).toEqual(content);
   const urls = fetcher.mock.calls.map(([url]) => String(url));
   expect(urls.filter((url) => url.endsWith(logPath))).toHaveLength(1);
 });
 
 it("declines the handoff if the approved attempt differs without contacting the provider", async () => {
-  const { source, fetcher } = fixture();
+  const { preparationSource: source, fetcher } = fixture();
   expect(await source.bindPreparationManifest({ ...manifestApproval, upload: { ...expected, attempt: attempt - 1 } }, manifest)).toBeUndefined();
   expect(fetcher).not.toHaveBeenCalled();
 });
 
 it("declines a stale recheck or different manifest and leaves direct bytes unadmitted", async () => {
-  const stale = fixture("stale refresh").source;
+  const stale = fixture("stale refresh").preparationSource;
   expect(await stale.bindPreparationManifest(manifestApproval, manifest)).toBeUndefined();
   await expect(Array.fromAsync(stale.download(upload))).rejects.toThrow();
-  const changed = fixture().source;
+  const changed = fixture().preparationSource;
   expect(await changed.bindPreparationManifest(manifestApproval, Buffer.from(`${manifest.toString("utf8")} `))).toBeUndefined();
   await expect(Array.fromAsync(changed.download(upload))).rejects.toThrow();
 });
