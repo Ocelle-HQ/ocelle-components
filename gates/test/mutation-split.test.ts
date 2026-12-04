@@ -70,7 +70,9 @@ describe("mutation gate: shadow receipt and controls", () => {
       now += 72_500.75;
       return {
         ...killed(selected, files, configuration),
-        stdout: "18:06:53 (1399286) INFO DryRunExecutor Initial test run succeeded. Ran 307 tests in 1 minute and 10 seconds (net 66580.60000002384 ms, overhead 3611.399999976158 ms).\n",
+        pid: 1399286,
+        stdout: "18:05:43 (1399286) INFO DryRunExecutor Starting initial test run (vitest test runner with \"perTest\" coverage analysis). This may take a while.\n" +
+          "18:06:53 (1399286) INFO DryRunExecutor Initial test run succeeded. Ran 307 tests in 1 minute and 10 seconds (net 66580.60000002384 ms, overhead 3611.399999976158 ms).\n",
       };
     };
     try {
@@ -82,6 +84,7 @@ describe("mutation gate: shadow receipt and controls", () => {
         baseline: { tests: 307, elapsedMs: 70_192 },
         totalMs: 72_500.75,
       });
+      expect(result.err).toContain("mutation: initial test run (stryker.elements.config.json): passed; 307 tests; 70192 ms");
     } finally {
       clock.mockRestore();
     }
@@ -366,5 +369,82 @@ describe("mutation gate: strict compact shadow receipt", () => {
     const result = await gate(tools({ [elementFile]: 7 }, contaminated), [compact, "--files", elementFile]);
     expect(result.code).toBe(2);
     expect(result.err).toContain(`mutation compact shadow: mutant outside the effective selection at ${path}:${String(line)}`);
+  });
+});
+
+describe("mutation gate: initial test run diagnostics", () => {
+  const pid = 166;
+  const start = '18:00:00 (166) INFO DryRunExecutor Starting initial test run (vitest test runner with "perTest" coverage analysis). This may take a while.\n';
+  const passed = "18:00:01 (166) INFO DryRunExecutor Initial test run succeeded. Ran 12 tests in 1 second (net 753.2 ms, overhead 246.8 ms).\n";
+  const failed = "18:00:01 (166) ERROR DryRunExecutor One or more tests failed in the initial test run:\n\tbroken fixture\n";
+  const deadline = "18:00:01 (166) ERROR DryRunExecutor Initial test run timed out!\n";
+  const generic = "18:00:01 (166) ERROR Stryker There were failed tests in the initial test run.\n";
+
+  it("reports each configuration's measured baseline without mixing process streams", async () => {
+    const timing: FakeStryker = (ranges, files, configuration) => {
+      const result = killed(ranges, files, configuration);
+      const log = configuration === "stryker.config.json"
+        ? passed : passed.replace("12 tests", "2 tests").replace("753.2 ms", "1.2 ms").replace("246.8 ms", "2.3 ms");
+      const colorized = log.replace(/(^.*DryRunExecutor)/, "\x1b[32m$1\x1b[39m");
+      return { ...result, pid, stdout: start + colorized };
+    };
+    const result = await gate(tools({ [gateFile]: 3, [elementFile]: 4 }, timing));
+    expect(result.code).toBe(0);
+    expect(result.err).toEqual([
+      "mutation: initial test run (stryker.config.json): passed; 12 tests; 1000 ms",
+      "mutation: initial test run (stryker.elements.config.json): passed; 2 tests; 3.5 ms",
+    ]);
+  });
+
+  it("keeps the failed-test verdict and existing cause when the responsible process reports a failed baseline", async () => {
+    const dropped: FakeStryker = () => ({ exitCode: 1, pid, stdout: start + failed + generic, stderr: "" });
+    const result = await gate(tools({ [gateFile]: 3 }, dropped));
+    expect(result.code).toBe(2);
+    expect(result.out).toEqual([]);
+    expect(result.err).toEqual([
+      "mutation: initial test run (stryker.config.json): failed tests",
+      "mutation: could not run: Stryker wrote no report (There were failed tests in the initial test run.); run pnpm test and check stryker.config.json",
+    ]);
+  });
+
+  it("names the effective deadline and a bounded elapsed time without reporting failed tests", async () => {
+    let now = 150;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const stopped: FakeStryker = () => {
+      now += 1240;
+      return { exitCode: 1, pid, stdout: start + deadline + generic, stderr: "" };
+    };
+    try {
+      const result = await gate(tools({ [elementFile]: 3 }, stopped, {
+        "stryker.elements.config.json": '{"dryRunTimeoutMinutes":0.01}',
+      }));
+      expect(result.code).toBe(2);
+      expect(result.out).toEqual([]);
+      expect(result.err).toEqual([
+        "mutation: initial test run (stryker.elements.config.json): deadline reached; configured limit 600 ms; 1 s between logger records",
+        "mutation: could not run: Stryker wrote no report (initial test run reached its deadline); run pnpm test and check stryker.config.json",
+      ]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it.each([
+    ["a marker from another PID", deadline.replace("(166)", "(167)"), ""],
+    ["forwarded text containing the exact marker", "18:00:01 (166) INFO Worker output:\n\t" + deadline, ""],
+    ["an exact marker in the other stream", "", deadline],
+    ["two contradictory terminal records", failed + deadline, ""],
+    ["a malformed count", passed.replace("12 tests", "-1 tests"), ""],
+    ["a malformed elapsed time", passed.replace("753.2 ms", "Infinity ms"), ""],
+    ["an invalid logger timestamp", deadline.replace("18:00:01", "18:77:01"), ""],
+  ])("keeps the cause indeterminate when the initial run has %s", async (_label, stdout, stderr) => {
+    const unsure: FakeStryker = () => ({ exitCode: 1, pid, stdout: start + stdout + generic, stderr });
+    const result = await gate(tools({ [gateFile]: 3 }, unsure));
+    expect(result.code).toBe(2);
+    expect(result.out).toEqual([]);
+    expect(result.err).toEqual([
+      "mutation: initial test run (stryker.config.json): cause indeterminate",
+      "mutation: could not run: Stryker wrote no report (initial test run cause indeterminate); run pnpm test and check stryker.config.json",
+    ]);
   });
 });

@@ -19,6 +19,7 @@ import { baseEnv, cleanUp, repo, runGate, tempDir } from "./workspace.ts";
 // red commit the test fails on that assertion.
 const timeout = 300_000;
 const configs = ["stryker.config.json", "vitest.mutation.config.ts", "vitest.config.ts", "tsconfig.json", "tsconfig.base.json"];
+const passedBaseline = /^mutation: initial test run \(stryker\.config\.json\): passed; \d+ tests?; [\d.]+ ms$/;
 const identity = ["-c", "user.name=Fixture Author", "-c", "user.email=fixture@example.com", "-c", "commit.gpgsign=false"];
 
 function git(dir: string, args: readonly string[]): string {
@@ -59,7 +60,7 @@ describe("mutation gate (gates/bin/mutation.ts)", () => {
         env: baseEnv(),
       });
       expect(ran.code).toBe(1);
-      expect(ran.stderr).toEqual([]);
+      expect(ran.stderr.join("\n")).toMatch(passedBaseline);
       // 007: the type checker rejects the BlockStatement mutant of each changed function, so each is a compile-error
       // report line, printed before the findings and not one of them.
       const reports = [
@@ -84,14 +85,14 @@ describe("mutation gate (gates/bin/mutation.ts)", () => {
         cwd: tempDir("cwd"),
         env: baseEnv(),
       });
-      expect({ code: ran.code, stdout: ran.stdout, stderr: ran.stderr }).toEqual({
+      expect({ code: ran.code, stdout: ran.stdout }).toEqual({
         code: 1,
         stdout: [
           'packages/tokens/src/y.ts:2: mutation: StringLiteral: NoCoverage: replaced by ""',
           "mutation: 1 finding in 1 changed file (1 mutant on changed lines; 0 timeouts, 0 compile errors, 0 zero-mutant entries)",
         ],
-        stderr: [],
       });
+      expect(ran.stderr.join("\n")).toMatch(passedBaseline);
     },
     timeout,
   );
@@ -127,7 +128,8 @@ describe("mutation gate (gates/bin/mutation.ts)", () => {
         cwd: tempDir("cwd"),
         env: baseEnv(),
       });
-      expect({ code: ran.code, stderr: ran.stderr, lines: ran.stdout.length }).toEqual({ code: 0, stderr: [], lines: 2 });
+      expect({ code: ran.code, lines: ran.stdout.length }).toEqual({ code: 0, lines: 2 });
+      expect(ran.stderr.join("\n")).toMatch(passedBaseline);
       // 007: the type checker rejects the BlockStatement mutant of the changed function, a compile-error report line.
       expect(ran.stdout[0]).toBe("gates/lib/other.ts:6: mutation: compile-error: BlockStatement: replaced by {}");
       expect(ran.stdout[1]).toMatch(
@@ -146,7 +148,8 @@ describe("mutation gate (gates/bin/mutation.ts)", () => {
         cwd: tempDir("cwd"),
         env: baseEnv(),
       });
-      expect({ code: ran.code, stderr: ran.stderr, lines: ran.stdout.length }).toEqual({ code: 0, stderr: [], lines: 2 });
+      expect({ code: ran.code, lines: ran.stdout.length }).toEqual({ code: 0, lines: 2 });
+      expect(ran.stderr.join("\n")).toMatch(passedBaseline);
       // 007: the type checker rejects the BlockStatement mutant of `tested`, a compile-error report line.
       expect(ran.stdout[0]).toBe("gates/lib/split.ts:10: mutation: compile-error: BlockStatement: replaced by {}");
       expect(ran.stdout[1]).toMatch(
@@ -260,5 +263,56 @@ describe("full mutation compaction with a bounded real Stryker fixture", () => {
     const combined = readReceipt(paired.stderr);
     expect(combined.mutants).toEqual([...left.mutants, ...right.mutants]);
     expect(combined.zeroEntries).toEqual([...left.zeroEntries, ...right.zeroEntries]);
+  }, timeout);
+});
+
+function initialRunRepo(deadline: boolean): { readonly root: string; readonly base: string } {
+  const root = tempDir("initial-run");
+  const fixture = join(repo, "gates/plants/mutation/error-dry-run-fails");
+  cpSync(join(fixture, "base"), root, { recursive: true });
+  writeFileSync(join(root, ".gitignore"), "node_modules\nreports/\n.stryker-tmp/\n");
+  writeFileSync(join(root, "stryker.config.json"), JSON.stringify({
+    testRunner: "vitest", vitest: { configFile: "vitest.fixture.config.ts", related: false },
+    coverageAnalysis: "perTest", concurrency: 1, incremental: false, dryRunTimeoutMinutes: deadline ? 0.01 : 1,
+    reporters: ["json"], jsonReporter: { fileName: "reports/mutation/mutation.json" },
+    plugins: ["@stryker-mutator/vitest-runner"],
+  }));
+  writeFileSync(join(root, "vitest.fixture.config.ts"), 'export default { test: { include: ["packages/tokens/test/x.test.ts"] } };\n');
+  git(root, ["init", "-q", "-b", "main"]);
+  git(root, ["add", "-A"]);
+  git(root, ["commit", "-q", "-m", "base"]);
+  const base = git(root, ["rev-parse", "HEAD"]);
+  cpSync(join(fixture, "head"), root, { recursive: true });
+  if (deadline) {
+    writeFileSync(join(root, "packages/tokens/test/x.test.ts"), [
+      'import { expect, it } from "vitest";',
+      'import { label } from "../src/x.ts";',
+      'it("keeps the baseline open past the configured Stryker cap", async () => {',
+      '  await new Promise((resolve) => setTimeout(resolve, 3000));',
+      '  expect(label).toBe("head");',
+      '});',
+    ].join("\n"));
+  }
+  git(root, ["add", "-A"]);
+  git(root, ["commit", "-q", "-m", "test baseline"]);
+  symlinkSync(join(repo, "node_modules"), join(root, "node_modules"), "dir");
+  return { root, base };
+}
+
+describe("mutation gate with the pinned real DryRunExecutor", () => {
+  it.each([
+    [false, /^mutation: initial test run \(stryker\.config\.json\): failed tests(?:; \d+ s between logger records)?$/,
+      "There were failed tests in the initial test run."],
+    [true, /^mutation: initial test run \(stryker\.config\.json\): deadline reached; configured limit 600 ms(?:; \d+ s between logger records)?$/,
+      "initial test run reached its deadline"],
+  ])("reports the initial-run cause while retaining exit 2 and no report (deadline=%s)", async (deadline, line, cause) => {
+    const { root, base } = initialRunRepo(deadline);
+    const result = await runGate("gates/bin/mutation.ts", ["--root", root, "--base", base], { cwd: root, env: baseEnv() });
+    expect(result.code).toBe(2);
+    expect(result.stdout).toEqual([]);
+    expect(result.stderr[0]).toMatch(line);
+    expect(result.stderr[1]).toBe(`mutation: could not run: Stryker wrote no report (${cause}); run pnpm test and check stryker.config.json`);
+    expect(result.stderr).toHaveLength(2);
+    expect(existsSync(join(root, "reports/mutation/mutation.json"))).toBe(false);
   }, timeout);
 });
