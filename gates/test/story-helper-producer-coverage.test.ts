@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkPhase } from "../bin/story-evidence.ts";
 import type { PhaseTools } from "../bin/story-evidence.ts";
+import { storyEvidenceKey } from "../lib/test-evidence.ts";
 import type { Assertion, StoryEvidence } from "../lib/test-evidence.ts";
 
 const feature = "specs/001-answer";
@@ -21,6 +22,12 @@ const roots: string[] = [];
 type Check = Parameters<PhaseTools["runCheck"]>[0];
 type CheckResult = Awaited<ReturnType<PhaseTools["runCheck"]>>;
 type ProducerCase = "matching" | "unchanged-candidate" | "different-file" | "different-project" | "missing-source";
+
+type ProducerRoute = "unavailable-producer" | "different-scope" | "unreadable-scope" | "duplicate-path"
+  | "ordinary-fix" | "integrated" | "integrated-producer" | "integrated-ordinary" | "unavailable-ordinary";
+const uncoveredRevision = "a".repeat(40);
+const scopePath = `${phase}/test-scope.txt`;
+const scopeReadError = "committed scope could not be read";
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
@@ -66,11 +73,11 @@ const neighborAssertion: Assertion = {
 };
 const registered = scope.map((file) => ({ project: "gates", file }));
 
-function buildHistory(scenario: ProducerCase) {
+function buildHistory(scenario: ProducerCase, route?: ProducerRoute) {
   const root = mkdtempSync(join(tmpdir(), "story-helper-producer-"));
   roots.push(root);
 
-  const git: PhaseTools["git"] = (args, input) => execFileSync("git", args, { cwd: root, encoding: "utf8", input });
+  const git: PhaseTools["git"] = (args, input) => execFileSync("git", args, { cwd: root, encoding: "utf8", input, stdio: "pipe" });
   const put = (path: string, value: string): void => {
     const file = join(root, path);
     mkdirSync(dirname(file), { recursive: true });
@@ -90,12 +97,19 @@ function buildHistory(scenario: ProducerCase) {
   put(helperFile, baseText);
   put(neighborFile, neighborTest("base"));
   put(headOnlyFile, 'import { expect, it } from "vitest";\nit("keeps the scoped companion", () => { expect(true).toBe(true); });\n');
-  put(`${phase}/test-scope.txt`, `${scope.join("\n")}\n`);
+  put(scopePath, `${scope.join("\n")}\n`);
   const base = commit("record phase inputs");
 
   put(helperFile, producerText);
   put(neighborFile, neighborTest("previous"));
+  if (route === "different-scope") put(scopePath, `${scope.join("\n")}\n# historical scope bytes\n`);
   const producer = commit("record ordinary producer tests");
+  let fix: string | undefined;
+  if (route === "ordinary-fix") {
+    put(neighborFile, neighborTest("second historical value"));
+    fix = commit("record ordinary neighboring assertion");
+  }
+  put(scopePath, `${scope.join("\n")}\n`);
 
   put(helperFile, candidateText);
   put(neighborFile, neighborTest("current"));
@@ -106,17 +120,33 @@ function buildHistory(scenario: ProducerCase) {
     effectiveBlob: git(["hash-object", "--stdin"], effectiveText).trim(),
   };
   put(`${phase}/base.sha`, `${base}\n`);
-  put(`${phase}/red-commits`, `phase ${producer}\n`);
-  put(`${phase}/replay-test-helpers.json`, `${JSON.stringify({ version: 1, entries: [entry] })}\n`);
+  const recordedProducer = route === "unavailable-producer" || route === "unavailable-ordinary" ? uncoveredRevision : producer;
+  put(`${phase}/red-commits`, `phase ${recordedProducer}\n${fix === undefined ? "" : `fix-1 ${fix}\n`}`);
+  if (route !== "integrated-ordinary" && route !== "unavailable-ordinary") {
+    const entries = route === "duplicate-path" ? [entry, entry] : [entry];
+    put(`${phase}/replay-test-helpers.json`, `${JSON.stringify({ version: 1, entries })}\n`);
+  }
+  if (route === "integrated" || route === "integrated-producer" || route === "integrated-ordinary") {
+    const main = route === "integrated-producer" ? producer : base;
+    git(["update-ref", "refs/remotes/origin/main", main]);
+    put(`${phase}/replay-upstream.sha`, `${main}\n`);
+  }
   const candidate = commit("record the complete candidate and helper descriptor");
-  return { root, git, base, producer, candidate, entry };
+  return { root, git, base, producer, candidate, entry, fix };
 }
 
-async function checkProducer(scenario: ProducerCase) {
-  const history = buildHistory(scenario);
+async function checkProducer(scenario: ProducerCase, route?: ProducerRoute) {
+  const history = buildHistory(scenario, route);
   const checks: Check[] = [];
   const outputs: { readonly report: object; readonly filename: string | undefined }[] = [];
-  const { root, git } = history;
+  const { root } = history;
+  const calls: string[][] = [];
+  const git: PhaseTools["git"] = (args, input) => {
+    calls.push([...args]);
+    if (route === "unreadable-scope" && args[0] === "ls-tree" && args[3] === history.producer
+      && args.at(-1) === `:(literal)${scopePath}`) throw new Error(scopeReadError);
+    return history.git(args, input);
+  };
 
   const observedAssertion = scenario === "different-file" ? neighborAssertion
     : scenario === "missing-source" ? helperCase : helperAssertion;
@@ -127,7 +157,8 @@ async function checkProducer(scenario: ProducerCase) {
   const runCheck = (check: Check): Promise<CheckResult> => {
     checks.push(check);
     return Promise.resolve({
-      evidence: check.mode === "head" ? { status: "green", assertions: [] } : evidence,
+      evidence: check.mode === "head" ? { status: "green", assertions: [] }
+        : check.revision === history.fix || check.mode === "fix" ? { status: "red", assertions: [neighborAssertion] } : evidence,
       input: "controlled worker evidence", seconds: 0, resumed: false,
       selected: check.mode === "red" ? producerRegistration : registered,
     });
@@ -145,7 +176,7 @@ async function checkProducer(scenario: ProducerCase) {
   const [output] = outputs;
   expect(outputs).toHaveLength(1);
   expect(output?.filename).toBe(join(root, phase, resultFile));
-  return { ...history, checks, report: output?.report, observedAssertion, producerRegistration };
+  return { ...history, checks, calls, report: output?.report, observedAssertion, producerRegistration };
 }
 
 describe("historical helper producer binding", () => {
@@ -202,5 +233,78 @@ describe("historical helper producer binding", () => {
       },
     });
     expect(readFileSync(join(root, helperFile), "utf8")).toBe(candidateText);
+  });
+});
+
+describe("historical producer routing through phase checks", () => {
+  it.each([
+    { route: "unavailable-producer", prior: "red commit phase: committed producer is unavailable", redRan: false },
+    { route: "different-scope", prior: undefined, redRan: true },
+    { route: "unreadable-scope", prior: `red commit phase: cannot read its committed phase scope: ${scopeReadError}`, redRan: false },
+  ] as const)("refuses a $route and records the invalid base lane", async ({ route, prior, redRan }) => {
+    const { checks, report, root, candidate, base } = await checkProducer("matching", route);
+    const reason = "replay-test-helpers.json: phase: no verified ordinary producer and matching committed phase scope";
+    expect(checks.map(({ mode }) => mode)).toEqual(redRan ? ["red", "head"] : ["head"]);
+    expect(checks.at(-1)).toMatchObject({ revision: candidate, selection: { extra: scope } });
+    expect(checks.at(-1)?.testHelperOverlays).toBeUndefined();
+    expect(report).toMatchObject({
+      status: "fail", final_tests_on_base_exit: 2, head_exit: 0,
+      problems: [...(prior === undefined ? [] : [prior]), `final tests on base: ${reason}`],
+      focused: {
+        base: { evidence: { status: "invalid", assertions: [], problem: reason }, resumed: false, selected: [] },
+        head: { selected: registered, evidence: { status: "green" } },
+      },
+    });
+    const log: unknown = JSON.parse(readFileSync(join(root, phase, "check-final-tests-on-base.log"), "utf8"));
+    const descriptorText = readFileSync(join(root, phase, "replay-test-helpers.json"), "utf8");
+    const input = storyEvidenceKey({
+      kind: "base", tested: base, current: candidate, redLabel: "phase", descriptor: storyEvidenceKey({ descriptor: descriptorText }),
+    });
+    expect(log).toMatchObject({
+      mode: "base", revision: base, overlay: candidate, input, resumed: false, selected: [],
+      evidence: { status: "invalid", assertions: [], problem: reason },
+    });
+  });
+
+  it("refuses two declarations for the same file and label", async () => {
+    const { checks, report } = await checkProducer("matching", "duplicate-path");
+    expect(checks.map(({ mode }) => mode)).toEqual(["red", "head"]);
+    expect(report).toMatchObject({
+      status: "fail", final_tests_on_base_exit: 2, head_exit: 0,
+      problems: ["final tests on base: replay-test-helpers.json: phase: duplicate test helper path for this red label"],
+    });
+  });
+
+  it("keeps a fix label with no declarations on its ordinary route", async () => {
+    const { checks, report, candidate, producer, fix, entry } = await checkProducer("matching", "ordinary-fix");
+    expect(checks.map(({ mode }) => mode)).toEqual(["red", "red", "base", "fix", "head"]);
+    expect(checks[0]).toMatchObject({ revision: producer, exactProducerRevision: true });
+    expect(checks[1]).toMatchObject({ revision: fix, expected: [] });
+    expect(checks[1]?.exactProducerRevision).toBeUndefined();
+    expect(checks[2]?.testHelperOverlays).toEqual([{ ...entry, producer, contents: effectiveText }]);
+    expect(checks[3]).toMatchObject({ revision: producer, overlay: candidate, expected: [neighborAssertion] });
+    expect(checks[3]?.testHelperOverlays).toBeUndefined();
+    expect(checks[4]?.testHelperOverlays).toBeUndefined();
+    expect(report).toMatchObject({ status: "pass", problems: [] });
+  });
+
+  it.each(["integrated", "integrated-ordinary"] as const)("keeps the %s head tied to its valid main pin", async (route) => {
+    const { base, producer, report, calls } = await checkProducer("matching", route);
+    expect(report).toMatchObject({ status: "pass", replay_upstream: base, replay_base: base });
+    const membership = calls.findIndex((args) => args.join(" ") === `merge-base --is-ancestor ${producer} ${base}`);
+    expect(membership).toBeGreaterThanOrEqual(1);
+    expect(calls[membership - 1]).toEqual(route === "integrated"
+      ? ["merge-base", "--all", "HEAD", "refs/remotes/origin/main"]
+      : ["rev-parse", "--verify", `${producer}^{commit}`]);
+  });
+
+  it("refuses a main pin that already contains the signed producer", async () => {
+    await expect(checkProducer("matching", "integrated-producer")).rejects.toThrow(
+      new Error("replay-upstream.sha must pin main integrated into HEAD without the phase's red commits"),
+    );
+  });
+
+  it("surfaces an unavailable ordinary red revision to the caller", async () => {
+    await expect(checkProducer("matching", "unavailable-ordinary")).rejects.toThrow(`${uncoveredRevision}^{commit}`);
   });
 });

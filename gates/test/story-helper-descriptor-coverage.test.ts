@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { checkPhase } from "../bin/story-evidence.ts";
+import type { PhaseTools } from "../bin/story-evidence.ts";
 import { composeTestHelperOverlay, testHelperDeclarations } from "../lib/story-test-overlay.ts";
 import type { TestHelperDeclaration } from "../lib/story-test-overlay.ts";
 
@@ -139,5 +141,172 @@ describe("declared TypeScript helper boundary", () => {
     expect(() => composeDeclaredHelper(changedSignature)).toThrow(
       new Error("expected the same declaration and a changed body for $baselineΔ"),
     );
+  });
+});
+
+const feature = "specs/001-descriptor";
+const phaseDir = `${feature}/reviews/phase-1`;
+const descriptor = "replay-test-helpers.json";
+const ledger = "red-commits";
+const scopeFile = "test-scope.txt";
+const diagnostic = "working file cannot be read";
+
+interface DescriptorCase {
+  readonly adapter?: "native" | "legacy";
+  readonly committedEntry?: "absent" | "bad-json" | "missing-label";
+  readonly committedLedger?: "absent" | "abbreviated";
+  readonly workingFile?: string;
+  readonly workingState?: "edited" | "unreadable" | "removed";
+}
+
+async function checkDescriptor({
+  adapter = "native", committedEntry, committedLedger, workingFile, workingState,
+}: DescriptorCase = {}) {
+  const root = mkdtempSync(join(tmpdir(), "story-helper-metadata-"));
+  const file = declaration.path;
+  const calls: string[][] = [];
+  const checks: Parameters<PhaseTools["runCheck"]>[0][] = [];
+  const reports: object[] = [];
+  const put = (name: string, value: string): void => {
+    const path = join(root, name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, value);
+  };
+  const git: PhaseTools["git"] = (args, input) => {
+    calls.push([...args]);
+    return execFileSync("git", [
+      "-c", "user.name=Replay fixture", "-c", "user.email=replay-fixture@example.com",
+      "-c", "commit.gpgsign=false", ...args,
+    ], { cwd: root, encoding: "utf8", input, stdio: "pipe" });
+  };
+  const commit = (subject: string): string => {
+    git(["add", "--all"]);
+    git(["commit", "--quiet", "-s", "-m", subject]);
+    return git(["rev-parse", "HEAD"]).trim();
+  };
+  try {
+    git(["init", "--quiet", "--object-format=sha1"]);
+    put(file, original.replace('"original"', '"baseline"'));
+    put(`${phaseDir}/${scopeFile}`, `${file}\n`);
+    const base = commit("record phase baseline");
+    put(file, original);
+    const producer = commit("record historical assertion");
+    put(file, final);
+    put(`${phaseDir}/base.sha`, `${base}\n`);
+    if (committedLedger !== "absent") {
+      put(`${phaseDir}/${ledger}`, `phase ${committedLedger === "abbreviated" ? producer.slice(0, 7) : producer}\n`);
+    }
+    const entry = {
+      label: committedEntry === "missing-label" ? fix.label : declaration.label,
+      path: file, helpers: ["$baselineΔ"],
+      producerBlob: git(["hash-object", "--stdin"], original).trim(),
+      finalBlob: git(["hash-object", "--stdin"], final).trim(),
+      effectiveBlob: git(["hash-object", "--stdin"], effective).trim(),
+    };
+    if (committedEntry !== "absent") {
+      put(`${phaseDir}/${descriptor}`, committedEntry === "bad-json" ? "{" : JSON.stringify({ version: 1, entries: [entry] }));
+    }
+    const head = commit("record final tests and replay declaration");
+    if (workingFile !== undefined && workingState !== "removed") put(`${phaseDir}/${workingFile}`, "working-only change\n");
+    if (workingFile !== undefined && workingState === "removed") rmSync(join(root, phaseDir, workingFile));
+    calls.length = 0;
+
+    const selected = [{ project: "gates", file }];
+    await checkPhase({
+      mode: "check", feature, phase: "1", setup: "pnpm run setup:offline", patterns: [":(glob)**/*.test.ts"],
+    }, {
+      root, git, exists: existsSync,
+      read: (path) => {
+        if (workingState === "unreadable" && path === join(root, phaseDir, workingFile ?? "")) throw new Error(diagnostic);
+        return readFileSync(path, "utf8");
+      },
+      ...(adapter === "native" ? {
+        hasCommittedHelperFile: (revision: string, path: string) => git(["ls-tree", "--full-tree", "-z", revision, "--", `:(literal)${path}`]) !== "",
+      } : {}),
+      write: writeFileSync,
+      mkdir: (path) => { mkdirSync(path, { recursive: true }); },
+      runCheck: (check) => {
+        checks.push(check);
+        return Promise.resolve({
+          evidence: check.mode === "head" ? { status: "green", assertions: [] } : {
+            status: "red", assertions: [{
+              file, project: "gates", test: "preserves the historical baseline", diagnostic: "expected the historical baseline",
+              source: { line: 6, text: assertion, occurrence: 1 },
+            }],
+          },
+          input: "controlled worker evidence", seconds: 0, resumed: false, selected,
+        });
+      },
+      emit: (report) => { reports.push(report); },
+    });
+    expect(reports).toHaveLength(1);
+    expect(checks.at(-1)).toMatchObject({ mode: "head", revision: head, selection: { extra: [file] } });
+    expect(checks.at(-1)?.testHelperOverlays).toBeUndefined();
+    return { calls, checks, entry, head, producer, report: reports[0] };
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}
+
+describe("committed descriptor admission during phase checks", () => {
+  it.each(["native", "legacy"] as const)("reads committed phase inputs through the %s adapter", async (adapter) => {
+    const { calls, checks, entry, head, producer, report } = await checkDescriptor({ adapter });
+    expect(checks.map(({ mode }) => mode)).toEqual(["red", "base", "head"]);
+    expect(checks[1]?.testHelperOverlays).toEqual([{ ...entry, producer, contents: effective }]);
+    const descriptorPath = `${phaseDir}/${descriptor}`;
+    expect(calls).toContainEqual(adapter === "native"
+      ? ["ls-tree", "--full-tree", "-z", head, "--", `:(literal)${descriptorPath}`]
+      : ["show", `${head}:${descriptorPath}`]);
+    if (adapter === "native") expect(calls).not.toContainEqual(["show", `${head}:${descriptorPath}`]);
+    expect(report).toMatchObject({ status: "pass", problems: [] });
+  });
+
+  it("uses the committed native descriptor when its working file is absent", async () => {
+    const { checks, report } = await checkDescriptor({ workingFile: descriptor, workingState: "removed" });
+    expect(checks.map(({ mode }) => mode)).toEqual(["red", "base", "head"]);
+    expect(checks[1]?.testHelperOverlays).toHaveLength(1);
+    expect(report).toMatchObject({ status: "pass", problems: [] });
+  });
+
+  it("leaves an ordinary phase on its ordinary route when both descriptor copies are absent", async () => {
+    const { checks, report } = await checkDescriptor({ committedEntry: "absent" });
+    expect(checks.map(({ mode }) => mode)).toEqual(["red", "base", "head"]);
+    expect(checks[0]?.exactProducerRevision).toBeUndefined();
+    expect(checks[1]?.testHelperOverlays).toBeUndefined();
+    expect(report).toMatchObject({ status: "pass", problems: [] });
+  });
+
+  it.each([
+    { name: "uncommitted descriptor", options: { committedEntry: "absent", workingFile: descriptor, workingState: "edited" },
+      reasons: `working ${descriptor} differs from the committed candidate. the candidate must commit the descriptor` },
+    { name: "unreadable uncommitted descriptor", options: { committedEntry: "absent", workingFile: descriptor, workingState: "unreadable" },
+      reasons: `working descriptor: ${diagnostic}. the candidate must commit the descriptor` },
+    { name: "edited descriptor", options: { workingFile: descriptor, workingState: "edited" },
+      reasons: `working ${descriptor} differs from the committed candidate` },
+    { name: "edited scope", options: { workingFile: scopeFile, workingState: "edited" },
+      reasons: `working ${scopeFile} differs from the committed candidate` },
+    { name: "unreadable ledger", options: { workingFile: ledger, workingState: "unreadable" },
+      reasons: `${ledger}: ${diagnostic}` },
+    { name: "malformed descriptor", options: { committedEntry: "bad-json" }, reasons: "expected valid test helper JSON" },
+    { name: "unknown producer label", options: { committedEntry: "missing-label" }, reasons: "entry has no committed producer label" },
+    { name: "missing committed ledger in the legacy adapter", options: { adapter: "legacy", committedLedger: "absent" },
+      reasons: "entry has no committed producer label" },
+    { name: "abbreviated producer commit", options: { committedLedger: "abbreviated" },
+      reasons: "the committed red ledger must contain full producer commit IDs" },
+  ] as const)("refuses $name and still runs the independent head", async ({ options, reasons }) => {
+    const { checks, report } = await checkDescriptor(options);
+    expect(checks.some(({ mode }) => mode === "base")).toBe(false);
+    const problem = `${descriptor}: ${reasons}`;
+    expect(report).toMatchObject({
+      status: "fail", final_tests_on_base_exit: 2, head_exit: 0,
+      problems: [
+        ...(checks.some(({ mode }) => mode === "red") ? [] : ["no red commit recorded (red.sh) and no tdd-exempt.md"]),
+        `final tests on base: ${problem}`,
+      ],
+      focused: {
+        base: { evidence: { status: "invalid", assertions: [], problem }, resumed: false, selected: [] },
+        head: { evidence: { status: "green" } },
+      },
+    });
   });
 });
