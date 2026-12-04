@@ -35,3 +35,4 @@
 * [op-023-public-repo-hygiene](op-023-public-repo-hygiene.md) - Review rounds, findings and TDD checks per phase of op-023-public-repo-hygiene, generated from its review files
 * [op-032-workflow-hardening](op-032-workflow-hardening.md) - Review rounds, findings and TDD checks per phase of op-032-workflow-hardening, generated from its review files
 * [op-038-release-dependabot-alerts](op-038-release-dependabot-alerts.md) - Review rounds, findings and TDD checks per phase of op-038-release-dependabot-alerts, generated from its review files
+* [op-058-story-fallback-red-evidence](op-058-story-fallback-red-evidence.md) - Review rounds, findings and TDD checks per phase of op-058-story-fallback-red-evidence, generated from its review files
