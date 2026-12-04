@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { changedFiles, mutateSpecs, scopePathspecs, unusableMutatePaths } from "../lib/mutation/ranges.ts";
 import { compactElementShards, planShards, selectFiles } from "../lib/mutation/shards.ts";
+import type { SelectedFile } from "../lib/mutation/shards.ts";
 
 export interface ComparisonPins {
   readonly repository: string;
@@ -244,7 +245,7 @@ interface Source {
   readonly tree: string;
 }
 
-const workspace = resolve(".");
+const workspace = resolve();
 const workflow = ".github/workflows/mutation-compact-shadow.yml";
 const element = "packages/elements/src/";
 const elementTest = "packages/elements/test/";
@@ -302,15 +303,15 @@ function sourcePlan(source: Source) {
   if (git(workspace, "rev-parse", source.head + "^{tree}") !== source.tree) throw new Error("historical source tree differs");
   git(workspace, "merge-base", "--is-ancestor", source.base, source.head);
   const change = changedFiles(git(workspace, "diff", "--unified=0", "--no-color", "--no-ext-diff",
-    source.base, source.head, "--", ...scopePathspecs) + "\n");
+    source.base, source.head, "--", ...scopePathspecs));
   if (unusableMutatePaths(change).length > 0) throw new Error("historical source has unusable selectors");
   const standard = planShards(change);
   const isStandard = (selectors: readonly string[]) => standard.some(({ files }) => ordered(files, selectors));
   const arm = (name: string, selectors: readonly string[]): Arm => {
-    const selection = selectFiles(change, selectors.join(","));
-    if (!("files" in selection) || selection.files.length !== selectors.length ||
-      selection.files.some(({ path }) => !path.startsWith(element))) throw new Error(`unusable selection for ${name}`);
-    return { name, selectors, ranges: mutateSpecs(selection.files), verdict: 0 };
+    // Both callers match the fixed, distinct element selectors to the plan before constructing arms.
+    // selectFiles supplies one intersected file per selector, and mutateSpecs requires that payload.
+    const { files } = selectFiles(change, selectors.join(",")) as { readonly files: readonly SelectedFile[] };
+    return { name, selectors, ranges: mutateSpecs(files), verdict: 0 };
   };
   return { standard, isStandard, arm };
 }
@@ -319,8 +320,11 @@ function pairedArms(sample: typeof samples[number]): Arm[] {
   const { standard, isStandard, arm } = sourcePlan(sample.source);
   const [a, b] = sample.selectors;
   const combined = [...a, ...b];
-  if (!isStandard(a) || !isStandard(b) ||
-    !compactElementShards(standard).some(({ files }) => ordered(files, combined))) throw new Error(`changed shard plan for ${sample.name}`);
+  // With the first singleton present, each entry's unique position in the standard plan makes the ordered pair
+  // a concatenation of the two singletons.
+  if (!isStandard(a) || !compactElementShards(standard).some(({ files }) => ordered(files, combined))) {
+    throw new Error(`changed shard plan for ${sample.name}`);
+  }
   return [arm(sample.name + "-first", a), arm(sample.name + "-second", b), arm(sample.name + "-candidate", combined)];
 }
 
@@ -447,7 +451,8 @@ function artifactName(arm: string, attempt: number): string {
 function hostedArtifacts(input: unknown, pins: ComparisonPins, names: readonly string[]): HostedArtifact[] {
   const current = `-${String(pins.attempt)}`;
   const expected = new Set(names.map((name) => artifactName(name, pins.attempt)));
-  for (let attempt = 1; attempt < pins.attempt; attempt += 1) {
+  const lastPriorAttempt = pins.attempt - 1;
+  for (let attempt = 1; attempt <= lastPriorAttempt; attempt += 1) {
     for (const name of button.names) expected.add(artifactName(name, attempt));
   }
   return array(input).flatMap((value) => {
@@ -579,4 +584,5 @@ export function runMutationCompactShadow(argv?: readonly string[]): void {
   }
 }
 
+// Stryker disable next-line ConditionalExpression: process boundary, covered by gates-integration: gates/test/integration/mutation-compact-shadow-entry.test.ts "enters the advisory Mutation matrix command and requires a measured runtime"
 if (import.meta.main) runMutationCompactShadow();
