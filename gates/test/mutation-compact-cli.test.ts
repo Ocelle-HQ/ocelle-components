@@ -13,10 +13,18 @@ const buttonSelector = element + "ocelle-button.ts:511-540";
 
 afterEach(cleanUp);
 
+function fixtureLines(lines: number): string[] {
+  return Array.from({ length: lines }, (_, index) => `+// Fixture line ${String(index + 1)}`);
+}
+
 function addedFile(path: string, lines: number): string {
-  const body = Array.from({ length: lines }, (_, index) => `+// Fixture line ${String(index + 1)}`);
   return ["", `diff --git a/${path} b/${path}`, "new file mode 100644", "--- /dev/null",
-    `+++ b/${path}`, `@@ -0,0 +1,${String(lines)} @@`, ...body, ""].join("\n");
+    `+++ b/${path}`, `@@ -0,0 +1,${String(lines)} @@`, ...fixtureLines(lines), ""].join("\n");
+}
+
+function insertedLines(path: string, start: number, lines: number): string {
+  return [`diff --git a/${path} b/${path}`, `--- a/${path}`, `+++ b/${path}`,
+    `@@ -${String(start - 1)},0 +${String(start)},${String(lines)} @@`, ...fixtureLines(lines), ""].join("\n");
 }
 
 interface ComparisonOutput {
@@ -86,6 +94,20 @@ describe("advisory Mutation CLI source and event checks", () => {
     expect([result.code, result.stdout, result.stderr]).toEqual([2, "", `${diagnostic}\n`]);
     expect(result.spawned).toEqual([]);
   });
+
+  it("refuses a combined canvas grouping when both original standard arms disappear", async () => {
+    const fixture = commandFixture();
+    const diff = insertedLines(element + "ocelle-workflow-canvas.ts", 481, 60)
+      + insertedLines(element + "workflow-canvas-viewport.ts", 391, 60);
+    const standard = planShards(changedFiles(diff));
+    expect(standard.map(({ files }) => files)).toEqual([
+      [element + "ocelle-workflow-canvas.ts:481-510"], canvasSelectors, [element + "workflow-canvas-viewport.ts:421-450"],
+    ]);
+    expect(compactElementShards(standard).map(({ files }) => files)).toContainEqual(canvasSelectors);
+    const result = await fixture.run(["matrix", fixture.runtime], { git: ({ args }, fallback) =>
+      args[0] === "diff" && args.includes(fixture.canvas.head) ? diff : fallback() });
+    expect([result.code, result.stdout, result.stderr]).toEqual([2, "", "changed shard plan for canvas\n"]);
+  });
 });
 
 describe("advisory Mutation CLI dispatch", () => {
@@ -116,6 +138,16 @@ describe("advisory Mutation CLI dispatch", () => {
     expect(JSON.parse(output)).toMatchObject({ arm: name, verdict: 0, testSelection: "full", pins: {
       sourceHead: source.head, sourceBase: source.base, sourceTree: source.tree,
     } });
+  });
+
+  it("rejects an unsupported command with all ordinary collection arguments before touching Git", async () => {
+    const fixture = commandFixture();
+    const [, ...argumentsAfterCommand] = fixture.collectArgs;
+    const result = await fixture.run(["preview", ...argumentsAfterCommand]);
+    expect(result).toEqual({ code: 2, stdout: "", stderr: "expected compact shadow matrix, collect, or compare\n",
+      requests: [], spawned: [],
+    });
+    expect(fixture.collected()).toBeUndefined();
   });
 
   it("reports an unknown arm before touching the collection checkout", async () => {
