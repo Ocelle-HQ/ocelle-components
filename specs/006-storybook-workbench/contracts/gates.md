@@ -29,9 +29,10 @@ found. After a successful build: `dist/index.json` missing or not JSON. After a 
 landing review L1-03, operator round `reviews/phase-2/round-2.md` O2-02, choice (a); FR-001's "configuration
 unreadable", the spec unchanged), checked before any finding is read from the output: a build ended by a signal
 (`storybook-build: could not run: the build was ended by a signal`), and Storybook's `MainFileEvaluationError` in the
-output (`storybook-build: could not run: storybook/.storybook/main.ts cannot be evaluated (<the cleaned output line
-that holds MainFileEvaluationError>)`); breaking plant `error-config-unreadable` (contracts/plants.md). Before the
-amendment both ended exit 1 with one `build-error` at `storybook/package.json`. The CLI check is the only signal of missing
+output. An evaluation failure emits `storybook-build: could not run: storybook/.storybook/main.ts cannot be evaluated (<detail>)`
+on one stderr line, with empty stdout. The detail is the actionable original error where available. The cleaned
+`MainFileEvaluationError` wrapper is the fallback. See the `error-config-unreadable` Plant in [contracts/plants.md](plants.md).
+Before the amendment both ended exit 1 with one `build-error` at `storybook/package.json`. The CLI check is the only signal of missing
 dependencies: the build itself gives none that names them (without the flag pnpm reinstalls them and the build passes;
 with it the script fails `storybook: not found`, exit 127; research.md R-09, spike § 1).
 
