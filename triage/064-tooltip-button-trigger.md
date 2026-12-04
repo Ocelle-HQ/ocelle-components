@@ -7,7 +7,9 @@ in_scope: [56]
 out_of_scope: [1, 7, 12, 16, 27, 30, 55, 57, 58, 61, 70, 71]
 semver: patch
 spec_prompt: "From issue #56 and triage/064-tooltip-button-trigger.md, support an icon-only ocelle-button in button mode as an ocelle-tooltip trigger in both default and describes modes. Prove the real inner button's accessible name, description and description ownership, hover and keyboard focus open and close, and Escape in both source and built strict-CSP harnesses. Document the supported composition in the README and preserve existing tooltip, button and host ARIA behavior."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T04:17:57Z
 ---
 
 # Triage 064: Describe an icon-only button through its tooltip
