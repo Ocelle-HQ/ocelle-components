@@ -1,0 +1,137 @@
+name: Isolated #33 Mutation delegation inventory
+
+on:
+  push:
+    branches: [codex/33-hosted-delegation-breakdown]
+
+permissions:
+  contents: read
+
+env:
+  PAYLOAD: 00cc49111b03ad95b1f212ce54a672c63a85c784
+  PAYLOAD_TREE: 2a46b60264a4006914aaf7dd2ad140dfb2e6a133
+  BASE: 7200ba9edcbdebe26fcfe2486a7831e60caf93ad
+  BASE_TREE: ba3661ab304c0b62835f965fcbbc2c3d9a767b58
+  FIXTURE_HEAD: dd0529bb69f6c74266f697ac4fa797dd4fc04f50
+  FIXTURE_TREE: a685d730d5e912c92fee61820937c8466e82caf1
+  FIXTURE_PATH: gates/test/integration/mutation.test.ts
+  FIXTURE_BLOB: fa82f8836c409884ff65b179d6916ba9e44ed243
+  PHASE_RED: 76ed6e622da468449e24476f7729d011fe45b5c7
+  PHASE_SCAFFOLD: be0b635dfb22e1ef4c238c3b3f6e6316106624b5
+  PRIOR_WORKFLOW: 23cbf63ebfd38f9ec603b143aa46364b934d6356
+  PRIOR_RUN: '47403086581'
+  PRIOR_JOB: '145286425114'
+  PRIOR_ARTIFACT: '15877302282'
+  PRIOR_ARTIFACT_SHA256: 5b6323ee2adcf9bd0c14dd927e307f4f8783f883064a66a71a8ab7b93403de2e
+  PRIOR_RUNNER_IMAGE: '20261129.29.1'
+  PROBE: tooling/speckit/bin/mutation-recheck-capability.ts
+  PROBE_SHA256: 7a877fdfb98de7a109a14d2329d7129a6b3054942a14b36a6ac8ae316b8ddda3
+
+jobs:
+  inventory:
+    name: Advisory capability inventory
+    if: github.repository == 'Ocelle-HQ/ocelle-components'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PAYLOAD }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '26.13.0'
+          package-manager-cache: false
+      - name: Inventory the pinned runner capability as an ordinary user
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/issue-33-capability"
+          mkdir "$out"
+          jq -n '{status: "unavailable", reason: "checkout-runtime-or-runner-image-unverified"}' > "$out/result.json"
+
+          test "$(git rev-parse HEAD)" = "$PAYLOAD"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$PAYLOAD_TREE"
+          for pin in "$BASE" "$FIXTURE_HEAD" "$PHASE_RED" "$PHASE_SCAFFOLD"; do
+            git merge-base --is-ancestor "$pin" "$PAYLOAD"
+          done
+          test "$(git rev-parse "$BASE^{tree}")" = "$BASE_TREE"
+          test "$(git rev-parse "$FIXTURE_HEAD^{tree}")" = "$FIXTURE_TREE"
+          test "$(git rev-parse "$FIXTURE_HEAD:$FIXTURE_PATH")" = "$FIXTURE_BLOB"
+          test "$(git hash-object --no-filters -- "$FIXTURE_PATH")" = "$FIXTURE_BLOB"
+          git merge-base --is-ancestor "$PAYLOAD" "$GITHUB_SHA"
+          test "$(git diff --name-only "$PAYLOAD" "$GITHUB_SHA")" = '.github/workflows/issue-33-capability-probe.yml'
+          test -z "$(git status --porcelain)"
+          printf '%s  %s\n' "$PROBE_SHA256" "$PROBE" | sha256sum --check
+          test "$(node --version)" = v26.13.0
+          test "$(id -u)" -ne 0
+          test "$ImageOS/$RUNNER_OS/$RUNNER_ARCH/$RUNNER_ENVIRONMENT" = ubuntu24/Linux/X64/github-hosted
+          test "$ImageVersion" = "$PRIOR_RUNNER_IMAGE"
+
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg workflow "$GITHUB_SHA" --arg job "$GITHUB_JOB" --arg payload "$PAYLOAD" \
+            --arg tree "$PAYLOAD_TREE" --arg base "$BASE" --arg probe "$PROBE_SHA256" --arg image "$ImageVersion" \
+            --arg priorWorkflow "$PRIOR_WORKFLOW" --arg priorRun "$PRIOR_RUN" --arg priorJob "$PRIOR_JOB" \
+            --arg priorArtifact "$PRIOR_ARTIFACT" --arg priorDigest "$PRIOR_ARTIFACT_SHA256" \
+            --arg fixture "$FIXTURE_HEAD" --arg fixtureTree "$FIXTURE_TREE" --arg fixtureBlob "$FIXTURE_BLOB" \
+            --arg red "$PHASE_RED" --arg scaffold "$PHASE_SCAFFOLD" \
+            '{run: $run, attempt: $attempt, workflow: $workflow, job: $job, payload: $payload,
+              tree: $tree, base: $base, probeSha256: $probe, runnerImageVersion: $image,
+              fixture: {head: $fixture, tree: $fixtureTree, blob: $fixtureBlob}, phase: {red: $red, scaffold: $scaffold},
+              prior: {workflow: $priorWorkflow, run: $priorRun, job: $priorJob, artifact: $priorArtifact, sha256: $priorDigest}}' > "$out/identity.json"
+
+          code=0
+          (
+            ulimit -f 16
+            timeout --signal=KILL 15s env -i PATH="$PATH" node --input-type=module - "$PROBE" "$PAYLOAD" "$PAYLOAD_TREE" "$BASE" <<'NODE'
+          import { readFileSync } from "node:fs";
+          import { resolve } from "node:path";
+          import { pathToFileURL } from "node:url";
+          const [probe, head, tree, base] = process.argv.slice(2);
+          const { inspectCapability, inspectDelegation } = await import(pathToFileURL(resolve(probe)));
+          const read = (file) => {
+            try { return readFileSync(file, "utf8"); } catch { return ""; }
+          };
+          const { status, reason } = inspectCapability({
+            platform: process.platform, uid: process.getuid?.(),
+            membership: read("/proc/self/cgroup"), mounts: read("/proc/self/mountinfo"),
+          }, inspectDelegation, () => false);
+          console.log(JSON.stringify({
+            kind: "advisory-delegation-observation", context: "declared-github-hosted",
+            checkout: { head, tree }, base, status, reason, ownedProcess: "not-run",
+          }));
+          process.exitCode = 2;
+          NODE
+          ) > "$out/raw.tmp" 2>/dev/null || code=$?
+
+          if [[ "$code" == 2 ]] && [[ "$(wc -c < "$out/raw.tmp")" -le 8192 ]] &&
+            jq -se --arg head "$PAYLOAD" --arg tree "$PAYLOAD_TREE" --arg base "$BASE" '
+              length == 1 and (.[0] |
+                keys == ["base", "checkout", "context", "kind", "ownedProcess", "reason", "status"] and
+                .kind == "advisory-delegation-observation" and .context == "declared-github-hosted" and
+                .checkout == {head: $head, tree: $tree} and .base == $base and
+                .status == "unavailable" and .ownedProcess == "not-run" and
+                (.reason | IN("requires-unprivileged-linux", "cgroup-v2-mount-unverified", "cgroup-read-only",
+                  "delegated-group-absent", "delegated-ancestry-unreadable", "delegated-ancestry-not-directory",
+                  "delegated-procs-unreadable", "delegated-procs-not-regular", "delegated-procs-owner-mismatch",
+                  "delegated-procs-access-denied", "delegated-subtree-control-unreadable",
+                  "delegated-subtree-control-not-regular", "delegated-subtree-control-owner-mismatch",
+                  "delegated-subtree-control-access-denied", "protected-authority-unverified")))
+            ' "$out/raw.tmp" >/dev/null; then
+            mv "$out/raw.tmp" "$out/result.json"
+          else
+            jq -n --argjson code "$code" '{status: "unavailable", reason: "probe-exit-or-receipt-unverified", probeExit: $code}' > "$out/result.json"
+            rm -f "$out/raw.tmp"
+          fi
+          cat "$out/result.json"
+          exit 2
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: issue-33-delegation-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/issue-33-capability/identity.json
+            ${{ runner.temp }}/issue-33-capability/result.json
+          if-no-files-found: warn
+          retention-days: 7
