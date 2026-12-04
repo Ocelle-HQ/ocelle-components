@@ -1,5 +1,19 @@
 # Plants of phase 1
 
+## Round 3 after integration
+
+Both list commands exited 0 and judged zero plants. The permanent phase-base comparison includes the main-branch lockfile update and therefore selects the entire inventory. Using the pinned integrated main revision isolates the current PR change and reproduces all 21 earlier affected selections. The full hosted Plants verdict remains required.
+
+```text
+$ pnpm run gate:plants -- --affected 7347079bdbc0b63a00d5e12ef9ea475ac934251d --list
+note: affected: every plant, by pnpm-lock.yaml (not mapped)
+plants: affected since 7347079bdbc0b63a00d5e12ef9ea475ac934251d: 326 of 326 plants selected, none judged (--list)
+$ pnpm run gate:plants -- --affected b8969c59182468be74687eb2b03e1aecba5a164a --list
+plants: affected since b8969c59182468be74687eb2b03e1aecba5a164a: 21 of 326 plants selected, none judged (--list)
+```
+
+## Original implementation
+
 - base: 7347079bdbc0b63a00d5e12ef9ea475ac934251d
 - command: `pnpm run gate:plants -- --affected 7347079bdbc0b63a00d5e12ef9ea475ac934251d --skip-container`
 - exit: pending when this receipt was recorded

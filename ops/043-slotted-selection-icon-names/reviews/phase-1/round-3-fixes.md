@@ -2,9 +2,13 @@
 
 | ID | Resolution | Red or mutation proof | Where |
 | --- | --- | --- | --- |
-| R3-01 | Planned | Three separate line 11 mutants fail on authored and owned `aria-hidden` values or an unwanted write. | `packages/elements/test/scenarios/selection-icon-names.ts` |
-| R3-02 | Planned | The line 21 filter, line 24 retention guard, and line 31 owner branch each have a failing browser witness. | `packages/elements/test/scenarios/selection-icon-names.ts` |
-| R3-03 | Planned | The line 54 attribute read mutant fails when an author update is queued immediately before a real release. | `packages/elements/test/scenarios/selection-icon-names.ts` |
+| R3-01 | fixed | Three exact line 11 mutations failed on authored and owned `aria-hidden` values or an unwanted write. [Controlled replay](round-3-mutant.log) | `packages/elements/test/scenarios/selection-icon-names.ts` |
+| R3-02 | fixed | The exact line 21 filter, line 24 retention guard, and line 31 owner block mutations each failed the corresponding browser assertion. [Controlled replay](round-3-mutant.log) | `packages/elements/test/scenarios/selection-icon-names.ts` |
+| R3-03 | fixed | The exact line 54 attribute name mutation failed when the author update was queued immediately before real release. [Controlled replay](round-3-mutant.log) | `packages/elements/test/scenarios/selection-icon-names.ts` |
+
+The signed test-only candidate is `e2f3da1d16f0ba8f06481bea745b5b1859df9121`. The unmodified helper passes all four new witnesses in both Chromium harnesses. The seven isolated mutation runs each exit 1 at the added assertion. These are coverage additions, with the phase's original product red retained. The built fixture allows its same-origin module only for the new lifecycle cases.
+
+The canonical replay passed. The original red and base overlay each retain the 24 named failures, and the final test selection passes at the candidate. Typecheck and scoped test lint passed. Six unchanged Action Row name and image controls and six listbox, tabs and segmented-choice keyboard controls passed across source and built Chromium. The pinned integration comparison still selects two Mutation shards. The affected Plants listings judged no cases. [Canonical replay](tdd-check.json) · [Plants listings](plants.md)
 
 ## Retained browser evidence
 
