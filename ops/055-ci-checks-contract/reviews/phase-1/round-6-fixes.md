@@ -1,0 +1,15 @@
+# Phase 1 review round 6 fixes
+
+| ID | Resolution | Red test | Where |
+| --- | --- | --- | --- |
+| R6-01 | fixed | The required verdict accepted rendered duplicate inventories without outer pipes, with trailing pipes only, and in the Helpers section with mixed edge syntax. Each should report exactly one duplicate table finding. | [Real verdict tests](../../../../gates/test/integration/plants.test.ts) · [Contract reader](../../../../gates/lib/ci-checks-contract.ts) |
+
+The signed tests-only commit `a2c7b78a6600cf7c2b51ff84b2776ca8ac08e37d` appended to the integration suite without changing its previous byte prefix. Canonical `red.sh 1 fix-6` recorded exactly the three intended assertions in 46.517 seconds. Each had complete passing case reports and received exit 0 where exit 1 was expected. Both outer-pipe controls, the ordinary prose and mismatched-width controls, and the canonical missing-trailing-pipe control passed. A cmark-gfm check rendered three tables for the duplicate fixtures and two for the ordinary prose and mismatched-width fixture. [Canonical red](red-fix-6.log)
+
+The reader now checks the remaining visible lines in each checked section for an adjacent header and delimiter with optional outer pipes. It compares widths using unescaped header separators and requires each delimiter cell to contain dashes with optional alignment colons and ASCII padding. The parser still requires fixed headers, strict outer pipes, and valid delimiters and rows for the canonical table. The correction is confined to the reader and its tests. [In-process reader controls](../../../../gates/test/ci-checks-contract.test.ts)
+
+The earlier affected-input integration assertion had an existing unsafe `any` assignment from `expect.stringMatching`. The only historical test edit adds a type cast to that matcher expression. The recorded assertion line and its single occurrence have identical bytes. TypeScript emits identical JavaScript for the signed red test file and the same file after the cast. The matching emitted SHA-256 is `e46d75deb41e6aa8374d4c0913e4af4cbdf16ba5032c065fe130af3e8ca6f02f`. The three behavioral reds predate the cast.
+
+The real aggregate suite passed all 33 tests, and its eight targeted cases passed again after the typing-only correction. The final in-process parser and registry selection passed 111 tests. Typecheck and the scoped Code and Test lint checks passed. The full affected catalog listed 331 cases, and the registry-only affected scratch run judged all 13 cases as expected. [Affected Plants](plants.md)
+
+A one-worker pinned Stryker probe in a detached checkout exercised the new parser lines 172–186 and 207–208 through the in-process contract and Plants job suites. All 67 mutants were killed. The standard hosted Mutation gate and the full canonical phase replay after integration remain due. Local evidence is in `/workspace/work/ocelle-tools/op055-fix6.DpZ4JI/scoped-mutation.json`, with `canonical-red.json`, `historic-bytes.log`, `green-tests.json` and `final-unit.log` in the same directory.
