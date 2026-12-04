@@ -10,7 +10,6 @@ let server: Served | undefined;
 let browser: Browser | undefined;
 
 beforeAll(async () => {
-  if (built === undefined) throw new Error("the strict-CSP fixture build is missing");
   if ("problem" in built) throw new Error(built.problem);
   server = await serve(built);
   browser = await launch();
