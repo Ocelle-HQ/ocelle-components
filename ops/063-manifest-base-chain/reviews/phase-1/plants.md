@@ -17,3 +17,9 @@ For fix 1, a clean scratch repository used an archive of the signed tests checkp
 ```text
 plants: affected since HEAD: 12 of 326 plants judged, every plant as expected; not the Plants check
 ```
+
+For fix 2, the folded-base listing above was re-run and matched exactly. A disposable repository used the signed fix-2 test tree and the exact corrected writer blob `7bd48caaf64d3dc6d8c25843d78172442aa9ea46` plus its CLI configuration. Only the 12 Manifest descriptors received trailing blank lines for affected selection. The diff with blank lines ignored was empty. The list selected exactly those 12 cases before the normal Plants runner judged them.
+
+```text
+plants: affected since HEAD: 12 of 326 plants judged, every plant as expected; not the Plants check
+```
