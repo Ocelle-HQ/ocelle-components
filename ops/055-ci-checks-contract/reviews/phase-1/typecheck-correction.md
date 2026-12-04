@@ -12,3 +12,5 @@ The tested candidate was `5fbdec0d42e73b811d15fc639016efdb240d7966`, tree `448a7
 | Test lint with the repository test ESLint config on `ci-checks-contract.test.ts` | Exit `0`, zero errors or warnings |
 
 The prior canonical replay and review receipts retain their recorded revisions. Full hosted Mutation and all required checks for the final PR head remain open under [T011](../../tasks.md#phase-1-check-the-ci-contract-against-the-registry).
+
+After integrating main `c105fc84`, the exact candidate `20ef29ac` passed full Typecheck and canonical replay. The seven replay groups preserved 41, 9, 2, 3, 1, 3 and 2 assertion identities. The final recorded head suite exited 0. [Canonical replay](tdd-check.json)
