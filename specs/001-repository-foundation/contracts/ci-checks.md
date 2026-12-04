@@ -9,38 +9,49 @@ Security (research.md R-16):
 - every `actions/checkout` step sets `persist-credentials: false`;
 - no job references a secret (`secrets.*`), including `GITHUB_TOKEN` beyond checkout's own use.
 
-| Check | Job runs | Checkout and limits |
-|---|---|---|
-| Typecheck | `pnpm run gate:typecheck` | |
-| Code lint | `pnpm run gate:lint` | |
-| Style lint | `pnpm run gate:style-lint` | |
-| Unit tests | `pnpm run gate:unit-tests` | |
-| Test lint | `pnpm run gate:test-lint` | |
-| Mutation testing | verdict job `mutation`: `needs: [mutation-plan, mutation-shard]`, `if: always()`; passes only when `mutation-plan` succeeded and `mutation-shard` succeeded, or was skipped because the plan had zero shards (research.md R-08) | |
-| Content security | `pnpm --filter "./packages/*" -r build && pnpm run gate:csp` | |
-| Prefix | `pnpm -r build && pnpm run gate:prefix` | |
-| Story config copies | `pnpm run gate:config-copies` | |
-| Install and pins | `pnpm run gate:pins` | |
-| Sign-off | `pnpm run gate:signoff -- --range ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}` | `fetch-depth: 0` |
-| Contrast | `pnpm run gate:contrast` (job id `contrast`; since 002) | |
-| Brand rules | `pnpm run gate:brand-rules` (job id `brand-rules`; since 002) | |
-| Custom-elements manifest | `pnpm run gate:manifest` (job id `manifest`; since 005) | |
-| Storybook build | `pnpm run gate:storybook-build` (job id `storybook-build`; since 006) | |
-| Visual regression | `pnpm run gate:visual -- --engine both --remove-docker-image` (job id `visual`; since 006); then the pin record step, uploaded as the artifact `pin-record`, and on failure the artifact `visual` (`storybook/.visual/`) (006 contracts/gates.md § The registry) | |
-| Accessibility | `pnpm run gate:axe` (job id `axe`; since 006) | |
-| Sandbox paths | `pnpm run gate:sandbox-paths` (job id `sandbox-paths`; since op 023); binary files are skipped by content alone, so no `.gitattributes` exempts a file (op 023 operator round 4) | |
-| Plants | verdict job `plants`: `needs: [plants-plan, plants-shard]`, `if: always()`; downloads every `plant-shard-*` artifact into `storybook/.visual/plant-shards/` (`actions/download-artifact` pinned by SHA, `merge-multiple`) and runs `pnpm run gate:plants -- --verdict storybook/.visual/plant-shards` (since 006; 006 contracts/gates.md § The registry) | |
+## Required checks
 
-Helper jobs of the mutation gate (research.md R-08; listed as `helperJobs` in `gates/gates.json`) and of the plant job
-(since 006; listed as `plantHelperJobs` in `gates/lib/registry.ts`, 006 contracts/gates.md § The registry), not checks
-that the ruleset requires:
+Gate IDs: 18
+Required check names: 19
+
+| Check | Job id | Job runs | Checkout and limits |
+| --- | --- | --- | --- |
+| Typecheck | `typecheck` | `pnpm run gate:typecheck` | |
+| Code lint | `lint` | `pnpm run gate:lint` | |
+| Style lint | `style-lint` | `pnpm run gate:style-lint` | |
+| Unit tests | `unit-tests` | verdict job `unit-tests`: checks helper results, downloads the inventory and shard reports, and runs `node gates/bin/test-shards.ts verify "$RUNNER_TEMP/unit-test-plan.json" "$RUNNER_TEMP/unit-test-results" "${args[@]}"`, passing the full-suite report when comparison is requested | |
+| Test lint | `test-lint` | `pnpm run gate:test-lint` | |
+| Mutation testing | `mutation` | verdict job `mutation`: `needs: [mutation-plan, mutation-shard]`, `if: always()`; passes only when `mutation-plan` succeeded and `mutation-shard` succeeded, or was skipped because the plan had zero shards (research.md R-08) | |
+| Content security | `csp` | `pnpm --filter "./packages/*" -r build && pnpm run gate:csp` | |
+| Prefix | `prefix` | `pnpm -r build && pnpm run gate:prefix` | |
+| Story config copies | `config-copies` | `pnpm run gate:config-copies` | |
+| Install and pins | `pins` | `pnpm run gate:pins` | |
+| Sign-off | `signoff` | `pnpm run gate:signoff -- --range ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}` | `fetch-depth: 0` |
+| Contrast | `contrast` | `pnpm run gate:contrast` (job id `contrast`; since 002) | |
+| Brand rules | `brand-rules` | `pnpm run gate:brand-rules` (job id `brand-rules`; since 002) | |
+| Custom-elements manifest | `manifest` | `pnpm run gate:manifest` (job id `manifest`; since 005) | |
+| Storybook build | `storybook-build` | `pnpm run gate:storybook-build` (job id `storybook-build`; since 006) | |
+| Visual regression | `visual` | `pnpm run gate:visual -- --engine both --remove-docker-image` (job id `visual`; since 006); then the pin record step, uploaded as the artifact `pin-record`, and on failure the artifact `visual` (`storybook/.visual/`) (006 contracts/gates.md § The registry) | |
+| Accessibility | `axe` | `pnpm run gate:axe` (job id `axe`; since 006) | |
+| Sandbox paths | `sandbox-paths` | `pnpm run gate:sandbox-paths` (job id `sandbox-paths`; since op 023); binary files are skipped by content alone, so no `.gitattributes` exempts a file (op 023 operator round 4) | |
+| Plants | `plants` | verdict job `plants`: `needs: [plants-plan, plants-shard]`, `if: always()`; downloads every `plant-shard-*` artifact into `storybook/.visual/plant-shards/` (`actions/download-artifact` pinned by SHA, `merge-multiple`) and runs `pnpm run gate:plants -- --verdict storybook/.visual/plant-shards` (since 006; 006 contracts/gates.md § The registry) | |
+
+## Helper jobs
+
+The Unit tests and Mutation testing helpers are declared as `helperJobs` in `gates/gates.json`. The Plants helpers
+are declared as `plantHelperJobs` in `gates/lib/registry.ts`. The ruleset requires the verdict jobs.
 
 | Job id | Runs | Checkout and limits |
-|---|---|---|
+| --- | --- | --- |
+| `unit-tests-plan` | Runs `node gates/bin/test-shards.ts plan "$RUNNER_TEMP/unit-test-plan.json" 6`, outputs the shard indices, and uploads `unit-test-plan` | |
+| `unit-tests-shard` | Runs the matrix from `unit-tests-plan` with `fail-fast: false`. Downloads `unit-test-plan`, runs `node gates/bin/test-shards.ts run "$RUNNER_TEMP/unit-test-plan.json" "$SHARD" "$RUNNER_TEMP/result.json"`, and always uploads `unit-test-shard-<index>` | |
+| `unit-tests-full` | Runs `pnpm run gate:unit-tests --reporter=./gates/reporters/unit-test-inventory.ts`, writes `OCELLE_TEST_REPORT`, and always uploads `unit-test-full` | Same-repository pull requests with the `<!-- verify-unit-test-parity -->` marker only |
 | `mutation-plan` | `pnpm run gate:mutation -- --base ${{ github.event.pull_request.base.sha }} --plan`; outputs the shards (the JSON array on stdout, unchanged; the cut count `--plan` writes to stderr only reaches the job log, research.md R-08) | `fetch-depth: 0` |
 | `mutation-shard` | matrix over the plan's shards, skipped when there are none: `pnpm run gate:mutation -- --base ${{ github.event.pull_request.base.sha }} --files <the shard's files>`, the shard's `files` value passed unchanged (its comma-separated entries, `path` or `path:start-end`, research.md R-08) | `fetch-depth: 0`; `timeout-minutes: 10` per shard, or 75 for a shard with a `packages/elements/src/` entry (op 015, 2026-11-15; FR-013 amendment; mission 010 operator rounds 6 and 8, 2026-11-18) |
 | `plants-plan` | `pnpm --silent run gate:plants -- --plan`, the shard numbers as the job output `shards` (since 006) | |
 | `plants-shard` | matrix `shard: ${{ fromJSON(needs.plants-plan.outputs.shards) }}`, `fail-fast: false`; `df -h /`; the toolset removal step with `df -h /`; `pnpm run gate:plants -- --shard "$SHARD"` with `SHARD` from the matrix and `OCELLE_VISUAL_ENGINE=both`; `df -h /` always; uploads `plant-shard-<k>` (`storybook/.visual/plant-shards/<k>.json`) always and `plants-<k>` (`storybook/.visual/plants/`) on failure (since 006) | |
+
+## Workflow setup and ruleset
 
 Every job: checkout (`persist-credentials: false`), Node and pnpm from the pins, restore (never save) the pnpm store
 and Playwright cache, `pnpm run setup:online`.
@@ -53,16 +64,16 @@ browser cache under a key from the pinned Playwright version, the keys `ci.yml` 
 caches saved on their base branch, so after the first run on `main` every pull request starts with both caches.
 It is not a gate, reports no check that the ruleset requires, and the registry check does not read it.
 
-The set of gate job ids (one per row of the first table but Plants; for Mutation testing the verdict job `mutation`,
-not its helper jobs) equals the gate ids of `gates/gates.json` and the FR-020 list `fr020` of `gates/lib/registry.ts`:
-the eleven gates of this feature's FR-020 plus `contrast` and `brand-rules` of 002 FR-020, `manifest` of 005
-FR-009, `storybook-build`, `visual` and `axe` of 006 FR-020, and `sandbox-paths` of op 023, eighteen in all. The plant job
-checks this (research.md R-10).
+Plants checks the current required rows and their job names against `gates/gates.json` and the CI workflow. The gate ID
+count excludes Plants, and the required check count includes it. Plants also compares the gate IDs with `fr020` in
+`gates/lib/registry.ts` and verifies that each declared helper is documented and exists in the workflow.
 
 Required checks: a ruleset (or branch protection) on `main` requires the nineteen check names of the first table. The
 operator configures it in the feature verification (plan.md § Verification); `gates/README.md` lists the same
 nineteen names. The registry check cannot stop one pull request from removing a gate from `ci.yml`, `gates.json` and
 `registry.ts` together; the ruleset does, since the removed check then never reports.
+
+## Historical notes
 
 Mission 002 (specs/002-design-tokens, note of 2026-11-04, landing review L1-02 of PR #19): 002 FR-020 added the
 `Contrast` and `Brand rules` checks, so the first table has fourteen rows (it had twelve). The ruleset on `main` must
