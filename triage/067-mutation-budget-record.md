@@ -7,7 +7,9 @@ in_scope: [39]
 out_of_scope: [23, 30, 33, 35, 38, 40, 42, 55]
 semver: none
 spec_prompt: "From #39 and triage/067-mutation-budget-record.md, append a dated R-08 record of the historical 45-minute element-shard limit and the current 75-minute element or 10-minute other job limits, and name the gate's elementSource predicate in the existing CI comment while preserving the executable workflow and its tests."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T04:41:28Z
 ---
 
 # Triage 067: Record the current Mutation shard limits
