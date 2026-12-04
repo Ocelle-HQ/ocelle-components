@@ -144,6 +144,40 @@ describe("plant job (gates/bin/plants.ts)", () => {
     expect(await verdict()).toEqual({ code: 1, stdout: [`${contractPath}: plants: invalid-ci-contract: ${problem}`, `plants: 1 problem in ${String(count)} plants`], stderr: [] });
   }, timeout);
 
+  it.each([
+    {
+      variant: "a comment splitting the required heading marker",
+      original: "## Required checks",
+      replacement: "#<!-- separator --># Required checks",
+      problem: "## Required checks must appear exactly once",
+    },
+    {
+      variant: "a comment inside the required table delimiter",
+      original: "| --- | --- | --- | --- |",
+      replacement: "| --- | --- | <!-- separator --> --- | --- |",
+      problem: "Required checks has a malformed table delimiter",
+    },
+  ])("--verdict rejects $variant with all reports passing", async ({ original, replacement, problem }) => {
+    const { root, count, verdict } = await contractVerdict();
+    const path = join(root, contractPath);
+    write(path, readFileSync(path, "utf8").replace(original, replacement));
+    expect(await verdict()).toEqual({
+      code: 1,
+      stdout: [`${contractPath}: plants: invalid-ci-contract: ${problem}`, `plants: 1 problem in ${String(count)} plants`],
+      stderr: [],
+    });
+  }, timeout);
+
+  it("--verdict accepts inline comments in the heading text and a descriptive cell", async () => {
+    const { root, count, verdict } = await contractVerdict();
+    const path = join(root, contractPath);
+    const commented = readFileSync(path, "utf8")
+      .replace("## Required checks", "## Required checks <!-- heading note -->")
+      .replace("`pnpm run gate:typecheck` | |", "`pnpm run gate:typecheck` <!-- job note --> | |");
+    write(path, commented);
+    expect(await verdict()).toEqual({ code: 0, stdout: [`plants: ${String(count)} plants of 18 gates and the registry judged, every plant as expected`], stderr: [] });
+  }, timeout);
+
   it("--verdict uses visible inventory with comments, examples, quoted names and escaped descriptions", async () => {
     const { root, count, verdict } = await contractVerdict();
     const path = join(root, contractPath);
