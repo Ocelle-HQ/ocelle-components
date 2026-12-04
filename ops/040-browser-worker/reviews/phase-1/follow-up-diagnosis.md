@@ -77,3 +77,9 @@ The six current controls all completed the file. The historical interruption rem
 The current plan JSON SHA-256 is `591f772e90ecf37978923754cdc00d7f6f6377143f3c274528516d947e0903d8`. The current shard 1 result JSON SHA-256 is `8465d6a210a9d9bb553749fd1e5a7888d21fdb2ceb49db3749e85b846896624f`.
 
 The initially slow [shard 0](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47392623306/job/145250047190) succeeded and artifact `15873966347` accounts for 65/65 assignments with zero runner errors. At 18:24:52 UTC the [shard 2](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47392623306/job/145250047004) test step was still executing after 26m 07s, within the prior successful 28m 08s test step for its identical ordered 67-file inventory. List-detail had completed in shard 1. The #97 historical cause and T002–T004 remain open.
+
+## Post-#30 landing control
+
+[PR #143 run 47398170006](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47398170006), attempt 1, planned Chromium list-detail in shard 1 at synthetic merge `c87562e62db995dcea4930ab837bbbb200f86817`. The plan and [successful shard result](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47398170006/job/145269440417) agree on the revision and all 66 project/file identities. The result has zero runner errors. The affected file passed all 55 tests in 28.244 seconds, with zero pending or file errors. This is the first passing observation here with 66 assigned files. The preceding passing inventories had 65. It supplies no failure to attribute, so T002–T004 remain open.
+
+The GitHub artifact API ZIP digests matched both downloaded archives. Plan artifact `15873712860` JSON SHA-256 `c37b0bacf31dbc3d5123f619094f3591cf7baff4454155388fe1f2027a95f2d5`. Shard result artifact `15878187225` JSON SHA-256 `0685848efa219dde3931c58c730e1674ba7d051e08d8c2b417200ba81f0a8a45`.
