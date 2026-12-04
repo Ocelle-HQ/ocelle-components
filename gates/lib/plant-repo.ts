@@ -229,7 +229,7 @@ export function parseCommits(text: string): CommitSpec[] {
       } else if (key === "secret") {
         // A split gives at least one item, so the rule is always a string.
         const [rule, path = "", extra] = value.split(" ") as [string, ...string[]];
-        if (!secretRules.includes(rule as SecretRule) || !inside(path) || extra !== undefined) {
+        if (!secretRules().includes(rule as SecretRule) || !inside(path) || extra !== undefined) {
           throw new Error(`${at}: secret ${value} must name a secret-scan rule and a path`);
         }
         secrets.push({ rule, path });

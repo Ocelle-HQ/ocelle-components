@@ -15,7 +15,7 @@ import type { Io } from "../lib/cli.ts";
 import { emit } from "../lib/findings.ts";
 import { gapRowFindings, gapRowsPath, gapTablePath, manifestElements, parseGapRows, parseGapTable, tokenNames } from "../lib/gap-rows.ts";
 import type { GapInputs, GapRow, Members, TableRow } from "../lib/gap-rows.ts";
-import { readiness } from "../lib/release-readiness.ts";
+import { byCodeUnit, readiness } from "../lib/release-readiness.ts";
 import type { ReleasePackage } from "../lib/release-readiness.ts";
 import { logScanner, parseAllowlist, scanArgs, secretFindings } from "../lib/secret-scan.ts";
 import type { AllowEntry, SecretHit } from "../lib/secret-scan.ts";
@@ -155,7 +155,7 @@ async function verdict(argv: readonly string[], io: Io): Promise<number> {
     // Stryker disable next-line all: process boundary, covered by gate:plants: gates/plants/release-readiness/fail-tag-mismatch (the --tag of its args reaches the verdict)
     ...(tag === undefined ? {} : { tag }),
     // Stryker disable next-line all: process boundary, covered by gate:plants: gates/plants/release-readiness/fail-changelog-missing-element (the manifest's tags, sorted, reach the changelog check)
-    elementTags: [...inputs.elements.keys()].sort(),
+    elementTags: [...inputs.elements.keys()].sort(byCodeUnit),
     // Stryker disable next-line all: process boundary, covered by gate:plants: gates/plants/release-readiness/fail-changelog-missing-token-group (the token source's names reach the changelog check)
     tokens: [...inputs.tokens],
     gap: { ...gap, total: table.length },

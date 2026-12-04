@@ -94,6 +94,12 @@ describe("configurationSet", () => {
     expect([mayBeAbsent("specs/verification.md"), mayBeAbsent("specs/a/b/verification.md"), mayBeAbsent("specs/a/verification.mdx"), mayBeAbsent("xspecs/a/verification.md")]).toEqual([false, false, false, false]);
   });
 
+  // Phase 2 review round 3 (O3-02): the spec dirs and the stylesheets default to none, so the set then holds no
+  // verification.md and no stylesheet of packages/styles/src/ beyond the fixed entries.
+  it("adds no spec verification.md and no stylesheet when none is given", () => {
+    expect(configurationSet(["packages/tokens"])).toEqual(configurationSet(["packages/tokens"], [], []));
+  });
+
   it("holds no built, generated, cached or installed Storybook directory, and not the exceptions file (made per root)", () => {
     const set = configurationSet([]);
     const outside = ["storybook/dist", "storybook/.generated", "storybook/.visual", "storybook/.cache", "storybook/node_modules", "storybook/test", "storybook/a11y-exceptions.json", "storybook"];

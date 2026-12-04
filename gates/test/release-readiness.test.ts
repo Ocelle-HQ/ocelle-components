@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Finding } from "../lib/findings.ts";
 import { describeEvidence, evidenceMet, gapRowFindings, manifestElements, parseGapRows, parseGapTable, tokenNames } from "../lib/gap-rows.ts";
 import type { Evidence, GapInputs, GapRow, Members, TableRow } from "../lib/gap-rows.ts";
-import { changelogFindings, readiness, uncoveredTokens, versionFindings } from "../lib/release-readiness.ts";
+import { byCodeUnit, changelogFindings, readiness, uncoveredTokens, versionFindings } from "../lib/release-readiness.ts";
 import type { ReadinessInput, ReleasePackage } from "../lib/release-readiness.ts";
 import { lineHits, logScanner, parseAllowlist, plantedSecret, scanArgs, scanLog, secretFindings, secretRules } from "../lib/secret-scan.ts";
 import type { AllowEntry, SecretHit, SecretRule } from "../lib/secret-scan.ts";
@@ -50,7 +50,7 @@ const values: Readonly<Record<string, { readonly rule: SecretRule; readonly valu
 
 describe("secretRules (research.md R-08)", () => {
   it("are the ten rules of R-08, in its order", () => {
-    expect(secretRules).toEqual([
+    expect(secretRules()).toEqual([
       "npm-token", "github-token", "private-key", "aws-key-id", "slack-token",
       "anthropic-key", "openai-key", "google-api-key", "npmrc-auth", "env-assignment",
     ]);
@@ -844,6 +844,17 @@ describe("changelogFindings: the dated entry of the version", () => {
     expect(changelogFindings(released(), "1.0.0", tags, names)).toEqual([
       at("tokens", "changelog-missing-token", "does not name, in full or by a `--ocelle-<prefix>-*` mention: shadow (--ocelle-shadow-raised, --ocelle-shadow-overlay), zeta (--ocelle-zeta)"),
     ]);
+  });
+});
+
+// Phase 2 review round 3 (O3-01, SonarCloud typescript:S2871): the gate sorts the manifest's element tags with this
+// comparator, whose order the changelog-missing-element message shows; the locale would put `ocelle-a_b` first.
+describe("byCodeUnit: the order of the element tags", () => {
+  it("orders by UTF-16 code units, not by the locale, and gives 0 for equal names", () => {
+    expect({
+      sorted: ["ocelle-ab", "ocelle-a_b", "ocelle-a-b"].sort(byCodeUnit),
+      signs: [byCodeUnit("a", "b"), byCodeUnit("b", "a"), byCodeUnit("a", "a")],
+    }).toEqual({ sorted: ["ocelle-a-b", "ocelle-a_b", "ocelle-ab"], signs: [-1, 1, 0] });
   });
 });
 

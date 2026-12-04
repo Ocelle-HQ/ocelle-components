@@ -49,25 +49,41 @@ function isEnv(path: string): boolean {
   return name.startsWith(".env.") || name.endsWith(".env");
 }
 
-const rules: readonly Rule[] = [
-  { name: "npm-token", pattern: /(?<![A-Za-z0-9_])npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])/g, marker: "npm_" },
-  { name: "github-token", pattern: /(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{82})(?![A-Za-z0-9_])/g },
-  { name: "private-key", pattern: /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/g, marker: "PRIVATE KEY-----" },
-  { name: "aws-key-id", pattern: /(?<![A-Za-z0-9])AKIA[A-Z0-9]{16}(?![A-Za-z0-9])/g, marker: "AKIA" },
-  { name: "slack-token", pattern: /(?<![A-Za-z0-9])xox[abpr]-[A-Za-z0-9-]{10,}/g, marker: "xox" },
-  { name: "anthropic-key", pattern: /(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{32,}/g, marker: "sk-ant-" },
-  { name: "openai-key", pattern: /(?<![A-Za-z0-9])sk-proj-[A-Za-z0-9_-]{32,}/g, marker: "sk-proj-" },
-  { name: "google-api-key", pattern: /(?<![A-Za-z0-9_-])AIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g, marker: "AIza" },
-  { name: "npmrc-auth", pattern: /_auth(?:Token)?\s*=\s*(?!["']?\$\{)["']?[^\s"'$][^\s"']*/g, marker: "_auth", applies: isNpmrc },
-  {
-    name: "env-assignment",
-    pattern: /^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)\s*=\s*(?!\$\{)(?!(["'])\1\s*$)\S.*$/g,
-    applies: isEnv,
-  },
-];
+/**
+ * The rules, in the order of research.md R-08. A function, not a module constant: a constant's mutants are static and
+ * run every test file (spec 001 research.md R-08), these only the tests that call it.
+ */
+function rules(): readonly Rule[] {
+  return [
+    // Stryker disable next-line StringLiteral: equivalent, an empty marker is in every line, so ruleHits never skips the rule on it and the pattern alone finds the same hits
+    { name: "npm-token", pattern: /(?<![A-Za-z0-9_])npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])/g, marker: "npm_" },
+    { name: "github-token", pattern: /(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{82})(?![A-Za-z0-9_])/g },
+    // Stryker disable next-line StringLiteral: equivalent, an empty marker is in every line, so ruleHits never skips the rule on it and the pattern alone finds the same hits
+    { name: "private-key", pattern: /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/g, marker: "PRIVATE KEY-----" },
+    // Stryker disable next-line StringLiteral: equivalent, an empty marker is in every line, so ruleHits never skips the rule on it and the pattern alone finds the same hits
+    { name: "aws-key-id", pattern: /(?<![A-Za-z0-9])AKIA[A-Z0-9]{16}(?![A-Za-z0-9])/g, marker: "AKIA" },
+    // Stryker disable next-line StringLiteral: equivalent, an empty marker is in every line, so ruleHits never skips the rule on it and the pattern alone finds the same hits
+    { name: "slack-token", pattern: /(?<![A-Za-z0-9])xox[abpr]-[A-Za-z0-9-]{10,}/g, marker: "xox" },
+    // Stryker disable next-line StringLiteral: equivalent, an empty marker is in every line, so ruleHits never skips the rule on it and the pattern alone finds the same hits
+    { name: "anthropic-key", pattern: /(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{32,}/g, marker: "sk-ant-" },
+    // Stryker disable next-line StringLiteral: equivalent, an empty marker is in every line, so ruleHits never skips the rule on it and the pattern alone finds the same hits
+    { name: "openai-key", pattern: /(?<![A-Za-z0-9])sk-proj-[A-Za-z0-9_-]{32,}/g, marker: "sk-proj-" },
+    // Stryker disable next-line StringLiteral: equivalent, an empty marker is in every line, so ruleHits never skips the rule on it and the pattern alone finds the same hits
+    { name: "google-api-key", pattern: /(?<![A-Za-z0-9_-])AIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g, marker: "AIza" },
+    // Stryker disable next-line StringLiteral: equivalent, an empty marker is in every line, so ruleHits never skips the rule on it and the pattern alone finds the same hits
+    { name: "npmrc-auth", pattern: /_auth(?:Token)?\s*=\s*["']?[^\s"'$][^\s"']*/g, marker: "_auth", applies: isNpmrc },
+    {
+      name: "env-assignment",
+      pattern: /^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)\s*=\s*(?!\$\{)(?!(["'])\1\s*$)\S.*/gs,
+      applies: isEnv,
+    },
+  ];
+}
 
-/** The rule names, in the order of research.md R-08. */
-export const secretRules: readonly SecretRule[] = rules.map((rule) => rule.name);
+/** The rule names, in the order of research.md R-08. A function, for the reason rules() is one. */
+export function secretRules(): readonly SecretRule[] {
+  return rules().map((rule) => rule.name);
+}
 
 /** One hit of an added line: the rule and the SHA-256 (hex) of the matched text, never the text itself. */
 export interface LineHit {
@@ -96,16 +112,21 @@ function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
-/** The hits of one added line of the file at `path`. */
-export function lineHits(path: string, line: string): LineHit[] {
+/** The hits of one added line of the file at `path` under these rules. */
+function ruleHits(ruleSet: readonly Rule[], path: string, line: string): LineHit[] {
   const hits: LineHit[] = [];
-  for (const rule of rules) {
+  for (const rule of ruleSet) {
     if (rule.applies !== undefined && !rule.applies(path)) continue;
     // Stryker disable next-line ConditionalExpression: equivalent, the marker is a shortcut only: every match of a rule's pattern holds its marker, so dropping the test (false) finds the same hits
     if (rule.marker !== undefined && !line.includes(rule.marker)) continue;
     for (const match of line.matchAll(rule.pattern)) hits.push({ rule: rule.name, valueSha256: sha256(match[0]) });
   }
   return hits;
+}
+
+/** The hits of one added line of the file at `path`. */
+export function lineHits(path: string, line: string): LineHit[] {
+  return ruleHits(rules(), path, line);
 }
 
 /** The path of a `+++ b/<path>` header line (unquoting git's C-style quoting), or undefined for `/dev/null`. */
@@ -127,6 +148,8 @@ export interface LogScanner {
 
 /** A new scanner: added lines only (hunk lines counted, so a `+++` line inside a hunk is content), headers skipped. */
 export function logScanner(): LogScanner {
+  // Built once per scan, not once per line.
+  const ruleSet = rules();
   const hits: SecretHit[] = [];
   const commits = new Set<string>();
   // Stryker disable next-line StringLiteral: equivalent, scanArgs' --format=commit %H writes a commit line before each commit's diff, so no hit takes this initial value
@@ -140,7 +163,7 @@ export function logScanner(): LogScanner {
       const mark = line[0];
       if (mark === "+") {
         newLeft -= 1;
-        if (path !== undefined) for (const hit of lineHits(path, line.slice(1))) hits.push({ commit, path, ...hit });
+        if (path !== undefined) for (const hit of ruleHits(ruleSet, path, line.slice(1))) hits.push({ commit, path, ...hit });
       } else if (mark === "-") {
         oldLeft -= 1;
       } else if (mark === " " || line === "") {
@@ -201,7 +224,7 @@ export function parseAllowlist(text: string): AllowEntry[] {
       if (typeof item[field] !== "string" || item[field] === "") throw new Error(`${at}: ${field} must be a non-empty string`);
     }
     const { path, rule, valueSha256, reason } = item as Record<string, string>;
-    if (!(secretRules as readonly string[]).includes(String(rule))) throw new Error(`${at}: rule ${String(rule)} is not a secret-scan rule`);
+    if (!(secretRules() as readonly string[]).includes(String(rule))) throw new Error(`${at}: rule ${String(rule)} is not a secret-scan rule`);
     if (!/^[0-9a-f]{64}$/.test(String(valueSha256))) throw new Error(`${at}: valueSha256 must be 64 lower-case hex digits`);
     if (typeof reason !== "string") throw new Error(`${at}: reason must be a string`);
     return { path: String(path), rule: String(rule), valueSha256: String(valueSha256), reason };
