@@ -24,7 +24,8 @@ export function isAffectedManifest(path: string): boolean {
 }
 
 function object(value: unknown): value is Fields {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  // Only parsed JSON values reach this guard. Object preserves their identity only for objects and arrays.
+  return Object(value) === value && !Array.isArray(value);
 }
 
 const string = (value: unknown): boolean => typeof value === "string";
@@ -75,7 +76,8 @@ function additionalElementExports(base: unknown, current: unknown): boolean {
       matched += 1;
       continue;
     }
-    if (!/^\.\/ocelle-[a-z\d]+(?:-[a-z\d]+)*\.js$/.test(key) || target !== `./dist/${key.slice(2)}`) return false;
+    const name = key.slice(2);
+    if (!/^ocelle-[a-z\d]+(?:-[a-z\d]+)*\.js$/.test(name) || target !== `./dist/${name}`) return false;
     added += 1;
   }
   return matched === original.length && added > 0;

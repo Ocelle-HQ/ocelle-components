@@ -416,6 +416,8 @@ const publishedPackage = /^packages\/(?:elements|tokens|styles)\//;
 const publishedDocs = /^packages\/(?:elements|tokens|styles)\/(README|CHANGELOG)\.md$/;
 const vitestReaders = ["typecheck", "lint", "unit-tests", "mutation"];
 const elementsExportReaders = [...vitestReaders, "manifest", "storybook-build", "visual", "axe"];
+// Stryker disable next-line ArrayDeclaration: equivalent, the replacement sentinel is neither a registered gate ID nor a gate/case Plant name.
+const noAffectedPlants: readonly string[] = [];
 
 /**
  * The plants a path that is not a no-plant path selects, or the reason it selects the full set (plan.md *Path classes*
@@ -423,7 +425,7 @@ const elementsExportReaders = [...vitestReaders, "manifest", "storybook-build", 
  */
 function pathPlants(path: string, input: AffectedInput): readonly string[] | FullReason {
   const families = (ids: readonly string[]): string[] => input.plants.filter(({ name }) => ids.some((id) => name.startsWith(`${id}/`))).map(({ name }) => name);
-  const releaseFamilies = (required: readonly string[], other: readonly string[] = []): readonly string[] | FullReason => {
+  const releaseFamilies = (required: readonly string[], other: readonly string[] = noAffectedPlants): readonly string[] | FullReason => {
     if (required.some((id) => !input.plants.some(({ name }) => name.startsWith(`${id}/`)))) return "not mapped";
     return families([...required, ...other]);
   };
@@ -433,12 +435,12 @@ function pathPlants(path: string, input: AffectedInput): readonly string[] | Ful
     const readiness = docs === "CHANGELOG" && input.gates.includes("release-readiness") ? ["release-readiness"] : [];
     return releaseFamilies([...pack, ...readiness]);
   }
-  if (noPlantPath(path)) return [];
+  if (noPlantPath(path)) return noAffectedPlants;
   if (path === "vitest.config.ts" && input.rootVitestModified === true) return families(vitestReaders);
   if (isAffectedManifest(path)) {
     const impact = manifestImpact(path, input.manifestChanges?.get(path));
-    if (impact === "formatting") return [];
-    if (impact === "description") return publishedPackage.test(path) ? releaseFamilies(pack) : [];
+    if (impact === "formatting") return noAffectedPlants;
+    if (impact === "description") return publishedPackage.test(path) ? releaseFamilies(pack) : noAffectedPlants;
     if (impact === "elements-exports") return releaseFamilies(pack, elementsExportReaders);
     return "not mapped";
   }
