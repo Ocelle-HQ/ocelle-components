@@ -1,3 +1,4 @@
+import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildRepoTree } from "../../lib/plant-repo.ts";
@@ -20,4 +21,133 @@ describe("manifest gate in a plant tree", () => {
     },
     120_000,
   );
+});
+
+const grandOrigin = { module: "src/chain/grand.ts", name: "Grand" };
+
+function expectedDeclaration() {
+  const grand = { name: "grand", description: "The grand property.", type: { text: "string" }, inheritedFrom: grandOrigin };
+  return {
+    name: "Chain",
+    kind: "class",
+    tagName: "ocelle-chain",
+    customElement: true,
+    description: "The chain.",
+    superclass: { module: "/src/form-control.ts", name: "Middle" },
+    attributes: [{ ...grand, fieldName: "grand" }],
+    members: [
+      { name: "middle", kind: "field", description: "The middle property.", type: { text: "string" }, inheritedFrom: { module: "src/form-control.ts", name: "Middle" } },
+      { ...grand, kind: "field", privacy: "public", attribute: "grand", reflects: true },
+    ],
+    events: [{ name: "grand-changed", description: "The grand event.", type: { text: "CustomEvent<string>" }, inheritedFrom: grandOrigin }],
+    slots: [],
+    cssParts: [],
+    cssProperties: [],
+  };
+}
+
+function chainRoot(): string {
+  const root = tempDir("manifest-chain");
+  const src = join(root, "packages/elements/src");
+  mkdirSync(join(src, "chain"), { recursive: true });
+  writeFileSync(join(src, "ocelle-chain.ts"), `import { Middle } from "./form-control.ts";
+/** The chain.
+ * @tagname ocelle-chain
+ */
+export class Chain extends Middle {}
+`);
+  writeFileSync(join(src, "form-control.ts"), `import { Grand } from "./chain/grand.ts";
+/** Middle. */
+export class Middle extends Grand {
+  /** The middle property. */
+  declare middle: string;
+}
+`);
+  writeFileSync(join(src, "chain/grand.ts"), `import { LitElement } from "lit";
+/** The grandbase.
+ * @fires {CustomEvent<string>} grand-changed - The grand event.
+ */
+export class Grand extends LitElement {
+  static override properties = { grand: { type: String, reflect: true } };
+  /** The grand property. */
+  declare grand: string;
+}
+`);
+  return root;
+}
+
+function writeExpected(root: string, declaration: ReturnType<typeof expectedDeclaration>): void {
+  const path = "src/ocelle-chain.ts";
+  const expected = {
+    schemaVersion: "1.0.0",
+    readme: "",
+    modules: [{
+      kind: "javascript-module",
+      path,
+      declarations: [declaration],
+      exports: [{ kind: "js", name: "Chain", declaration: { name: "Chain", module: path } }],
+    }],
+  };
+  writeFileSync(join(root, "packages/elements/custom-elements.json"), JSON.stringify(expected));
+}
+
+function checkChain(root: string) {
+  return runGate("gates/bin/manifest.ts", ["--root", root], { cwd: tempDir("cwd"), env: baseEnv() });
+}
+
+function stale(...members: readonly string[]) {
+  return {
+    code: 1,
+    stdout: [
+      ...members.map((member) => `packages/elements/custom-elements.json: manifest: stale: ocelle-chain.${member} differs from the generated manifest`),
+      `manifest: ${String(members.length)} finding${members.length === 1 ? "" : "s"}; regenerate it with pnpm --filter @ocelle/elements run manifest`,
+    ],
+    stderr: [],
+  };
+}
+
+describe("manifest gate with two internal superclass levels", () => {
+  it("accepts the independently expected complete manifest", async () => {
+    const root = chainRoot();
+    writeExpected(root, expectedDeclaration());
+    expect(await checkChain(root)).toEqual({ code: 0, stdout: ["manifest: 1 element checked, no finding"], stderr: [] });
+  });
+
+  it("reports only the missing inherited event", async () => {
+    const root = chainRoot();
+    writeExpected(root, { ...expectedDeclaration(), events: [] });
+    expect(await checkChain(root)).toEqual(stale("event.grand-changed"));
+  });
+
+  it("rejects the legacy manifest that omitted all three deeper entries", async () => {
+    const root = chainRoot();
+    const declaration = expectedDeclaration();
+    writeExpected(root, { ...declaration, attributes: [], events: [], members: declaration.members.slice(0, 1) });
+    expect(await checkChain(root)).toEqual(stale("attribute.grand", "event.grand-changed", "property.grand"));
+  });
+
+  it("records the same transitive origins through the configured raw analyzer CLI", async () => {
+    const root = chainRoot();
+    const relative = "packages/elements";
+    const cwd = join(root, relative);
+    mkdirSync(join(cwd, "scripts"));
+    for (const file of ["package.json", "custom-elements-manifest.config.mjs", "scripts/manifest.ts"]) {
+      cpSync(join(repo, relative, file), join(cwd, file));
+    }
+    symlinkSync(join(repo, "node_modules"), join(root, "node_modules"), "dir");
+    const ran = await runGate("node_modules/@custom-elements-manifest/analyzer/cem.js",
+      ["analyze", "--config", "custom-elements-manifest.config.mjs", "--outdir", "raw"],
+      { cwd, env: baseEnv() });
+    expect({ code: ran.code, stderr: ran.stderr }).toEqual({ code: 0, stderr: [] });
+    const raw = JSON.parse(readFileSync(join(cwd, "raw/custom-elements.json"), "utf8")) as {
+      readonly modules: readonly { readonly path: string; readonly declarations: readonly unknown[] }[];
+    };
+    const expected = expectedDeclaration();
+    expect(raw.modules.find(({ path }) => path === "src/ocelle-chain.ts")?.declarations[0]).toMatchObject({
+      members: expected.members,
+      attributes: expected.attributes,
+      events: expected.events,
+      superclass: expected.superclass,
+    });
+  });
 });
