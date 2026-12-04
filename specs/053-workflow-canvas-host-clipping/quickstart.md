@@ -15,8 +15,8 @@
    pnpm exec vitest run --project elements-browser packages/elements/test/browser/workflow-canvas.test.ts
    ```
 
-3. In the built fixtures, compare same-corner, different-interior shapes, correct tree lookup, unapplied and unsupported sources, and effective SVG geometry changes. Read the raw accessibility tree before any input for the idle changes. For capture and move negatives, verify that trusted input reached the original native target and that painted hits or handle eligibility were lost after targeting.
-4. Prove accepted, withheld and cancelled named Reveal and Follow. Observe the whole focus outline of the initiating or recovery control, the single exposing proposal and the native action's identity after acceptance. Repeat the representative custom clip handoff in light, dark and forced colors.
+3. In the built fixtures, compare same-corner, different-interior shapes, correct tree lookup, unapplied and unsupported sources, and effective SVG geometry changes. Independently toggle secondary clips on the definition and geometry under a stable outer reference. Read the raw accessibility tree before any input for the idle changes. For capture and move negatives, verify that trusted input reached the original native target and that painted hits or handle eligibility were lost after targeting.
+4. Prove accepted, withheld and cancelled named Reveal and Follow. Observe the whole focus outline of the initiating or recovery control, the single exposing proposal and the native action's identity after acceptance. Repeat the representative custom clip handoff in light, dark and forced colors. Disable focused Fit by changing only the host clip and verify recovery skips the zoom button with a clipped ring. Record both host scroll axes and zero requests for that transition.
 
 ## Matched performance check
 

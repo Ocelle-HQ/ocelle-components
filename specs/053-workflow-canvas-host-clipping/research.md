@@ -12,6 +12,8 @@ The pinned strict-CSP Chromium probes show that the clipped element's actual DOM
 
 An authored SVG `d` can differ from computed path geometry. An inherited `clip-rule` can change the effective silhouette without changing either path string. Observe the relevant SVG definition, records and inherited inputs, and key reused normalized geometry to the effective values. Use the same probe to witness the result in its actual pane.
 
+Pinned strict-CSP Chromium also paints an interior hole when a secondary clip is attached to the outer definition or its sole geometry. The outward URL, commands, rule, transforms and four corner hits can all stay fixed. Require proof of the entire effective silhouette before reusing simple geometry. In the same browser, a host inset disabled focused Fit and the old border-only branch chose a zoom button whose token ring extended outside the inset. Recovery therefore needs prospective outline proof on the dock as well as the named navigator. [Round 2 probes](reviews/plan/round-2/refute.md)
+
 Map eligibility and named-control focus have different rectangles and different state. A pending named handoff can survive an uncertain map outline while the initiating control's own outline and paint are verified. A clipped named outline needs verified recovery. The placement search must provide at least one independently witnessed exposing candidate where the inherited rectangular samples fail.
 
 ## Alternatives considered
