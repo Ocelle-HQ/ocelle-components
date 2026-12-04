@@ -14,6 +14,8 @@ An authored SVG `d` can differ from computed path geometry. An inherited `clip-r
 
 Pinned strict-CSP Chromium also paints an interior hole when a secondary clip is attached to the outer definition or its sole geometry. The outward URL, commands, rule, transforms and four corner hits can all stay fixed. Require proof of the entire effective silhouette before reusing simple geometry. In the same browser, a host inset disabled focused Fit and the old border-only branch chose a zoom button whose token ring extended outside the inset. Recovery therefore needs prospective outline proof on the dock as well as the named navigator. [Round 2 probes](reviews/plan/round-2/refute.md)
 
+For both secondary attachment sites, inserting and removing an initially absent target removed and restored the center hit with both computed URLs fixed. A computed fragment alone cannot establish the secondary effect. A separate paint probe at `scale(2,1)` showed the 5 px local focus outset reach 10 px horizontally. A clip edge between them cut the ring even though a raw CSS outset applied in screen space would fit. The plan uses the candidate's own HTML-to-screen mapping to verify recovery. [Round 3 probes](reviews/plan/round-3/refute.md)
+
 Map eligibility and named-control focus have different rectangles and different state. A pending named handoff can survive an uncertain map outline while the initiating control's own outline and paint are verified. A clipped named outline needs verified recovery. The placement search must provide at least one independently witnessed exposing candidate where the inherited rectangular samples fail.
 
 ## Alternatives considered
