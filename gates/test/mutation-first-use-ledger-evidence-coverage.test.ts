@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { accountFirstUse } from "../bin/mutation-first-use-ledger.ts";
+import * as firstUseLedger from "../bin/mutation-first-use-ledger.ts";
+
+const { accountFirstUse } = firstUseLedger;
 
 const pins = { head: "a".repeat(40), base: "b".repeat(40), tree: "c".repeat(40), runtime: "pinned runner" };
 const input = "src/alpha.ts";
@@ -264,6 +266,18 @@ describe("ordinary first-use ledger evidence coverage", () => {
       expect(accountFirstUse(plan, { ...observations, timings })).toEqual(rejected("timings"));
     },
   );
+
+  it("orders exact UTF-16 code units in both directions and ties identical identities", () => {
+    expect(firstUseLedger).toHaveProperty("compareIdentity");
+    const { compareIdentity } = firstUseLedger;
+    const supplementary = "\u{10000}";
+    const privateUse = "\uE000";
+    expect([
+      compareIdentity(supplementary, privateUse),
+      compareIdentity(privateUse, supplementary),
+      compareIdentity("\u00e9", "\u00e9"),
+    ]).toEqual([-1, 1, 0]);
+  });
 
   it.each([
     { candidate: ["e\u0301", "\u00e9", "\u00e9"], expected: matching },
