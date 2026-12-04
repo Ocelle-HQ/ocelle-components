@@ -8,6 +8,7 @@
 // gates/lib/plant-judge.ts and the runner of gates/lib/plant-runner.ts; realTools() only hands it the file system, the
 // plant builders of gates/lib/plant-repo.ts and gate processes (the process boundary, run end to end by
 // gates/test/integration/plants.test.ts).
+import { Buffer } from "node:buffer";
 import { constants } from "node:fs";
 import type { BigIntStats } from "node:fs";
 import { cp, lstat, mkdir, mkdtemp, open, readdir, readFile, readlink, realpath, rm, writeFile } from "node:fs/promises";
@@ -712,10 +713,11 @@ async function changedInputs(root: string, base: string, env: Io["env"]): Promis
   ]);
   const failed = runs.find((ran) => ran.exitCode !== 0);
   if (failed !== undefined) return { cause: `git failed (${String(failed.stderr.trim().split("\n")[0])})` };
-  const paths = [...new Set(runs.flatMap((ran) => ran.stdout.split("\0")).filter((path) => path !== ""))].sort((left, right) => {
-    if (left === right) return 0;
-    return left < right ? -1 : 1;
-  });
+  // Compare big-endian bytes to preserve the default string order by UTF-16 code unit.
+  const paths = [...new Set(runs.flatMap((ran) => ran.stdout.split("\0")).filter((path) => path !== ""))]
+    .map((path) => ({ path, sortKey: Buffer.from(path, "utf16le").swap16() }))
+    .sort((left, right) => Buffer.compare(left.sortKey, right.sortKey))
+    .map(({ path }) => path);
   const manifestChanges = new Map<string, ManifestChange>();
   await Promise.all(paths.filter(isAffectedManifest).map(async (path) => {
     const comparison = await comparableFile(checkout, git, commit, path, true);
