@@ -296,3 +296,91 @@ it.each([
   const edited = contract.replace(typecheckRow, row);
   expect(check(edited)).toEqual(finding);
 });
+
+it("resumes visible headings after an ASCII blank line in an HTML block", () => {
+  const block = (boundary: string) => afterRequired(["<table>", required, boundary, required]);
+  expect(check(block(" \t "))).toEqual(invalid("## Required checks must appear exactly once"));
+  expect(check(block("\u00a0"))).toEqual([]);
+});
+
+it("accepts ASCII padding on a closing fence and keeps a text suffix inside the fence", () => {
+  const block = (suffix: string) => afterRequired(["~~~text", `~~~${suffix}`, required, "~~~"]);
+  expect(check(block(" \t "))).toEqual(invalid("## Required checks must appear exactly once"));
+  expect(check(block(" \t example"))).toEqual([]);
+});
+
+it.each([
+  { inventory: "Required checks", nextHeading: section, row: typecheckRow },
+  { inventory: "Helper jobs", nextHeading: "## Historical notes", row: "| `plants-shard` | Describe the command | |" },
+])("ends the $inventory body at an ASCII blank line before a later inventory", ({ inventory, nextHeading, row }) => {
+  const withEmbeddedSpace = contract.replace(row, row.replace("Describe the command", "Describe \t the command"));
+  const afterBody = (boundary: string) => withEmbeddedSpace.replace(`\n\n${nextHeading}`, `\n${boundary}\n${extraTable.join("\n")}\n\n${nextHeading}`);
+  expect(check(withEmbeddedSpace)).toEqual([]);
+  expect(check(afterBody("   "))).toEqual(invalid(`${inventory} must contain only one inventory table`));
+  expect(check(afterBody("   \u00a0"))).toEqual(invalid(`${inventory} table row must have outer pipes`));
+});
+
+it("finds the required table header after ordinary prose containing a pipe", () => {
+  const withProse = (line: string) => contract.replace(requiredHeader, `${line}\n   ${requiredHeader}`);
+  expect(check(withProse("Worker names | deployment roles are described below."))).toEqual([]);
+  expect(check(withProse("   | Worker | Deployment role |"))).toEqual(invalid("Required checks table row must have 4 columns"));
+});
+
+it("distinguishes a three-space inventory table from a four-space code example", () => {
+  const helperHeader = "| Job id | Runs | Checkout and limits |";
+  const subsequent = (lines: readonly string[]) => check(afterRequired(lines)
+    .replace(requiredHeader, ` ${requiredHeader}`).replace(helperHeader, ` ${helperHeader}`));
+  const example = ["| Worker | Limit |", "| :--- | ---: |"];
+  expect(subsequent(example.map((line) => `   ${line}`))).toEqual(duplicate);
+  expect(subsequent(example.map((line) => `    ${line}`))).toEqual([]);
+  expect(subsequent(["Worker | Limit", ":--- | ---:"])).toEqual(duplicate);
+  expect(subsequent(["Worker | Limit", ":--- | limit"])).toEqual([]);
+});
+
+it("opens the required inventory only at a level-two heading with ASCII separation", () => {
+  const finding = invalid("## Required checks must appear exactly once");
+  expect(check(contract.replace(required, "   ##\tRequired checks"))).toEqual([]);
+  expect(check(contract.replace(required, "   ##Required checks"))).toEqual(finding);
+  expect(check(contract.replace(required, "   ###\tRequired checks"))).toEqual(finding);
+});
+
+it("keeps a mid-line hash marker in prose before the required inventory", () => {
+  const beforeHeader = (line: string) => contract.replace(requiredHeader, `${line}\n${requiredHeader}`);
+  expect(check(beforeHeader("The guide uses ## for its examples."))).toEqual([]);
+  expect(check(beforeHeader("## Notes for examples"))).toEqual(invalid("Required checks has no matching table header"));
+});
+
+function afterNotes(lines: readonly string[], heading: string): string {
+  return [contract, "", inventoryParagraph, ...lines, "<build-sample>", heading, ""].join("\n");
+}
+
+it("ends a paragraph at an empty six-marker heading before standalone HTML", () => {
+  expect(check(afterNotes(["######"], required))).toEqual([]);
+  expect(check(afterNotes(["#######"], required))).toEqual(invalid("## Required checks must appear exactly once"));
+});
+
+it("distinguishes a heading and a block quote from optional-pipe table headers", () => {
+  expect(check(afterRequired(["### Worker | Limit", "--- | ---"]))).toEqual([]);
+  expect(check(afterRequired(["###Worker | Limit", "--- | ---"]))).toEqual(duplicate);
+  expect(check(afterRequired(["> Worker | Limit", "--- | ---"]))).toEqual([]);
+  expect(check(afterRequired(["Worker > Limit | Notes", "--- | ---"]))).toEqual(duplicate);
+});
+
+it("lets a block quote or table end a paragraph before standalone HTML", () => {
+  const finding = invalid("## Helper jobs must appear exactly once");
+  expect(check(afterNotes(["   > Example"], section))).toEqual([]);
+  expect(check(afterNotes(["    > Example"], section))).toEqual(finding);
+  expect(check(afterNotes(["A > Example"], section))).toEqual(finding);
+  expect(check(afterNotes(["", "| Worker | Limit |", "| --- | --- |"], section))).toEqual([]);
+  expect(check(afterNotes(["", "Worker | Limit"], section))).toEqual(finding);
+});
+
+it.each([
+  { name: "a Setext underline", delimiter: "==\t ", prose: "==Example" },
+  { name: "a dash thematic break", delimiter: "-- - \t", prose: "-- - Example" },
+  { name: "an asterisk thematic break", delimiter: "*** \t", prose: "*** Example" },
+  { name: "an underscore thematic break", delimiter: "___ \t", prose: "___ Example" },
+])("opens standalone HTML after $name and keeps a text suffix visible", ({ delimiter, prose }) => {
+  expect(check(afterNotes([delimiter], required))).toEqual([]);
+  expect(check(afterNotes([prose], required))).toEqual(invalid("## Required checks must appear exactly once"));
+});
