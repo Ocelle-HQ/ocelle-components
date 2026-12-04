@@ -1,59 +1,61 @@
 ---
-analyzed_at: 2026-12-04T05:40:27Z
-head: 2417bc75ab1656e318414864c90255f7b443ff65
+analyzed_at: 2026-12-04T05:50:25Z
+head: 3aeaa7b84e49ce6ddbe1f8d08363d78a052a8166
 critical: 0
-high: 4
-medium: 1
+high: 0
+medium: 0
 low: 0
 coverage: 100
 ---
 
 ## Specification Analysis Report
 
-| ID | Category | Severity | Locations | Summary | Recommendation |
-| --- | --- | --- | --- | --- | --- |
-| G1 | Coverage | HIGH | [FR-006 to FR-008](spec.md#functional-requirements), [Phase 2 design](plan.md#phase-2--review-promotion-and-compose-the-required-verdict), [T020 to T023](tasks.md#phase-2-user-story-2--use-verified-retries-to-decide-the-required-mutation-verdict-p2) | T021 keeps candidate wiring apart from live promotion, T022 calls for exercising the promoted route before the decision, and T023 assigns the policy edits and final checks. No task owns the live route change after approval or identifies how the pre-approval rehearsal stays isolated from it. | Make the T022 execution a disposable rehearsal through the real candidate gate and aggregate. Assign the single integration owner the live gate and workflow activation after the independent decision. Bind activation to the reviewed inputs and verify the final hosted checks and policy on that revision. Route material changes back through qualification and review. |
-| G2 | Coverage | HIGH | [FR-002](spec.md#functional-requirements), [Phase 1 design](plan.md#phase-1--prove-exact-isolation-and-bounded-execution-in-shadow), [process witness](quickstart.md#check-isolation-and-completion), [T002 to T006 and T009](tasks.md#setup-and-test-first-foundation) | T009 asks for concurrent same-scope originals after the test-only checkpoint. T002 and T005 leave out the normal-entry process-barrier case with reversed completion. A serial receipt check can pass while the later-finishing sibling replaces or misattributes the earlier original's evidence. | Add the normal-entry test to T005 before T006. Overlap the two actual report writers with a process barrier, give them distinct valid outcomes and finish in reverse launch order. Assert each execution consumes its own complete evidence and both original blockers survive. |
-| G3 | Coverage | HIGH | [FR-005 and FR-007](spec.md#functional-requirements), [protected outcome contract](contracts/mutation-recheck-evidence.md#original-and-retry-evidence), [T005, T006 and T010](tasks.md#setup-and-test-first-foundation) | T005 calls for a positive pending evaluation and a delayed reply with a known in-time `Survived`. Neither isolates loss or uncertainty of protected evaluator state at the deadline. A fallback that infers pending from the live worker or missing reply can pass the existing controls and give false repeat credit. | In the pinned Node and Chromium witnesses, preserve actual branch execution, the wall timer win and receipt disposition while withholding or making deadline ordering of the protected evaluator observation unresolved. At T006 prove unavailable evidence, no repeat credit and preservation of the ordinary result through the real gate. Retain those assertions in T010's feasibility judgment. |
-| G4 | Coverage | HIGH | [SC-004](spec.md#measurable-outcomes), [caller contract](contracts/mutation-recheck-evidence.md#deadline-and-caller-evidence), [T018, T019 and T021](tasks.md#phase-2-user-story-2--use-verified-retries-to-decide-the-required-mutation-verdict-p2) | T018 tests wrong planner and shard checkouts and the existence of the release-base dependency. It does not require test-first independent tag resolution or rejection of a wrong authenticated tag event or release-base checkout while the caller inputs and selected ranges agree. T021 specifies that authority only after T019. | Extend T018 to exercise the production caller-evidence validation seam with a trusted pinned tag expectation, independently supplied event ref and SHA and a release-base checkout. Hold ranges and inputs fixed for a wrong-event case and a separate wrong-release-base checkout case. Keep T021's real no-publish rehearsal as the hosted proof. |
-| G5 | Coverage | MEDIUM | [FR-004 and SC-002](spec.md#measurable-outcomes), [hosted clock and artifact contracts](contracts/mutation-recheck-evidence.md#deadline-and-caller-evidence), [T003, T004, T012 and T013](tasks.md#setup-and-test-first-foundation) | T003's one-tick boundary concerns admission. T004 covers missing terminal timing and oversized data, but leaves the hosted completion comparator and the distinction between transfer and decoded limits unproven at the declared boundaries. A locally in-budget sample can still run past the actual service ceiling. | Give T004 matching authenticated service intervals at and immediately beyond each 600- and 4,500-second ceiling at the witness clock's supported resolution, keeping the gate-local measurement in bounds. Assert a late completion supplies no qualification or headroom. Pair accepted bounded data with fixtures crossing the declared transfer and decoded limits independently, preserving prior findings. Keep real matched samples and measured reserve in T013. |
+No open findings. All five prior task coverage gaps are resolved at the analyzed revision.
 
-**Coverage Summary Table**
+| Prior ID | Status | Verified task coverage |
+| --- | --- | --- |
+| G1 | Resolved | T020–T022 build and exercise the real candidate gate, shard and aggregate in a disposable integrated rehearsal while the live route retains its existing policy. T023 requires exact replay and independent written approval of the held inputs, host evidence and caller/verdict results before the single owner activates the gate and required workflow. It assigns both policy edits and final required hosted verification to the exact activation revision. Material changes return through qualification and review. [T020–T023](tasks.md#L38) · [Promotion design](plan.md#phase-2--review-promotion-and-compose-the-required-verdict) |
+| G2 | Resolved | T005 uses the normal Mutation entry and two actual same-selection report writers at a process barrier. It requires distinct valid outcomes, completion in reverse launch order, independent consumption and both original blockers. T006 requires the distinguishing assertion in the signed Phase 1 red and T009 repeats the proof under the proposed held-input boundary. [T005–T006](tasks.md#L15) · [T009](tasks.md#L22) · [Isolation witness](quickstart.md#check-isolation-and-completion) |
+| G3 | Resolved | T005 retains verified branch execution, the actual timer win and receipt disposition in both Node and Chromium while separately withholding protected evaluator state or making its ordering unresolved. Both controls require unavailable evidence, no repeat credit and preservation of the ordinary result on the real gate path. T006 retains those assertion sites and T010 requires known pending evaluation for both legs at expiry. The separate delayed in-time `Survived` control still verifies authoritative pre-transport completion. [T005–T006](tasks.md#L15) · [T010](tasks.md#L23) · [Original and retry contract](contracts/mutation-recheck-evidence.md#original-and-retry-evidence) |
+| G4 | Resolved | T018 resolves the expected tag ref, resolved target, peeled commit and tree from the fixture Git graph, then joins independently supplied event and release-base checkout identities at the production validation seam. It holds caller inputs and ranges fixed in separate wrong-event, wrong-release-base, wrong-planner and wrong-shard controls, including a verified planner for the wrong shard. T019 puts these before production wiring. T021–T022 retain authoritative hosted proof for the real no-publish release dependency, planner, each exercised shard and caller result. [T018–T019](tasks.md#L36) · [T021–T022](tasks.md#L39) · [Caller contract](contracts/mutation-recheck-evidence.md#deadline-and-caller-evidence) |
+| G5 | Resolved | T004 tests authenticated completion at and immediately beyond both service ceilings while local measurements stay in bounds, with no qualification or headroom for late completion. The accepted artifact and separate transfer and decoded overflow controls hold the unaffected bound and retain known findings. T006 retains all those assertions before implementation. T012 enforces service-time authority and discrete artifact bounds. T013 supplies actual matched samples and measured reserves. [T004–T006](tasks.md#L14) · [T012–T013](tasks.md#L25) · [Hosted artifact contract](contracts/mutation-recheck-evidence.md#hosted-artifact-provenance) |
+
+## Coverage Summary Table
 
 | Requirement Key | Has Task? | Task IDs | Notes |
 | --- | --- | --- | --- |
-| FR-001 | Yes | T001, T005, T007, T011, T015, T017 | Baselines, normal entry paths, stock ranges and scope cuts. |
-| FR-002 | Yes | T002, T005, T007, T009, T011 | Exact identity, complete original, single retry and full inventories. The concurrent red needs G2. |
-| FR-003 | Yes | T003, T005, T008, T009, T010, T011 | Held launch context, actual ordered execution and longer protected allowance before both target-bearing boundaries. |
-| FR-004 | Yes | T003, T008, T010, T012, T013 | Unified budget, queued request settlement, late execution fence, closure and unchanged initial limits. See G5 for completed hosted boundary tests. |
-| FR-005 | Yes | T002, T004, T005, T007, T010, T012, T013 | Actual execution, terminal zero coverage, receipt provenance, timing and diagnostics. See G3 and G5. |
-| FR-006 | Yes | T011, T013, T015, T018, T021, T022, T023 | Keeps the existing route authoritative, holds mission 046 inputs and requires independent promotion. The authority and activation gaps are G1 and G4. |
-| FR-007 | Yes | T016, T017, T018, T020, T021, T022, T023 | Strict result and aggregate matrix, with exit 2 taking precedence. See G1 and G3. |
-| FR-008 | Yes | T001, T007, T011, T016, T020, T022, T023 | Report and diagnostic compatibility, historical consumers, retained Plants and dated policy updates. See G1 for activation order. |
-| SC-001 | Yes | T002, T005, T007, T009, T010, T011, T014 | Real ordinary and element witnesses, exact replacement identity and observed same-membership reversal. See G2 and G3. |
-| SC-002 | Yes | T003, T005, T008, T010, T013, T014 | Shared budget, exact pre-arm boundary, distinct late dispatch, real detached Chromium closure and independent hosted timing. See G5. |
-| SC-003 | Yes | T016, T017, T018, T019, T020, T022 | Test-first native verdict, first-run diagnostic controls and hosted aggregate rejection. |
-| SC-004 | Yes | T015, T018, T021, T022, T023 | Exact integrated parity, protected attribution, two real caller contexts and independent decision. See G1 and G4. |
+| FR-001 | Yes | T001, T005, T007, T011, T015, T017 | Stock ranges, limits, first-run behavior and both native selectors. |
+| FR-002 | Yes | T002, T005, T006, T007, T009, T011 | Exact identity, complete inventory and independent original report consumption. |
+| FR-003 | Yes | T003, T005, T008, T009, T010, T011 | Held inputs, serial isolated execution and greater verified allowance at both real boundaries. |
+| FR-004 | Yes | T003, T005, T006, T008, T010, T012, T013 | Shared allowance, queued request settlement, independent service timing and bounded closure. |
+| FR-005 | Yes | T002, T004, T005, T006, T007, T010, T012, T013 | Attributed branch and terminal results, receipt provenance and actionable unavailable reasons. |
+| FR-006 | Yes | T011, T013, T015, T018, T019, T021, T022, T023 | Existing authority, exact held caller inputs, mission 046 and independent promotion before activation. |
+| FR-007 | Yes | T016, T017, T018, T019, T020, T021, T022, T023 | Native verdict matrix and required aggregate, including exit-2 precedence. |
+| FR-008 | Yes | T001, T007, T011, T016, T020, T022, T023 | Exact historical consumers, ordinary reporting and initial-test diagnostics, retained Plants and dated policy. |
+| SC-001 | Yes | T002, T005, T006, T007, T009, T010, T011, T014 | Real ordinary and element controls, exact replacement joins and order-only negative. |
+| SC-002 | Yes | T003, T004, T005, T006, T008, T010, T012, T013, T014 | Distinct admission and downstream controls, full service ceilings and actual Chromium closure. |
+| SC-003 | Yes | T016, T017, T018, T019, T020, T022 | Test-first native outcomes, ordinary first-run controls and real required aggregate failures. |
+| SC-004 | Yes | T015, T018, T019, T021, T022, T023 | Exact integrated parity, independent host and upload evidence, both callers and final activation verification. |
 
-**Constitution Alignment Issues**
+## Constitution alignment
 
-The task list orders both signed native assertion-only checkpoints before their production changes. G2, G3 and G4 identify behavior whose distinguishing assertion still needs an explicit place in those checkpoints under [Principle VIII](../../.specify/memory/constitution.md#viii-test-first-proven-non-vacuous-non-negotiable). The parallel test files are disjoint inside T002–T005 and inside T016–T018. The shared integration test, runner, gate and workflow edits are serialized. T013 depends on the coordinator and hosted observer, and T015 depends on the independently reviewed Phase 1 fold, proved feasibility and integrated caller and mission 046 inputs. [Execution order](tasks.md#dependencies-and-execution-order)
+The signed Phase 1 and Phase 2 assertion-only checkpoints precede their respective production changes. The parallel drafts own separate files within each phase. One integration owner serializes the shared gate, runner and workflow changes. The real Mutation entry, required aggregate, planned shard evidence and both caller contexts have explicit owners and verification steps. The pinned checkout carries the present CI path. T015 holds callable release proof until the exact dependent release revision is integrated, and T021 requires its real dependency chain under existing permissions. [Execution order](tasks.md#dependencies-and-execution-order) · [Principle VIII](../../.specify/memory/constitution.md#viii-test-first-proven-non-vacuous-non-negotiable)
 
-The protected evaluator-state, verified receipt and closure capabilities remain feasibility questions about the pinned runtime. T010 makes an unavailable observation explicit and T014 and T015 preserve the advisory boundary pending resolution. T003 and T010 together distinguish pre-arm refusal, late send-to-child entry, late downstream entry, result delivery and independent browser closure. Keep those checks on the existing job ceilings and permissions. This static analysis does not verify that the runtime supplies the required observations. [Design constraints](plan.md#complexity-tracking)
+T012 and T013 own independent host evidence and T021–T023 carry it into the rehearsal, decision and activation checks. Candidate records cannot supply timing or upload authority. The advisory route still depends on proof from the actual runner, protected evaluator, process boundary and authorized service observer. If any required authority or ordering remains unproved, T010, T014 and T023 preserve the current required route. This report verifies task coverage. Runtime qualification and hosted evidence are still to be collected. [Deadline and caller evidence](contracts/mutation-recheck-evidence.md#deadline-and-caller-evidence) · [Design feasibility](plan.md#complexity-tracking)
 
-**Unmapped Tasks**
+## Unmapped tasks
 
-None. T006 and T019 provide canonical test-first evidence for the behavior tasks. T014 and T023 provide the respective phase-wide replay, gate and affected Plants evidence.
+None. T006 and T019 own canonical red integration. T014 and T023 own phase replay, gates and retained Plants evidence.
 
-**Metrics**
+## Metrics
 
-- Total requirements and success criteria 12
-- Total tasks 23
-- Coverage 100% with at least one task per requirement or success criterion
-- Ambiguity findings 0
-- Duplication findings 0
-- Critical issues 0
+- 12 requirements and measurable success criteria
+- 23 tasks
+- 100% task coverage
+- 0 ambiguity findings
+- 0 duplication findings
+- 0 critical, high, medium or low findings
 
-**Next Actions**
+## Next actions
 
-Resolve G1–G4 in `tasks.md` before implementation and make the G5 controls explicit before T006. Then rerun the squad analysis on the corrected task revision. Preserve the existing checkpoint names, source ownership and advisory-only outcome for unproved feasibility.
+Proceed to the Phase 1 pinned baseline and the disjoint test-first drafts. Keep Phase 2 contingent on independent review of the actual protected runner and hosted evidence.
