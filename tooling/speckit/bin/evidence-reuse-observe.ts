@@ -232,6 +232,82 @@ function gitFile(tree: string, path: string): string {
   return git(["show", `${tree}:${path}`]).toString();
 }
 
+interface WorkflowEntry {
+  readonly value: string;
+  readonly body: string[];
+}
+
+const workflowAudit = "the Visual workflow audit rejected";
+const workflowSettings = ["name", "run-name", "permissions", "env", "defaults", "concurrency"];
+
+// Read the audited block-mapping form only. Ambiguous keys, merge keys and alternate
+// mapping forms are out of scope. The hashed entries retain their nested source and step order.
+function workflowMapping(lines: readonly string[], depth: number): Map<string, WorkflowEntry> {
+  const entries = new Map<string, WorkflowEntry>();
+  const normalizedKeys = new Set<string>();
+  let entry: WorkflowEntry | undefined;
+  for (const line of lines) {
+    const content = line.trimStart();
+    const indentation = line.length - content.length;
+    requireEvidence(/^ *$/.test(line.slice(0, indentation)), `${workflowAudit} unsupported indentation`);
+    if (content === "") {
+      entry?.body.push(line);
+    } else if (indentation > depth) {
+      requireEvidence(entry !== undefined, `${workflowAudit} an orphaned mapping entry`);
+      entry.body.push(line);
+    } else if (!content.startsWith("#")) {
+      const match = /^([A-Za-z_][A-Za-z0-9_-]*):(?: +(.*))?$/.exec(content);
+      const key = match?.[1] ?? "";
+      const normalizedKey = key.toLowerCase();
+      requireEvidence(indentation === depth && key !== "" && !normalizedKeys.has(normalizedKey),
+        `${workflowAudit} an unsupported or duplicate mapping key`);
+      const value = match?.[2] ?? "";
+      entry = { value: value.startsWith("#") ? "" : value, body: [] };
+      entries.set(key, entry);
+      normalizedKeys.add(normalizedKey);
+    }
+  }
+  return entries;
+}
+
+function blockEntry(mapping: Map<string, WorkflowEntry>, key: string): WorkflowEntry {
+  const entry = mapping.get(key);
+  requireEvidence(entry?.value === "", `${workflowAudit} the missing or unsupported ${key} block`);
+  return entry;
+}
+
+function workflowEntrySource(entry: WorkflowEntry | undefined): readonly string[] | null {
+  if (entry === undefined) return null;
+  const last = entry.body.findLastIndex((line) => line.trim() !== "");
+  return [entry.value, ...entry.body.slice(0, last + 1)];
+}
+
+function visualWorkflowDigest(source: string): string {
+  const workflow = workflowMapping(source.split("\n"), 0);
+  requireEvidence([...workflow.keys()].every((key) => key === "on" || key === "jobs" || workflowSettings.includes(key)),
+    `${workflowAudit} an unsupported workflow setting`);
+  const events = workflowMapping(blockEntry(workflow, "on").body, 2);
+  const jobs = workflowMapping(blockEntry(workflow, "jobs").body, 2);
+  requireEvidence([...events.values(), ...jobs.values()].every(({ value }) => value === ""),
+    `${workflowAudit} an unsupported event or job declaration`);
+  return hash(Buffer.from(JSON.stringify([
+    workflowSettings.map((key) => workflowEntrySource(workflow.get(key))),
+    workflowEntrySource(blockEntry(events, "pull_request")),
+    workflowEntrySource(blockEntry(jobs, "visual")),
+  ])));
+}
+
+// The Visual job (including its lack of prerequisites), workflow settings and
+// pull-request entry point audited in CI workflow blob 6eb0ec30c806e0c7d578c70cbc8beff48e8af534.
+const auditedVisualWorkflow = "sha256:f85602e2f24b4b918cf077f314b3c253ffac7c3ce4dc18bff5f9d59605207fa8";
+
+function verifyVisualWorkflow(tree: string): void {
+  const source = output("git", ["--no-replace-objects", "show", `${tree}:${ciWorkflow}`],
+    `${workflowAudit} the missing or unreadable CI workflow`).toString();
+  requireEvidence(visualWorkflowDigest(source) === auditedVisualWorkflow,
+    `${workflowAudit} execution settings that differ from the audited Visual job`);
+}
+
 interface RunnerImage {
   readonly image: string;
   readonly version: string;
@@ -455,18 +531,17 @@ interface AttemptReceipt {
 function visualRuntime(context: Context, job: Job, rawJob: Json, run: HostedRun,
   tree: string, lines: readonly string[], receipt: AttemptReceipt): VisualRuntime {
   const { repo, repositoryId, baseTree } = context;
-  // These blob IDs cover the audited CI job and shared setup. Re-audit before accepting a new version of either.
+  verifyVisualWorkflow(tree);
+  verifyVisualWorkflow(baseTree);
   const workflowBlob = git(["rev-parse", `${tree}:${ciWorkflow}`]).toString().trim();
   const setupBlob = git(["rev-parse", `${tree}:.github/actions/setup/action.yml`]).toString().trim();
   const recorderPath = "tooling/speckit/bin/record-visual-runtime.ts";
   const runtimeRecorderBlob = git(["rev-parse", `${tree}:${recorderPath}`]).toString().trim();
-  requireEvidence(workflowBlob === "6eb0ec30c806e0c7d578c70cbc8beff48e8af534" &&
-    setupBlob === "3c8211a282364e46895d9bdc0d173f85402fddbf" &&
+  requireEvidence(setupBlob === "3c8211a282364e46895d9bdc0d173f85402fddbf" &&
     runtimeRecorderBlob === "647183c3be8748956dae31357b7268be5503bf8c" &&
-    git(["rev-parse", `${baseTree}:${ciWorkflow}`]).toString().trim() === workflowBlob &&
     git(["rev-parse", `${baseTree}:.github/actions/setup/action.yml`]).toString().trim() === setupBlob &&
     git(["rev-parse", `${baseTree}:${recorderPath}`]).toString().trim() === runtimeRecorderBlob,
-  "the Visual CI job, shared setup or runtime recorder differs from the audited common base");
+  "the Visual shared setup or runtime recorder differs from the audited common base");
   const manifest = parse(gitFile(tree, "package.json"));
   const scripts = object(manifest.scripts);
   const node = gitFile(tree, ".node-version").trim();

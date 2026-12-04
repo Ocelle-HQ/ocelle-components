@@ -18,8 +18,10 @@
 // path, line and TS code, read from the `statusReason` lines Stryker 10.1.1's TypeScript checker writes as
 // `<path>(<line>,<col>): error TS<code>: <message>`) on a line none of them spans, the checker rejected the file, not
 // its mutants: the gate could not run. A CompileError outside such a failure stays invalid and passes.
-import { oneLine } from "../findings.ts";
+import { stripVTControlCharacters } from "node:util";
+import { oneLine, plural } from "../findings.ts";
 import type { Finding } from "../findings.ts";
+import type { ToolRun } from "../spawn.ts";
 import type { ChangedFile } from "./ranges.ts";
 
 /** One Stryker run as the mutation gate saw it. */
@@ -30,6 +32,95 @@ export interface StrykerRun {
   readonly exitCode: number | null;
   /** Stryker's stdout and stderr together. */
   readonly output: string;
+  /** Initial-run diagnostics influence a missing report's explanation, never its verdict. */
+  readonly initialRun?: InitialTestRun["kind"] | undefined;
+}
+
+type InitialTestRun =
+  | { readonly kind: "passed"; readonly baseline: { readonly tests: number; readonly elapsedMs: number } }
+  | { readonly kind: "deadline" | "failed tests"; readonly loggedSeconds: number | undefined }
+  | { readonly kind: "indeterminate" };
+
+interface DryRunRecord {
+  readonly level: "INFO" | "ERROR";
+  readonly message: string;
+  readonly timestampSeconds: number;
+}
+
+// Stryker 10.1.1 logging-event.js and 3-dry-run-executor.js define the record envelope and messages.
+const dryRunFailed = "One or more tests failed in the initial test run:";
+const dryRunTimedOut = "Initial test run timed out!";
+const dryRunFailedSummary = "There were failed tests in the initial test run.";
+const initialRunErrors = [dryRunFailed, dryRunTimedOut, dryRunFailedSummary, "Something went wrong in the initial test run"];
+
+function dryRunRecords(stream: string, pid: number): DryRunRecord[] {
+  const dryRunLogger = /^([01]\d|2[0-3]):([0-5]\d):([0-5]\d) \(([1-9]\d*)\) (INFO|ERROR) DryRunExecutor (.+)$/;
+  return stripVTControlCharacters(stream).split(/\r?\n/).flatMap((line) => {
+    // Stryker disable next-line ArrayDeclaration: equivalent, a fallback array's first item is discarded and the missing owner still rejects the line
+    const [, hour, minute, second, owner, level, message] = dryRunLogger.exec(line) ?? [];
+    if (owner !== String(pid) || (level !== "INFO" && level !== "ERROR") || message === undefined) return [];
+    return [{ level, message, timestampSeconds: Number(hour) * 3600 + Number(minute) * 60 + Number(second) }];
+  });
+}
+
+/** Attribute one matching start and outcome in one stream to the process we launched. */
+export function initialTestRun(run: ToolRun, invocationMs: number): InitialTestRun | undefined {
+  const { pid } = run;
+  if (pid === undefined) return undefined;
+  const [records, conflict] = [run.stdout, run.stderr].map((stream) => dryRunRecords(stream, pid))
+    .filter((records) => records.length > 0);
+  if (records === undefined) return undefined;
+  const [start, complete] = records;
+  const unknown = { kind: "indeterminate" } as const;
+  if (conflict !== undefined || records.length !== 2 || start?.level !== "INFO"
+    || !/^Starting initial test run \([\w-]+ test runner with "(?:off|all|perTest)" coverage analysis\)\. This may take a while\.$/.test(start.message)
+    || complete === undefined) {
+    return unknown;
+  }
+
+  if (complete.level === "INFO") {
+    // Stryker disable next-line ArrayDeclaration: equivalent, a fallback array's first item is discarded and the missing count and times still give an indeterminate outcome
+    const [, count, net, overhead] = /^Initial test run succeeded\. Ran (\d+) tests in [^()]+ \(net (\d+(?:\.\d+)?(?:e[+-]?\d+)?) ms, overhead (\d+(?:\.\d+)?(?:e[+-]?\d+)?) ms\)\.$/.exec(complete.message) ?? [];
+    const tests = Number(count);
+    const elapsedMs = Number(net) + Number(overhead);
+    return Number.isSafeInteger(tests) && tests > 0 && Number.isFinite(elapsedMs)
+      ? { kind: "passed", baseline: { tests, elapsedMs } } : unknown;
+  }
+
+  const elapsed = (complete.timestampSeconds - start.timestampSeconds + 86_400) % 86_400;
+  const loggedSeconds = elapsed > 0 && elapsed * 1000 <= invocationMs ? elapsed : undefined;
+  if (complete.message === dryRunFailed) return { kind: "failed tests", loggedSeconds };
+  if (complete.message === dryRunTimedOut) return { kind: "deadline", loggedSeconds };
+  return unknown;
+}
+
+/** The related-elements configuration inherits the JSON options. Stryker 10.1.1 defaults to 5 minutes. */
+export function dryRunLimitMs(config: string | undefined): number | undefined {
+  try {
+    // Stryker disable next-line StringLiteral: equivalent, absent config returns undefined whether parsing yields null or throws on the empty string
+    const settings: unknown = JSON.parse(config ?? "null");
+    if (settings === null || typeof settings !== "object" || Array.isArray(settings)) return undefined;
+    const minutes: unknown = "dryRunTimeoutMinutes" in settings ? settings.dryRunTimeoutMinutes : 5;
+    if (typeof minutes !== "number" || minutes < 0) return undefined;
+    const ms = minutes * 60_000;
+    return Number.isFinite(ms) ? ms : undefined;
+  }
+  // Stryker disable next-line BlockStatement: equivalent, an empty terminal catch also returns undefined on a parse failure
+  catch {
+    return undefined;
+  }
+}
+
+export function initialRunDiagnostic(initial: InitialTestRun, config: string, limitMs: number | undefined): string {
+  const prefix = `mutation: initial test run (${config}): `;
+  if (initial.kind === "passed") {
+    return `${prefix}passed; ${plural(initial.baseline.tests, "test")}; ${String(initial.baseline.elapsedMs)} ms`;
+  }
+  if (initial.kind === "indeterminate") return `${prefix}cause indeterminate`;
+  const elapsed = initial.loggedSeconds === undefined ? "" : `; ${String(initial.loggedSeconds)} s between logger records`;
+  if (initial.kind === "failed tests") return `${prefix}failed tests${elapsed}`;
+  const limit = limitMs === undefined ? "unavailable" : `${String(limitMs)} ms`;
+  return `${prefix}deadline reached; configured limit ${limit}${elapsed}`;
 }
 
 /** A Timeout or CompileError mutant on a changed line, as the gate reports it (007 data-model § Undecided mutant). */
@@ -66,6 +157,8 @@ interface Mutant {
   readonly replacement?: string;
   readonly status: string;
   readonly statusReason?: string;
+  readonly static?: boolean;
+  readonly coveredBy?: readonly string[];
   readonly location: {
     readonly start: { readonly line: number; readonly column: number };
     readonly end: { readonly line: number; readonly column: number };
@@ -84,10 +177,14 @@ function cannotRun(cause: string): ReportFailure {
   return { ok: false, cause: `mutation: could not run: ${cause}` };
 }
 
-/** The message of the last ERROR line of Stryker's log output (`<time> (<pid>) ERROR <category> <message>`). */
-function lastError(output: string): string | undefined {
+/** The last ordinary process error. Initial-run claims require attributed records. */
+function lastOrdinaryError(output: string): string | undefined {
   const messages = output.split("\n").map((line) => /\bERROR \S+ (.+)/.exec(line)?.[1]);
-  return messages.filter((message) => message !== undefined).at(-1);
+  return messages.findLast((message) => {
+    if (message === undefined) return false;
+    const plain = stripVTControlCharacters(message);
+    return !initialRunErrors.some((initialError) => plain.includes(initialError));
+  });
 }
 
 function filesOf(report: string | undefined): Files | undefined {
@@ -176,6 +273,16 @@ interface ShadowMutant {
   readonly status: string;
 }
 
+interface ShadowTest {
+  readonly file: string;
+  readonly name: string;
+}
+
+interface CompactMutant extends ShadowMutant {
+  readonly static: boolean;
+  readonly coveredBy: readonly ShadowTest[];
+}
+
 function validPosition(position: Mutant["location"]["start"] | null | undefined): boolean {
   return position !== undefined && position !== null &&
     Number.isSafeInteger(position.line) && position.line > 0 &&
@@ -216,6 +323,56 @@ export function shadowMutantInventory(run: StrykerRun, changed: readonly RunEntr
   return { ok: true, mutants };
 }
 
+function reportTests(report: string): Map<string, ShadowTest> | undefined {
+  const raw = (JSON.parse(report) as { readonly testFiles?: unknown }).testFiles;
+  const tests = new Map<string, ShadowTest>();
+  if (raw === undefined) return tests;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  for (const [file, entry] of Object.entries(raw) as [string, { readonly tests?: unknown } | null][]) {
+    if (!Array.isArray(entry?.tests)) return undefined;
+    for (const value of entry.tests as readonly (Partial<{ id: string; name: string }> | null)[]) {
+      if (typeof value?.id !== "string" || typeof value.name !== "string" || tests.has(value.id)) return undefined;
+      tests.set(value.id, { file, name: value.name });
+    }
+  }
+  return tests;
+}
+
+/** Check the complete raw inventory against effective ranges before recording any mutant. */
+export function compactMutantInventory(run: StrykerRun, changed: readonly RunEntry[]):
+  { readonly ok: true; readonly mutants: readonly CompactMutant[] } | ReportFailure {
+  const loaded = readReport(run, true);
+  if (!loaded.ok) return loaded;
+  const invalid = { ok: false, cause: "mutation compact shadow: malformed or incomplete coverage report" } as const;
+  if (run.report === undefined || (run.exitCode !== 0 && run.exitCode !== 1)) return invalid;
+  const tests = reportTests(run.report);
+  if (tests === undefined) return invalid;
+  const byPath = new Map(changed.map((file) => [file.path, file.ranges]));
+  const inventory = new Map<string, CompactMutant[]>();
+  for (const [path, file] of Object.entries(loaded.files)) {
+    const mutants: CompactMutant[] = [];
+    for (const { location, mutatorName, replacement, status, static: staticCoverage, coveredBy } of file?.mutants ?? []) {
+      const { start, end } = location;
+      if (!byPath.get(path)?.some((range) => start.line >= range.start && end.line <= range.end)) {
+        return { ok: false, cause: `mutation compact shadow: mutant outside the effective selection at ${path}:${String(start.line)}` };
+      }
+      if ((staticCoverage !== undefined && typeof staticCoverage !== "boolean") ||
+        (coveredBy !== undefined && !Array.isArray(coveredBy))) return invalid;
+      const coverage: ShadowTest[] = [];
+      for (const id of (coveredBy ?? []) as readonly unknown[]) {
+        if (typeof id !== "string") return invalid;
+        const test = tests.get(id);
+        if (test === undefined) return invalid;
+        coverage.push(test);
+      }
+      mutants.push({ path, location, mutatorName, replacement, status, static: staticCoverage === true,
+        coveredBy: coverage.sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name)) });
+    }
+    inventory.set(path, mutants);
+  }
+  return { ok: true, mutants: changed.flatMap(({ path }) => inventory.get(path) ?? []) };
+}
+
 function mutantsOnChanged(files: Files, path: string, ranges: ChangedFile["ranges"]): Mutant[] {
   return (files[path]?.mutants ?? []).filter(({ location: { start, end } }) =>
     ranges.some((range) => start.line <= range.end && end.line >= range.start),
@@ -236,7 +393,11 @@ function readReport(run: StrykerRun, shadow: boolean): { readonly ok: true; read
     );
   }
   if (run.report === undefined) {
-    return cannotRun(`Stryker wrote no report (${lastError(run.output) ?? `Stryker exited ${String(run.exitCode)}`}); ${fix}`);
+    const cause = run.initialRun === "deadline" ? "initial test run reached its deadline"
+      : run.initialRun === "failed tests" ? dryRunFailedSummary
+      : run.initialRun === "indeterminate" ? "initial test run cause indeterminate"
+      : lastOrdinaryError(run.output) ?? `Stryker exited ${String(run.exitCode)}`;
+    return cannotRun(`Stryker wrote no report (${cause}); ${fix}`);
   }
   if (files === undefined) return cannotRun(`the Stryker report is not a JSON object with files; ${fix}`);
   return { ok: true, files };

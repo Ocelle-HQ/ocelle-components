@@ -32,9 +32,9 @@ import { changedFiles, mutateSpecs, scopePathspecs, unusableMutatePaths } from "
 import type { ChangedFile } from "../lib/mutation/ranges.ts";
 import { formatRecord, scanRecords } from "../lib/mutation/records.ts";
 import type { EquivalentRecord } from "../lib/mutation/records.ts";
-import { classifyMutants, shadowMutantInventory } from "../lib/mutation/report.ts";
+import { classifyMutants, compactMutantInventory, dryRunLimitMs, initialRunDiagnostic, initialTestRun, shadowMutantInventory } from "../lib/mutation/report.ts";
 import type { RunEntry, StrykerRun, UndecidedMutant } from "../lib/mutation/report.ts";
-import { countCuts, formatPlan, planShards, selectFiles } from "../lib/mutation/shards.ts";
+import { compactElementShards, countCuts, formatPlan, planShards, selectFiles } from "../lib/mutation/shards.ts";
 import { runTool } from "../lib/spawn.ts";
 import type { ToolRun } from "../lib/spawn.ts";
 
@@ -62,6 +62,7 @@ interface Options {
   readonly files: string | undefined;
   readonly shadowGrouped: boolean;
   readonly shadowRelatedElements: boolean;
+  readonly shadowCompactElements: boolean;
 }
 
 /**
@@ -76,6 +77,7 @@ const configurations = [
   { file: "stryker.elements.config.json", report: "reports/mutation/mutation-elements.json", elements: true },
 ] as const;
 type MutationConfigurationFile = (typeof configurations)[number]["file"];
+const relatedElementsConfig = "stryker.elements.related.config.mjs";
 
 /** Whether a changed path is element source, which stryker.elements.config.json mutates. */
 function elementSource(path: string): boolean {
@@ -121,6 +123,7 @@ function parseOptions(args: readonly string[]): Options | string {
   let plan = false;
   let shadowGrouped = false;
   let shadowRelatedElements = false;
+  let shadowCompactElements = false;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === "--") continue;
@@ -136,6 +139,10 @@ function parseOptions(args: readonly string[]): Options | string {
       shadowRelatedElements = true;
       continue;
     }
+    if (arg === "--shadow-compact-elements") {
+      shadowCompactElements = true;
+      continue;
+    }
     if (arg !== "--base" && arg !== "--files") return `unknown argument ${String(arg)}`;
     const value = args[i + 1];
     if (value === undefined || value === "") return `${arg} needs a value`;
@@ -143,14 +150,7 @@ function parseOptions(args: readonly string[]): Options | string {
     else files = value;
     i += 1;
   }
-  return { base, plan, files, shadowGrouped, shadowRelatedElements };
-}
-
-/** Stryker logs its completed initial test run time as net and overhead milliseconds. */
-function shadowBaseline(output: string): { readonly tests: number; readonly elapsedMs: number } | null {
-  const run = /Initial test run succeeded\. Ran (\d+) tests in [^\n]*\(net ([\d.]+) ms, overhead ([\d.]+) ms\)/.exec(output);
-  if (run === null) return null;
-  return { tests: Number(run[1]), elapsedMs: Number(run[2]) + Number(run[3]) };
+  return { base, plan, files, shadowGrouped, shadowRelatedElements, shadowCompactElements };
 }
 
 export async function mutation(context: Context, tools: MutationTools, io: Io): Promise<number> {
@@ -166,6 +166,10 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
   }
   if (options.shadowGrouped && !options.plan && options.files === undefined) {
     return fail("--shadow-grouped needs an explicit --files selection or --plan");
+  }
+  const compact = options.shadowCompactElements;
+  if (compact && (options.shadowGrouped || options.shadowRelatedElements || options.plan === (options.files !== undefined))) {
+    return fail("--shadow-compact-elements needs either --plan or --files and no other shadow mode");
   }
   const resolved = await tools.git(["rev-parse", "--verify", "--quiet", `${base}^{commit}`]);
   if (resolved.exitCode !== 0) {
@@ -185,10 +189,12 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
     return fail(`Stryker cannot take these changed paths as mutate input (${unusableKinds}): ${paths}; rename them`);
   }
   if (options.plan) {
-    const shards = planShards(changed, options.shadowGrouped);
+    const standard = planShards(changed, options.shadowGrouped);
+    const shards = compact ? compactElementShards(standard) : standard;
     io.out(formatPlan(shards));
     const counts = `${plural(shards.length, "shard")}, ${plural(countCuts(shards), "cut")}`;
-    io.err(options.shadowGrouped
+    if (compact) io.err(`mutation compact shadow: plan: ${counts} within files`);
+    else io.err(options.shadowGrouped
       ? `mutation shadow: plan: ${counts} within files`
       : `mutation: plan: ${counts} within files (a mutant spanning a cut is mutated in no shard, see gates/README.md)`);
     return 0;
@@ -205,6 +211,9 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
   }
   if (options.shadowRelatedElements && selected.some((file) => !elementSource(file.path))) {
     return fail("--shadow-related-elements needs element source only");
+  }
+  if (compact && (selected.length === 0 || selected.some((file) => !elementSource(file.path)))) {
+    return fail("--shadow-compact-elements needs a nonempty element-only selection");
   }
   if (selected.length === 0) {
     if (options.shadowRelatedElements) {
@@ -236,14 +245,21 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
     if (group.length === 0) continue;
     await tools.remove(configuration.report);
     const ranges = mutateSpecs(group);
-    const start = options.shadowGrouped ? performance.now() : 0;
+    const configuredLimit = dryRunLimitMs(await tools.read(configuration.file));
+    const start = performance.now();
     const ran = options.shadowRelatedElements
       ? await tools.stryker(ranges, configuration.file, { related: true })
       : await tools.stryker(ranges, configuration.file);
-    const elapsedMs = options.shadowGrouped ? performance.now() - start : 0;
+    const elapsedMs = performance.now() - start;
+    const initial = initialTestRun(ran, elapsedMs);
+    const baseline = initial?.kind === "passed" ? initial.baseline : null;
+    if (initial !== undefined) {
+      const config = options.shadowRelatedElements ? relatedElementsConfig : configuration.file;
+      io.err(initialRunDiagnostic(initial, config, configuredLimit));
+    }
     // In-process tool doubles store their result in the fixture. The real adapter never reads the shared alias.
     const report = "report" in ran ? ran.report : await tools.read(configuration.report);
-    const stryker: StrykerRun = { report, exitCode: ran.exitCode, output: `${ran.stdout}${ran.stderr}` };
+    const stryker: StrykerRun = { report, exitCode: ran.exitCode, output: `${ran.stdout}${ran.stderr}`, initialRun: initial?.kind };
     if (options.shadowGrouped) {
       const inventory = shadowMutantInventory(stryker, group);
       if (!inventory.ok) return emit({ exit: 2, cause: inventory.cause }, io.out, io.err);
@@ -251,12 +267,20 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
         configuration: configuration.file,
         testSelection: options.shadowRelatedElements ? "related" : "full",
         ranges,
-        baseline: shadowBaseline(stryker.output),
+        baseline,
         totalMs: elapsedMs,
         mutants: inventory.mutants,
       })}`);
     }
+    const inventory = compact ? compactMutantInventory(stryker, group) : undefined;
+    if (inventory?.ok === false) return emit({ exit: 2, cause: inventory.cause }, io.out, io.err);
     const verdict = classifyMutants(stryker, group);
+    if (inventory?.ok === true && verdict.ok) {
+      io.err(`mutation shadow receipt: ${JSON.stringify({
+        configuration: configuration.file, testSelection: "full", selectors: options.files?.split(",").map((value) => value.trim()), ranges,
+        baseline, totalMs: elapsedMs, mutants: inventory.mutants, zeroEntries: verdict.zeroEntries,
+      })}`);
+    }
     if (!verdict.ok) return emit({ exit: 2, cause: verdict.cause }, io.out, io.err);
     findings.push(...verdict.findings);
     mutants += verdict.mutants;
@@ -319,7 +343,7 @@ async function runStockStryker(
     const driver = join(privateDirectory, "run.mjs");
     const reportPath = join(privateDirectory, "report.json");
     await writeFile(driver, stockStrykerDriver);
-    const configFile = related ? "stryker.elements.related.config.mjs" : config;
+    const configFile = related ? relatedElementsConfig : config;
     const ran = await runTool(process.execPath,
       [driver, binary, reportPath, "run", configFile, "--mutate", mutate.join(",")], root, strykerEnv(env));
     const report = await readFile(reportPath, "utf8").catch(() => undefined);
