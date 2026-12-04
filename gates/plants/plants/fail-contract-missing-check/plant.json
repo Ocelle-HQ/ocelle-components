@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "A required job row is missing while the authoritative count stays correct.",
+  "findings": [
+    {
+      "location": "ci-checks.md",
+      "rule": "contract-missing-check",
+      "message": "required row for typecheck (Typecheck) is missing"
+    }
+  ]
+}
