@@ -187,6 +187,36 @@ describe("Mutation recheck deadline and launch admission", () => {
     });
   });
 
+  it("refuses an observed timer no longer than the original despite a longer requested duration", () => {
+    const run = clock(local, ({ armedAtMs }) => ({ armedAtMs, deadlineMs: armedAtMs + target.originalTimerMs }));
+    const setup = armAtExactFit(run);
+    run.at(armAt + promptSendOffsetMs);
+    const sent = run.deadline.send(target.requestId);
+
+    expect(target.timerMs).toBeGreaterThan(target.originalTimerMs);
+    expect(target.originalTimerMs - promptSendOffsetMs - target.sendToChildMs).toBeGreaterThan(target.originalChildRemainingUpperMs);
+    expect({ setup, sent: sent.kind === "allowed", installs: run.installations, sends: run.sends, cleared: run.cleared, settled: run.settled }).toEqual({
+      setup: { ...queuedInTime, arm: "unverified" }, sent: false,
+      installs: [{ requestId: target.requestId, requestedMs: target.timerMs, observed: { armedAtMs: armAt, deadlineMs: armAt + target.originalTimerMs } }],
+      sends: [], cleared: [target.requestId], settled: [target.requestId],
+    });
+  });
+
+  it("does not reinstall the timer or send the target twice when a live callback repeats", () => {
+    const run = clock();
+    const setup = armAtExactFit(run);
+    run.at(armAt + promptSendOffsetMs);
+    const sent = run.deadline.send(target.requestId);
+    run.at(armAt + promptSendOffsetMs + 1);
+    run.deadline.arm(target.requestId, 0);
+    run.deadline.send(target.requestId);
+
+    expect({ setup, sent: sent.kind, installs: run.installations, sends: run.sends }).toEqual({
+      setup: armedInTime, sent: "allowed", installs: installedAtFit,
+      sends: [{ requestId: target.requestId, atMs: armAt + promptSendOffsetMs }],
+    });
+  });
+
   it("refuses delayed initialization while the real longer timer is live but the send margin only equals the original", () => {
     const run = clock();
     const setup = armAtExactFit(run);
@@ -253,6 +283,25 @@ describe("Mutation recheck deadline and launch admission", () => {
     });
   });
 
+  it.each([0, 1])("requires the protected downstream residual to exceed the original by at least one tick (%d)", (extraMs) => {
+    const run = clock();
+    const setup = armAtExactFit(run);
+    run.at(armAt + promptSendOffsetMs);
+    const sent = run.deadline.send(target.requestId);
+    const child = enter(run, "enterChild", "stryker-child", armAt + 20);
+    const residual = target.originalDownstreamRemainingUpperMs + extraMs;
+    const latestMs = installedDeadline - residual;
+    const downstream = enter(run, "enterDownstream", "node-worker", latestMs - 1, latestMs);
+
+    expect(installedDeadline - (armAt + 20)).toBeGreaterThan(target.originalChildRemainingUpperMs);
+    expect(installedDeadline - latestMs).toBe(target.originalDownstreamRemainingUpperMs + extraMs);
+    expect({ setup, sent: sent.kind, child, downstream: downstream.kind, installs: run.installations, sends: run.sends }).toEqual({
+      setup: armedInTime, sent: "allowed", child: { kind: "allowed", remainingMs: 120 },
+      downstream: extraMs === 0 ? "unverified" : "allowed", installs: installedAtFit,
+      sends: [{ requestId: target.requestId, atMs: armAt + promptSendOffsetMs }],
+    });
+  });
+
   it("requires a usable protected downstream context even with ample measured time", () => {
     const run = clock();
     const setup = armAtExactFit(run);
@@ -294,6 +343,26 @@ describe("Mutation recheck deadline and launch admission", () => {
       closure: boundaryClosed ? "allowed" : "unverified", nextAllowed: boundaryClosed, nextPrepared: boundaryClosed,
       installs: [{ requestId: target.requestId, requestedMs: target.timerMs, observed: { armedAtMs: earlyArmAt, deadlineMs: earlyArmAt + target.timerMs } }],
       sends: [{ requestId: target.requestId, atMs: earlyArmAt + promptSendOffsetMs }],
+    });
+  });
+
+  it.each([0, 1])("judges proved closure at the invocation cutoff separately from closure one tick late (%d)", (lateMs) => {
+    const run = clock();
+    const setup = armAtExactFit(run);
+    run.at(armAt + promptSendOffsetMs);
+    const sent = run.deadline.send(target.requestId);
+    const child = enter(run, "enterChild", "stryker-child", armAt + 20);
+    const downstream = enter(run, "enterDownstream", "node-worker", armAt + 25);
+    const closedAtMs = installedDeadline + reserveMs + lateMs;
+    run.at(closedAtMs);
+    const closure = run.deadline.close({ requestId: target.requestId, closedAtMs, boundaryClosed: true });
+    const next = run.deadline.prepare(prepareFor);
+
+    expect(closedAtMs - installedDeadline).toBe(reserveMs + lateMs);
+    expect({ setup, sent: sent.kind, child, downstream, closure: closure.kind, nextAllowed: next.kind === "allowed", installs: run.installations, sends: run.sends }).toEqual({
+      setup: armedInTime, sent: "allowed", child: { kind: "allowed", remainingMs: 120 }, downstream: { kind: "allowed", remainingMs: 115 },
+      closure: lateMs === 0 ? "allowed" : "unverified", nextAllowed: false, installs: installedAtFit,
+      sends: [{ requestId: target.requestId, atMs: armAt + promptSendOffsetMs }],
     });
   });
 });
