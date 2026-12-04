@@ -1,0 +1,9 @@
+# Round 7 manifest comparison in progress
+
+The signed source trial `e21e4f651` was tested in the integrated `f8ae4a0fa` tree against the classifier from `3cc23539e`. The ordinary Vitest manifest suite passed 59 tests and native Plants passed 44. Scoped Code lint and Typecheck passed. The trial keeps the existing per-path allowlist, validates the same 17 field names, and preserves ordered JSON and fail-closed classification.
+
+An independent 46-pair matrix across all five manifests exercised formatting, description, duplicate keys, noncanonical escapes, invalid collection type, unknown fields, key order, significant interior whitespace, disallowed repository subfields, and the Elements-only additive export. Baseline and trial matched the explicit expected class on all 46 pairs. The corpus SHA-256 is `eb8be9b89ac511fa9244150e55a7db3539ba80b55998c6095ccfd1ecca98d29c`.
+
+With pinned Node 26.13.0, eight alternating pairs of 23,000 classifier calls recorded median main-thread CPU time of 501.172 ms for the baseline and 504.065 ms for the trial. Both accepted an identical 8,000 calls per sample. Raw SHA-256 `2e5e4323b4b72e7274f2878a02c240ce0bc7dfaf508d15389cba16173ab27553`. An earlier wall-clock-only repeat was noisy under concurrent browser work (raw SHA-256 `15300b5a717f4d66e47f30460fb77460fbaaabdc09cec8f611364f272537bf31`). These local samples provide behavior and throughput controls, with no established CPU improvement.
+
+[The independently reviewed advisory attempt](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47405742565) uses exact historical projection `eed54c7d` and workflow carrier `ec0a378ca`. The 31–60 lens is the matched stock comparison against T015. The 61–90 lens checks the moved boundary. Hosted completion, elapsed phase and changed-mutation reconciliation, and fresh required gates on the integrated candidate remain open.
