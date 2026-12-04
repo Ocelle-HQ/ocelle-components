@@ -358,7 +358,7 @@ describe("causal replay restoration boundary", () => {
   const ordinaryBlob = "c".repeat(40);
   const wrong = "d".repeat(40);
   const request = {
-    ...check, mode: "red" as const, selection: { changed: [data], deleted: [], extra: [ordinary], changedLines: {}, causal: true },
+    ...check, mode: "red" as const, selection: { changed: [data], deleted: [], extra: [ordinary], changedLines: {}, causal: true as const },
     causal: { comparator, fixtures: [{ path: data, oldBlob, newBlob }] },
   };
   const tree = (blob: string, format: "index" | "tree") => [[data, blob], [ordinary, ordinaryBlob]]

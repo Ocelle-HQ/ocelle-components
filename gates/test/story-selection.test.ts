@@ -209,17 +209,17 @@ describe("declared causal consumer selection", () => {
   it.each(["red", "head", "base", "scaffold", "fix"] as const)("selects exact unchanged consumers for a data-only %s", (mode) => {
     const test = { ...related, test: "reads the declared fixture" };
     const named = mode === "red" || mode === "head" ? {} : { cases: [test.test] };
-    const causalScope = { ...scope({ mode, changed: [support], extra: [related.file], expected: [test] }), causal: true };
+    const causalScope = { ...scope({ mode, changed: [support], extra: [related.file], expected: [test] }), causal: true as const };
     expect(selectStoryTests(inventory, causalScope)).toEqual({ changedTests: [], files: [{ test: related, ...named }] });
   });
 
   it("rejects a declared missing consumer even in a mixed red", () => {
-    const causalScope = { ...scope({ mode: "red", changed: [...changed, support], extra: [related.file, omitted] }), causal: true };
+    const causalScope = { ...scope({ mode: "red", changed: [...changed, support], extra: [related.file, omitted] }), causal: true as const };
     expect(selectStoryTests(inventory, causalScope)).toEqual({ problem: `causal scope names an absent test file: ${omitted}` });
   });
 
   it("requires an exact declared consumer when data is the only change", () => {
-    const causalScope = { ...scope({ mode: "red", changed: [support] }), causal: true };
+    const causalScope = { ...scope({ mode: "red", changed: [support] }), causal: true as const };
     expect(selectStoryTests(inventory, causalScope)).toEqual({ problem: "causal scope selects no runnable test file" });
   });
 });

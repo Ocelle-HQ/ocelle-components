@@ -65,6 +65,12 @@ export interface StoryEvidence {
   readonly problem?: string;
 }
 
+export interface StoryObservation {
+  readonly run: TestRun;
+  readonly selected: readonly TestFile[];
+  readonly sources: Readonly<Record<string, readonly string[]>>;
+}
+
 export interface StoryEvidenceInput {
   readonly run: TestRun;
   readonly selected: readonly TestFile[];
@@ -74,6 +80,7 @@ export interface StoryEvidenceInput {
   readonly missingModules?: readonly string[];
   readonly sources?: Readonly<Record<string, readonly string[]>>;
   readonly changedLines?: Readonly<Record<string, readonly { start: number; end: number }[]>>;
+  readonly control?: StoryObservation | undefined;
 }
 
 const revisionPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
@@ -294,6 +301,14 @@ function sourceExists(test: TestCaseResult, entry: TestFileResult, expectation: 
     .filter((line) => line.trim() === source.text).length >= source.occurrence;
 }
 
+function matchingControlCase(control: StoryObservation, caseSource: Assertion, startLine: number): boolean {
+  const file = control.run.files.find((entry) => fileKey(entry) === fileKey(caseSource));
+  if (file === undefined || file.state !== "passed" && file.state !== "failed") return false;
+  const [test, duplicate] = file.tests.filter((row) => row.name === caseSource.test);
+  return test !== undefined && duplicate === undefined && test.state === "passed"
+    && test.errors.length === 0 && test.startLine === startLine && sourceExists(test, file, caseSource, control.sources);
+}
+
 function fileAssertions(
   entry: TestFileResult,
   input: StoryEvidenceInput,
@@ -310,7 +325,7 @@ function fileAssertions(
     const identity = assertionKey(assertion);
     testIdentities.set(identity, (testIdentities.get(identity) ?? 0) + 1);
     if (test.state !== "failed") continue;
-    if (!changed) return problem(`unrelated failure in ${entry.file}: ${test.name}`);
+    if (!changed && input.control === undefined) return problem(`unrelated failure in ${entry.file}: ${test.name}`);
     if (test.errors.length === 0 || test.errors.some(({ name }) => name !== "AssertionError")) {
       return problem(`non-assertion error in ${entry.file}: ${test.name}`);
     }
@@ -322,9 +337,8 @@ function fileAssertions(
       if (line === undefined || test.startLine === undefined) {
         return problem(`unlocated assertion in ${entry.file}: ${test.name}: ${message}`);
       }
-      if (!allowedLines.some(({ start, end }) => line >= start && line <= end)) {
-        return problem(`unchanged assertion in ${entry.file}:${String(line)}: ${test.name}: ${message}`);
-      }
+      const direct = changed && allowedLines.some(({ start, end }) => line >= start && line <= end);
+      if (!direct && input.control === undefined) return problem(`unchanged assertion in ${entry.file}:${String(line)}: ${test.name}: ${message}`);
       const source = lines === undefined ? undefined : assertionSource(lines, test.startLine, line);
       if (source === undefined) return problem(`unlocated source in ${entry.file}:${String(line)}: ${test.name}`);
       let helper: Assertion["helper"];
@@ -333,11 +347,33 @@ function fileAssertions(
         if (helperSource === undefined) return problem(`unlocated helper assertion in ${helperFile}:${String(helperLine)}`);
         helper = { file: helperFile, ...helperSource };
       }
-      assertions.push({ ...assertion, source, ...(helper === undefined ? {} : { helper }), diagnostic: message });
+      const located = { ...assertion, source, ...(helper === undefined ? {} : { helper }), diagnostic: message };
+      if (!direct && (input.control === undefined || !matchingControlCase(input.control, located, test.startLine))) {
+        return problem(`causal assertion in ${entry.file}:${String(line)}: ${test.name} has no matching passing control case`);
+      }
+      assertions.push(located);
     }
   }
   if (entry.state === "failed" && assertions.length === 0) return problem(`file error in ${entry.file} without a failing assertion`);
   return { assertions };
+}
+
+function caseInventory(run: TestRun): string[] {
+  return run.files.flatMap((entry) => entry.tests.map(({ name, startLine }) =>
+    JSON.stringify([entry.project, entry.file, name, startLine]))).sort();
+}
+
+function classifyControl(input: StoryEvidenceInput, control: StoryObservation): StoryEvidence {
+  if (!sameInventory(control.selected, input.selected)) return invalid("causal control inventory differs from the candidate");
+  const comparison = classifyStoryEvidence({
+    ...input, ...control, control: undefined, allowMissingModule: false,
+  });
+  if (comparison.status === "invalid") return invalid(`causal control: ${comparison.problem ?? "invalid result"}`);
+  const cases = caseInventory(input.run);
+  if (new Set(cases).size !== cases.length || JSON.stringify(cases) !== JSON.stringify(caseInventory(control.run))) {
+    return invalid("causal control case inventory differs from the candidate");
+  }
+  return comparison;
 }
 
 export function classifyStoryEvidence(input: StoryEvidenceInput): StoryEvidence {
@@ -346,13 +382,17 @@ export function classifyStoryEvidence(input: StoryEvidenceInput): StoryEvidence 
   if (runError !== undefined) return invalid(`run error: ${runError.message}`);
   if (selected.length === 0 || !sameInventory(selected, run.files)) return invalid("test result inventory differs from the selection");
 
+  const control = input.control === undefined ? undefined : classifyControl(input, input.control);
+  if (control?.status === "invalid") return control;
+  if (control !== undefined && input.changedLines === undefined) return invalid("causal assertions require located source and changed hunks");
+
   const assertions: Assertion[] = [];
   const testIdentities = new Map<string, number>();
   const absent = new Set<string>();
   for (const entry of run.files) {
     const [fileError] = entry.errors;
     if (fileError !== undefined) {
-      if (allowMissingModule === true && missingModules !== undefined && changedTests.includes(entry.file) && knownMissingModule(entry, missingModules)) {
+      if (control === undefined && allowMissingModule === true && missingModules !== undefined && changedTests.includes(entry.file) && knownMissingModule(entry, missingModules)) {
         absent.add(fileKey(entry));
         continue;
       }
@@ -370,6 +410,9 @@ export function classifyStoryEvidence(input: StoryEvidenceInput): StoryEvidence 
   }
   const unique = new Map(assertions.map((assertion) => [assertionKey(assertion), assertion]));
   const actual = [...unique.values()];
+  if (control?.assertions.some((assertion) => !unique.has(assertionKey(assertion))) === true) {
+    return invalid("causal control contains an unmatched direct failure");
+  }
   const verification = (expected ?? []).filter((assertion) => !absent.has(fileKey(assertion)));
   const mismatch = "expected assertion test or source missing or ambiguous in the replay";
   for (const assertion of verification) {
@@ -400,6 +443,18 @@ function assertionShape(value: unknown): value is Assertion {
   return object(value) && fileShape(value) && nonempty(value.test) && sourceShape(value.source)
     && (value.helper === undefined || (object(value.helper) && sourceShape(value.helper) && relativeFile(value.helper.file)))
     && nonempty(value.diagnostic);
+}
+
+export function decodeStoryObservation(record: unknown): StoryObservation | undefined {
+  if (!object(record) || !filesShape(record.selected) || !object(record.run) || !object(record.sources)) return undefined;
+  const { files, errors } = record.run;
+  if (!Array.isArray(files) || !files.every(fileResultShape) || !failuresShape(errors)) return undefined;
+  const sources: Record<string, readonly string[]> = Object.create(null) as Record<string, readonly string[]>;
+  for (const [file, lines] of Object.entries(record.sources)) {
+    if (!relativeFile(file) || !Array.isArray(lines) || !lines.every((line: unknown): line is string => typeof line === "string")) return undefined;
+    sources[file] = lines;
+  }
+  return { selected: record.selected, run: { files, errors }, sources };
 }
 
 export function decodeWorkerResult(record: unknown): { evidence: StoryEvidence; selected: readonly TestFile[] } | undefined {
