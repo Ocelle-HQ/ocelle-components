@@ -90,16 +90,19 @@ describe("storybook-build gate (gates/bin/storybook-build.ts)", () => {
   );
 
   // Operator round reviews/phase-2/round-2.md O2-02 (landing L1-03, FR-001, operator choice (a)).
-  it(
-    "exits 2 and prints no finding when Storybook cannot evaluate storybook/.storybook/main.ts",
-    async () => {
+  it.each(["linux", undefined])(
+    "exits 2 with the original configuration error and no finding (TERM=%s)",
+    async (term) => {
       const root = tempDir("storybook-build");
       await buildRepoTree(repo, join(roots, "config-unreadable"), root);
-      const ran = await gate(root);
-      expect({ code: ran.code, stdout: ran.stdout, stderr: ran.stderr }).toEqual({
+      const env = baseEnv();
+      delete env.TERM;
+      if (term !== undefined) env.TERM = term;
+      const ran = await runGate("gates/bin/storybook-build.ts", ["--root", root], { cwd: tempDir("cwd"), env });
+      expect(ran).toEqual({
         code: 2,
         stdout: [],
-        stderr: ["storybook-build: could not run: storybook/.storybook/main.ts cannot be evaluated (SB_CORE-SERVER_0007 (MainFileEvaluationError): Storybook couldn't)"],
+        stderr: ['storybook-build: could not run: storybook/.storybook/main.ts cannot be evaluated (Expected identifier but found ";")'],
       });
     },
     timeout,
