@@ -18,8 +18,10 @@
 // path, line and TS code, read from the `statusReason` lines Stryker 10.1.1's TypeScript checker writes as
 // `<path>(<line>,<col>): error TS<code>: <message>`) on a line none of them spans, the checker rejected the file, not
 // its mutants: the gate could not run. A CompileError outside such a failure stays invalid and passes.
-import { oneLine } from "../findings.ts";
+import { stripVTControlCharacters } from "node:util";
+import { oneLine, plural } from "../findings.ts";
 import type { Finding } from "../findings.ts";
+import type { ToolRun } from "../spawn.ts";
 import type { ChangedFile } from "./ranges.ts";
 
 /** One Stryker run as the mutation gate saw it. */
@@ -30,6 +32,86 @@ export interface StrykerRun {
   readonly exitCode: number | null;
   /** Stryker's stdout and stderr together. */
   readonly output: string;
+  /** Initial-run diagnostics influence a missing report's explanation, never its verdict. */
+  readonly initialRun?: InitialTestRun["kind"] | undefined;
+}
+
+type InitialTestRun =
+  | { readonly kind: "passed"; readonly baseline: { readonly tests: number; readonly elapsedMs: number } }
+  | { readonly kind: "deadline" | "failed tests"; readonly loggedSeconds: number | undefined }
+  | { readonly kind: "indeterminate" };
+
+interface DryRunRecord {
+  readonly level: "INFO" | "ERROR";
+  readonly message: string;
+  readonly timestampSeconds: number;
+}
+
+// Stryker 10.1.1 logging-event.js and 3-dry-run-executor.js define the record envelope and messages.
+const dryRunLogger = /^([01]\d|2[0-3]):([0-5]\d):([0-5]\d) \(([1-9]\d*)\) (INFO|ERROR) DryRunExecutor (.+)$/;
+const dryRunStart = /^Starting initial test run \([\w-]+ test runner with "(?:off|all|perTest)" coverage analysis\)\. This may take a while\.$/;
+const dryRunPassed = /^Initial test run succeeded\. Ran (\d+) tests in [^()]+ \(net (\d+(?:\.\d+)?(?:e[+-]?\d+)?) ms, overhead (\d+(?:\.\d+)?(?:e[+-]?\d+)?) ms\)\.$/;
+
+function dryRunRecords(stream: string, pid: number): DryRunRecord[] {
+  return stripVTControlCharacters(stream).split(/\r?\n/).flatMap((line) => {
+    const [, hour, minute, second, owner, level, message] = dryRunLogger.exec(line) ?? [];
+    if (owner !== String(pid) || (level !== "INFO" && level !== "ERROR") || message === undefined) return [];
+    return [{ level, message, timestampSeconds: Number(hour) * 3600 + Number(minute) * 60 + Number(second) }];
+  });
+}
+
+/** Attribute one matching start and outcome in one stream to the process we launched. */
+export function initialTestRun(run: ToolRun, invocationMs: number): InitialTestRun | undefined {
+  const { pid } = run;
+  if (pid === undefined) return undefined;
+  const [records, conflict] = [run.stdout, run.stderr].map((stream) => dryRunRecords(stream, pid))
+    .filter((records) => records.length > 0);
+  if (records === undefined) return undefined;
+  const [start, complete] = records;
+  const unknown = { kind: "indeterminate" } as const;
+  if (conflict !== undefined || records.length !== 2 || start?.level !== "INFO" || !dryRunStart.test(start.message) || complete === undefined) {
+    return unknown;
+  }
+
+  if (complete.level === "INFO") {
+    const [, count, net, overhead] = dryRunPassed.exec(complete.message) ?? [];
+    const tests = Number(count);
+    const elapsedMs = Number(net) + Number(overhead);
+    return Number.isSafeInteger(tests) && tests > 0 && Number.isFinite(elapsedMs)
+      ? { kind: "passed", baseline: { tests, elapsedMs } } : unknown;
+  }
+
+  const elapsed = (complete.timestampSeconds - start.timestampSeconds + 86_400) % 86_400;
+  const loggedSeconds = elapsed > 0 && elapsed * 1000 <= invocationMs ? elapsed : undefined;
+  if (complete.message === "One or more tests failed in the initial test run:") return { kind: "failed tests", loggedSeconds };
+  if (complete.message === "Initial test run timed out!") return { kind: "deadline", loggedSeconds };
+  return unknown;
+}
+
+/** The related-elements configuration inherits the JSON options. Stryker 10.1.1 defaults to 5 minutes. */
+export function dryRunLimitMs(config: string | undefined): number | undefined {
+  try {
+    const settings: unknown = JSON.parse(config ?? "null");
+    if (settings === null || typeof settings !== "object" || Array.isArray(settings)) return undefined;
+    const minutes: unknown = "dryRunTimeoutMinutes" in settings ? settings.dryRunTimeoutMinutes : 5;
+    if (typeof minutes !== "number" || minutes < 0) return undefined;
+    const ms = minutes * 60_000;
+    return Number.isFinite(ms) ? ms : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function initialRunDiagnostic(initial: InitialTestRun, config: string, limitMs: number | undefined): string {
+  const prefix = `mutation: initial test run (${config}): `;
+  if (initial.kind === "passed") {
+    return `${prefix}passed; ${plural(initial.baseline.tests, "test")}; ${String(initial.baseline.elapsedMs)} ms`;
+  }
+  if (initial.kind === "indeterminate") return `${prefix}cause indeterminate`;
+  const elapsed = initial.loggedSeconds === undefined ? "" : `; ${String(initial.loggedSeconds)} s between logger records`;
+  if (initial.kind === "failed tests") return `${prefix}failed tests${elapsed}`;
+  const limit = limitMs === undefined ? "unavailable" : `${String(limitMs)} ms`;
+  return `${prefix}deadline reached; configured limit ${limit}${elapsed}`;
 }
 
 /** A Timeout or CompileError mutant on a changed line, as the gate reports it (007 data-model § Undecided mutant). */
@@ -298,7 +380,10 @@ function readReport(run: StrykerRun, shadow: boolean): { readonly ok: true; read
     );
   }
   if (run.report === undefined) {
-    return cannotRun(`Stryker wrote no report (${lastError(run.output) ?? `Stryker exited ${String(run.exitCode)}`}); ${fix}`);
+    const cause = run.initialRun === "deadline" ? "initial test run reached its deadline"
+      : run.initialRun === "indeterminate" ? "initial test run cause indeterminate"
+      : lastError(run.output) ?? `Stryker exited ${String(run.exitCode)}`;
+    return cannotRun(`Stryker wrote no report (${cause}); ${fix}`);
   }
   if (files === undefined) return cannotRun(`the Stryker report is not a JSON object with files; ${fix}`);
   return { ok: true, files };

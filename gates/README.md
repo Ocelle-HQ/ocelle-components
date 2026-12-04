@@ -262,6 +262,14 @@ coverage witnesses before comparing the complete mutant outcomes. The button sam
 45-minute limit. A missing or failed job leaves headroom unresolved. Paired measurements are advisory and cannot
 establish full required-check savings. The required Mutation testing check continues to use the standard plan.
 
+### Mutation initial test runs
+
+Each mutation invocation reports an observed Stryker initial test result on stderr with the configuration name.
+A completed baseline names the test count and duration. A confirmed deadline names the configured limit and, where
+the logger provides usable timestamps, the seconds between startup and completion. Failed tests and indeterminate
+causes have separate diagnostics. The mutation report still determines the verdict, and a failed initial run with
+no report still exits 2.
+
 ## Deferred gates (FR-026)
 
 These gates of the constitution are not delivered by this feature; each is delivered with the issue named:

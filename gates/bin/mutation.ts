@@ -32,7 +32,7 @@ import { changedFiles, mutateSpecs, scopePathspecs, unusableMutatePaths } from "
 import type { ChangedFile } from "../lib/mutation/ranges.ts";
 import { formatRecord, scanRecords } from "../lib/mutation/records.ts";
 import type { EquivalentRecord } from "../lib/mutation/records.ts";
-import { classifyMutants, compactMutantInventory, shadowMutantInventory } from "../lib/mutation/report.ts";
+import { classifyMutants, compactMutantInventory, dryRunLimitMs, initialRunDiagnostic, initialTestRun, shadowMutantInventory } from "../lib/mutation/report.ts";
 import type { RunEntry, StrykerRun, UndecidedMutant } from "../lib/mutation/report.ts";
 import { compactElementShards, countCuts, formatPlan, planShards, selectFiles } from "../lib/mutation/shards.ts";
 import { runTool } from "../lib/spawn.ts";
@@ -72,6 +72,7 @@ const configurations = [
   { file: "stryker.config.json", report: "reports/mutation/mutation.json", elements: false },
   { file: "stryker.elements.config.json", report: "reports/mutation/mutation-elements.json", elements: true },
 ] as const;
+const relatedElementsConfig = "stryker.elements.related.config.mjs";
 
 /** Whether a changed path is element source, which stryker.elements.config.json mutates. */
 function elementSource(path: string): boolean {
@@ -145,13 +146,6 @@ function parseOptions(args: readonly string[]): Options | string {
     i += 1;
   }
   return { base, plan, files, shadowGrouped, shadowRelatedElements, shadowCompactElements };
-}
-
-/** Stryker logs its completed initial test run time as net and overhead milliseconds. */
-function shadowBaseline(output: string): { readonly tests: number; readonly elapsedMs: number } | null {
-  const run = /Initial test run succeeded\. Ran (\d+) tests in [^\n]*\(net ([\d.]+) ms, overhead ([\d.]+) ms\)/.exec(output);
-  if (run === null) return null;
-  return { tests: Number(run[1]), elapsedMs: Number(run[2]) + Number(run[3]) };
 }
 
 export async function mutation(context: Context, tools: MutationTools, io: Io): Promise<number> {
@@ -246,14 +240,20 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
     if (group.length === 0) continue;
     await tools.remove(configuration.report);
     const ranges = mutateSpecs(group);
-    const shadow = options.shadowGrouped || compact;
-    const start = shadow ? performance.now() : 0;
+    const configuredLimit = dryRunLimitMs(await tools.read(configuration.file));
+    const start = performance.now();
     const ran = options.shadowRelatedElements
       ? await tools.stryker(ranges, configuration.file, { related: true })
       : await tools.stryker(ranges, configuration.file);
-    const elapsedMs = shadow ? performance.now() - start : 0;
+    const elapsedMs = performance.now() - start;
+    const initial = initialTestRun(ran, elapsedMs);
+    const baseline = initial?.kind === "passed" ? initial.baseline : null;
+    if (initial !== undefined) {
+      const config = options.shadowRelatedElements ? relatedElementsConfig : configuration.file;
+      io.err(initialRunDiagnostic(initial, config, configuredLimit));
+    }
     const report = await tools.read(configuration.report);
-    const stryker: StrykerRun = { report, exitCode: ran.exitCode, output: `${ran.stdout}${ran.stderr}` };
+    const stryker: StrykerRun = { report, exitCode: ran.exitCode, output: `${ran.stdout}${ran.stderr}`, initialRun: initial?.kind };
     if (options.shadowGrouped) {
       const inventory = shadowMutantInventory(stryker, group);
       if (!inventory.ok) return emit({ exit: 2, cause: inventory.cause }, io.out, io.err);
@@ -261,7 +261,7 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
         configuration: configuration.file,
         testSelection: options.shadowRelatedElements ? "related" : "full",
         ranges,
-        baseline: shadowBaseline(stryker.output),
+        baseline,
         totalMs: elapsedMs,
         mutants: inventory.mutants,
       })}`);
@@ -272,7 +272,7 @@ export async function mutation(context: Context, tools: MutationTools, io: Io): 
     if (inventory?.ok === true && verdict.ok) {
       io.err(`mutation shadow receipt: ${JSON.stringify({
         configuration: configuration.file, testSelection: "full", selectors: options.files?.split(",").map((value) => value.trim()), ranges,
-        baseline: shadowBaseline(stryker.output), totalMs: elapsedMs, mutants: inventory.mutants, zeroEntries: verdict.zeroEntries,
+        baseline, totalMs: elapsedMs, mutants: inventory.mutants, zeroEntries: verdict.zeroEntries,
       })}`);
     }
     if (!verdict.ok) return emit({ exit: 2, cause: verdict.cause }, io.out, io.err);
@@ -321,7 +321,7 @@ function realTools(root: string, env: Io["env"]): MutationTools {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/mutation.test.ts "reports a change only to source no test imports as a located NoCoverage finding (exit 1), not as could not run (review round 1, R1-10)"
     stryker: (mutate, config, options) => runTool(process.execPath,
       // Stryker disable next-line all: process boundary, covered by the advisory matched-pair CLI trial in op 037
-      [stryker, "run", options?.related === true ? "stryker.elements.related.config.mjs" : config, "--mutate", mutate.join(",")], root, strykerEnv(env)),
+      [stryker, "run", options?.related === true ? relatedElementsConfig : config, "--mutate", mutate.join(",")], root, strykerEnv(env)),
   };
 }
 
