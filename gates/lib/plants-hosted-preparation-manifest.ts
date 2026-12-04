@@ -76,18 +76,12 @@ export function bindHostedPlantPreparationManifest(approval: ManifestApproval, i
   const end = hostedActionTimestamp(exporter.completed_at);
   if (!(hostedActionTimestamp(job?.started_at) <= start && start <= end && end <= hostedActionTimestamp(uploader?.started_at))) return undefined;
 
-  const { preparationId, caseId, caseInputBytesDigest, checkout } = approval;
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const prepared = canonicalPreparationManifest(approval, bytes);
+  if (prepared === undefined) return undefined;
   try {
-    const expectedRecord = recordPrefix + JSON.stringify({ preparationId, caseId, caseInputBytesDigest, bytes: bytes.byteLength, sha256 });
-    const originalExporterRecord = readManifestRecord(approval, log, start, end, expectedRecord);
+    const { record, files, sha256 } = prepared;
+    const originalExporterRecord = readManifestRecord(approval, log, start, end, record);
     if (originalExporterRecord === undefined) return undefined;
-    const text = utf8.decode(bytes);
-    const manifest = fields(JSON.parse(text) as unknown);
-    const files = [...fileInventory(manifest?.files, preparationLimits).values()].toSorted((left, right) => left.path < right.path ? -1 : Number(left.path > right.path));
-    const canonicalCheckout = { commit: checkout.commit, tree: checkout.tree, parents: checkout.parents };
-    const canonical = { schema: manifestSchema, preparationId, caseId, caseInputBytesDigest, checkout: canonicalCheckout, files };
-    if (text !== JSON.stringify(canonical)) return undefined;
     return { files, bytes: bytes.byteLength, sha256, jobId: bound.jobId, artifactId: bound.upload.artifactId,
       archiveDigest: bound.upload.digest, exporterStep: approval.exporter.number, originalJobLogSha256, originalExporterRecord };
   } catch {
@@ -97,6 +91,25 @@ export function bindHostedPlantPreparationManifest(approval: ManifestApproval, i
 
 type ManifestProducerPins = Pick<ManifestApproval, "preparationId" | "caseId" | "caseInputBytesDigest" | "checkout">;
 
-export function hostedPlantPreparationManifestRecord(_pins: ManifestProducerPins, _bytes: Uint8Array): string | undefined {
-  return undefined;
+function canonicalPreparationManifest(pins: ManifestProducerPins, bytes: Uint8Array) {
+  const { preparationId, caseId, caseInputBytesDigest, checkout } = pins;
+  if (bytes.byteLength === 0 || bytes.byteLength > maxManifestBytes || !isPlantCheckout(checkout) || checkout.parents.length !== 2) return undefined;
+  try {
+    const text = utf8.decode(bytes);
+    const manifest = fields(JSON.parse(text) as unknown);
+    const files = [...fileInventory(manifest?.files, preparationLimits).values()].toSorted((left, right) => left.path < right.path ? -1 : Number(left.path > right.path));
+    const canonicalCheckout = { commit: checkout.commit, tree: checkout.tree, parents: checkout.parents };
+    const canonical = { schema: manifestSchema, preparationId, caseId, caseInputBytesDigest, checkout: canonicalCheckout, files };
+    if (text !== JSON.stringify(canonical)) return undefined;
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const record = recordPrefix + JSON.stringify({ preparationId, caseId, caseInputBytesDigest, bytes: bytes.byteLength, sha256 });
+    return { files, sha256, record };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Format only the reviewed manifest record, without asserting any producer or upload identity. */
+export function hostedPlantPreparationManifestRecord(pins: ManifestProducerPins, bytes: Uint8Array): string | undefined {
+  return canonicalPreparationManifest(pins, bytes)?.record;
 }
