@@ -22,7 +22,7 @@ Required check names: 19
 | Unit tests | `unit-tests` | verdict job `unit-tests`: checks helper results, downloads the inventory and shard reports, and runs `node gates/bin/test-shards.ts verify "$RUNNER_TEMP/unit-test-plan.json" "$RUNNER_TEMP/unit-test-results" "${args[@]}"`, passing the full-suite report when comparison is requested | |
 | Test lint | `test-lint` | `pnpm run gate:test-lint` | |
 | Mutation testing | `mutation` | verdict job `mutation`: `needs: [mutation-plan, mutation-shard]`, `if: always()`; passes only when `mutation-plan` succeeded and `mutation-shard` succeeded, or was skipped because the plan had zero shards (research.md R-08) | |
-| Content security | `csp` | `pnpm -r build && pnpm run gate:csp` | |
+| Content security | `csp` | `pnpm --filter "./packages/*" -r build && pnpm run gate:csp` | |
 | Prefix | `prefix` | `pnpm -r build && pnpm run gate:prefix` | |
 | Story config copies | `config-copies` | `pnpm run gate:config-copies` | |
 | Install and pins | `pins` | `pnpm run gate:pins` | |
