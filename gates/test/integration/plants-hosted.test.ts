@@ -215,7 +215,7 @@ interface FixtureWork {
 }
 
 type JobConclusion = "success" | "skipped" | "failure";
-type EvidenceVariant = "matching" | "mismatch" | "missing artifact" | "skipped" | "failed" | "stale" | "summary" | "mixed";
+type EvidenceVariant = "matching" | "mismatch" | "missing artifact" | "skipped" | "failed" | "stale" | "summary" | "mixed" | "shared omission";
 
 function fixtureJobs(tested: { readonly attempt: number; readonly runId: number; readonly apiPrHead: string }) {
   const roles = [
@@ -316,6 +316,9 @@ async function verify(variant: EvidenceVariant) {
     ...binding(job),
     inputDigest: caseDigest(root, observation.caseId),
     inputBytesDigest: caseBytesDigest(root, observation.caseId),
+    work: variant === "shared omission" && observation.caseId === "axe/pass-basic"
+      ? observation.work.filter(({ key }) => key !== "sample/dark")
+      : observation.work,
   });
   const rejectAxe = variant === "missing artifact" || variant === "mixed";
   if (variant === "skipped") axeJob.conclusion = "skipped";
@@ -350,6 +353,12 @@ async function verify(variant: EvidenceVariant) {
 describe("the native staged Plants verifier", () => {
   it("certifies complete current stages with matching case outcomes on the tested merge", async () => {
     expect(await verify("matching")).toMatchObject({ code: 0, evidence: { exit: 0, findings: [], unresolved: [] } });
+  });
+
+  it("reports incomplete coverage when both valid-looking receipts omit the same work key", async () => {
+    expect(await verify("shared omission")).toMatchObject({ code: 2, evidence: { exit: 2, findings: [],
+      unresolved: expect.arrayContaining([expect.stringMatching(/axe\/pass-basic.*(?:work|inventory)/i) as unknown]) as unknown,
+    } });
   });
 
   it("returns an attributable mismatch when all planned stages completed", async () => {
