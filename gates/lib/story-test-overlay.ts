@@ -218,7 +218,9 @@ export function materializeTestHelpers(root: string, overlays: readonly TestHelp
     const contents = Buffer.from(overlay.contents);
     const fd = openSync(filename, constants.O_RDWR | constants.O_NOFOLLOW);
     try {
-      if (!fstatSync(fd).isFile() || blobId(readFileSync(fd), overlay.finalBlob) !== overlay.finalBlob
+      const restored = fstatSync(fd);
+      if (!restored.isFile() || restored.nlink !== 1) throw new Error("expected a single-link regular restored test helper file");
+      if (blobId(readFileSync(fd), overlay.finalBlob) !== overlay.finalBlob
         || blobId(contents, overlay.effectiveBlob) !== overlay.effectiveBlob) throw new Error("restored test helper file has unexpected bytes");
       if (writeSync(fd, contents, 0, contents.length, 0) !== contents.length) throw new Error("incomplete test helper write");
       ftruncateSync(fd, contents.length);

@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { runCheck } from "../bin/story-evidence.ts";
 import type { CheckTools } from "../bin/story-evidence.ts";
 import type { ToolRun } from "../lib/spawn.ts";
-import { materializeTestHelpers } from "../lib/story-test-overlay.ts";
 import type { StoryEvidence } from "../lib/test-evidence.ts";
 
 const root = "/workspace/story-replay";
@@ -414,7 +413,10 @@ it("exposes exactly the historical helper file to setup and records its overlay 
   }
 });
 
-it("refuses a replay destination with two local inode links", () => {
+it("refuses a replay destination with two local inode links", async () => {
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const { materializeTestHelpers } = await import(require.resolve("../lib/story-test-overlay.ts")) as typeof import("../lib/story-test-overlay.ts");
   const worktree = mkdtempSync(join(tmpdir(), "story-helper-inode-"));
   const file = "test/answer.test.ts";
   const destination = join(worktree, file);

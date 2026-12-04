@@ -260,7 +260,7 @@ function selection(from: string, to: string, patterns: readonly string[], phaseS
     .filter((file) => !phaseScope.implementationStories.has(file));
   const changed = selected("AMT");
   const changedLines = Object.fromEntries(changed.map((file) => {
-    const diff = tools.git(["diff", "--no-renames", "--no-color", "--no-ext-diff", "--unified=0", from, to, "--", file]);
+    const diff = tools.git(["diff", "--no-renames", "--no-color", "--no-ext-diff", "--unified=0", from, to, "--", `:(literal)${file}`]);
     const ranges = [...diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)].flatMap((match) => {
       const start = Number(match[1]);
       const count = Number(match[2] ?? 1);
