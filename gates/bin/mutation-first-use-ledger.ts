@@ -355,17 +355,21 @@ function readJson(path: string): unknown {
   return JSON.parse(readFileSync(path, "utf8")) as unknown;
 }
 
-if (import.meta.main) {
+/** Execute the ledger command with the dense argument vector supplied by Node. */
+export function runFirstUseLedger(argv: readonly string[]): number {
   try {
-    const [plan, observations] = process.argv.slice(2);
-    if (plan === undefined || observations === undefined || process.argv.length !== 4) {
+    const inputs = argv.slice(2);
+    if (inputs.length !== 2) {
       throw new Error("usage: mutation-first-use-ledger <plan.json> <observations.json>");
     }
+    const [plan, observations] = inputs as [string, string];
     const result = accountFirstUse(readJson(plan), readJson(observations));
     console.log(JSON.stringify(result));
-    process.exitCode = result.matched ? 0 : 2;
+    return result.matched ? 0 : 2;
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 2;
+    return 2;
   }
 }
+
+if (import.meta.main) process.exitCode = runFirstUseLedger(process.argv);
