@@ -31,3 +31,16 @@ base execution.
 
 Disabling the new connection sync in a separate source copy failed six cases at the custom FormData
 assertion, with ten controls passing. [Local mutation evidence](mutation.md)
+
+## Rendered and reconnect checks
+
+The retained-rule witnesses distinguish an empty rendered option from a rendered select with no selection,
+and compare form data and the live-region announcement when a rendered select reconnects to a different form
+in a later task. Both passed on the original phase base and the fixed source. The exact reported mutants
+failed at the intended assertions. The simplified connection path passed all 29 baseline cases across the
+two initial-submission harnesses and the source rule suite. [Seed and replay details](mutation.md)
+
+A targeted run of five existing scenarios passed the two retained FormData cases, the native reset and the
+same-task move. The clock-sensitive createElement announcement case still failed in that run. An isolated comparison
+in the same detached checkout reproduced the same empty announcement capture with both the prior guarded
+source and the simplified source. The existing suite remains unchanged for hosted CI.

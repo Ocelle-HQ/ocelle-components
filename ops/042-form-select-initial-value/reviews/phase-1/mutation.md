@@ -16,11 +16,25 @@ passed. The local result was exit 1, with 9 killed, 4 compile errors, 9 survived
 | 0, 1, 2, 3, 4 | Connection hook and its guard survived in the reduced suite. |
 | 7, 8, 10, 13 | Rendered synchronization mutations survived in the reduced suite. |
 
-The follow-up fixture creates the element before supplying its options, then connects it and keeps the original
-same-task native comparison, before-render flags, reset reads and event checks. A separate checkout replaced
-the connection guard with `if (false)`, exactly the replacement generated for mutant 4. Six cases failed at
-the custom FormData assertion, three in each harness. The ten controls passed. All 16 passed with the
-unchanged implementation. The other reported survivors have yet to be rechecked after strengthening the fixture.
+## Exact replacement replay
 
-T004 remains open. The complete hosted mutation gate and independent review still need to judge any
-remaining changed-code survivors.
+Each replacement came from the report's original source span and replacement text. Only the named
+replacement was applied in a detached checkout. The unmodified six-case control passed on the
+strengthened fixture and the retained form-select scenarios.
+
+| IDs | Witness and result |
+| --- | --- |
+| 0, 2 | Emptying the connection hook or inverting its guard omitted the marked option's initial FormData entry. The strengthened fixture failed at the native comparison in both exact replays. |
+| 4 | Disabling connection synchronization made six initial FormData assertions fail across the source and built strict-CSP harnesses. The ten controls passed, and the fixed source passed all 16 cases. |
+| 1 | Removing the superclass connection call stopped a rendered select from announcing its existing error after moving to a different form in a later task. The form data was still correct. The retained-rule witness passed against the pre-fix source and the implementation. |
+| 7, 8 | Bypassing the rendered path submitted an empty value for a select with no selection even though an empty-valued option was present. Each exact replacement failed the retained-rule native FormData comparison. The witness passed against the pre-fix source and the implementation. |
+| 10 | Reporting no selected option unconditionally failed all three retained native FormData scenarios. |
+| 13 | Removing the rendered form-value write failed the retained script-selection and reset FormData scenario. |
+| 3 | Calling synchronization on every connection passed the first-insertion, same-task move and later-task reconnection checks. On reconnection, the rendered path writes the same selected value and restore state to the form internals. It emits no event or request to render. The implementation now uses that unconditional call and removes the redundant connection guard. |
+
+With the simplified implementation, three isolated hook seeds still failed for the expected reasons.
+Emptying the hook or removing its synchronization call omitted the initial marked-option entry.
+Removing the superclass call suppressed the error announcement on reconnection.
+
+This settles the focused local mutation work in T004. The complete hosted Mutation gate and independent
+review still apply to the final candidate.

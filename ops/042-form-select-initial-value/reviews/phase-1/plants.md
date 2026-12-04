@@ -39,9 +39,9 @@ The full gate still judges all 326 cases in hosted CI. [Standing CI-first decisi
 
 ## Local affected subset
 
-In a temporary detached checkout of the red commit with the phase's source and changelog copied in, the six
-deferred Plant fixture directories were moved out of the scratch tree. Its affected list matched the full list
-with exactly those six names omitted. The checkout and moved fixtures were outside the phase worktree.
+The final candidate again selected exactly the same 21 cases. In a temporary checkout of the retained-rule test
+commit with the final source copied in, the six deferred cases were moved out of the scratch tree. The remaining
+selection matched the 15 non-Visual and non-Axe cases from the full list. All 15 were judged as expected.
 
 - command: `pnpm run gate:plants -- --affected ed92241d2648a8d8ddce37484182d14975b45867`
 - exit: 0 for the local subset
@@ -63,20 +63,20 @@ note: affected: manifest/fail-undescribed-slot, by packages/elements/src/ocelle-
 note: affected: manifest/pass-reordered, by packages/elements/src/ocelle-form-select.ts
 note: affected: manifest/pass-repository, by packages/elements/src/ocelle-form-select.ts
 note: affected: storybook-build/pass-repository, by packages/elements/src/ocelle-form-select.ts
-note: plant time: contrast/repository-values: 0.3 s
-note: plant time: brand-rules/repository-values: 0.3 s
-note: plant time: manifest/break-not-json: 0.7 s
-note: plant time: manifest/break-missing: 0.8 s
-note: plant time: manifest/fail-lost-attribute: 2.9 s
-note: plant time: manifest/fail-stale-property: 3.2 s
-note: plant time: manifest/fail-undescribed-attribute: 4.3 s
-note: plant time: manifest/fail-undescribed-css-part: 5.2 s
-note: plant time: manifest/fail-undescribed-css-property: 6.3 s
-note: plant time: manifest/fail-undescribed-slot: 6.5 s
-note: plant time: manifest/fail-undescribed-property: 8.1 s
-note: plant time: manifest/pass-repository: 8.5 s
-note: plant time: manifest/pass-reordered: 9.2 s
-note: plant time: manifest/fail-undescribed-event: 9.5 s
-note: plant time: storybook-build/pass-repository: 5.2 s
+note: plant time: brand-rules/repository-values: 1.0 s
+note: plant time: contrast/repository-values: 1.3 s
+note: plant time: manifest/break-missing: 4.4 s
+note: plant time: manifest/break-not-json: 4.9 s
+note: plant time: manifest/fail-lost-attribute: 9.8 s
+note: plant time: manifest/fail-stale-property: 12.6 s
+note: plant time: manifest/fail-undescribed-css-part: 15.1 s
+note: plant time: manifest/fail-undescribed-attribute: 20.0 s
+note: plant time: manifest/fail-undescribed-property: 21.5 s
+note: plant time: manifest/pass-reordered: 27.7 s
+note: plant time: manifest/fail-undescribed-slot: 28.4 s
+note: plant time: manifest/pass-repository: 33.0 s
+note: plant time: manifest/fail-undescribed-event: 36.5 s
+note: plant time: manifest/fail-undescribed-css-property: 38.1 s
+note: plant time: storybook-build/pass-repository: 16.5 s
 plants: affected since ed92241d2648a8d8ddce37484182d14975b45867: 15 of 320 plants judged, every plant as expected; not the Plants check
 ```

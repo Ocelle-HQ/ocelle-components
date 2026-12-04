@@ -156,7 +156,7 @@ export class OcelleFormSelect extends FormControl {
 
   protected override onConnect(): void {
     super.onConnect();
-    if (!this.hasUpdated) this.syncFormValue();
+    this.syncFormValue();
   }
 
   /** Submit the light-DOM choice until the native select renders. An empty enabled option still supplies a value. */
