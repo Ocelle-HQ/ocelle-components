@@ -1,5 +1,9 @@
 # Spec Kit Flows Diary
 
+## 2026-12-04
+
+* A form-select fixture which constructs the element before adding options killed the mutation that removed connection-time synchronization. A markup-only fixture could trigger earlier synchronization through upgrade and miss that mutant. Retain both the native submission/reset assertions and the distinct setup sequence. [PR #125](https://github.com/Ocelle-HQ/ocelle-components/pull/125)
+
 ## 2026-11-27
 
 * **Finding**: mission 018 (#7, PR #105) ran triage → spec → plan squad → tasks → 7 phases with 14 review rounds and 8 blocking findings, all approved; the fresh landing second opinion approved with no blocking findings. CI green on every check, Plants included, at c7511f60 ([run 46012196150](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46012196150)). Landing took three folds: L-01 (mutation dry-run cap), T044a (font-dependent pixel pin), L-03 (three surviving mutants).
