@@ -76,8 +76,8 @@ export class Grand extends LitElement {
   return root;
 }
 
-function writeExpected(root: string, declaration: ReturnType<typeof expectedDeclaration>): void {
-  const path = "src/ocelle-chain.ts";
+function writeExpected(root: string, declaration: { readonly name: string; readonly tagName: string }): void {
+  const path = `src/${declaration.tagName}.ts`;
   const expected = {
     schemaVersion: "1.0.0",
     readme: "",
@@ -85,7 +85,7 @@ function writeExpected(root: string, declaration: ReturnType<typeof expectedDecl
       kind: "javascript-module",
       path,
       declarations: [declaration],
-      exports: [{ kind: "js", name: "Chain", declaration: { name: "Chain", module: path } }],
+      exports: [{ kind: "js", name: declaration.name, declaration: { name: declaration.name, module: path } }],
     }],
   };
   writeFileSync(join(root, "packages/elements/custom-elements.json"), JSON.stringify(expected));
@@ -95,14 +95,35 @@ function checkChain(root: string) {
   return runGate("gates/bin/manifest.ts", ["--root", root], { cwd: tempDir("cwd"), env: baseEnv() });
 }
 
-function stale(...members: readonly string[]) {
+function staleFor(tag: string, ...members: readonly string[]) {
   return {
     code: 1,
     stdout: [
-      ...members.map((member) => `packages/elements/custom-elements.json: manifest: stale: ocelle-chain.${member} differs from the generated manifest`),
+      ...members.map((member) => `packages/elements/custom-elements.json: manifest: stale: ${tag}.${member} differs from the generated manifest`),
       `manifest: ${String(members.length)} finding${members.length === 1 ? "" : "s"}; regenerate it with pnpm --filter @ocelle/elements run manifest`,
     ],
     stderr: [],
+  };
+}
+
+function stale(...members: readonly string[]) {
+  return staleFor("ocelle-chain", ...members);
+}
+
+async function analyseRaw(root: string) {
+  const relative = "packages/elements";
+  const cwd = join(root, relative);
+  mkdirSync(join(cwd, "scripts"));
+  for (const file of ["package.json", "custom-elements-manifest.config.mjs", "scripts/manifest.ts"]) {
+    cpSync(join(repo, relative, file), join(cwd, file));
+  }
+  symlinkSync(join(repo, "node_modules"), join(root, "node_modules"), "dir");
+  const ran = await runGate("node_modules/@custom-elements-manifest/analyzer/cem.js",
+    ["analyze", "--config", "custom-elements-manifest.config.mjs", "--outdir", "raw"],
+    { cwd, env: baseEnv() });
+  expect({ code: ran.code, stderr: ran.stderr }).toEqual({ code: 0, stderr: [] });
+  return JSON.parse(readFileSync(join(cwd, "raw/custom-elements.json"), "utf8")) as {
+    readonly modules: readonly { readonly path: string; readonly declarations: readonly unknown[] }[];
   };
 }
 
@@ -128,20 +149,7 @@ describe("manifest gate with two internal superclass levels", () => {
 
   it("records the same transitive origins through the configured raw analyzer CLI", async () => {
     const root = chainRoot();
-    const relative = "packages/elements";
-    const cwd = join(root, relative);
-    mkdirSync(join(cwd, "scripts"));
-    for (const file of ["package.json", "custom-elements-manifest.config.mjs", "scripts/manifest.ts"]) {
-      cpSync(join(repo, relative, file), join(cwd, file));
-    }
-    symlinkSync(join(repo, "node_modules"), join(root, "node_modules"), "dir");
-    const ran = await runGate("node_modules/@custom-elements-manifest/analyzer/cem.js",
-      ["analyze", "--config", "custom-elements-manifest.config.mjs", "--outdir", "raw"],
-      { cwd, env: baseEnv() });
-    expect({ code: ran.code, stderr: ran.stderr }).toEqual({ code: 0, stderr: [] });
-    const raw = JSON.parse(readFileSync(join(cwd, "raw/custom-elements.json"), "utf8")) as {
-      readonly modules: readonly { readonly path: string; readonly declarations: readonly unknown[] }[];
-    };
+    const raw = await analyseRaw(root);
     const expected = expectedDeclaration();
     expect(raw.modules.find(({ path }) => path === "src/ocelle-chain.ts")?.declarations[0]).toMatchObject({
       members: expected.members,
@@ -224,6 +232,86 @@ describe("manifest gate with an overridden inherited field", () => {
         "manifest: 1 finding; regenerate it with pnpm --filter @ocelle/elements run manifest",
       ],
       stderr: [],
+    });
+  });
+});
+
+const middleOwner = { name: "Middle", module: "src/form-control.ts" };
+const deeperOwner = { name: "Grand", module: "src/helpers/grand.ts" };
+
+function documentedOverrideRoot(): string {
+  const source = tempDir("manifest-documented-override");
+  const src = join(source, "packages/elements/src");
+  mkdirSync(join(src, "helpers"), { recursive: true });
+  writeFileSync(join(src, "ocelle-review.ts"), `import { Middle } from "./form-control.ts";
+/** Review element.
+ * @tagname ocelle-review
+ */
+export class Review extends Middle {}
+`);
+  writeFileSync(join(src, "form-control.ts"), `import { Grand } from "./helpers/grand.ts";
+/** Middle.
+ * @attr {string} display-label - The nearest attribute.
+ * @fires {CustomEvent<string>} label-changed - The nearest event.
+ */
+export class Middle extends Grand {
+  /** The nearest field. */
+  override label: string = "near";
+}
+`);
+  writeFileSync(join(src, "helpers/grand.ts"), `/** Grand.
+ * @attr {string} display-label - The deeper attribute.
+ * @fires {CustomEvent<string>} label-changed - The deeper event.
+ */
+export class Grand {
+  /** The deeper field. */
+  label: string | number = 42;
+}
+`);
+  return source;
+}
+
+function expectedDocumentedOverride(documentationOwner = middleOwner) {
+  return {
+    name: "Review",
+    kind: "class",
+    tagName: "ocelle-review",
+    customElement: true,
+    description: "Review element.",
+    superclass: { name: "Middle", module: "/src/form-control.ts" },
+    members: [{
+      kind: "field", name: "label", description: "The nearest field.", type: { text: "string" },
+      default: '"near"', inheritedFrom: middleOwner,
+    }],
+    attributes: [{ name: "display-label", description: "The nearest attribute.", type: { text: "string" }, inheritedFrom: documentationOwner }],
+    events: [{ name: "label-changed", description: "The nearest event.", type: { text: "CustomEvent<string>" }, inheritedFrom: documentationOwner }],
+    slots: [],
+    cssParts: [],
+    cssProperties: [],
+  };
+}
+
+describe("manifest provenance when internal bases document the same names", () => {
+  it("accepts the nearest attributes, events and field in the normal gate", async () => {
+    const source = documentedOverrideRoot();
+    writeExpected(source, expectedDocumentedOverride());
+    expect(await checkChain(source)).toEqual({ code: 0, stdout: ["manifest: 1 element checked, no finding"], stderr: [] });
+  });
+
+  it("rejects the two documentation origins attributed to the deeper class", async () => {
+    const source = documentedOverrideRoot();
+    writeExpected(source, expectedDocumentedOverride(deeperOwner));
+    expect(await checkChain(source)).toEqual(staleFor("ocelle-review", "attribute.display-label", "event.label-changed"));
+  });
+
+  it("retains the internal modules and resolves all three rows through the configured raw CLI", async () => {
+    const raw = await analyseRaw(documentedOverrideRoot());
+    const { members, attributes, events, superclass } = expectedDocumentedOverride();
+    expect(raw.modules.map(({ path }) => path).sort()).toEqual([
+      "src/form-control.ts", "src/helpers/grand.ts", "src/ocelle-review.ts",
+    ]);
+    expect(raw.modules.find(({ path }) => path === "src/ocelle-review.ts")?.declarations[0]).toMatchObject({
+      members, attributes, events, superclass,
     });
   });
 });

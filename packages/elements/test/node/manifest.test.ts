@@ -1971,3 +1971,79 @@ export class Middle extends Grand {
     }]);
   });
 });
+
+describe("generate(root) with overlapping inherited manifest rows", () => {
+  it("preserves the nearest own rows, their independent kinds and the published override", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-review.ts": `import { Middle } from "./form-control.ts";
+/** Review element.
+ * @tagname ocelle-review
+ */
+export class Review extends Middle {}`,
+      "packages/elements/src/ocelle-direct.ts": `import { Middle } from "./form-control.ts";
+/** Direct element.
+ * @tagname ocelle-direct
+ * @attr {boolean} display-label - The published attribute.
+ * @fires {CustomEvent<boolean>} label-changed - The published event.
+ */
+export class Direct extends Middle {
+  /** The published field. */
+  override label: string = "direct";
+}`,
+      "packages/elements/src/form-control.ts": `import { Grand } from "./helpers/grand.ts";
+/** Middle.
+ * @attr {string} display-label - The nearest attribute.
+ * @fires {CustomEvent<string>} label-changed - The nearest event.
+ */
+export class Middle extends Grand {
+  /** The nearest field. */
+  override label: string = "near";
+}`,
+      "packages/elements/src/helpers/grand.ts": `/** Grand.
+ * @attr {number} display-label - The deeper attribute.
+ * @fires {CustomEvent<number>} label-changed - The deeper event.
+ * @attr {boolean} grand-only - A separate attribute.
+ * @fires {Event} display-label - An event sharing the attribute name.
+ */
+export class Grand {
+  /** The deeper field. */
+  label: string | number = 42;
+  /** A separate field. */
+  count: number = 1;
+}`,
+    });
+    const manifest = await generate(dir);
+    const modules = manifest.modules as Json[];
+    const leaves = modules.map(({ path, declarations }) => ({ path, declarations: declarations as Json[] }));
+    const superclass = { name: "Middle", module: "/src/form-control.ts" };
+    expect(leaves.map(({ path, declarations }) => ({
+      path, declarations: declarations.map(({ name, superclass }) => ({ name, superclass })),
+    }))).toEqual([
+      { path: "src/ocelle-direct.ts", declarations: [{ name: "Direct", superclass }] },
+      { path: "src/ocelle-review.ts", declarations: [{ name: "Review", superclass }] },
+    ]);
+
+    const middle = { name: "Middle", module: "src/form-control.ts" };
+    const grand = { name: "Grand", module: "src/helpers/grand.ts" };
+    const count = { kind: "field", name: "count", description: "A separate field.", type: { text: "number" }, default: "1", inheritedFrom: grand };
+    const separateAttribute = { name: "grand-only", description: "A separate attribute.", type: { text: "boolean" }, inheritedFrom: grand };
+    const separateEvent = { name: "display-label", description: "An event sharing the attribute name.", type: { text: "Event" }, inheritedFrom: grand };
+    const direct = leaves[0]?.declarations[0];
+    const review = leaves[1]?.declarations[0];
+
+    expect(review?.members).toEqual([
+      { kind: "field", name: "label", description: "The nearest field.", type: { text: "string" }, default: '"near"', inheritedFrom: middle }, count,
+    ]);
+    expect.soft(review?.attributes).toEqual([
+      { name: "display-label", description: "The nearest attribute.", type: { text: "string" }, inheritedFrom: middle }, separateAttribute,
+    ]);
+    expect.soft(review?.events).toEqual([
+      { name: "label-changed", description: "The nearest event.", type: { text: "CustomEvent<string>" }, inheritedFrom: middle }, separateEvent,
+    ]);
+    expect({ members: direct?.members, attributes: direct?.attributes, events: direct?.events }).toEqual({
+      members: [{ kind: "field", name: "label", description: "The published field.", type: { text: "string" }, default: '"direct"' }, count],
+      attributes: [{ name: "display-label", description: "The published attribute.", type: { text: "boolean" } }, separateAttribute],
+      events: [{ name: "label-changed", description: "The published event.", type: { text: "CustomEvent<boolean>" } }, separateEvent],
+    });
+  });
+});
