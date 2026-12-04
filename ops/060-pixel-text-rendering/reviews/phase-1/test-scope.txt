@@ -1,0 +1,15 @@
+# Changed tests, measured command case files and ordinary Unit workflow controls.
+gates/test/ci-workflow.test.ts
+gates/test/integration/pixel-text.test.ts
+gates/test/test-shards-cli.test.ts
+packages/elements/test/browser/copy-field.test.ts
+packages/elements/test/browser/link-subpixel.test.ts
+packages/elements/test/browser/link.test.ts
+packages/elements/test/browser/listbox.test.ts
+packages/elements/test/browser/segmented-choice.test.ts
+packages/elements/test/browser/tabs.test.ts
+packages/elements/test/copy-field.test.ts
+packages/elements/test/link.test.ts
+packages/elements/test/listbox.test.ts
+packages/elements/test/segmented-choice.test.ts
+packages/elements/test/tabs.test.ts
