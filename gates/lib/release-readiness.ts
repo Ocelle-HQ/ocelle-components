@@ -33,14 +33,6 @@ export interface ReadinessVerdict {
 
 const gate = "release-readiness";
 
-/**
- * The order of the element tags a changelog finding names: UTF-16 code units, the order of a bare `sort()` of strings,
- * stated so that it never follows the locale (`ocelle-a-b`, `ocelle-a_b`, `ocelle-ab`).
- */
-export function byCodeUnit(a: string, b: string): number {
-  return a < b ? -1 : Number(a > b);
-}
-
 /** The findings of the packages' versions against each other and, when given, the tag. */
 export function versionFindings(packages: readonly ReleasePackage[], tag?: string): Finding[] {
   const [first] = packages;

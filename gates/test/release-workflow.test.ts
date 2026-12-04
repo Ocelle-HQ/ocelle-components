@@ -808,6 +808,38 @@ const edges: readonly Case[] = [
       ["dryRun", "  prepare:", "dry-run-graph", "prepare's runs-on differs from release.yml's"],
     ],
   ],
+  // Phase 3 review round 4 (T085): the mutation shard gates/lib/release-workflow-rules.ts:181-210 reported four regex
+  // mutants of the command patterns Survived (the whole-file run had timed them out): \s for \s+ in npm publish and in
+  // release-step publish, and the class before node, pnpm or npx negated or turned to \S. Once these patterns were
+  // functions, the whole-file run reported five mutants of the pinned-reference pattern Survived too: each anchor
+  // dropped, and the path of a reusable workflow cut to one character or its class negated.
+  ["dry-run-can-publish", "the dry run runs npm publish with two blanks", edit.dryRun('          test "$PREPARE" = success\n', '          test "$PREPARE" = success\n          npm  publish ./x.tgz\n'), [["dryRun", "        run: |", "dry-run-can-publish", "the dry run runs npm publish; its publish dry run is release-step dry-run in the release-prepare action"]]],
+  ["publish-order", "the publish job's release-step publish may hold two blanks", edit.release("        run: node gates/bin/release-step.ts publish\n", "        run: node gates/bin/release-step.ts  publish\n"), []],
+  ["node-pin", "a word that only ends in node runs no node", edit.release(installCheckRun, `      - run: echo inode x\n${installCheckRun}`), []],
+  ["node-pin", "a command line that runs node after a blank runs node", edit.release(installCheckRun, `      - run: cd gates && node -e 0\n${installCheckRun}`), [["release", "      - run: cd gates && node -e 0", "node-pin", nodePin("install-check")]]],
+  ["unpinned-action", "a remote reusable workflow pinned by a full commit SHA is pinned", () => ({ ci: `${ci}  reuse:\n    uses: octo-org/shared/.github/workflows/check.yml@${"a".repeat(40)}\n` }), []],
+  [
+    "unpinned-action",
+    "a reference with a scheme before owner/repo, and a ref one character longer than a SHA, are not pinned",
+    edit.action("  steps:\n    - name: Build\n", `  steps:\n    - uses: docker://alpine/git@${"a".repeat(40)}\n    - uses: ${pnpmSetup}0\n    - name: Build\n`),
+    [
+      ["action", "docker://alpine/git@", "unpinned-action", `docker://alpine/git@${"a".repeat(40)} is not pinned by a full commit SHA`],
+      ["action", `${pnpmSetup}0`, "unpinned-action", `${pnpmSetup}0 is not pinned by a full commit SHA`],
+    ],
+  ],
+  // Phase 3 review round 4 (O4-01): the keys are compared in UTF-16 code-unit order, as a bare sort() put them: an
+  // upper-case letter before a lower-case one and `-` before `_`, which neither the keys' own order nor the locale's
+  // (localeCompare) gives.
+  [
+    "dry-run-graph",
+    "release.yml's prepare has keys the dry run's lacks: one finding each, in code-unit order",
+    edit.release("  prepare:\n    needs: gates\n", "  prepare:\n    needs: gates\n    timeout_minutes: 5\n    timeout-minutes: 5\n    Zone: x\n"),
+    [
+      ["dryRun", "  prepare:", "dry-run-graph", "prepare's Zone differs from release.yml's"],
+      ["dryRun", "  prepare:", "dry-run-graph", "prepare's timeout-minutes differs from release.yml's"],
+      ["dryRun", "  prepare:", "dry-run-graph", "prepare's timeout_minutes differs from release.yml's"],
+    ],
+  ],
   // Phase 3 review round 2 (R2-01): a list read by a name ends the path, so the "step 1 differs" finding, whose path
   // is jobs.prepare.steps.0, names the job's line and not the line of the list's first item.
   [

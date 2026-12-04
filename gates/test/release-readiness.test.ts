@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { byCodeUnit } from "../lib/findings.ts";
 import type { Finding } from "../lib/findings.ts";
 import { describeEvidence, evidenceMet, gapRowFindings, manifestElements, parseGapRows, parseGapTable, tokenNames } from "../lib/gap-rows.ts";
 import type { Evidence, GapInputs, GapRow, Members, TableRow } from "../lib/gap-rows.ts";
-import { byCodeUnit, changelogFindings, readiness, uncoveredTokens, versionFindings } from "../lib/release-readiness.ts";
+import { changelogFindings, readiness, uncoveredTokens, versionFindings } from "../lib/release-readiness.ts";
 import type { ReadinessInput, ReleasePackage } from "../lib/release-readiness.ts";
 import { lineHits, logScanner, parseAllowlist, plantedSecret, scanArgs, scanLog, secretFindings, secretRules } from "../lib/secret-scan.ts";
 import type { AllowEntry, SecretHit, SecretRule } from "../lib/secret-scan.ts";

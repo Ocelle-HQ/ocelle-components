@@ -5,7 +5,7 @@
 // four files is missing or does not parse as a YAML mapping. Pure, tested in process (gates/test/release-workflow.test.ts).
 import { isMap, isScalar, isSeq, LineCounter, parseDocument } from "yaml";
 import type { Node } from "yaml";
-import { plural } from "./findings.ts";
+import { byCodeUnit, plural } from "./findings.ts";
 import type { Finding, GateResult } from "./findings.ts";
 
 export const releasePath = ".github/workflows/release.yml";
@@ -194,17 +194,31 @@ function sorted(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sorted);
   const map = object(value);
   if (map === undefined) return value;
-  return Object.fromEntries(Object.keys(map).sort().map((key) => [key, sorted(map[key])]));
+  return Object.fromEntries(Object.keys(map).sort(byCodeUnit).map((key) => [key, sorted(map[key])]));
 }
 
-const remote = /^[\w.-]+\/[\w.-]+(?:\/[^@\s]+)?@[0-9a-f]{40}$/;
 const setupAction = "./.github/actions/setup";
 const prepareAction = "./.github/actions/release-prepare";
 const ciWorkflow = "./.github/workflows/ci.yml";
-const runsNode = /(?:^|[\s;&|(`])(?:node|pnpm|npx)\s/m;
-const npmPublish = /\bnpm\s+publish\b/;
-const publishStep = /release-step\.ts\s+publish\b/;
-const checkTagStep = /release-step\.ts\s+check-tag\b/;
+
+// The command and reference patterns are functions, not module constants: a constant's mutants are static and run every
+// test file (spec 001 research.md R-08; phase 3 review round 4, T085: the shard of these lines took 667 s), these only
+// the tests that call them. None has the g or y flag, so a new RegExp per call matches as the constant did.
+function remote(): RegExp {
+  return /^[\w.-]+\/[\w.-]+(?:\/[^@\s]+)?@[0-9a-f]{40}$/;
+}
+function runsNode(): RegExp {
+  return /(?:^|[\s;&|(`])(?:node|pnpm|npx)\s/m;
+}
+function npmPublish(): RegExp {
+  return /\bnpm\s+publish\b/;
+}
+function publishStep(): RegExp {
+  return /release-step\.ts\s+publish\b/;
+}
+function checkTagStep(): RegExp {
+  return /release-step\.ts\s+check-tag\b/;
+}
 
 /** The rules, on the four parsed files and the other workflows. */
 function check(release: Source, dryRun: Source, ci: Source, action: Source, others: readonly Source[]): Finding[] {
@@ -268,7 +282,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
     if (item.value.environment !== undefined) add(dryRun, ["jobs", item.id, "environment"], "dry-run-can-publish", `job ${item.id} of the dry run is bound to an environment`);
   }
   for (const { path, step } of allSteps(dryRun)) {
-    if (npmPublish.test(runText(step))) add(dryRun, [...path, "run"], "dry-run-can-publish", "the dry run runs npm publish; its publish dry run is release-step dry-run in the release-prepare action");
+    if (npmPublish().test(runText(step))) add(dryRun, [...path, "run"], "dry-run-can-publish", "the dry run runs npm publish; its publish dry run is release-step dry-run in the release-prepare action");
   }
 
   // unpinned-action, persisted-credentials.
@@ -280,7 +294,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
     for (const { path, step } of uses) {
       const name = text(step.uses);
       if (name === undefined) continue;
-      if (!name.startsWith("./") && !remote.test(name)) add(source, path, "unpinned-action", `${name} is not pinned by a full commit SHA`);
+      if (!name.startsWith("./") && !remote().test(name)) add(source, path, "unpinned-action", `${name} is not pinned by a full commit SHA`);
       if (name.startsWith("actions/checkout@")) {
         const persist = object(step.with)?.["persist-credentials"];
         if (persist !== false && persist !== "false") add(source, path, "persisted-credentials", "actions/checkout must set persist-credentials: false");
@@ -333,8 +347,8 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
   for (const item of jobs(release)) {
     item.steps.forEach((step, index) => {
       const run = runText(step);
-      if (npmPublish.test(run)) add(release, ["jobs", item.id, "steps", index, "run"], "publish-order", "runs npm publish; the only publishing step is release-step publish, whose order is fixed");
-      if (item.id !== "publish" && publishStep.test(run)) add(release, ["jobs", item.id, "steps", index, "run"], "publish-order", "runs release-step publish outside the publish job");
+      if (npmPublish().test(run)) add(release, ["jobs", item.id, "steps", index, "run"], "publish-order", "runs npm publish; the only publishing step is release-step publish, whose order is fixed");
+      if (item.id !== "publish" && publishStep().test(run)) add(release, ["jobs", item.id, "steps", index, "run"], "publish-order", "runs release-step publish outside the publish job");
     });
   }
   if (publishJob !== undefined) {
@@ -345,7 +359,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
       const builds = uses === setupAction || uses === prepareAction || uses.startsWith("pnpm/") || /\b(?:pnpm|npx|yarn|build|pack)\b|\bnpm\s+(?:ci|install|i|run|run-script|rebuild|exec)\b/.test(run);
       if (builds) add(release, ["jobs", "publish", "steps", index, uses === "" ? "run" : "uses"], "publish-builds", "the publish job may not build, pack or install; it publishes the tarballs prepare verified");
     });
-    const publishing = steps.map((step, index) => ({ step, index })).filter(({ step }) => publishStep.test(runText(step)));
+    const publishing = steps.map((step, index) => ({ step, index })).filter(({ step }) => publishStep().test(runText(step)));
     if (publishing.length !== 1) add(release, ["jobs", "publish", "steps"], "publish-order", `the publish job must have exactly one release-step publish step, not ${String(publishing.length)}`);
     const [first] = publishing;
     if (first !== undefined) {
@@ -358,7 +372,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
     const checkout = steps.findIndex((step) => usesText(step).startsWith("actions/checkout@"));
     // Stryker disable next-line StringLiteral: equivalent, a missing sparse-checkout gives no path, and a placeholder text in its place gives one path that is neither .node-version nor gates/, so neither list is the two paths
     const listed = text(object(steps[checkout]?.with)?.["sparse-checkout"]) ?? "";
-    const sparse = listed.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "").sort();
+    const sparse = listed.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "").sort(byCodeUnit);
     if (!equal(sparse, [".node-version", "gates/"])) add(release, ["jobs", "publish", "steps", checkout, "uses"], "publish-node-pin", "the publish job must check out only .node-version and gates/ (sparse-checkout)");
     const node = steps.findIndex((step) => usesText(step).startsWith("actions/setup-node@"));
     const nodeWith = object(steps[node]?.with) ?? {};
@@ -371,7 +385,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
   // node-pin: the pinned Node before any node or pnpm.
   for (const source of [release, dryRun]) {
     for (const item of jobs(source)) {
-      const at = item.steps.findIndex((step) => runsNode.test(runText(step)) || step.uses === prepareAction);
+      const at = item.steps.findIndex((step) => runsNode().test(runText(step)) || step.uses === prepareAction);
       if (at === -1) continue;
       const before = item.steps.slice(0, at);
       const pinned = before.some((step) => step.uses === setupAction) || (source === release && item.id === "publish" && before.some((step) => usesText(step).startsWith("actions/setup-node@")));
@@ -390,7 +404,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
   }
   if (!steps.some((_, index) => /release-step\.ts\s+dry-run\b/.test(runOf(index)))) add(action, ["runs", "steps"], "dry-run-via-release-step", "the action does not run release-step dry-run");
   steps.forEach((_, index) => {
-    if (npmPublish.test(runOf(index))) add(action, ["runs", "steps", index, "run"], "dry-run-via-release-step", "the action runs npm publish itself; its publish dry run is release-step dry-run");
+    if (npmPublish().test(runOf(index))) add(action, ["runs", "steps", index, "run"], "dry-run-via-release-step", "the action runs npm publish itself; its publish dry run is release-step dry-run");
   });
 
   // dry-run-graph: the dry run's release-base, gates and prepare equal release.yml's but for the four allowed differences.
@@ -408,7 +422,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
     const shape = (value: Json): Json => {
       const ignored = new Set(["name", "permissions", "environment", "concurrency", "steps"]);
       const rest: Json = Object.fromEntries(Object.entries(value).filter(([key]) => !ignored.has(key)));
-      rest.needs = names(value.needs).sort();
+      rest.needs = names(value.needs).sort(byCodeUnit);
       const inputs = object(value.with);
       if (inputs !== undefined) {
         const kept: Json = { ...inputs };
@@ -420,13 +434,13 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
     };
     const a = shape(theirs.value);
     const b = shape(ours.value);
-    for (const key of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    for (const key of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort(byCodeUnit)) {
       if (!equal(a[key], b[key])) add(dryRun, ["jobs", id, key], "dry-run-graph", `${id}'s ${key} differs from release.yml's`);
     }
     const expected = theirs.steps.map((step) => {
       const copy: Json = { ...step };
       const run = runText(step);
-      if (checkTagStep.test(run)) copy.run = run.replace(/(release-step\.ts\s+check-tag)\b/, "$1 --no-tag");
+      if (checkTagStep().test(run)) copy.run = run.replace(/(release-step\.ts\s+check-tag)\b/, "$1 --no-tag");
       if (step.uses === prepareAction) {
         const inputs: Json = { ...(object(step.with) ?? {}) };
         delete inputs.tag;
@@ -447,7 +461,7 @@ function check(release: Source, dryRun: Source, ci: Source, action: Source, othe
     add(dryRun, ["jobs"], "dry-run-verdict", "the dry run has no verdict job named Release dry run");
   } else {
     if (verdict.value.name !== "Release dry run") add(dryRun, ["jobs", "verdict", "name"], "dry-run-verdict", "the verdict job must be named Release dry run");
-    if (!equal(names(verdict.value.needs).sort(), [...graph].sort())) add(dryRun, ["jobs", "verdict", "needs"], "dry-run-verdict", "the verdict job must need exactly release-base, gates and prepare");
+    if (!equal(names(verdict.value.needs).sort(byCodeUnit), [...graph].sort(byCodeUnit))) add(dryRun, ["jobs", "verdict", "needs"], "dry-run-verdict", "the verdict job must need exactly release-base, gates and prepare");
     if (!["always()", "${{ always() }}"].includes(String(verdict.value.if))) add(dryRun, ["jobs", "verdict", "if"], "dry-run-verdict", "the verdict job must run with if: always(), so a skipped job cannot leave the check green");
     // With no step, reads is false.
     const body = JSON.stringify(verdict.steps);

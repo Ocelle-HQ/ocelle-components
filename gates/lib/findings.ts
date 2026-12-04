@@ -24,6 +24,15 @@ export function plural(count: number, noun: string, pluralNoun = `${noun}s`): st
   return `${String(count)} ${count === 1 ? noun : pluralNoun}`;
 }
 
+/**
+ * The order of strings in UTF-16 code units: the order of a bare `sort()`, stated so that it never follows the locale
+ * (`ocelle-a-b`, `ocelle-a_b`, `ocelle-ab`; `Zone` before `env`), as `localeCompare` would. Used by the gates whose
+ * findings or output list names in sorted order (release-readiness, release-workflow).
+ */
+export function byCodeUnit(a: string, b: string): number {
+  return a < b ? -1 : Number(a > b);
+}
+
 /** Joins the lines of a text into one line, so every finding and every cause stays one output line. */
 export function oneLine(text: string): string {
   return text.replace(/\s*\r?\n\s*/g, " ").trim();
