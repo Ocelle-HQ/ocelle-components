@@ -458,18 +458,18 @@ describe("one-line configuration diagnostics", () => {
   const cause = (detail: string) => ({ code: 2, stdout: [], stderr: [`${configFailure} (${detail})`] });
 
   it.each(boundaries)("emits only the direct detail before $boundary", ({ separator }) => {
-    const typed = `${original}|  TypeError: Broken settings${separator}Additional typed context\n`;
-    const ordinary = `${original}|  Error: Broken settings${separator}Additional ordinary context\n`;
+    const typed = `${original}|  TypeError: Broken settings \t${separator}Additional typed context\n`;
+    const ordinary = `${original}|  Error: Broken settings \t${separator}Additional ordinary context\n`;
     expect([output(typed), output(ordinary)]).toEqual([cause("TypeError: Broken settings"), cause("Error: Broken settings")]);
   });
 
   it.each(boundaries)("keeps the wrapper for a generic transform summary before $boundary", ({ separator }) => {
-    const generic = `${original}|  Error: Transform failed with 1 error:${separator}Unrecognized continuation\n`;
+    const generic = `${original}|  Error: Transform failed with 1 error:${separator}Unrecognized continuation\n|  <stdin>:1:16: ERROR: Unrelated output\n`;
     expect(output(generic)).toEqual(cause(evaluationWrapper));
   });
 
   it.each(boundaries)("keeps only the recognized wrapper line across $boundary", ({ separator }) => {
-    const wrapped = `Earlier context${separator}x  ${evaluationWrapper}${separator}Unrelated context\n`;
+    const wrapped = `Earlier context${separator}x  ${evaluationWrapper} \t${separator}Unrelated context\n`;
     expect(output(wrapped)).toEqual(cause(evaluationWrapper));
   });
 });
