@@ -1063,3 +1063,44 @@ describe("historical dry-run recognizer boundaries", () => {
     expect(observed([logger("09:12:11", "INFO", start), logger("09:12:12", "INFO", success(1, net, overhead))])).toEqual(unknown);
   });
 });
+
+describe("dry-run logger and success boundaries", () => {
+  const pid = 421;
+  const logger = (time: string, message: string) => `${time} (${String(pid)}) INFO DryRunExecutor ${message}`;
+  const start = logger("09:12:11", 'Starting initial test run (vitest test runner with "perTest" coverage analysis). This may take a while.');
+  const success = (net: string, overhead: string) =>
+    `Initial test run succeeded. Ran 1 tests in 1 s (net ${net} ms, overhead ${overhead} ms).`;
+  const completion = success("12.50", "0.125");
+  const passed = { kind: "passed", baseline: { tests: 1, elapsedMs: 12.625 } };
+  const unknown = { kind: "indeterminate" };
+  const observed = (message: string) => mutationReport.initialTestRun({
+    stdout: `${start}\n${logger("09:12:12", message)}`, stderr: "", pid, exitCode: 0,
+  }, 1000);
+
+  it("requires the whole logger record when a line separator precedes a tail", () => {
+    expect(observed(completion)).toEqual(passed);
+    expect(observed(`${completion}\u2028Worker note.`)).toEqual(unknown);
+  });
+
+  it("rejects an ASCII prefix before the successful outcome message", () => {
+    expect(observed(completion)).toEqual(passed);
+    expect(observed(`Worker note: ${completion}`)).toEqual(unknown);
+  });
+
+  it("rejects an ASCII suffix after the successful outcome message", () => {
+    expect(observed(completion)).toEqual(passed);
+    expect(observed(`${completion} Worker note.`)).toEqual(unknown);
+  });
+
+  it("decodes a multidigit positive exponent in net duration", () => {
+    const baseline = { kind: "passed", baseline: { tests: 1, elapsedMs: 23 } };
+    expect(observed(success("2e+1", "3"))).toEqual(baseline);
+    expect(observed(success("2e+01", "3"))).toEqual(baseline);
+  });
+
+  it("decodes a multidigit negative exponent in overhead duration", () => {
+    const baseline = { kind: "passed", baseline: { tests: 1, elapsedMs: 2.5 } };
+    expect(observed(success("2", "5e-1"))).toEqual(baseline);
+    expect(observed(success("2", "5e-01"))).toEqual(baseline);
+  });
+});
