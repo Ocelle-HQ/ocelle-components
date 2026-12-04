@@ -127,6 +127,22 @@ describe("Mutation recheck deadline and launch admission", () => {
     });
   });
 
+  it("refuses a hosted cutoff that would extend the existing service ceiling", () => {
+    const monotonicStartMs = 20_000;
+    const ceiling = monotonicStartMs + ordinaryBudgetMs;
+    const assess = (monotonicCutoffMs: number) => {
+      const run = clock({ ...local, origin: { kind: "hosted", verifiedStart: { monotonicStartMs, monotonicCutoffMs } } });
+      run.at(monotonicStartMs + 100);
+      return { cutoff: run.deadline.cutoffMs, prep: run.deadline.prepare(prepareFor).kind, admitted: run.deadline.admit(target).kind,
+        installs: run.installations, sends: run.sends };
+    };
+
+    expect([assess(ceiling), assess(ceiling + 1)]).toEqual([
+      { cutoff: ceiling, prep: "allowed", admitted: "allowed", installs: [], sends: [] },
+      { cutoff: undefined, prep: "unverified", admitted: "unverified", installs: [], sends: [] },
+    ]);
+  });
+
   it("charges elapsed work and admits exact fit through an observed arm and both worker boundaries", () => {
     const run = clock();
     const setup = armAtExactFit(run);
@@ -202,6 +218,20 @@ describe("Mutation recheck deadline and launch admission", () => {
     });
   });
 
+  it("refuses a timer whose installation observation arrives at expiry", () => {
+    const run: Clock = clock(local, (timer) => {
+      run.at(timer.deadlineMs);
+      return timer;
+    });
+    const setup = armAtExactFit(run);
+    const sent = run.deadline.send(target.requestId);
+
+    expect({ setup, sent: sent.kind === "allowed", installs: run.installations, sends: run.sends, cleared: run.cleared, settled: run.settled }).toEqual({
+      setup: { ...queuedInTime, arm: "unverified" }, sent: false, installs: installedAtFit,
+      sends: [], cleared: [target.requestId], settled: [target.requestId],
+    });
+  });
+
   it("does not reinstall the timer or send the target twice when a live callback repeats", () => {
     const run = clock();
     const setup = armAtExactFit(run);
@@ -263,6 +293,22 @@ describe("Mutation recheck deadline and launch admission", () => {
     });
   });
 
+  it("fences a child that enters after the authorized transit bound even with a larger residual", () => {
+    const run = clock();
+    const setup = armAtExactFit(run);
+    const sentAtMs = armAt + promptSendOffsetMs;
+    run.at(sentAtMs);
+    const sent = run.deadline.send(target.requestId);
+    const childAtMs = sentAtMs + target.sendToChildMs + 1;
+    const child = enter(run, "enterChild", "stryker-child", childAtMs);
+
+    expect(installedDeadline - childAtMs).toBeGreaterThan(target.originalChildRemainingUpperMs);
+    expect({ setup, sent: sent.kind, child: child.kind, installs: run.installations, sends: run.sends, cleared: run.cleared }).toEqual({
+      setup: armedInTime, sent: "allowed", child: "unverified", installs: installedAtFit,
+      sends: [{ requestId: target.requestId, atMs: sentAtMs }], cleared: [target.requestId],
+    });
+  });
+
   it.each(["node-worker", "chromium-renderer"])("fences delayed %s execution despite a larger admitted child residual", (contextId) => {
     const run = clock();
     const setup = armAtExactFit(run);
@@ -314,6 +360,25 @@ describe("Mutation recheck deadline and launch admission", () => {
     expect({ setup, sent: sent.kind, child, downstream: withoutContext.kind, installed: run.installations, sends: run.sends }).toEqual({
       setup: armedInTime, sent: "allowed", child: { kind: "allowed", remainingMs: 120 }, downstream: "unverified",
       installed: installedAtFit, sends: [{ requestId: target.requestId, atMs: armAt + promptSendOffsetMs }],
+    });
+  });
+
+  it("charges delayed processing of an otherwise timely downstream entry before allowing execution", () => {
+    const run = clock();
+    const setup = armAtExactFit(run);
+    run.at(armAt + promptSendOffsetMs);
+    const sent = run.deadline.send(target.requestId);
+    const child = enter(run, "enterChild", "stryker-child", armAt + 20);
+    const enteredAtMs = armAt + 25;
+    const observedAtMs = installedDeadline - target.originalDownstreamRemainingUpperMs;
+    run.at(observedAtMs);
+    const downstream = run.deadline.enterDownstream({ requestId: target.requestId, contextId: "node-worker", earliestMs: enteredAtMs, latestMs: enteredAtMs });
+
+    expect(installedDeadline - enteredAtMs).toBeGreaterThan(target.originalDownstreamRemainingUpperMs);
+    expect(installedDeadline - observedAtMs).toBe(target.originalDownstreamRemainingUpperMs);
+    expect({ setup, sent: sent.kind, child, downstream: downstream.kind, installs: run.installations, sends: run.sends, cleared: run.cleared }).toEqual({
+      setup: armedInTime, sent: "allowed", child: { kind: "allowed", remainingMs: 120 }, downstream: "unverified", installs: installedAtFit,
+      sends: [{ requestId: target.requestId, atMs: armAt + promptSendOffsetMs }], cleared: [target.requestId],
     });
   });
 
