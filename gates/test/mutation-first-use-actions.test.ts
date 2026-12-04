@@ -1,0 +1,218 @@
+import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
+import { crc32 } from "node:zlib";
+import { describe, expect, it } from "vitest";
+import { collectFirstUseActions } from "../lib/mutation/first-use-actions.ts";
+import type { FirstUseProducerPins } from "../lib/mutation/first-use-provenance.ts";
+
+const pins: FirstUseProducerPins = {
+  repository: "fixture/components", repositoryId: 31, workflowId: 42, workflow: ".github/workflows/compare.yml",
+  workflowBlob: "c".repeat(40), run: 55, attempt: 2, pr: 63, prHead: "1".repeat(40), prBase: "2".repeat(40),
+  merge: "3".repeat(40), mergeTree: "4".repeat(40), sourceHead: "5".repeat(40), sourceBase: "6".repeat(40), sourceTree: "7".repeat(40),
+  runtime: "pinned runner", arm: "chrome-first", jobName: "chrome-first", uploadStep: 6,
+  uploadAction: "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9", artifactName: "mutation-compact-chrome-first-2",
+};
+const root = "/repos/fixture/components";
+const runPath = `${root}/actions/runs/55`;
+const attempt = `${runPath}/attempts/2`;
+const jobsPath = `${attempt}/jobs?per_page=100&page=`;
+const artifactsPath = `${runPath}/artifacts?per_page=100&page=`;
+const artifactPath = `${root}/actions/artifacts/444`;
+const logPath = `${root}/actions/jobs/999/logs`;
+const logBlob = "https://productionresultssa1.blob.core.windows.net/action/jobs/999";
+const zipBlob = "https://productionresultssa1.blob.core.windows.net/action/artifacts/444";
+const token = "inert-fixture-token";
+
+const checkout = { workflowBlob: pins.workflowBlob, pr: pins.pr, ref: "refs/pull/63/merge",
+  merge: pins.merge, mergeTree: pins.mergeTree, parents: [pins.prBase, pins.prHead], sourceHead: pins.sourceHead,
+  sourceTree: pins.sourceTree, sourceBase: pins.sourceBase, sourceBaseIsAncestor: true };
+const stamp = (seconds: number): string => new Date(Date.UTC(2026, 11, 4) + seconds * 1000).toISOString();
+const logLine = (seconds: number, message: string): string => `${stamp(seconds)} ${message}`;
+
+function fixtureArchive(content: Buffer): Buffer {
+  const name = Buffer.from("receipt.json");
+  const local = Buffer.alloc(30);
+  const central = Buffer.alloc(46);
+  const end = Buffer.alloc(22);
+  local.writeUInt32LE(0x04034b50);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt32LE(crc32(content), 14);
+  local.writeUInt32LE(content.length, 18);
+  local.writeUInt32LE(content.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  central.writeUInt32LE(0x02014b50);
+  central.writeUInt16LE(0x032d, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt32LE(crc32(content), 16);
+  central.writeUInt32LE(content.length, 20);
+  central.writeUInt32LE(content.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  central.writeUInt32LE(0o100644 * 0x10000, 38);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + name.length, 12);
+  end.writeUInt32LE(local.length + name.length + content.length, 16);
+  return Buffer.concat([local, name, content, central, name, end]);
+}
+
+function fixture() {
+  const receipt = { arm: pins.arm, pins: { repository: pins.repository, workflow: pins.workflow, runId: "55", attempt: pins.attempt,
+    prNumber: pins.pr, prHead: pins.prHead, prBase: pins.prBase, merge: pins.merge, sourceHead: pins.sourceHead,
+    sourceBase: pins.sourceBase, sourceTree: pins.sourceTree, runtime: pins.runtime } };
+  const archive = fixtureArchive(Buffer.from(JSON.stringify(receipt)));
+  const digest = createHash("sha256").update(archive).digest("hex");
+  const repository = { id: pins.repositoryId, full_name: pins.repository };
+  const run = { id: pins.run, workflow_id: pins.workflowId, path: pins.workflow, run_attempt: pins.attempt,
+    head_sha: pins.prHead, event: "pull_request", status: "completed", created_at: stamp(0), run_started_at: stamp(1),
+    repository, head_repository: repository };
+  const job = { id: 999, run_id: pins.run, run_attempt: pins.attempt, head_sha: pins.prHead, name: pins.jobName,
+    status: "completed", conclusion: "success", created_at: stamp(2), started_at: stamp(10), completed_at: stamp(30),
+    steps: [{ number: pins.uploadStep, name: `Run ${pins.uploadAction}`, status: "completed", conclusion: "success",
+      started_at: stamp(21), completed_at: stamp(23) }] };
+  const artifact = { id: 444, name: pins.artifactName, digest: `sha256:${digest}`, size_in_bytes: archive.length,
+    expired: false, created_at: stamp(23), workflow_run: { id: pins.run, head_sha: pins.prHead,
+      repository_id: pins.repositoryId, head_repository_id: pins.repositoryId } };
+  const log = [
+    logLine(21, `##[group]Run ${pins.uploadAction}`), logLine(21, "with:"),
+    logLine(21, `  name: ${pins.artifactName}`), logLine(21, "##[endgroup]"),
+    logLine(22, `SHA256 digest of uploaded artifact is ${digest}`),
+    logLine(23, `Artifact ${pins.artifactName} has been successfully uploaded! Final size is ${String(archive.length)} bytes. Artifact ID is 444`),
+  ].join("\n");
+  const routes = new Map<string, () => Response>([
+    [root, () => Response.json(repository)], [attempt, () => Response.json(run)],
+    [jobsPath + "1", () => Response.json({ total_count: 1, jobs: [job] })],
+    [artifactsPath + "1", () => Response.json({ total_count: 1, artifacts: [artifact] })],
+    [artifactPath, () => Response.json(artifact)],
+    [logPath, () => Response.redirect(logBlob)],
+    [artifactPath + "/zip", () => Response.redirect(zipBlob)],
+    [logBlob, () => new Response(log)], [zipBlob, () => new Response(new Uint8Array(archive).buffer)],
+  ]);
+  const requests: { url: string; path: string; method: string | undefined; auth: string | null; redirect: RequestRedirect | undefined }[] = [];
+  const fetcher: typeof globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    const path = url.hostname === "api.github.com" ? url.pathname + url.search : url.href;
+    requests.push({ url: url.href, path, method: init?.method, auth: new Headers(init?.headers).get("authorization"), redirect: init?.redirect });
+    return routes.get(path)?.() ?? new Response("", { status: 404 });
+  };
+  return { collect: () => collectFirstUseActions(pins, checkout, { token, fetch: fetcher }), routes, requests, repository, run, job, artifact, receipt };
+}
+
+describe("authenticated first-use Actions acquisition", () => {
+  it("verifies the exact attempt and returns one checked producer through read-only requests", async () => {
+    const test = fixture();
+    expect(await test.collect()).toEqual({ ok: true, run: 55, attempt: 2, job: 999, artifact: 444,
+      artifactDigest: test.artifact.digest, receipt: test.receipt });
+    expect(test.requests.map(({ path }) => path)).toEqual([
+      root, attempt, jobsPath + "1", artifactsPath + "1", artifactPath, logPath, logBlob, artifactPath + "/zip", zipBlob,
+    ]);
+    expect(test.requests.map(({ url, auth, method, redirect }) => ({ method, redirect, auth, provider: new URL(url).hostname === "api.github.com" })))
+      .toEqual(test.requests.map(({ url }) => new URL(url).hostname === "api.github.com"
+        ? { method: "GET", redirect: "manual", auth: `Bearer ${token}`, provider: true }
+        : { method: "GET", redirect: "error", auth: null, provider: false }));
+  });
+
+  it("pages both inventories at the exact pinned endpoints and matches by name", async () => {
+    const test = fixture();
+    const anotherJob = { ...test.job, id: 888, name: "unrelated job" };
+    const priorArtifact = { ...test.artifact, id: 333, name: "mutation-compact-chrome-first-1" };
+    test.routes.set(jobsPath + "1", () => Response.json({ total_count: 2, jobs: [anotherJob] }));
+    test.routes.set(jobsPath + "2", () => Response.json({ total_count: 2, jobs: [test.job] }));
+    test.routes.set(artifactsPath + "1", () => Response.json({ total_count: 2, artifacts: [priorArtifact] }));
+    test.routes.set(artifactsPath + "2", () => Response.json({ total_count: 2, artifacts: [test.artifact] }));
+    expect(await test.collect()).toMatchObject({ ok: true, job: 999, artifact: 444 });
+    const pages = test.requests.map(({ path }) => path).filter((path) => path.includes("per_page"));
+    expect(pages).toEqual([jobsPath + "1", jobsPath + "2", artifactsPath + "1", artifactsPath + "2"]);
+  });
+
+  it("refuses a provider repository that disagrees with the caller pin", async () => {
+    const test = fixture();
+    test.routes.set(root, () => Response.json({ ...test.repository, id: 32 }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "repository" });
+    expect(test.requests.map(({ path }) => path)).toEqual([root]);
+  });
+
+  it.each([{ run_attempt: 1 }, { id: 56 }, { workflow_id: 43 }, { head_sha: pins.sourceHead }])(
+    "stops before jobs when the fetched attempt changes %j",
+    async (change) => {
+      const test = fixture();
+      test.routes.set(attempt, () => Response.json({ ...test.run, ...change }));
+      expect(await test.collect()).toEqual({ ok: false, reason: "run" });
+      expect(test.requests.map(({ path }) => path)).toEqual([root, attempt]);
+    },
+  );
+
+  it("refuses an inconsistent or truncated job inventory", async () => {
+    const test = fixture();
+    test.routes.set(jobsPath + "1", () => Response.json({ total_count: 2, jobs: [test.job] }));
+    test.routes.set(jobsPath + "2", () => Response.json({ total_count: 1, jobs: [] }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "jobs" });
+    expect(test.requests.at(-1)?.path).toBe(jobsPath + "2");
+  });
+
+  it("refuses an attempt page with repeated job identities", async () => {
+    const test = fixture();
+    test.routes.set(jobsPath + "1", () => Response.json({ total_count: 2, jobs: [test.job, { ...test.job, name: "other job" }] }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "jobs" });
+  });
+
+  it.each([
+    { name: "another producer" }, { run_attempt: 1 }, { run_id: 54 }, { conclusion: "cancelled" },
+  ])("rejects a missing, stale or unsuccessful expected producer (%j) before fetching an upload", async (change) => {
+    const test = fixture();
+    test.routes.set(jobsPath + "1", () => Response.json({ total_count: 1, jobs: [{ ...test.job, ...change }] }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "job" });
+    expect(test.requests.at(-1)?.path).toBe(jobsPath + "1");
+  });
+
+  it("refuses a job name shared by two distinct hosted job IDs", async () => {
+    const test = fixture();
+    test.routes.set(jobsPath + "1", () => Response.json({ total_count: 2, jobs: [test.job, { ...test.job, id: 998 }] }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "job" });
+  });
+
+  it("refuses a truncated artifact listing even when its first row looks admissible", async () => {
+    const test = fixture();
+    test.routes.set(artifactsPath + "1", () => Response.json({ total_count: 2, artifacts: [test.artifact] }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "artifacts" });
+    expect(test.requests.at(-1)?.path).toBe(artifactsPath + "2");
+  });
+
+  it("refuses duplicate current-attempt artifact names", async () => {
+    const test = fixture();
+    test.routes.set(artifactsPath + "1", () => Response.json({ total_count: 2, artifacts: [test.artifact, { ...test.artifact, id: 445 }] }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "artifact" });
+    expect(test.requests.at(-1)?.path).toBe(artifactsPath + "1");
+  });
+
+  it.each([
+    { expired: true }, { digest: `sha256:${"f".repeat(64)}` }, { size_in_bytes: 0 },
+    { workflow_run: { id: 40, head_sha: pins.prHead, repository_id: pins.repositoryId, head_repository_id: pins.repositoryId } },
+  ])("refuses independently fetched immutable artifact metadata that disagrees with inventory (%j)", async (change) => {
+    const test = fixture();
+    test.routes.set(artifactPath, () => Response.json({ ...test.artifact, ...change }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "artifact" });
+    expect(test.requests.at(-1)?.path).toBe(artifactPath);
+  });
+
+  it("refuses a foreign or insecure blob redirect before sending credentials or following it", async () => {
+    const test = fixture();
+    test.routes.set(logPath, () => Response.redirect("https://example.invalid/job"));
+    expect(await test.collect()).toEqual({ ok: false, reason: "log" });
+    expect(test.requests.at(-1)?.path).toBe(logPath);
+  });
+
+  it("refuses transfer of a job log claiming an oversized body", async () => {
+    const test = fixture();
+    test.routes.set(logBlob, () => new Response("short stub", { headers: { "content-length": String(5 * 1024 * 1024) } }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "log" });
+    expect(test.requests.at(-1)?.path).toBe(logBlob);
+  });
+
+  it("classifies an unavailable ZIP independently after the exact job log", async () => {
+    const test = fixture();
+    test.routes.set(zipBlob, () => new Response("", { status: 403 }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "archive" });
+    expect(test.requests.slice(-3).map(({ path }) => path)).toEqual([logBlob, artifactPath + "/zip", zipBlob]);
+  });
+});
