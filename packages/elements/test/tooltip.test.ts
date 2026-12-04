@@ -6,7 +6,7 @@ import "../src/ocelle-drawer.ts";
 import "../src/ocelle-tooltip.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { eventually } from "./scenarios/dialog.ts";
-import { defineDialogStandIns, defineTooltipStandIns, readTooltipComposition, rest, standIns, tooltipFixture, tooltipScenarios } from "./scenarios/tooltip.ts";
+import { defineDialogStandIns, defineTooltipStandIns, readTooltipComposition, rest, standIns, tip, tooltipFixture, tooltipScenarios } from "./scenarios/tooltip.ts";
 import type { CompositionElement, TooltipComposition } from "./scenarios/tooltip.ts";
 
 // User Story 3's browser scenarios for `ocelle-tooltip`, in process on the element source (008 tasks.md T042): every
@@ -255,14 +255,14 @@ describe("ocelle-tooltip and native button description, in process (US1 and US2)
   });
 
   const authorTitle = "Native title detail";
-  for (const { label, attributes, name, baseDescription, declaredIds, fallback } of [
-    { label: "title as description", attributes: `aria-label="${triggerName}" title="${authorTitle}"`, name: triggerName, baseDescription: authorTitle, declaredIds: null, fallback: true },
-    { label: "author ID precedence over title", attributes: `aria-label="${triggerName}" title="${authorTitle}" aria-describedby="${authoredIds}"`, name: triggerName, baseDescription: authored, declaredIds: authoredIds, fallback: false },
-    { label: "title as name", attributes: `title="${authorTitle}"`, name: authorTitle, baseDescription: "", declaredIds: null, fallback: false },
+  for (const { label, markup, name, baseDescription, declaredIds, fallback } of [
+    { label: "title as description", markup: buttonMarkup(`aria-label="${triggerName}" title="${authorTitle}"`), name: triggerName, baseDescription: authorTitle, declaredIds: null, fallback: true },
+    { label: "author ID precedence over title", markup: buttonMarkup(`aria-label="${triggerName}" title="${authorTitle}" aria-describedby="${authoredIds}"`), name: triggerName, baseDescription: authored, declaredIds: authoredIds, fallback: false },
+    { label: "title as name", markup: `<ocelle-button id="${buttonId}" title="${authorTitle}"></ocelle-button>`, name: authorTitle, baseDescription: "", declaredIds: null, fallback: false },
   ]) {
     it(`preserves ${label} before, during and after the exact tooltip contribution`, async () => {
       await driver.pointer([rest]);
-      await driver.mount(fixture(authorMarkup + `<div id="composition-origin">${buttonMarkup(attributes)}</div>` + tooltipMarkup("")));
+      await driver.mount(fixture(authorMarkup + `<div id="composition-origin">${markup}</div>` + tooltipMarkup("")));
       const references = declaredIds === null ? [] : authors;
       const origin = exactElement("composition-origin");
       const baseline = await read(trigger, tooltip, references);
@@ -536,5 +536,20 @@ describe("ocelle-tooltip and native button description, in process (US1 and US2)
     } finally {
       await tooltipFixture(driver, { action: "unwatchSlot", tooltip });
     }
+  });
+
+  it("repairs removal of the exact button description span", async () => {
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup())));
+    const before = await read();
+    const supplement = ownedObject(before);
+    expect(supplement).toMatchObject({ connected: true, root: before.trigger.root, text: tooltipText });
+    expect(await tip(driver, { op: "removeSpans", id: tooltipId })).toBe(1);
+    const repaired = await read();
+
+    expect(repaired.tooltip?.managed).toEqual([supplement]);
+    expect(repaired.native?.identity).toBe(before.native?.identity);
+    expect(repaired.native?.refs).toEqual([...before.authors, supplement]);
+    expect(axDescription(repaired)).toEqual(customButton(`${authored} ${tooltipText}`));
+    expect(authorState(repaired)).toEqual({ raw: null, mirror: authoredIds });
   });
 });
