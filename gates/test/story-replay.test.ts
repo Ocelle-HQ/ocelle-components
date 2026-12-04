@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runCheck } from "../bin/story-evidence.ts";
 import type { CheckTools } from "../bin/story-evidence.ts";
 import type { ToolRun } from "../lib/spawn.ts";
+import { materializeTestHelpers } from "../lib/story-test-overlay.ts";
 import type { StoryEvidence } from "../lib/test-evidence.ts";
 
 const root = "/workspace/story-replay";
@@ -410,5 +411,28 @@ it("exposes exactly the historical helper file to setup and records its overlay 
     expect(existsSync(worktree)).toBe(false);
   } finally {
     rmSync(scratch, { force: true, recursive: true });
+  }
+});
+
+it("refuses a replay destination with two local inode links", () => {
+  const worktree = mkdtempSync(join(tmpdir(), "story-helper-inode-"));
+  const file = "test/answer.test.ts";
+  const destination = join(worktree, file);
+  const localAlias = join(worktree, "test/answer-local.txt");
+  const contents = 'function answer(): string { return "fixture"; }\n';
+  try {
+    const blob = execFileSync("git", ["hash-object", "--stdin"], { cwd: worktree, encoding: "utf8", input: contents }).trim();
+    const overlay = { label: "phase", path: file, helpers: ["answer"], producer: revision,
+      producerBlob: blob, finalBlob: blob, effectiveBlob: blob, contents };
+    mkdirSync(join(worktree, "test"));
+    writeFileSync(destination, contents);
+    linkSync(destination, localAlias);
+    expect(statSync(destination).nlink).toBe(2);
+    // Keep both fixture names on the same inert bytes even when running the unguarded writer.
+    expect(() => { materializeTestHelpers(worktree, [overlay]); }).toThrow("single-link");
+    expect(readFileSync(destination, "utf8")).toBe(contents);
+    expect(readFileSync(localAlias, "utf8")).toBe(contents);
+  } finally {
+    rmSync(worktree, { force: true, recursive: true });
   }
 });
