@@ -3,6 +3,7 @@ import { blocker } from "./axe-verdict.ts";
 import { judgePlant } from "./plant-judge.ts";
 import { currentPlantCheckout, isPlantCheckout, plantInputDigests, positiveInteger, samePlantCheckout } from "./plant-runner.ts";
 import type { PlantCheckout } from "./plant-runner.ts";
+import { derivePreparedCaseWork, partitionsPreparedCaseWork } from "./plants-hosted-plan.ts";
 
 export interface HostedPlantsVerdict {
   readonly exit: 0 | 1 | 2;
@@ -260,6 +261,34 @@ function parseCaseReceipt(receipt: Fields, gate: string): CaseReceipt | undefine
   return { caseId, gateExit, findings, notes, stdout, stderr, reachedStages, terminalStage, cause, work: observations, inputDigest, inputBytesDigest };
 }
 
+function observedWorkKey(key: string): string {
+  const [, story, theme, engine, capture] = key.split("|");
+  return engine === undefined ? `${story}/${theme}` : `${story}/${theme}/${engine}/${capture === "run-1" ? "first" : "second"}`;
+}
+
+/** Validate the collector's independent inputs before comparing either arm. */
+function requiredBrowserWork(
+  entry: Fields, caseId: string, gate: string, caseInputBytesDigest: string, tested: unknown, jobs: unknown,
+  comparisonProducers: ReadonlyMap<number, Producer>, comparisonArtifacts: ReadonlySet<unknown>,
+): ReadonlySet<string> | undefined {
+  const { preparation, scheduledKeys, omittedKeys } = entry;
+  if (entry.role !== gate || !object(preparation) || preparation.caseId !== caseId
+    || preparation.caseInputBytesDigest !== caseInputBytesDigest || !object(preparation.inventoryWitness)
+    || preparation.inventoryWitness.caseId !== caseId || preparation.inventoryWitness.caseInputBytesDigest !== caseInputBytesDigest
+    || !object(preparation.receipt) || typeof preparation.receipt.jobId !== "number"
+    || comparisonProducers.has(preparation.receipt.jobId) || comparisonArtifacts.has(preparation.receipt.artifactId)
+    || !strings(scheduledKeys) || !strings(omittedKeys)) return undefined;
+  try {
+    const inventory = derivePreparedCaseWork(tested, jobs, preparation, entry);
+    if (!partitionsPreparedCaseWork(inventory, scheduledKeys, omittedKeys)) return undefined;
+    // This terminal route has no authenticated omitted-work proof or reducer yet.
+    if (omittedKeys.length !== 0) return undefined;
+    return new Set(inventory.keys.map(observedWorkKey));
+  } catch {
+    return undefined;
+  }
+}
+
 function caseMismatch(control: CaseReceipt, staged: CaseReceipt): boolean {
   return control.gateExit !== staged.gateExit || control.terminalStage !== staged.terminalStage || control.cause !== staged.cause
     || !arraysEqual(control.reachedStages, staged.reachedStages) || !arraysEqual(control.findings, staged.findings)
@@ -293,6 +322,11 @@ export async function verifyHostedPlants(root: string, evidence: unknown): Promi
   if (unresolved.length > 0) return { exit: 2, findings, unresolved };
   if (!exactKeys(evidence.plan.cases, wanted)) unresolved.push("planned cases differ from the live structural inventory");
   const producers = readProducers(expectedJobs, jobs, tested, unresolved);
+  const comparisonArtifacts = new Set([...producers.values()].map(({ artifactId }) => artifactId));
+  const browserCases = new Set([...live.cases].filter(([, { gate }]) => gate === "visual" || gate === "axe").map(([caseId]) => caseId));
+  const prepared = object(evidence.preparedWork) ? evidence.preparedWork : undefined;
+  const plannedBrowserWork = indexReceipts(list(prepared?.cases) ?? [], browserCases, unresolved, "prepared work inventory");
+  if (evidence.preparedWork !== undefined && list(prepared?.cases) === undefined) unresolved.push("invalid prepared work inventory");
   const structural = evidence.structural;
   if (!object(structural) || bindingProblem(structural, tested, producers, "structural") !== undefined
     || !object(structural.inputDigests) || structural.inputDigests.registry !== live.inputDigests.registry
@@ -327,6 +361,19 @@ export async function verifyHostedPlants(root: string, evidence: unknown): Promi
     }
     const ordinary = readCase(controlRecords.get(caseId), caseId, gate, "full-control", inputs);
     const candidate = readCase(stagedRecords.get(caseId), caseId, gate, "staged", inputs);
+    if (browserCases.has(caseId)) {
+      const entry = plannedBrowserWork.get(caseId);
+      const earlyError = plant.expect === "error" && ordinary?.terminalStage === "inputs" && candidate?.terminalStage === "inputs";
+      if (entry !== undefined || !earlyError) {
+        const expected = entry === undefined ? undefined : requiredBrowserWork(
+          entry, caseId, gate, inputs.inputBytesDigest, evidence.tested, prepared?.jobs, producers, comparisonArtifacts,
+        );
+        if (expected === undefined) unresolved.push(`${caseId}: missing or invalid independent prepared work inventory`);
+        else if ([ordinary, candidate].some((receipt) => receipt !== undefined && !exactKeys([...receipt.work.keys()], expected))) {
+          unresolved.push(`${caseId}: browser observations do not cover the independent work inventory`);
+        }
+      }
+    }
     const judgments = new Set<string>();
     for (const receipt of [ordinary, candidate]) if (receipt !== undefined) {
       const problem = judgePlant(gate, plant, { exit: receipt.gateExit, stdout: receipt.stdout, stderr: receipt.stderr });
