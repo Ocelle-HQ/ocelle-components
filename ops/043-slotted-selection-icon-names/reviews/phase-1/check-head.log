@@ -1,0 +1,4 @@
+{"mode":"head","revision":"eeef8bd8a6e511b5b0b9259e9977c8a58c329a9f","input":"15a08f3db1b48be3746fa692a3e38fdef025b1010547b38c2e49d2444af6498e","selected":[{"project":"elements-browser","file":"packages/elements/test/browser/selection-icon-names.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/selection-icon-names.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":21.222}
+Failed to resolve dependency: lit/directives/class-map.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/if-defined.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/live.js, present in client 'optimizeDeps.include'

@@ -146,6 +146,18 @@ async function movingArtwork(driver: Driver, selection: Selection) {
   };
 }
 
+async function releaseUnauthoredArtwork(driver: Driver, selection: Selection) {
+  await driver.mount(markup(selection, selection.label, ""));
+  await driver.batch([{ op: "insert", container: "parking", markup: icon }]);
+  const before = await driver.attribute("artwork", "aria-hidden");
+  await driver.batch([{ op: "move", id: "artwork", to: "first" }]);
+  const first = await control(driver, "first", selection.role);
+  await driver.batch([{ op: "move", id: "artwork", to: "second" }]);
+  const second = await control(driver, "second", selection.role);
+  await driver.batch([{ op: "move", id: "artwork", to: "parking" }]);
+  return { before, first, second, released: await driver.attribute("artwork", "aria-hidden") };
+}
+
 export const selectionIconScenarios = selections.flatMap((selection) => {
   const prefix = selection.joined ? "joined segment" : selection.item;
   const first = expectedControl(selection.label);
@@ -195,6 +207,12 @@ export const selectionIconScenarios = selections.flatMap((selection) => {
         reassigned: { first: expectedControl("New label"), second, rendered: true, axe: [] },
         removed: { control: second, authored: "false", rendered: true },
       },
+    },
+    {
+      name: `${prefix}: releasing a titled icon restores the absence of aria-hidden`,
+      fixture: selection.fixture,
+      run: (driver: Driver) => releaseUnauthoredArtwork(driver, selection),
+      expected: { before: null, first, second, released: null },
     },
   ];
 });
