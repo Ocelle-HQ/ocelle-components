@@ -450,6 +450,42 @@ describe("causal assertion evidence with a matched control", () => {
     });
   });
 
+  const composed = { name: 'reads "caf\u00e9" | fixture', state: "passed", startLine: 4, errors: [] } satisfies TestCaseResult;
+  const decomposed = { ...composed, name: 'reads "cafe\u0301" | fixture' };
+
+  function withCaseInventories(candidateCases: readonly TestCaseResult[], controlCases: readonly TestCaseResult[]): StoryEvidenceInput {
+    const secondProject = { ...input, project: 'elements "read|only"' };
+    const shared = locate(file(secondProject));
+    const observed = locate(file(input, failure, "failed"));
+    const passed = locate(file(input));
+    return {
+      ...candidate,
+      selected: [input, secondProject],
+      run: { errors: [], files: [{ ...observed, tests: [...observed.tests, ...candidateCases] }, shared] },
+      control: {
+        ...control, selected: [secondProject, input],
+        run: { errors: [], files: [shared, { ...passed, tests: [...controlCases, ...passed.tests] }] },
+      },
+    };
+  }
+
+  it("accepts an exact causal case inventory permutation with distinct Unicode names", () => {
+    expect(classifyStoryEvidence(withCaseInventories([composed, decomposed], [decomposed, composed]))).toEqual({
+      status: "red", assertions: [{ ...assertion, source: { text: source, occurrence: 1, line: 2 }, diagnostic: assertionError.message }],
+    });
+  });
+
+  it.each([
+    { label: "different Unicode code units", candidateCases: [composed], controlCases: [decomposed] },
+    { label: "a duplicate replacing a distinct case", candidateCases: [composed, decomposed], controlCases: [composed, composed] },
+    { label: "a changed start line", candidateCases: [composed], controlCases: [{ ...composed, startLine: 5 }] },
+    { label: "a missing start line", candidateCases: [composed], controlCases: [{ name: composed.name, state: "passed", errors: [] } satisfies TestCaseResult] },
+  ])("rejects an exact causal case inventory mismatch with $label", ({ candidateCases, controlCases }) => {
+    expect(classifyStoryEvidence(withCaseInventories(candidateCases, controlCases))).toEqual({
+      status: "invalid", assertions: [], problem: "causal control case inventory differs from the candidate",
+    });
+  });
+
   it("keeps a matched causal case and a common direct failure in the same failed suite", () => {
     const directText = "expect(configured).toBe(value);";
     const direct = { name: "verifies configured value", state: "failed" as const, startLine: 4, errors: [{ ...assertionError, line: 5 }] };

@@ -6,7 +6,7 @@ import type { TestSpecification } from "vitest/node";
 import { replayStoryWorker, runCheck } from "../bin/story-evidence.ts";
 import type { CheckTools } from "../bin/story-evidence.ts";
 import type { ToolRun } from "../lib/spawn.ts";
-import type { StoryEvidence } from "../lib/test-evidence.ts";
+import type { StoryEvidence, TestFile } from "../lib/test-evidence.ts";
 
 const root = "/workspace/story-replay";
 const temp = "/tmp/ocelle-story-sample";
@@ -420,22 +420,22 @@ describe("causal worker discovery and observation", () => {
   type Runner = Parameters<typeof replayStoryWorker>[3];
   type WorkerContext = Parameters<Parameters<Runner>[1]>[0];
 
-  async function replay(overrides: Readonly<Record<string, unknown>>, isolated: boolean) {
+  async function replay(overrides: Readonly<Record<string, unknown>>, isolated: boolean, discovered: readonly TestFile[] = inventory) {
     const directory = mkdtempSync(join(tmpdir(), "ocelle-replay-worker-test-"));
     try {
       const pending = join(directory, "selection.json");
       const receipt = join(directory, "result.json");
       const cache = join(directory, "private-cache");
       mkdirSync(join(directory, "test"));
-      for (const file of new Set(inventory.map((entry) => entry.file))) {
+      for (const file of new Set(discovered.map((entry) => entry.file))) {
         writeFileSync(join(directory, file), "it('reads the fixture', () => {\n  expect(parsed).toBe(expected);\n});\n");
       }
       writeFileSync(pending, JSON.stringify({
-        changed: [], deleted: [], extra: inventory.map(({ file }) => file), changedLines: {},
+        changed: [], deleted: [], extra: discovered.map(({ file }) => file), changedLines: {},
         mode: "red", causal: true, expected: [], missingModules: [], ...overrides,
         ...(isolated ? { cacheDir: cache } : {}),
       }));
-      const specs = inventory.map((entry) => ({ moduleId: join(directory, entry.file), project: { name: entry.project } }));
+      const specs = discovered.map((entry) => ({ moduleId: join(directory, entry.file), project: { name: entry.project } }));
       const dispatched: { project: string; file: string }[][] = [];
       const options: unknown[][] = [];
       const context = {
@@ -494,6 +494,31 @@ describe("causal worker discovery and observation", () => {
     expect(result).toEqual({
       selected: [], evidence: { status: "invalid", assertions: [], problem: "causal observation inventory differs from discovery" },
     });
+    expect(dispatched).toEqual([]);
+  });
+
+  const composed = { project: 'gates ["caf\u00e9"]', file: "test/a.test.ts" };
+  const decomposed = { ...composed, project: 'gates ["cafe\u0301"]' };
+  const repeatedInventory = [composed, decomposed, composed];
+
+  it("accepts an exact worker inventory permutation with repeated file identities", async () => {
+    const expectedInventory = [decomposed, composed, composed];
+    const { result, dispatched, options, directory, cache } = await replay({ capture: "observation", expectedInventory }, true, repeatedInventory);
+    expect(result).toMatchObject({ selected: repeatedInventory, sources: {}, run: { errors: [] } });
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0]).toHaveLength(repeatedInventory.length);
+    expect(dispatched[0]?.filter(({ project }) => project === composed.project)).toEqual([composed, composed]);
+    expect(dispatched[0]?.filter(({ project }) => project === decomposed.project)).toEqual([decomposed]);
+    expect(options).toEqual([[directory, true, cache]]);
+  });
+
+  it.each([
+    { label: "different Unicode code units", discovered: [composed], expected: [decomposed] },
+    { label: "the same identities with different multiplicities", discovered: repeatedInventory, expected: [decomposed, composed, decomposed] },
+    { label: "a missing occurrence of a known identity", discovered: repeatedInventory, expected: [composed, decomposed] },
+  ])("rejects an exact worker inventory mismatch with $label", async ({ discovered, expected }) => {
+    const { result, dispatched } = await replay({ capture: "observation", expectedInventory: expected }, true, discovered);
+    expect(result).toEqual({ selected: [], evidence: { status: "invalid", assertions: [], problem: "causal observation inventory differs from discovery" } });
     expect(dispatched).toEqual([]);
   });
 
