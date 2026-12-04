@@ -163,7 +163,7 @@ function findPlanJobs(plan: Plan): ReadonlyMap<string, ExpectedJob> | undefined 
 }
 
 // Match ECMAScript's default UTF-16 code-unit ordering for machine identities.
-function compareIdentity(left: string, right: string): number {
+export function compareIdentity(left: string, right: string): number {
   return left < right ? -1 : Number(left > right);
 }
 
