@@ -4,7 +4,7 @@
 - command: `pnpm run gate:plants -- --affected be0a842e8d04066f01d2e3d778c1081312b53db2 --list`
 - exit: 0 for the selection list
 
-The lockfile is an unmapped path, so the affected command selects all 326 plants. The standing CI-first decision in [op 022, decision 9](../../../022-focus-trap-details-icon-name/operator-decisions.md#after-the-t008-stop-condition-f5b0bdf) leaves the full set to the required hosted Plants check before merge. The list records the selection without judging it.
+The lockfile is an unmapped path, so the affected command selects all 326 plants. Repeated the list on the round 2 corrected lockfile, blob `7b883ac9`, and obtained the same selection. The standing CI-first decision in [op 022, decision 9](../../../022-focus-trap-details-icon-name/operator-decisions.md#after-the-t008-stop-condition-f5b0bdf) leaves the full set to the required hosted Plants check before merge. The list records the selection without judging it.
 
 ```text
 $ node gates/bin/plants.ts -- --affected be0a842e8d04066f01d2e3d778c1081312b53db2 --list
@@ -12,7 +12,7 @@ note: affected: every plant, by pnpm-lock.yaml (not mapped)
 plants: affected since be0a842e8d04066f01d2e3d778c1081312b53db2: 326 of 326 plants selected, none judged (--list)
 ```
 
-The earlier local run, `OCELLE_VISUAL_ENGINE=docker pnpm run gate:plants -- --affected be0a842e8d04066f01d2e3d778c1081312b53db2`, was stopped under that decision after 107 timing lines. It exited 143 on SIGTERM and produced no overall Plants verdict.
+Before the round 2 dependency correction, the earlier local run, `OCELLE_VISUAL_ENGINE=docker pnpm run gate:plants -- --affected be0a842e8d04066f01d2e3d778c1081312b53db2`, was stopped under that decision after 107 timing lines. It exited 143 on SIGTERM and produced no overall Plants verdict.
 
 ```text
 $ node gates/bin/plants.ts -- --affected be0a842e8d04066f01d2e3d778c1081312b53db2
