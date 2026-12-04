@@ -43,3 +43,11 @@ The hosted lint pass on the earlier candidate found five unsafe test matcher ret
 ## Second advisory comparison
 
 Run `47274170666` attempt 1 completed all eight sample jobs on hosted merge `1f9a0b52631632d554165e59059c0fd9d9516380`. The recorded PR head was `5832e8b7` and the run was based on `8f9f306d`. Combined canvas controls took 3,569,878 ms and the candidate took 1,795,901 ms. Combined chrome controls took 3,972,672 ms and the candidate took 1,985,112 ms. The slower passing button control took 2,697,000 ms. Applying the 1.5× headroom rule to the 2,700,000 ms cap gives a margin of −1,345,500 ms. #40 promotion and #55 remain open, and #38 requires green required CI on the final candidate. [Advisory comparison](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47274170666) · [Required checks](https://github.com/Ocelle-HQ/ocelle-components/pull/127/checks)
+
+## Latest landing verification
+
+The counted advisory comparison preserves exact string identity and duplicate counts at both private equality sites. All 222 paired focused cases passed. Seven CLI captures, including status and saved receipts, matched byte for byte. Four exact mutated alternatives failed the intended 10, 1, 1 and 11 checks. Scoped TypeScript and Code lint passed. [T024 verification](reviews/phase-2/round-6-hosted-proof.md) · [Independent landing recheck](reviews/landing/round-5.md)
+
+The ordinary replays ran on `6894be8dc0d8dad31bb596ff56fe9112d5c2ddf2` with actual main `7913a21c3ac49da8c07e4d90bf52d9529ae5ff97`. Phase 1 preserved its 15, 4 and 13 assertion groups and the expected pre-scaffold missing-module result. Phase 2 preserved its 17, 8 and 2 assertion groups. Each replay passed all seven selected head files. Fresh required hosted CI and SonarCloud remain pending at this recorded milestone. [Phase 1 replay](reviews/phase-1/tdd-check.json) · [Phase 2 replay](reviews/phase-2/tdd-check.json)
+
+The third advisory comparison matched all eight jobs and still reported `firstUseMeasured: false` and `promotionEligible: false`. The slowest passing button control took 2,606 seconds against a 2,700-second cap. Applying the 1.5× requirement leaves a margin of −1,209 seconds. The required Mutation selection stays in place, and #40 and #55 remain open. [Third advisory comparison](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47287558938)
