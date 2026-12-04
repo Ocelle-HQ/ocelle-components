@@ -3,7 +3,7 @@ type: Run Summary
 title: 046-elements-mutation-dry-run
 description: Review rounds, findings and TDD checks per phase of 046-elements-mutation-dry-run, generated from its review files
 tags: [run, 046-elements-mutation-dry-run]
-generated: { by: process:story-summary, at: 2026-12-04T04:23:42Z }
+generated: { by: process:story-summary, at: 2026-12-04T04:47:52Z }
 sources:
   - id: p1-r1
     resource: ../../../specs/046-elements-mutation-dry-run/reviews/phase-1/round-1.md
