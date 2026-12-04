@@ -8,7 +8,7 @@ Compare compaction across files of compatible whole standard shards. Retain all 
 
 The existing planner scans path-sorted entries and considers only its last shard. Multiple separate ranges in adjacent files can leave otherwise compatible jobs underfilled. Two independent 60-line changes can produce three jobs, then compact to two by pairing the first and last jobs across different files. The compaction removes one full initial test run and preserves the planner's one-range-per-file rule.
 
-A projection over the #105 squash diff identified 9 compatible pairs among 37 element-only jobs. The #110 squash diff has one compatible pair among five element-only jobs. Several other recent diffs have no compatible pairs. These counts identify where pairing is possible. Combining work can lengthen the longest job, so establish parity and measure aggregate initial-run work, then use matched complete plans to verify the required verdict's critical path before adoption.
+A projection over the #105 squash diff identified 9 compatible pairs among 37 element-only jobs. The #110 squash diff has one compatible pair among five element-only jobs. Several other recent diffs have no compatible pairs. These counts identify where pairing is possible. Combining work can lengthen the longest job. Compare the complete standard plan and the candidate's actual path on first use to establish net initial-run savings and the required verdict's critical path. If acquiring eligibility for every new merge requires the original full standard run, that cost alone exhausts the standard initial-run budget. Reusing verified evidence on an exact repeat can be measured separately.
 
 ## Alternatives considered
 
