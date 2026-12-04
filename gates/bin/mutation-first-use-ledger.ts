@@ -162,9 +162,14 @@ function findPlanJobs(plan: Plan): ReadonlyMap<string, ExpectedJob> | undefined 
   return jobs;
 }
 
+// Match ECMAScript's default UTF-16 code-unit ordering for machine identities.
+function compareIdentity(left: string, right: string): number {
+  return left < right ? -1 : Number(left > right);
+}
+
 function sameMultiset(left: readonly string[], right: readonly string[]): boolean {
-  const ordered = [...right].sort();
-  return left.length === right.length && [...left].sort().every((value, index) => value === ordered[index]);
+  const ordered = right.toSorted(compareIdentity);
+  return left.length === right.length && left.toSorted(compareIdentity).every((value, index) => value === ordered[index]);
 }
 
 type MutationJob = ExpectedJob & { readonly selector: string };
@@ -293,7 +298,7 @@ function readOutcomes(value: unknown, selector: string, role: string): readonly 
 function outcomesMatch(plan: Plan, jobs: ReadonlyMap<string, ExpectedJob>, timings: ReadonlyMap<string, Timing>): boolean {
   const outcomes = (arm: Arm) => mutationJobs(arm, jobs).flatMap(({ key }) =>
     (timings.get(key)?.outcomes ?? []).map(({ input, ranges, mutants }) =>
-      JSON.stringify([input, [...ranges].sort(), [...mutants].sort()])));
+      JSON.stringify([input, ranges.toSorted(compareIdentity), mutants.toSorted(compareIdentity)])));
   return sameMultiset(outcomes(plan.standard), outcomes(plan.candidate));
 }
 
