@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { accountFirstUse } from "../bin/mutation-first-use-ledger.ts";
+import * as ledger from "../bin/mutation-first-use-ledger.ts";
+
+const { accountFirstUse } = ledger;
 
 const pins = { head: "b".repeat(40), base: "a".repeat(40), tree: "c".repeat(40), runtime: "pinned runner" };
 const workflows = [
@@ -111,6 +113,22 @@ function ledgerProcess(args: readonly string[]) {
   return { status, signal, error, stdout, stderr };
 }
 
+function ledgerCommand(args: readonly string[]) {
+  const command: unknown = Reflect.get(ledger, "runFirstUseLedger");
+  expect(command).toBeTypeOf("function");
+  const stdout = vi.spyOn(console, "log").mockImplementation(() => undefined);
+  const stderr = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const exitCode = process.exitCode;
+  try {
+    const status = (command as (argv: readonly string[]) => number)([process.execPath, script, ...args]);
+    return { status, stdout: stdout.mock.calls, stderr: stderr.mock.calls, exitCode: process.exitCode, originalExitCode: exitCode };
+  } finally {
+    process.exitCode = exitCode;
+    stdout.mockRestore();
+    stderr.mockRestore();
+  }
+}
+
 describe("first-use Mutation ledger executable", () => {
   it("imports without running the CLI or changing the caller's exit code", async () => {
     const argv = process.argv;
@@ -130,6 +148,34 @@ describe("first-use Mutation ledger executable", () => {
 
   it.each([[], ["plan.json"], ["plan.json", "observations.json", "extra"]])("reports usage for arguments %j", (...args) => {
     expect(ledgerProcess(args)).toEqual({ status: 2, signal: null, error: undefined, stdout: "", stderr: usage });
+  });
+
+  it.each([[], ["plan.json"], ["plan.json", "observations.json", "extra"]])("reports the same usage through the CLI function for arguments %j", (...args) => {
+    const result = ledgerCommand(args);
+    expect(result).toEqual({ status: 2, stdout: [], stderr: [[usage.trimEnd()]], exitCode: result.originalExitCode, originalExitCode: result.originalExitCode });
+  });
+
+  it("runs successful, rejected and unreadable reports through the same CLI function", () => {
+    const directory = mkdtempSync(join(tmpdir(), "mutation-first-use-ledger-command-"));
+    try {
+      const { plan, observations } = fixture();
+      const planPath = join(directory, "plan.json");
+      const observationsPath = join(directory, "observations.json");
+      writeFileSync(planPath, JSON.stringify(plan));
+      writeFileSync(observationsPath, JSON.stringify(observations));
+      const accepted = ledgerCommand([planPath, observationsPath]);
+      expect(accepted).toMatchObject({ status: 0, stdout: [[JSON.stringify(matching)]], stderr: [] });
+      expect(accepted.exitCode).toBe(accepted.originalExitCode);
+      writeFileSync(observationsPath, "null");
+      expect(ledgerCommand([planPath, observationsPath])).toMatchObject({
+        status: 2, stdout: [['{"matched":false,"reason":"evidence"}']], stderr: [],
+      });
+      expect(ledgerCommand([planPath, join(directory, "absent.json")])).toMatchObject({
+        status: 2, stdout: [], stderr: [[expect.stringMatching(/^ENOENT: no such file or directory/)]] as unknown,
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("writes the exact JSON report and exits distinctly for matched and rejected observations", () => {
