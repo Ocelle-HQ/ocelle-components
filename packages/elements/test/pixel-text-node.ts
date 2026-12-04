@@ -121,7 +121,7 @@ async function browserIdentity(page: Page): Promise<BrowserIdentity> {
 }
 
 async function fontconfig(font: Font): Promise<Observation["fontconfig"]> {
-  const [match = "", file] = execFileSync("fc-match", ["-f", "%{postscriptname}|%{rgba}|%{hintstyle}|%{lcdfilter}\n%{file}", `${font.familyName}:weight=regular`], { encoding: "utf8" }).split("\n");
+  const [match = "", file] = execFileSync("/usr/bin/fc-match", ["-f", "%{postscriptname}|%{rgba}|%{hintstyle}|%{lcdfilter}\n%{file}", `${font.familyName}:weight=regular`], { encoding: "utf8" }).split("\n");
   if (!match.startsWith(`${font.postScriptName}|`) || file === undefined || file === "") {
     throw new Error(`fontconfig could not locate the actual ${font.postScriptName} system font`);
   }

@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { accessSync, constants, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { accessSync, constants, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { arch, platform, release, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -138,13 +138,23 @@ function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function workspaceVitestCli(): string {
+  try {
+    const cli = realpathSync(join(root, "node_modules", "vitest", "vitest.mjs"));
+    accessSync(cli, constants.R_OK);
+    return cli;
+  } catch (error) {
+    throw new Error("the workspace Vitest CLI cannot be read. Run pnpm run setup:online.", { cause: error });
+  }
+}
+
 async function focused(dir: string, products: boolean): Promise<readonly Observation[]> {
   const files = products ? [...new Set([...cases.flatMap(([file]) => [`packages/elements/test/${file}.test.ts`, `packages/elements/test/browser/${file}.test.ts`]), guard])] : links;
   const names = products ? [pixelTextCase, ...cases.map(([, test]) => test), "precondition: this browser draws subpixel text"] : [pixelTextCase];
   const report = join(dir, "vitest.json");
-  const args = ["exec", "vitest", "run", "--project", "elements", "--project", "elements-browser", "--reporter=default", "--reporter=json", `--outputFile=${report}`, "-t", names.map(escapeRegex).join("|"), ...files];
+  const args = [workspaceVitestCli(), "run", "--project", "elements", "--project", "elements-browser", "--reporter=default", "--reporter=json", `--outputFile=${report}`, "-t", names.map(escapeRegex).join("|"), ...files];
   await new Promise<void>((resolve, reject) => {
-    const child = spawn("pnpm", args, { cwd: root, stdio: ["ignore", "inherit", "inherit"] });
+    const child = spawn(process.execPath, args, { cwd: root, stdio: ["ignore", "inherit", "inherit"] });
     child.once("error", reject);
     child.once("exit", (code) => {
       if (code === 0) resolve();
@@ -174,7 +184,7 @@ function hosted(): Record<string, string> | undefined {
   if (process.env.GITHUB_ACTIONS !== "true") return undefined;
   const { GITHUB_REPOSITORY: repository, GITHUB_RUN_ID: run, GITHUB_RUN_ATTEMPT: attempt, GITHUB_JOB: job, OCELLE_PIXEL_TEXT_SHARD: shard } = process.env;
   const { ImageOS: image, ImageVersion: imageVersion } = process.env;
-  const revision = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const revision = execFileSync("/usr/bin/git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   if (repository !== repositoryName || !numeric(run) || !numeric(attempt) || job !== "unit-tests-shard" || shard !== "0" || revision !== process.env.GITHUB_SHA
     || image === undefined || image === "" || imageVersion === undefined || imageVersion === "") {
     throw new Error("observation is outside the exact opted-in Unit test shard");
