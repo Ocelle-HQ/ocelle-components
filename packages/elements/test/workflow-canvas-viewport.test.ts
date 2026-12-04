@@ -9,6 +9,7 @@ import {
   effectiveCanvasClip,
   isInsideCanvasClip,
 } from "../src/workflow-canvas-viewport.ts";
+import type { CanvasBounds } from "../src/workflow-canvas-viewport.ts";
 
 const svg = "http://www.w3.org/2000/svg";
 const view = { x: 37, y: -23, scale: 2.5 };
@@ -240,7 +241,10 @@ describe("workflow canvas viewport geometry", () => {
     const { left, top, right, bottom } = map.getBoundingClientRect();
 
     expect(getComputedStyle(pane).clipPath).toBe(clipPath);
-    expect(canvasClipping(map)).toEqual({ bounds: { left, top, right, bottom }, hasConvexClip: true, contours: [], ellipses: [] });
+    const clipping = canvasClipping(map);
+    expect(clipping).toEqual({ bounds: { left, top, right, bottom }, hasConvexClip: true, contours: [], ellipses: [],
+      hasCustomClip: false, customClipInputs: [], customClipReferences: [], containsCustomOutline: expect.any(Function) as unknown });
+    expect(clipping.containsCustomOutline({ left, top, right, bottom })).toBe(true);
   });
 
   it("leaves an SVG clip reference to the browser's SVG geometry", () => {
@@ -587,4 +591,371 @@ describe("workflow canvas viewport geometry", () => {
 
     expect(canvasRevealViewport(view, map, action)).toBeNull();
   });
+});
+
+type WorkflowCanvas = HTMLElementTagNameMap["ocelle-workflow-canvas"];
+
+async function refreshGeometry(canvas: WorkflowCanvas): Promise<void> {
+  canvas.requestUpdate();
+  await canvas.updateComplete;
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await canvas.updateComplete;
+}
+
+async function customPaneFixture(transform = "none") {
+  const { inProcessDriver } = await import("./in-process.ts");
+  await import("../src/ocelle-workflow-canvas.ts");
+  await inProcessDriver().mount("");
+
+  const host = document.createElement("section");
+  host.id = "viewport-clip-host";
+  const root = host.attachShadow({ mode: "open" });
+  const outer = document.createElement("div");
+  outer.style.cssText = "position: absolute; left: 98px; top: 63px; width: 720px; height: 420px;";
+  const pane = document.createElement("div");
+  pane.part.add("clip-pane");
+  pane.style.cssText = `position: relative; width: 720px; height: 420px; transform-origin: top left; transform: ${transform};`;
+  const canvas = document.createElement("ocelle-workflow-canvas");
+  canvas.style.cssText = "display: block; width: 100%; height: 100%;";
+  canvas.graph = {
+    nodes: ["target", "peer", "lower"].map((id) => ({ id, label: id, kind: "Step", accountableRole: "Owner", outcomes: [] })),
+    connections: [],
+  };
+  canvas.layout = [{ nodeId: "target", x: 45, y: 33 }, { nodeId: "peer", x: 388, y: 33 }, { nodeId: "lower", x: 45, y: 184 }];
+  pane.append(canvas);
+  outer.append(pane);
+  root.append(outer);
+  document.body.append(host);
+  await refreshGeometry(canvas);
+  const map = canvas.shadowRoot?.querySelector("svg.map");
+  const rendered = [...canvas.shadowRoot?.querySelectorAll("ocelle-workflow-node") ?? []];
+  const nodeWithId = (id: string) => rendered.find((node) => node.nodeId === id);
+  const nodes = ["target", "peer", "lower"].map(nodeWithId);
+  if (!(map instanceof SVGSVGElement) || nodes.some((node) => node == null)) throw new Error("The canvas renders three positioned native actions");
+
+  const outline = (id: string): CanvasBounds => {
+    const button = nodeWithId(id)?.shadowRoot?.querySelector("button");
+    if (button == null) throw new Error(`Canvas action missing for ${id}`);
+    return canvasActionBounds(button, map.getScreenCTM());
+  };
+  const inert = () => nodes.map((node) => node?.parentElement?.inert);
+  expect(inert(), "all three positioned actions are available before applying the custom clip").toEqual([false, false, false]);
+  return { canvas, root, outer, pane, map, outline, inert };
+}
+
+type CustomPane = Awaited<ReturnType<typeof customPaneFixture>>;
+
+function localOutline(pane: HTMLElement, outline: CanvasBounds) {
+  const frame = pane.getBoundingClientRect();
+  const x = pane.offsetWidth / frame.width;
+  const y = pane.offsetHeight / frame.height;
+  return {
+    left: (outline.left - frame.left) * x,
+    top: (outline.top - frame.top) * y,
+    right: (outline.right - frame.left) * x,
+    bottom: (outline.bottom - frame.top) * y,
+  };
+}
+
+function paintedPoints({ root, pane }: CustomPane, points: readonly (readonly [number, number])[]): boolean[] {
+  const witness = document.createElement("div");
+  witness.style.cssText = "position: absolute; inset: 0; z-index: 10; pointer-events: auto;";
+  pane.append(witness);
+  const { left, top, width, height } = pane.getBoundingClientRect();
+  try {
+    return points.map(([x, y]) => root.elementFromPoint(left + x * width / pane.offsetWidth, top + y * height / pane.offsetHeight) === witness);
+  } finally {
+    witness.remove();
+  }
+}
+
+function corners({ left, top, right, bottom }: CanvasBounds): readonly (readonly [number, number])[] {
+  return [[left + 1, top + 1], [right - 1, top + 1], [right - 1, bottom - 1], [left + 1, bottom - 1]];
+}
+
+function outerPath(pane: HTMLElement): string {
+  return `M 0 0 H ${String(pane.offsetWidth)} V ${String(pane.offsetHeight)} H 0 Z`;
+}
+
+function innerHole(outline: CanvasBounds): { readonly path: string; readonly inside: readonly [number, number] } {
+  const x = outline.left + (outline.right - outline.left) / 3;
+  const y = outline.top + (outline.bottom - outline.top) / 3;
+  return { path: `M ${String(x - 4)} ${String(y - 4)} h 8 v 8 h -8 Z`, inside: [x, y] };
+}
+
+let svgClipRule: CSSStyleSheet | undefined;
+
+async function applyLocalSvg(fixture: CustomPane, units: "userSpaceOnUse" | "objectBoundingBox", paths: readonly string[]): Promise<void> {
+  const definitions = document.createElementNS(svg, "svg");
+  definitions.style.cssText = "position: absolute; width: 0; height: 0;";
+  const clip = document.createElementNS(svg, "clipPath");
+  clip.id = "viewport-local-clip";
+  clip.setAttribute("clipPathUnits", units);
+  for (const d of paths) {
+    const path = document.createElementNS(svg, "path");
+    path.setAttribute("d", d);
+    clip.append(path);
+  }
+  definitions.append(clip);
+  fixture.root.append(definitions);
+  const rule = new CSSStyleSheet();
+  rule.replaceSync("#viewport-clip-host::part(clip-pane) { clip-path: url(#viewport-local-clip); }");
+  svgClipRule = rule;
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, rule];
+  await refreshGeometry(fixture.canvas);
+}
+
+afterEach(() => {
+  if (svgClipRule === undefined) return;
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== svgClipRule);
+  svgClipRule = undefined;
+});
+
+describe("custom host outline geometry", () => {
+  it.each(["quadratic", "nonconvex"] as const)("rejects a %s notch although four corners and the center still paint", async (kind) => {
+    const fixture = await customPaneFixture();
+    const { pane, map, outline, canvas, inert } = fixture;
+    const frame = outline("target");
+    const box = localOutline(pane, frame);
+    const x = box.left + (box.right - box.left) / 4;
+    const bottom = (box.top + box.bottom) / 2;
+    const notch = kind === "quadratic" ? `Q ${String(x)} ${String(2 * bottom)} ${String(x + 7)} 0` : `L ${String(x)} ${String(bottom)} L ${String(x + 7)} 0`;
+    const width = pane.offsetWidth;
+    pane.style.clipPath = `path("M 0 0 H ${String(x - 7)} ${notch} H ${String(width)} V ${String(pane.offsetHeight)} H 0 Z")`;
+    await refreshGeometry(canvas);
+
+    const center = [(box.left + box.right) / 2, bottom] as const;
+    const insideNotch = [x, box.top + (bottom - box.top) / 2] as const;
+    expect(paintedPoints(fixture, [...corners(box), center, insideNotch])).toEqual([true, true, true, true, true, false]);
+    expect(outline("target")).toEqual(frame);
+    expect(isInsideCanvasClip(effectiveCanvasClip(map), frame), "the rectangular measurement alone admits the same target").toBe(true);
+    expect(inert(), "only the original target crosses the custom boundary").toEqual([true, false, false]);
+  });
+
+  it("distinguishes an enclosed evenodd hole from the same-winding nonzero fill", async () => {
+    const fixture = await customPaneFixture();
+    const { pane, outline, canvas, inert } = fixture;
+    const box = localOutline(pane, outline("target"));
+    const { path, inside } = innerHole(box);
+    const points = [...corners(box), [(box.left + box.right) / 2, (box.top + box.bottom) / 2] as const, inside];
+    const results = [];
+    for (const rule of ["evenodd", "nonzero"]) {
+      pane.style.clipPath = `path(${rule}, "${outerPath(pane)} ${path}")`;
+      await refreshGeometry(canvas);
+      results.push({ hits: paintedPoints(fixture, points), inactive: inert() });
+    }
+    expect(results).toEqual([
+      { hits: [true, true, true, true, true, false], inactive: [true, false, false] },
+      { hits: [true, true, true, true, true, true], inactive: [false, false, false] },
+    ]);
+  });
+
+  it.each(["userSpaceOnUse", "objectBoundingBox"] as const)("maps a supported local SVG %s clip through translation and unequal positive scales", async (units) => {
+    const fixture = await customPaneFixture("translate(29px, 17px) scale(1.25, 0.75)");
+    const { pane, outline, inert } = fixture;
+    const target = localOutline(pane, outline("target"));
+    const peer = localOutline(pane, outline("peer"));
+    const width = units === "objectBoundingBox" ? pane.offsetWidth : 1;
+    const height = units === "objectBoundingBox" ? pane.offsetHeight : 1;
+    const path = `M ${String((target.left - 4) / width)} ${String((target.top - 4) / height)} H ${String((target.right + 4) / width)}
+      V ${String((target.bottom + 4) / height)} H ${String((target.left - 4) / width)} Z`;
+    await applyLocalSvg(fixture, units, [path]);
+
+    expect(paintedPoints(fixture, [...corners(target), ...corners(peer)])).toEqual([true, true, true, true, false, false, false, false]);
+    expect(inert(), "the native outline and Chromium paint agree after mapping the local SVG units").toEqual([false, true, true]);
+  });
+
+  it("keeps an action unavailable under a resolved empty path", async () => {
+    const fixture = await customPaneFixture();
+    const { pane, outline, canvas, inert } = fixture;
+    const box = localOutline(pane, outline("target"));
+    pane.style.clipPath = 'path("M 0 0 Z")';
+    await refreshGeometry(canvas);
+
+    expect(getComputedStyle(pane).clipPath).toMatch(/^path\(/);
+    expect(paintedPoints(fixture, corners(box))).toEqual([false, false, false, false]);
+    expect(inert()).toEqual([true, true, true]);
+  });
+
+  it("withholds native eligibility for an applied SVG silhouette made of separate child paths", async () => {
+    const fixture = await customPaneFixture();
+    const { pane, outline, inert } = fixture;
+    const target = localOutline(pane, outline("target"));
+    const peer = localOutline(pane, outline("peer"));
+    const boxPath = (box: CanvasBounds): string => `M ${String(box.left - 4)} ${String(box.top - 4)} H ${String(box.right + 4)} V ${String(box.bottom + 4)} H ${String(box.left - 4)} Z`;
+    await applyLocalSvg(fixture, "userSpaceOnUse", [boxPath(target), boxPath(peer)]);
+
+    expect(paintedPoints(fixture, [...corners(target), ...corners(peer)])).toEqual([true, true, true, true, true, true, true, true]);
+    expect(inert(), "painted corners do not establish a supported effective SVG silhouette").toEqual([true, true, true]);
+  });
+
+  it("keeps a curve tangent to one outline unverified while admitting a distant outline under the same clip", async () => {
+    const fixture = await customPaneFixture();
+    const { pane, outline, canvas, inert } = fixture;
+    const box = localOutline(pane, outline("target"));
+    const x = box.left + 12;
+    const y = box.top - 1;
+    // The quadratic reaches the top edge at t = 1/3. Its control bounds straddle that edge under bounded bisection.
+    pane.style.clipPath = `path("M 0 0 H ${String(x)} V ${String(y)} Q ${String(x + 18)} ${String(y + 3)} ${String(x + 36)} ${String(y - 3)}
+      L ${String(x + 36)} 0 H ${String(pane.offsetWidth)} V ${String(pane.offsetHeight)} H 0 Z")`.replaceAll("\n", " ");
+    await refreshGeometry(canvas);
+
+    const outside = [x + 12, box.top - 0.25] as const;
+    const inside = [x + 12, box.top + 0.25] as const;
+    expect(paintedPoints(fixture, [...corners(box), outside, inside, ...corners(localOutline(pane, outline("peer")))]))
+      .toEqual([true, true, true, true, false, true, true, true, true, true]);
+    expect(inert(), "the unsettled boundary proof is specific to the first outline").toEqual([true, false, false]);
+  });
+
+  it("composes a custom interior hole with the existing polygon pane", async () => {
+    const fixture = await customPaneFixture();
+    const { outer, pane, outline, canvas, inert } = fixture;
+    const target = localOutline(pane, outline("target"));
+    const peer = localOutline(pane, outline("peer"));
+    const edge = (target.right + peer.left) / 2;
+    outer.style.clipPath = `polygon(0 0, ${String(edge)}px 0, ${String(edge)}px 100%, 0 100%)`;
+    await refreshGeometry(canvas);
+    expect(inert(), "the polygon on its own excludes only the right-hand action").toEqual([false, true, false]);
+
+    const { path, inside } = innerHole(target);
+    pane.style.clipPath = `path(evenodd, "${outerPath(pane)} ${path}")`;
+    await refreshGeometry(canvas);
+    expect(paintedPoints(fixture, [...corners(target), inside, ...corners(peer)]))
+      .toEqual([true, true, true, true, false, false, false, false, false]);
+    expect(inert(), "each pane excludes its own action and the action clear of both stays available").toEqual([true, true, false]);
+  });
+});
+
+async function rectangularPaneFixture() {
+  const { canvas, pane, map, inert } = await customPaneFixture();
+  const action = (id: string) => {
+    const node = [...canvas.shadowRoot?.querySelectorAll("ocelle-workflow-node") ?? []].find((item) => item.nodeId === id);
+    const button = node?.shadowRoot?.querySelector("button");
+    if (button == null) throw new Error(`The rectangular fixture needs the ${id} action`);
+    return button;
+  };
+  const target = action("target");
+  const peer = action("peer");
+  canvas.style.width = `${String(canvas.offsetWidth)}px`;
+  const peerBox = peer.getBoundingClientRect();
+  const edge = peerBox.left + peerBox.width * 0.75;
+  pane.style.width = `${String(edge - pane.getBoundingClientRect().left)}px`;
+  pane.style.overflow = "hidden";
+  await refreshGeometry(canvas);
+
+  const measure = () => {
+    const frame = pane.getBoundingClientRect();
+    const left = frame.left + pane.clientLeft;
+    const top = frame.top + pane.clientTop;
+    const clip = { left, top, right: left + pane.clientWidth, bottom: top + pane.clientHeight };
+    const read = (button: HTMLButtonElement) => {
+      const { left, top, right, bottom } = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      const outset = Number.parseFloat(style.getPropertyValue("--ocelle-focus-width"))
+        + Number.parseFloat(style.getPropertyValue("--ocelle-focus-offset"));
+      const outline = { left: left - outset, top: top - outset, right: right + outset, bottom: bottom + outset };
+      return {
+        bounds: { left, top, right, bottom },
+        outline,
+        intersection: {
+          left: Math.max(left, clip.left), top: Math.max(top, clip.top),
+          right: Math.min(right, clip.right), bottom: Math.min(bottom, clip.bottom),
+        },
+      };
+    };
+    return { clip, target: read(target), peer: read(peer), liveClip: effectiveCanvasClip(map) };
+  };
+  return { canvas, pane, inert, measure };
+}
+
+describe("rectangular host effects on workflow actions", () => {
+  it.each(["grayscale(1)", "opacity(1)"])("keeps the fully contained native action available through %s", async (filter) => {
+    const { canvas, pane, inert, measure } = await rectangularPaneFixture();
+    const before = measure();
+    expect(getComputedStyle(pane).filter).toBe("none");
+    expect(before.target.intersection).toEqual(before.target.bounds);
+    expect(before.target.outline.left).toBeLessThan(before.target.bounds.left);
+    expect(isInsideCanvasClip(before.liveClip, before.target.outline), "the original full outline fits the live rectangular clip").toBe(true);
+    expect(before.peer.intersection.right).toBeLessThan(before.peer.bounds.right);
+    expect(before.peer.intersection.right).toBeGreaterThan(before.peer.bounds.left);
+    expect(inert().slice(0, 2), "the ordinary rectangular pane admits only the full action").toEqual([false, true]);
+
+    pane.style.filter = filter;
+    await refreshGeometry(canvas);
+
+    const after = measure();
+    expect(getComputedStyle(pane).filter).toBe(filter);
+    expect(after).toEqual(before);
+    expect(isInsideCanvasClip(after.liveClip, after.target.outline), "the same full outline fits the live filtered clip").toBe(true);
+    expect(inert().slice(0, 2), "the verified rectangle admits the original action and excludes its clipped peer").toEqual([false, true]);
+  });
+
+  it.each([
+    ["filter", "opacity(0)"],
+    ["filter", "blur(1px)"],
+    ["mask-image", "linear-gradient(to right, black 50%, transparent 50%)"],
+  ] as const)("withholds native eligibility under applied %s %s", async (property, effect) => {
+    const { canvas, pane, inert, measure } = await rectangularPaneFixture();
+    const before = measure();
+    expect(getComputedStyle(pane).getPropertyValue(property)).toBe("none");
+    expect(inert().slice(0, 2)).toEqual([false, true]);
+
+    pane.style.setProperty(property, effect);
+    await refreshGeometry(canvas);
+
+    const applied = getComputedStyle(pane).getPropertyValue(property);
+    expect(property === "mask-image" ? applied.startsWith("linear-gradient(") : applied === effect).toBe(true);
+    expect(measure()).toEqual(before);
+    expect(inert().slice(0, 2), "an applied effect without paint proof cannot admit the action").toEqual([true, true]);
+  });
+});
+
+it("keeps a full outline inside a local SVG rounded rect while rejecting a corner-cut peer", async () => {
+  const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+  const fixture = await customPaneFixture();
+  const { canvas, root, pane, map, outline, inert } = fixture;
+  const actionIds = ["target", "peer", "lower"];
+  const screenOutlines = actionIds.map(outline);
+  const [target, peer, lower] = screenOutlines.map((box) => localOutline(pane, box));
+  if (target === undefined || peer === undefined || lower === undefined) throw new Error("Missing the three native outlines");
+
+  const rx = 48;
+  const ry = 24;
+  const left = Math.min(target.left, lower.left) - rx - 8;
+  const top = peer.top - 4;
+  const right = peer.right + 4;
+  const bottom = Math.max(peer.bottom, lower.bottom) + ry + 8;
+  const rect = document.createElementNS(svg, "rect");
+  for (const [attribute, value] of Object.entries({ x: left, y: top, width: right - left, height: bottom - top, rx, ry })) {
+    rect.setAttribute(attribute, String(value));
+  }
+  await applyLocalSvg(fixture, "userSpaceOnUse", []);
+  const clip = root.getElementById("viewport-local-clip");
+  if (!(clip instanceof SVGClipPathElement)) throw new Error("Missing the local SVG clip definition");
+  clip.append(rect);
+  await refreshGeometry(canvas);
+
+  const vertices = (box: CanvasBounds): readonly (readonly [number, number])[] => [
+    [box.left, box.top], [box.right, box.top], [box.right, box.bottom], [box.left, box.bottom],
+  ];
+  // This rounded rectangle is convex, so all four vertices establish containment of the complete outline.
+  const inside = ([x, y]: readonly [number, number]): boolean => {
+    const centerX = Math.max(left + rx, Math.min(x, right - rx));
+    const centerY = Math.max(top + ry, Math.min(y, bottom - ry));
+    return ((x - centerX) / rx) ** 2 + ((y - centerY) / ry) ** 2 <= 1;
+  };
+  expect([rect.isConnected, rect.getRootNode() === root, rect.parentNode === clip]).toEqual([true, true, true]);
+  const computed = getComputedStyle(rect);
+  expect([computed.getPropertyValue("rx"), computed.getPropertyValue("ry")]).toEqual(["48px", "24px"]);
+  expect([target, peer, lower].map((box) => vertices(box).map(inside)))
+    .toEqual([[true, true, true, true], [true, false, true, true], [true, true, true, true]]);
+  expect(paintedPoints(fixture, [...corners(target), ...corners(peer), ...corners(lower)]))
+    .toEqual([true, true, true, true, true, false, true, true, true, true, true, true]);
+
+  const measured = canvasClipping(map);
+  expect(actionIds.map(outline)).toEqual(screenOutlines);
+  expect(measured.customClipInputs).toContain(rect);
+  expect(screenOutlines.map((box) => measured.containsCustomOutline(box)),
+    "the measured clip removes only the outline that crosses the actual rounded SVG corner").toEqual([true, false, true]);
+  expect(inert()).toEqual([false, true, false]);
 });

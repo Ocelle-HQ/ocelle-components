@@ -1,0 +1,50 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: fresh
+findings:
+  - id: PLAN-FRESH-1-001
+    severity: 3
+    title: "Declaration scope can select the wrong SVG definition"
+    evidence:
+      - artifact: "plan.md Phase 1 step 2 requires resolving fragments in the declaration's scope and anticipates outer resolution; spec.md FR-001 and FR-006 require matching actual application."
+      - code: "Pinned headless Chromium 156, strict-CSP probe with adopted stylesheets. A light-DOM panel styled by shadow ::slotted and an internal panel styled by outer ::part both report url(\"#split\"). The light-DOM panel paints the document definition (four corners hit, center hole misses); the internal panel paints the full definition in its own shadow tree (all five hit). Moving both declarations to their target trees does not change the result. Removing the local definition leaves the internal panel unclipped even though the outer homonym remains."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:1676–1710 uses four native corner hits as its paint witness. packages/elements/src/workflow-canvas-viewport.ts:76–85 separately follows composed ancestors, including assigned slots."
+    claim: |
+      A slotted host's composed ancestor, authored rule scope, and DOM tree can differ.
+      In the supported browser the light-DOM pane still uses the document clip through
+      a shadow ::slotted rule. Resolving the clean shadow homonym lets geometry and
+      all four corner hits pass while the real document clip cuts the focus outline.
+      Conversely, an outer fallback can make the no-clip control falsely ineligible.
+    remedies:
+      - "Specify browser-verified reference resolution by the clipped element's tree for supported cases and leave unresolved/ambiguous scopes conservative. Retain a strict-CSP slotted duplicate-ID fixture with equal corner hits and an interior hole, plus an internal-pane missing-local control with an outer homonym."
+  - id: PLAN-FRESH-1-002
+    severity: 3
+    title: "The effective SVG path can change without a d attribute change"
+    evidence:
+      - artifact: "plan.md Phase 1 steps 2 and 5 describe normalization and caching of referenced paths, and Verification names SVG path data; spec.md FR-003 requires at-rest eligibility refresh without a changed rectangle."
+      - code: "Pinned headless Chromium 156, strict-CSP probe with adopted style declaring .notched { d: path(...) }. Toggling only the path child's class keeps its authored d, clip-path URL and pane bounding rectangle identical. Computed d adds an interior hole. All four corner hits stay true while the center hit flips from true to false."
+    claim: |
+      A resolver or parsed-path cache based on the authored d could reuse a
+      full rectangle even after this ordinary declarative mutation changes the
+      shape. Observing the source correctly is insufficient if measurement still
+      reads the same authored bytes. A fixture that only calls setAttribute on d
+      would miss the failure and would leave the hidden action reachable at rest.
+    remedies:
+      - "Require measuring and keying the cache on effective SVG geometry, including computed d and applied transforms/clip rule. If a CSS-controlled form is unsupported, classify that applied source as unverified instead of using stale attribute geometry. Prove the class-only hole and restoration before input in the built harness."
+  - id: PLAN-FRESH-1-003
+    severity: 2
+    title: "A captured move can outlive the eligibility of its source"
+    evidence:
+      - artifact: "plan.md Phase 1 steps 4–5 cover selection capture, arrows and idle refresh; Verification asks for trusted capture and preserving existing workflow interactions. spec.md FR-005 keeps existing request semantics."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:1422–1438 checks a move handle's data-ready before capture only. Lines 1441–1468 and 1493–1505 subsequently check host basis and SVG frame, then emit a position request. By contrast, lines 1559–1561 keep checking the source handle in the connection gesture. The capture click guard at lines 1868–1877 covers the native node action, not a drag captured by the map."
+      - code: "packages/elements/src/workflow-canvas-viewport.ts:459–473 captures and compares the inverse screen transform and map size, which a clip path can change without modifying. specs/029-workflow-canvas/contracts/workflow-canvas.md:54 promises on-map affordances only for eligible nodes and cancellation when captured geometry changes."
+    claim: |
+      A clip-only edit can make the source outline unavailable after pointer capture
+      while layout, viewport, and SVG frame remain the same. Updating data-ready
+      at rest does not end the move branch. A subsequent pointer-up can therefore
+      still send a stale position request even though the new native-selection
+      guard and idle accessibility checks pass.
+    remedies:
+      - "Plan a trusted move-capture witness with a nonzero preview and a clip-only source invalidation at unchanged frame. Revalidate that source before dispatch and release its capture/clear preview when eligibility is lost, with zero requests. Keep the already captured connection and background pan semantics explicit."

@@ -2908,34 +2908,47 @@ ordered outcomes, status and selection available to assistive technology through
 
 Tab enters the visible map actions at the eligible selected step or the first eligible step. Arrow keys, Home
 and End navigate the visible steps in graph order. The named step picker includes clipped and unpositioned steps.
-Reveal focuses the chosen step when its action is visible, or proposes a viewport when the positioned step is
-clipped. Names for unpositioned steps remain available in the picker.
+Reveal is unavailable for steps without a layout position.
 
 Both modes show the supplied source, outcome and destination in the Outcome connections list. Follow moves to the
 destination through the same reveal operation. A valid destination without a layout position remains named in the
-list with Follow unavailable, and its edge appears when the host supplies the endpoint positions. Follow proposes a
-viewport only when the destination needs revealing and leaves selection to the native step action. An empty graph
-announces No workflow steps through the Step control, which remains the named focus destination.
+list with Follow unavailable, and its edge appears when the host supplies the endpoint positions. Follow leaves
+selection to the native step action. An empty graph announces No workflow steps through the Step control, which
+remains the named focus destination.
 
-Use rectangular overflow or paint containment to clip the canvas. Supported CSS shapes on an unfragmented,
-axis-aligned HTML host include rounded `inset()`, `circle()`, `ellipse()` and simple straight-edge `polygon()`
-with pixel or percentage coordinates. Use positive scaling and translation through `transform`. Custom CSS
-paths and SVG clip references are tracked separately. [Custom clipping follow-up](https://github.com/Ocelle-HQ/ocelle-components/issues/95)
+Use rectangular overflow or paint containment to clip the canvas. An unfragmented, axis-aligned HTML host also
+supports rounded `inset()`, `circle()`, `ellipse()` and simple straight-edge `polygon()` with pixel or percentage
+coordinates, curved or nonconvex `path()` with `nonzero` or `evenodd` fill, and `url(#id)` pointing to a local SVG
+`clipPath` with one supported shape. Use translation and positive scaling through `transform`. The clipped pane
+resolves the SVG fragment in its own document or shadow root. [Host clipping contract](https://github.com/Ocelle-HQ/ocelle-components/blob/main/specs/029-workflow-canvas/contracts/workflow-canvas.md#host-clipping)
+
+When the browser leaves a reference unapplied, the other clipping and overlap rules still apply. An applied clip
+requires proof that the entire native action and focus outline fit through the effective clip. Clipped or unverified
+actions stay out of native focus, activation and the accessibility tree. Their names remain available in the navigator.
+Supported host class, style and local SVG definition changes refresh eligibility at rest. Current clipping governs
+native input, including clip changes during input capture.
 
 Listen on the canvas for the existing `ocelle-workflow-node-select` request with `{ nodeId }` to apply a selection.
 Listen for `ocelle-workflow-canvas-viewport-request` with `{ viewport: { x, y, scale } }` to apply a view. Drag the map
 background to pan or open Canvas controls to pan in each direction. The Zoom and fit group at the lower start of
 the canvas zooms around the map center or fits the positioned graph. Fit is disabled until the measured graph fits
-the usable map. Zoom changes the spacing between steps while cards and controls retain their screen sizes. When the
-host accepts a Reveal view and the target becomes visible, the canvas moves focus if the Reveal control still holds focus.
+the usable map. Zoom changes the spacing between steps while cards and controls retain their screen sizes.
+
+Reveal and Follow focus an already eligible destination without a viewport request. A positioned destination that
+needs exposing can produce one proposal while the verified initiating control keeps focus. A proposal can be
+provisional. Withholding the update or leaving the target clipped keeps the handoff pending with no extra request.
+After verified exposure the canvas focuses the original native action if the initiating control still owns the
+handoff. If the initiating outline becomes clipped or unverified, the canvas cancels the handoff and uses a verified
+named fallback when one is available. Canvas-managed focus leaves the host's scroll and unrelated focus intact.
 
 In author mode, drag from the move mark or its full surrounding target beside a visible step. To enter an absolute
 position, choose a step and fill in its X and Y coordinates in Canvas controls. Press Move step to send
 `ocelle-workflow-canvas-position-request` with
 `{ nodeId, position: { x, y } }`. A host inspector can provide the same absolute-coordinate operation and replace the
 matching `layout` entry on acceptance. The request events bubble across shadow roots. A declined request leaves the
-supplied layout or view in place. Escape or a changed enclosing frame clears a captured preview. Read-only mode
-keeps selection, navigation and viewport controls available.
+supplied layout or view in place. Escape or a changed enclosing frame clears a captured preview. If the live clip
+invalidates a captured move's source action or its handle, the canvas clears the preview, releases capture and
+emits zero position requests on release. Read-only mode keeps selection, navigation and viewport controls available.
 
 To edit an outcome in author mode, drag its arrow-shaped handle onto a visible step, or open Edit connection in
 Canvas controls. Choose a named source, outcome and destination, then press Apply connection. Use Disconnect

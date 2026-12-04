@@ -300,6 +300,28 @@ function reserveFixtureMapHeight(canvas: OcelleWorkflowCanvas, sheet: CSSStyleSh
   sheet.insertRule(`#canvas-frame, ${tag} { block-size: ${String(430 + relationships)}px; }`, sheet.cssRules.length);
 }
 
+function fixtureMapCenter(canvas: OcelleWorkflowCanvas, clip?: DOMRectReadOnly): { x: number; y: number } {
+  const map = mapOf(canvas).getBoundingClientRect();
+  const bounds = clip ?? map;
+  return {
+    x: (Math.max(0, map.left, bounds.left) + Math.min(innerWidth, map.right, bounds.right)) / 2,
+    y: (Math.max(0, map.top, bounds.top) + Math.min(innerHeight, map.bottom, bounds.bottom)) / 2,
+  };
+}
+
+function measuredRevealViewport(canvas: OcelleWorkflowCanvas, button: HTMLButtonElement, center = fixtureMapCenter(canvas)): WorkflowCanvasViewport {
+  const original = elementCenter(button);
+  const transform = mapOf(canvas).getScreenCTM();
+  if (transform === null) throw new Error("Expected a measured SVG map for Reveal");
+  const delta = new DOMPoint(center.x - original.x, center.y - original.y, 0, 0).matrixTransform(transform.inverse());
+  const { x, y, scale } = canvas.viewport;
+  return { x: x + delta.x, y: y + delta.y, scale };
+}
+
+function mapTopIn(canvas: OcelleWorkflowCanvas, host: HTMLElement): number {
+  return mapOf(canvas).getBoundingClientRect().top - host.getBoundingClientRect().top;
+}
+
 function squarePaintAlpha(handle: SVGRectElement): number {
   const context = document.createElement("canvas").getContext("2d");
   if (context === null) throw new Error("The hit paint fixture needs a native canvas color sample");
@@ -2377,7 +2399,7 @@ describe("workflow canvas arranging in process", () => {
 
   it("uses native keyboard pan, zoom and Fit commands with exact host-owned requests", async () => {
     const { canvas, requests, pane, sheet } = await arranging();
-    sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: 430px; block-size: 760px; }`, sheet.cssRules.length);
+    resizeCanvas(sheet, 640, 760);
     canvas.layout = [
       { nodeId: "review", x: 25, y: 20 }, { nodeId: "publish", x: 435, y: 30 }, { nodeId: "revise", x: 260, y: 180 },
     ];
@@ -2956,18 +2978,29 @@ describe("workflow canvas in-process selection and navigation", () => {
 
   it.each([
     ["a hidden map", "display: none"],
-    ["a singular host transform", "transform: scaleX(0)"],
+    ["a singular map transform", "transform: scaleX(0)"],
   ])("does not transfer focus after an unavailable reveal through %s", async (_description, style) => {
-    const { canvas, frame, sheet, requests } = await mount();
+    const { canvas, frame, requests } = await mount();
     const { picker, button } = revealControls(canvas);
     picker.value = "revise";
     picker.dispatchEvent(new Event("change", { bubbles: true }));
     await settle(canvas);
-    sheet.replaceSync(`${fixtureStyles(760)}\n#canvas-frame.temporarily-unavailable { ${style}; }`);
-    frame.addEventListener("click", () => { frame.classList.add("temporarily-unavailable"); }, { capture: true, once: true });
-    frame.addEventListener("click", () => { frame.classList.remove("temporarily-unavailable"); }, { once: true });
+    const map = mapOf(canvas);
+    const root = canvas.shadowRoot;
+    if (root === null) throw new Error("Expected the Reveal button in the canvas shadow root");
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`.map.temporarily-unavailable { ${style}; }`);
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    const atClick: { width: number; painted: boolean; trusted: boolean }[] = [];
+    frame.addEventListener("click", (event) => {
+      map.classList.add("temporarily-unavailable");
+      const { x, y } = elementCenter(button);
+      atClick.push({ width: map.getBoundingClientRect().width, painted: button.contains(root.elementFromPoint(x, y)), trusted: event.isTrusted });
+    }, { capture: true, once: true });
+    frame.addEventListener("click", () => { map.classList.remove("temporarily-unavailable"); }, { once: true });
     button.focus({ preventScroll: true });
     await commands.press("Enter");
+    expect(atClick).toEqual([{ width: 0, painted: true, trusted: true }]);
     expect(active()).toBe(button);
     expect(requests).toEqual([]);
 
@@ -3667,18 +3700,31 @@ describe("workflow canvas in-process selection and navigation", () => {
   });
 
   it.each([
-    { name: "a translated polygon", style: "transform: translateX(1px);", path: "polygon(0 0, 100% 0, 100% 318px, 394px 318px, 394px 328px, 100% 328px, 100% 100%, 0 100%)", viewX: -58, viewY: -90 },
-    { name: "an ellipse", style: "", path: "ellipse(440px 150px at 300px 115px)", viewX: -58, viewY: -172.5 },
-    { name: "a circle", style: "", path: "circle(268px at 228px 5px)", viewX: -170, viewY: -168.5 },
-  ])("guards live native focus and accepts an exact named reveal through $name", async ({ style, path, viewX, viewY }) => {
+    { name: "a translated polygon", style: "transform: translateX(1px);", curve: null },
+    { name: "an ellipse", style: "", curve: { x: 300, y: 115, radiusX: 440, radiusY: 150 } },
+    { name: "a circle", style: "", curve: { x: 228, y: 5, radiusX: 268, radiusY: 268 } },
+  ])("guards live native focus and accepts an exact named reveal through $name", async ({ style, curve }) => {
     const { canvas, pane, sheet, requests } = await mount(true);
     reserveFixtureMapHeight(canvas, sheet);
     sheet.insertRule(`#canvas-pane { block-size: 445px; overflow: visible; ${style} }`, sheet.cssRules.length);
-    sheet.insertRule(`#canvas-pane.round-five-clip { clip-path: ${path}; }`, sheet.cssRules.length);
     canvas.layout = [{ nodeId: "review", x: 24, y: 14 }, { nodeId: "publish", x: 330, y: 236 }];
     await document.fonts.ready;
     await settle(canvas);
     const publish = action(canvas, "publish");
+    const paneBox = pane.getBoundingClientRect();
+    const notchTop = publish.getBoundingClientRect().top - paneBox.top + 5;
+    const notchBottom = notchTop + 10;
+    let path = `polygon(0 0, 100% 0, 100% ${String(notchTop)}px, 394px ${String(notchTop)}px,
+      394px ${String(notchBottom)}px, 100% ${String(notchBottom)}px, 100% 100%, 0 100%)`;
+    let clip = paneBox;
+    if (curve !== null) {
+      const { x, y, radiusX, radiusY } = curve;
+      path = radiusX === radiusY ? `circle(${String(radiusX)}px at ${String(x)}px ${String(y)}px)`
+        : `ellipse(${String(radiusX)}px ${String(radiusY)}px at ${String(x)}px ${String(y)}px)`;
+      clip = new DOMRect(paneBox.left + x - radiusX, paneBox.top + y - radiusY, 2 * radiusX, 2 * radiusY);
+    }
+    sheet.insertRule(`#canvas-pane.round-five-clip { clip-path: ${path}; }`, sheet.cssRules.length);
+    const proposed = measuredRevealViewport(canvas, publish, fixtureMapCenter(canvas, clip));
     publish.focus({ preventScroll: true });
     expect(active()).toBe(publish);
     const scroll = [pane.scrollLeft, pane.scrollTop];
@@ -3689,7 +3735,6 @@ describe("workflow canvas in-process selection and navigation", () => {
     expect(requests).toEqual([]);
 
     const reveal = await askReveal(canvas, "publish");
-    const proposed = { x: viewX, y: viewY, scale: 1 };
     const proposal = { type: viewport, detail: { viewport: proposed }, bubbles: true, composed: true, cancelable: false };
     expect(requests).toEqual([proposal]);
     expect(active()).toBe(reveal);
@@ -3698,6 +3743,7 @@ describe("workflow canvas in-process selection and navigation", () => {
     await settle(canvas);
     expect(active()).toBe(publish);
     expect(action(canvas, "publish")).toBe(publish);
+    expectPaintedOutline(pane, publish);
     expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
     expect(requests).toEqual([proposal]);
   });
@@ -3782,8 +3828,9 @@ describe("workflow canvas in-process selection and navigation", () => {
   it("proposes the empty C-shaped pane's lower arm and focuses the original action on acceptance", async () => {
     const { canvas, pane, sheet, requests } = await mount(true);
     reserveFixtureMapHeight(canvas, sheet);
+    const lowerArmTop = 360;
     sheet.insertRule(`#canvas-pane { block-size: 445px; overflow: visible; transform: translateX(1px);
-      clip-path: polygon(0 0, 100% 0, 100% 65px, 180px 65px, 180px 360px, 100% 360px, 100% 100%, 0 100%); }`, sheet.cssRules.length);
+      clip-path: polygon(0 0, 100% 0, 100% 65px, 180px 65px, 180px ${String(lowerArmTop)}px, 100% ${String(lowerArmTop)}px, 100% 100%, 0 100%); }`, sheet.cssRules.length);
     canvas.layout = [{ nodeId: "review", x: 330, y: 160 }, { nodeId: "publish", x: 330, y: 236 }];
     await settle(canvas);
     const publish = action(canvas, "publish");
@@ -3791,8 +3838,10 @@ describe("workflow canvas in-process selection and navigation", () => {
     const scroll = [pane.scrollLeft, pane.scrollTop];
     expect(getNode(canvas, "publish")?.parentElement?.inert).toBe(true);
     expect(getNode(canvas, "review")?.parentElement?.inert).toBe(true);
+    const paneBox = pane.getBoundingClientRect();
+    const arm = new DOMRect(paneBox.left, paneBox.top + lowerArmTop, paneBox.width, paneBox.height - lowerArmTop);
+    const expected = measuredRevealViewport(canvas, publish, fixtureMapCenter(canvas, arm));
     const reveal = await askReveal(canvas, "publish");
-    const expected = { x: -58, y: 60, scale: 1 };
     const proposal = { type: viewport, detail: { viewport: expected }, bubbles: true, composed: true, cancelable: false };
     expect(requests, "one request places the whole focus outline in the exposed arm").toEqual([proposal]);
     expect(active()).toBe(reveal);
@@ -3802,6 +3851,7 @@ describe("workflow canvas in-process selection and navigation", () => {
     await settle(canvas);
     expect(active()).toBe(publish);
     expect(action(canvas, "publish")).toBe(publish);
+    expectPaintedOutline(pane, publish);
     expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
     expect(requests).toEqual([proposal]);
     await commands.press("Enter");
@@ -3809,21 +3859,29 @@ describe("workflow canvas in-process selection and navigation", () => {
   });
 
   it.each([
-    { name: "ellipse", path: "ellipse(450px 117px at 200px 0px)" },
-    { name: "circle", path: "circle(450px at 200px -329px)" },
-  ])("proposes a usable $name cap when every map action starts clipped", async ({ path }) => {
+    { name: "ellipse", depth: 60 },
+    { name: "circle", depth: 389 },
+  ])("proposes a usable $name cap when every map action starts clipped", async ({ name, depth }) => {
     const { canvas, pane, sheet, requests } = await mount(true);
-    sheet.insertRule(`#canvas-pane { block-size: 445px; overflow: visible; transform: translateX(1px);
-      clip-path: ${path}; }`, sheet.cssRules.length);
+    sheet.insertRule("#canvas-pane { block-size: 445px; overflow: visible; transform: translateX(1px); }", sheet.cssRules.length);
     canvas.layout = [{ nodeId: "review", x: 330, y: 160 }, { nodeId: "publish", x: 330, y: 236 }];
     await settle(canvas);
     const publish = action(canvas, "publish");
+    const curveX = 200;
+    const curveY = mapTopIn(canvas, pane) - depth;
+    const path = name === "ellipse" ? `ellipse(450px 117px at ${String(curveX)}px ${String(curveY)}px)`
+      : `circle(450px at ${String(curveX)}px ${String(curveY)}px)`;
+    sheet.insertRule(`#canvas-pane { clip-path: ${path}; }`, sheet.cssRules.length);
+    await settle(canvas);
     const initial = canvas.viewport;
     const scroll = [pane.scrollLeft, pane.scrollTop];
     expect(getNode(canvas, "publish")?.parentElement?.inert).toBe(true);
     expect(getNode(canvas, "review")?.parentElement?.inert).toBe(true);
+    const expected = measuredRevealViewport(canvas, publish, {
+      x: pane.getBoundingClientRect().left + curveX,
+      y: mapOf(canvas).getBoundingClientRect().top + publish.getBoundingClientRect().height / 2 + focusTokens(publish).outset,
+    });
     const reveal = await askReveal(canvas, "publish");
-    const expected = { x: -218, y: -248, scale: 1 };
     const proposal = { type: viewport, detail: { viewport: expected }, bubbles: true, composed: true, cancelable: false };
     expect(requests, "the rounded clip cap contains the complete proposed focus outline").toEqual([proposal]);
     expect(active()).toBe(reveal);
@@ -3833,6 +3891,7 @@ describe("workflow canvas in-process selection and navigation", () => {
     await settle(canvas);
     expect(active()).toBe(publish);
     expect(action(canvas, "publish")).toBe(publish);
+    expectPaintedOutline(pane, publish);
     expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
     expect(requests).toEqual([proposal]);
     await commands.press("Enter");
@@ -3840,11 +3899,12 @@ describe("workflow canvas in-process selection and navigation", () => {
   });
 
   it("places the original action in the narrow overlap of two curved host clips", async () => {
-    const { canvas, pane, sheet, requests } = await mount(true);
-    sheet.insertRule(`#canvas-pane { block-size: 445px; overflow: visible; transform: translateX(1px);
-      clip-path: ellipse(450px 117px at 200px 0px); }`, sheet.cssRules.length);
-    sheet.insertRule("#canvas-frame { clip-path: ellipse(450px 117px at 250px 0px); }", sheet.cssRules.length);
+    const { canvas, pane, frame, sheet, requests } = await mount(true);
+    sheet.insertRule("#canvas-pane { block-size: 445px; overflow: visible; transform: translateX(1px); }", sheet.cssRules.length);
     canvas.layout = [{ nodeId: "review", x: 330, y: 160 }, { nodeId: "publish", x: 330, y: 236 }];
+    await settle(canvas);
+    sheet.insertRule(`#canvas-pane { clip-path: ellipse(450px 117px at 200px ${String(mapTopIn(canvas, pane) - 60)}px); }`, sheet.cssRules.length);
+    sheet.insertRule(`#canvas-frame { clip-path: ellipse(450px 117px at 250px ${String(mapTopIn(canvas, frame) - 60)}px); }`, sheet.cssRules.length);
     await settle(canvas);
     const publish = action(canvas, "publish");
     const scroll = [pane.scrollLeft, pane.scrollTop];
@@ -3859,6 +3919,7 @@ describe("workflow canvas in-process selection and navigation", () => {
     canvas.viewport = proposed;
     await settle(canvas);
     expect(active()).toBe(publish);
+    expectPaintedOutline(pane, publish);
     expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
     expect(requests).toHaveLength(1);
     await commands.press("Enter");
@@ -3866,11 +3927,13 @@ describe("workflow canvas in-process selection and navigation", () => {
   });
 
   it("rejects the curve center when a straight host clip cuts through the proposed outline", async () => {
-    const { canvas, pane, sheet, requests } = await mount(true);
-    sheet.insertRule(`#canvas-pane { block-size: 445px; overflow: visible; transform: translateX(1px);
-      clip-path: ellipse(450px 117px at 200px 0px); }`, sheet.cssRules.length);
-    sheet.insertRule("#canvas-frame { clip-path: polygon(0 0, 100% 0, 100% 100%, 132px 100%, 132px 60px, 0 60px); }", sheet.cssRules.length);
+    const { canvas, pane, frame, sheet, requests } = await mount(true);
+    sheet.insertRule("#canvas-pane { block-size: 445px; overflow: visible; transform: translateX(1px); }", sheet.cssRules.length);
     canvas.layout = [{ nodeId: "review", x: 330, y: 160 }, { nodeId: "publish", x: 330, y: 236 }];
+    await settle(canvas);
+    const cutTop = mapTopIn(canvas, frame);
+    sheet.insertRule(`#canvas-pane { clip-path: ellipse(450px 117px at 200px ${String(mapTopIn(canvas, pane) - 60)}px); }`, sheet.cssRules.length);
+    sheet.insertRule(`#canvas-frame { clip-path: polygon(0 0, 100% 0, 100% 100%, 132px 100%, 132px ${String(cutTop)}px, 0 ${String(cutTop)}px); }`, sheet.cssRules.length);
     await settle(canvas);
     const publish = action(canvas, "publish");
     const scroll = [pane.scrollLeft, pane.scrollTop];
@@ -3884,6 +3947,7 @@ describe("workflow canvas in-process selection and navigation", () => {
     canvas.viewport = proposed;
     await settle(canvas);
     expect(active()).toBe(publish);
+    expectPaintedOutline(pane, publish);
     expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
     expect(requests).toHaveLength(1);
     await commands.press("Enter");
@@ -3918,21 +3982,28 @@ describe("workflow canvas in-process selection and navigation", () => {
   it("places the focus outline in a polygon arm that fits its height exactly", async () => {
     const { canvas, pane, sheet, requests } = await mount(true);
     sheet.insertRule(`#canvas-frame, ${tag} { block-size: 434px; }`, sheet.cssRules.length);
-    sheet.insertRule(`#canvas-pane { block-size: 445px; overflow: visible;
-      clip-path: polygon(0 0, 100% 0, 100% 65px, 110px 65px, 110px 310px, 640px 310px,
-        640px 364px, 110px 364px, 110px 100%, 0 100%); }`, sheet.cssRules.length);
+    sheet.insertRule("#canvas-pane { block-size: 445px; overflow: visible; }", sheet.cssRules.length);
     canvas.layout = [{ nodeId: "review", x: 330, y: 160 }, { nodeId: "publish", x: 330, y: 236 }];
     await settle(canvas);
     const publish = action(canvas, "publish");
     const initialBounds = publish.getBoundingClientRect();
+    const { outset } = focusTokens(publish);
+    const armTop = initialBounds.top - pane.getBoundingClientRect().top - outset + 2;
+    const armBottom = armTop + initialBounds.height + 2 * outset;
+    sheet.insertRule(`#canvas-pane { clip-path: polygon(0 0, 100% 0, 100% 65px, 110px 65px,
+      110px ${String(armTop)}px, 640px ${String(armTop)}px, 640px ${String(armBottom)}px,
+      110px ${String(armBottom)}px, 110px 100%, 0 100%); }`, sheet.cssRules.length);
+    await settle(canvas);
+    const expected = measuredRevealViewport(canvas, publish, { x: fixtureMapCenter(canvas).x, y: initialBounds.top + initialBounds.height / 2 + 2 });
     const reveal = await askReveal(canvas, "publish");
     const proposed = lastViewport(requests);
-    expect(proposed).toEqual({ x: -58, y: 2, scale: 1 });
+    expect(proposed).toEqual(expected);
     expect(active()).toBe(reveal);
     canvas.viewport = proposed;
     await settle(canvas);
     expect(active()).toBe(publish);
     expect(publish.getBoundingClientRect().top - initialBounds.top).toBe(2);
+    expect(paintedActionSamples(pane, publish.getBoundingClientRect())).toEqual(fullyPaintedAction);
     expect([pane.scrollLeft, pane.scrollTop]).toEqual([0, 0]);
     expect(requests).toHaveLength(1);
   });
@@ -3940,14 +4011,28 @@ describe("workflow canvas in-process selection and navigation", () => {
   it("keeps the reveal pending when every exposed arm is too narrow for the focus outline", async () => {
     const { canvas, pane, sheet, requests } = await mount(true);
     reserveFixtureMapHeight(canvas, sheet);
+    const upperArmBottom = 65;
+    const lowerArmTop = 412;
+    const spineWidth = 100;
     sheet.insertRule(`#canvas-pane { block-size: 445px; overflow: visible;
-      clip-path: polygon(0 0, 100% 0, 100% 65px, 100px 65px, 100px 412px, 100% 412px, 100% 100%, 0 100%); }`, sheet.cssRules.length);
+      clip-path: polygon(0 0, 100% 0, 100% ${String(upperArmBottom)}px, ${String(spineWidth)}px ${String(upperArmBottom)}px,
+        ${String(spineWidth)}px ${String(lowerArmTop)}px, 100% ${String(lowerArmTop)}px, 100% 100%, 0 100%); }`, sheet.cssRules.length);
     canvas.layout = [{ nodeId: "review", x: 330, y: 160 }, { nodeId: "publish", x: 330, y: 236 }];
     await settle(canvas);
     const scroll = [pane.scrollLeft, pane.scrollTop];
+    const publish = action(canvas, "publish");
+    const bounds = publish.getBoundingClientRect();
+    const { outset } = focusTokens(publish);
+    const map = mapOf(canvas).getBoundingClientRect();
+    const paneBox = pane.getBoundingClientRect();
+    const upperArmHeight = paneBox.top + upperArmBottom - map.top;
+    const lowerArmHeight = Math.min(map.bottom, paneBox.bottom) - paneBox.top - lowerArmTop;
+    expect(Math.max(upperArmHeight, lowerArmHeight)).toBeLessThan(bounds.height + 2 * outset);
+    expect(spineWidth).toBeLessThan(bounds.width + 2 * outset);
+    const expected = measuredRevealViewport(canvas, publish);
     const reveal = await askReveal(canvas, "publish");
     const proposed = lastViewport(requests);
-    expect(proposed).toEqual({ x: -58, y: -90, scale: 1 });
+    expect(proposed).toEqual(expected);
     canvas.viewport = proposed;
     await settle(canvas);
     expect(active()).toBe(reveal);
@@ -4409,19 +4494,20 @@ describe("workflow canvas in-process selection and navigation", () => {
     const { canvas, pane, sheet, requests } = await mount(true);
     canvas.graph = { nodes: namedSteps.filter(({ id }) => id === "revise"), connections: [] };
     sheet.insertRule("#canvas-pane { block-size: 390px; }", sheet.cssRules.length);
-    pane.scrollTop = 4;
+    pane.scrollTop = 3;
     await document.fonts.ready;
     await settle(canvas);
     const reveal = await askReveal(canvas, "revise");
     const { picker } = revealControls(canvas);
+    expectPaintedOutline(pane, picker);
     const proposed = lastViewport(requests);
     expect(active()).toBe(reveal);
-    expect(pane.scrollTop).toBe(4);
+    expect(pane.scrollTop).toBe(3);
 
     canvas.graph = { nodes: [], connections: [] };
     await settle(canvas);
     expect(reveal.disabled).toBe(true);
-    expect(pane.scrollTop).toBe(4);
+    expect(pane.scrollTop).toBe(3);
     expect(canvas.viewport).toEqual(initialViewport);
     expect(requests).toEqual([{ type: viewport, detail: { viewport: proposed }, bubbles: true, composed: true, cancelable: false }]);
     expect(active(), "the named picker receives focus after the last pending destination is removed").toBe(picker);
@@ -6156,7 +6242,7 @@ describe("workflow canvas directional presentation in process", () => {
     const { canvas, pane, sheet, requests } = await arranging();
     await commands.emulateReducedMotion(motion);
     try {
-      sheet.insertRule(`#canvas-pane, #canvas-frame, ${tag} { inline-size: 430px; block-size: 760px; }`, sheet.cssRules.length);
+      resizeCanvas(sheet, 640, 760);
       canvas.layout = [{ nodeId: "review", x: 25, y: 20 }, { nodeId: "publish", x: 435, y: 30 }, { nodeId: "revise", x: 260, y: 180 }];
       canvas.viewport = { x: 18, y: 24, scale: 1 };
       const { viewport: supplied, graph, layout } = canvas;
@@ -7291,5 +7377,661 @@ describe("workflow canvas compact card projection in process", () => {
       fittedFaceHeights: [source.height, destination.height],
     }, "the rendered route and Fit use the actual smaller compact faces in the accepted viewport")
       .toEqual({ facesShrink: true, routeMovesWithFace: true, fittedFaceHeights: [compactSource.height, compactDestination.height] });
+  });
+});
+
+const clipNamespace = "http://www.w3.org/2000/svg";
+
+function panePaintsAt(pane: HTMLElement, x: number, y: number): boolean {
+  const root = pane.getRootNode();
+  if (!(root instanceof Document || root instanceof ShadowRoot)) throw new Error("Expected a connected clipping pane");
+  return pane.contains(root.elementFromPoint(x, y));
+}
+
+function localRectangle(left: number, top: number, right: number, bottom: number): string {
+  return `M${String(left)} ${String(top)} H${String(right)} V${String(bottom)} H${String(left)} Z`;
+}
+
+function panePaths(pane: HTMLElement, target: Element) {
+  const bounds = pane.getBoundingClientRect();
+  const center = elementCenter(target);
+  const x = center.x - bounds.left;
+  const y = center.y - bounds.top;
+  const full = localRectangle(0, 0, pane.offsetWidth, pane.offsetHeight);
+  const hole = localRectangle(x - 8, y - 8, x + 8, y + 8);
+  return { full, hole, center };
+}
+
+function clipDefinition(root: Document | ShadowRoot, id: string, data: string) {
+  const svg = document.createElementNS(clipNamespace, "svg");
+  svg.setAttribute("width", "0");
+  svg.setAttribute("height", "0");
+  const defs = document.createElementNS(clipNamespace, "defs");
+  const definition = document.createElementNS(clipNamespace, "clipPath");
+  definition.id = id;
+  const path = document.createElementNS(clipNamespace, "path");
+  path.setAttribute("d", data);
+  definition.append(path);
+  defs.append(definition);
+  svg.append(defs);
+  (root instanceof Document ? root.body : root).append(svg);
+  return { defs, definition, path };
+}
+
+function nativeFace(canvas: OcelleWorkflowCanvas, id: string): HTMLElement {
+  const face = getNode(canvas, id)?.parentElement;
+  if (face === null || face === undefined) throw new Error(`Native face missing for ${id}`);
+  return face;
+}
+
+function paintedActionSamples(pane: HTMLElement, box: DOMRect): boolean[] {
+  const points = [
+    [box.left + 6, box.top + 6], [box.right - 6, box.top + 6],
+    [box.left + 6, box.bottom - 6], [box.right - 6, box.bottom - 6],
+    [box.x + box.width / 2, box.y + box.height / 2],
+  ] as const;
+  return points.map(([x, y]) => panePaintsAt(pane, x, y));
+}
+
+const fullyPaintedAction = [true, true, true, true, true];
+const holedPaintedAction = [true, true, true, true, false];
+
+async function svgClippingFixture() {
+  const fixture = await mount(true);
+  const { canvas, pane, sheet } = fixture;
+  const button = action(canvas, "review");
+  const root = pane.getRootNode();
+  if (!(root instanceof ShadowRoot)) throw new Error("Expected an enclosing shadow tree");
+  const paths = panePaths(pane, button);
+  const primary = clipDefinition(root, "review-clip", paths.full);
+  sheet.insertRule('#canvas-pane { clip-path: url("#review-clip"); }');
+  await settle(canvas);
+  return { ...fixture, ...paths, ...primary, root, button };
+}
+
+function focusTokens(button: HTMLElement): { readonly outset: number; readonly ringSample: number } {
+  const style = getComputedStyle(button);
+  const offset = Number.parseFloat(style.getPropertyValue("--ocelle-focus-offset"));
+  const width = Number.parseFloat(style.getPropertyValue("--ocelle-focus-width"));
+  return { outset: width + offset, ringSample: offset + width / 2 };
+}
+
+function expectPaintedOutline(pane: HTMLElement, button: HTMLElement): void {
+  const box = button.getBoundingClientRect();
+  const { outset } = focusTokens(button);
+  const x = outset * box.width / button.offsetWidth;
+  const y = outset * box.height / button.offsetHeight;
+  const corners = [
+    panePaintsAt(pane, box.left - x, box.top - y), panePaintsAt(pane, box.right + x, box.top - y),
+    panePaintsAt(pane, box.left - x, box.bottom + y), panePaintsAt(pane, box.right + x, box.bottom + y),
+  ];
+  expect(corners, "the fallback's entire prospective margin is inside the fixture clip").toEqual([true, true, true, true]);
+}
+
+describe("workflow canvas custom clipping retained evidence", () => {
+  it.each(["shadow", "slotted"] as const)("resolves a %s pane against its actual tree, ignoring a homonym", async (scope) => {
+    const { canvas, pane, sheet, requests } = await mount(true);
+    const shadow = pane.getRootNode();
+    if (!(shadow instanceof ShadowRoot)) throw new Error("Expected a shadow-hosted pane");
+    if (scope === "slotted") {
+      pane.replaceWith(document.createElement("slot"));
+      shadow.host.append(pane);
+      const layoutSheet = new CSSStyleSheet();
+      layoutSheet.replaceSync(fixtureStyles(760));
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, layoutSheet];
+      await settle(canvas);
+    }
+    const review = action(canvas, "review");
+    const face = nativeFace(canvas, "review");
+    const box = review.getBoundingClientRect();
+    const { full, hole } = panePaths(pane, review);
+    const local = scope === "shadow" ? shadow : document;
+    const homonym = scope === "shadow" ? document : shadow;
+    clipDefinition(homonym, "scope-clip", full);
+    const applied = clipDefinition(local, "scope-clip", full + hole);
+    applied.path.setAttribute("clip-rule", "evenodd");
+    const selector = scope === "shadow" ? "#canvas-pane.scope-probe" : "::slotted(#canvas-pane.scope-probe)";
+    sheet.insertRule(`${selector} { clip-path: url("#scope-clip"); }`);
+    expect(paintedActionSamples(pane, box)).toEqual(fullyPaintedAction);
+    pane.classList.add("scope-probe");
+    expect(paintedActionSamples(pane, box), "the actual local definition cuts only the interior").toEqual(holedPaintedAction);
+    await settle(canvas);
+    expect(face.inert, "an internal hole excludes the real action even though its corners are painted").toBe(true);
+    expect(revealControls(canvas).picker.querySelector('option[value="review"]')?.textContent).toContain("Initial review");
+    applied.definition.remove();
+    expect(paintedActionSamples(pane, box), "the missing local target is unapplied despite the homonym").toEqual(fullyPaintedAction);
+    await settle(canvas);
+    expect(face.inert).toBe(false);
+    expect(action(canvas, "review")).toBe(review);
+    expect(requests).toEqual([]);
+    await click(review);
+    expect(requests).toEqual([selectRequest("review")]);
+  });
+
+  it.each(["computed d", "inherited rule", "replacement"] as const)("refreshes idle eligibility after only %s changes", async (change) => {
+    const { canvas, pane, sheet, requests, full, hole, definition, path, defs, button } = await svgClippingFixture();
+    const box = button.getBoundingClientRect();
+    const face = nativeFace(canvas, "review");
+    const replacement = definition.cloneNode(false) as SVGClipPathElement;
+    const replacementPath = path.cloneNode(false) as SVGPathElement;
+    replacementPath.setAttribute("d", full + hole);
+    replacementPath.setAttribute("clip-rule", "evenodd");
+    replacement.append(replacementPath);
+    sheet.insertRule(`path.computed-hole { d: path("${full + hole}"); clip-rule: evenodd; }`);
+    sheet.insertRule("defs.inherited-hole { clip-rule: evenodd; }");
+    if (change === "inherited rule") path.setAttribute("d", full + hole);
+    await settle(canvas);
+    const outer = getComputedStyle(pane).clipPath;
+    const authored = path.getAttribute("d");
+    expect(paintedActionSamples(pane, box)).toEqual(fullyPaintedAction);
+    expect(face.inert).toBe(false);
+    if (change === "computed d") path.classList.add("computed-hole");
+    else if (change === "inherited rule") defs.classList.add("inherited-hole");
+    else definition.replaceWith(replacement);
+    expect(paintedActionSamples(pane, box)).toEqual(holedPaintedAction);
+    expect(getComputedStyle(pane).clipPath).toBe(outer);
+    expect(path.getAttribute("d")).toBe(authored);
+    await settle(canvas);
+    expect(face.inert, "idle mutation hides the same action before another input").toBe(true);
+    if (change === "computed d") path.classList.remove("computed-hole");
+    else if (change === "inherited rule") defs.classList.remove("inherited-hole");
+    else replacement.replaceWith(definition);
+    await settle(canvas);
+    expect(paintedActionSamples(pane, box)).toEqual(fullyPaintedAction);
+    expect(face.inert).toBe(false);
+    expect(action(canvas, "review")).toBe(button);
+    expect(requests).toEqual([]);
+  });
+
+  it("rebinds the owned clip after replacement and reconnection without taking host focus", async () => {
+    const { canvas, pane, frame, defs, definition, path, full, hole, button: review, after, requests } = await svgClippingFixture();
+    const publish = action(canvas, "publish");
+    const reviewFace = nativeFace(canvas, "review");
+    const publishFace = nativeFace(canvas, "publish");
+    const box = review.getBoundingClientRect();
+    const clipUrl = getComputedStyle(pane).clipPath;
+    const { graph, layout, viewport: initial } = canvas;
+    const focus: HTMLButtonElement[] = [];
+    for (const control of [review, publish, after]) control.addEventListener("focus", () => { focus.push(control); });
+
+    expect([reviewFace.inert, publishFace.inert]).toEqual([false, false]);
+    expect(paintedActionSamples(pane, box)).toEqual(fullyPaintedAction);
+    expectPaintedOutline(pane, publish);
+    review.focus({ preventScroll: true });
+    expect(active()).toBe(review);
+    await commands.press("Enter");
+    expect(requests).toEqual([selectRequest("review")]);
+
+    const replacement = definition.cloneNode(false) as SVGClipPathElement;
+    const outline = document.createElementNS(clipNamespace, "path");
+    outline.setAttribute("clip-rule", "evenodd");
+    outline.setAttribute("d", full + hole);
+    replacement.append(outline);
+    definition.replaceWith(replacement);
+    expect(getComputedStyle(pane).clipPath).toBe(clipUrl);
+    expect(review.getBoundingClientRect().toJSON() as unknown).toEqual(box.toJSON() as unknown);
+    expect(paintedActionSamples(pane, box)).toEqual(holedPaintedAction);
+    await settle(canvas);
+    expect([reviewFace.inert, publishFace.inert], "the idle definition replacement removes only the clipped action").toEqual([true, false]);
+    expect(active()).toBe(publish);
+    expect(focus).toEqual([review, publish]);
+    expect(requests).toEqual([selectRequest("review")]);
+
+    const unrelated = document.createElementNS(clipNamespace, "title");
+    unrelated.textContent = "Fixture metadata";
+    defs.append(unrelated);
+    path.setAttribute("d", full + hole);
+    await settle(canvas);
+    expect(reviewFace.inert).toBe(true);
+    expect(active()).toBe(publish);
+    expect(focus).toEqual([review, publish]);
+
+    outline.setAttribute("d", full);
+    await settle(canvas);
+    expect(paintedActionSamples(pane, box)).toEqual(fullyPaintedAction);
+    expect(reviewFace.inert, "the current definition's path alone restores eligibility").toBe(false);
+    expect([review.tabIndex, publish.tabIndex]).toEqual([-1, 0]);
+    expect(active()).toBe(publish);
+    await commands.press("Enter");
+    expect(requests).toEqual([selectRequest("review"), selectRequest("publish")]);
+
+    after.focus({ preventScroll: true });
+    canvas.remove();
+    outline.setAttribute("d", full + hole);
+    frame.append(canvas);
+    await settle(canvas);
+    expect(action(canvas, "review")).toBe(review);
+    expect(reviewFace.inert).toBe(true);
+    expect(active()).toBe(after);
+    expect(focus).toEqual([review, publish, after]);
+
+    outline.setAttribute("d", full);
+    await settle(canvas);
+    expect(reviewFace.inert, "a path-only edit restores the reconnected action").toBe(false);
+    expect(active()).toBe(after);
+    expect(focus).toEqual([review, publish, after]);
+    expect(requests).toEqual([selectRequest("review"), selectRequest("publish")]);
+    await click(review);
+    expect(requests).toEqual([selectRequest("review"), selectRequest("publish"), selectRequest("review")]);
+    expect(active()).toBe(review);
+    expect(focus).toEqual([review, publish, after, review]);
+    expect(canvas.graph).toBe(graph);
+    expect(canvas.layout).toBe(layout);
+    expect(canvas.viewport).toBe(initial);
+    expect(canvas.selectedNodeId).toBe("publish");
+  });
+
+  it.each([
+    { site: "definition", change: "class" }, { site: "path", change: "class" },
+    { site: "definition", change: "target" }, { site: "path", change: "target" },
+  ] as const)("updates an idle $site secondary clip after $change alone changes", async ({ site, change }) => {
+    const { canvas, pane, sheet, root, full, hole, definition, path, button, requests } = await svgClippingFixture();
+    const target = clipDefinition(root, "secondary-clip", full + hole);
+    target.path.setAttribute("clip-rule", "evenodd");
+    const attachment = site === "definition" ? definition : path;
+    sheet.insertRule('.secondary-hole { clip-path: url("#secondary-clip"); }');
+    if (change === "target") {
+      target.definition.remove();
+      attachment.classList.add("secondary-hole");
+    }
+    await settle(canvas);
+    const face = nativeFace(canvas, "review");
+    const box = button.getBoundingClientRect();
+    const outer = getComputedStyle(pane).clipPath;
+    const url = getComputedStyle(attachment).clipPath;
+    const primaryData = getComputedStyle(path).getPropertyValue("d");
+    expect(paintedActionSamples(pane, box)).toEqual(fullyPaintedAction);
+    expect(face.inert, "an initially dangling reference contributes no mask").toBe(false);
+    if (change === "target") target.defs.append(target.definition);
+    else attachment.classList.add("secondary-hole");
+    expect(getComputedStyle(pane).clipPath).toBe(outer);
+    expect(getComputedStyle(path).getPropertyValue("d")).toBe(primaryData);
+    expect(getComputedStyle(attachment).clipPath).toBe(change === "target" ? url : 'url("#secondary-clip")');
+    expect(paintedActionSamples(pane, box)).toEqual(holedPaintedAction);
+    await settle(canvas);
+    expect(face.inert, "an unverified applied secondary mask must remove native eligibility at rest").toBe(true);
+    if (change === "target") target.definition.remove();
+    else attachment.classList.remove("secondary-hole");
+    await settle(canvas);
+    expect(paintedActionSamples(pane, box)).toEqual(fullyPaintedAction);
+    expect(face.inert).toBe(false);
+    expect(action(canvas, "review")).toBe(button);
+    expect(requests).toEqual([]);
+  });
+
+  it("keeps native routes closed under an applied unsupported SVG silhouette", async () => {
+    const { canvas, pane, definition, full, button, before, requests } = await svgClippingFixture();
+    const second = document.createElementNS(clipNamespace, "path");
+    second.setAttribute("d", full);
+    definition.append(second);
+    expect(paintedActionSamples(pane, button.getBoundingClientRect())).toEqual(fullyPaintedAction);
+    await settle(canvas);
+    expect(nativeFace(canvas, "review").inert, "a painted action with unproved containment remains non-native").toBe(true);
+    expect(revealControls(canvas).picker.querySelector('option[value="review"]')?.textContent).toContain("Initial review");
+    before.focus({ preventScroll: true });
+    button.focus({ preventScroll: true });
+    expect(active()).toBe(before);
+    const attempted = new MouseEvent("click", { bubbles: true, composed: true, cancelable: true });
+    expect(button.dispatchEvent(attempted)).toBe(false);
+    expect(requests).toEqual([]);
+  });
+
+  it("rejects a trusted action when capture installs an interior path hole", async () => {
+    const { canvas, pane, sheet, requests } = await mount(true);
+    const review = action(canvas, "review");
+    const { full, hole, center } = panePaths(pane, review);
+    const box = review.getBoundingClientRect().toJSON() as unknown;
+    sheet.insertRule(`#canvas-pane.now-clipped { clip-path: path(evenodd, "${full + hole}"); }`);
+    await click(review);
+    expect(requests).toEqual([selectRequest("review")]);
+    const observed: unknown[] = [];
+    pane.addEventListener("click", (event) => {
+      const before = panePaintsAt(pane, center.x, center.y);
+      pane.classList.add("now-clipped");
+      observed.push({ trusted: event.isTrusted, target: event.composedPath().includes(review), before,
+        after: panePaintsAt(pane, center.x, center.y), bounds: review.getBoundingClientRect().toJSON() as unknown });
+    }, { capture: true, once: true });
+    await click(review);
+    expect(observed).toEqual([{ trusted: true, target: true, before: true, after: false, bounds: box }]);
+    expect(requests, "the unchanged target must be rejected by its live containment check").toEqual([selectRequest("review")]);
+    await settle(canvas);
+    expect(nativeFace(canvas, "review").inert).toBe(true);
+  });
+
+  it("clears a trusted captured move when the stationary source falls into a new path hole", async () => {
+    const fixture = await arranging();
+    const { canvas, pane, sheet, requests } = fixture;
+    const handle = moveHandle(canvas, "publish");
+    const { full, hole, center } = panePaths(pane, handle);
+    const { graph, layout, viewport: suppliedViewport } = canvas;
+    const hits: boolean[] = [];
+    handle.addEventListener("pointerdown", (event) => {
+      hits.push(event.isTrusted && event.composedPath()[0] === handle);
+    }, { once: true });
+    sheet.insertRule(`#canvas-pane.move-hole { clip-path: path(evenodd, "${full + hole}"); }`);
+    const { end, map, pointerId } = await previewMove(fixture);
+    const screen = map.getScreenCTM()?.toString();
+    const bounds = map.getBoundingClientRect().toJSON() as unknown;
+    try {
+      expect(hits).toEqual([true]);
+      expect(panePaintsAt(pane, center.x, center.y)).toBe(true);
+      pane.classList.add("move-hole");
+      expect(panePaintsAt(pane, center.x, center.y)).toBe(false);
+      await settle(canvas);
+      expect(map.getScreenCTM()?.toString()).toBe(screen);
+      expect(map.getBoundingClientRect().toJSON() as unknown).toEqual(bounds);
+      expect(canvas.graph).toBe(graph);
+      expect(canvas.layout).toBe(layout);
+      expect(canvas.viewport).toBe(suppliedViewport);
+      expect(displayedOrigin(canvas, "publish"), "a clip-only invalidation restores the unmoved source before release").toEqual([288, 94]);
+      expect(map.hasPointerCapture(pointerId)).toBe(false);
+    } finally {
+      await commands.pointerPath([{ ...end, up: true }]);
+    }
+    expect(requests).toEqual([]);
+  });
+
+  it.each(["shared scale", "different map scale", "host blur"] as const)("skips the zoom control with a clipped mapped ring after Fit disables (%s)", async (variant) => {
+    const { canvas, pane, sheet, after, requests } = await oneCardReadOnly();
+    resizeCanvas(sheet, 430, 640);
+    sheet.insertRule("#canvas-pane { block-size: 660px; transform: scale(2,1); transform-origin: top left; }", sheet.cssRules.length);
+    const root = canvas.shadowRoot;
+    if (root === null) throw new Error("Expected a rendered canvas");
+    const localLayout = new CSSStyleSheet();
+    const mapTransform = variant === "different map scale" ? "svg.map { transform: scaleX(.75); transform-origin: top left; }" : "";
+    localLayout.replaceSync(`.zoom-dock { padding-block: 10px; } ${mapTransform}`);
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, localLayout];
+    await settle(canvas);
+    const fit = measuredDockButton(canvas, "fit");
+    const first = measuredDockButton(canvas, "out");
+    const fallback = measuredDockButton(canvas, "in");
+    const box = first.getBoundingClientRect();
+    const bounds = pane.getBoundingClientRect();
+    const { outset } = focusTokens(first);
+    const scale = box.width / first.offsetWidth;
+    const mapScale = mapOf(canvas).getScreenCTM()?.a ?? 0;
+    const clipX = box.left - outset * (variant === "different map scale" ? 1.7 : 1.4);
+    expect(scale).toBeCloseTo(2);
+    expect(mapScale).toBeCloseTo(variant === "different map scale" ? 1.5 : 2);
+    expect(clipX).toBeLessThan(box.left - outset);
+    expect(clipX).toBeGreaterThan(box.left - outset * scale);
+    expect(clipX < box.left - outset * mapScale).toBe(variant === "different map scale");
+    sheet.insertRule(`#canvas-pane.dock-only { clip-path: inset(${String(box.top - bounds.top - 10)}px 0 0 ${String((clipX - bounds.left) / scale)}px); }`);
+    expect(fit.disabled).toBe(false);
+    fit.focus({ preventScroll: true });
+    await commands.press("Shift");
+    expect(active()).toBe(fit);
+    const acquired: Element[] = [];
+    first.addEventListener("focus", () => acquired.push(first));
+    after.addEventListener("focus", () => acquired.push(after));
+    if (variant === "host blur") fit.addEventListener("blur", () => { after.focus({ preventScroll: true }); }, { once: true });
+    const scroll = [pane.scrollLeft, pane.scrollTop];
+    pane.classList.add("dock-only");
+    expect(panePaintsAt(pane, box.left - outset, box.y + box.height / 2)).toBe(true);
+    expect(panePaintsAt(pane, box.left - outset * scale, box.y + box.height / 2)).toBe(false);
+    await settle(canvas);
+    expect(fit.disabled).toBe(true);
+    expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+    expect(requests).toEqual([]);
+    const claimed = variant === "host blur";
+    const expected = claimed ? after : fallback;
+    expectPaintedOutline(pane, fallback);
+    expect(acquired.slice(claimed ? acquired.indexOf(after) : 0), "no clipped dock focus occurs during recovery or after a host claim")
+      .toEqual(claimed ? [after] : []);
+    expect(active()).toBe(expected);
+    expect(expected.matches(":focus-visible")).toBe(true);
+  });
+
+  it.each(["cancel visible", "cancel clipped", "complete visible", "complete clipped", "complete host"] as const)(
+    "restores only verified editor focus on %s",
+    async (route) => {
+      const completing = route.startsWith("complete");
+      const fixture = await editingFixture();
+      const { canvas, pane, sheet, requests, after } = fixture;
+      if (completing) {
+        canvas.layout = [];
+        await settle(canvas);
+      }
+      const source = await startNamedEdit(fixture);
+      await chooseDestination(fixture, "publish");
+      const trigger = commandButton(canvas, "Edit connection");
+      const apply = commandButton(canvas, "Apply connection");
+      const candidate = completing ? trigger : source;
+      const fallback = completing ? revealControls(canvas).picker : action(canvas, "review");
+      const scroll = [pane.scrollLeft, pane.scrollTop];
+      const acquired: Element[] = [];
+      candidate.addEventListener("focus", () => acquired.push(candidate));
+      const box = candidate.getBoundingClientRect();
+      const paneBox = pane.getBoundingClientRect();
+      const ringX = box.left - focusTokens(candidate).ringSample;
+      const ringY = box.y + box.height / 2;
+      const full = localRectangle(0, 0, pane.offsetWidth, pane.offsetHeight);
+      const x = ringX - paneBox.left;
+      const y = ringY - paneBox.top;
+      const hole = localRectangle(x - 1, y - 4, x + 1, y + 4);
+      sheet.insertRule(`#canvas-pane.editor-ring-hole { clip-path: path(evenodd, "${full + hole}"); }`);
+      apply.focus({ preventScroll: true });
+      expect(active()).toBe(apply);
+      const clipped = route.endsWith("clipped");
+      if (clipped) pane.classList.add("editor-ring-hole");
+      expect(panePaintsAt(pane, box.left + 1, ringY)).toBe(true);
+      expect(panePaintsAt(pane, ringX, ringY)).toBe(!clipped);
+      if (route === "complete host") canvas.addEventListener(connection, () => { after.focus({ preventScroll: true }); }, { once: true });
+      await commands.press(completing ? "Enter" : "Escape");
+      await settle(canvas);
+      expect(requests).toEqual(completing ? [connectionRequest("connect", "publish")] : []);
+      expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+      const claimed = route === "complete host";
+      const expected = claimed ? after : clipped ? fallback : candidate;
+      expectPaintedOutline(pane, clipped ? fallback : candidate);
+      expect(acquired, "a clipped or superseded candidate never acquired even transient focus").toEqual(clipped || claimed ? [] : [candidate]);
+      expect(active()).toBe(expected);
+      expect(expected.matches(":focus-visible")).toBe(true);
+    },
+  );
+});
+
+type NamedHandoffRoute = "Reveal" | "Follow";
+
+async function namedHandoffFixture(route: NamedHandoffRoute, eligible = false) {
+  const fixture = await mount(true);
+  const { canvas, pane, sheet } = fixture;
+  resizeCanvas(sheet, 720, 650);
+  const scrollRoom = document.createElement("div");
+  scrollRoom.style.cssText = "inline-size: 740px; block-size: 20px;";
+  pane.append(scrollRoom);
+  canvas.mode = "read-only";
+  canvas.layout = [{ nodeId: "revise", x: eligible ? 105 : 1900, y: 30 }];
+  await settle(canvas);
+  pane.scrollLeft = 3;
+  pane.scrollTop = 3;
+  expect([pane.scrollLeft, pane.scrollTop], "the host actually scrolls on both axes before the handoff").toEqual([3, 3]);
+  const boundary = localRectangle(0, 0, pane.offsetWidth - 1, pane.offsetHeight - 1);
+  pane.style.clipPath = `path("${boundary}")`;
+  await settle(canvas);
+  const controls = revealControls(canvas);
+  const initiator = route === "Reveal" ? controls.button : followAction("Follow Revise from Initial review via Rejected");
+  const activate = () => route === "Reveal" ? askReveal(canvas, "revise") : keyboardActivate(initiator);
+  return { ...fixture, ...controls, boundary, initiator, activate, target: action(canvas, "revise"), map: mapOf(canvas) };
+}
+
+function moveNamedButtonBeyondParent(canvas: OcelleWorkflowCanvas, button: HTMLButtonElement, route: NamedHandoffRoute): void {
+  const parent = button.parentElement;
+  if (parent === null) throw new Error("The named button needs its rendered container");
+  parent.style.zIndex = "1";
+  if (route === "Follow") parent.closest("ul")?.style.setProperty("overflow", "visible");
+  const region = parent.getBoundingClientRect();
+  const box = button.getBoundingClientRect();
+  const shift = route === "Reveal" ? region.bottom - box.bottom + 2 : region.top - box.top - 2;
+  button.style.transform = `translateY(${String(shift)}px)`;
+  const moved = button.getBoundingClientRect();
+  expect(route === "Reveal" ? moved.bottom > region.bottom : moved.top < region.top,
+    "the named action is independently painted beyond its non-clipping parent's rectangle").toBe(true);
+  const { x, y } = point(button);
+  expect(canvas.shadowRoot?.elementFromPoint(x, y)).toBe(button);
+}
+
+describe("workflow canvas phase 2 named handoff retained evidence", () => {
+  it.each(["Reveal", "Follow"] as const)("keeps verified %s focus through unverified map geometry and transfers it once", async (route) => {
+    const { canvas, pane, initiator, activate, target, map, requests } = await namedHandoffFixture(route);
+    const { canvasClipping, canvasActionBounds, canvasControlOutline } = await import("../src/workflow-canvas-viewport.ts");
+    const scroll = [pane.scrollLeft, pane.scrollTop];
+    const supplied = { graph: canvas.graph, layout: canvas.layout, viewport: canvas.viewport, selection: canvas.selectedNodeId };
+    let transfers = 0;
+    target.addEventListener("focus", () => { transfers += 1; });
+    expect(nativeFace(canvas, "revise").inert).toBe(true);
+    expectPaintedOutline(pane, initiator);
+    await activate();
+    const proposed = lastViewport(requests);
+    const expected = [presentationRequest(viewport, { viewport: proposed })];
+    expect(active()).toBe(initiator);
+    expect(canvas.viewport).toBe(supplied.viewport);
+    expect(requests).toEqual(expected);
+
+    moveNamedButtonBeyondParent(canvas, initiator, route);
+    // This real clip on the SVG map trims paint, but its map-local path cannot be normalized by the retained proof.
+    const box = map.getBoundingClientRect();
+    const cut = Math.min(map.clientWidth, pane.clientWidth) - 20;
+    const trimmedPixel = () => map.contains(canvas.shadowRoot?.elementFromPoint(box.left + cut + 7, box.top + box.height / 2) ?? null);
+    expect(trimmedPixel(), "the map paints the witness before the unsupported clip is applied").toBe(true);
+    map.style.clipPath = `path("${localRectangle(0, 0, cut, map.clientHeight)}")`;
+    await settle(canvas);
+    expect(trimmedPixel(), "the unsupported map-local clip is applied by the browser").toBe(false);
+    const withheld = active() === initiator;
+    const outline = canvasControlOutline(initiator);
+    if (outline === undefined) throw new Error("The named action needs a measured focus outline");
+    const namedClip = canvasClipping(initiator, { includeSurfaceBounds: false });
+    expect(namedClip.hasCustomClip).toBe(true);
+    expect(namedClip.containsCustomOutline(outline), "the same clipped pane proves the complete named outline").toBe(true);
+    expectPaintedOutline(pane, initiator);
+    expect(canvas.viewport).toBe(supplied.viewport);
+    expect(nativeFace(canvas, "revise").inert).toBe(true);
+
+    canvas.viewport = { ...supplied.viewport, x: -20 };
+    await settle(canvas);
+    const refused = active() === initiator;
+    expect(nativeFace(canvas, "revise").inert).toBe(true);
+    canvas.viewport = proposed;
+    await settle(canvas);
+    const awaitingProof = active() === initiator;
+    const mapOutline = canvasActionBounds(target, map.getScreenCTM());
+    const mapClip = canvasClipping(map);
+    expect(getComputedStyle(map).clipPath).toMatch(/^path\(/);
+    expect(mapClip.hasCustomClip).toBe(true);
+    expect(canvasClipping(pane).containsCustomOutline(mapOutline), "the shared pane can prove the target independently of the map-only clip").toBe(true);
+    expect(mapClip.containsCustomOutline(mapOutline), "the proposed map outline remains unverified during the map-only clip").toBe(false);
+    expect(nativeFace(canvas, "revise").inert).toBe(true);
+    expect(transfers).toBe(0);
+    expect(requests).toEqual(expected);
+
+    map.style.removeProperty("clip-path");
+    await settle(canvas);
+    expect(canvasClipping(map).containsCustomOutline(canvasActionBounds(target, map.getScreenCTM())),
+      "the later host paint change proves the original target under the unchanged pane clip").toBe(true);
+    expect(nativeFace(canvas, "revise").inert).toBe(false);
+    expect(action(canvas, "revise")).toBe(target);
+    expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+    expect([canvas.graph, canvas.layout, canvas.selectedNodeId]).toEqual([supplied.graph, supplied.layout, supplied.selection]);
+    expect(requests).toEqual(expected);
+    expect({ withheld, refused, awaitingProof, focused: active() === target, transfers },
+      "verified named focus survives the idle interval and transfers exactly once to the original action")
+      .toEqual({ withheld: true, refused: true, awaitingProof: true, focused: true, transfers: 1 });
+  });
+
+  it.each(["Reveal", "Follow"] as const)("recovers when %s still paints its box but loses its focus ring", async (route) => {
+    const { canvas, pane, boundary, initiator, activate, target, picker, requests } = await namedHandoffFixture(route);
+    const before = canvas.viewport;
+    const scroll = [pane.scrollLeft, pane.scrollTop];
+    await activate();
+    const proposal = lastViewport(requests);
+    expect(active()).toBe(initiator);
+    const box = initiator.getBoundingClientRect();
+    const bounds = pane.getBoundingClientRect();
+    const x = (box.left + box.right) / 2;
+    const y = box.top - focusTokens(initiator).ringSample;
+    expect(panePaintsAt(pane, x, y)).toBe(true);
+    const ringGap = localRectangle(x - bounds.left - 3, y - bounds.top - 1, x - bounds.left + 3, y - bounds.top + 1);
+    pane.style.clipPath = `path(evenodd, "${boundary} ${ringGap}")`;
+    await settle(canvas);
+
+    expect(paintedActionSamples(pane, box), "the named button still paints its box").toEqual(fullyPaintedAction);
+    expect(panePaintsAt(pane, x, y), "an interior point of the prospective focus outline is clipped").toBe(false);
+    expectPaintedOutline(pane, picker);
+    expect(action(canvas, "revise")).toBe(target);
+    expect(nativeFace(canvas, "revise").inert).toBe(true);
+    expect(canvas.viewport).toBe(before);
+    expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: proposal })]);
+    expect(active() === picker, "the independently verified Step picker receives focus after the idle outline loss").toBe(true);
+  });
+
+  it.each(["Reveal", "Follow"] as const)("uses zero requests for an already exposed %s destination", async (route) => {
+    const { canvas, pane, initiator, activate, target, requests } = await namedHandoffFixture(route, true);
+    const view = canvas.viewport;
+    const scroll = [pane.scrollLeft, pane.scrollTop];
+    expect(nativeFace(canvas, "revise").inert).toBe(false);
+    expectPaintedOutline(pane, initiator);
+    await activate();
+    expect(action(canvas, "revise")).toBe(target);
+    expect(active()).toBe(target);
+    expect(canvas.viewport).toBe(view);
+    expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+    expect(requests).toEqual([]);
+  });
+
+  it.each(["focus epoch", "invalid relationship"] as const)("prevents a late Follow handoff after %s", async (cancellation) => {
+    const { canvas, before, pane, initiator, activate, target, requests } = await namedHandoffFixture("Follow");
+    canvas.layout = [...canvas.layout, { nodeId: "publish", x: 2800, y: 30 }];
+    await settle(canvas);
+    const graph = canvas.graph;
+    const scroll = [pane.scrollLeft, pane.scrollTop];
+    await activate();
+    const proposed = lastViewport(requests);
+    const expected = [presentationRequest(viewport, { viewport: proposed })];
+    expect(active()).toBe(initiator);
+    if (cancellation === "focus epoch") {
+      before.focus({ preventScroll: true });
+      initiator.focus({ preventScroll: true });
+    } else {
+      canvas.graph = { ...graph, connections: graph.connections.map((edge) => edge.outcomeId === "rejected" ? { ...edge, destinationId: "publish" } : edge) };
+      await settle(canvas);
+    }
+    const namedDestination = cancellation === "invalid relationship" ? "Publish" : "Revise";
+    expect(followAction(`Follow ${namedDestination} from Initial review via Rejected`)).toBe(initiator);
+    expect(active()).toBe(initiator);
+    canvas.graph = graph;
+    canvas.viewport = proposed;
+    await settle(canvas);
+    expect(nativeFace(canvas, "revise").inert).toBe(false);
+    expect(action(canvas, "revise")).toBe(target);
+    expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+    expect(requests).toEqual(expected);
+    expect(active() === initiator, "verified exposure cannot revive a cancelled Follow").toBe(true);
+  });
+
+  it("recovers named focus after removing the destination and prevents a late Reveal handoff", async () => {
+    const { canvas, pane, initiator, activate, target, picker, requests } = await namedHandoffFixture("Reveal");
+    const { graph, layout } = canvas;
+    const scroll = [pane.scrollLeft, pane.scrollTop];
+    await activate();
+    const proposed = lastViewport(requests);
+    expect(active()).toBe(initiator);
+    canvas.graph = { nodes: graph.nodes.filter(({ id }) => id !== "revise"), connections: [] };
+    canvas.layout = [];
+    await settle(canvas);
+    expect(target.isConnected).toBe(false);
+    expect(initiator.disabled).toBe(true);
+    expectPaintedOutline(pane, picker);
+    const retained = active() === picker;
+
+    canvas.graph = graph;
+    canvas.layout = layout;
+    canvas.viewport = proposed;
+    await settle(canvas);
+    expect(nativeFace(canvas, "revise").inert).toBe(false);
+    expect([pane.scrollLeft, pane.scrollTop]).toEqual(scroll);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: proposed })]);
+    expect({ retained, afterExposure: active() === picker }, "only the verified recovery owner retains focus when exposure arrives after removal")
+      .toEqual({ retained: true, afterExposure: true });
   });
 });
