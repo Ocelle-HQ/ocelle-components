@@ -7,7 +7,9 @@ in_scope: [59]
 out_of_scope: [9, 74]
 semver: patch
 spec_prompt: "From issue #59 and triage/051-form-select-initial-value.md, make a connected ocelle-form-select with existing light-DOM options submit its default before the first render. Prove same-task FormData before and after reset against native select. Preserve existing post-render behavior, public API and form events."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T00:51:54Z
 ---
 
 # Triage 051: Submit the form-select default before the first render
