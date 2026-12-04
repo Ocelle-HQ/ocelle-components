@@ -241,7 +241,10 @@ describe("workflow canvas viewport geometry", () => {
     const { left, top, right, bottom } = map.getBoundingClientRect();
 
     expect(getComputedStyle(pane).clipPath).toBe(clipPath);
-    expect(canvasClipping(map)).toEqual({ bounds: { left, top, right, bottom }, hasConvexClip: true, contours: [], ellipses: [] });
+    const clipping = canvasClipping(map);
+    expect(clipping).toEqual({ bounds: { left, top, right, bottom }, hasConvexClip: true, contours: [], ellipses: [],
+      hasCustomClip: false, customClipInputs: [], customClipReferences: [], containsCustomOutline: expect.any(Function) });
+    expect(clipping.containsCustomOutline({ left, top, right, bottom })).toBe(true);
   });
 
   it("leaves an SVG clip reference to the browser's SVG geometry", () => {

@@ -4409,19 +4409,20 @@ describe("workflow canvas in-process selection and navigation", () => {
     const { canvas, pane, sheet, requests } = await mount(true);
     canvas.graph = { nodes: namedSteps.filter(({ id }) => id === "revise"), connections: [] };
     sheet.insertRule("#canvas-pane { block-size: 390px; }", sheet.cssRules.length);
-    pane.scrollTop = 4;
+    pane.scrollTop = 3;
     await document.fonts.ready;
     await settle(canvas);
     const reveal = await askReveal(canvas, "revise");
     const { picker } = revealControls(canvas);
+    expectPaintedOutline(pane, picker);
     const proposed = lastViewport(requests);
     expect(active()).toBe(reveal);
-    expect(pane.scrollTop).toBe(4);
+    expect(pane.scrollTop).toBe(3);
 
     canvas.graph = { nodes: [], connections: [] };
     await settle(canvas);
     expect(reveal.disabled).toBe(true);
-    expect(pane.scrollTop).toBe(4);
+    expect(pane.scrollTop).toBe(3);
     expect(canvas.viewport).toEqual(initialViewport);
     expect(requests).toEqual([{ type: viewport, detail: { viewport: proposed }, bubbles: true, composed: true, cancelable: false }]);
     expect(active(), "the named picker receives focus after the last pending destination is removed").toBe(picker);

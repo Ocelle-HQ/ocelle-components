@@ -168,13 +168,13 @@ export function canvasContourCrossesOutline(contour: CanvasClipContour, outline:
   });
 }
 
-export function canvasClipping(element: Element): CanvasClipping {
-  const rect = element.getBoundingClientRect();
+export function canvasClipping(element: Element, { includeSurfaceBounds = true } = {}): CanvasClipping {
+  const rect = includeSurfaceBounds ? element.getBoundingClientRect() : undefined;
   const viewport = element.ownerDocument.documentElement;
-  let left = Math.max(0, rect.left);
-  let top = Math.max(0, rect.top);
-  let right = Math.min(viewport.clientWidth, rect.right);
-  let bottom = Math.min(viewport.clientHeight, rect.bottom);
+  let left = Math.max(0, rect?.left ?? 0);
+  let top = Math.max(0, rect?.top ?? 0);
+  let right = Math.min(viewport.clientWidth, rect?.right ?? viewport.clientWidth);
+  let bottom = Math.min(viewport.clientHeight, rect?.bottom ?? viewport.clientHeight);
   let hasConvexClip = false;
   const contours: CanvasClipContour[] = [];
   const ellipses: CanvasEllipse[] = [];
