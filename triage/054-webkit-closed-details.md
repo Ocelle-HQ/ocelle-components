@@ -7,7 +7,9 @@ in_scope: [71]
 out_of_scope: [1, 13, 16, 57, 69, 70, 86]
 semver: patch
 spec_prompt: "Use #71 and triage/054-webkit-closed-details.md to verify existing dialog and drawer closed-details keyboard rows at the WebKit 17.4 floor. If the floor reproduces the candidate mismatch and failed wrap, fix the closed-details exclusion test-first in the shared focus walk while preserving first-summary, open-details, ordinary opaque-host and Chromium behavior. Record the exact engine, forward/reverse paths and evidence, including any unavailable floor result. Keep the published surface and the required Chromium CI intact."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T02:06:40Z
 ---
 
 # Triage 054 — Verify closed-details focus wrapping in WebKit
