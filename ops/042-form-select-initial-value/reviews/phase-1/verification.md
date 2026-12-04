@@ -15,3 +15,19 @@ announcement timing cases. The original tests still cover the rendered control, 
 | Related mutation diagnostics | The source-scoped related gate exited 2 before producing a mutation report. An exact-line Stryker baseline identified the existing US1-15 ariaLive Plant assertion. A three-file diagnostic progressed past that Plant and stopped on the existing US2-20 innerHTML announcement assertion. |
 
 The hosted CI run must still pass the complete test, Plants and mutation gates.
+
+## Connection fixture follow-up
+
+The strengthened fixture constructs the native and custom controls while empty and adds their options before
+connecting them to the document. The expected FormData, reset, before-render flags and event assertions stay
+the same. The focused run with the fixed source passed all 16 cases in the two browser harnesses.
+Typecheck and test lint passed again.
+
+A detached checkout running the same changed test files on the exact phase-base source produced seven
+FormData assertion failures and one 5 s harness timeout. Rerunning the timed-out built case by itself
+failed at the same assertion with both custom FormData reads empty, where the native initial entry was
+`lane=written` and the reset entry was `lane=default`. The eight omission controls passed in the first
+base execution.
+
+Disabling the new connection sync in a separate source copy failed six cases at the custom FormData
+assertion, with ten controls passing. [Local mutation evidence](mutation.md)

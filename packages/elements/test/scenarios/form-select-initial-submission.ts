@@ -1,50 +1,50 @@
 export const initialSubmissionCases = [
   {
     name: "the marked option in a group",
-    markup: 'name="lane"',
+    nameAttribute: "lane",
     options: '<option value="first">First</option><optgroup label="Group"><option value="marked" selected>Marked</option></optgroup>',
     initial: [["lane", "marked"]],
     reset: [["lane", "marked"]],
   },
   {
     name: "the first enabled option",
-    markup: 'name="lane"',
+    nameAttribute: "lane",
     options: '<optgroup label="Disabled" disabled><option value="grouped">Grouped</option></optgroup><option value="disabled" disabled>Disabled</option><option value="enabled">Enabled</option>',
     initial: [["lane", "enabled"]],
     reset: [["lane", "enabled"]],
   },
   {
     name: "the empty selected value",
-    markup: 'name="lane"',
+    nameAttribute: "lane",
     options: '<option value="" selected>Choose</option><option value="ready">Ready</option>',
     initial: [["lane", ""]],
     reset: [["lane", ""]],
   },
-  { name: "no options", markup: 'name="lane"', options: "", initial: [], reset: [] },
+  { name: "no options", nameAttribute: "lane", options: "", initial: [], reset: [] },
   {
     name: "the disabled selected option",
-    markup: 'name="lane"',
+    nameAttribute: "lane",
     options: '<optgroup label="Disabled" disabled><option value="marked" selected>Marked</option></optgroup><option value="enabled">Enabled</option>',
     initial: [],
     reset: [],
   },
   {
     name: "the disabled control",
-    markup: 'name="lane" disabled',
+    nameAttribute: "lane",
+    disabled: true,
     options: '<option value="ready">Ready</option>',
     initial: [],
     reset: [],
   },
   {
     name: "the control without a name",
-    markup: "",
     options: '<option value="ready">Ready</option>',
     initial: [],
     reset: [],
   },
   {
     name: "the value set before connection",
-    markup: 'name="lane"',
+    nameAttribute: "lane",
     options: '<option value="default">Default</option><option value="written">Written</option>',
     value: "written",
     initial: [["lane", "written"]],
@@ -53,9 +53,10 @@ export const initialSubmissionCases = [
 ];
 
 // Playwright also evaluates this function on the built fixture. Keep all reads in the insertion task.
-export function selectSubmissionInConnectionTask({ native, markup, options, value }: {
+export function selectSubmissionInConnectionTask({ native, nameAttribute, disabled, options, value }: {
   native: boolean;
-  markup: string;
+  nameAttribute?: string;
+  disabled?: boolean;
   options: string;
   value?: string;
 }): {
@@ -67,9 +68,12 @@ export function selectSubmissionInConnectionTask({ native, markup, options, valu
 } {
   const form = document.createElement("form");
   const tag = native ? "select" : "ocelle-form-select";
-  form.innerHTML = `<${tag} ${markup}>${options}</${tag}>`;
-  const control = form.querySelector(tag);
-  if (control === null) throw new Error(`missing ${tag} fixture`);
+  // Construct the control before its options are present. Only connection can supply the initial default.
+  const control = document.createElement(tag);
+  if (nameAttribute !== undefined) control.setAttribute("name", nameAttribute);
+  if (disabled === true) control.setAttribute("disabled", "");
+  control.innerHTML = options;
+  form.append(control);
   if (value !== undefined) control.value = value;
   const errors: string[] = [];
   const events: string[] = [];

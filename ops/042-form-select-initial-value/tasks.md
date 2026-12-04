@@ -6,3 +6,5 @@
 - [X] T002 [US1] Set the select's pre-render form value using the existing light-DOM option rules. Preserve constructor safety, reset and first-render behavior. Prerequisite T001. Modify `packages/elements/src/ocelle-form-select.ts`. Run both focused suites with the tests unchanged.
 - [X] T003 [US1] Document the corrected submission behavior. Prerequisite T002. Modify `packages/elements/CHANGELOG.md`.
 - [ ] T004 [US1] Verify the focused suites, applicable code and manifest checks, scoped Mutation and affected Plants. Record phase evidence and check off completed work. Prerequisites T002 and T003. Modify `ops/042-form-select-initial-value/tasks.md`. Place generated evidence in `ops/042-form-select-initial-value/reviews/phase-1/` through the story procedure.
+
+T004 remains open for the required hosted Mutation verdict and review of any remaining survivors. [Local mutation evidence](reviews/phase-1/mutation.md)
