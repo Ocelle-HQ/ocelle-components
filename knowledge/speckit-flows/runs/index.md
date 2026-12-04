@@ -37,4 +37,7 @@
 * [op-038-release-dependabot-alerts](op-038-release-dependabot-alerts.md) - Review rounds, findings and TDD checks per phase of op-038-release-dependabot-alerts, generated from its review files
 * [op-039-visual-evidence-workflow-pin](op-039-visual-evidence-workflow-pin.md) - Review rounds, findings and TDD checks per phase of op-039-visual-evidence-workflow-pin, generated from its review files
 * [op-042-form-select-initial-value](op-042-form-select-initial-value.md) - Review rounds, findings and TDD checks per phase of op-042-form-select-initial-value, generated from its review files
+* [op-043-slotted-selection-icon-names](op-043-slotted-selection-icon-names.md) - Review rounds, findings and TDD checks per phase of op-043-slotted-selection-icon-names, generated from its review files
+* [op-058-story-fallback-red-evidence](op-058-story-fallback-red-evidence.md) - Review rounds, findings and TDD checks per phase of op-058-story-fallback-red-evidence, generated from its review files
 * [op-063-manifest-base-chain](op-063-manifest-base-chain.md) - Review rounds, findings and TDD checks per phase of op-063-manifest-base-chain, generated from its review files
+* [op-067-mutation-budget-record](op-067-mutation-budget-record.md) - Review rounds, findings and TDD checks per phase of op-067-mutation-budget-record, generated from its review files
