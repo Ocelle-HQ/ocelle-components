@@ -8,9 +8,12 @@
 // gates/lib/plant-judge.ts and the runner of gates/lib/plant-runner.ts; realTools() only hands it the file system, the
 // plant builders of gates/lib/plant-repo.ts and gate processes (the process boundary, run end to end by
 // gates/test/integration/plants.test.ts).
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { cp, lstat, mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { isAffectedManifest } from "../lib/affected-manifests.ts";
+import type { ManifestChange } from "../lib/affected-manifests.ts";
 import { main, parseArgs } from "../lib/cli.ts";
 import type { Context, Io } from "../lib/cli.ts";
 import { directoryNames, filePaths } from "../lib/entries.ts";
@@ -23,6 +26,7 @@ import type { RunnerTools, VisualCopyTools } from "../lib/plant-runner.ts";
 import { affectedInCiFindings, checkRegistry, ciJobs, parseRegistry, plantJob, shardInPlantCheckFindings, skipContainerFindings } from "../lib/registry.ts";
 import type { Gate } from "../lib/registry.ts";
 import { runTool } from "../lib/spawn.ts";
+import type { ToolRun } from "../lib/spawn.ts";
 import { parseIndex } from "../lib/storybook-index.ts";
 import { loadTokens } from "../lib/token-source.ts";
 import { captureRuns, engines, readPin } from "../lib/visual-host.ts";
@@ -36,6 +40,12 @@ const registryPath = "gates/gates.json";
 const workflowPath = ".github/workflows/ci.yml";
 const plantsDir = "gates/plants";
 const kinds = ["fail", "pass", "error"] as const;
+
+interface AffectedChanges {
+  readonly paths: readonly string[];
+  readonly manifestChanges?: ReadonlyMap<string, ManifestChange>;
+  readonly rootVitestModified?: boolean;
+}
 
 /** The tools the plant job uses, in the repository root. */
 export interface PlantTools {
@@ -56,7 +66,7 @@ export interface PlantTools {
   /** The `.json` files of a report directory (as given to `--verdict`) by file name (plan decision 23). */
   readonly reports?: (dir: string) => Promise<ReadonlyMap<string, string>>;
   /** The paths changed since a base commit, POSIX and relative to the root, or the cause they cannot be read (op 016). */
-  readonly changed?: (base: string) => Promise<{ readonly paths: readonly string[] } | { readonly cause: string }>;
+  readonly changed?: (base: string) => Promise<AffectedChanges | { readonly cause: string }>;
 }
 
 /** The rule of a plant that did not do what it expects. */
@@ -399,7 +409,7 @@ export async function plants(context: Context, tools: PlantTools, io: Io): Promi
   if (mode.kind === "affected") {
     const changes = (await tools.changed?.(mode.base)) ?? { cause: "--affected needs git to read the changed paths" };
     if ("cause" in changes) return fail(changes.cause);
-    affected = await selection(all, registry, changes.paths, tools, io);
+    affected = await selection(all, registry, changes, tools, io);
   }
   const selected = affected === undefined ? undefined : mode.kind === "affected" && mode.list ? new Set<string>() : new Set(affected.map((plant) => `${plantsDir}/${plant}`));
   const outcome = await judgeRun(context, tools, io, registry, workflow, { only, reported: reported === undefined ? undefined : lines, selected });
@@ -440,7 +450,7 @@ export async function plants(context: Context, tools: PlantTools, io: Io): Promi
  * The plants `--affected` selects among `all` (`<gate>/<case>`) for the changed paths (op 016, plan.md *The mode*),
  * after the note of each, or of the full set, on stderr.
  */
-async function selection(all: readonly string[], registry: readonly Gate[], changed: readonly string[], tools: PlantTools, io: Io): Promise<readonly string[]> {
+async function selection(all: readonly string[], registry: readonly Gate[], changes: AffectedChanges, tools: PlantTools, io: Io): Promise<readonly string[]> {
   const plants = await Promise.all(
     all.map(async (name) => {
       // A plant.json that is missing or does not parse names no baselinesOf; the structural checks report it anyway.
@@ -449,7 +459,8 @@ async function selection(all: readonly string[], registry: readonly Gate[], chan
       return { name, baselinesOf: typeof plant === "object" ? plant.baselinesOf : undefined };
     }),
   );
-  const affected = affectedPlants({ plants, gates: registry.map((gate) => gate.id), changed });
+  const { paths: changed, ...comparisons } = changes;
+  const affected = affectedPlants({ plants, gates: registry.map((gate) => gate.id), changed, ...comparisons });
   if ("full" in affected) {
     io.err(`note: affected: every plant, by ${affected.full.path} (${affected.full.reason})`);
     return all;
@@ -610,6 +621,69 @@ function runnerTools(root: string, io: Io): RunnerTools {
   };
 }
 
+type GitRun = (args: readonly string[]) => Promise<ToolRun>;
+
+// Stryker disable all: process boundary, exercised by the op 059 affected CLI cases in gates/test/integration/plants.test.ts
+async function comparableFile(root: string, git: GitRun, base: string, path: string, readContents: boolean): Promise<ManifestChange | true | undefined> {
+  try {
+    const [from, staged] = await Promise.all([
+      git(["--literal-pathspecs", "ls-tree", "-z", base, "--", path]),
+      git(["--literal-pathspecs", "ls-files", "--stage", "-z", "--", path]),
+    ]);
+    const source = /^(100644|100755) blob ([\da-f]{40}|[\da-f]{64})\t([^\0]+)\0$/.exec(from.stdout);
+    const index = /^(100644|100755) [\da-f]+ 0\t([^\0]+)\0$/.exec(staged.stdout);
+    if (from.exitCode !== 0 || staged.exitCode !== 0 || source?.[3] !== path || index?.[2] !== path || source[1] !== index[1]) return undefined;
+
+    let directory = root;
+    for (const part of path.split("/").slice(0, -1)) {
+      directory = join(directory, part);
+      if (!(await lstat(directory)).isDirectory()) return undefined;
+    }
+    const at = join(root, path);
+    if (!(await lstat(at)).isFile()) return undefined;
+    const file = await open(at, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const info = await file.stat();
+      const mode = (info.mode & 0o100) === 0 ? "100644" : "100755";
+      if (!info.isFile() || mode !== source[1]) return undefined;
+      if (!readContents) return true;
+      const bytes = await git(["cat-file", "blob", String(source[2])]);
+      if (bytes.exitCode !== 0 || bytes.stdout.includes("\uFFFD")) return undefined;
+      const current = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await file.readFile());
+      return { base: bytes.stdout, current };
+    } finally {
+      await file.close();
+    }
+  } catch {
+    return undefined;
+  }
+}
+
+async function changedInputs(root: string, base: string, env: Io["env"]): Promise<AffectedChanges | { readonly cause: string }> {
+  const git: GitRun = (args) => runTool("git", args, root, env);
+  const resolved = await git(["rev-parse", "--verify", "--quiet", "--end-of-options", `${base}^{commit}`]);
+  const commit = resolved.stdout.trim();
+  if (resolved.exitCode !== 0 || !/^(?:[\da-f]{40}|[\da-f]{64})$/.test(commit)) {
+    return { cause: `--affected ${base} does not resolve to a commit; pass the phase's base.sha` };
+  }
+  // No renames, so a rename remains a deletion and an addition. Use one pinned revision for path and blob reads.
+  const runs = await Promise.all([
+    git(["diff", "--name-only", "--no-renames", "--no-ext-diff", "--relative", "-z", commit, "--"]),
+    git(["ls-files", "--others", "--exclude-standard", "-z"]),
+  ]);
+  const failed = runs.find((ran) => ran.exitCode !== 0);
+  if (failed !== undefined) return { cause: `git failed (${String(failed.stderr.trim().split("\n")[0])})` };
+  const paths = [...new Set(runs.flatMap((ran) => ran.stdout.split("\0")).filter((path) => path !== ""))].sort();
+  const manifestChanges = new Map<string, ManifestChange>();
+  await Promise.all(paths.filter(isAffectedManifest).map(async (path) => {
+    const comparison = await comparableFile(root, git, commit, path, true);
+    if (typeof comparison === "object") manifestChanges.set(path, comparison);
+  }));
+  const rootVitestModified = paths.includes("vitest.config.ts") && await comparableFile(root, git, commit, "vitest.config.ts", false) === true;
+  return { paths, manifestChanges, rootVitestModified };
+}
+// Stryker restore all
+
 /** The file system and gate processes of the repository at `root`. */
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
 function realTools(root: string, io: Io): PlantTools {
@@ -652,24 +726,8 @@ function realTools(root: string, io: Io): PlantTools {
       // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--verdict on an empty directory exits 2 naming every shard of the repository's plan"
       return new Map(await Promise.all(names.map(async (name) => [name, await readFile(join(at, name), "utf8")] as const)));
     },
-    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD judges only the plant whose plant.json changed since HEAD, and names HEAD in its summary"
-    changed: async (base) => {
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD judges only the plant whose plant.json changed since HEAD, and names HEAD in its summary"
-      const git = (args: readonly string[]): ReturnType<typeof runTool> => runTool("git", args, root, io.env);
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD judges only the plant whose plant.json changed since HEAD, and names HEAD in its summary"
-      const resolved = await git(["rev-parse", "--verify", "--quiet", `${base}^{commit}`]);
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD judges only the plant whose plant.json changed since HEAD, and names HEAD in its summary"
-      if (resolved.exitCode !== 0) return { cause: `--affected ${base} does not resolve to a commit; pass the phase's base.sha` };
-      // NUL-separated paths, so git quotes none; a rename is a deleted and an added path, and untracked files count.
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD judges only the plant whose plant.json changed since HEAD, and names HEAD in its summary" and gates/test/integration/plants.test.ts "--affected HEAD judges the plants that hold an untracked file that is not ignored, and not the plant that holds an ignored one"
-      const runs = [await git(["diff", "--name-only", "--no-renames", "--no-ext-diff", "--relative", "-z", base, "--"]), await git(["ls-files", "--others", "--exclude-standard", "-z"])];
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD exits 2 naming git's first stderr line when git diff fails, and judges no plant"
-      const failed = runs.find((ran) => ran.exitCode !== 0);
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD exits 2 naming git's first stderr line when git diff fails, and judges no plant"
-      if (failed !== undefined) return { cause: `git failed (${String(failed.stderr.trim().split("\n")[0])})` };
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD judges only the plant whose plant.json changed since HEAD, and names HEAD in its summary" and gates/test/integration/plants.test.ts "--affected HEAD judges the plants that hold an untracked file that is not ignored, and not the plant that holds an ignored one"
-      return { paths: [...new Set(runs.flatMap((ran) => ran.stdout.split("\0")).filter((path) => path !== ""))].sort() };
-    },
+    // Stryker disable next-line all: process boundary, covered by the real affected CLI cases in gates/test/integration/plants.test.ts
+    changed: (base) => changedInputs(root, base, io.env),
   };
 }
 

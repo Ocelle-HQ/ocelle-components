@@ -754,7 +754,7 @@ describe("plantShards and shardSize (plan decision 23)", () => {
       visualAndAxe: shards.slice(otherShards),
     };
     expect(dealt).toEqual({
-      counts: { visual: 48, axe: 25, others: 253 },
+      counts: { visual: 48, axe: 25, others: 254 },
       shards: 4 + 48 + 25,
       otherSizes: [true, true, true, true],
       visualAndAxe: [...visualAndAxe.filter((plant) => plant.startsWith("visual/")).sort(), ...visualAndAxe.filter((plant) => plant.startsWith("axe/")).sort()].map((plant) => [plant]),
@@ -1061,6 +1061,22 @@ describe("affectedPlants: audited local inputs (op 059)", () => {
     ]).toEqual([
       { plants: [] }, { plants: [] }, { plants: by(exportDoc, "pack-contents") },
       { plants: by(changelog, "pack-contents", "release-readiness") },
+    ]);
+  });
+
+  it.each(["elements", "tokens", "styles"])("routes only the audited packed metadata and docs for %s", (name) => {
+    const directory = `packages/${name}`;
+    const packagePath = `${directory}/package.json`;
+    const readmePath = `${directory}/README.md`;
+    const changelogPath = `${directory}/CHANGELOG.md`;
+    const data = { name: `@ocelle/${name}`, version: "1.0.0", type: "module" };
+    const manifestChanges = entry(JSON.stringify(data), JSON.stringify({ ...data, description: "Package text" }), packagePath);
+    expect([
+      select([packagePath], { manifestChanges, release: true }), select([readmePath], { release: true }),
+      select([changelogPath], { release: true }), select(["packages/other/README.md"], { release: true }),
+    ]).toEqual([
+      { plants: by(packagePath, "pack-contents") }, { plants: by(readmePath, "pack-contents") },
+      { plants: by(changelogPath, "pack-contents", "release-readiness") }, { plants: [] },
     ]);
   });
 

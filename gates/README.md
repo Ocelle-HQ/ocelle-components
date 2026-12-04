@@ -101,8 +101,19 @@ selects the registry's plants. Repository content (stories, the Storybook config
 `repositoryContentPlants`, the fixed list of plants whose expectation names repository content; an element path
 (`packages/elements/src/`, `packages/elements/custom-elements.json`) also selects every `manifest` plant, and a token
 path (one under `packages/tokens/`) every `contrast`, `brand-rules` and `style-lint` plant. A test pins every
-`visual`, `axe`, `manifest`, `contrast` and `brand-rules` case, so a new one must be classified there. Every other
-path, shared gate source (`gates/lib/`, `gates/gates.json`, `gates/bin/plants.ts` and the other non-gate entries,
+`visual`, `axe`, `manifest`, `contrast` and `brand-rules` case, so a new one must be classified there.
+
+An edit to the existing root `vitest.config.ts` selects Typecheck, Code lint, Unit tests and Mutation. For the
+root, elements, tokens, styles and Storybook package manifests, Plants compares the resolved base blob with the
+effective working file. Validated formatting-only edits and independent description changes avoid a full selection.
+An elements manifest that only adds new literal `./ocelle-*.js` exports pointing to the same basename under
+`./dist/` selects those four families plus Custom-elements manifest, Storybook build, Visual and Accessibility.
+All existing export keys, order and targets must remain intact. Changes to dependencies, scripts, package identity,
+existing export targets or conditions, and missing, unreadable or unfamiliar inputs keep the full fallback.
+Independent README, CHANGELOG and test paths keep their existing behavior. When registered, Pack contents also
+receives applicable packaged descriptions, exports and docs, and Release readiness receives package changelogs.
+
+Every other path, shared gate source (`gates/lib/`, `gates/gates.json`, `gates/bin/plants.ts` and the other non-gate entries,
 `gates/eslint/`, `gates/stylelint/`) and anything unmapped, selects the full set. Known limit: token values,
 `base.css`, the fonts and element source also reach the visual plants' own stories and the `unit-tests` and `mutation`
 plants, which the selection leaves out; only CI's full set judges those. The registry check fails (`affected-in-ci`)
