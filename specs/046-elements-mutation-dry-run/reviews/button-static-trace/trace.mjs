@@ -167,27 +167,50 @@ export function attachPinnedRunner(runner, { root = process.cwd(), save } = {}) 
   attached.add(runner);
   const observer = createObserver({ root });
   const { init, mutantRun } = runner;
-  runner.init = async function (...args) {
-    observer.initStarted();
-    const result = await init.apply(this, args);
-    observer.initFinished();
-    if (Array.isArray(this.ctx?.reporters) && this.ctx.state?.idMap instanceof Map) {
-      this.ctx.reporters.push({
-        onTaskUpdate: (_packs, events) => acceptTaskUpdates(observer, events, (id) => this.ctx.state.idMap.get(id)),
-      });
+  let evidenceFailed = false;
+
+  function observe(callback) {
+    if (evidenceFailed) return undefined;
+    try {
+      return callback();
+    } catch {
+      evidenceFailed = true;
+      return undefined;
     }
+  }
+
+  runner.init = async function (...args) {
+    observe(() => observer.initStarted());
+    const result = await init.apply(this, args);
+    observe(() => {
+      observer.initFinished();
+      if (Array.isArray(this.ctx?.reporters) && this.ctx.state?.idMap instanceof Map) {
+        this.ctx.reporters.push({
+          onTaskUpdate: (_packs, events) => {
+            observe(() => acceptTaskUpdates(observer, events, (id) => this.ctx.state.idMap.get(id)));
+          },
+        });
+      }
+    });
     return result;
   };
   runner.mutantRun = async function (options) {
-    observer.mutantStarted(options);
+    let target = false;
+    try {
+      const mutant = options?.activeMutant;
+      target = sameMutant(mutant, 1) && relativePath(root, mutant.fileName) === file;
+    } catch {
+      evidenceFailed = true;
+    }
+    if (target) observe(() => observer.mutantStarted(options));
     const result = await mutantRun.call(this, options);
-    const mutant = options?.activeMutant;
-    if (sameMutant(mutant, 1) && relativePath(root, mutant.fileName) === file) {
-      const trace = observer.mutantFinished(result);
+    if (target) {
+      const trace = observe(() => observer.mutantFinished(result));
       try {
-        save(trace);
+        // The sink publishes atomically on success. Its failure is separate from the stock result.
+        void Promise.resolve(save(trace)).catch(() => { evidenceFailed = true; });
       } catch {
-        // A failed evidence sink leaves no receipt and must not change the runner result.
+        evidenceFailed = true;
       }
     }
     return result;
