@@ -41,7 +41,8 @@ Use the exact hosted inventory and proof rules in the [round 5 remediation plan]
 - [ ] T019 [P] [US2] Cover the 47 hosted comparator/measurement findings in the new ordinary comparison suite. [Round 6 plan](reviews/phase-2/round-6-hosted-plan.md)
 - [ ] T020 [P] [US2] Cover the remaining 34 hosted advisory command findings with separate ordinary dispatcher tests. Own any compatible test fixture additions. [Round 6 plan](reviews/phase-2/round-6-hosted-plan.md)
 - [ ] T021 [P] [US2] Cover the four report and two shard variants in their existing ordinary suites. Preserve the original diagnostics and selectors.
-- [ ] T022 [US2] Integrate scoped returns and verify local canonical phases, Typecheck, independent review and exact normal hosted gates. Retain the complete T018 acceptance conditions.
+- [ ] T023 [US2] Apply the individually proved, behavior-preserving round-six dispositions and return paired proof and the pinned instrumenter's exact inventory for independent verification. Prerequisites T019–T021 receipts and the [round-six equivalence amendment](reviews/phase-2/round-6-hosted-plan.md#amendment-for-individually-evidenced-equivalence). One disposition owner writes only `gates/bin/mutation-compact-shadow.ts`, `gates/lib/mutation/shards.ts`, and the designated comments in `gates/lib/mutation/report.ts` within the amendment. Keep unresolved and ambiguous spans open, including L294 and L345. The shared stock entry remains with #33 T024.
+- [ ] T022 [US2] Integrate the scoped returns and the independent disposition review. Record all accepted and remaining hosted findings in `specs/046-elements-mutation-dry-run/reviews/phase-2/round-6-fixes.md`. Verify both exact local canonical phases, Typecheck, lint, independent phase and landing review, and fresh normal required hosted gates. Prerequisites T019–T021 and T023. Retain the complete T018 acceptance conditions and the exact #33 reconciliation.
 
 ## Dependencies and parallel work
 
