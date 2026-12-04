@@ -1,0 +1,142 @@
+name: Isolated current button stock Mutation proof
+on:
+  push:
+    branches: [ci/issue-55-stock-7200ba9e]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PAYLOAD: 7200ba9edcbdebe26fcfe2486a7831e60caf93ad
+  PAYLOAD_TREE: ba3661ab304c0b62835f965fcbbc2c3d9a767b58
+  BASE: b594b7e98bb5480aad9cc8dcf0bd3f7f378f920f
+  PROOF_TOOL: tooling/speckit/bin/issue-55-stock.mjs
+  PLAN_SHA256: c56e71afa6080ac8a81dd1cd1ac93f839a23e08e395cc094fd55feed81ee0c20
+
+jobs:
+  plan:
+    name: Exact #55 stock plan
+    runs-on: ubuntu-24.04
+    outputs:
+      arms: ${{ steps.plan.outputs.arms }}
+      image: ${{ steps.plan.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PAYLOAD }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Admit exactly three ordinary mutation rows
+        id: plan
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/issue-55-plan"
+          mkdir "$out"
+          test "$(git rev-parse HEAD)" = "$PAYLOAD"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$PAYLOAD_TREE"
+          test "$(git merge-base "$PAYLOAD" "$GITHUB_SHA")" = "$PAYLOAD"
+          test "$(git merge-base "$BASE" HEAD)" = "$BASE"
+          test -z "$(git status --porcelain)"
+          diff -u <(cat <<'PATHS'
+          .github/workflows/issue-55-current-stock.yml
+          specs/046-elements-mutation-dry-run/reviews/button-stock-harness.md
+          tooling/speckit/bin/issue-55-stock.mjs
+          tooling/speckit/test/issue-55-stock.test.mjs
+          PATHS
+          ) <(git diff --name-only "$PAYLOAD" "$GITHUB_SHA")
+          git show "$GITHUB_SHA:$PROOF_TOOL" > "$RUNNER_TEMP/issue-55-stock.mjs"
+          test "$ImageOS/$RUNNER_OS/$RUNNER_ARCH" = ubuntu24/Linux/X64
+          [[ "$ImageVersion" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+          image="$ImageOS/$ImageVersion/$RUNNER_OS/$RUNNER_ARCH"
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$out/plan.json"
+          test "$(sha256sum "$out/plan.json" | cut -d ' ' -f 1)" = "$PLAN_SHA256"
+          arms="$(node "$RUNNER_TEMP/issue-55-stock.mjs" select "$out/plan.json")"
+          printf '%s\n' "$arms" > "$out/arms.json"
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg workflow "$GITHUB_SHA" --arg head "$PAYLOAD" --arg tree "$PAYLOAD_TREE" \
+            --arg base "$BASE" --arg digest "$PLAN_SHA256" --arg image "$image" \
+            '{run: $run, attempt: $attempt, workflow: $workflow, head: $head, tree: $tree,
+              base: $base, planSha256: $digest, image: $image}' > "$out/identity.json"
+          printf 'arms=%s\nimage=%s\n' "$arms" "$image" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: issue-55-plan-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/issue-55-plan/
+          if-no-files-found: warn
+          retention-days: 7
+
+  stock:
+    name: Stock #55 (${{ matrix.arm.lane }})
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: ${{ fromJSON(needs.plan.outputs.arms) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PAYLOAD }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Run stock Mutation and retain exact evidence
+        env:
+          LANE: ${{ matrix.arm.lane }}
+          ORDINAL: ${{ matrix.arm.ordinal }}
+          FILES: ${{ matrix.arm.files }}
+          LINES: ${{ matrix.arm.lines }}
+          IMAGE: ${{ needs.plan.outputs.image }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/issue-55-stock"
+          raw="$(mktemp -d "$RUNNER_TEMP/issue-55-raw.XXXXXXXX")"
+          mkdir "$out"
+          test "$(git rev-parse HEAD)" = "$PAYLOAD"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$PAYLOAD_TREE"
+          test "$(git merge-base "$BASE" HEAD)" = "$BASE"
+          test -z "$(git status --porcelain)"
+          test "$ImageOS/$ImageVersion/$RUNNER_OS/$RUNNER_ARCH" = "$IMAGE"
+          git show "$GITHUB_SHA:$PROOF_TOOL" > "$RUNNER_TEMP/issue-55-stock.mjs"
+          node "$RUNNER_TEMP/issue-55-stock.mjs" admit "$LANE" "$ORDINAL" "$FILES" "$LINES" > "$out/arm.json"
+          report=reports/mutation/mutation-elements.json
+          [[ ! -e "$report" && ! -L "$report" ]]
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg workflow "$GITHUB_SHA" --arg head "$PAYLOAD" --arg tree "$PAYLOAD_TREE" \
+            --arg base "$BASE" --arg files "$FILES" --arg image "$IMAGE" --arg plan "$PLAN_SHA256" \
+            --arg node "$(node --version)" --arg pnpm "$(pnpm --version)" \
+            --arg stryker "$(node -p "require('./node_modules/@stryker-mutator/core/package.json').version")" \
+            --arg playwright "$(node -p "require('./node_modules/playwright/package.json').version")" \
+            '{run: $run, attempt: $attempt, workflow: $workflow, head: $head, tree: $tree,
+              base: $base, planSha256: $plan, image: $image, reportInitiallyAbsent: true,
+              tools: {node: $node, pnpm: $pnpm, stryker: $stryker, playwright: $playwright},
+              command: ["pnpm", "run", "gate:mutation", "--", "--base", $base, "--files", $files]}' > "$out/identity.json"
+          sha256sum .node-version package.json pnpm-lock.yaml node_modules/.pnpm/lock.yaml \
+            .github/actions/setup/action.yml .github/workflows/ci.yml stryker.elements.config.json \
+            vitest.config.ts vitest.mutation.elements.config.ts gates/bin/mutation.ts > "$out/inputs.sha256"
+          cat "$out/identity.json"
+
+          date -u +%FT%TZ > "$out/gate-started-at"
+          status=0
+          pnpm run gate:mutation -- --base "$BASE" --files "$FILES" > "$raw/stdout" 2> "$raw/stderr" || status=$?
+          printf '%s\n' "$status" > "$out/gate.exit"
+          date -u +%FT%TZ > "$out/gate-finished-at"
+
+          test "$(git rev-parse HEAD)" = "$PAYLOAD"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          sha256sum --check "$out/inputs.sha256"
+          node "$RUNNER_TEMP/issue-55-stock.mjs" capture "$out" "$raw" "$LANE" "$ORDINAL" "$FILES" "$LINES" "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: issue-55-${{ matrix.arm.lane }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/issue-55-stock/
+          if-no-files-found: warn
+          retention-days: 7
