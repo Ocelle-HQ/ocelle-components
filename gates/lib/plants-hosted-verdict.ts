@@ -326,7 +326,10 @@ export async function verifyHostedPlants(root: string, evidence: unknown): Promi
   const browserCases = new Set([...live.cases].filter(([, { gate }]) => gate === "visual" || gate === "axe").map(([caseId]) => caseId));
   const prepared = object(evidence.preparedWork) ? evidence.preparedWork : undefined;
   const plannedBrowserWork = indexReceipts(list(prepared?.cases) ?? [], browserCases, unresolved, "prepared work inventory");
-  if (evidence.preparedWork !== undefined && list(prepared?.cases) === undefined) unresolved.push("invalid prepared work inventory");
+  const plannedEarlyInputs = indexReceipts(list(prepared?.earlyInputCases) ?? [], browserCases, unresolved, "early input work inventory");
+  if (evidence.preparedWork !== undefined && (list(prepared?.cases) === undefined || list(prepared?.earlyInputCases) === undefined)) {
+    unresolved.push("invalid prepared work inventory");
+  }
   const structural = evidence.structural;
   if (!object(structural) || bindingProblem(structural, tested, producers, "structural") !== undefined
     || !object(structural.inputDigests) || structural.inputDigests.registry !== live.inputDigests.registry
@@ -363,8 +366,15 @@ export async function verifyHostedPlants(root: string, evidence: unknown): Promi
     const candidate = readCase(stagedRecords.get(caseId), caseId, gate, "staged", inputs);
     if (browserCases.has(caseId)) {
       const entry = plannedBrowserWork.get(caseId);
-      const earlyError = plant.expect === "error" && ordinary?.terminalStage === "inputs" && candidate?.terminalStage === "inputs";
-      if (entry !== undefined || !earlyError) {
+      const earlyInput = plannedEarlyInputs.get(caseId);
+      if (earlyInput !== undefined) {
+        if (entry !== undefined || plant.expect !== "error" || earlyInput.caseInputBytesDigest !== inputs.inputBytesDigest
+          || !isPlantCheckout(earlyInput.checkout) || !samePlantCheckout(earlyInput.checkout, tested.checkout)
+          || earlyInput.runId !== tested.runId || earlyInput.attempt !== tested.attempt
+          || ordinary?.terminalStage !== "inputs" || candidate?.terminalStage !== "inputs") {
+          unresolved.push(`${caseId}: invalid independent early input work inventory`);
+        }
+      } else {
         const expected = entry === undefined ? undefined : requiredBrowserWork(
           entry, caseId, gate, inputs.inputBytesDigest, evidence.tested, prepared?.jobs, producers, comparisonArtifacts,
         );
