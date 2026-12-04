@@ -45,11 +45,12 @@ function recorded(gateId: string, plant: string): PlantRun {
   return { exit: 2, stdout: [], stderr: [`${gateId}: could not run: x`] };
 }
 
-async function job(files: Map<string, string>): Promise<{ code: number; out: string[] }> {
+async function job(files: Map<string, string>, unreadable?: string): Promise<{ code: number; out: string[] }> {
   const out: string[] = [];
   const below = (dir: string): string[] => [...files.keys()].filter((path) => path.startsWith(`${dir}/`)).map((path) => path.slice(dir.length + 1));
   const tools: PlantTools = {
     read: (path) => Promise.resolve(files.get(path)),
+    ...(unreadable === undefined ? {} : { readRegistryInput: (path) => Promise.resolve(path === unreadable ? { cause: `${path} cannot be read` } : files.get(path)) }),
     dirs: (path) => Promise.resolve([...new Set(below(path).filter((p) => p.includes("/")).map((p) => String(p.split("/")[0])))].sort().reverse()),
     files: (path) => Promise.resolve(below(path)),
     runPlant: (gate, plant) => Promise.resolve(recorded(gate.id, plant)),
@@ -136,6 +137,40 @@ describe("plants: registry plants", () => {
     expect((await job(files)).out).toContain(
       "gates/plants/plants/pass-matching: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ci-checks.md is missing)",
     );
+  });
+
+  it.each(["gates.json", "ci.yml", "ci-checks.md"])("names the unreadable fixture input %s", async (name) => {
+    const files = world();
+    const folder = "gates/plants/plants/pass-own-inputs";
+    files.set(`${folder}/plant.json`, pass);
+    files.set(`${folder}/gates.json`, registryText);
+    files.set(`${folder}/ci.yml`, workflow);
+    files.set(`${folder}/ci-checks.md`, contract);
+    const path = `${folder}/${name}`;
+    const ran = await job(files, path);
+    expect(ran).toEqual({
+      code: 1,
+      out: [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${path} cannot be read)`, "plants: 1 problem in 57 plants"],
+    });
+  });
+
+  it("names the unreadable shared contract when the local override is absent", async () => {
+    const files = world();
+    const folder = "gates/plants/plants/pass-uses-shared-contract";
+    files.set(`${folder}/plant.json`, pass);
+    files.set(`${folder}/gates.json`, registryText);
+    files.set(`${folder}/ci.yml`, workflow);
+    const shared = "gates/plants/plants/pass-matching/ci-checks.md";
+    const ran = await job(files, shared);
+    const cause = `plants: could not run: ${shared} cannot be read`;
+    expect(ran).toEqual({
+      code: 1,
+      out: [
+        `gates/plants/plants/fail-no-entry: plants: not-caught: expected exit 1 with the plant's 1 finding, got exit 2 (${cause})`,
+        ...["gates/plants/plants/pass-matching", folder].map((path) => `${path}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (${cause})`),
+        "plants: 3 problems in 57 plants",
+      ],
+    });
   });
 });
 
@@ -255,6 +290,13 @@ describe("plants: live CI contract", () => {
   it("keeps a literal comment inside a code span and an escaped opener outside one", async () => {
     const files = world();
     files.set(contractPath, contract.replace("Describe the command | |", "`<!-- a literal opener` and \\<!-- escaped opener | |"));
+    expect(await job(files)).toEqual({ code: 0, out: ["plants: 56 plants of 18 gates and the registry judged, every plant as expected"] });
+  });
+
+  it("keeps visible counts through inline comments and ignores both fenced example styles", async () => {
+    const files = world();
+    const fake = "## Required checks\nGate IDs: +2\n<!-- a literal example";
+    files.set(contractPath, contract.replace("Gate IDs: 18", `~~~md\n${fake}\n~~~\n\n\`\`\`\n${fake}\n\`\`\`\n\nGate <!-- omitted -->IDs: 18`));
     expect(await job(files)).toEqual({ code: 0, out: ["plants: 56 plants of 18 gates and the registry judged, every plant as expected"] });
   });
 

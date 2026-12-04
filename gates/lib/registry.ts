@@ -144,10 +144,14 @@ export function ciJobNames(workflow: string): ReadonlyMap<string, readonly (stri
   for (const { id, lines } of workflowJobs(workflow)) {
     const depth = lines[0]?.search(/\S/);
     const declarations = names.get(id) ?? [];
-    for (const line of lines) {
+    for (const [index, line] of lines.entries()) {
       if (line.search(/\S/) !== depth) continue;
       const match = /^ *(['"]?)name\1:[ \t]*(.*)$/.exec(line);
-      if (match?.[2] !== undefined) declarations.push(staticJobName(match[2]));
+      if (match?.[2] === undefined) continue;
+      // A deeper nonblank line can continue the YAML scalar. This scan supports only single-line names.
+      const next = lines[index + 1];
+      const continued = next !== undefined && next.search(/\S/) > depth;
+      declarations.push(continued ? undefined : staticJobName(match[2]));
     }
     names.set(id, declarations);
   }

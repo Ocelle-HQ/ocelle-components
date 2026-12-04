@@ -11,22 +11,65 @@ interface Contract {
   readonly checks: number;
 }
 
-/** Read only the two current inventory sections, excluding text inside fenced examples. */
+/** Hide HTML comments while preserving the source of escaped characters and inline code. */
+function visibleInline(line: string): { readonly text: string; readonly commentOpen: boolean } {
+  const tokens = /\\[\\`<]|`+|<!--/g;
+  let visible = "";
+  let start = 0;
+  for (let token = tokens.exec(line); token !== null; token = tokens.exec(line)) {
+    const marker = token[0];
+    if (marker === "<!--") {
+      visible += line.slice(start, token.index);
+      const end = line.indexOf("-->", tokens.lastIndex);
+      if (end === -1) return { text: visible, commentOpen: true };
+      start = end + 3;
+      tokens.lastIndex = start;
+    } else if (marker.startsWith("`")) {
+      const after = tokens.lastIndex;
+      for (const close of line.slice(after).matchAll(/`+/g)) {
+        if (close[0] !== marker) continue;
+        tokens.lastIndex = after + close.index + marker.length;
+        break;
+      }
+    }
+  }
+  return { text: visible + line.slice(start), commentOpen: false };
+}
+
+/** Read the two inventory sections from visible Markdown at the document's top level. */
 function inventorySections(text: string): ReadonlyMap<string, string[]> {
   const sections = new Map<string, string[]>();
   let section: string[] | undefined;
   let fence: string | undefined;
-  for (const line of text.split(/\r?\n/)) {
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+  let commentOpen = false;
+  for (const raw of text.split(/\r?\n/)) {
+    if (commentOpen) {
+      commentOpen = !raw.includes("-->");
+      section?.push("");
+      continue;
+    }
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(raw);
     if (fence !== undefined) {
       if (marker?.[1]?.startsWith(fence) === true && marker[2]?.trim() === "") fence = undefined;
       continue;
     }
-    if (marker?.[1] !== undefined) {
+    if (marker?.[1] !== undefined && (!marker[1].startsWith("`") || marker[2]?.includes("`") === false)) {
       fence = marker[1];
       section?.push("");
       continue;
     }
+    if (/^(?: {4}| {0,3}\t)/.test(raw)) {
+      section?.push("");
+      continue;
+    }
+    if (/^ {0,3}<!--/.test(raw)) {
+      commentOpen = !raw.includes("-->");
+      section?.push("");
+      continue;
+    }
+    const inline = visibleInline(raw);
+    commentOpen = inline.commentOpen;
+    const line = inline.text;
     const heading = /^ {0,3}##[ \t]+(.+)$/.exec(line)?.[1]?.trim();
     if (heading === undefined) {
       section?.push(line);
