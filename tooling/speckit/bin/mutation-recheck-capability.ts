@@ -26,8 +26,21 @@ function unavailable(reason: string, ownedProcess: "not-run" | "closed" | "unver
   return { status: "unavailable", reason, ownedProcess } as const;
 }
 
+type DelegationRefusal = "delegated-ancestry-unreadable" | "delegated-ancestry-not-directory"
+  | `delegated-${"procs" | "subtree-control"}-${"unreadable" | "not-regular" | "owner-mismatch" | "access-denied"}`;
+
+interface DelegationIO {
+  readonly stat: (path: string) => { readonly uid: number; isDirectory(): boolean; isFile(): boolean };
+  readonly access: (path: string) => void;
+}
+
+const delegationIO: DelegationIO = {
+  stat: (path) => lstatSync(path),
+  access: (path) => { accessSync(path, constants.R_OK | constants.W_OK); },
+};
+
 /** Resource access hints cannot authenticate a supervisor or its observations. */
-export function inspectCapability(view: PlatformView, mayInspectDelegation: (path: string, uid: number) => boolean, smoke: () => boolean) {
+export function inspectCapability(view: PlatformView, delegation: (path: string, uid: number) => DelegationRefusal | undefined, smoke: () => boolean) {
   if (view.platform !== "linux" || view.uid === undefined || view.uid <= 0) return unavailable("requires-unprivileged-linux");
   const mount = view.mounts.split("\n").map((line) => line.split(" - ")).find(([field, fs]) =>
     field?.split(" ")[4] === cgroupRoot && fs?.startsWith("cgroup2 "));
@@ -40,27 +53,41 @@ export function inspectCapability(view: PlatformView, mayInspectDelegation: (pat
   if (member?.startsWith("/") !== true || parts.some((part) => part === "" || part === "." || part === "..")) {
     return unavailable("delegated-group-absent");
   }
-  if (!mayInspectDelegation(cgroupRoot + member, view.uid)) return unavailable("delegated-group-unverified");
+  const refusal = delegation(cgroupRoot + member, view.uid);
+  if (refusal !== undefined) return unavailable(refusal);
   return unavailable("protected-authority-unverified", smoke() ? "closed" : "unverified");
 }
 
-function mayInspectDelegation(path: string, uid: number): boolean {
+function statDelegation(io: DelegationIO, path: string): ReturnType<DelegationIO["stat"]> | undefined {
   try {
-    let candidate = path;
-    while (candidate !== cgroupRoot) {
-      if (!lstatSync(candidate).isDirectory()) return false;
-      candidate = candidate.slice(0, candidate.lastIndexOf("/"));
-    }
-    const names = [`${path}/cgroup.procs`, `${path}/cgroup.subtree_control`];
-    return names.every((name) => {
-      const file = lstatSync(name);
-      if (!file.isFile() || file.uid !== uid) return false;
-      accessSync(name, constants.R_OK | constants.W_OK);
-      return true;
-    });
+    return io.stat(path);
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+/** Return a fixed refusal code without disclosing group paths, owner IDs or platform errors. */
+export function inspectDelegation(path: string, uid: number, io = delegationIO): DelegationRefusal | undefined {
+  let candidate = path;
+  while (candidate !== cgroupRoot) {
+    const directory = statDelegation(io, candidate);
+    if (directory === undefined) return "delegated-ancestry-unreadable";
+    if (!directory.isDirectory()) return "delegated-ancestry-not-directory";
+    candidate = candidate.slice(0, candidate.lastIndexOf("/"));
+  }
+  for (const [file, role] of [["cgroup.procs", "procs"], ["cgroup.subtree_control", "subtree-control"]] as const) {
+    const name = `${path}/${file}`;
+    const control = statDelegation(io, name);
+    if (control === undefined) return `delegated-${role}-unreadable`;
+    if (!control.isFile()) return `delegated-${role}-not-regular`;
+    if (control.uid !== uid) return `delegated-${role}-owner-mismatch`;
+    try {
+      io.access(name);
+    } catch {
+      return `delegated-${role}-access-denied`;
+    }
+  }
+  return undefined;
 }
 
 /** A same-identity inert pipe exchange and the exit of the exact child Node launched. */
@@ -107,7 +134,7 @@ if (import.meta.main) {
     : process.version !== "v26.13.0" ? unavailable("pinned-node-unavailable")
     : inspectCapability({
       platform: process.platform, uid: process.getuid?.(), membership: readView("/proc/self/cgroup"), mounts: readView("/proc/self/mountinfo"),
-    }, mayInspectDelegation, ownedProcessRoundTrip);
+    }, inspectDelegation, ownedProcessRoundTrip);
   console.log(JSON.stringify({ kind: "advisory-capability", context, checkout, pins, ...result }));
   process.exitCode = 2;
 }
