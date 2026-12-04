@@ -336,12 +336,12 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
           Pick<Check, "revision" | "overlay" | "mode"> & Pick<CheckResult, "testHelperOverlays">;
         if (header.revision !== check.revision || header.overlay !== check.overlay || header.mode !== check.mode
           || JSON.stringify(header.testHelperOverlays) !== JSON.stringify(receipt.testHelperOverlays)) {
-          throw new Error("cached historical identity does not match the verified replay");
+          throw new Error();
         }
         if (helpers !== undefined) {
           const expected = new Set(check.expected.map(assertionKey));
           if (evidence.assertions.length !== expected.size || evidence.assertions.some((assertion) => !expected.has(assertionKey(assertion)))) {
-            throw new Error("cached assertions do not match the verified historical witnesses");
+            throw new Error();
           }
         }
       }
@@ -473,6 +473,22 @@ function parseRecords(contents: string): { name: string; sha: string }[] {
     seen.add(name);
     return { name, sha };
   });
+}
+
+/** Probes a literal committed entry. Regular-file and content validation happen when it is read. */
+export function hasCommittedStoryHelperFile(git: PhaseTools["git"], revision: string, filename: string): boolean {
+  return git(["ls-tree", "--full-tree", "-z", revision, "--", `:(literal)${filename}`]) !== "";
+}
+
+/** Preserves the distinction between an absent working entry and an invalid supplied file. */
+export function readWorkingStoryHelperFile(filename: string): string | undefined {
+  const file = lstatSync(filename, { throwIfNoEntry: false });
+  if (file === undefined) return undefined;
+  if (!file.isFile()) throw new Error("expected a regular working file");
+  const bytes = readFileSync(filename);
+  const contents = bytes.toString("utf8");
+  if (!bytes.equals(Buffer.from(contents))) throw new Error("working file is not valid UTF-8");
+  return contents;
 }
 
 const helperDescriptorName = "replay-test-helpers.json";
@@ -811,16 +827,8 @@ if (import.meta.main) {
     root, git, emit,
     phase: (request) => checkPhase(request, {
       ...storyFiles, root, emit, git: (args, input) => git(args, root, input), writeCheckLog: checkTools.writeLog,
-      hasCommittedHelperFile: (revision, filename) => git(["ls-tree", "--full-tree", "-z", revision, "--", `:(literal)${filename}`]) !== "",
-      readHelperWorking: (filename) => {
-        const file = lstatSync(filename, { throwIfNoEntry: false });
-        if (file === undefined) return undefined;
-        if (!file.isFile()) throw new Error("expected a regular working file");
-        const bytes = readFileSync(filename);
-        const contents = bytes.toString("utf8");
-        if (!bytes.equals(Buffer.from(contents))) throw new Error("working file is not valid UTF-8");
-        return contents;
-      },
+      hasCommittedHelperFile: (revision, filename) => hasCommittedStoryHelperFile(git, revision, filename),
+      readHelperWorking: readWorkingStoryHelperFile,
       runCheck: (check, command) => runCheck(check, command, checkTools),
     }),
     // Stryker disable next-line BlockStatement: subprocess entry, checked by gates/test/integration/test-workflow-evidence.test.ts "runs real clean-worktree red, base and green checks and refuses malformed cache reuse"
