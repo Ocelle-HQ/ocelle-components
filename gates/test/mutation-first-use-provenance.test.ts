@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
-import { crc32 } from "node:zlib";
+import { crc32, deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { checkFirstUseProducer } from "../lib/mutation/first-use-provenance.ts";
 import type { FirstUseProducerPins } from "../lib/mutation/first-use-provenance.ts";
@@ -18,23 +18,36 @@ const marker = `##[group]Run ${pins.uploadAction}`;
 const stamp = (seconds: number): string => new Date(Date.UTC(2026, 11, 4) + seconds * 1000).toISOString();
 const logLine = (seconds: number, message: string): string => `${stamp(seconds)} ${message}`;
 
-function storedZip(content: Buffer, name = "receipt.json", mode = 0o100644): Buffer {
+function zip(content: Buffer, name = "receipt.json", mode = 0o100644, deflated = false): Buffer {
   const filename = Buffer.from(name);
   const local = Buffer.alloc(30);
   const central = Buffer.alloc(46);
   const end = Buffer.alloc(22);
   const checksum = crc32(content);
+  const payload = deflated ? deflateRawSync(content) : content;
+  const descriptor = Buffer.alloc(deflated ? 16 : 0);
   local.writeUInt32LE(0x04034b50);
   local.writeUInt16LE(20, 4);
-  local.writeUInt32LE(checksum, 14);
-  local.writeUInt32LE(content.length, 18);
-  local.writeUInt32LE(content.length, 22);
+  if (deflated) {
+    local.writeUInt16LE(8, 6);
+    local.writeUInt16LE(8, 8);
+    descriptor.writeUInt32LE(0x08074b50);
+    descriptor.writeUInt32LE(checksum, 4);
+    descriptor.writeUInt32LE(payload.length, 8);
+    descriptor.writeUInt32LE(content.length, 12);
+  } else {
+    local.writeUInt32LE(checksum, 14);
+    local.writeUInt32LE(content.length, 18);
+    local.writeUInt32LE(content.length, 22);
+  }
   local.writeUInt16LE(filename.length, 26);
   central.writeUInt32LE(0x02014b50);
   central.writeUInt16LE(0x032d, 4);
   central.writeUInt16LE(20, 6);
+  central.writeUInt16LE(deflated ? 8 : 0, 8);
+  central.writeUInt16LE(deflated ? 8 : 0, 10);
   central.writeUInt32LE(checksum, 16);
-  central.writeUInt32LE(content.length, 20);
+  central.writeUInt32LE(payload.length, 20);
   central.writeUInt32LE(content.length, 24);
   central.writeUInt16LE(filename.length, 28);
   central.writeUInt32LE(mode * 0x10000, 38);
@@ -42,8 +55,8 @@ function storedZip(content: Buffer, name = "receipt.json", mode = 0o100644): Buf
   end.writeUInt16LE(1, 8);
   end.writeUInt16LE(1, 10);
   end.writeUInt32LE(central.length + filename.length, 12);
-  end.writeUInt32LE(local.length + filename.length + content.length, 16);
-  return Buffer.concat([local, filename, content, central, filename, end]);
+  end.writeUInt32LE(local.length + filename.length + payload.length + descriptor.length, 16);
+  return Buffer.concat([local, filename, payload, descriptor, central, filename, end]);
 }
 
 const receiptPins = {
@@ -52,7 +65,7 @@ const receiptPins = {
   sourceHead: pins.sourceHead, sourceBase: pins.sourceBase, sourceTree: pins.sourceTree, runtime: pins.runtime,
 };
 
-function fixture(archive = storedZip(Buffer.from(JSON.stringify({ arm: pins.arm, pins: receiptPins })))) {
+function fixture(archive = zip(Buffer.from(JSON.stringify({ arm: pins.arm, pins: receiptPins })))) {
   const digest = createHash("sha256").update(archive).digest("hex");
   const uploadStep = { number: pins.uploadStep, name: `Run ${pins.uploadAction}`, status: "completed", conclusion: "success",
     started_at: stamp(21), completed_at: stamp(23) };
@@ -84,8 +97,8 @@ function fixture(archive = storedZip(Buffer.from(JSON.stringify({ arm: pins.arm,
 }
 
 describe("first-use producer provenance", () => {
-  it("authenticates one immutable archive from the checked producer step and validates both source identities", () => {
-    const evidence = fixture();
+  it.each([false, true])("authenticates a pinned receipt archive (deflated with descriptor %s)", (deflated) => {
+    const evidence = fixture(zip(Buffer.from(JSON.stringify({ arm: pins.arm, pins: receiptPins })), "receipt.json", 0o100644, deflated));
     expect(checkFirstUseProducer(pins, evidence)).toEqual({
       ok: true, run: pins.run, attempt: pins.attempt, job: jobId, artifact: artifactId,
       artifactDigest: evidence.artifact.digest, receipt: { arm: pins.arm, pins: receiptPins },
@@ -139,6 +152,8 @@ describe("first-use producer provenance", () => {
     { change: (log: string) => log.replace(" has been successfully uploaded", " started upload"), label: "missing terminal upload" },
     { change: (log: string) => log.replace(stamp(23), stamp(24)), label: "terminal upload after the step" },
     { change: (log: string) => log.replace("SHA256 digest", "other digest"), label: "missing action digest" },
+    { change: (log: string) => `${log}
+${logLine(23, "Artifact other has been successfully uploaded! Final size is 5 bytes. Artifact ID is 333")}`, label: "a second terminal upload" },
     { change: (log: string) => `${log}\n${logLine(23, "##[group]Run another action")}`.replace(stamp(23), stamp(20)), label: "terminal record in an earlier step" },
   ])("rejects $label in the job log", ({ change }) => {
     const evidence = fixture();
@@ -156,18 +171,20 @@ describe("first-use producer provenance", () => {
       .toEqual({ ok: false, reason: "artifact" });
   });
 
-  it("rejects downloaded bytes with the same length and the wrong digest", () => {
-    const evidence = fixture();
-    const archive = Buffer.from(evidence.archive);
-    archive[0] = 0;
-    expect(checkFirstUseProducer(pins, { ...evidence, archive })).toEqual({ ok: false, reason: "archive" });
+  it("rejects a valid replacement archive with the same size and receipt pins but a different digest", () => {
+    const archive = (note: string) => zip(Buffer.from(JSON.stringify({ arm: pins.arm, pins: receiptPins, note })));
+    const evidence = fixture(archive("original"));
+    const replacement = archive("switched");
+    expect(replacement.byteLength).toBe(evidence.archive.byteLength);
+    expect(checkFirstUseProducer(pins, fixture(replacement))).toMatchObject({ ok: true });
+    expect(checkFirstUseProducer(pins, { ...evidence, archive: replacement })).toEqual({ ok: false, reason: "archive" });
   });
 
   it.each([
     { name: "nested/receipt.json", mode: 0o100644 },
     { name: "receipt.json", mode: 0o120777 },
   ])("rejects a hashed ZIP whose only member is not the expected regular receipt: %j", ({ name, mode }) => {
-    const evidence = fixture(storedZip(Buffer.from("payload"), name, mode));
+    const evidence = fixture(zip(Buffer.from("payload"), name, mode));
     expect(checkFirstUseProducer(pins, evidence)).toEqual({ ok: false, reason: "archive" });
   });
 
@@ -183,7 +200,7 @@ describe("first-use producer provenance", () => {
     { receipt: JSON.stringify({ arm: pins.arm, pins: { ...receiptPins, attempt: 1 } }) },
     { receipt: JSON.stringify({ arm: pins.arm, pins: { ...receiptPins, sourceHead: pins.prHead } }) },
   ])("rejects undecodable or differently pinned receipt bytes %j", ({ receipt }) => {
-    expect(checkFirstUseProducer(pins, fixture(storedZip(Buffer.from(receipt)))))
+    expect(checkFirstUseProducer(pins, fixture(zip(Buffer.from(receipt)))))
       .toEqual({ ok: false, reason: "receipt" });
   });
 });
