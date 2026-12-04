@@ -478,10 +478,9 @@ interface JobHistory {
 
 function compareButtonHistory(
   plan: CompactComparisonPlan, data: string, jobs: readonly JobHistory[], artifacts: readonly HostedArtifact[],
+  repeated: { readonly jobs: ReadonlySet<number>; readonly artifacts: ReadonlySet<number> },
 ) {
   const arms = plan.arms.map(({ name }) => name);
-  const repeatedJobs = duplicates(jobs.flatMap((entry) => entry.jobs.map(({ id }) => id)));
-  const repeatedArtifacts = duplicates(artifacts.map(({ id }) => id));
   const attempts = Array.from({ length: plan.pins.attempt }, (_, index) => {
     const attempt = index + 1;
     const pins = { ...plan.pins, attempt };
@@ -493,7 +492,7 @@ function compareButtonHistory(
       const [artifact] = uploads;
       const timing = { arm: arm.name, attempt, jobId: job?.id ?? null, artifactId: artifact?.id ?? null, elapsedMs: job?.elapsedMs ?? null };
       if (!hostedInventory({ ...plan, pins, arms: [arm] }, matches, uploads) ||
-        job === undefined || artifact === undefined || repeatedJobs.has(job.id) || repeatedArtifacts.has(artifact.id)) {
+        job === undefined || artifact === undefined || repeated.jobs.has(job.id) || repeated.artifacts.has(artifact.id)) {
         return { diagnostic: { ...timing, verdict: null, problem: "hosted" } };
       }
       const receipt = record(optionalEvidence(join(data, "receipts", name, "receipt.json")));
@@ -532,12 +531,19 @@ function hostedComparison(runtime: string, data: string): void {
   }).flat();
   const current = histories.filter(({ attempt }) => attempt === pins.attempt);
   const artifacts = hostedArtifacts(optionalEvidence(join(data, "artifacts.json")), pins, names);
+  const repeated = {
+    jobs: duplicates(histories.flatMap(({ jobs }) => jobs.map(({ id }) => id))),
+    artifacts: duplicates(artifacts.map(({ id }) => id)),
+  };
   const results = expected.map((plan) => {
     const { arms } = plan;
-    if (arms.length === button.names.length) return compareButtonHistory(plan, data, histories, artifacts);
+    if (arms.length === button.names.length) return compareButtonHistory(plan, data, histories, artifacts, repeated);
     const armNames = arms.map(({ name }) => name);
-    const jobs = current.filter(({ name }) => armNames.includes(name)).flatMap((entry) => entry.jobs);
-    const uploads = artifacts.filter((artifact) => armNames.some((name) => artifact.name === artifactName(name, pins.attempt)));
+    // Preserve the observed histories while excluding IDs claimed by more than one record from comparison evidence.
+    const jobs = current.filter(({ name }) => armNames.includes(name)).flatMap((entry) => entry.jobs)
+      .filter(({ id }) => !repeated.jobs.has(id));
+    const uploads = artifacts.filter((artifact) => !repeated.artifacts.has(artifact.id) &&
+      armNames.some((name) => artifact.name === artifactName(name, pins.attempt)));
     const receipts = arms.map(({ name }) => optionalEvidence(join(data, "receipts", artifactName(name, pins.attempt), "receipt.json")));
     return { arms: armNames, ...compareMutationCompactShadow(plan, receipts, jobs, uploads) };
   });
