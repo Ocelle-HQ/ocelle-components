@@ -102,6 +102,7 @@ describe("committed story file reads", () => {
     { field: "a different filename", replace: (entry: string) => entry.replace(file, "test/neighbor.test.ts") },
     { field: "a missing record terminator", replace: (entry: string) => entry.slice(0, -1) },
     { field: "a second listing record", replace: (entry: string) => entry.repeat(2) },
+    { field: "an extra terminator after the exact listing record", replace: (entry: string) => `${entry}\0` },
   ])("rejects $field in an otherwise normal tree listing", ({ replace }) => {
     withRepository("sha1", ({ git, historical }) => {
       const id = blobAt(git, historical, file);
