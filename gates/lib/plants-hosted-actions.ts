@@ -230,7 +230,9 @@ function actionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOpti
     if (matches.length !== 1 || step === undefined || !fields(step, { number: uploadStepNumber, name: expected.uploadStep,
       status: "completed", conclusion: "success" })) return undefined;
     const window = { start: timestamp(step.started_at), end: timestamp(step.completed_at) };
-    if (!(timestamp(job.started_at) <= window.start && window.start <= window.end && window.end <= timestamp(job.completed_at))) return undefined;
+    const { started_at: startedAt, completed_at: completedAt } = job;
+    if (typeof startedAt !== "string" || typeof completedAt !== "string"
+      || !(timestamp(startedAt) <= window.start && window.start <= window.end && window.end <= timestamp(completedAt))) return undefined;
     const artifacts = await inventory(reader, `${runPath}/artifacts`, "artifacts");
     const listed = artifacts === undefined ? undefined : uniqueName(artifacts, artifactName);
     if (listed === undefined || !isId(listed.id) || !isId(listed.size_in_bytes) || listed.size_in_bytes > maxDiscoveryArchiveBytes
@@ -254,7 +256,9 @@ function actionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOpti
       stepNumber: uploadStepNumber }, artifactId: upload.id, name: artifactName, digest: upload.digest,
       logSha256: createHash("sha256").update(rawLog).digest("hex"), logRecords: upload.logRecords }] };
     if (bindHostedPlantUpload(expected, observations) === undefined) return undefined;
-    return { binding: { upload, clocks }, observations, rawLog };
+    const producer = { id: job.id, name: jobName, headSha: apiPrHead, runId, attempt, status: "completed", conclusion: "success" as const,
+      startedAt, completedAt, upload: { artifactId: upload.id, digest: upload.digest } };
+    return { binding: { upload, clocks }, observations, rawLog, producer };
   }
 
   const admitsCurrent = async (binding: Admission): Promise<boolean> => {
@@ -277,7 +281,7 @@ function actionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOpti
     const manifest = bindHostedPlantPreparationManifest(approval, { bytes, log: snapshot.rawLog, observations: snapshot.observations });
     if (manifest === undefined || !(await admitsCurrent(snapshot.binding)) || acquisition !== pending) return undefined;
     admitted = snapshot.binding;
-    return { ...manifest, compressedBytes: snapshot.binding.upload.bytes };
+    return { ...manifest, compressedBytes: snapshot.binding.upload.bytes, job: { ...snapshot.producer, role: "preparation" } };
   }
 
   function verifyAdmission(binding: Admission, current: boolean): void {

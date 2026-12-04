@@ -109,7 +109,7 @@ async function fixture(variant?: "different preparation bytes" | "prefixed witne
         throw new Error("unexpected fixture route");
     }
   });
-  const options = { repository, workflowId, uploader, uploadStepNumber: 8, token: "fixture-only", fetch: fetcher };
+  const options = { repository, workflowId, uploader, uploadStepNumber: 8, discoveryUploadStepNumber: 8, token: "fixture-only", fetch: fetcher };
   const paths = { staging: join(source.root, "proof-staging"), extraction: join(source.root, "proof-extraction"), ready: join(source.root, "proof-ready") };
   const request = { tested, paths, approval: { upload: prep.expected, exporter: prep.exportStep, preparationId, caseId, caseInputBytesDigest, checkout: source.checkout },
     discovery: discovery.expected, overlayDigest, scheduledKeys, manifest };
