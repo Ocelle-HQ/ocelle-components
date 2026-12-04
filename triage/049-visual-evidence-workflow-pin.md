@@ -7,7 +7,9 @@ in_scope: [112]
 out_of_scope: [11, 40, 111]
 semver: none
 spec_prompt: "From #112 and triage/049-visual-evidence-workflow-pin.md, narrow the Visual evidence observer's audited CI workflow pin to the effective Visual job and the workflow settings that affect it. Prove through the offline observer integration that an unrelated job change leaves the observation working and that Visual or inherited contract drift still returns an ineligible receipt. Keep the existing setup and recorder pins, trusted Git and GitHub provenance, job inventory and fresh safeguards, and full required Visual CI. Coordinate the shared observer edit with release PR #121."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T00:42:31Z
 ---
 
 # Triage 049 — Narrow the Visual evidence workflow pin
