@@ -909,3 +909,53 @@ describe("rectangular host effects on workflow actions", () => {
     expect(inert().slice(0, 2), "an applied effect without paint proof cannot admit the action").toEqual([true, true]);
   });
 });
+
+it("keeps a full outline inside a local SVG rounded rect while rejecting a corner-cut peer", async () => {
+  const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+  const fixture = await customPaneFixture();
+  const { canvas, root, pane, map, outline, inert } = fixture;
+  const actionIds = ["target", "peer", "lower"];
+  const screenOutlines = actionIds.map(outline);
+  const [target, peer, lower] = screenOutlines.map((box) => localOutline(pane, box));
+  if (target === undefined || peer === undefined || lower === undefined) throw new Error("Missing the three native outlines");
+
+  const rx = 48;
+  const ry = 24;
+  const left = Math.min(target.left, lower.left) - rx - 8;
+  const top = peer.top - 4;
+  const right = peer.right + 4;
+  const bottom = Math.max(peer.bottom, lower.bottom) + ry + 8;
+  const rect = document.createElementNS(svg, "rect");
+  for (const [attribute, value] of Object.entries({ x: left, y: top, width: right - left, height: bottom - top, rx, ry })) {
+    rect.setAttribute(attribute, String(value));
+  }
+  await applyLocalSvg(fixture, "userSpaceOnUse", []);
+  const clip = root.getElementById("viewport-local-clip");
+  if (!(clip instanceof SVGClipPathElement)) throw new Error("Missing the local SVG clip definition");
+  clip.append(rect);
+  await refreshGeometry(canvas);
+
+  const vertices = (box: CanvasBounds): readonly (readonly [number, number])[] => [
+    [box.left, box.top], [box.right, box.top], [box.right, box.bottom], [box.left, box.bottom],
+  ];
+  // This rounded rectangle is convex, so all four vertices establish containment of the complete outline.
+  const inside = ([x, y]: readonly [number, number]): boolean => {
+    const centerX = Math.max(left + rx, Math.min(x, right - rx));
+    const centerY = Math.max(top + ry, Math.min(y, bottom - ry));
+    return ((x - centerX) / rx) ** 2 + ((y - centerY) / ry) ** 2 <= 1;
+  };
+  expect([rect.isConnected, rect.getRootNode() === root, rect.parentNode === clip]).toEqual([true, true, true]);
+  const computed = getComputedStyle(rect);
+  expect([computed.getPropertyValue("rx"), computed.getPropertyValue("ry")]).toEqual(["48px", "24px"]);
+  expect([target, peer, lower].map((box) => vertices(box).map(inside)))
+    .toEqual([[true, true, true, true], [true, false, true, true], [true, true, true, true]]);
+  expect(paintedPoints(fixture, [...corners(target), ...corners(peer), ...corners(lower)]))
+    .toEqual([true, true, true, true, true, false, true, true, true, true, true, true]);
+
+  const measured = canvasClipping(map);
+  expect(actionIds.map(outline)).toEqual(screenOutlines);
+  expect(measured.customClipInputs).toContain(rect);
+  expect(screenOutlines.map((box) => measured.containsCustomOutline(box)),
+    "the measured clip removes only the outline that crosses the actual rounded SVG corner").toEqual([true, false, true]);
+  expect(inert()).toEqual([false, true, false]);
+});
