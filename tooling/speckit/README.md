@@ -245,6 +245,8 @@ After each pilot ticket, attach the control and pilot links to its retrospective
 `unavailable`, which the review treats as blocking for any phase with behaviour, so the first feature
 must set up the test runner and fill these in.
 
+Without `focused_runner`, the shell fallback uses the configured test command's exit status. Return 0 when tests pass, 1 when an assertion fails, and 2 or another non-assertion status for usage, missing modules and other tooling errors. A failed setup command is itself unusable evidence. The fallback requires exit 1 at the recorded red, final base, and scaffold when present. `tdd-check.sh` writes and prints its JSON verdict on normal completion and returns process exit 0, so read the JSON `status` for the review result. The configured structured runner can also recognize a missing module on the final base when the final tests fail an assertion on the scaffold.
+
 ## Running the agent steps headless
 
 Each agent step is `claude -p`, which cannot answer permission prompts. `.claude/settings.json` allows
