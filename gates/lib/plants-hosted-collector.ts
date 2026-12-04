@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { derivePreparedCaseWork, partitionsPreparedCaseWork } from "./plants-hosted-plan.ts";
 import type { PreparedCaseWork } from "./plants-hosted-plan.ts";
+import { decodeHostedPlantDiscoveryArchive, maxDiscoveryArchiveBytes } from "./plants-hosted-transfer.ts";
 import { bindHostedPlantUpload } from "./plants-hosted-verdict.ts";
 import type { ExpectedHostedPlantUpload } from "./plants-hosted-verdict.ts";
 
@@ -16,11 +17,10 @@ interface DiscoveryRequest {
   readonly caseInputBytesDigest: string;
 }
 
-/** The trusted adapter owns real API pagination, job-log retrieval and safe data-only ZIP decoding. */
+/** The trusted adapter owns real API pagination, job-log retrieval and exact archive downloads. */
 interface DiscoverySource {
   readonly metadata: (expected: ExpectedHostedPlantUpload) => Promise<unknown>;
   readonly download: (source: { readonly repositoryId: number; readonly artifactId: number }) => AsyncIterable<Uint8Array>;
-  readonly decodeDataArchive: (compressed: Uint8Array) => unknown;
 }
 
 interface CollectedDiscovery {
@@ -28,8 +28,6 @@ interface CollectedDiscovery {
   readonly inventoryWitness: Fields;
   readonly discovery: { readonly jobId: number; readonly artifactId: number; readonly digest: string; readonly compressedBytes: number };
 }
-
-const maxDiscoveryArchiveBytes = 4 * 1024 * 1024;
 
 function fields(value: unknown): Fields | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Fields : undefined;
@@ -86,8 +84,13 @@ export async function collectPreparedPlantDiscovery(
   }
   if (archive === undefined) return badArchive;
 
+  let inventoryWitness: Fields | undefined;
   try {
-    const inventoryWitness = fields(source.decodeDataArchive(archive));
+    inventoryWitness = fields(await decodeHostedPlantDiscoveryArchive(archive));
+  } catch {
+    return { unresolved: "discovery upload does not contain valid bounded ZIP data" };
+  }
+  try {
     if (inventoryWitness === undefined || inventoryWitness.caseId !== casePlan.caseId || preparation.caseId !== casePlan.caseId
       || inventoryWitness.preparationId !== preparation.id || inventoryWitness.preparationArchiveDigest !== preparedUpload.digest
       || inventoryWitness.caseInputBytesDigest !== caseInputBytesDigest || preparation.caseInputBytesDigest !== caseInputBytesDigest
