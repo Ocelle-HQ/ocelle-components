@@ -7,7 +7,9 @@ in_scope: [40, 55]
 out_of_scope: [11, 23, 33, 38, 42, 56]
 semver: none
 spec_prompt: ""
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T18:04:12Z
 ---
 
 # Triage 072 — Continue first-use mutation evidence and button headroom
