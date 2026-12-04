@@ -250,16 +250,36 @@ describe("classifyBuild", () => {
     const unrelated = "—  Storybook exited with an error\nOriginal error:\nError: An unrelated failure\n";
     const direct = `${evaluation}${original}|  TypeError: Cannot read config settings\n${stack}`;
     const detailed = { exit: 2, lines: [`${configFailure} (TypeError: Cannot read config settings)`] };
+    const inlineDetail = "Error: Transform failed with 1 error: cannot read config settings";
+    const transform = "|  <stdin>:12:16: ERROR: Expected identifier but found \";\"\n";
     expect([
       run(direct),
       run("", direct),
+      run(`${evaluation}${original}|  Error: Transform failed with 12 errors:\n${transform}`),
+      run(`${evaluation}${original}|  ${inlineDetail}\n${transform}`),
       run(`${evaluation}${unrelated}`),
       run(`${evaluation}${original}|\n${unrelated}`),
       run(`${evaluation}${original}${generic}${stack}|  Error: A line after the stack\n`),
       run(evaluation, "Original error:\nError: An unrelated failure on stderr\n"),
+      run(`${evaluation}|  Extra context\n|  Error: An unrelated failure\n`),
+      run(`${evaluation}${original}|  Extra context before Error: Transform failed with 1 error:\n${transform}`),
+      run(`${evaluation}${original}${generic}|  Notes\u2028<stdin>:12:16: ERROR: Unrelated text\n`),
+      run(`${evaluation}${original}${generic}|  <stdin>:12:16: ERROR: Unrelated text\u2028notes\n`),
+      run(`${evaluation}${original}|  Notes before TypeError: An unrelated failure\n`),
+      run(`${evaluation}${original.trimEnd()}`),
+      run(`${evaluation}${original}${generic.trimEnd()}`),
     ].map((build) => printed(classifyBuild(build, okIndex)))).toEqual([
       detailed,
       detailed,
+      { exit: 2, lines: [configSyntax] },
+      { exit: 2, lines: [`${configFailure} (${inlineDetail})`] },
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
       wrappedOnly,
       wrappedOnly,
       wrappedOnly,

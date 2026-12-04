@@ -116,11 +116,31 @@ export function buildFindings(run: BuildRun): Finding[] {
   return [{ location: { path: manifestPath }, gate, rule: "build-error", message: `the build failed with exit code ${String(run.exitCode)} and named no file` }];
 }
 
+/** The original diagnostic immediately following Storybook's wrapped configuration message. */
+function configErrorDetail(lines: readonly string[]): string | undefined {
+  const block = lines.findIndex((line) => line !== "" && line !== "evaluate your .storybook/main.ts file.");
+  if (lines[block] !== "Original error:") return undefined;
+
+  const first = lines[block + 1];
+  // esbuild puts the useful text on the next line after its transform summary.
+  if (first?.match(/^Error: Transform failed with \d+ errors?:$/)) {
+    return lines[block + 2]?.match(/^.+:\d+:\d+: ERROR: (.+)$/)?.[1];
+  }
+  return first?.match(/^\w*Error: \S/) ? first : undefined;
+}
+
 /** Why a failed build could not run, before any finding: a signal ended it, or Storybook cannot evaluate its configuration. */
 function failedRunProblem(run: BuildRun): string | undefined {
   if (run.exitCode === null) return "the build was ended by a signal";
-  const unreadable = cleanLines(`${run.stdout}\n${run.stderr}`).find((line) => line.includes("MainFileEvaluationError"));
-  return unreadable === undefined ? undefined : `storybook/.storybook/main.ts cannot be evaluated (${unreadable})`;
+  for (const stream of [run.stdout, run.stderr]) {
+    const lines = cleanLines(stream);
+    const at = lines.findIndex((line) => line.includes("MainFileEvaluationError"));
+    const unreadable = lines[at];
+    if (unreadable === undefined) continue;
+    const detail = configErrorDetail(lines.slice(at + 1)) ?? unreadable;
+    return `storybook/.storybook/main.ts cannot be evaluated (${detail})`;
+  }
+  return undefined;
 }
 
 /** The gate's result from the build's run and, after a successful build, the built index's text. */
