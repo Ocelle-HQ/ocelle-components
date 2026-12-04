@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { plantInputDigests } from "../lib/plant-runner.ts";
+import { collectReadyPreparedPlantProof } from "../lib/plants-hosted-proof-front-door.ts";
 import { collectPreparedPlantProof } from "../lib/plants-hosted-proof-collector.ts";
 import { discoveryZip } from "./fixtures/plants-hosted-discovery-zip.ts";
 
@@ -22,7 +23,6 @@ const preparationId = "one-axe-proof";
 const caseId = "axe/pass-second-render";
 const storyIds = ["repository--inherited", "second-render--button"];
 const scheduledKeys = storyIds.flatMap((story) => ["light", "dark"].map((theme) => `${caseId}|${story}|${theme}`));
-const overlayDigest = "e".repeat(64);
 const sourceTime = "2026-12-04T07:02:28Z";
 const exporterTime = "2026-12-04T07:02:29Z";
 const uploadTime = "2026-12-04T07:02:30Z";
@@ -33,6 +33,8 @@ function checkout() {
   const root = mkdtempSync(join(tmpdir(), "ocelle-plants-proof-"));
   roots.push(root);
   cpSync(`gates/plants/${caseId}`, join(root, `gates/plants/${caseId}`), { recursive: true });
+  mkdirSync(join(root, ".github/workflows"), { recursive: true });
+  writeFileSync(join(root, workflow), "# local fixture only\n");
   const git = (...args: string[]) => execFileSync("/usr/bin/git", ["-c", "user.name=Proof", "-c", "user.email=proof@example.invalid", "-c", "commit.gpgsign=false", ...args],
     { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   git("init", "-q", "-b", "main");
@@ -47,7 +49,7 @@ function checkout() {
   git("commit", "--allow-empty", "-qm", "proof base");
   const base = git("rev-parse", "HEAD");
   git("merge", "-q", "--no-ff", "--no-edit", head);
-  return { root, checkout: { commit: git("rev-parse", "HEAD"), tree: git("rev-parse", "HEAD^{tree}"), parents: [base, head] }, pr: { number: 48, head, base } };
+  return { root, workflowBlob: git("rev-parse", `HEAD:${workflow}`), checkout: { commit: git("rev-parse", "HEAD"), tree: git("rev-parse", "HEAD^{tree}"), parents: [base, head] }, pr: { number: 48, head, base } };
 }
 
 async function fixture(variant?: "different preparation bytes" | "prefixed witness digest" | "different witness index" | "wrong case bytes") {
@@ -60,8 +62,14 @@ async function fixture(variant?: "different preparation bytes" | "prefixed witne
   const files = [{ path: "index.json", bytes: index.length, digest: `sha256:${digest(index)}` }];
   const manifest = Buffer.from(JSON.stringify({ schema: "hosted-plants-preparation-manifest/v1", preparationId, caseId, caseInputBytesDigest, checkout: source.checkout, files }));
   const prepZip = discoveryZip(index, { name: "index.json" });
+  const overlay = mkdtempSync(join(tmpdir(), "ocelle-plants-overlay-"));
+  roots.push(overlay);
+  const story = Buffer.from("pinned local input\n");
+  writeFileSync(join(overlay, "story.ts"), story);
+  const overlayFiles = [{ path: "story.ts", bytes: story.length, digest: `sha256:${digest(story)}` }];
+  const effectiveOverlayDigest = digest(Buffer.from(JSON.stringify([["story.ts", story.length, digest(story)]])));
   const witness = { schema: "hosted-plants-build-inventory/v1", source: "independent-post-overlay-discovery", caseId, preparationId, caseInputBytesDigest,
-    checkout: source.checkout, runId, attempt, inputDigest: overlayDigest, complete: true, storyIds: variant === "different witness index" ? storyIds.slice(1) : storyIds,
+    checkout: source.checkout, runId, attempt, inputDigest: effectiveOverlayDigest, complete: true, storyIds: variant === "different witness index" ? storyIds.slice(1) : storyIds,
     preparationArchiveDigest: `${variant === "prefixed witness digest" ? "sha256:" : ""}${digest(prepZip)}` };
   const discoveryZipBytes = discoveryZip(Buffer.from(JSON.stringify(witness)));
   const producer = (id: number, artifactId: number, name: string, archive: Buffer, preparation: boolean) => {
@@ -112,8 +120,16 @@ async function fixture(variant?: "different preparation bytes" | "prefixed witne
   const options = { repository, workflowId, uploader, uploadStepNumber: 8, discoveryUploadStepNumber: 8, token: "fixture-only", fetch: fetcher };
   const paths = { staging: join(source.root, "proof-staging"), extraction: join(source.root, "proof-extraction"), ready: join(source.root, "proof-ready") };
   const request = { tested, paths, approval: { upload: prep.expected, exporter: prep.exportStep, preparationId, caseId, caseInputBytesDigest, checkout: source.checkout },
-    discovery: discovery.expected, overlayDigest, scheduledKeys, manifest };
-  return { request, options, fetcher, root: source.root, paths, index, prep };
+    discovery: discovery.expected, overlayDigest: effectiveOverlayDigest, scheduledKeys, manifest };
+  const repo = { name: repository, id: repositoryId };
+  const workflowRef = `${repository}/${workflow}@refs/pull/48/merge`;
+  const workflowSha = source.checkout.commit;
+  const event = { event: "pull_request", repository: repo, headRepository: repo, baseRepository: repo, headRef: "refs/heads/proof-head",
+    baseRef: "refs/heads/main", ref: "refs/pull/48/merge", pullRequest: source.pr, checkout: source.checkout, runId, attempt,
+    workflow: { id: workflowId, path: workflow, ref: workflowRef, sha: workflowSha } };
+  const review = { headRef: event.headRef, baseRef: event.baseRef, workflowRef, workflowSha, workflowBlob: source.workflowBlob,
+    overlayRoot: overlay, overlayFiles, resources: { minFreeBytes: 128 * 1024 * 1024, overlay: { files: 1, expandedBytes: 4_096, fileBytes: 4_096 } } };
+  return { request, options, fetcher, root: source.root, paths, index, prep, ready: { event, review } };
 }
 
 afterEach(() => {
@@ -138,5 +154,33 @@ it.each(["different preparation bytes", "prefixed witness digest", "different wi
     const receivedDiscoveryLog = fetcher.mock.calls.some(([url]) => String(url) === `https://api.github.com${prefix}/actions/jobs/432/logs`);
     expect(receivedDiscoveryLog).toBe(variant === "prefixed witness digest" || variant === "different witness index");
     expect(fetcher.mock.calls.length === 0).toBe(variant === "wrong case bytes");
+  },
+);
+
+
+it("runs the collector only after the actual Git, overlay and injected event pins pass readiness", async () => {
+  const { root, request, options, ready, fetcher } = await fixture();
+  expect(await collectReadyPreparedPlantProof(root, request, options, ready)).toMatchObject({ inventory: { caseId, keys: scheduledKeys } });
+  expect(fetcher).toHaveBeenCalled();
+});
+
+it.each(["foreign head", "wrong merge ref", "no registered workflow", "different workflow blob", "wrong parent order", "wrong tree",
+  "checkout bytes changed", "wrong case bytes", "overlay changed", "extra overlay file", "insufficient space"] as const)(
+  "rejects %s without contacting Actions", async (variant) => {
+    const { root, request, options, ready, fetcher } = await fixture(variant === "wrong case bytes" ? variant : undefined);
+    const event = { ...ready.event, workflow: { ...ready.event.workflow } };
+    const review = { ...ready.review, resources: { ...ready.review.resources } };
+    if (variant === "foreign head") event.headRepository = { id: 211, name: "other/fork" };
+    if (variant === "wrong merge ref") event.ref = "refs/heads/main";
+    if (variant === "no registered workflow") event.workflow.id = 0;
+    if (variant === "different workflow blob") review.workflowBlob = "a".repeat(40);
+    if (variant === "wrong parent order") event.checkout = { ...event.checkout, parents: [...event.checkout.parents].reverse() };
+    if (variant === "wrong tree") event.checkout = { ...event.checkout, tree: "a".repeat(40) };
+    if (variant === "checkout bytes changed") writeFileSync(join(root, "proof.json"), "changed\n");
+    if (variant === "overlay changed") writeFileSync(join(review.overlayRoot, "story.ts"), "shifted local input\n");
+    if (variant === "extra overlay file") writeFileSync(join(review.overlayRoot, "extra.ts"), "unexpected local input\n");
+    if (variant === "insufficient space") review.resources.minFreeBytes = Number.MAX_SAFE_INTEGER;
+    expect(await collectReadyPreparedPlantProof(root, request, options, { event, review })).toHaveProperty("unresolved");
+    expect(fetcher).not.toHaveBeenCalled();
   },
 );
