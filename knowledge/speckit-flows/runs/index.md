@@ -22,8 +22,10 @@
 * [029-workflow-canvas](029-workflow-canvas.md) - Review rounds, findings and TDD checks per phase of 029-workflow-canvas, generated from its review files
 * [031-change-list-discovery](031-change-list-discovery.md) - Review rounds, findings and TDD checks per phase of 031-change-list-discovery, generated from its review files
 * [033-pane-step-indicator](033-pane-step-indicator.md) - Review rounds, findings and TDD checks per phase of 033-pane-step-indicator, generated from its review files
+* [039-workflow-studio-compositions](039-workflow-studio-compositions.md) - Review rounds, findings and TDD checks per phase of 039-workflow-studio-compositions, generated from its review files
 * [040-chrome-glyphs-initials](040-chrome-glyphs-initials.md) - Review rounds, findings and TDD checks per phase of 040-chrome-glyphs-initials, generated from its review files
-* [045-workflow-canvas-presentation](045-workflow-canvas-presentation.md) - Review rounds, findings and TDD checks per phase of 045-workflow-canvas-presentation, generated from its review files
+* [043-single-link-action-row](043-single-link-action-row.md) - Review rounds, findings and TDD checks per phase of 043-single-link-action-row, generated from its review files
+* [044-workflow-node-presentation](044-workflow-node-presentation.md) - Review rounds, findings and TDD checks per phase of 044-workflow-node-presentation, generated from its review files
 * [op-004-token-source-mutation](op-004-token-source-mutation.md) - Review rounds, findings and TDD checks per phase of op-004-token-source-mutation, generated from its review files
 * [op-015-mutation-shard-timeout](op-015-mutation-shard-timeout.md) - Review rounds, findings and TDD checks per phase of op-015-mutation-shard-timeout, generated from its review files
 * [op-016-plants-affected](op-016-plants-affected.md) - Review rounds, findings and TDD checks per phase of op-016-plants-affected, generated from its review files
@@ -31,3 +33,4 @@
 * [op-022-focus-trap-details-icon-name](op-022-focus-trap-details-icon-name.md) - Review rounds, findings and TDD checks per phase of op-022-focus-trap-details-icon-name, generated from its review files
 * [op-023-public-repo-hygiene](op-023-public-repo-hygiene.md) - Review rounds, findings and TDD checks per phase of op-023-public-repo-hygiene, generated from its review files
 * [op-032-workflow-hardening](op-032-workflow-hardening.md) - Review rounds, findings and TDD checks per phase of op-032-workflow-hardening, generated from its review files
+* [045-workflow-canvas-presentation](045-workflow-canvas-presentation.md) - Review rounds, findings and TDD checks per phase of 045-workflow-canvas-presentation, generated from its review files

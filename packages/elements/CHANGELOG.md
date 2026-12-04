@@ -5,6 +5,10 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
+**Compact workflow node cards (#117, MINOR).** Opt into a full-face selection button with type or provider
+text, a decorative icon and an optional token tint using `presentation`, `typeLabel`, `icon` and `iconTint`.
+The card preserves the stable selection request, host-managed focus and ordered accessible step context.
+
 **Initials account trigger (#91, MINOR).** A named `ocelle-button` can display one or two caller-supplied initials using its reflected `initials` property. It retains the native keyboard and activation behavior in standalone and personal-rail use.
 
 **Shared chrome icons (#91, MINOR).** Named controls can now use the `inbox`, `history`, `settings`, `notifications` and `appearance` glyphs in their decorative icon slots.
@@ -106,6 +110,10 @@ An enabled interactive `ocelle-pill-tag` truncates a text that does not fit with
 
 ### Added
 
+- **Single-link records (#90).** Set `layout="record"` on `ocelle-action-row` with a valid `href` for a full-row
+  native link with optional `trailing-text` and a localized `unread-label`. The current state emphasizes the title,
+  and unread adds its text to the accessible description without moving focus. These additions use the existing
+  `@ocelle/elements/ocelle-action-row.js` entry point.
 - **Selectable workflow steps (#72).** `ocelle-workflow-node` shows the supplied title, accountable role and
   outcomes, and sends `ocelle-workflow-node-select` with the stable step ID. The host owns selection and can
   coordinate Tab order with `selectionTabIndex`. Selected, waiting and invalid states can appear together.
@@ -417,6 +425,9 @@ An enabled interactive `ocelle-pill-tag` truncates a text that does not fit with
 
 ### Fixed
 
+- **Action row accessible names (#69).** Decorative leading and trailing artwork stays out of the accessibility
+  tree in button and link modes. The visible title supplies the fallback name, and a blank moved host attribute
+  clears its stored override.
 - `ocelle-dialog` and `ocelle-drawer`: a link or other focusable element inside a closed `<details>` is no longer
   counted as a Tab stop, so Tab from the summary of a closed `<details>` at the end of the panel wraps to the panel's
   first stop instead of leaving the dialog (op 022, #57).
