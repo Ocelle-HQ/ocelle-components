@@ -1722,7 +1722,7 @@ describe("generate(root) on the repository's element source", () => {
       timeline: { name: timeline?.name, tagName: timeline?.tagName, events: timeline?.events },
     }, "ocelle-timeline-event in the generated manifest, which now writes dist/ paths").toEqual({
       declarations: [["OcelleTimelineEvent"], ["OcelleEventTimeline"]],
-      exported: ["OcelleTimelineEvent"],
+      exported: ["OcelleTimelineEvent", "ocelle-timeline-event"],
       internal: false,
       event: { name: "OcelleTimelineEvent", tagName: "ocelle-timeline-event", events: [] },
       timeline: { name: "OcelleEventTimeline", tagName: "ocelle-event-timeline", events: [] },
@@ -2150,6 +2150,14 @@ interface GeneratedModule {
   exports?: Json[];
 }
 
+/** A copy of a JSON value with every object's keys in code-point order, as the generator serialises them. */
+function keysSorted(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(keysSorted);
+  if (value === null || typeof value !== "object") return value;
+  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return Object.fromEntries(entries.map(([key, inner]) => [key, keysSorted(inner)]));
+}
+
 /** The `define(<tag>, <Class>)` call of an element source, with `satisfies` unwrapped, or undefined. */
 function defineCall(text: string): { tag: string; name: string } | undefined {
   const call = /\bdefine\(\s*"([^"]+)"(?:\s+satisfies\s+[^,]+?)?\s*,\s*(\w+)\s*\)/.exec(text);
@@ -2178,7 +2186,7 @@ describe("generate(root) on the repository's element source: shipped paths and d
       const defined = (module.exports ?? []).filter((each) => each.kind === "custom-element-definition");
       tags.push(...defined.map((each) => String(each.name)));
       const call = defineCall(readFileSync(sourceFile(module.path), "utf8"));
-      found.push({ path: module.path, defined, call: call === undefined ? undefined : [definition(call.tag, call.name, module.path)] });
+      found.push({ path: module.path, defined, call: call === undefined ? undefined : [keysSorted(definition(call.tag, call.name, module.path))] });
     }
     expect(found.filter((each) => JSON.stringify(each.defined) !== JSON.stringify(each.call)).map((each) => each.path)).toEqual([]);
     expect(found.filter((each) => each.call === undefined).map((each) => each.path)).toEqual([]);
@@ -2246,5 +2254,36 @@ describe("generate(root) on a reference to another source (specs/045-manifest-di
       own("M", "dist/missing.js"),
       definition("ocelle-alpha", "E", "dist/ocelle-alpha.js"),
     ]);
+  });
+});
+
+// Phase 1 review round 1 (R1-03, R1-04, R1-05, R1-06): pins the rejection message of `sourcePath` and its anchoring, the
+// walk's `package` guard and the keeping of a raw definition export the module has no declaration for.
+describe("sourcePath(shipped): what it rejects, and the message (review round 1, R1-03, R1-04)", () => {
+  it.each(["src/x.ts", "dist/x.json", "dist/x.js.map"])("rejects %j with the message naming it, not only an Error", (input) => {
+    expect(outcome(() => sourcePath(input))).toEqual(new Error(`${input} is not a shipped dist/<p>.js path`));
+  });
+});
+
+describe("normalise(raw, names, exists): references the walk leaves alone, and exports it keeps (review round 1, R1-05, R1-06)", () => {
+  it("leaves a { module, package } reference as given and does not ask exists about it", () => {
+    const named = { kind: "js", name: "css", declaration: { name: "css", module: "./x.ts", package: "pkg" } };
+    const specifier = { kind: "js", name: "customElement", declaration: { name: "customElement", module: "lit/decorators.js", package: "lit" } };
+    const element = rawElement("A", "ocelle-a", { mixins: [{ name: "M", module: "keep.ts", package: "lit" }] });
+    const { exists, calls } = recording(["src/ocelle-a.ts"]);
+    const out = normalise(rawOf(rawModule("src/ocelle-a.ts", [element], [named, specifier, own("A", "src/ocelle-a.ts")])), [], exists);
+    const [module] = out.modules as Json[];
+    expect({ exports: module?.exports, mixins: ((module?.declarations ?? []) as Json[])[0]?.mixins, asked: [...new Set(calls)] }).toEqual({
+      exports: [named, specifier, own("A", "dist/ocelle-a.js"), definition("ocelle-a", "A", "dist/ocelle-a.js")],
+      mixins: [{ name: "M", module: "keep.ts", package: "lit" }],
+      asked: ["src/ocelle-a.ts"],
+    });
+  });
+
+  it("keeps a raw definition export for a tag the module declares no element for, after the definitions it generates", () => {
+    const stray = definition("ocelle-gone", "Gone", "src/ocelle-a.ts");
+    const raw = rawOf(rawModule("src/ocelle-a.ts", [rawElement("A", "ocelle-a")], [stray, own("A", "src/ocelle-a.ts")]));
+    const out = normalise(raw, [], recording(["src/ocelle-a.ts"]).exists);
+    expect(exportsOf(out, "dist/ocelle-a.js")).toEqual([own("A", "dist/ocelle-a.js"), definition("ocelle-a", "A", "dist/ocelle-a.js"), definition("ocelle-gone", "Gone", "dist/ocelle-a.js")]);
   });
 });
