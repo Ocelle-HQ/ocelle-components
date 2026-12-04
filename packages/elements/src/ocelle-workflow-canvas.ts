@@ -74,6 +74,7 @@ const navigationKeys: ReadonlySet<string> = new Set<WorkflowCanvasNavigationKey>
 const withoutScroll = { preventScroll: true };
 
 interface CanvasReveal extends WorkflowCanvasPendingReveal {
+  readonly action: HTMLButtonElement;
   readonly initiator: HTMLButtonElement | null;
   readonly relationship: WorkflowCanvasRelationship | null;
 }
@@ -364,7 +365,8 @@ export class OcelleWorkflowCanvas extends LitElement {
         flex-wrap: wrap;
         align-items: center;
         gap: var(--ocelle-space-2);
-        padding: var(--ocelle-space-2);
+        padding-inline: var(--ocelle-space-2);
+        padding-block: calc(var(--ocelle-space-1) + var(--ocelle-focus-offset) + var(--ocelle-focus-width));
         color: var(--ocelle-color-ink);
         background-color: var(--ocelle-color-sheet);
       }
@@ -401,7 +403,7 @@ export class OcelleWorkflowCanvas extends LitElement {
         max-inline-size: 100%;
         gap: var(--ocelle-space-1);
         padding: var(--ocelle-space-1) var(--ocelle-space-2);
-        padding-block-end: max(var(--ocelle-space-1), calc(var(--ocelle-focus-width) + var(--ocelle-focus-offset)));
+        padding-block-end: calc(var(--ocelle-focus-width) + var(--ocelle-focus-offset));
         color: var(--ocelle-color-ink);
         background-color: var(--ocelle-color-sheet);
       }
@@ -531,7 +533,7 @@ export class OcelleWorkflowCanvas extends LitElement {
         flex-wrap: wrap;
         align-self: stretch;
         gap: var(--ocelle-space-2);
-        padding-block: var(--ocelle-space-1);
+        padding-block: calc(var(--ocelle-focus-offset) + var(--ocelle-focus-width) + var(--ocelle-border-width));
         max-block-size: calc(4 * var(--ocelle-target-min));
         overflow: auto;
         list-style: none;
@@ -2071,23 +2073,37 @@ export class OcelleWorkflowCanvas extends LitElement {
     if (!(initiator instanceof HTMLButtonElement)) return;
     const map = this.#map;
     if (id === null || map === null || !this.#canReveal(id, relationship)) return;
-    initiator.focus(withoutScroll);
-    const focused = this.shadowRoot?.activeElement === initiator ? initiator : null;
+    const action = this.#actions().find(({ node }) => node.nodeId === id)?.button;
+    if (action === undefined) return;
+    const generation = this.#generation;
+    const verified = this.#canFocusControl(initiator);
+    if (verified) initiator.focus(withoutScroll);
+    else if (this.shadowRoot?.activeElement === initiator) this.#focusNamed(this.#navigator);
+    if (generation !== this.#generation) return;
+    const focused = verified && this.shadowRoot?.activeElement === initiator ? initiator : null;
     // A scripted Step reveal can request a viewport without acquiring focus.
     if (focused === null && (event.isTrusted || relationship !== null)) return;
     // Stryker disable next-line UpdateOperator: either direction stores the same current value in the sole pending reveal.
-    const pending: CanvasReveal = { nodeId: id, generation: ++this.#generation, focusEpoch: this.#focusEpoch, initiator: focused, relationship };
+    const pending: CanvasReveal = { nodeId: id, generation: ++this.#generation, focusEpoch: this.#focusEpoch, action, initiator: focused, relationship };
     this.#pendingReveal = pending;
     this.#continueReveal(pending, map);
   }
 
+  #keepRevealFocus(initiator: HTMLButtonElement): boolean {
+    const ownsFocus = this.shadowRoot?.activeElement === initiator;
+    if (ownsFocus && this.#canFocusControl(initiator)) return true;
+    this.#pendingReveal = null;
+    if (ownsFocus) this.#focusNamed(this.#navigator);
+    return false;
+  }
+
   #continueReveal(pending: CanvasReveal, map: SVGSVGElement): void {
-    const { nodeId: id, relationship, initiator } = pending;
+    const { nodeId: id, relationship, initiator, action } = pending;
     if (this.#pendingReveal !== pending) return;
-    const stillFocused = this.shadowRoot?.activeElement === initiator;
-    if ((initiator !== null && !stillFocused) || !this.#canReveal(id, relationship)) {
+    if (initiator !== null && !this.#keepRevealFocus(initiator)) return;
+    if (!this.#canReveal(id, relationship)) {
       this.#pendingReveal = null;
-      if (initiator !== null && stillFocused) this.#focusNamed(initiator.closest(".navigator"), "select");
+      if (initiator !== null) this.#focusNamed(initiator.closest(".navigator"), "select");
       return;
     }
     if (this.#renderedViewport !== this.viewport) {
@@ -2095,14 +2111,17 @@ export class OcelleWorkflowCanvas extends LitElement {
       return;
     }
     const actions = this.#actions();
+    if (!actions.some(({ button }) => button === action)) {
+      this.#pendingReveal = null;
+      return;
+    }
     const { contained, eligible, bounds } = this.#measureEligibility(actions, map);
     if (contained.has(id)) {
       this.#completeReveal(actions, contained, eligible);
       return;
     }
-    const action = actions.find(({ node }) => node.nodeId === id)?.button;
     const visible = [...bounds].flatMap(([nodeId, outline]) => eligible.has(nodeId) ? [outline] : []);
-    const viewport = action === undefined ? null : this.#withLiveClip(map,
+    const viewport = this.#withLiveClip(map,
       (clip) => canvasRevealViewport(canvasViewport(this.viewport), map, action, clip, visible),
       { legacy: true },
     );
@@ -2121,19 +2140,17 @@ export class OcelleWorkflowCanvas extends LitElement {
     const pending = this.#pendingReveal;
     if (pending === null) return;
     const { initiator, nodeId, relationship } = pending;
-    if (initiator === null || this.shadowRoot?.activeElement !== initiator) return;
-    if (this.#renderedViewport !== this.viewport || !this.#canReveal(nodeId, relationship)) return;
-    const surface = initiator.parentElement;
-    if (surface !== null && !this.#withLiveClip(surface, (clip) => clip.contains(initiator.getBoundingClientRect()), { legacy: true })) {
+    if (initiator === null || !this.#keepRevealFocus(initiator)) return;
+    if (this.#renderedViewport !== this.viewport) return;
+    const action = actions.find(({ button, node }) => button === pending.action && node.nodeId === nodeId);
+    if (action === undefined || !this.#canReveal(nodeId, relationship)) {
       this.#pendingReveal = null;
-      this.#focusNamed(this.renderRoot.querySelector(".navigator"));
-      initiator.blur();
       return;
     }
     const ready = workflowCanvasRevealTarget(pending, eligible, this.#generation, this.#focusEpoch);
     if (ready !== null) {
       this.#pendingReveal = null;
-      this.#focusAction(actions.find(({ node }) => node.nodeId === ready));
+      this.#focusAction(action);
     } else if (contained.has(nodeId) && this.#raisedId !== nodeId) {
       this.#raisedId = nodeId;
       this.requestUpdate();

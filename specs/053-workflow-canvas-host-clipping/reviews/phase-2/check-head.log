@@ -1,0 +1,4 @@
+{"mode":"head","revision":"e5057ee0959f196c8a5fb90e3918d3c4d66f03e1","input":"ee99ca6c9dd3280942262b5817bb821ecd33de62f4b63c9fa7446fdd7dc3107f","selected":[{"project":"elements-browser","file":"packages/elements/test/browser/workflow-canvas.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/workflow-canvas-fit-geometry.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/workflow-canvas.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":159.686}
+Failed to resolve dependency: lit/directives/class-map.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/if-defined.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/live.js, present in client 'optimizeDeps.include'
