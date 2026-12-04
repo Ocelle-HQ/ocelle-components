@@ -271,11 +271,11 @@ function fixture(options: FixtureOptions = {}) {
   });
   const tested = { repositoryId: 1001, workflow: ".github/workflows/plants-scaling-shadow.yml", runId, attempt,
     apiPrHead: head, pullRequests: [], pr: { number: 48, head, base }, checkout };
-  const preparedWork = fixturePreparedWork(tested, inventory.filter(({ gate, kind }) =>
-    (gate === "axe" || gate === "visual") && kind !== "error").map(({ caseId }) => {
+  const preparedWork = fixturePreparedWork(tested, inventory.filter(({ gate }) =>
+    gate === "axe" || gate === "visual").map(({ caseId, kind }) => {
     const folder = `gates/plants/${caseId}/`;
     const inputs = [...files].filter(([path]) => path.startsWith(folder)).sort(([first], [second]) => first < second ? -1 : 1);
-    return { caseId, caseInputBytesDigest: digest(JSON.stringify(inputs.map(([path, text]) => [path, Buffer.byteLength(text), digest(text)]))) };
+    return { caseId, earlyInputError: kind === "error" ? true as const : undefined, caseInputBytesDigest: digest(JSON.stringify(inputs.map(([path, text]) => [path, Buffer.byteLength(text), digest(text)]))) };
   }));
   const findings = options.structuralFindings ?? [];
   const evidence = {

@@ -216,7 +216,7 @@ interface FixtureWork {
 }
 
 type JobConclusion = "success" | "skipped" | "failure";
-type EvidenceVariant = "matching" | "mismatch" | "missing artifact" | "skipped" | "failed" | "stale" | "summary" | "mixed" | "shared omission" | "missing inventory" | "wrong case bytes" | "wrong preparation" | "incomplete partition" | "unproved partition omission";
+type EvidenceVariant = "matching" | "mismatch" | "missing artifact" | "skipped" | "failed" | "stale" | "summary" | "mixed" | "shared omission" | "missing inventory" | "wrong case bytes" | "wrong preparation" | "incomplete partition" | "unproved partition omission" | "missing early inventory" | "stale early inventory";
 
 function fixtureJobs(tested: { readonly attempt: number; readonly runId: number; readonly apiPrHead: string }) {
   const roles = [
@@ -336,12 +336,18 @@ async function verify(variant: EvidenceVariant) {
     }
     return receipt;
   });
-  const prepared = fixturePreparedWork(tested, ["visual", "axe"].flatMap((gate) => ["pass", "fail"].map((kind) => {
+  const prepared = fixturePreparedWork(tested, ["visual", "axe"].flatMap((gate) => ["pass", "fail", "error"].map((kind) => {
     const caseId = `${gate}/${kind}-basic`;
-    return { caseId, caseInputBytesDigest: caseBytesDigest(root, caseId) };
+    return { caseId, caseInputBytesDigest: caseBytesDigest(root, caseId), earlyInputError: kind === "error" ? true as const : undefined };
   })));
   const preparedWork = variant === "missing inventory" ? undefined : {
     ...prepared,
+    earlyInputCases: prepared.earlyInputCases.flatMap((entry) => {
+      if (entry.caseId !== "axe/error-basic") return [entry];
+      if (variant === "missing early inventory") return [];
+      if (variant === "stale early inventory") return [{ ...entry, attempt: entry.attempt - 1 }];
+      return [entry];
+    }),
     cases: prepared.cases.map((entry) => {
       if (entry.caseId !== "axe/pass-basic") return entry;
       if (variant === "wrong case bytes") return { ...entry, preparation: { ...entry.preparation, caseInputBytesDigest: inputDigest("different case") } };
@@ -382,6 +388,14 @@ describe("the native staged Plants verifier", () => {
     "refuses independent browser coverage with %s even when both receipts match", async (variant) => {
       expect(await verify(variant)).toMatchObject({ code: 2, evidence: { exit: 2, findings: [],
         unresolved: expect.arrayContaining([expect.stringMatching(/axe\/pass-basic.*(?:work|inventory)/i) as unknown]) as unknown,
+      } });
+    },
+  );
+
+  it.each(["missing early inventory", "stale early inventory"] as const)(
+    "refuses %s even when both receipts agree on an early browser refusal", async (variant) => {
+      expect(await verify(variant)).toMatchObject({ code: 2, evidence: { exit: 2, findings: [],
+        unresolved: expect.arrayContaining([expect.stringMatching(/axe\/error-basic.*(?:work|inventory)/i) as unknown]) as unknown,
       } });
     },
   );

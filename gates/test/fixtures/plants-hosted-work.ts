@@ -9,9 +9,10 @@ interface FixtureTested {
 
 /** Make the test fixtures' independent one-story build inventory without using either receipt. */
 export function fixturePreparedWork(
-  tested: FixtureTested, cases: readonly { readonly caseId: string; readonly caseInputBytesDigest: string }[],
+  tested: FixtureTested, cases: readonly { readonly caseId: string; readonly caseInputBytesDigest: string; readonly earlyInputError?: true }[],
 ) {
-  const jobs = cases.map(({ caseId }, index) => {
+  const runsBrowserWork = cases.filter(({ earlyInputError }) => earlyInputError !== true);
+  const jobs = runsBrowserWork.map(({ caseId }, index) => {
     const id = index + 1000;
     return {
       id, name: `prepare-${caseId}`, role: "preparation", headSha: tested.apiPrHead,
@@ -20,7 +21,7 @@ export function fixturePreparedWork(
       upload: { artifactId: id + 1000, digest: createHash("sha256").update(caseId).digest("hex") },
     };
   });
-  const casePlans = cases.flatMap(({ caseId, caseInputBytesDigest }, index) => {
+  const casePlans = runsBrowserWork.map(({ caseId, caseInputBytesDigest }, index) => {
     const producer = jobs[index];
     const role = caseId.split("/")[0];
     if (producer === undefined || (role !== "visual" && role !== "axe")) throw new Error("invalid browser fixture");
@@ -38,7 +39,10 @@ export function fixturePreparedWork(
       inventoryWitness: { schema: "hosted-plants-build-inventory/v1", source: "independent-post-overlay-discovery",
         checkout: tested.checkout, inputDigest, storyIds: ["sample"], complete: true, caseId, caseInputBytesDigest },
     };
-    return [{ caseId, role, preparationId, engines, preparation, scheduledKeys, omittedKeys: [] as string[] }];
+    return { caseId, role, preparationId, engines, preparation, scheduledKeys, omittedKeys: [] as string[] };
   });
-  return { jobs, cases: casePlans };
+  const earlyInputCases = cases.filter(({ earlyInputError }) => earlyInputError === true).map(({ caseId, caseInputBytesDigest }) => ({
+    caseId, caseInputBytesDigest, checkout: tested.checkout, runId: tested.runId, attempt: tested.attempt,
+  }));
+  return { jobs, cases: casePlans, earlyInputCases };
 }
