@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Finding } from "../lib/findings.ts";
-import { affectedInCiFindings, checkRegistry, ciJobs, fr020, parseRegistry, plantHelperJobs, plantJob, shardInPlantCheckFindings, skipContainerFindings } from "../lib/registry.ts";
+import { affectedInCiFindings, checkRegistry, ciJobNames, ciJobs, fr020, parseRegistry, plantHelperJobs, plantJob, shardInPlantCheckFindings, skipContainerFindings } from "../lib/registry.ts";
 import type { Gate } from "../lib/registry.ts";
 
 // The registry check of the plant job (research.md R-10, data-model.md § Gate): the gate ids of gates.json, the gate
@@ -351,5 +351,78 @@ describe("affectedInCiFindings (op 016)", () => {
   it("finds nothing for --affected in a job that is not a plant job", () => {
     const other = split(plan, shard, verdict).replace("pnpm run gate:lint", "pnpm run gate:plants -- --affected HEAD~1") + "  after:\n    steps:\n      - run: pnpm run gate:plants -- --affected HEAD~1\n";
     expect(affectedInCiFindings(other, "ci.yml")).toEqual([]);
+  });
+});
+
+describe("ciJobNames direct label boundaries", () => {
+  function declarations(value: string): readonly (string | undefined)[] | undefined {
+    return ciJobNames(`jobs:\n  check:\n    name:${value}\n`).get("check");
+  }
+
+  it.each([
+    ['    "Double label"   # more than one character', "Double label"],
+    ["  'Single label'\t\t# more than one character", "Single label"],
+    [' "Keep # text inside quotes"  \t', "Keep # text inside quotes"],
+    [" Plain label  \t# more than one character", "Plain label"],
+    [" Plain label\u00a0 \t# separate comment", "Plain label"],
+    [' Report "ready"', 'Report "ready"'],
+    [" Build:Ready # separate comment", "Build:Ready"],
+    [" Test#42 [stable] & verified @ release", "Test#42 [stable] & verified @ release"],
+  ])("reads the exact supported label in %j", (value, expected) => {
+    expect(declarations(value)).toEqual([expected]);
+  });
+
+  it.each([
+    "",
+    "    # no label",
+    "  !custom Tagged label",
+    "  &anchor Anchored label",
+    "  [flow, collection]",
+    "  Build: Queued",
+    "  ${{ matrix.name }}",
+    '  "${{ matrix.name }}"',
+    "  'unclosed",
+    '  "unclosed',
+    "  'unclosed prefix 'Valid tail'",
+    '  "Closed quote" trailing text',
+    '  "Backslash \\"quoted\\" label"',
+    "  'Escaped apostrophe: it''s ready'",
+    "  Plain name\n      continued",
+    '  "Quoted name\n      continued"',
+  ])("keeps the unsupported direct declaration in %j", (value) => {
+    expect(declarations(value)).toEqual([undefined]);
+  });
+
+  it("reports jobs in workflow order with their own direct declarations", () => {
+    const jobs = `name: Top-level workflow
+jobs:
+  nested:
+    display-name: Unrelated key at the direct depth
+    steps:
+      - name: Nested step
+        run: echo check
+  check:
+    "name": One space
+    steps: []
+  duplicate:
+    'name':   Several spaces
+    name:\tAnother static label
+    name: # No label
+  compact:
+    name:Compact label
+env:
+  name: Outside jobs
+`;
+    expect(ciJobs(jobs)).toEqual(["nested", "check", "duplicate", "compact"]);
+    expect([...ciJobNames(jobs)]).toEqual([
+      ["nested", []],
+      ["check", ["One space"]],
+      ["duplicate", ["Several spaces", "Another static label", undefined]],
+      ["compact", ["Compact label"]],
+    ]);
+  });
+
+  it("does not take a prefix of a direct label interrupted by a Unicode line separator", () => {
+    expect(declarations(" Plain prefix\u2028with trailing text")).toEqual([]);
   });
 });

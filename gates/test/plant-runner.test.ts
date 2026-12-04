@@ -1215,3 +1215,30 @@ describe("gateEntryImports and the cross-import pin (op 016, operator round 3)",
     expect(gateEntryImports).toEqual([{ entry: "prefix", importer: "brand-rules" }]);
   });
 });
+
+describe("affectedPlants shared registry fixture path boundaries", () => {
+  const plants = [{ name: "plants/fail-gate-without-entry" }, { name: "lint/pass" }, { name: "plants/pass-matching" }];
+
+  function select(path: string): Affected {
+    return affectedPlants({ plants, gates: ["lint"], changed: [path] });
+  }
+
+  it.each(["gates.json", "ci.yml", "ci-checks.md"])("selects both registry cases in inventory order for the shared %s", (file) => {
+    const path = `gates/plants/plants/pass-matching/${file}`;
+    const selection = select(path);
+    expect("plants" in selection ? [...selection.plants] : selection).toEqual([
+      ["plants/fail-gate-without-entry", path],
+      ["plants/pass-matching", path],
+    ]);
+  });
+
+  it("selects only the owning case when a suffix extends the shared fixture name", () => {
+    const path = "gates/plants/plants/pass-matching/ci-checks.md.notes";
+    expect(select(path)).toEqual({ plants: new Map([["plants/pass-matching", path]]) });
+  });
+
+  it("takes the unmapped full fallback for a shared-file name with a different path prefix", () => {
+    const path = "other/gates/plants/plants/pass-matching/ci-checks.md";
+    expect(select(path)).toEqual({ full: { path, reason: "not mapped" } });
+  });
+});

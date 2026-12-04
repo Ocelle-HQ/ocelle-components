@@ -1,6 +1,9 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { plants } from "../bin/plants.ts";
+import { plants, run } from "../bin/plants.ts";
 import type { PlantRun, PlantTools } from "../bin/plants.ts";
 import type { Context, Io } from "../lib/cli.ts";
 
@@ -45,12 +48,19 @@ function recorded(gateId: string, plant: string): PlantRun {
   return { exit: 2, stdout: [], stderr: [`${gateId}: could not run: x`] };
 }
 
-async function job(files: Map<string, string>, unreadable?: string): Promise<{ code: number; out: string[] }> {
+async function job(files: Map<string, string>, unreadable?: string, reads?: string[]): Promise<{ code: number; out: string[] }> {
   const out: string[] = [];
   const below = (dir: string): string[] => [...files.keys()].filter((path) => path.startsWith(`${dir}/`)).map((path) => path.slice(dir.length + 1));
+  const read = (path: string): string | undefined => {
+    reads?.push(path);
+    return files.get(path);
+  };
   const tools: PlantTools = {
-    read: (path) => Promise.resolve(files.get(path)),
-    ...(unreadable === undefined ? {} : { readRegistryInput: (path) => Promise.resolve(path === unreadable ? { cause: `${path} cannot be read` } : files.get(path)) }),
+    read: (path) => Promise.resolve(read(path)),
+    ...(unreadable === undefined ? {} : { readRegistryInput: (path) => {
+      const content = read(path);
+      return Promise.resolve(path === unreadable ? { cause: `${path} cannot be read` } : content);
+    } }),
     dirs: (path) => Promise.resolve([...new Set(below(path).filter((p) => p.includes("/")).map((p) => String(p.split("/")[0])))].sort().reverse()),
     files: (path) => Promise.resolve(below(path)),
     runPlant: (gate, plant) => Promise.resolve(recorded(gate.id, plant)),
@@ -252,7 +262,7 @@ describe("plants: live CI contract", () => {
     files.set(contractPath, text);
     const { code, out } = await job(files);
     expect({ code, first: out[0]?.split(": plants: ")[1], total: out.length }).toEqual({
-      code: 1, first: expect.stringMatching(/^invalid-ci-contract: /), total: 2,
+      code: 1, first: expect.stringMatching(/^invalid-ci-contract: /) as unknown, total: 2,
     });
     expect(out[0]).toMatch(problem);
   });
@@ -302,7 +312,7 @@ describe("plants: live CI contract", () => {
 
   it("reports a declared helper absent from the workflow's job map", async () => {
     const files = world();
-    files.set(workflowPath, workflow.replace(/^  plants-plan:\n(?: {4}.*\n)*/m, ""));
+    files.set(workflowPath, workflow.replace(/^ {2}plants-plan:\n(?: {4}.*\n)*/m, ""));
     expect(await job(files)).toEqual({
       code: 1, out: [`${workflowPath}: plants: no-ci-helper: declared helper plants-plan has no CI job`, "plants: 1 problem in 56 plants"],
     });
@@ -320,5 +330,100 @@ describe("plants: live CI contract", () => {
       code: 1,
       out: [`${contractPath}: plants: contract-missing-helper: helper row for unit-tests-full is missing`, "plants: 1 problem in 56 plants"],
     });
+  });
+});
+
+describe("registry fixture input selection", () => {
+  const folder = "gates/plants/plants/pass-local-choice";
+  const matching = "gates/plants/plants/pass-matching";
+  const contents = { "gates.json": registryText, "ci.yml": workflow, "ci-checks.md": contract };
+  const shared = [`${matching}/gates.json`, `${matching}/ci.yml`];
+
+  it.each([
+    { label: "only the contract is local", inputs: ["ci-checks.md"], borrow: true, cause: undefined },
+    { label: "only the registry is missing", inputs: ["ci.yml", "ci-checks.md"], borrow: false, cause: "gates.json is missing" },
+    { label: "only the workflow is missing", inputs: ["gates.json", "ci-checks.md"], borrow: false, cause: "ci.yml is missing" },
+    { label: "all three inputs are missing", inputs: [], borrow: false, cause: "gates.json is missing" },
+    { label: "all three inputs are local", inputs: ["gates.json", "ci.yml", "ci-checks.md"], borrow: false, cause: undefined },
+  ] as const)("keeps executable input selection exact when $label", async ({ inputs, borrow, cause }) => {
+    const files = world();
+    files.set(`${folder}/plant.json`, pass);
+    for (const input of inputs) files.set(`${folder}/${input}`, contents[input]);
+    const reads: string[] = [];
+
+    expect(await job(files, undefined, reads)).toEqual(cause === undefined
+      ? { code: 0, out: ["plants: 57 plants of 18 gates and the registry judged, every plant as expected"] }
+      : { code: 1, out: [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${cause})`, "plants: 1 problem in 57 plants"] });
+    expect(reads.filter((path) => shared.includes(path))).toEqual(borrow ? [...shared, ...shared] : shared);
+  });
+
+  it("keeps an unreadable registry distinct from a missing one when a local contract exists", async () => {
+    const files = world();
+    files.set(`${folder}/plant.json`, pass);
+    files.set(`${folder}/ci-checks.md`, contract);
+    const unreadable = `${folder}/gates.json`;
+    const reads: string[] = [];
+
+    expect(await job(files, unreadable, reads)).toEqual({
+      code: 1,
+      out: [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${unreadable} cannot be read)`, "plants: 1 problem in 57 plants"],
+    });
+    expect(reads.filter((path) => shared.includes(path))).toEqual(shared);
+  });
+});
+
+describe("ordinary Plants entry with real registry inputs", () => {
+  const name = "plants/pass-local-override";
+  const folder = `gates/plants/${name}`;
+  const descriptor = `${folder}/plant.json`;
+  const localContract = `${folder}/ci-checks.md`;
+
+  it.each([
+    { kind: "absent", failure: false },
+    { kind: "a regular file", failure: false },
+    { kind: "a readable symlink", failure: false },
+    { kind: "a directory", failure: true },
+    { kind: "a dangling symlink", failure: true },
+  ] as const)("distinguishes a registry contract override that is $kind", async ({ kind, failure }) => {
+    const root = mkdtempSync(join(tmpdir(), "ocelle-plants-input-"));
+    try {
+      const files = world();
+      files.set(descriptor, pass);
+      files.set(`${folder}/gates.json`, registryText);
+      files.set(`${folder}/ci.yml`, workflow);
+      if (kind === "a regular file" || kind === "a readable symlink") {
+        files.set("gates/plants/plants/pass-matching/ci-checks.md", "A different, invalid shared contract.\n");
+      }
+      for (const [path, content] of files) {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), content);
+      }
+      const override = join(root, localContract);
+      if (kind === "a regular file") writeFileSync(override, contract);
+      if (kind === "a readable symlink") symlinkSync(join(root, contractPath), override);
+      if (kind === "a directory") mkdirSync(override);
+      if (kind === "a dangling symlink") symlinkSync("absent-contract.md", override);
+      const git = (...args: string[]): void => {
+        execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: root, stdio: "ignore" });
+      };
+      git("init", "-q");
+      git("add", "-A");
+      git("commit", "-qm", "registry case");
+      writeFileSync(join(root, descriptor), JSON.stringify({ expect: "pass", why: "Select only the local override" }));
+
+      const stdout: string[] = [];
+      const stderr: string[] = [];
+      const io: Io = { cwd: root, env: process.env, out: (line) => stdout.push(line), err: (line) => stderr.push(line) };
+      const code = await run(["--root", root, "--affected", "HEAD"], io);
+      expect({ code, stdout, stderr: stderr.map((line) => line.replace(/^(note: plant time: .+): \d+\.\d s$/, "$1: <s> s")) }).toEqual({
+        code: failure ? 1 : 0,
+        stdout: failure
+          ? [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${localContract} cannot be read)`, "plants: 1 problem in 1 plant (affected since HEAD; not the Plants check)"]
+          : ["plants: affected since HEAD: 1 of 57 plants judged, every plant as expected; not the Plants check"],
+        stderr: [`note: affected: ${name}, by ${descriptor}`, `note: plant time: ${name}: <s> s`],
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

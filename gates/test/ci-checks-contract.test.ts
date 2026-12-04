@@ -35,3 +35,205 @@ it.each([
   const edited = contract.replace(section, `${lines.join("\n")}\n${section}`);
   expect(checkCiContract({ registry, workflow, workflowPath, contract: edited, contractPath: ciContractPath })).toEqual(finding);
 });
+
+const required = "## Required checks";
+const requiredHeader = "| Check | Job id | Job runs | Checkout and limits |";
+const requiredRule = "| :--- | :---: | ---: | --- |";
+const typecheckRow = "| Typecheck | `typecheck` | Describe the command | |";
+const extraTable = ["A | B", "--- | ---", "X | Y"];
+
+function check(edited: string, ci = workflow) {
+  return checkCiContract({ registry, workflow: ci, workflowPath, contract: edited, contractPath: ciContractPath });
+}
+
+function invalid(message: string) {
+  return [{ location: { path: ciContractPath }, gate: "plants", rule: "invalid-ci-contract", message }];
+}
+
+function afterRequired(lines: readonly string[]): string {
+  return contract.replace(section, `${lines.join("\n")}\n\n${section}`);
+}
+
+it.each([
+  { name: "raw text with a case-insensitive end", open: "<PRE class=example>", close: "</pRe>" },
+  { name: "raw text starting with only a tag name", open: "<textarea", close: "</textarea>" },
+  { name: "a raw HTML comment", open: "<!-- A block example", close: "-->" },
+  { name: "a processing instruction", open: "<?example", close: "?>" },
+  { name: "a declaration", open: "<!EXAMPLE", close: ">" },
+  { name: "CDATA", open: "<![CDATA[", close: "]]>" },
+  { name: "an ordinary HTML opening tag", open: "<DiV class=example>", close: "" },
+  { name: "an ordinary HTML closing tag", open: "</div>", close: "" },
+  { name: "an ordinary HTML tag without a delimiter on the first line", open: "<section", close: "" },
+  { name: "an ordinary HTML tag followed immediately by its closing angle", open: "<section>", close: "" },
+  { name: "a standalone custom tag", open: '<docs-sample title="example">', close: "" },
+  { name: "a standalone closing custom tag", open: "</docs-sample>", close: "" },
+] as const)("hides an inventory inside $name and exposes the following table", ({ open, close }) => {
+  const hidden = [open, required, ...extraTable, close, ""];
+  expect(check(afterRequired(hidden))).toEqual([]);
+  expect(check(afterRequired([...hidden, ...extraTable]))).toEqual(duplicate);
+});
+
+it.each([
+  { name: "a processing marker inside ordinary text", text: "A <?example marker mentioned in prose" },
+  { name: "a declaration marker inside ordinary text", text: "A <!EXAMPLE marker mentioned in prose" },
+  { name: "a CDATA marker inside ordinary text", text: "A <![CDATA[ marker mentioned in prose" },
+  { name: "a known HTML tag inside ordinary text", text: "A <section> marker mentioned in prose" },
+  { name: "a raw text tag with additional letters", text: "<prelude> is a custom tag in this paragraph" },
+  { name: "a custom tag continuing a paragraph", text: "A paragraph is open\n<docs-sample>" },
+] as const)("keeps the next heading visible after $name", ({ text }) => {
+  expect(check(afterRequired([text, required]))).toEqual(invalid("## Required checks must appear exactly once"));
+});
+
+it.each([
+  { name: "a blank line", preceding: ["Ordinary prose", ""] },
+  { name: "an ATX heading", preceding: ["### Example"] },
+  { name: "a block quote", preceding: ["> Example"] },
+  { name: "a thematic rule", preceding: ["* * *"] },
+  { name: "a raw text block", preceding: ["<pre>", "</pre>"] },
+  { name: "a fenced example", preceding: ["~~~~", "A sample", "~~~~"] },
+] as const)("recognizes a standalone HTML block after $name", ({ preceding }) => {
+  expect(check(afterRequired([...preceding, "<docs-sample>", required, ""]))).toEqual([]);
+});
+
+it.each([
+  ["    Gate IDs: 999", "four spaces"],
+  ["\tGate IDs: 999", "a tab"],
+  ["  \tGate IDs: 999", "spaces followed by a tab"],
+] as const)("keeps an indented count out of the live inventory with %s (%s)", (line) => {
+  expect(check(contract.replace("Gate IDs: 18", `${line}\n\nGate IDs: 18`))).toEqual([]);
+});
+
+it.each([
+  { open: "~~~~md", inner: ["~~~", required, "~~~~ suffix", required], close: "~~~~~\t" },
+  { open: "```md", inner: ["~~~", required, "``` suffix", required], close: "````  " },
+] as const)("ignores lookalike headings before a valid closing fence for $open", ({ open, inner, close }) => {
+  expect(check(afterRequired([open, ...inner, close]))).toEqual([]);
+  expect(check(afterRequired([open, ...inner, close, "", ...extraTable]))).toEqual(duplicate);
+});
+
+it.each(["A mid-line ~~~ marker", "```info`code", "    ~~~"])("leaves a later heading visible after the non-fence %s", (text) => {
+  expect(check(afterRequired([text, required]))).toEqual(invalid("## Required checks must appear exactly once"));
+});
+
+it.each(["<!-- Note -->", "<?example?>", "<!EXAMPLE>", "<![CDATA[example]]>", "<pre>example</pre>", "    An example", "~~~\n~~~"])(
+  "ends the canonical table before the block %s without reading it as an extra row",
+  (block) => {
+    const edited = contract.replace(`\n\n${section}`, `\n${block}\n\n${section}`);
+    expect(check(edited)).toEqual([]);
+  },
+);
+
+it.each(["A ``<!-- literal -->`` example", "A `` ` <!-- literal `` example", "A `` an <!-- example `` with trailing prose"])(
+  "leaves a subsequent inventory visible after literal inline code in %s",
+  (text) => {
+    expect(check(afterRequired([text, "", ...extraTable, "-->"]))).toEqual(duplicate);
+  },
+);
+
+it("keeps an unclosed inline comment hidden until its actual later terminator", () => {
+  expect(check(afterRequired(["x<!--", required, ...extraTable, "-->"]))).toEqual([]);
+  expect(check(afterRequired(["x<!--", required, ...extraTable, "-->", "", ...extraTable]))).toEqual(duplicate);
+});
+
+it("keeps subsequent comments active after equal-length inline code and inert after an escaped less-than sign", () => {
+  const hidden = ["A ``example text``<!--", required, "-->"];
+  expect(check(afterRequired(hidden))).toEqual([]);
+  expect(check(afterRequired(["A \\<!-- escape", required]))).toEqual(invalid("## Required checks must appear exactly once"));
+});
+
+it.each([
+  { token: "\t 18", finding: [] },
+  { token: " 123", finding: [{ location: { path: ciContractPath }, gate: "plants", rule: "contract-gate-count", message: "Gate IDs is 123, expected 18" }] },
+  { token: " 0", finding: [{ location: { path: ciContractPath }, gate: "plants", rule: "contract-gate-count", message: "Gate IDs is 0, expected 18" }] },
+  ...[" +18", " -18", "018", " 018", "\u00a0 18", " prefix 18", " 18 extra", " 9007199254740992"].map((token) => ({
+    token, finding: invalid("Gate IDs must appear once before the table as a canonical nonnegative decimal integer"),
+  })),
+])("checks the exact spelling and value of a gate count with token $token", ({ token, finding }) => {
+  expect(check(contract.replace("Gate IDs: 18", `Gate IDs:${token}`))).toEqual(finding);
+});
+
+it("requires the count before the visible canonical table", () => {
+  const edited = contract.replace("Gate IDs: 18\n", "").replace(section, `Gate IDs: 18\n\n${section}`);
+  expect(check(edited)).toEqual(invalid("Gate IDs must appear once before the table as a canonical nonnegative decimal integer"));
+});
+
+it("uses exactly the two named level-two sections and detects duplicates", () => {
+  expect(check(`${contract}\n\n## Other notes\n\n${requiredHeader}\n${requiredRule}\n\n## Other notes\n\nAnother explanation.\n`)).toEqual([]);
+  expect(check(afterRequired([required]))).toEqual(invalid("## Required checks must appear exactly once"));
+  expect(check(`${contract}\n\n${section}\n`)).toEqual(invalid("## Helper jobs must appear exactly once"));
+  expect(check(contract.replace(required, "### Required checks"))).toEqual(invalid("## Required checks must appear exactly once"));
+  expect(check(contract.replace(section, "## General helpers"))).toEqual(invalid("## Helper jobs must appear exactly once"));
+});
+
+it.each([
+  { row: "| Typecheck | `typecheck` | A \\| B \\| C | |", finding: [] },
+  { row: "| Typecheck | `typecheck` | A \\\\| B | |", finding: invalid("Required checks table row must have 4 columns") },
+  { row: "| Typecheck | `typecheck` | A \\\\\\| B | |", finding: [] },
+  { row: "| Typecheck | `typecheck` | A | \\|", finding: invalid("Required checks table row must have 4 columns") },
+  { row: "| Typecheck | `typecheck` | Describe the command |", finding: invalid("Required checks table row must have 4 columns") },
+  { row: "| Typecheck | `typecheck` | Describe the command |  ", finding: invalid("Required checks table row must have 4 columns") },
+  { row: "| Typecheck | `typecheck` | Describe the command", finding: invalid("Required checks table row must have outer pipes") },
+  { row: "Typecheck | `typecheck` | Describe the command | |", finding: invalid("Required checks table row must have outer pipes") },
+] as const)("uses the exact outer pipes and source escape parity in $row", ({ row, finding }) => {
+  expect(check(contract.replace(typecheckRow, row))).toEqual(finding);
+});
+
+it.each([
+  { line: "|:---|:---:|---:|---|", finding: [] },
+  { line: "   |\t:---  |  :---: \t|---:|---\t|\t", finding: [] },
+  ...["word |---|---|---|---|", "|---|---|---|---| tail", "|---|---|---|--- |\u00a0", "|---|---|---|"].map((line) => ({
+    line, finding: invalid("Required checks has a malformed table delimiter"),
+  })),
+])("uses raw ASCII delimiter syntax in $line", ({ line, finding }) => {
+  expect(check(contract.replace(requiredRule, line))).toEqual(finding);
+});
+
+it.each(["`typecheck` literal", "prefix `typecheck`", "`typecheck` `other`"])("rejects an extra token around the required job ID %s", (id) => {
+  expect(check(contract.replace("`typecheck`", id))).toEqual(invalid("Required checks table row must contain one backtick-delimited workflow job ID"));
+});
+
+it.each(["", "**Typecheck**", "Typecheck\tname"])("requires a nonempty plain-text display label for %j", (label) => {
+  expect(check(contract.replace(typecheckRow, typecheckRow.replace("Typecheck", label)))).toEqual(invalid("Required checks table labels must be plain text"));
+});
+
+it("keeps separate syntax diagnostics for the two inventory tables and supports CRLF", () => {
+  expect(check(contract.replaceAll("\n", "\r\n"))).toEqual([]);
+  expect(check(contract.replace("Gate IDs: 18", "Gate IDs:\r18"))).toEqual(invalid("CI contract contains a bare carriage return. Use LF or CRLF"));
+  expect(check(contract.replace(requiredHeader, "| Different | Job id | Job runs | Checkout and limits |"))).toEqual(invalid("Required checks has no matching table header"));
+  expect(check(contract.replace("| Job id | Runs | Checkout and limits |", "| Different | Runs | Checkout and limits |"))).toEqual(invalid("Helper jobs has no matching table header"));
+  expect(check(contract.replace("`mutation-plan`", "prefix `mutation-plan`"))).toEqual(invalid("Helper jobs table row must contain one backtick-delimited workflow job ID"));
+});
+
+it("reports the missing actual workflow job name through the contract comparison", () => {
+  const ci = workflow.replace("  typecheck:\n", "  unrelated-typecheck:\n");
+  expect(check(contract, ci)).toEqual([{ location: { path: workflowPath }, gate: "plants", rule: "ci-check-name", message: "CI job typecheck has no direct name" }]);
+});
+
+it.each(["<div class=example>", "<section>"])("allows the ordinary HTML block %s to interrupt a paragraph", (open) => {
+  expect(check(afterRequired(["An ordinary paragraph", open, required, ""]))).toEqual([]);
+});
+
+it("recognizes a standalone custom HTML block at the start of the document", () => {
+  expect(check(`<docs-sample>\n${required}\n\n${contract}`)).toEqual([]);
+});
+
+it("allows a backtick in the info string of a tilde fence", () => {
+  expect(check(afterRequired(["~~~~info`code", required, "~~~~"]))).toEqual([]);
+});
+
+it("ends the table at an inline comment that continues onto the next line", () => {
+  const lastRow = "| Plants | `plants` | Describe the command | |";
+  const edited = contract.replace(lastRow, "| Plants | `plants` | Describe the command <!-- | |\nContinued comment\n-->");
+  expect(check(edited)).toEqual([]);
+});
+
+it("recognizes an inline comment between separate backtick runs", () => {
+  expect(check(afterRequired(["A `` long inline text `` <!-- comment `` suffix", required, "-->"]))).toEqual([]);
+});
+
+it.each([
+  { name: "a Unicode line separator", separator: "\u2028" },
+  { name: "a Unicode paragraph separator", separator: "\u2029" },
+])("hides a fenced heading when its info string contains $name", ({ separator }) => {
+  expect(check(afterRequired([`~~~~info${separator}tail`, required, "~~~~"]))).toEqual([]);
+});
