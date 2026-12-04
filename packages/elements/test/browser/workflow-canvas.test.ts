@@ -4338,17 +4338,22 @@ describe("workflow canvas rectangular host effects in the strict-CSP aggregate",
     expect(await samplePaint(), "the applied host effect changes the real swatch pixels").not.toEqual(originalPaint);
     expect(await builtRectangularGeometry(canvas)).toEqual(geometry);
     expect(await requests(page)).toEqual([]);
+    expect(await controlledState(canvas), "applying the host effect does not move or edit the canvas").toEqual(before);
     await page.getByRole("button", { name: "Reveal step" })
       .evaluate((button: HTMLButtonElement) => { button.focus({ preventScroll: true }); });
+    expect(await controlledState(canvas)).toEqual(before);
     await page.keyboard.press("Tab");
     const focused = await focusedId(page);
-    const gesture = await rectangularClick(page, geometry.review.intersection);
+    const afterKeyboard = await controlledState(canvas);
+    expect({ ...afterKeyboard, scroll: before.scroll }, "native Tab navigation preserves the controlled canvas inputs").toEqual(before);
+    const visiblePart = (await builtRectangularGeometry(canvas)).review.intersection;
+    const gesture = await rectangularClick(page, visiblePart);
 
     expect(await canvasActionNames(page)).toEqual([]);
     expect(focused).toBeNull();
     expect(await rectangularInput(canvas)).toEqual(expect.arrayContaining([gesture]));
     expect(await requests(page)).toEqual([]);
-    expect(await controlledState(canvas)).toEqual(before);
+    expect(await controlledState(canvas), "the blocked pointer input retains the host state after Tab").toEqual(afterKeyboard);
     expect(await finish()).toEqual(clean);
   });
 });
