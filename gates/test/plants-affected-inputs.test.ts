@@ -37,7 +37,7 @@ afterEach(async () => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-function fixture() {
+function fixture(env: NodeJS.ProcessEnv = process.env) {
   const at = realpathSync(mkdtempSync(join(tmpdir(), "ocelle-affected-inputs-")));
   roots.push(at);
   const file = (path: string, content: string | Uint8Array): void => {
@@ -45,9 +45,9 @@ function fixture() {
     mkdirSync(dirname(absolute), { recursive: true });
     writeFileSync(absolute, content);
   };
-  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: at, encoding: "utf8" });
-  const commit = (): string => {
-    git("init", "-q");
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: at, encoding: "utf8", env });
+  const commit = (...initArgs: readonly string[]): string => {
+    git("init", "-q", ...initArgs);
     git("add", "-A");
     git("commit", "-qm", "affected inputs fixture");
     git("tag", "phase-base");
@@ -334,6 +334,58 @@ describe("op 059 changed Git inputs", () => {
     vi.mocked(runTool).mockResolvedValueOnce(result(`${stdout}\n`));
     expect(await changedInputs(at, "phase-base", process.env)).toEqual({ cause: "--affected phase-base does not resolve to a commit; pass the phase's base.sha" });
     expect(vi.mocked(runTool).mock.calls.map(([, args]) => args[0])).toEqual(["rev-parse"]);
+  });
+
+  it("rejects a failed Git resolution even with a valid commit on stdout", async () => {
+    const { at, file, commit } = fixture();
+    file("README.md", "An ordinary project\n");
+    const base = commit();
+    file("README.md", "A working tree change\n");
+    let resolution: ToolRun | undefined;
+    vi.mocked(runTool)
+      .mockImplementation(nativeSpawn.runTool)
+      .mockImplementationOnce(async (...args) => {
+        resolution = await nativeSpawn.runTool(...args);
+        return { ...resolution, exitCode: 2 };
+      });
+
+    const changed = await changedInputs(at, "phase-base", process.env);
+    expect(resolution).toEqual(result(`${base}\n`));
+    expect(changed).toEqual({ cause: "--affected phase-base does not resolve to a commit; pass the phase's base.sha" });
+    expect(vi.mocked(runTool).mock.calls.map(([command, args, cwd]) => [command, args, cwd])).toEqual([
+      ["git", ["rev-parse", "--verify", "--quiet", "--end-of-options", "phase-base^{commit}"], at],
+    ]);
+  });
+
+  it("compares a real SHA-256 manifest against its tagged base", async () => {
+    const { at, file, git, commit } = fixture({
+      ...process.env, GIT_AUTHOR_DATE: "2026-12-04T08:00:00Z", GIT_COMMITTER_DATE: "2026-12-04T08:00:00Z",
+    });
+    file(manifest, baseText);
+    const base = commit("--object-format=sha256");
+    const blob = git("rev-parse", `${base}:${manifest}`).trim();
+    expect(git("rev-parse", "--show-object-format").trim()).toBe("sha256");
+    expect(base).toMatch(/^[\da-f]{64}$/);
+    expect(base).toMatch(/\d/);
+    expect(blob).toMatch(/^[\da-f]{64}$/);
+    file(manifest, workText);
+    const hasManifest = canReadDescriptor(join(at, manifest));
+
+    expect(await changedInputs(at, "phase-base", process.env)).toEqual({
+      paths: [manifest],
+      manifestChanges: new Map(hasManifest ? [[manifest, { base: baseText, current: workText }]] : []),
+      rootVitestModified: false,
+    });
+    expect(vi.mocked(runTool).mock.calls.map(([, args]) => args)).toEqual([
+      ["rev-parse", "--verify", "--quiet", "--end-of-options", "phase-base^{commit}"],
+      ["diff", "--name-only", "--no-renames", "--no-ext-diff", "--relative", "-z", base, "--"],
+      ["ls-files", "--others", "--exclude-standard", "-z"],
+      ...(process.platform === "linux" ? [
+        ["--literal-pathspecs", "ls-tree", "-z", base, "--", manifest],
+        readIndex,
+      ] : []),
+      ...(hasManifest ? [["cat-file", "blob", blob]] : []),
+    ]);
   });
 
   it("deduplicates both valid path streams from a SHA-256 base without keeping their trailing separators", async () => {
