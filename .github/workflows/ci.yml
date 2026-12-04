@@ -164,6 +164,9 @@ jobs:
   # Mutation testing (research.md R-08): the plan job prints the shards of the changed lines as JSON, one shard job
   # runs per entry (at most 75 minutes for a shard with packages/elements/src/ entries, 10 minutes for any other,
   # FR-013, op 015 and 010 operator rounds 6 and 8), and the verdict job is the check the ruleset requires.
+  # elementSource(path) in gates/bin/mutation.ts uses a case-sensitive packages/elements/src/ prefix.
+  # The timeout uses case-insensitive contains() on the comma-joined entries. Every element source path gets
+  # the longer job limit, and a substring overmatch can only extend the limit for an otherwise general-only shard.
   mutation-plan:
     name: Mutation plan
     runs-on: ubuntu-24.04
