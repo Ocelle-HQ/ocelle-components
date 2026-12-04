@@ -1,0 +1,16 @@
+{
+  "expect": "fail",
+  "why": "The typecheck row documents the wrong job ID, leaving a missing row and an unexpected one.",
+  "findings": [
+    {
+      "location": "ci-checks.md",
+      "rule": "contract-missing-check",
+      "message": "required row for typecheck (Typecheck) is missing"
+    },
+    {
+      "location": "ci-checks.md",
+      "rule": "contract-extra-check",
+      "message": "required row for type-checker is not registered"
+    }
+  ]
+}
