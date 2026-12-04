@@ -10,3 +10,5 @@ $ node gates/bin/plants.ts -- --affected 0a5f512035572e51ea41f25b8160fe6c4a40ae6
 note: affected: every plant, by .github/workflows/mutation-compact-shadow.yml (not mapped)
 plants: affected since 0a5f512035572e51ea41f25b8160fe6c4a40ae61: 326 of 326 plants selected, none judged (--list)
 ```
+
+For the hosted correction at `91b06296`, the affected list used the recorded Phase 2 base `0a5f512035572e51ea41f25b8160fe6c4a40ae61`. It selected 326 plants and judged none. The full hosted Plants judgment is pending.
