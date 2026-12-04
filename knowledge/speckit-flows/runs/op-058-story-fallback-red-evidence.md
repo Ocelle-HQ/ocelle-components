@@ -3,7 +3,7 @@ type: Run Summary
 title: op-058-story-fallback-red-evidence
 description: Review rounds, findings and TDD checks per phase of op-058-story-fallback-red-evidence, generated from its review files
 tags: [run, op-058-story-fallback-red-evidence]
-generated: { by: process:story-summary, at: 2026-12-04T02:59:25Z }
+generated: { by: process:story-summary, at: 2026-12-04T03:07:26Z }
 sources:
   - id: p1-r1
     resource: ../../../ops/058-story-fallback-red-evidence/reviews/phase-1/round-1.md
