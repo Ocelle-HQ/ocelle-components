@@ -183,11 +183,11 @@ it("does not start a superseded ZIP request or revoke the newer admission", asyn
     }
     return liveFetch(url, options);
   });
-  const oldDownload = expect(Array.fromAsync(source.download(upload))).rejects.toThrow();
+  const oldDownload = Array.fromAsync(source.download(upload));
   await started.promise;
   expect(await source.metadata(expected)).toBeDefined();
   blocked.resolve(new Response(null, { status: 404 }));
-  await oldDownload;
+  await expect(oldDownload).rejects.toThrow();
   expect(zipRequests(fetcher)).toBe(0);
   expect(Buffer.concat(await Array.fromAsync(source.download(upload)))).toEqual(content);
   expect(zipRequests(fetcher)).toBe(1);
