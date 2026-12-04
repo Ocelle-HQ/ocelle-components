@@ -491,4 +491,38 @@ describe("plant job (gates/bin/plants.ts)", () => {
     },
     timeout,
   );
+
+  it("--verdict rejects a bare CR before a raw HTML opener with all reports passing", async () => {
+    const { root, count, verdict } = await contractVerdict();
+    const path = join(root, contractPath);
+    const source = readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+    const hidden = source.replace("## Required checks", "Example.\r<pre>\n## Required checks")
+      .replace("## Helper jobs", "</pre>\n\n## Helper jobs");
+    expect(hidden).toContain("Example.\r<pre>\n## Required checks");
+    expect(hidden).toContain("</pre>\n\n## Helper jobs");
+    expect(hidden.match(/\r/g)).toEqual(["\r"]);
+
+    for (const ending of ["\n", "\r\n"]) {
+      write(path, source.replaceAll("\n", ending));
+      expect(await verdict()).toEqual({
+        code: 0,
+        stdout: [`plants: ${String(count)} plants of 18 gates and the registry judged, every plant as expected`],
+        stderr: [],
+      });
+
+      write(path, hidden.replace("\r", "\n").replaceAll("\n", ending));
+      expect(await verdict()).toEqual({
+        code: 1,
+        stdout: [`${contractPath}: plants: invalid-ci-contract: ## Required checks must appear exactly once`, `plants: 1 problem in ${String(count)} plants`],
+        stderr: [],
+      });
+    }
+
+    write(path, hidden);
+    expect(await verdict()).toEqual({
+      code: 1,
+      stdout: [`${contractPath}: plants: invalid-ci-contract: CI contract contains a bare carriage return. Use LF or CRLF`, `plants: 1 problem in ${String(count)} plants`],
+      stderr: [],
+    });
+  }, timeout);
 });
