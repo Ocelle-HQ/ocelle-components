@@ -338,7 +338,7 @@ async function verify(variant: EvidenceVariant) {
   });
   const prepared = fixturePreparedWork(tested, ["visual", "axe"].flatMap((gate) => ["pass", "fail", "error"].map((kind) => {
     const caseId = `${gate}/${kind}-basic`;
-    return { caseId, caseInputBytesDigest: caseBytesDigest(root, caseId), earlyInputError: kind === "error" ? true as const : undefined };
+    return { caseId, caseInputBytesDigest: caseBytesDigest(root, caseId), earlyInputError: kind === "error" };
   })));
   const preparedWork = variant === "missing inventory" ? undefined : {
     ...prepared,

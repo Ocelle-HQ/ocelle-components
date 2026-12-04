@@ -9,7 +9,7 @@ interface FixtureTested {
 
 /** Make the test fixtures' independent one-story build inventory without using either receipt. */
 export function fixturePreparedWork(
-  tested: FixtureTested, cases: readonly { readonly caseId: string; readonly caseInputBytesDigest: string; readonly earlyInputError?: true }[],
+  tested: FixtureTested, cases: readonly { readonly caseId: string; readonly caseInputBytesDigest: string; readonly earlyInputError: boolean }[],
 ) {
   const runsBrowserWork = cases.filter(({ earlyInputError }) => earlyInputError !== true);
   const jobs = runsBrowserWork.map(({ caseId }, index) => {

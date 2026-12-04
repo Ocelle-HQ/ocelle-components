@@ -275,7 +275,7 @@ function fixture(options: FixtureOptions = {}) {
     gate === "axe" || gate === "visual").map(({ caseId, kind }) => {
     const folder = `gates/plants/${caseId}/`;
     const inputs = [...files].filter(([path]) => path.startsWith(folder)).sort(([first], [second]) => first < second ? -1 : 1);
-    return { caseId, earlyInputError: kind === "error" ? true as const : undefined, caseInputBytesDigest: digest(JSON.stringify(inputs.map(([path, text]) => [path, Buffer.byteLength(text), digest(text)]))) };
+    return { caseId, earlyInputError: kind === "error", caseInputBytesDigest: digest(JSON.stringify(inputs.map(([path, text]) => [path, Buffer.byteLength(text), digest(text)]))) };
   }));
   const findings = options.structuralFindings ?? [];
   const evidence = {
