@@ -10,6 +10,28 @@ export interface HostedPlantsVerdict {
   readonly unresolved: readonly string[];
 }
 
+export interface ExpectedHostedPlantUpload {
+  readonly repositoryId: number;
+  readonly workflow: string;
+  readonly runId: number;
+  readonly attempt: number;
+  readonly apiPrHead: string;
+  readonly jobName: string;
+  readonly uploadStep: string;
+  readonly artifactName: string;
+}
+
+export interface BoundHostedPlantUpload {
+  readonly jobId: number;
+  readonly upload: { readonly artifactId: number; readonly digest: string };
+}
+
+export function bindHostedPlantUpload(
+  _expected: ExpectedHostedPlantUpload, _observations: unknown,
+): BoundHostedPlantUpload | undefined {
+  return undefined;
+}
+
 type Fields = Record<string, unknown>;
 
 interface Attempt {
