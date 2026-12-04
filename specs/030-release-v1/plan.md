@@ -260,6 +260,17 @@ rules to the agent permission settings (O5, research R-16), which no agent perfo
 |---|---|---|
 | 2b | (a) | each gate registration (T019, T033, T047) also adds its check name to `requiredJobs` in `gates/bin/evidence-reuse-shadow.ts`, red-first in the phase's registry test task (T008, T024, T037) through `gates/test/evidence-reuse-shadow.test.ts` and `gates/test/integration/evidence-reuse-observe.test.ts` |
 
+**Operator decisions, PR #121 operator rounds** (`/ocelle-land`, 2026-12-04; `reviews/phase-1/round-2.md`,
+`reviews/phase-2/round-3.md`, `reviews/phase-3/round-4.md`, `reviews/phase-4/round-4.md`; tasks T070 to T088):
+
+| Finding | Decision | Effect |
+|---|---|---|
+| all four rounds | "Operator rounds (Recommended)" | one operator round per affected phase (1 to 4), each fixed test-first with a review round per phase |
+| phase 3 O4-02, O4-03 (phase 1 O2-05) | "Refactor tests (Recommended)" | `gates/test/release-workflow.test.ts` and `gates/test/gates-readme.test.ts` move their repeated setup and assertions into shared helpers, with behaviour unchanged, in phase 3's round (T082, T083) |
+| phase 3 O4-04 | "Add .sonarcloud.properties" | a root `.sonarcloud.properties` with `sonar.exclusions=gates/plants/**` and a comment citing the round, so SonarCloud does not analyse the plants' deliberate defects (T084); gates that check root files stay green |
+| phase 4 O4-01 | test-first fix | `install-check`'s local server serves a file only when its resolved real path lies inside `<root>/@ocelle/`, and answers 404 otherwise without reading it (`contracts/install-check.md`, research R-11; T086, T087) |
+| phase 4 O4-02 | "The SHA-1 still needs marking in Sonar." | no code change: the npm `shasum` field of the packument fixture requires SHA-1; the operator marks typescript:S4790 Safe in SonarCloud (T088) |
+
 ## Complexity Tracking
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |

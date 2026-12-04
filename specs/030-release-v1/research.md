@@ -387,7 +387,10 @@ script-src 'self'; style-src 'self'; font-src 'self'`, the same pattern as `pack
 (reimplemented in `gates/lib`, since a gate does not import package test code). The page links `tokens.css` and
 `base.css` and loads `browser.js` as a module. Playwright routes every request: one not to the page's origin is
 aborted and recorded (`network-request`); every `securitypolicyviolation` event and CSP console report is recorded
-(`csp-violation`); `ocelle-button` must be defined (`element-undefined`).
+(`csp-violation`); `ocelle-button` must be defined (`element-undefined`). The server reads only inside the installed `@ocelle/` tree:
+it resolves the request path, and the file's real path, against `<root>/@ocelle/`, and answers 404 without reading for
+any path that resolves outside it, including through a symlink (operator round `reviews/phase-4/round-4.md` O4-01,
+SonarCloud tssecurity:S2083 and S6549).
 
 **Signatures and provenance (FR-031; PLAN-FRESH-1-005, PLAN-A11Y-SECURITY-1-007).** `npm audit signatures` always
 initialises Sigstore's TUF client over the network and a stub cannot produce a Sigstore-valid bundle, so the

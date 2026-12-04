@@ -28,7 +28,10 @@ variable passes, in particular none matching `/^npm_config_/i` from the parent, 
 import `@ocelle/tokens` in Node; serve the installed `@ocelle` packages and a generated page from `127.0.0.1` with
 `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'`, load
 `browser.js` + `tokens.css` + `base.css` in Chromium with every off-origin request aborted and recorded and every CSP
-violation recorded, and check `ocelle-button` is defined; verify signatures (the injected adapter: `npm audit
+violation recorded, and check `ocelle-button` is defined (the server resolves each request path, and the file's real
+path, and serves it only when it lies inside `<root>/@ocelle/`; any other path, whether through an encoded or doubled
+separator, a `..` that survives normalisation, or a symlink that points out of `@ocelle/`, answers 404 and reads
+nothing; operator round `reviews/phase-4/round-4.md` O4-01); verify signatures (the injected adapter: `npm audit
 signatures --json`) and, for each package, the SLSA provenance statement's source repository, commit, workflow path
 and ref; peer step: in a second empty project install `@ocelle/elements` alone and require its installed manifest to
 declare `@ocelle/tokens` at `^<version>` and `@ocelle/tokens` to be installed at a version that satisfies it.
