@@ -144,6 +144,47 @@ Per round, under `reviews/plan/round-R/`:
 5. Round 1 runs every lens; rounds 2 and 3 run only `fresh`, attacking the fixes. A round that confirms
    nothing ends the squad.
 
+## Shared test Driver handoff
+
+Flag likely shared harness writes in triage so the planner can check them before assigning implementation work.
+In the existing `plan.md`, record each proposed shared Driver member or type, browser command registration or
+re-export, and owned scenario. Name the work, phase and owner, the exact repository-relative declaration path
+and symbol or command, its signature and behavior, and the exact companion files the task will write. For a
+scenario, name its path and owner. Include the input action and result or readback when they determine whether
+two uses match.
+
+Check `packages/elements/test/scenarios/driver.ts`, `packages/elements/test/commands.ts`,
+`packages/elements/test/in-process.ts`, `packages/elements/test/browser/driver.ts`, `vitest.config.ts` and
+the relevant scenario and harness tests as applicable. Reuse a shared member when its shape and behavior match.
+Keep a scenario helper in its owning file when it only serves that scenario.
+
+A historical plan row for PR #54's 014 Driver work would read as follows.
+
+| Work and owner | Declaration and contract | Companion write paths |
+|---|---|---|
+| 014 Phase 1 T006, Driver implementer | `packages/elements/test/scenarios/driver.ts`, `press(key: string, modifiers?: readonly Modifier[]): Promise<void>`. Press the requested chord with the supplied modifiers, then settle. | `packages/elements/test/in-process.ts` and `packages/elements/test/browser/driver.ts`. T002 owns its proof in `packages/elements/test/driver-commands.test.ts`. |
+
+In the existing task handoff, cite the committed plan, checked-out base revision and latest available revisions
+of relevant peer plans or handoffs. Make the rows visible to those peers through the existing branch references
+or orchestration handoff. Compare declarations and registration names by contract and compare writes by exact
+path. Record the affected owners, agreed disposition and integration owner where one is needed. Resolve an
+incompatible contract or path by agreeing on a compatible shared contract, a distinct name or feature-owned
+path, or an integration sequence.
+
+| What the comparison finds | What the handoff records |
+|---|---|
+| Same name, incompatible contract | PR #54's 014 `press(key, modifiers?)` accepted a modifier list, while 008's `press(key, { shift? })` used a Shift option. Retain 008's declaration and give 014's operation a distinct name, `pressKeys`. Coordinate the interface, both adapters and affected callers. |
+| Independent scenarios assigned the same path | For the same PR, 012 retains `packages/elements/test/scenarios/link.ts` for button link mode. Assign 014's link element scenarios `packages/elements/test/scenarios/ocelle-link.ts` and give 014 ownership of its importer changes. |
+| Distinct names written in a shared file | Keep both declaration owners and coordinate edits or assign one integration owner for the shared file. |
+| Read-only use of an existing command | Record the dependency and the consumer's own write paths. The command keeps its existing owner. |
+
+The integration history records both PR #54 resolutions. [Merge notes](../../specs/014-selection-input/reviews/landing/merge-notes.md)
+
+When relevant peer evidence is unavailable, record the available revisions and mark the specific overlap pending.
+Consult the peer owner and resolve the overlap before dispatching that write. Continue unrelated assignments.
+Refresh the comparison when a relevant proposal changes and before dispatching the next overlapping phase.
+Use the existing worker-return check for the assigned files after workers return.
+
 ## Guards against vacuous tests
 
 | Guard | Catches |
@@ -244,6 +285,8 @@ After each pilot ticket, attach the control and pilot links to its retrospective
 `focused_runner`, `setup_command`, `test_pathspec`, `mutation_command`. Until `test_command` is set the check reports
 `unavailable`, which the review treats as blocking for any phase with behaviour, so the first feature
 must set up the test runner and fill these in.
+
+Without `focused_runner`, the shell fallback uses the configured test command's exit status. Return 0 when tests pass, 1 when an assertion fails, and 2 or another non-assertion status for usage, missing modules and other tooling errors. A failed setup command is itself unusable evidence. The fallback requires exit 1 at the recorded red, final base, and scaffold when present. `tdd-check.sh` writes and prints its JSON verdict on normal completion and returns process exit 0, so read the JSON `status` for the review result. The configured structured runner can also recognize a missing module on the final base when the final tests fail an assertion on the scaffold.
 
 ## Running the agent steps headless
 
