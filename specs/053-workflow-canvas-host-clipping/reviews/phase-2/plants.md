@@ -1,11 +1,11 @@
 # Plants of phase 2
 
 - base: `c27ed72a31f6c5b5a46d3b9b49bd35fa7468fee6`
-- candidate: `dbd4de27c74491b0c1a8396eb2a69d790e2791af`
+- candidate: `b03842758f6ca5d2351d71e9c8535b52a2305452`
 - command: `pnpm run gate:plants -- --affected c27ed72a31f6c5b5a46d3b9b49bd35fa7468fee6 --list`
 - exit: 0
 
-This local listing selected 21 of 326 plants. It judged zero. Full hosted Plants remains required.
+The local listing selected 21 of 326 plants in the same order as the earlier Phase 2 candidate and judged zero. Full hosted Plants remains required before merge. [Phase 2 checks](checks.md) · [CI-first decision](../../../../ops/022-focus-trap-details-icon-name/operator-decisions.md#after-the-t008-stop-condition-f5b0bdf)
 
 ```text
 $ node gates/bin/plants.ts -- --affected c27ed72a31f6c5b5a46d3b9b49bd35fa7468fee6 --list
