@@ -7,7 +7,9 @@ in_scope: [93]
 out_of_scope: [1, 11, 72, 73, 74, 75, 76, 86, 88, 90, 92, 95, 109]
 semver: none
 spec_prompt: ""
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T17:59:40Z
 ---
 
 # Triage 071 — Reconcile the shared console UI epic
