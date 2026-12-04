@@ -7,7 +7,9 @@ in_scope: [29]
 out_of_scope: [6, 17, 27, 30, 61, 63, 97]
 semver: none
 spec_prompt: "From issue #29 and triage/062-prose-table-test.md, make failures in the 320 px Chromium prose-table keyboard scenario identify the exact table and field, and fix any demonstrated observation race while preserving native Tab and ArrowRight, inset ring, accessible name and page overflow assertions."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T03:59:17Z
 ---
 
 # Triage 062: Diagnose and stabilize the prose-table keyboard test
