@@ -120,9 +120,10 @@ export function flatChildren(node: Element): Element[] {
   return [...node.children];
 }
 
-/** A closed details exposes only its first summary to the authored focus walk. */
+/** A closed details exposes only its first summary unless CSSOM confirms that the panel is visible. */
 function focusChildren(node: Element): Element[] {
   if (!(node instanceof HTMLDetailsElement) || node.open) return flatChildren(node);
+  if (getComputedStyle(node, "::details-content").contentVisibility === "visible") return flatChildren(node);
   const summary = [...node.children].find((child) => child instanceof HTMLElement && child.localName === "summary");
   return summary === undefined ? [] : [summary];
 }
