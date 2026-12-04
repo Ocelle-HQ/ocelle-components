@@ -134,7 +134,7 @@ function staticJobName(raw: string): string | undefined {
     const name = quoted?.[1] ?? quoted?.[2];
     return name === undefined || name.includes("${{") ? undefined : name;
   }
-  const plain = value.replace(/[ \t]+#.*$/, "").trim();
+  const plain = value.replace(/[ \t]#.*/, "").trim();
   return plain === "" || /^[#!&*|>[\]{}@%]/.test(plain) || /:\s/.test(plain) || plain.includes("${{") ? undefined : plain;
 }
 
