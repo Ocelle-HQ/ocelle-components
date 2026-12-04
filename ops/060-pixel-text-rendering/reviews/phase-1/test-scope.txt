@@ -2,6 +2,7 @@
 gates/test/ci-workflow.test.ts
 gates/test/integration/pixel-text.test.ts
 gates/test/test-shards-cli.test.ts
+gates/test/vitest-config.test.ts
 packages/elements/test/browser/copy-field.test.ts
 packages/elements/test/browser/link-subpixel.test.ts
 packages/elements/test/browser/link.test.ts
