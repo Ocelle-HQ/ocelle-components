@@ -7,7 +7,9 @@ in_scope: [58]
 out_of_scope: [9, 11, 16, 17, 27, 30]
 semver: none
 spec_prompt: "From issue #58 and triage/063-manifest-base-chain.md, make the manifest generator discover reachable internal superclass modules transitively and let the pinned analyzer expose their inherited members while retaining existing published element modules, metadata and gate behavior. Prove it with a real element and two internal base levels."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T04:17:23Z
 ---
 
 # Triage 063: Discover the manifest's internal superclass chain
