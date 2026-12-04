@@ -5,6 +5,9 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
+**Form-select submits before its first render (#59, PATCH).** Forms read the selected value immediately after
+connecting or resetting a named `ocelle-form-select` with its options already present.
+
 **Compact workflow node cards (#117, MINOR).** Opt into a full-face selection button with type or provider
 text, a decorative icon and an optional token tint using `presentation`, `typeLabel`, `icon` and `iconTint`.
 The card preserves the stable selection request, host-managed focus and ordered accessible step context.
@@ -427,6 +430,9 @@ An enabled interactive `ocelle-pill-tag` truncates a text that does not fit with
 
 ### Fixed
 
+- **Selection control accessible names (#70).** Decorative SVG titles and images stay out of the accessibility
+  tree for options, tabs and segments. Selected tab panels inherit the corrected name.
+- `ocelle-dialog` and `ocelle-drawer` keep Shift+Tab out of closed disclosure panels when wrapping focus on WebKit 17.4 (#71).
 - **Action row accessible names (#69).** Decorative leading and trailing artwork stays out of the accessibility
   tree in button and link modes. The visible title supplies the fallback name, and a blank moved host attribute
   clears its stored override.

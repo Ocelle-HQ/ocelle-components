@@ -35,3 +35,13 @@
 * [op-022-focus-trap-details-icon-name](op-022-focus-trap-details-icon-name.md) - Review rounds, findings and TDD checks per phase of op-022-focus-trap-details-icon-name, generated from its review files
 * [op-023-public-repo-hygiene](op-023-public-repo-hygiene.md) - Review rounds, findings and TDD checks per phase of op-023-public-repo-hygiene, generated from its review files
 * [op-032-workflow-hardening](op-032-workflow-hardening.md) - Review rounds, findings and TDD checks per phase of op-032-workflow-hardening, generated from its review files
+* [op-038-release-dependabot-alerts](op-038-release-dependabot-alerts.md) - Review rounds, findings and TDD checks per phase of op-038-release-dependabot-alerts, generated from its review files
+* [op-039-visual-evidence-workflow-pin](op-039-visual-evidence-workflow-pin.md) - Review rounds, findings and TDD checks per phase of op-039-visual-evidence-workflow-pin, generated from its review files
+* [op-042-form-select-initial-value](op-042-form-select-initial-value.md) - Review rounds, findings and TDD checks per phase of op-042-form-select-initial-value, generated from its review files
+* [op-043-slotted-selection-icon-names](op-043-slotted-selection-icon-names.md) - Review rounds, findings and TDD checks per phase of op-043-slotted-selection-icon-names, generated from its review files
+* [op-044-webkit-closed-details](op-044-webkit-closed-details.md) - Review rounds, findings and TDD checks per phase of op-044-webkit-closed-details, generated from its review files
+* [op-058-story-fallback-red-evidence](op-058-story-fallback-red-evidence.md) - Review rounds, findings and TDD checks per phase of op-058-story-fallback-red-evidence, generated from its review files
+* [op-063-manifest-base-chain](op-063-manifest-base-chain.md) - Review rounds, findings and TDD checks per phase of op-063-manifest-base-chain, generated from its review files
+* [op-065-test-driver-ownership](op-065-test-driver-ownership.md) - Review rounds, findings and TDD checks per phase of op-065-test-driver-ownership, generated from its review files
+* [op-066-storybook-gate-diagnostics](op-066-storybook-gate-diagnostics.md) - Review rounds, findings and TDD checks per phase of op-066-storybook-gate-diagnostics, generated from its review files
+* [op-067-mutation-budget-record](op-067-mutation-budget-record.md) - Review rounds, findings and TDD checks per phase of op-067-mutation-budget-record, generated from its review files
