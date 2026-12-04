@@ -38,3 +38,7 @@ The selected artifacts are the repository guide, planner profile and interactive
 ## Change boundary
 
 The implementation diff changes the three approved guidance files and phase Markdown. An exact path comparison against the published pin shows identical content for the Driver and all package tests and callers, Vitest configuration, required workflow YAML, Spec Kit source and installed files, and gate scripts. The local link check resolved nine changed links or anchors. The config-copies gate confirmed the existing story configuration copies are identical. [Plants selection](plants.md)
+
+The pinned typecheck, Test lint over 598 files, config-copies, sandbox-paths and whitespace checks exited 0. The affected Plants command found no applicable Plants and judged 0 of 326. Required hosted checks remain due on the landing candidate. [Plants receipt](plants.md)
+
+The canonical `.specify/extensions/story/scripts/tdd-check.sh 1` reported `exempt` at `e5ced8ff7bbec871a8f934bde54382a64cfa1ac0` after the documentation and rationale were signed off. No red commit was recorded. The receipt commit closes T004 and adds only the canonical JSON and verification bookkeeping. [Exemption rationale](tdd-exempt.md) · [Canonical receipt](tdd-check.json)
