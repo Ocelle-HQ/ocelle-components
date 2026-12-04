@@ -1,6 +1,8 @@
-import { assert, describe, expect, it } from "vitest";
+import { afterEach, assert, describe, expect, it } from "vitest";
 import { compareMutationCompactShadow, provesFirstUseMeasurement } from "../bin/mutation-compact-shadow.ts";
 import type { CompactComparisonPlan, HostedArtifact, HostedJob } from "../bin/mutation-compact-shadow.ts";
+import { hostedFixture } from "./fixtures/mutation-compact-hosted.ts";
+import { cleanUp } from "./integration/workspace.ts";
 
 const a = "packages/elements/src/a.ts";
 const b = "packages/elements/src/b.ts";
@@ -42,22 +44,56 @@ function receiptFixture() {
     baseline: { tests: 20, elapsedMs: 200 }, totalMs: 400,
     mutants: inventories[index] ?? [], zeroEntries: [],
   }));
-  const jobs: HostedJob[] = expected.arms.map(({ name }, index) => ({
+  const jobs = expected.arms.map(({ name }, index) => ({
     name, id: index + 10, attempt: pins.attempt, status: "completed", conclusion: "success", elapsedMs: 500,
-  }));
+    run_id: Number(pins.runId), head_sha: pins.prHead, run_attempt: pins.attempt,
+  })) satisfies HostedJob[];
   const artifacts: HostedArtifact[] = expected.arms.map(({ name }, index) => ({
     name: `mutation-compact-${name}-${String(pins.attempt)}`, id: index + 50, runId: pins.runId, expired: false,
   }));
   return { expected, receipts, jobs, artifacts, survivor, killed };
 }
 
+afterEach(cleanUp);
+
 describe("mutation compaction comparison", () => {
-  it("matches exact arms and full test counts while preserving a blocking surviving mutant", () => {
+  it("matches exact arms and full test counts while preserving a blocking surviving mutant", async () => {
     const { expected, receipts, jobs, artifacts } = receiptFixture();
     expect(compareMutationCompactShadow(expected, receipts, jobs, artifacts)).toMatchObject({
       matched: true, verdict: 1, baselineMs: { controls: 400, candidate: 200 },
     });
-  });
+
+    const hosted = hostedFixture();
+    const valid = await hosted.compare(hosted.jobs);
+    expect(valid.stderr).toEqual([]);
+    expect(valid.code).toBe(0);
+    expect(JSON.parse(valid.stdout.join("\n"))).toMatchObject({
+      results: [{ matched: true }, { matched: true }, { matched: true }],
+      firstUseMeasured: false, promotionEligible: false,
+    });
+
+    const [first, second, candidate, ...remaining] = hosted.jobs;
+    assert.isDefined(first);
+    assert.isDefined(second);
+    assert.isDefined(candidate);
+    const wrongRun = 551;
+    const wrongHead = "d".repeat(40);
+    const rejected = await hosted.compare([
+      { ...first, run_id: wrongRun }, { ...second, head_sha: wrongHead }, { ...candidate, run_attempt: undefined }, ...remaining,
+    ]);
+    expect(rejected.stderr).toEqual([]);
+    expect(rejected.code).toBe(2);
+    expect(JSON.parse(rejected.stdout.join("\n"))).toMatchObject({
+      histories: [
+        { name: first.name, attempt: 1, jobs: [{ id: first.id, run_id: wrongRun, elapsedMs: null }] },
+        { name: second.name, attempt: 1, jobs: [{ id: second.id, head_sha: wrongHead, elapsedMs: null }] },
+        { name: candidate.name, attempt: 1, jobs: [{ id: candidate.id, run_attempt: null, elapsedMs: null }] },
+        ...remaining.map(({ name }) => ({ name, attempt: 1 })),
+      ],
+      results: [{ matched: false, reason: "hosted" }, { matched: true }, { matched: true }],
+      firstUseMeasured: false, promotionEligible: false,
+    });
+  }, 20_000);
 
   it.each([
     ["missing hunk", [a + ":2-6", b + ":1-1"]],
@@ -74,6 +110,17 @@ describe("mutation compaction comparison", () => {
     const stale = jobs.map((job) => ({ ...job, attempt: 1 }));
     expect(compareMutationCompactShadow(expected, receipts, stale, artifacts)).toMatchObject({ matched: false, reason: "hosted" });
     expect(compareMutationCompactShadow(expected, receipts, jobs.slice(1), artifacts)).toMatchObject({ matched: false, reason: "hosted" });
+  });
+
+  it.each([
+    ["conflicting run", { run_id: 999 }],
+    ["absent head", { head_sha: null }],
+    ["conflicting raw attempt", { run_attempt: 1 }],
+  ])("rejects a %s despite the expected attempt bucket", (_label, identity) => {
+    const { expected, receipts, jobs, artifacts } = receiptFixture();
+    const [first, ...remaining] = jobs;
+    assert.isDefined(first);
+    expect(compareMutationCompactShadow(expected, receipts, [{ ...first, ...identity }, ...remaining], artifacts).matched).toBe(false);
   });
 
   it("rejects duplicate or expired current artifacts", () => {
