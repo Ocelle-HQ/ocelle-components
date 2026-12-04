@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
@@ -134,10 +134,10 @@ async function receive(fixture: ReturnType<typeof prepared>, mode: "exact" | "ov
   const sampling = setInterval(sample, 3);
   try {
     if (mode === "oversized") {
-      child.stdin.write(archive.subarray(0, archive.length - 1));
-      const deadline = Date.now() + 1_500;
-      while (child.exitCode === null && highWater === 0 && Date.now() < deadline) await delay(5);
-      child.stdin.end(Buffer.concat([archive.subarray(archive.length - 1), Buffer.from("ordinary excess bytes\n")]));
+      const prefix = archive.subarray(0, archive.length - 1);
+      child.stdin.write(prefix);
+      while (child.exitCode === null && child.signalCode === null && highWater < prefix.length) await delay(5);
+      child.stdin.end(Buffer.concat([archive.subarray(prefix.length), Buffer.from("ordinary excess bytes\n")]));
     } else {
       child.stdin.end(archive);
     }
@@ -171,8 +171,8 @@ describe("the native staged Plants receiver", () => {
     const fixture = prepared();
     const result = await receive(fixture, "exact");
     const entry = join(fixture.ready, fixture.index);
-    const directory = statSync(fixture.ready, { throwIfNoEntry: false });
-    const file = statSync(entry, { throwIfNoEntry: false });
+    const directory = lstatSync(fixture.ready, { throwIfNoEntry: false });
+    const file = lstatSync(entry, { throwIfNoEntry: false });
     const readOnlyWriteBits = ((directory?.mode ?? 0) | (file?.mode ?? 0)) & 0o222;
     // Let the harness remove its read-only fixture after observing the actual permissions.
     if (directory?.isDirectory() === true) chmodSync(fixture.ready, 0o700);
