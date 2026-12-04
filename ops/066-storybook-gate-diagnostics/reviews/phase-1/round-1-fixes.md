@@ -6,4 +6,6 @@
 
 The LF and CRLF controls passed on the predecessor for both direct and fallback output and through the real CLI. The native red kept exit 2 and empty stdout. The failing cause contained the separator and additional context, generic framing or the surrounding wrapper text. The focused suite also verifies real syntax errors in both Storybook terminal modes and the separate story-file findings. [Approved fix plan](round-1-fix-plan.md)
 
-Signed test follow-up `c641f927144355a2944386707d8566771f2fa7d8` checks whitespace at the logical boundary and keeps an unrelated but well-shaped transform diagnostic outside the original error block. The fix-1 assertion expressions remain the same. [Local checks](plants.md#review-round-1-diagnostic-correction)
+Signed test follow-up `c641f927144355a2944386707d8566771f2fa7d8` checks whitespace at the logical boundary and keeps an unrelated but well-shaped transform diagnostic after a malformed continuation out of the emitted cause. The fix-1 assertion expressions remain the same. [Local checks](plants.md#review-round-1-diagnostic-correction)
+
+Canonical replay passed on `b3051745169dda953a7b1dfba7477bda7be640c4`. It retained all six original assertion identities and reproduced the 12 fix assertions on the review fix predecessor. The corrected head passed both Storybook test files. [Canonical replay](tdd-check.json)
