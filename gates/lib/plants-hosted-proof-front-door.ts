@@ -101,14 +101,18 @@ async function verifiedFile(path: string, expectedBytes: number, expectedDigest:
   try {
     const stat = await handle.stat();
     if (!stat.isFile() || stat.size !== expectedBytes) return false;
-    const bytes = Buffer.alloc(expectedBytes + 1);
+    const chunk = Buffer.alloc(Math.min(expectedBytes + 1, 64 * 1024));
+    const hash = createHash("sha256");
     let received = 0;
-    while (received < bytes.length) {
-      const { bytesRead } = await handle.read(bytes, received, bytes.length - received, received);
+    for (;;) {
+      const remaining = expectedBytes - received;
+      const { bytesRead } = await handle.read(chunk, 0, Math.min(chunk.length, remaining + 1), received);
       if (bytesRead === 0) break;
+      if (bytesRead > remaining) return false;
+      hash.update(chunk.subarray(0, bytesRead));
       received += bytesRead;
     }
-    return received === expectedBytes && `sha256:${sha256(bytes.subarray(0, received))}` === expectedDigest;
+    return received === expectedBytes && `sha256:${hash.digest("hex")}` === expectedDigest;
   } finally {
     await handle.close();
   }
