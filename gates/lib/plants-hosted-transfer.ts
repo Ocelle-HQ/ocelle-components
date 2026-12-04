@@ -136,7 +136,7 @@ async function targetPaths(root: string, value: unknown): Promise<{ staging: str
   for (const path of siblings) {
     requireTransfer(typeof path === "string" && isAbsolute(path) && path === resolve(path)
       && dirname(path) === root && /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/u.test(basename(path)), "receiver requires contained dedicated sibling paths");
-    requireTransfer(await lstat(path, { throwIfNoEntry: false }) === undefined, "receiver destination already exists");
+    requireTransfer(await inspectPath(path) === undefined, "receiver destination already exists");
   }
   requireTransfer(typeof staging === "string" && typeof extraction === "string" && typeof ready === "string"
     && new Set(siblings).size === siblings.length, "receiver paths overlap");
@@ -313,9 +313,18 @@ function parentDirectories(root: string, outputs: readonly ArchiveEntry[]): stri
   return [...parents].sort((left, right) => left.length - right.length);
 }
 
+async function inspectPath(path: string) {
+  try {
+    return await lstat(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException | null)?.code !== "ENOENT") throw error;
+    return undefined;
+  }
+}
+
 async function eraseExtraction(root: string, directories: readonly string[]): Promise<void> {
   for (const path of directories) {
-    const entry = await lstat(path, { throwIfNoEntry: false });
+    const entry = await inspectPath(path);
     if (entry?.isDirectory() === true) await chmod(path, 0o700);
   }
   await rm(root, { recursive: true, force: true });
@@ -361,7 +370,7 @@ export async function receiveHostedPlants(
     for (const path of [...directories].reverse()) await chmod(path, 0o555);
     await rm(staging, { recursive: true });
     staging = undefined;
-    requireTransfer(await lstat(paths.ready, { throwIfNoEntry: false }) === undefined, "receiver destination already exists");
+    requireTransfer(await inspectPath(paths.ready) === undefined, "receiver destination already exists");
     await rename(extraction, paths.ready);
     extraction = undefined;
     reachedStages.push(terminalStage = "ready");
