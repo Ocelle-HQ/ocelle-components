@@ -1,0 +1,30 @@
+{
+  "originalInstrumenterReceiptSha256": "07f1c5f17c6477d48018ec7e6dafd69f35bfae06d58e58eca122fa284e9003b7",
+  "tool": "@stryker-mutator/instrumenter 10.1.1",
+  "variantsMapped": {
+    "regex": 31,
+    "tags": 63
+  },
+  "introductoryParserRecords": {
+    "control": 103,
+    "candidate": 97
+  },
+  "movedToSuccessor": [
+    {
+      "mutator": "BlockStatement",
+      "count": 1
+    },
+    {
+      "mutator": "Regex",
+      "count": 6
+    },
+    {
+      "mutator": "StringLiteral",
+      "count": 1
+    }
+  ],
+  "introducedInIntro": [
+    "BlockStatement",
+    "ObjectLiteral"
+  ]
+}

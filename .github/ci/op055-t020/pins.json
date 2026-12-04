@@ -1,0 +1,41 @@
+{
+  "base": "07ddfa976947ded6a72cf9b2aeb0df9aa4504353",
+  "historical": {
+    "head": "3715bef41e78728289f40b80459ce487d412d3b1",
+    "tree": "c3cf4a1c2e4eb5f50e10f03172023f16b473de55",
+    "localEquivalent": "6d8188fe273dbae14bad51d5ad8696c086b483b7",
+    "hosted": "https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47293176802/job/144906487150"
+  },
+  "control": {
+    "head": "e9262523b2eadc4daea51170b7f5ebb1f8de7dfb",
+    "tree": "cc3f262578cd50d357177fb1f7b003c8d144bd9b"
+  },
+  "candidate": {
+    "head": "b35df8d622f30274b1cab997344f99480a09a7e1",
+    "tree": "58c0c24172723bd6d65da5b07c21b694297fe686"
+  },
+  "previousMatchedCandidate": {
+    "head": "ff2e68059e585d0cdfc42a7ea475c4e5c5530dcf",
+    "tree": "44ef017a015819a146b0adbebf09196134b2c320",
+    "initialTests": 5302,
+    "recordedStaticEstimate": 32,
+    "childEventsSha256": "49ca694996b5b64824e4b4f0197fb7f50cb21ce61f2d9a21ca8d9fa21f6f0d97"
+  },
+  "futureMain": "7913a21c3ac49da8c07e4d90bf52d9529ae5ff97",
+  "selector": "gates/bin/plants.ts:664-683,gates/lib/ci-checks-contract.ts:1-30",
+  "ranges": "gates/bin/plants.ts:664-670,gates/bin/plants.ts:682-683,gates/lib/ci-checks-contract.ts:1-30",
+  "installedLockSha256": "bed5d3f0320c304a846f3e40f403dfca59d7a117b7a6c0d433c448aacafd7a10",
+  "capSeconds": 590,
+  "termGraceSeconds": 8,
+  "stockConcurrency": 8,
+  "expectedInitialTests": 5317,
+  "tools": {
+    "node": "26.13.0",
+    "pnpm": "12.16.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/typescript-checker": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
+    "typescript": "6.0.3",
+    "vitest": "5.0.5"
+  }
+}

@@ -1,0 +1,377 @@
+{
+  "base": "07ddfa976947ded6a72cf9b2aeb0df9aa4504353",
+  "expectedInitialTests": 5317,
+  "stockConcurrency": 8,
+  "byArm": {
+    "previousMatchedCandidate": {
+      "head": "ff2e68059e585d0cdfc42a7ea475c4e5c5530dcf",
+      "tree": "44ef017a015819a146b0adbebf09196134b2c320",
+      "parser": "6e386617e03345bb19959577d14cf585d721a59c",
+      "tests": "7ba18d48d0f7157da223251c1302dea1bd744de4",
+      "selected": "gates/bin/plants.ts:664-683,gates/lib/ci-checks-contract.ts:1-30",
+      "effective": "gates/bin/plants.ts:664-670,gates/bin/plants.ts:682-683,gates/lib/ci-checks-contract.ts:1-30",
+      "plan": [
+        {
+          "files": [
+            "gates/bin/plants.ts:11-99"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/bin/plants.ts:100-663"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/bin/plants.ts:664-683",
+            "gates/lib/ci-checks-contract.ts:1-30"
+          ],
+          "lines": 39
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:31-60"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:61-90"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:91-120"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:121-150"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:151-180"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:181-210"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:211-240"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:241-270"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:271-300"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:301-319",
+            "gates/lib/plant-runner.ts",
+            "gates/lib/registry.ts:93-137"
+          ],
+          "lines": 55
+        },
+        {
+          "files": [
+            "gates/lib/registry.ts:138-160"
+          ],
+          "lines": 23
+        }
+      ],
+      "cuts": 13,
+      "parserScopes": [
+        "gates/lib/ci-checks-contract.ts:1-30",
+        "gates/lib/ci-checks-contract.ts:31-60",
+        "gates/lib/ci-checks-contract.ts:61-90",
+        "gates/lib/ci-checks-contract.ts:91-120",
+        "gates/lib/ci-checks-contract.ts:121-150",
+        "gates/lib/ci-checks-contract.ts:151-180",
+        "gates/lib/ci-checks-contract.ts:181-210",
+        "gates/lib/ci-checks-contract.ts:211-240",
+        "gates/lib/ci-checks-contract.ts:241-270",
+        "gates/lib/ci-checks-contract.ts:271-300",
+        "gates/lib/ci-checks-contract.ts:301-319"
+      ]
+    },
+    "control": {
+      "head": "e9262523b2eadc4daea51170b7f5ebb1f8de7dfb",
+      "tree": "cc3f262578cd50d357177fb1f7b003c8d144bd9b",
+      "parser": "6e386617e03345bb19959577d14cf585d721a59c",
+      "tests": "d439b31919f9246c874c5676c1f794b43b765ca6",
+      "selected": "gates/bin/plants.ts:664-683,gates/lib/ci-checks-contract.ts:1-30",
+      "effective": "gates/bin/plants.ts:664-670,gates/bin/plants.ts:682-683,gates/lib/ci-checks-contract.ts:1-30",
+      "plan": [
+        {
+          "files": [
+            "gates/bin/plants.ts:11-99"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/bin/plants.ts:100-663"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/bin/plants.ts:664-683",
+            "gates/lib/ci-checks-contract.ts:1-30"
+          ],
+          "lines": 39
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:31-60"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:61-90"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:91-120"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:121-150"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:151-180"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:181-210"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:211-240"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:241-270"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:271-300"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:301-319",
+            "gates/lib/plant-runner.ts",
+            "gates/lib/registry.ts:93-137"
+          ],
+          "lines": 55
+        },
+        {
+          "files": [
+            "gates/lib/registry.ts:138-160"
+          ],
+          "lines": 23
+        }
+      ],
+      "cuts": 13,
+      "parserScopes": [
+        "gates/lib/ci-checks-contract.ts:1-30",
+        "gates/lib/ci-checks-contract.ts:31-60",
+        "gates/lib/ci-checks-contract.ts:61-90",
+        "gates/lib/ci-checks-contract.ts:91-120",
+        "gates/lib/ci-checks-contract.ts:121-150",
+        "gates/lib/ci-checks-contract.ts:151-180",
+        "gates/lib/ci-checks-contract.ts:181-210",
+        "gates/lib/ci-checks-contract.ts:211-240",
+        "gates/lib/ci-checks-contract.ts:241-270",
+        "gates/lib/ci-checks-contract.ts:271-300",
+        "gates/lib/ci-checks-contract.ts:301-319"
+      ]
+    },
+    "candidate": {
+      "head": "b35df8d622f30274b1cab997344f99480a09a7e1",
+      "tree": "58c0c24172723bd6d65da5b07c21b694297fe686",
+      "parser": "e5bcf78d32d1851137ba9f3ed445e006c498f83c",
+      "tests": "d439b31919f9246c874c5676c1f794b43b765ca6",
+      "selected": "gates/bin/plants.ts:664-683,gates/lib/ci-checks-contract.ts:1-30",
+      "effective": "gates/bin/plants.ts:664-670,gates/bin/plants.ts:682-683,gates/lib/ci-checks-contract.ts:1-30",
+      "plan": [
+        {
+          "files": [
+            "gates/bin/plants.ts:11-99"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/bin/plants.ts:100-663"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/bin/plants.ts:664-683",
+            "gates/lib/ci-checks-contract.ts:1-30"
+          ],
+          "lines": 39
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:31-60"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:61-90"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:91-120"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:121-150"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:151-180"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:181-210"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:211-240"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:241-270"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:271-300"
+          ],
+          "lines": 30
+        },
+        {
+          "files": [
+            "gates/lib/ci-checks-contract.ts:301-327",
+            "gates/lib/plant-runner.ts",
+            "gates/lib/registry.ts:93-137"
+          ],
+          "lines": 63
+        },
+        {
+          "files": [
+            "gates/lib/registry.ts:138-160"
+          ],
+          "lines": 23
+        }
+      ],
+      "cuts": 13,
+      "parserScopes": [
+        "gates/lib/ci-checks-contract.ts:1-30",
+        "gates/lib/ci-checks-contract.ts:31-60",
+        "gates/lib/ci-checks-contract.ts:61-90",
+        "gates/lib/ci-checks-contract.ts:91-120",
+        "gates/lib/ci-checks-contract.ts:121-150",
+        "gates/lib/ci-checks-contract.ts:151-180",
+        "gates/lib/ci-checks-contract.ts:181-210",
+        "gates/lib/ci-checks-contract.ts:211-240",
+        "gates/lib/ci-checks-contract.ts:241-270",
+        "gates/lib/ci-checks-contract.ts:271-300",
+        "gates/lib/ci-checks-contract.ts:301-327"
+      ]
+    }
+  },
+  "modified": [
+    {
+      "index": 13,
+      "previous": {
+        "files": [
+          "gates/lib/ci-checks-contract.ts:301-319",
+          "gates/lib/plant-runner.ts",
+          "gates/lib/registry.ts:93-137"
+        ],
+        "lines": 55
+      },
+      "item": {
+        "files": [
+          "gates/lib/ci-checks-contract.ts:301-327",
+          "gates/lib/plant-runner.ts",
+          "gates/lib/registry.ts:93-137"
+        ],
+        "lines": 63
+      }
+    }
+  ],
+  "scopedConfigBlobs": {
+    "pnpm-lock.yaml": "7b883ac9dbdd3866f907a7102f401575bb1f1a69",
+    "package.json": "52a8c80dd778f714f3978a49ec9cd070882d513b",
+    "pnpm-workspace.yaml": "93cd2244eca3e6ae132e347714e1fac4e7205989",
+    "stryker.config.json": "2f6f996156757d28df82bd9c2f504acdb7c4cc73",
+    "vitest.config.ts": "b6f17a076af30cfb55d876c5f64d7507327cef91",
+    "vitest.mutation.config.ts": "7767f3172663238fb0048601770f1bac05dc42ef",
+    "tsconfig.json": "1c664e147277843b3eadcf7bb79da7dda3ed7cc4",
+    ".node-version": "1dda03ddb06ad1c7da5b913539290187eb7fc5aa",
+    ".github/workflows/ci.yml": "4f37243c68eae585fb2cb26084f73abfff5391ac",
+    ".github/actions/setup/action.yml": "3c8211a282364e46895d9bdc0d173f85402fddbf",
+    "gates/bin/mutation.ts": "a3bab44984e4a4ba616d7ced6a233058f45c1e46",
+    "gates/bin/plants.ts": "598e1d235df7f59300b75ca343abf9875c77fa45",
+    "gates/lib/mutation/ranges.ts": "8e354f2930fb89eed13c3daa8fbe57dffcddbae5",
+    "gates/lib/mutation/shards.ts": "c221a106102e3253707c4e2516bfa15d9f681e46"
+  }
+}

@@ -1,0 +1,61 @@
+name: T020 matched stock Mutation proof
+on:
+  push:
+    branches: [ci/055-t020-stock-b35df8d6]
+permissions:
+  contents: read
+jobs:
+  stock:
+    name: T020 stock (${{ matrix.arm }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: control
+            head: e9262523b2eadc4daea51170b7f5ebb1f8de7dfb
+          - arm: candidate
+            head: b35df8d622f30274b1cab997344f99480a09a7e1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.head }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Materialize reviewed observer
+        shell: bash
+        env:
+          T020_ARM: ${{ matrix.arm }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/ci/055-t020-stock-b35df8d6
+          test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
+          test "$(git show -s --format=%P "$GITHUB_SHA")" = b35df8d622f30274b1cab997344f99480a09a7e1
+          git diff --name-status "$GITHUB_SHA^" "$GITHUB_SHA" | awk -F '\t' '
+            $1 == "A" && $2 == ".github/workflows/mutation-t020-stock.yml" { workflow++; next }
+            $1 == "A" && $2 ~ /^\.github\/ci\/op055-t020\/[a-z0-9.-]+$/ { tools++; next }
+            { invalid++ }
+            END { exit !(workflow == 1 && tools == 9 && invalid == 0) }
+          '
+          bundle="$RUNNER_TEMP/t020-observer"
+          mkdir "$bundle"
+          git archive "$GITHUB_SHA" .github/ci/op055-t020/ |
+            tar -xf - -C "$bundle" --strip-components=3
+          (cd "$bundle" && sha256sum --quiet -c transport.sha256)
+          arm_head=$(jq -er --arg arm "$T020_ARM" '.[$arm].head' "$bundle/pins.json")
+          test "$(git rev-parse HEAD)" = "$arm_head"
+      - uses: ./.github/actions/setup
+      - name: Observe the unchanged normal Mutation gate
+        shell: bash
+        env:
+          T020_ARM: ${{ matrix.arm }}
+        run: bash "$RUNNER_TEMP/t020-observer/run-hosted.sh" "$T020_ARM"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: t020-stock-${{ matrix.arm }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/t020-proof/
+          if-no-files-found: warn
+          retention-days: 7
