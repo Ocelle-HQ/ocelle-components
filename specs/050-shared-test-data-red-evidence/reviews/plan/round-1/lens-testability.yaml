@@ -1,0 +1,36 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: testability
+findings:
+  - id: PLAN-TESTABILITY-1-001
+    severity: 3
+    title: "The planned process tests cannot kill new replay-orchestration mutants"
+    evidence:
+      - artifact: "plan.md § Project Structure and § Verification assign classifier tests to gates/test/test-evidence.test.ts and Git snapshots, process errors, replay and folding to the integration project."
+      - code: "vitest.mutation.config.ts:1–9,30–40 excludes gates-integration. gates/lib/mutation/ranges.ts:27–30 includes gates/bin and gates/lib. gates/test/story-phase.test.ts:3,42–94 and gates/test/story-replay.test.ts already exercise the real orchestrator with tool adapters in the retained gates project."
+    claim: |
+      The planned integration fixture can prove real Git and CLI behavior, but Stryker never executes it. Classifier-only tests cannot exercise the new scope validation, exact-control construction checks, or the branch that refuses incomplete or mismatched evidence before recording red. Those branches are changed gate source and would have no in-process mutation witness under the current test assignments.
+    remedies:
+      - "Plan red-first tests in the retained gates project for the real selector, phase runner and comparison orchestration. Assert observable record and verdict changes for verified inputs, omitted or extra changed paths, mismatched blob identities, interrupted arms, and invalid replay evidence. Keep the real subprocess integration separately and verify changed source through the standard mutation gate."
+  - id: PLAN-TESTABILITY-1-002
+    severity: 3
+    title: "Matching discovered arms alone can hide an omitted declared consumer"
+    evidence:
+      - artifact: "plan.md § Design Phase 1 steps 1–2 uses explicit runnable scope and compares the two discovered inventories. § Verification calls for incomplete inventory coverage without specifying an independently expected selection."
+      - code: "gates/lib/story-selection.ts:55–70 filters absent extras before red without rejecting them when a changed runnable file remains. A read-only probe with one present test and one missing extra silently selected just the present test in mixed red mode. A fixture-only probe exited with 'the phase changed no runnable test file'."
+    claim: |
+      Both causal arms can silently omit the same declared test and still match. The selected passing control could then qualify a mixed red result without ever running another declared consumer. The existing selector also rejects fixture-only changes before it examines declared extra scope. A comparison test that supplies pre-matched worker results would miss both boundaries.
+    remedies:
+      - "Define and test the causal selector's expected inventory before either arm runs. Use real discovery to prove that fixture-only red accepts the exact explicitly selected present suites, and that mixed red with a valid consumer plus a misspelled or undiscovered declared consumer records no red even when both discovered inventories otherwise agree. Preserve the existing behavior of phases without a causal declaration."
+  - id: PLAN-TESTABILITY-1-003
+    severity: 2
+    title: "The fold witness needs an observable commit remap"
+    evidence:
+      - artifact: "plan.md § Verification asks for passing replay on the remapped branch, but does not identify an assertion that the original red revision and its parent were actually remapped in the fixture."
+      - code: "gates/test/integration/test-workflow-evidence.test.ts:38–46 ignores specs/ in its usual fixture. tooling/speckit/bin/fold-history.sh:31–42,45–59,112–135 requires a clean attached branch outside main and commits rewritten red and base references. gates/test/integration/fold-history.test.ts:80–89 deliberately introduces an unkept commit before a preserved phase base."
+    claim: |
+      A pre/post pass can be vacuous if the red commit and parent have unchanged identities. Reusing the normal replay fixture also leaves its phase records ignored, so the real fold cannot persist them in its remap commit. A fold invocation must distinguish actual SHA remapping from two equivalent replays over the original history.
+    remedies:
+      - "Plan a dedicated attached feature-branch fixture with tracked declarations and evidence records and an unkept commit before the preserved red parent. Assert that the new red and parent SHAs differ from the originals with identical respective trees, that history-map.txt and red-commits identify the new revisions, that replay recomputes causal proof from them, and that restoring an obsolete original red reference fails."

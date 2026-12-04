@@ -1,17 +1,19 @@
 // Focused red/green evidence for the repository's installed and source Spec Kit story extension.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, constants, existsSync, fstatSync, ftruncateSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import type { BigIntStats } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { Vitest } from "vitest/node";
 import { runTool } from "../lib/spawn.ts";
 import type { ToolRun } from "../lib/spawn.ts";
 import { browserIdentity, checkKey as phaseCacheKey } from "../lib/story-cache.ts";
 import { collateralTestIdentity, exactStoryCases, plannedStoryResults, selectStoryTests } from "../lib/story-selection.ts";
 import type { StoryMode } from "../lib/story-selection.ts";
-import { assertionKey, classifyStoryEvidence, decodeCachedEvidence, decodeWorkerResult } from "../lib/test-evidence.ts";
-import type { Assertion, StoryEvidence } from "../lib/test-evidence.ts";
+import { assertionKey, classifyStoryEvidence, decodeCachedEvidence, decodeStoryObservation, decodeWorkerResult, sameInventory, storyEvidenceKey } from "../lib/test-evidence.ts";
+import type { Assertion, StoryEvidence, StoryObservation, TestFile } from "../lib/test-evidence.ts";
 import { testFile, testRun, withVitest } from "../lib/vitest-run.ts";
 
 interface Selection {
@@ -19,7 +21,19 @@ interface Selection {
   readonly deleted: readonly string[];
   readonly extra: readonly string[];
   readonly ciOnly?: readonly string[];
+  readonly causal?: true;
   readonly changedLines: Readonly<Record<string, readonly { start: number; end: number }[]>>;
+}
+
+interface FixtureChange {
+  readonly path: string;
+  readonly oldBlob: string;
+  readonly newBlob: string;
+}
+
+interface CausalCheck {
+  readonly comparator: string;
+  readonly fixtures: readonly FixtureChange[];
 }
 
 interface Check {
@@ -30,10 +44,14 @@ interface Check {
   readonly missingModules: readonly string[];
   readonly selection: Selection;
   readonly log: string;
+  readonly causal?: CausalCheck;
 }
 
 interface WorkerInput extends Selection {
   readonly mode: Check["mode"];
+  readonly capture?: "discovery" | "observation";
+  readonly expectedInventory?: readonly TestFile[];
+  readonly cacheDir?: string;
   readonly expected: readonly Assertion[];
   readonly missingModules: readonly string[];
 }
@@ -43,12 +61,19 @@ interface CheckResult {
   readonly input: string;
   readonly seconds: number;
   readonly resumed: boolean;
-  readonly selected: readonly { project: string; file: string }[];
+  readonly selected: readonly TestFile[];
+  readonly causal?: {
+    readonly comparator: string;
+    readonly fixtures: readonly FixtureChange[];
+    readonly generatedInputs: string;
+    readonly heldInputs: string;
+    readonly snapshots: readonly { readonly arm: string; readonly tree: string; readonly cases: ReturnType<typeof observedCases> }[];
+  };
 }
 
 type WorkerContext = Pick<Vitest, "globTestSpecifications" | "runTestSpecifications">;
-type WorkerResult = Pick<CheckResult, "evidence" | "selected">;
-type WorkerRunner = (root: string, operation: (context: WorkerContext) => Promise<WorkerResult>, includeTaskLocation: boolean) => Promise<WorkerResult>;
+type WorkerResult = Pick<CheckResult, "evidence" | "selected"> | StoryObservation;
+type WorkerRunner = (root: string, operation: (context: WorkerContext) => Promise<WorkerResult>, includeTaskLocation: boolean, cacheDir?: string) => Promise<WorkerResult>;
 
 export interface PhaseRequest {
   readonly mode: "red" | "check";
@@ -76,6 +101,9 @@ export interface CheckTools {
   readonly now: () => number;
   readonly key: (check: Check, setup: string) => { key: string; reusable: boolean };
   readonly git: (args: readonly string[], cwd?: string) => string;
+  readonly workingBlob?: (cwd: string, file: string, oidLength: number) => TrackedBlob | undefined;
+  readonly generatedInputs?: (cwd: string, tracked: ReadonlySet<string>, held: boolean) => InputManifest;
+  readonly swapFixture?: (cwd: string, fixture: FixtureChange) => void;
   readonly tempDir: () => string;
   readonly exists: (filename: string) => boolean;
   readonly readJson: (filename: string) => unknown;
@@ -113,7 +141,7 @@ export const storyFiles = {
 
 function git(args: readonly string[], cwd = root, input?: string): string {
   // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "runs real clean-worktree red, base and green checks and refuses malformed cache reuse"
-  return execFileSync("git", args, { cwd, encoding: "utf8", input, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
+  return execFileSync("git", args, { cwd, encoding: "utf8", input, maxBuffer: 32 * 1024 * 1024, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
 }
 
 /** The repository's redaction script (op 023, FR-007): the one copy of the sandbox-path rule's redaction. */
@@ -173,14 +201,21 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
     const inventory = specs.map((spec) => ({ ...testFile(root, spec), spec }));
     const plan = selectStoryTests(inventory, input);
     if ("problem" in plan) return { evidence: invalid(plan.problem), selected: [] };
-    const selectedSpecs = plan.files.map(({ test, cases }) => {
+    const selected = plan.files.map(({ test: { project, file } }) => ({ project, file }));
+    if (input.capture === "discovery") return { evidence: { status: "green", assertions: [] }, selected };
+    if (input.expectedInventory !== undefined && !sameInventory(input.expectedInventory, selected)) {
+      return { evidence: invalid("causal observation inventory differs from discovery"), selected: [] };
+    }
+    const runnable = input.capture === "observation" ? [...plan.files].sort((first, second) =>
+      first.test.project.localeCompare(second.test.project) || first.test.file.localeCompare(second.test.file)) : plan.files;
+    const selectedSpecs = runnable.map(({ test, cases }) => {
       if (cases !== undefined) test.spec.testNamePattern = exactStoryCases(cases);
       return test.spec;
     });
-    const selected = selectedSpecs.map((spec) => testFile(root, spec));
     const run = await context.runTestSpecifications(selectedSpecs);
     const reported = testRun(root, run.testModules, run.unhandledErrors, true);
     const tested = plannedStoryResults(reported, plan.files);
+    if (input.capture === "observation") return { run: tested, selected, sources: {} };
     const { changedTests } = plan;
     const knownHelpers = [
       ...input.expected.map((assertion) => assertion.helper?.file),
@@ -188,7 +223,8 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
     ].filter((file) => file !== undefined);
     const sources = [...new Set([...changedTests, ...knownHelpers])].flatMap((file) => {
       const path = resolve(root, file);
-      return path.startsWith(`${root}/`) && storyFiles.exists(path) ? [[file, storyFiles.read(path).split(/\r?\n/)] as const] : [];
+      if (!path.startsWith(`${root}/`) || !storyFiles.exists(path)) return [];
+      return [[file, storyFiles.read(path).split(/\r?\n/)] as const];
     });
     const evidence = classifyStoryEvidence({
       run: tested,
@@ -201,7 +237,7 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
       sources: Object.fromEntries(sources),
     });
     return { evidence, selected };
-  }, true);
+  }, true, ...(input.cacheDir === undefined ? [] : [input.cacheDir]));
   writeJson(outputPath, result);
 }
 
@@ -209,18 +245,31 @@ interface PhaseScope {
   readonly extra: readonly string[];
   readonly ciOnly: readonly string[];
   readonly implementationStories: ReadonlySet<string>;
+  readonly shared: ReadonlyMap<string, readonly string[]>;
 }
 
 const implementationStoryPath = /^storybook\/stories\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.stories\.ts$/;
 
-function scope(dir: string, tools: PhaseTools): PhaseScope {
-  const filename = join(dir, "test-scope.txt");
+const auditedInputs = new Set(["gates/test/fixtures/registry/ci.yml", "gates/test/fixtures/registry/gates.json"]);
+
+function parseScope(contents: string): PhaseScope {
   const implementationStories = new Set<string>();
-  if (!tools.exists(filename)) return { extra: [], ciOnly: [], implementationStories };
-  const paths = tools.read(filename).split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#"));
+  const shared = new Map<string, string[]>();
+  const paths = contents.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#"));
   const extra = new Set<string>();
   const ciOnly = new Set<string>();
   for (const line of paths) {
+    if (/^shared-test-input(?:\s|$)/.test(line)) {
+      const [, label, path, surplus] = line.split(/\s+/);
+      if (label === undefined || !/^(?:phase|fix-\d+)$/.test(label) || path === undefined || surplus !== undefined) {
+        throw new Error("shared-test-input requires a red label and one exact audited fixture path");
+      }
+      if (!auditedInputs.has(path)) throw new Error(`unaudited shared test input: ${path}`);
+      const files = shared.get(label) ?? [];
+      if (files.includes(path)) throw new Error(`duplicate shared test input: ${path}`);
+      shared.set(label, [...files, path]);
+      continue;
+    }
     const directive = /^(ci-only|implementation-story)(?:\s|$)/.exec(line)?.[1];
     const path = directive === undefined ? line : line.slice(directive.length).trim();
     if (directive === "implementation-story") {
@@ -237,7 +286,40 @@ function scope(dir: string, tools: PhaseTools): PhaseScope {
   }
   const conflict = [...implementationStories].find((path) => extra.has(path) || ciOnly.has(path));
   if (conflict !== undefined) throw new Error(`conflicting test scope for implementation story: ${conflict}`);
-  return { extra: [...extra], ciOnly: [...ciOnly], implementationStories };
+  return { extra: [...extra], ciOnly: [...ciOnly], implementationStories, shared };
+}
+
+function scope(dir: string, tools: PhaseTools): PhaseScope {
+  const filename = join(dir, "test-scope.txt");
+  return parseScope(tools.exists(filename) ? tools.read(filename) : "");
+}
+
+function redScope(dir: string, current: string, workingScope: PhaseScope, tools: PhaseTools): PhaseScope {
+  let recorded: string;
+  try {
+    recorded = tools.git(["show", `${current}:${relative(tools.root, join(dir, "test-scope.txt"))}`]);
+  } catch {
+    if (workingScope.shared.size !== 0) throw new Error("red requires committed causal scope");
+    return workingScope;
+  }
+  const committed = parseScope(recorded);
+  if (workingScope.shared.size !== 0 && committed.shared.size === 0) throw new Error("red requires committed causal scope");
+  return committed.shared.size === 0 ? workingScope : committed;
+}
+
+function causalInput(paths: readonly string[], previous: string, current: string, git: PhaseTools["git"]): CausalCheck {
+  const comparator = git(["rev-parse", previous]).trim();
+  const before = trackedTree(git, comparator);
+  const after = trackedTree(git, current);
+  const fixtures = paths.map((path) => {
+    const old = before.get(path);
+    const next = after.get(path);
+    if (old?.mode !== "100644" || next?.mode !== "100644" || old.oid === next.oid) {
+      throw new Error(`shared test input must be an existing modified regular blob: ${path}`);
+    }
+    return { path, oldBlob: old.oid, newBlob: next.oid };
+  });
+  return { comparator, fixtures };
 }
 
 function selection(from: string, to: string, patterns: readonly string[], phaseScope: PhaseScope, tools: PhaseTools): Selection {
@@ -300,7 +382,365 @@ function canReuse(mode: Check["mode"], evidence: StoryEvidence): boolean {
     : evidence.status === "red" || (mode === "base" && evidence.status === "missing-module");
 }
 
+interface TrackedBlob {
+  readonly mode: string;
+  readonly oid: string;
+}
+
+type TrackedTree = ReadonlyMap<string, TrackedBlob>;
+
+function trackedEntries(output: string, index = false): TrackedTree {
+  const entries = new Map<string, TrackedBlob>();
+  for (const entry of output.split("\0").filter(Boolean)) {
+    const separator = entry.indexOf("\t");
+    const path = entry.slice(separator + 1);
+    const metadata = entry.slice(0, separator);
+    const pattern = index
+      ? /^(100644|100755|120000) ([a-f0-9]{40}|[a-f0-9]{64}) 0$/
+      : /^(100644|100755|120000) blob ([a-f0-9]{40}|[a-f0-9]{64})$/;
+    const [, mode, oid] = pattern.exec(metadata) ?? [];
+    if (separator === -1 || mode === undefined || oid === undefined || path === "" || isAbsolute(path)
+      || path.split("/").some((part) => part === "." || part === ".." || part === "") || entries.has(path)) {
+      throw new Error("invalid tracked snapshot entry");
+    }
+    entries.set(path, { mode, oid });
+  }
+  return entries;
+}
+
+function trackedTree(git: PhaseTools["git"], revision: string): TrackedTree {
+  return trackedEntries(git(["ls-tree", "-rz", "--full-tree", revision]));
+}
+
+function sameBlob(actual: TrackedBlob | undefined, expected: TrackedBlob): boolean {
+  return actual?.mode === expected.mode && actual.oid === expected.oid;
+}
+
+export function verifiedWorkingBlob(cwd: string, file: string, length: number): TrackedBlob | undefined {
+  const path = resolve(cwd, file);
+  if (!path.startsWith(`${cwd}/`) || realpathSync(dirname(path)) !== dirname(path)) return undefined;
+  const stat = lstatSync(path);
+  let mode: string;
+  let bytes: Buffer;
+  if (stat.isSymbolicLink()) {
+    mode = "120000";
+    bytes = readlinkSync(path, { encoding: "buffer" });
+  } else if (stat.isFile()) {
+    mode = stat.mode & 0o100 ? "100755" : "100644";
+    bytes = readFileSync(path);
+  } else return undefined;
+  const oid = createHash(length === 64 ? "sha256" : "sha1").update(`blob ${String(bytes.length)}\0`).update(bytes).digest("hex");
+  return { mode, oid };
+}
+
+function verifyTrackedInput(tools: CheckTools, cwd: string, index: TrackedTree, working: TrackedTree): void {
+  const staged = trackedEntries(tools.git(["ls-files", "--stage", "-z"], cwd), true);
+  if (staged.size !== index.size || [...index].some(([path, blob]) => !sameBlob(staged.get(path), blob))) {
+    throw new Error("causal replay tracked index differs from the candidate");
+  }
+  for (const [path, blob] of working) {
+    let actual: TrackedBlob | undefined;
+    try {
+      actual = tools.workingBlob?.(cwd, path, blob.oid.length);
+    } catch {
+      throw new Error(`cannot verify causal replay tracked snapshot: ${path}`);
+    }
+    if (!sameBlob(actual, blob)) throw new Error(`causal replay tracked snapshot differs at ${path}`);
+  }
+}
+
+/** Compare only the pinned pnpm clock fields across independent installs. Keep the installed bytes intact. */
+function setupComparisonBytes(path: string, bytes: Buffer): Buffer {
+  if (path === "node_modules/.modules.yaml") {
+    return Buffer.from(bytes.toString().replace(/^( {2}"prunedAt": )"[^"\r\n]+"(?=,?$)/m, '$1"<clock>"'));
+  }
+  if (path === "node_modules/.pnpm-workspace-state-v1.json") {
+    return Buffer.from(bytes.toString()
+      .replace(/^( {2}"lastValidatedTimestamp": )\d+(?=,?$)/m, (_field, prefix: string) => `${prefix}0`)
+      .replace(/^( {4}"recordedAtNs": | {8}"(?:mtimeNs|ctimeNs)": )\d+(?=,?$)/gm, (_field, prefix: string) => `${prefix}0`));
+  }
+  return bytes;
+}
+
+interface InputStamp {
+  readonly identity?: string;
+  readonly fingerprint: string;
+}
+
+type InputManifest = ReadonlyMap<string, InputStamp>;
+
+export function changedInput(before: InputManifest, after: InputManifest, swapped?: ReadonlySet<string>): string | undefined {
+  const paths = new Set([...before.keys(), ...after.keys()]);
+  return [...paths].find((path) => {
+    const first = before.get(path);
+    const second = after.get(path);
+    return first?.identity !== second?.identity || (!swapped?.has(path) && first?.fingerprint !== second?.fingerprint);
+  });
+}
+
+export function generatedInputManifest(cwd: string, tracked: ReadonlySet<string>, installedModules: string, held: boolean): InputManifest {
+  const dependencies = existsSync(installedModules) ? realpathSync(installedModules) : undefined;
+  const workspacePackages = dependencies === undefined ? undefined : join(dirname(dependencies), "packages");
+  const workspaceStorybook = dependencies === undefined ? undefined : join(dirname(dependencies), "storybook");
+  const entries = new Map<string, InputStamp>();
+  const sharedRoots = new Map<string, string>();
+  const inside = (root: string, path: string): boolean => path === root || path.startsWith(`${root}/`);
+  const registerLinkTarget = (target: string, file: string): void => {
+    if (inside(cwd, target)) return;
+    if (dependencies !== undefined && inside(dependencies, target)) {
+      sharedRoots.set(dependencies, "<installed dependencies>");
+      return;
+    }
+    if (workspacePackages !== undefined && inside(workspacePackages, target)) {
+      const name = relative(workspacePackages, target).split("/", 1).join();
+      sharedRoots.set(join(workspacePackages, name), `<installed workspace packages>/${name}`);
+      return;
+    }
+    if (workspaceStorybook !== undefined && inside(workspaceStorybook, target)) {
+      sharedRoots.set(workspaceStorybook, "<installed workspace storybook>");
+      return;
+    }
+    throw new Error(`causal generated setup link leaves the checkout and installed dependencies: ${file}`);
+  };
+  const entry = (file: string, info: BigIntStats, type: string, bytes?: Buffer): void => {
+    const mode = Number(info.mode & 0o7777n);
+    const content = bytes === undefined ? undefined : createHash("sha256").update(bytes).digest("hex");
+    const identity = held ? JSON.stringify([type, mode, ...[info.dev, info.ino, info.nlink, info.uid, info.gid].map(String)]) : undefined;
+    const data = held ? [info.size, info.mtimeNs, info.ctimeNs].map(String) : [];
+    entries.set(file, { fingerprint: JSON.stringify([mode, type, content, ...data]), ...(identity === undefined ? {} : { identity }) });
+  };
+  const walk = (directory: string, prefix: string, shared: boolean): void => {
+    for (const name of readdirSync(directory).sort()) {
+      if (!held && prefix === "" && name === ".git") continue;
+      const path = join(directory, name);
+      const file = prefix === "" ? name : `${prefix}/${name}`;
+      const info = lstatSync(path, { bigint: true });
+      const untracked = shared || !tracked.has(file);
+      if (info.isDirectory()) {
+        entry(file, info, "directory");
+        walk(path, file, shared);
+      } else if (info.isSymbolicLink()) {
+        const target = existsSync(path) ? realpathSync(path) : resolve(dirname(path), readlinkSync(path));
+        registerLinkTarget(target, file);
+        entry(file, info, "link", untracked ? readlinkSync(path, { encoding: "buffer" }) : undefined);
+      } else if (info.isFile()) {
+        const bytes = untracked ? readFileSync(path) : undefined;
+        entry(file, info, "file", held || bytes === undefined ? bytes : setupComparisonBytes(file, bytes));
+      } else throw new Error(`causal generated setup input is not a regular file, directory, or link: ${file}`);
+    }
+  };
+  entry(".", lstatSync(cwd, { bigint: true }), "directory");
+  walk(cwd, "", false);
+  for (const [path, label] of sharedRoots) {
+    if (existsSync(path)) {
+      entry(label, lstatSync(path, { bigint: true }), "directory");
+      walk(path, label, true);
+    }
+  }
+  return entries;
+}
+
+/** Replace the approved bytes in place without changing the index, path, or parent directory. */
+export function swapCausalFixture(cwd: string, fixture: FixtureChange): void {
+  const path = resolve(cwd, fixture.path);
+  if (!path.startsWith(`${cwd}/`) || realpathSync(dirname(path)) !== dirname(path)) {
+    throw new Error(`causal replay cannot substitute an aliased fixture: ${fixture.path}`);
+  }
+  const bytes = execFileSync("git", ["--no-replace-objects", "cat-file", "blob", fixture.oldBlob], {
+    cwd, maxBuffer: 32 * 1024 * 1024,
+  });
+  const fd = openSync(path, constants.O_WRONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.nlink !== 1) throw new Error(`causal replay cannot substitute an aliased fixture: ${fixture.path}`);
+    writeFileSync(fd, bytes);
+    ftruncateSync(fd, bytes.length);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function controlTree(candidate: TrackedTree, parent: TrackedTree, causal: CausalCheck): TrackedTree {
+  if (causal.fixtures.length === 0) throw new Error("causal replay has no shared test inputs");
+  const control = new Map(candidate);
+  for (const { path, oldBlob, newBlob } of causal.fixtures) {
+    const before = parent.get(path);
+    const after = candidate.get(path);
+    if (!auditedInputs.has(path) || oldBlob === newBlob || before?.mode !== "100644" || after?.mode !== "100644"
+      || before.oid !== oldBlob || after.oid !== newBlob || control.get(path)?.oid !== newBlob) {
+      throw new Error(`causal replay fixture object identity differs at ${path}`);
+    }
+    control.set(path, before);
+  }
+  return control;
+}
+
+function trackedSource(tree: TrackedTree, file: string, purpose: "consumer" | "assertion source"): TrackedBlob {
+  const blob = tree.get(file);
+  if (blob?.mode !== "100644" && blob?.mode !== "100755") {
+    throw new Error(`causal ${purpose} ${file} must be a tracked regular source file`);
+  }
+  return blob;
+}
+
+function boundSources(
+  observation: StoryObservation, tree: TrackedTree, expected: readonly Assertion[], shared: readonly string[], git: CheckTools["git"],
+): StoryObservation {
+  const files = new Set([
+    ...observation.selected.map(({ file }) => file),
+    ...expected.flatMap(({ helper }) => helper === undefined ? [] : [helper.file]),
+    ...observation.run.files.flatMap(({ tests }) => tests.flatMap(({ errors }) => errors.flatMap(({ helperFile }) => helperFile === undefined ? [] : [helperFile]))),
+    ...shared,
+  ]);
+  const sources = Object.fromEntries([...files].map((file) => {
+    const blob = trackedSource(tree, file, "assertion source");
+    return [file, git(["cat-file", "blob", blob.oid]).split(/\r?\n/)] as const;
+  }));
+  return { ...observation, sources };
+}
+
+function observedCases(observation: StoryObservation) {
+  return observation.run.files.map(({ project, file, tests }) => ({
+    project, file, cases: tests.map(({ name, startLine, state }) => ({ name, startLine, state })),
+  }));
+}
+
+async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, tools: CheckTools): Promise<CheckResult> {
+  const started = tools.now();
+  const input = storyEvidenceKey({ revision: check.revision, selection: check.selection, causal, setup });
+  const temporary = tools.tempDir();
+  const cwd = join(temporary, "checkout");
+  const pending = join(temporary, "selection.json");
+  const report = join(temporary, "result.json");
+  const cacheDir = join(temporary, "cache");
+  const transcript: string[] = [];
+  let selected: readonly TestFile[] = [];
+  let evidence: StoryEvidence;
+  let proof: CheckResult["causal"];
+  const removeCheckout = (): void => {
+    tools.git(["worktree", "remove", "--force", cwd]);
+  };
+  try {
+    const candidate = trackedTree(tools.git, check.revision);
+    const comparator = trackedTree(tools.git, causal.comparator);
+    const control = controlTree(candidate, comparator, causal);
+    const tracked = new Set(candidate.keys());
+    const fixturePaths = new Set(causal.fixtures.map(({ path }) => path));
+    const manifest = (held: boolean): InputManifest => {
+      const inputs = tools.generatedInputs?.(cwd, tracked, held);
+      if (inputs === undefined) throw new Error("causal replay could not verify generated setup inputs");
+      return inputs;
+    };
+    const heldManifest = (tree: TrackedTree): InputManifest => {
+      verifyTrackedInput(tools, cwd, candidate, tree);
+      return manifest(true);
+    };
+    const verifyHeld = (before: InputManifest, after: InputManifest, swapped?: ReadonlySet<string>): void => {
+      const changed = changedInput(before, after, swapped);
+      if (changed !== undefined) throw new Error(`causal held inputs differ at ${changed}`);
+    };
+
+    const worker = async (
+      name: string, capture: NonNullable<WorkerInput["capture"]>, expectedInventory?: readonly TestFile[],
+    ): Promise<unknown> => {
+      tools.remove(report);
+      tools.remove(cacheDir, true);
+      const workerInput: WorkerInput = {
+        ...check.selection, capture, cacheDir, mode: check.mode, expected: check.expected, missingModules: check.missingModules,
+        ...(expectedInventory === undefined ? {} : { expectedInventory }),
+      };
+      tools.writeJson(pending, workerInput);
+      const ran = await tools.worker(cwd, pending, report);
+      transcript.push(`${capture} (${name})\n${ran.stdout}${ran.stderr}`);
+      if (ran.exitCode !== 0 || !tools.exists(report)) throw new Error(`causal replay ${name} ${capture} did not complete`);
+      return tools.readJson(report);
+    };
+
+    const prepare = async (name: "candidate" | "control", tree: TrackedTree) => {
+      tools.git(["worktree", "add", "--quiet", "--detach", cwd, check.revision]);
+      if (name === "control") {
+        tools.git(["--literal-pathspecs", "restore", `--source=${causal.comparator}`, "--worktree", "--", ...causal.fixtures.map(({ path }) => path)], cwd);
+      }
+      verifyTrackedInput(tools, cwd, candidate, tree);
+      const prepared = await tools.setup(setup, cwd);
+      transcript.push(`setup (${name})\n${prepared.stdout}${prepared.stderr}`);
+      if (prepared.exitCode !== 0) throw new Error(`causal replay ${name} setup failed`);
+      verifyTrackedInput(tools, cwd, candidate, tree);
+      const result = decodeWorkerResult(await worker(name, "discovery"));
+      verifyTrackedInput(tools, cwd, candidate, tree);
+      if (result?.evidence.status !== "green") throw new Error(result?.evidence.problem ?? "causal discovery did not produce a selection");
+      for (const { file } of result.selected) trackedSource(tree, file, "consumer");
+      return { selected: result.selected, generated: manifest(false) };
+    };
+
+    const observe = async (
+      name: "candidate" | "control", tree: TrackedTree, held: InputManifest, inventory: readonly TestFile[], sources: readonly string[],
+    ): Promise<StoryObservation> => {
+      verifyHeld(held, heldManifest(tree));
+      const raw = await worker(name, "observation", inventory);
+      verifyHeld(held, heldManifest(tree));
+      const observation = decodeStoryObservation(raw);
+      if (observation === undefined || !sameInventory(inventory, observation.selected)) {
+        throw new Error(decodeWorkerResult(raw)?.evidence.problem ?? `causal replay ${name} observation differs from discovery`);
+      }
+      return boundSources(observation, tree, check.expected, sources, tools.git);
+    };
+
+    // Establish independent setup and discovery parity before either worker runs the cases.
+    const firstControl = await prepare("control", control);
+    removeCheckout();
+    const preparedCandidate = await prepare("candidate", candidate);
+    const changed = changedInput(firstControl.generated, preparedCandidate.generated);
+    if (changed !== undefined) throw new Error(`causal generated setup inputs differ at ${changed}`);
+    if (!sameInventory(firstControl.selected, preparedCandidate.selected)) {
+      throw new Error("causal discovery candidate and control inventories differ");
+    }
+
+    const heldCandidate = heldManifest(candidate);
+    const red = await observe("candidate", candidate, heldCandidate, preparedCandidate.selected, []);
+    if (tools.swapFixture === undefined) throw new Error("causal replay could not substitute verified fixture blobs");
+    for (const fixture of causal.fixtures) tools.swapFixture(cwd, fixture);
+    const heldControl = heldManifest(control);
+    verifyHeld(heldCandidate, heldControl, fixturePaths);
+    const baseline = await observe("control", control, heldControl, firstControl.selected, Object.keys(red.sources));
+    selected = red.selected;
+    evidence = classifyStoryEvidence({
+      ...red,
+      control: baseline,
+      changedTests: check.selection.changed.filter((path) => selected.some(({ file }) => file === path)),
+      changedLines: check.selection.changedLines,
+      expected: check.expected,
+    });
+    proof = {
+      ...causal,
+      generatedInputs: storyEvidenceKey([...preparedCandidate.generated]),
+      heldInputs: storyEvidenceKey([...heldCandidate]),
+      snapshots: [
+        { arm: "candidate", tree: storyEvidenceKey([...candidate]), cases: observedCases(red) },
+        { arm: "control", tree: storyEvidenceKey([...control]), cases: observedCases(baseline) },
+      ],
+    };
+  } catch (error) {
+    evidence = invalid(errorMessage(error));
+  } finally {
+    if (tools.exists(cwd)) {
+      try {
+        removeCheckout();
+      } catch {
+        // An interrupted setup may leave a worktree entry to prune.
+      }
+    }
+    tools.remove(temporary, true);
+  }
+  const seconds = (tools.now() - started) / 1000;
+  const fields = { evidence, input, seconds, resumed: false, selected, ...(proof === undefined ? {} : { causal: proof }) };
+  const safe = JSON.parse(safeLog(JSON.stringify(fields), temporary, tools.root)) as CheckResult;
+  tools.writeLog(check.log, `${JSON.stringify({ mode: check.mode, revision: check.revision, ...safe })}\n${safeLog(transcript.join("\n"), temporary, tools.root)}`);
+  return safe;
+}
+
 export async function runCheck(check: Check, setup: string, tools: CheckTools): Promise<CheckResult> {
+  if (check.causal !== undefined) return runCausalCheck(check, check.causal, setup, tools);
   const { root, git, readJson, writeJson } = tools;
   const started = tools.now();
   const { key: input, reusable } = tools.key(check, setup);
@@ -453,7 +893,12 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
   if (mode === "red") {
     if (label === undefined || !/^(?:phase|fix-\d+)$/.test(label)) throw new Error("invalid red label");
     const old = `${current}^`;
-    const changedStory = changedImplementationStory(git, old, current, implementationStories);
+    const recordedScope = redScope(dir, current, phaseScope, tools);
+    const declared = recordedScope.shared.get(label);
+    if ([...recordedScope.shared.keys()].some((name) => name !== label && !records(dir, tools).some((record) => record.name === name))) {
+      throw new Error("shared test input names an unknown red label");
+    }
+    const changedStory = changedImplementationStory(git, old, current, recordedScope.implementationStories);
     if (changedStory !== undefined) {
       emit({ phase, label, sha: current, tests_only: false, red: false, recorded: false, exit_code: 2,
         problem: `red commit changes a declared implementation story: ${changedStory}` });
@@ -461,7 +906,17 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
     }
     const tests = testsOnly(git, old, current, patterns, feature);
     const log = join(dir, `red-${label}.log`);
-    const result = await runCheck({ mode, revision: current, selection: selection(old, current, patterns, phaseScope, tools), expected: [], missingModules: [], log }, setup);
+    if (declared !== undefined && !tests) {
+      emit({ phase, label, sha: current, tests_only: false, red: false, recorded: false, exit_code: 2,
+        problem: "causal red commit changes non-test files" });
+      return;
+    }
+    const causal = declared === undefined ? undefined : causalInput(declared, old, current, git);
+    const scoped = selection(old, current, patterns, recordedScope, tools);
+    const result = await runCheck({
+      mode, revision: current, selection: causal === undefined ? scoped : { ...scoped, causal: true },
+      expected: [], missingModules: [], log, ...(causal === undefined ? {} : { causal }),
+    }, setup);
     const code = expectedStatus(result);
     const recorded = tests && code === 1;
     if (recorded) {
@@ -598,11 +1053,14 @@ export async function runStoryCommand(args: readonly string[], tools: StoryComma
 // Stryker disable next-line ConditionalExpression: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "prints invalid red labels and sends invalid worker commands to stderr with exit 2"
 if (import.meta.main) {
   const checkTools: CheckTools = {
-    ...storyFiles, root, pid: process.pid, now: Date.now, key: checkKey, git, readJson, writeJson, rename: renameSync,
+    ...storyFiles, root, pid: process.pid, now: Date.now, key: checkKey, git, readJson, writeJson, rename: renameSync, workingBlob: verifiedWorkingBlob,
+    generatedInputs: (cwd, tracked, held) => generatedInputManifest(cwd, tracked, join(root, "node_modules"), held),
+    swapFixture: swapCausalFixture,
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/story-redaction.test.ts "tdd-check.sh 1 after a green commit writes every check log and tdd-check.json, and prints it, with the placeholders and no line that matches the rule"
     writeLog: (filename, log) => { storyFiles.write(filename, redact(log)); },
-    // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "runs real clean-worktree red, base and green checks and refuses malformed cache reuse"
-    setup: (command, cwd) => runTool("bash", ["-c", command], cwd, environment),
+    // Held checks read dependency link counts and ctimes, which must stay stable when another checkout installs packages.
+    // Stryker disable next-line all: process boundary, covered by gates/test/integration/story-replay-setup.test.ts "isolates native dependency imports for cold HEAD and both causal setups"
+    setup: (command, cwd) => runTool("bash", ["-c", command], cwd, command === "pnpm run setup:offline" ? { ...environment, PNPM_CONFIG_PACKAGE_IMPORT_METHOD: "copy" } : environment),
     // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "runs real clean-worktree red, base and green checks and refuses malformed cache reuse"
     worker: (cwd, input, output) => runTool(process.execPath, [path, "worker", input, output], cwd, environment),
   };

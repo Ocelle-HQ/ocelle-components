@@ -204,3 +204,30 @@ describe("CI-only collateral scope", () => {
     expect(result).toEqual({ problem: "ci-only scope leaves no changed runnable local test" });
   });
 });
+
+describe("declared causal consumer selection", () => {
+  it.each(["red", "head", "base", "scaffold", "fix"] as const)("selects exact unchanged consumers for a data-only %s", (mode) => {
+    const test = { ...related, test: "reads the declared fixture" };
+    const named = mode === "red" || mode === "head" ? {} : { cases: [test.test] };
+    const causalScope = { ...scope({ mode, changed: [support], extra: [related.file], expected: [test] }), causal: true as const };
+    expect(selectStoryTests(inventory, causalScope)).toEqual({ changedTests: [], files: [{ test: related, ...named }] });
+  });
+
+  it("rejects a declared missing consumer even in a mixed red", () => {
+    const causalScope = { ...scope({ mode: "red", changed: [...changed, support], extra: [related.file, omitted] }), causal: true as const };
+    expect(selectStoryTests(inventory, causalScope)).toEqual({ problem: `causal scope names an absent test file: ${omitted}` });
+  });
+
+  it("requires an exact declared consumer when data is the only change", () => {
+    const causalScope = { ...scope({ mode: "red", changed: [support] }), causal: true as const };
+    expect(selectStoryTests(inventory, causalScope)).toEqual({ problem: "causal scope selects no runnable test file" });
+  });
+
+  it("keeps a changed local test and an unchanged consumer while deferring the registered CI-only suite", () => {
+    const visual = { project: "gates-integration", file: "gates/test/integration/visual.test.ts" };
+    const selected = selectStoryTests([visual, ...inventory], scope({
+      mode: "head", causal: true, changed: [support, ...changed, visual.file], extra: [related.file], ciOnly: [visual.file],
+    }));
+    expect(selected).toEqual({ changedTests: changed, files: [{ test: browser }, { test: desktop }, { test: related }] });
+  });
+});

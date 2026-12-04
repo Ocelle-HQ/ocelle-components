@@ -213,6 +213,17 @@ change without a list triggers the full suite for that sub-check. Completed, mat
 local `reports/story-evidence/` directory. The check logs say which project and files ran, which inputs were tested, and
 whether evidence was reused. Remove that local directory for a fresh execution.
 
+To record a red failure caused by shared registry data, commit the scope file with the red checkpoint. Add
+`shared-test-input phase gates/test/fixtures/registry/gates.json`, or use the current `fix-N` label for a review fix.
+The other audited input is `gates/test/fixtures/registry/ci.yml`. List each runnable consumer on a separate line when it
+would not be selected from the changed tests. Data-only red checkpoints need that exact consumer list.
+
+The red command verifies the candidate and a separate control after setup. It restores only the declared fixture data
+in the control and checks that each attributed assertion fails in the candidate while the exact case completes and
+passes in the control. Both runs keep the same executable tests. The comparison records the fixture blobs, selected
+cases and outcomes and does not reuse the direct replay cache. The ordinary red flow continues to handle direct
+test changes.
+
 When a Storybook story implements the requested behavior, add a reviewed `implementation-story <path>`
 line to the same file. For example, `implementation-story storybook/stories/change-list-plan.stories.ts`
 keeps that file at its base, scaffold, review-fix parent, or head revision during replay. The phase's

@@ -1,0 +1,5 @@
+# Counted inventory native proof
+
+The signed test return `6416690d` retains the ordinary worker and classifier routes for exact identity, order independence and multiplicity. The signed implementation `48df90814d2c0ea640906406b7b02d02d9056b98` applies exact counted comparison to the two scoped sites. The selected arrays and receipt order stay unchanged. Scoped Code lint passed, all 159 cases passed in the two selected ordinary files, and repository Typecheck passed. [Scoped decision](round-4-sonar-fix-plan.md)
+
+The canonical check used current main `7913a21c3ac49da8c07e4d90bf52d9529ae5ff97`. The 34 phase, 4 fix-one, 3 fix-two and 1 fix-three assertion identities match the preceding signed receipts and the corresponding final test overlays. All nine current head files passed. The exact changed Mutation judgment, updated Sonar judgment and independent final approval remain due. The two lookup warnings and both hosted causal observations retain their own scope. [Canonical replay](tdd-check.json) · [Hosted observations](round-3-hosted-evidence.md)
