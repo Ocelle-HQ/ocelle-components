@@ -23,3 +23,11 @@ The 13 focused Vitest cases passed. The selection included all seven controlled 
 The disposable phase-base checkout also replayed the final witnesses with only the old `settledScroll` and `assertKeyboardRows` bodies restored from signed red. All seven intended assertions failed again. The delayed control showed actual zero and expected 80. The scratch files `old-behavior.patch` and `final-witness-old-behavior.json` identify the only method-body changes and record all seven test results. [Affected Plants](plants.md)
 
 Repository typecheck and the scoped Code lint and Test lint configurations passed. The changed path is test-only and no affected repository Plants were selected. The required hosted checks and independent review still gate landing.
+
+## Canonical replay disposition
+
+Ran `.specify/extensions/story/scripts/tdd-check.sh 1` with warmed offline dependencies on Node 26.13.0, pnpm 12.16.1 and Chromium 156.0.8078.4. It reused the successful signed red with seven located assertions. The full `styles-browser` prose file passed at `7d53158287861540d93a862ace1152b14fa78989` in 60.778 seconds. [Red replay](check-red-phase.log) · [HEAD replay](check-head.log)
+
+The runner overlaid the final `packages/styles/test/browser/prose.test.ts` blob `816b0d24b13f2275b869b75e0d9d8510e048623c` onto `3dc4431a252d8769c3789698e7d592b1419356b1`. The witness and both corrected method bodies live in that one tracked test file, so the overlay brought the correction onto the base before running the selected assertions. The base returned green in 23.274 seconds. The canonical status is `fail` with the sole problem `final tests on base: no failing assertion`. [Base replay](check-final-tests-on-base.log) · [Canonical receipt](tdd-check.json)
+
+The approved comparison for independent review is the signed canonical red plus the final witnesses on the same phase base with only the two legacy bodies restored. That exact comparison failed all seven assertions for the intended reasons. The candidate retains the original assertions and the complete canonical receipt for review. [Implementation plan](../../plan.md)
