@@ -170,10 +170,12 @@ async function read(handle: FileHandle, size: number, offset: number): Promise<B
   return buffer;
 }
 
-async function centralDirectory(archive: FileHandle, length: number, expectedFiles: number) {
+type ZipRead = (size: number, offset: number) => Promise<Buffer>;
+
+async function centralDirectory(readBytes: ZipRead, length: number, expectedFiles: number) {
   requireTransfer(length >= 22, "prepared archive has no ZIP directory");
   const tailOffset = Math.max(0, length - 65_557);
-  const tail = await read(archive, length - tailOffset, tailOffset);
+  const tail = await readBytes(length - tailOffset, tailOffset);
   for (let offset = tail.length - 22; offset >= 0; offset -= 1) {
     if (tail.readUInt32LE(offset) !== 0x0605_4b50 || offset + 22 + tail.readUInt16LE(offset + 20) !== tail.length) continue;
     const directoryBytes = tail.readUInt32LE(offset + 12);
@@ -218,15 +220,15 @@ function nextCentralEntry(directory: Buffer, offset: number): { file: ZipFile; n
   return { file, next };
 }
 
-async function localEntry(archive: FileHandle, file: ZipFile, boundary: number): Promise<{ offset: number; end: number }> {
+async function localEntry(readBytes: ZipRead, file: ZipFile, boundary: number): Promise<{ offset: number; end: number }> {
   requireTransfer(file.localStart + 30 <= boundary, "ZIP entry points outside its data area");
-  const local = await read(archive, 30, file.localStart);
+  const local = await readBytes(30, file.localStart);
   const offset = file.localStart + 30 + file.name.length + local.readUInt16LE(28);
   const end = offset + file.compressed;
   requireTransfer(local.readUInt32LE(0) === 0x0403_4b50 && local.readUInt16LE(6) === file.flags
     && local.readUInt16LE(8) === file.method && local.readUInt16LE(26) === file.name.length && end <= boundary,
   "ZIP local entry does not match the verified directory");
-  const localName = await read(archive, file.name.length, file.localStart + 30);
+  const localName = await readBytes(file.name.length, file.localStart + 30);
   requireTransfer(file.name.equals(localName), "ZIP local path differs from its verified directory");
   if ((file.flags & 8) === 0) {
     requireTransfer(local.readUInt32LE(14) === file.checksum
@@ -235,10 +237,10 @@ async function localEntry(archive: FileHandle, file: ZipFile, boundary: number):
     return { offset, end };
   }
   requireTransfer(end + 12 <= boundary, "ZIP streaming descriptor is incomplete");
-  const signature = (await read(archive, 4, end)).readUInt32LE();
+  const signature = (await readBytes(4, end)).readUInt32LE();
   const descriptorOffset = signature === 0x0807_4b50 ? end + 4 : end;
   requireTransfer(descriptorOffset + 12 <= boundary, "ZIP streaming descriptor exceeds its data area");
-  const descriptor = await read(archive, 12, descriptorOffset);
+  const descriptor = await readBytes(12, descriptorOffset);
   requireTransfer(descriptor.readUInt32LE() === file.checksum && descriptor.readUInt32LE(4) === file.compressed
     && descriptor.readUInt32LE(8) === file.expanded, "ZIP streaming descriptor differs from the directory");
   return { offset, end: descriptorOffset + 12 };
@@ -247,8 +249,9 @@ async function localEntry(archive: FileHandle, file: ZipFile, boundary: number):
 async function verifyArchive(path: string, bytes: number, inventory: ReadonlyMap<string, ExpectedFile>): Promise<ArchiveEntry[]> {
   const archive = await open(path, "r");
   try {
-    const { directoryOffset, directoryBytes } = await centralDirectory(archive, bytes, inventory.size);
-    const directory = await read(archive, directoryBytes, directoryOffset);
+    const readBytes: ZipRead = (size, offset) => read(archive, size, offset);
+    const { directoryOffset, directoryBytes } = await centralDirectory(readBytes, bytes, inventory.size);
+    const directory = await readBytes(directoryBytes, directoryOffset);
     const seen = new Set<string>();
     const ranges: { start: number; end: number }[] = [];
     const validated: ArchiveEntry[] = [];
@@ -259,7 +262,7 @@ async function verifyArchive(path: string, bytes: number, inventory: ReadonlyMap
       const expected = inventory.get(name);
       requireTransfer(canonicalPath(name) && expected !== undefined && !seen.has(name)
         && file.expanded === expected.bytes, "ZIP entries do not match the complete verified file manifest");
-      const { offset, end } = await localEntry(archive, file, directoryOffset);
+      const { offset, end } = await localEntry(readBytes, file, directoryOffset);
       seen.add(name);
       ranges.push({ start: file.localStart, end });
       validated.push({ ...expected, offset, checksum: file.checksum, method: file.method, compressed: file.compressed });
@@ -389,6 +392,40 @@ export async function receiveHostedPlants(
   return evidence;
 }
 
-export function decodeHostedPlantDiscoveryArchive(_archive: Uint8Array): Promise<unknown> {
-  return Promise.resolve(null);
+export const maxDiscoveryArchiveBytes = 4 * 1024 * 1024;
+const maxDiscoveryDataBytes = 8 * 1024 * 1024;
+
+async function inflateDiscovery(compressed: Buffer, expectedBytes: number): Promise<Buffer> {
+  const data = Buffer.alloc(expectedBytes);
+  const inflater = createInflateRaw();
+  inflater.end(compressed);
+  let received = 0;
+  for await (const chunk of inflater as AsyncIterable<Buffer>) {
+    requireTransfer(chunk.length <= expectedBytes - received, "ZIP discovery expanded past its admitted length");
+    data.set(chunk, received);
+    received += chunk.length;
+  }
+  requireTransfer(received === expectedBytes && inflater.bytesWritten === compressed.length,
+    "ZIP discovery does not match its admitted compressed and expanded lengths");
+  return data;
+}
+
+/** Decode one bounded discovery JSON member in memory without extracting anything to disk. */
+export async function decodeHostedPlantDiscoveryArchive(archive: Uint8Array): Promise<unknown> {
+  requireTransfer(archive.byteLength <= maxDiscoveryArchiveBytes, "ZIP discovery archive exceeds its compressed bound");
+  const bytes = Buffer.from(archive);
+  const readBytes: ZipRead = (size, offset) => {
+    requireTransfer(offset >= 0 && size >= 0 && size <= bytes.length - offset, "ZIP discovery archive is truncated");
+    return Promise.resolve(bytes.subarray(offset, offset + size));
+  };
+  const { directoryOffset, directoryBytes } = await centralDirectory(readBytes, bytes.length, 1);
+  const { file, next } = nextCentralEntry(await readBytes(directoryBytes, directoryOffset), 0);
+  requireTransfer(next === directoryBytes && file.name.equals(Buffer.from("discovery.json")) && file.localStart === 0
+    && file.expanded > 0 && file.expanded <= maxDiscoveryDataBytes, "ZIP discovery must contain one bounded discovery.json member");
+  const { offset, end } = await localEntry(readBytes, file, directoryOffset);
+  requireTransfer(end === directoryOffset, "ZIP discovery contains unaccounted local data");
+  const compressed = await readBytes(file.compressed, offset);
+  const data = file.method === 0 ? compressed : await inflateDiscovery(compressed, file.expanded);
+  requireTransfer(crc32(data) === file.checksum, "ZIP discovery checksum differs from its member");
+  return object(JSON.parse(utf8.decode(data)) as unknown);
 }
