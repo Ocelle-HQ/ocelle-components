@@ -7,7 +7,9 @@ in_scope: [66]
 out_of_scope: [28, 32, 34, 48, 68]
 semver: none
 spec_prompt: "Op for #66 (triage/059-affected-plants-selection.md): narrow local affected Plants selection for proven manifest fields, exact new elements export entries and the root Vitest configuration, preserve independent documentation and test paths and conservative full fallback, write tests and a plant through the normal entry point, and document the existing CLI."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T03:11:53Z
 ---
 
 # Triage 059 — Narrow local affected Plants selection
