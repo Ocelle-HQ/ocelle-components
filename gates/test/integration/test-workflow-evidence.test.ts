@@ -789,3 +789,89 @@ it("rejects overlapping path ownership in a group of worktree returns", () => {
     }
   });
 });
+
+const causalFixtureFile = "gates/test/fixtures/registry/gates.json";
+
+function captureCausalRed(kind: "fixture-only" | "mixed" | "coincident" | "unknown-consumer" | "invalid-fixture" | "tainted-setup") {
+  const root = fixture();
+  try {
+    for (const file of storyFiles) {
+      const path = join(root, file);
+      mkdirSync(dirname(path), { recursive: true });
+      copyFileSync(join(repository, file), path);
+    }
+    const feature = "specs/050-causal-fixture";
+    const scope = `${feature}/reviews/phase-1/test-scope.txt`;
+    const consumer = "test/registry.test.ts";
+    const related = "test/related.test.ts";
+    const forbidden = "gates/test/fixtures/setup-offline/with-dependency/package.json";
+    const isMixed = kind === "mixed" || kind === "coincident";
+    write(root, causalFixtureFile, '{"expected":"old"}\n');
+    write(root, forbidden, '{"name":"fixture"}\n');
+    write(root, "answer.ts", 'export const answer = "old";\n');
+    write(root, related, 'import { expect, it } from "vitest";\nimport { answer } from "../answer.ts";\nit("keeps source behavior", () => { expect(answer).toBe("old"); });\n');
+    write(root, consumer, [
+      'import { readFileSync } from "node:fs";',
+      'import { expect, it } from "vitest";',
+      'import { answer } from "../answer.ts";',
+      `const data = JSON.parse(readFileSync(new URL("../${causalFixtureFile}", import.meta.url), "utf8"));`,
+      'it("matches the shared registry", () => {',
+      '  expect(answer).toBe(data.expected);',
+      '});',
+    ].join("\n"));
+    commit(root, "base fixture and consumers");
+    write(root, causalFixtureFile, '{"expected":"new"}\n');
+    write(root, forbidden, '{"name":"ignored-fixture"}\n');
+    if (kind === "mixed") {
+      write(root, related, readFileSync(join(root, related), "utf8").replace('"old");', '"new");'));
+    }
+    if (kind === "coincident") {
+      write(root, related, 'import { expect, it } from "vitest";\nimport { answer } from "../answer.ts";\nconst wanted = "wrong";\nit("keeps source behavior", () => { expect(answer).toBe(wanted); });\n');
+      const legacy = git(root, "show", `HEAD:${related}`);
+      const withSameAssertion = legacy.replace('it("keeps source behavior", () => { expect(answer).toBe("old"); });',
+        'const wanted = "old";\nit("keeps source behavior", () => { expect(answer).toBe(wanted); });');
+      write(root, related, withSameAssertion + "\n");
+      git(root, "add", "--", related);
+      git(root, "commit", "-s", "-m", "baseline unrelated test with a data variable");
+      write(root, related, withSameAssertion.replace('wanted = "old"', 'wanted = "wrong"') + "\n");
+    }
+    const data = kind === "invalid-fixture" ? forbidden : causalFixtureFile;
+    const consumers = kind === "unknown-consumer" ? `${consumer}\ntest/not-found.test.ts` : consumer;
+    write(root, scope, `shared-test-input phase ${data}\n${consumers}\n`);
+    git(root, "add", "-f", "--", scope);
+    const red = commit(root, isMixed ? "mixed tests-only fixture edit" : "data-only fixture edit");
+    const install = `ln -s "${join(repository, "node_modules")}" node_modules`;
+    const setup = kind === "tainted-setup" ? `${install} && printf 'tracked change\\n' >> answer.ts` : install;
+    const result = node(root, join(root, "gates/bin/story-evidence.ts"), "red", feature, "1", setup,
+      ":(glob)**/*.test.ts :(glob)**/test/**", "phase");
+    const recorded = join(root, feature, "reviews/phase-1/red-commits");
+    return { result, red, record: existsSync(recorded) ? readFileSync(recorded, "utf8").trim() : null };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+it.each(["fixture-only", "mixed"] as const)("records a real %s causal red checkpoint with exact located assertions", (kind) => {
+  const { result, red, record } = captureCausalRed(kind);
+  expect({ status: result.status, stderr: result.stderr, record }).toEqual({ status: 0, stderr: "", record: `phase ${red}` });
+  const report = JSON.parse(result.stdout) as RedResult;
+  expect(report).toMatchObject({ recorded: true, evidence: { status: "red" } });
+  const located = report.evidence.assertions.find(({ file }) => file === "test/registry.test.ts");
+  expect(located).toMatchObject({
+    project: "fixture", file: "test/registry.test.ts", test: "matches the shared registry",
+    source: { text: "expect(answer).toBe(data.expected);", line: 6, occurrence: 1 },
+  });
+  expect(located?.diagnostic).toContain("new");
+}, 60_000);
+
+it.each([
+  { kind: "coincident", problem: /causal control.*unchanged assertion/i },
+  { kind: "unknown-consumer", problem: /causal scope names an absent test file/i },
+  { kind: "invalid-fixture", problem: /unaudited shared test input/i },
+  { kind: "tainted-setup", problem: /tracked snapshot/i },
+] as const)("rejects $kind without recording a causal checkpoint", ({ kind, problem }) => {
+  const { result, record } = captureCausalRed(kind);
+  const report = JSON.parse(result.stdout) as { recorded: boolean; problem?: string; evidence?: { problem?: string } };
+  expect({ recorded: report.recorded, record }).toEqual({ recorded: false, record: null });
+  expect(report.problem ?? report.evidence?.problem).toMatch(problem);
+}, 60_000);

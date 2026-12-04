@@ -374,3 +374,64 @@ describe("worker and cache result decoding", () => {
     expect(decodeCachedEvidence({ ...cache, log: wrapped }, key)).toBeUndefined();
   });
 });
+
+describe("causal assertion evidence with a matched control", () => {
+  const source = "expect(answer).toBe(registry.answer);";
+  const sources = { [input.file]: ["it(...) {", source, "}"], [other.file]: ["it(...) {", source, "}"] };
+  const failure = [{ ...assertionError, line: 2 }];
+  const locate = (entry: TestFileResult): TestFileResult => ({ ...entry, tests: entry.tests.map((test) => ({ ...test, startLine: 1 })) });
+  const candidate = story([locate(file(input, failure, "failed"))], { changedTests: [], changedLines: {}, sources });
+  const comparison = (entries: readonly TestFileResult[], selected = [input]) => ({
+    run: { errors: [], files: entries.map(locate) }, selected, sources,
+  });
+  const control = comparison([file(input)]);
+
+  it("records a located unchanged assertion when its exact case passes in the control", () => {
+    const evidence = { ...candidate, control };
+    expect(classifyStoryEvidence(evidence)).toEqual({
+      status: "red", assertions: [{ ...assertion, source: { text: source, occurrence: 1, line: 2 }, diagnostic: assertionError.message }],
+    });
+  });
+
+  it("keeps independently located direct red evidence alongside causal evidence", () => {
+    const direct = file(other, failure, "failed");
+    const selected = [input, other];
+    const evidence = {
+      ...candidate,
+      run: { errors: [], files: [...candidate.run.files, locate(direct)] },
+      selected, changedTests: [other.file], changedLines: { [other.file]: [{ start: 2, end: 2 }] },
+      control: comparison([file(input), direct], selected),
+    };
+    expect(classifyStoryEvidence(evidence)).toMatchObject({
+      status: "red", assertions: [{ file: input.file }, { file: other.file }],
+    });
+  });
+
+  it.each([
+    { label: "a still-failing case", control: comparison([file(input, failure, "failed")]), problem: /causal control.*unrelated/i },
+    { label: "a skipped case", control: comparison([file(input, [], "skipped")]), problem: /causal control.*completed/i },
+    { label: "the wrong project", control: comparison([file(sameFileOtherProject)], [sameFileOtherProject]), problem: /causal control.*inventory/i },
+    { label: "the wrong case", control: comparison([{ ...file(input), tests: [{ name: "a different test", state: "passed", errors: [] }] }]), problem: /causal control.*case/i },
+    { label: "different source", control: { ...control, sources: { [input.file]: ["it(...) {", "expect(other).toBe(value);", "}"] } }, problem: /causal assertion.*passing control/i },
+    { label: "a run error", control: { ...control, run: { ...control.run, errors: [{ name: "Error", message: "setup interrupted" }] } }, problem: /causal control.*interrupted/i },
+  ])("rejects $label", ({ control: invalidControl, problem }) => {
+    const evidence = { ...candidate, control: invalidControl };
+    const result = classifyStoryEvidence(evidence);
+    expect(result).toMatchObject({ status: "invalid", assertions: [] });
+    expect(result.problem).toMatch(problem);
+  });
+
+  it("rejects a control-only direct failure with no candidate counterpart", () => {
+    const direct = file(other, failure, "failed");
+    const selected = [input, other];
+    const evidence = {
+      ...candidate, selected,
+      run: { errors: [], files: [...candidate.run.files, locate(file(other))] },
+      changedTests: [other.file], changedLines: { [other.file]: [{ start: 2, end: 2 }] },
+      control: comparison([file(input), direct], selected),
+    };
+    expect(classifyStoryEvidence(evidence)).toEqual({
+      status: "invalid", assertions: [], problem: "causal control contains an unmatched direct failure",
+    });
+  });
+});

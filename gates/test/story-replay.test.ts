@@ -348,3 +348,43 @@ describe("replay cache outcome matrix", () => {
     expect(events).toContainEqual({ operation: "worker", args: [tested, inputFile, outputFile] });
   });
 });
+
+describe("causal replay restoration boundary", () => {
+  const data = "gates/test/fixtures/registry/gates.json";
+  const ordinary = "test/answer.test.ts";
+  const comparator = "b".repeat(40);
+  const oldBlob = "8".repeat(40);
+  const newBlob = "9".repeat(40);
+  const ordinaryBlob = "c".repeat(40);
+  const wrong = "d".repeat(40);
+  const request = {
+    ...check, mode: "red" as const, selection: { changed: [data], deleted: [], extra: [ordinary], changedLines: {}, causal: true },
+    causal: { comparator, fixtures: [{ path: data, oldBlob, newBlob }] },
+  };
+  const tree = (blob: string, format: "index" | "tree") => [[data, blob], [ordinary, ordinaryBlob]]
+    .map(([name, oid]) => format === "index" ? `100644 ${oid} 0\t${name}\0` : `100644 blob ${oid}\t${name}\0`).join("");
+
+  it.each([
+    { label: "wrong old object identity", parentBlob: wrong, candidateBlob: newBlob, restored: oldBlob, extra: false, problem: /object identity/i },
+    { label: "wrong new object identity", parentBlob: oldBlob, candidateBlob: wrong, restored: oldBlob, extra: false, problem: /object identity/i },
+    { label: "the omitted restoration", parentBlob: oldBlob, candidateBlob: newBlob, restored: newBlob, extra: false, problem: /tracked snapshot/i },
+    { label: "an extra tracked path", parentBlob: oldBlob, candidateBlob: newBlob, restored: oldBlob, extra: true, problem: /tracked index/i },
+  ])("rejects $label before executing tests", async ({ parentBlob, candidateBlob, restored, extra, problem }) => {
+    const { tools: simulated, events } = fixture({ reusable: false });
+    const tools = {
+      ...simulated,
+      git: (args: readonly string[], cwd?: string) => {
+        if (args[0] === "ls-tree") return tree(args.includes(comparator) ? parentBlob : candidateBlob, "tree");
+        if (args[0] === "ls-files") return tree(candidateBlob, "index") + (extra ? `100644 ${wrong} 0\ttest/extra.ts\0` : "");
+        return simulated.git(args, cwd);
+      },
+      workingBlob: (cwd: string, target: string) => ({
+        mode: "100644", oid: target === data ? (cwd.endsWith("/control") ? restored : candidateBlob) : ordinaryBlob,
+      }),
+    };
+    const result = await runCheck(request, setup, tools);
+    expect({ evidence: result.evidence, workers: events.filter(({ operation }) => operation === "worker") })
+      .toMatchObject({ evidence: { status: "invalid", assertions: [] }, workers: [] });
+    expect(result.evidence.problem).toMatch(problem);
+  });
+});

@@ -699,3 +699,72 @@ describe("Story file syntax boundaries", () => {
     expect(outputs).toMatchObject([{ output: { recorded: true } }]);
   });
 });
+
+describe("causal red checkpoints", () => {
+  const data = "gates/test/fixtures/registry/gates.json";
+  const oldBlob = "8".repeat(40);
+  const newBlob = "9".repeat(40);
+  const scopePath = join(dir, "test-scope.txt");
+  const committedScope = `shared-test-input phase ${data}\n${file}\n`;
+
+  function causalFixture(current: string, committed: string, mode = "100644", after = newBlob) {
+    const base = fixture();
+    base.files.set(scopePath, current);
+    const git = base.tools.git;
+    const tools: PhaseTools = {
+      ...base.tools,
+      git: (args) => {
+        if (args[0] === "show" && args[1]?.endsWith("/test-scope.txt") === true) return committed;
+        if (args[0] === "rev-parse" && args[1] === `${head}^`) return anchor;
+        if (args[0] === "ls-tree") {
+          const side = args.includes(head);
+          return `${side ? mode : "100644"} blob ${side ? after : oldBlob}\t${data}\0`;
+        }
+        if (args.includes("--diff-filter=AMT")) return data + "\0";
+        return git(args);
+      },
+    };
+    return { ...base, tools };
+  }
+
+  it("binds the committed red declaration and consumers to the exact old and new blobs", async () => {
+    const { tools, checks, outputs } = causalFixture(`shared-test-input phase ${data}\ntest/later.test.ts\n`, committedScope);
+    await checkPhase({ ...request, mode: "red", label: "phase" }, tools);
+    expect({
+      check: checks[0]?.check, output: outputs[0]?.output,
+    }).toMatchObject({
+      check: { revision: head, selection: { changed: [data], extra: [file], causal: true },
+        causal: { comparator: anchor, fixtures: [{ path: data, oldBlob, newBlob }] } },
+      output: { tests_only: true, recorded: true },
+    });
+  });
+
+  it.each([
+    { label: "an unchanged blob", mode: "100644", after: oldBlob },
+    { label: "a symlink blob", mode: "120000", after: newBlob },
+    { label: "an executable blob", mode: "100755", after: newBlob },
+  ])("refuses $label before starting either arm", async ({ mode, after }) => {
+    const { tools, checks } = causalFixture(committedScope, committedScope, mode, after);
+    await expect(checkPhase({ ...request, mode: "red", label: "phase" }, tools)).rejects.toThrow(/shared test input.*modified regular blob/i);
+    expect(checks).toEqual([]);
+  });
+
+  it.each([
+    { label: "an unknown fix label", declaration: `shared-test-input fix-99 ${data}
+`, problem: /unknown red label/i },
+    { label: "a duplicate data path", declaration: committedScope + `shared-test-input phase ${data}
+`, problem: /duplicate shared test input/i },
+    { label: "an extra path argument", declaration: `shared-test-input phase ${data} unexpected
+`, problem: /exact audited fixture path/i },
+  ])("refuses $label before starting either arm", async ({ declaration, problem }) => {
+    const { tools, checks } = causalFixture(declaration, declaration);
+    await expect(checkPhase({ ...request, mode: "red", label: "phase" }, tools)).rejects.toThrow(problem);
+    expect(checks).toEqual([]);
+  });
+
+  it("refuses an uncommitted causal declaration before starting either arm", async () => {
+    const { tools, checks } = causalFixture(committedScope, `${file}\n`);
+    await expect(checkPhase({ ...request, mode: "red", label: "phase" }, tools)).rejects.toThrow(/committed causal scope/i);
+    expect(checks).toEqual([]);
+  });
+});
