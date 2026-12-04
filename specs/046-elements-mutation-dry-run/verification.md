@@ -28,4 +28,10 @@ The hosted comparison is pending. Advisory pair results establish neither full f
 - The signed test-only red commit `ac4169d2` recorded 17 expected assertion failures in the focused replay. The changed tests cover actual integration outcomes, configuration-specific elapsed timing, authenticated logger records, and ambiguous output.
 - The pinned Stryker 10.1.1 failed-baseline case uses the repository's `error-dry-run-fails` plant. The second process runs a fixture with a 600 ms Stryker dry-run limit. Both produce no mutation report and exit 2. The gate reports failed tests in the first case and the configured deadline in the second.
 - The comparison and gate tests cover conflicting records, different process IDs or streams, forwarded marker text, invalid counts, malformed timing and an invalid clock value. Baseline diagnostics keep the original exact unread-entry error and the original stdout report order.
-- Phase 2 affected Plants selected 326 of 326 plants and judged none locally. Full hosted Plants, full required CI and the independent phase review are outstanding. The diagnostics deliver #38 after verification. The advisory comparison and the decisions for #40 and #55 remain separate.
+- Phase 2 affected Plants selected 326 of 326 plants and judged none locally. The independent phase review approved the diagnostic, and full hosted Plants and required CI are pending. The diagnostics deliver #38 after verification. The advisory comparison and the decisions for #40 and #55 remain separate.
+
+## Independent landing corrections
+
+- The repeatable comparison now checks each arm's reported exit against its exact mutant inventory. Button headroom requires verified passing gate and job outcomes for every expected attempt, with the receipt and archived bytes bound to that attempt.
+- Test-first replay recorded 13 additional assertion failures. The corrected source passed 255 focused tests, three pinned Stryker cases and exact-head SonarCloud with zero annotations. [Phase review](reviews/phase-1/round-4.md) · [SonarCloud](https://github.com/Ocelle-HQ/ocelle-components/runs/144782000797)
+- The integrated landing review approved all three corrections against current main. [Landing review](reviews/landing/round-2.md) · [PR #127 checks](https://github.com/Ocelle-HQ/ocelle-components/pull/127/checks)

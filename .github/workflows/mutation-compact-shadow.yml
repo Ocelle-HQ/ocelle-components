@@ -122,6 +122,7 @@ jobs:
         name: Collect authoritative run, job, and artifact metadata
         env:
           GH_TOKEN: ${{ github.token }}
+          ARMS: ${{ needs.plan.outputs.arms }}
         run: |
           data="$RUNNER_TEMP/compact-shadow"
           mkdir -p "$data/receipts"
@@ -133,15 +134,32 @@ jobs:
           done
           gh api --paginate "$api/artifacts?per_page=100" |
             jq -es '[.[].artifacts[]]' > "$data/artifacts.json"
-          count="$(jq -r --arg suffix "-$GITHUB_RUN_ATTEMPT" \
-            '[.[] | select(.name | (startswith("mutation-compact-") and endswith($suffix))) | select(.expired == false)] | length' \
-            "$data/artifacts.json")"
-          echo "count=$count" >> "$GITHUB_OUTPUT"
-      - if: steps.metadata.outputs.count != '0'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: mutation-compact-*-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/compact-shadow/receipts
+          # Match names before fetching immutable IDs. Prior attempts of this run contribute only button evidence.
+          jq -r --argjson arms "$ARMS" --argjson current "$GITHUB_RUN_ATTEMPT" \
+            --arg run "$GITHUB_RUN_ID" --arg head "$PR_HEAD" '
+            [range(1; $current + 1) as $attempt | $arms[].name |
+              select($attempt == $current or startswith("button-")) |
+              "mutation-compact-" + . + "-" + ($attempt | tostring)] as $expected |
+            group_by(.name)[] | select(length == 1) | .[] |
+            select(.name as $name | $expected | index($name) != null) |
+            select(.expired == false and (.workflow_run.id | tostring) == $run and .workflow_run.head_sha == $head) |
+            select((.id | type) == "number" and (.id | tostring | test("^[1-9][0-9]*$"))) |
+            select((.digest | type) == "string" and (.digest | test("^sha256:[0-9a-f]{64}$"))) |
+            [.id, .name, .digest] | @tsv
+          ' "$data/artifacts.json" > "$data/downloads.tsv"
+          while IFS=$'\t' read -r id name digest; do
+            archive="$data/artifact-$id.zip"
+            receipt="$data/artifact-$id.json"
+            if gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$archive" &&
+              printf '%s  %s\n' "${digest#sha256:}" "$archive" | sha256sum --check --status &&
+              [[ "$(unzip -Z -1 "$archive")" == receipt.json ]] &&
+              unzip -p "$archive" receipt.json > "$receipt"; then
+              mkdir -p "$data/receipts/$name"
+              mv "$receipt" "$data/receipts/$name/receipt.json"
+            else
+              echo "::warning::Could not verify the receipt for $name (artifact $id)"
+            fi
+          done < "$data/downloads.tsv"
       - name: Compare full mutation evidence
         env:
           IMAGE: ${{ needs.plan.outputs.image }}

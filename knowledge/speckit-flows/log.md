@@ -1,5 +1,9 @@
 # Spec Kit Flows Diary
 
+## 2026-12-04
+
+* The mutation shadow landing review found two false successes by checking reported exit codes against exact mutant inventories and demanding archived gate receipts for earlier attempts. Keep current-attempt and prior-attempt negative controls alongside the passing headroom controls. [PR #127](https://github.com/Ocelle-HQ/ocelle-components/pull/127) · [Landing review](../../specs/046-elements-mutation-dry-run/reviews/landing/round-2.md)
+
 ## 2026-11-27
 
 * **Finding**: mission 018 (#7, PR #105) ran triage → spec → plan squad → tasks → 7 phases with 14 review rounds and 8 blocking findings, all approved; the fresh landing second opinion approved with no blocking findings. CI green on every check, Plants included, at c7511f60 ([run 46012196150](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46012196150)). Landing took three folds: L-01 (mutation dry-run cap), T044a (font-dependent pixel pin), L-03 (three surviving mutants).
