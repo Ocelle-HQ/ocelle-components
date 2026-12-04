@@ -261,6 +261,18 @@ export function canvasBoundsOverlap(first: CanvasBounds, second: CanvasBounds): 
     && first.top < second.bottom && second.top < first.bottom;
 }
 
+export function canvasFitRooms(available: CanvasBounds, panel?: CanvasBounds): readonly CanvasBounds[] {
+  if (panel === undefined || !canvasBoundsOverlap(available, panel)) return [available];
+  // Try the full bounds first, then each side of the panel if the full proposal fails the live clip check.
+  return [
+    available,
+    { ...available, top: panel.bottom },
+    { ...available, right: panel.left },
+    { ...available, left: panel.right },
+    { ...available, bottom: panel.top },
+  ];
+}
+
 export function canvasActionBounds(action: HTMLButtonElement, transform: DOMMatrix | null): CanvasBounds {
   const { left, top, right, bottom } = action.getBoundingClientRect();
   const style = getComputedStyle(action);

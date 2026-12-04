@@ -1,0 +1,44 @@
+{
+  "head": "08491c7b75d7c37734563536a82f5e3a7e1e5cb1",
+  "tested": "87654d980d1981877b1fc3bd08a46972166dcd6a",
+  "run": "47163409358",
+  "attempt": "1",
+  "receipts": [
+    {
+      "file": "gates/test/integration/axe.test.ts",
+      "project": "gates-integration",
+      "index": 3,
+      "tests": 4,
+      "artifact": "unit-test-shard-3",
+      "sha256": "6134f49313e40c86822431ddb760f56e7329b137d5d0392b5b1c4fa55b5bb3c2",
+      "companion": "Accessibility"
+    },
+    {
+      "file": "gates/test/integration/visual.test.ts",
+      "project": "gates-integration",
+      "index": 1,
+      "tests": 1,
+      "artifact": "unit-test-shard-1",
+      "sha256": "3ac6ec79225db5113e03ebf3d24ad6577a7866cfe677cf24a978508da4bcb068",
+      "companion": "Visual regression"
+    },
+    {
+      "file": "gates/test/integration/visual-capture.test.ts",
+      "project": "gates-integration",
+      "index": 2,
+      "tests": 4,
+      "artifact": "unit-test-shard-2",
+      "sha256": "6ec06244bd31d786f471e8fc13f61736b6ff04c35e05a908301f3d5c3956b90b",
+      "companion": "Visual regression"
+    },
+    {
+      "file": "gates/test/integration/visual-findings.test.ts",
+      "project": "gates-integration",
+      "index": 0,
+      "tests": 1,
+      "artifact": "unit-test-shard-0",
+      "sha256": "e53ede0d03767225f85b2da82dc0271480239b34c57ffc8390a1c379b96bab92",
+      "companion": "Visual regression"
+    }
+  ]
+}
