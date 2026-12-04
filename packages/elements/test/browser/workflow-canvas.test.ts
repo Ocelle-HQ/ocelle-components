@@ -786,10 +786,40 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     const before = await controlledState(canvas);
     await picker.selectOption("publish");
     expect(await requests(page)).toEqual([]);
+    const originalAction = await canvas.evaluateHandle((element: OcelleWorkflowCanvas) => {
+      const nodes = element.shadowRoot?.querySelectorAll<OcelleWorkflowNode>("ocelle-workflow-node") ?? [];
+      const node = [...nodes].find(({ nodeId }) => nodeId === "publish");
+      const button = node?.shadowRoot?.querySelector("button");
+      if (button == null) throw new Error("The paint containment fixture is missing the original Publish action");
+      return button;
+    });
+    const { usable, center, proposed } = await canvas.evaluate((element: OcelleWorkflowCanvas, action) => {
+      const pane = element.parentElement;
+      const map = element.shadowRoot?.querySelector<SVGSVGElement>("svg.map");
+      const transform = map?.getScreenCTM();
+      if (pane === null || map == null || transform == null) {
+        throw new Error("The paint containment fixture is missing its usable map geometry");
+      }
+      const viewport = element.viewport;
+      const paneBox = pane.getBoundingClientRect();
+      const mapBox = map.getBoundingClientRect();
+      const actionBox = action.getBoundingClientRect();
+      const paneLeft = paneBox.left + pane.clientLeft;
+      const paneTop = paneBox.top + pane.clientTop;
+      const usable = {
+        left: Math.max(0, paneLeft, mapBox.left),
+        top: Math.max(0, paneTop, mapBox.top),
+        right: Math.min(innerWidth, paneLeft + pane.clientWidth, mapBox.right),
+        bottom: Math.min(innerHeight, paneTop + pane.clientHeight, mapBox.bottom),
+      };
+      const center = { x: (usable.left + usable.right) / 2, y: (usable.top + usable.bottom) / 2 };
+      const delta = new DOMPoint(center.x - (actionBox.left + actionBox.right) / 2, center.y - (actionBox.top + actionBox.bottom) / 2, 0, 0)
+        .matrixTransform(transform.inverse());
+      return { usable, center, proposed: { x: viewport.x + delta.x, y: viewport.y + delta.y, scale: viewport.scale } };
+    }, originalAction);
     await reveal.focus();
     await page.keyboard.press("Enter");
     const recorded = await requests(page);
-    const proposed = { x: -68, y: -199, scale: 1 };
     const proposal = { type: viewport, detail: { viewport: proposed } };
     expect({
       recorded,
@@ -816,6 +846,21 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
     expect(await requests(page), "acceptance sends no follow-up request").toEqual([proposal]);
     await page.keyboard.press("Enter");
     expect(await requests(page)).toEqual([proposal, { type: selection, detail: { nodeId: "publish" } }]);
+    expect(await publish.evaluate((button, original) => button === original, originalAction),
+      "the accepted proposal retains the original native action").toBe(true);
+    const accepted = await publish.evaluate((button, clip) => {
+      const { left, top, right, bottom } = button.getBoundingClientRect();
+      const outline = getComputedStyle(button);
+      const outset = Number.parseFloat(outline.outlineWidth) + Number.parseFloat(outline.outlineOffset);
+      return {
+        center: { x: (left + right) / 2, y: (top + bottom) / 2 },
+        contained: left - outset >= clip.left && top - outset >= clip.top && right + outset <= clip.right && bottom + outset <= clip.bottom,
+      };
+    }, usable);
+    expect(accepted, "the full accepted outline fits the independently measured usable map").toEqual({ center, contained: true });
+    expect(await builtPaintedFocus(page, publish), "all four edges of the original action's focus outline paint")
+      .toEqual({ focused: true, painted: [true, true, true, true] });
+    await originalAction.dispose();
     expect(await finish()).toEqual(clean);
   });
 
