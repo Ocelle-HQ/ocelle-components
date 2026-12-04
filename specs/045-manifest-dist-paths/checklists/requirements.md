@@ -34,6 +34,7 @@
 - The users are tools that read a published file format. File paths, the manifest's export kinds and the repository's
   gate are therefore the user-facing surface, not implementation details. The spec names no language, library or code
   structure of the generator.
-- Type-only re-exports are carried as a final orchestrator ruling dated 2026-12-04 (Assumptions); only a real fork found by the plan squad goes back.
+- Type-only re-exports are carried as the operator's decision of 2026-12-04, "Keep, kind js" (Assumptions, `reviews/spec/operator-decisions.md`); only a real fork found by the plan squad goes back to the operator.
+- The gate's `no-description` finding stays at the source module (FR-008a, US3 scenario 5).
 - The need is named: the 1.0.0 release (#11, PR #121) and the generic manifest readers.
 - Shipped-file proof is a requirement (FR-013), not plan evidence only.
