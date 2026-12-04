@@ -371,15 +371,17 @@ describe("causal replay restoration boundary", () => {
     { label: "an extra tracked path", parentBlob: oldBlob, candidateBlob: newBlob, restored: oldBlob, extra: true, problem: /tracked index/i },
   ])("rejects $label before executing tests", async ({ parentBlob, candidateBlob, restored, extra, problem }) => {
     const { tools: simulated, events } = fixture({ reusable: false });
+    let restoredData = candidateBlob;
     const tools = {
       ...simulated,
       git: (args: readonly string[], cwd?: string) => {
         if (args[0] === "ls-tree") return tree(args.includes(comparator) ? parentBlob : candidateBlob, "tree");
         if (args[0] === "ls-files") return tree(candidateBlob, "index") + (extra ? `100644 ${wrong} 0\ttest/extra.ts\0` : "");
+        if (args[0] === "--literal-pathspecs" && args[1] === "restore") restoredData = restored;
         return simulated.git(args, cwd);
       },
-      workingBlob: (cwd: string, target: string) => ({
-        mode: "100644", oid: target === data ? (cwd.endsWith("/control") ? restored : candidateBlob) : ordinaryBlob,
+      workingBlob: (_cwd: string, target: string) => ({
+        mode: "100644", oid: target === data ? restoredData : ordinaryBlob,
       }),
     };
     const result = await runCheck(request, setup, tools);

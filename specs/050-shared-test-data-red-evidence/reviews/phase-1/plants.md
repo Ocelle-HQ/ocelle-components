@@ -5,6 +5,7 @@
 - exit: 0
 
 The affected selector returned the whole registry. The [standing CI-first decision](../../../../ops/022-focus-trap-details-icon-name/operator-decisions.md#after-the-t008-stop-condition-f5b0bdf) leaves that full run to the required hosted Plants check. The local list judged no plants.
+The round 1 fix run returned the same selection and exit.
 
 ```text
 $ node gates/bin/plants.ts -- --affected b8afb1dd604c7ae3d5db9d18e76ff8d0187738de --list
