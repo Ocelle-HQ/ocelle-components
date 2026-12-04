@@ -7,7 +7,9 @@ in_scope: [68]
 out_of_scope: [27, 30, 34, 48, 66, 111]
 semver: none
 spec_prompt: "From #68 and triage/058-story-fallback-red-evidence.md, make both copies of the optional shell story runner reject usage, setup and tool failures as red evidence. Test red recording and final base and scaffold replay before the fix, preserve the focused runner and review JSON contract, and document explicit Docker-only evidence for local affected Plants."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T02:32:18Z
 ---
 
 # Triage 058 — Reject runner errors as fallback red evidence
