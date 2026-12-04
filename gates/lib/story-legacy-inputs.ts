@@ -1,7 +1,8 @@
 // Committed identities for the original ordinary phase's legacy scenario replay.
 import { createHash } from "node:crypto";
-
-export const legacyInputsName = "replay-legacy-inputs.json";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { TestFile } from "./test-evidence.ts";
 
 type Git = (args: readonly string[]) => string;
 type RegularFileMode = "100644" | "100755";
@@ -46,6 +47,12 @@ export interface LegacyWitness {
   readonly path: string;
   readonly blob: string;
   readonly mode: RegularFileMode;
+}
+
+export interface LegacyCheckIdentity {
+  readonly inputs: LegacyInputs;
+  readonly witnesses: readonly LegacyWitness[];
+  readonly selected?: readonly TestFile[];
 }
 
 const gitObjectId = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
@@ -98,7 +105,8 @@ function declaredSupport(text: string): readonly [DeclaredSupport, DeclaredSuppo
   if (!object(data) || Object.keys(data).length !== 2 || data.version !== 1 || !Array.isArray(data.support) || data.support.length !== 2) {
     throw new Error("expected version 1 and exactly two legacy support entries");
   }
-  const [first, second]: readonly unknown[] = data.support;
+  const first: unknown = data.support[0];
+  const second: unknown = data.support[1];
   if (!supportEntry(first) || !supportEntry(second) || first.path === second.path) {
     throw new Error("expected two distinct legacy support paths with exact producer and final blob IDs");
   }
@@ -156,10 +164,59 @@ export function resolveLegacyWitnesses(git: Git, inputs: LegacyInputs): readonly
   const witness = (path: string): LegacyWitness => {
     const producer = committedBlob(git, inputs.producer, path);
     const final = committedBlob(git, inputs.candidate, path);
-    if (producer === undefined || final === undefined || producer.id !== final.id || producer.mode !== final.mode) {
+    if (final === undefined || producer?.id !== final.id || producer.mode !== final.mode) {
       throw new Error(`final witness differs from the committed producer at ${path}`);
     }
     return { path, blob: final.id, mode: final.mode };
   };
   return [witness(inputs.witnessPaths[0]), witness(inputs.witnessPaths[1])];
+}
+
+export function legacyProducerWitnesses(git: Git, inputs: LegacyInputs): readonly LegacyWitness[] {
+  return inputs.witnessPaths.map((path) => {
+    const blob = committedBlob(git, inputs.producer, path);
+    if (blob === undefined) throw new Error(`expected a committed producer witness at ${path}`);
+    return { path, blob: blob.id, mode: blob.mode };
+  });
+}
+
+function replayPath(root: string, path: string, allowAbsent: boolean): string {
+  if (!literalPath.test(path) || !lstatSync(root).isDirectory()) throw new Error("expected a literal legacy replay path in the detached worktree");
+  const parts = path.split("/");
+  const target = join(root, path);
+  let current = root;
+  for (const [index, part] of parts.entries()) {
+    current = join(current, part);
+    const stat = lstatSync(current, { throwIfNoEntry: false });
+    if (allowAbsent && stat === undefined) return target;
+    if (index === parts.length - 1 ? stat?.isFile() !== true || stat.nlink !== 1 : stat?.isDirectory() !== true) {
+      throw new Error(`expected an unaliased regular legacy replay path at ${path}`);
+    }
+  }
+  return target;
+}
+
+export function restoreLegacyInputs(root: string, git: Git, identity: LegacyCheckIdentity): void {
+  const { inputs, witnesses } = identity;
+  const witnessPaths = witnesses.map(({ path }) => path);
+  const supportPaths = inputs.support.map(({ path }) => path);
+  for (const path of [...witnessPaths, ...supportPaths]) replayPath(root, path, true);
+  git(["--literal-pathspecs", "restore", `--source=${inputs.candidate}`, "--worktree", "--", ...witnessPaths]);
+  git(["--literal-pathspecs", "restore", `--source=${inputs.producer}`, "--worktree", "--", ...supportPaths]);
+}
+
+export function verifyLegacyInputs(root: string, { inputs, witnesses }: LegacyCheckIdentity): void {
+  const support = inputs.support.map(({ path, effectiveBlob, effectiveMode }) => ({ path, blob: effectiveBlob, mode: effectiveMode }));
+  for (const { path, blob, mode } of [...witnesses, ...support]) {
+    const descriptor = openSync(replayPath(root, path, false), constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      const stat = fstatSync(descriptor);
+      const actualMode = (stat.mode & 0o111) === 0 ? "100644" : "100755";
+      if (!stat.isFile() || stat.nlink !== 1 || mode !== actualMode || !matchesLegacyBlob(readFileSync(descriptor), blob)) {
+        throw new Error(`materialized legacy replay identity differs at ${path}`);
+      }
+    } finally {
+      closeSync(descriptor);
+    }
+  }
 }

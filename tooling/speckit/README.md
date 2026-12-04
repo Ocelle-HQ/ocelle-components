@@ -213,6 +213,16 @@ change without a list triggers the full suite for that sub-check. Completed, mat
 local `reports/story-evidence/` directory. The check logs say which project and files ran, which inputs were tested, and
 whether evidence was reused. Remove that local directory for a fresh execution.
 
+An approved legacy scenario replay can attach a committed `replay-legacy-inputs.json` to the ordinary phase. The
+version 1 declaration lists exactly two scenario support paths with their producer and final Git blob IDs. The runner
+reads the two historical witness paths from the recorded producer's committed `test-scope.txt`. It runs that producer
+fresh, then uses the unchanged final witness files and both verified historical support blobs for the base proof. The
+independent head run takes all six entries from the candidate's committed scope and uses its current support files.
+A historical failure blocks the phase even when the independent head passes. The base cache and check receipt bind
+the committed scope, selected projects and files, assertion identities and effective blobs. The runner repeats the
+base check when the cached receipt fails validation. Same-file helper and causal input declarations cannot be combined
+with this replay.
+
 When a Storybook story implements the requested behavior, add a reviewed `implementation-story <path>`
 line to the same file. For example, `implementation-story storybook/stories/change-list-plan.stories.ts`
 keeps that file at its base, scaffold, review-fix parent, or head revision during replay. The phase's

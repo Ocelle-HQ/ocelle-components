@@ -1,4 +1,5 @@
 // Inputs that identify an isolated phase replay and its browser runtime.
+import type { LegacyCheckIdentity } from "./story-legacy-inputs.ts";
 import type { StoryScope } from "./story-selection.ts";
 import { storyEvidenceKey } from "./test-evidence.ts";
 import type { Assertion, StoryEvidenceInput } from "./test-evidence.ts";
@@ -26,6 +27,7 @@ export interface StoryCacheCheck {
   readonly revision: string;
   readonly overlay?: string | undefined;
   readonly expected: readonly Assertion[];
+  readonly legacy?: LegacyCheckIdentity;
   readonly missingModules: readonly string[];
   readonly selection: Pick<StoryScope, "changed" | "deleted" | "extra"> & {
     readonly changedLines: StoryEvidenceInput["changedLines"];
@@ -92,6 +94,7 @@ const environmentNames = ["OCELLE_CHROMIUM_PATH", "PLAYWRIGHT_BROWSERS_PATH", "N
 export function checkKey(check: StoryCacheCheck, setup: string, runtime: StoryCacheRuntime): { key: string; reusable: boolean } {
   const overlayRevision = check.overlay;
   const overlay = overlayRevision === undefined ? null : check.selection.changed.map((file) => [file, runtime.blob(overlayRevision, file)]);
+  const legacyRunner = "gates/lib/story-legacy-inputs.ts";
   const key = storyEvidenceKey({
     mode: check.mode,
     // Tree identity includes the committed lockfile, project setup and Vitest configuration without binding history traversal to a SHA.
@@ -108,6 +111,7 @@ export function checkKey(check: StoryCacheCheck, setup: string, runtime: StoryCa
     browser: runtime.browser,
     environment: environmentNames.map((name) => [name, runtime.environment[name] ?? ""]),
     runner: runnerPaths.map((path) => [path, runtime.runnerFile(path)]),
+    ...(check.legacy === undefined ? {} : { legacy: check.legacy, legacyRunner: runtime.runnerFile(legacyRunner) }),
   });
   return { key, reusable: runtime.browser !== null && runtime.pnpm !== "" };
 }
