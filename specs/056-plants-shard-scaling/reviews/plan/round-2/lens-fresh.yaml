@@ -1,0 +1,46 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 2
+lens: fresh
+findings:
+  - id: PLAN-FRESH-2-001
+    severity: 4
+    title: "The ordinary control discards the gate outcomes needed for exact parity"
+    evidence:
+      - artifact: "quickstart.md:24 calls for a matched full ordinary control with exact case outcomes and story/theme/engine/run coverage. plan.md:42–43 requires full gate findings, notes and global checks. contracts/hosted-plants.md:5 keeps the existing CLI formats. The data model describes staged observations and judgments but gives the full control no equivalent evidence source."
+      - code: "gates/bin/plants.ts:161–167,196–220,407–409 records name, seconds and judgment problems. Every expected outcome has empty report lines, including expected gate failures and errors. In a pinned Node probe, gates/lib/plant-judge.ts:328–354 accepted two exit-0 Axe observations with different stderr notes. Both produce asExpected true and empty report lines. gates/lib/axe-verdict.ts:101–143 emits exception and incomplete-audit notes on clean verdicts."
+    claim: |
+      Matching a staged result against the ordinary control's present reports can show case counts and judgment agreement while missing changed gate findings, notes, error details or coverage. For example, a changed successful Axe exception note is invisible on both control receipts. The staged observations and the descriptor cannot supply what the old execution actually did. An independent paired run needs an observation path that sees the control output before judgment discards it.
+    remedies:
+      - "Define bound additive parity receipts at the ordinary full execution boundary without changing its established CLI report. Collect actual per-case gate exit, relevant ordered output, expected-error stage/cause, and the required Visual and Axe work keys and evidence from the same exact full control invocation. Define which volatile fields can be normalized. Have the matched comparison reject missing control evidence and a changed substantive note or required work key while both plant judgments and coverage summaries stay green. Account for collecting the receipts in the measured control."
+  - id: PLAN-FRESH-2-002
+    severity: 3
+    title: "Parallel Visual bands need separate writable capture inputs and results"
+    evidence:
+      - artifact: "plan.md:48–51 retains capture isolation while allowing prepared input sharing and reusing existing Visual helpers. plan.md:65 considers bounded parallel capture. contracts/hosted-plants.md:15,20 protects the immutable prepared tree but does not define the writable namespace for concurrent capture invocations."
+      - code: "gates/lib/container.ts:188–210 derives the writable bind mount solely from the case root and run number. gates/lib/visual-host.ts:130–156 writes request.json, uses a home under that directory and reads result.json there. gates/visual/capture.ts:97–111 reads the request and writes the fixed result name. A pinned Node probe returned identical request and result paths for two distinct bands of the same case and run."
+    claim: |
+      When two bands share one prepared case root and run on the same runner, the existing invocation interface lets one replace the other's request or result. Cleanup can remove an in-flight sibling's data. Disjoint observation keys and fresh browser contexts do not separate these files. Serial parity exercises and archive extraction tests will not expose the collision.
+    remedies:
+      - "Specify which inputs may be shared read-only and assign every concurrent capture invocation a separate writable request, output and home namespace, or enforce isolation by runner or serial ownership. Before admitting parallel use, run a focused overlapping pair with disjoint requests on shared immutable inputs and verify each request, result, conditional diagnostic and cleanup stays attributed to its own operation. Keep the existing two-run and offline process semantics."
+  - id: PLAN-FRESH-2-003
+    severity: 3
+    title: "Producer verification must complete before the second planner releases browser work"
+    evidence:
+      - artifact: "plan.md:20,51,58–59 reserves Actions metadata reads for an isolated verifier, requires only validated preparations to release browser work, and assigns authoritative hosted evidence to verification. contracts/hosted-plants.md:13–16 requires an exact completed producer and immutable upload metadata but gives no hosted transition for that verification before second-stage fan-out."
+      - code: ".github/workflows/mutation-config-shadow.yml:120–154 shows the uploader's receipt and the separate downstream compare job with actions: read. GitHub's workflow jobs API uses Actions read for exact job metadata and logs where authentication is needed. https://docs.github.com/en/rest/actions/workflow-jobs"
+    claim: |
+      A successful-looking prepared artifact can exist before its producer reaches a terminal conclusion. With metadata verification only at final certification, a second planner reading the artifact can start browsers for a preparation whose upload was foreign or whose producer later failed. Giving the preparation or browser workers the verifier credential violates the existing isolation boundary. Final rejection does not make that release safe or preserve the bounded work guarantee.
+    remedies:
+      - "Assign a bounded, isolated read-only pre-dispatch verification step or job that waits for exact current-attempt preparation completion and binds producer job, immutable archive identity and the validated input/index proof before the second planner releases its lanes. Specify its dependency and failure propagation. Test the real transition with a valid-looking uploaded archive followed by a failed producer, and with a wrong producer despite matching run and name. Neither may start its browser work, while independent completed work remains visible to the final verifier."
+  - id: PLAN-FRESH-2-004
+    severity: 3
+    title: "Qualification needs retained authoritative timing and disk source records"
+    evidence:
+      - artifact: "contracts/hosted-plants.md:34–36,42 moves the final bytes sample into the producing job log and assigns post-attempt verification to another observer. quickstart.md:48 records conclusions, durations and reserve summaries. data-model.md:12,14–15 lists normalized fields but gives no retained exact-attempt source records from which a reviewer can reproduce those calculations."
+      - code: "tooling/speckit/bin/evidence-reuse-observe.ts:114–160 already reads both raw exact-attempt job metadata and exact job or attempt logs, and handles unavailable log downloads. GitHub's default build log and artifact retention is 90 days and can be customized. https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts"
+    claim: |
+      A summary can keep a final reserve and total duration while losing the source showing that the sample followed the last foreground upload, belonged to that job and work mount, or had all later steps accounted for. Linking an expiring log is insufficient for replay after it becomes unavailable. The collecting job can preserve the inputs without causing additional writes on the measured runner.
+    remedies:
+      - "Have the independent qualification collector retain the relevant exact-attempt hosted job and step records and the bounded source log records for cleanup, gate timing, final sample and later-write accounting, with their job/step and tested-source identities. Keep these with the acceptance receipt through review and landing in a replayable bundle. Recompute the verdict from the bundle when the remote logs are unavailable after collection, and leave the measurement unverified if its source was already unavailable or mismatched at collection."
