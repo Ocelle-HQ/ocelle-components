@@ -134,3 +134,30 @@ test("uses the archived observer on the exact owned runner", async () => {
   assert.deepEqual(adapterCalls, [["adapter", adapter, [marker]]]);
   assert.equal(adapter.ctx.reporters.length, 1);
 });
+
+test("rechecks the exact uninitialized runner after synchronous admission", () => {
+  for (const change of [
+    ({ Adapter, worker }) => { worker.underlyingTestRunner = new Adapter(); },
+    ({ worker }) => { worker.underlyingTestRunner.ctx = {}; },
+    ({ worker }) => { Object.setPrototypeOf(worker.underlyingTestRunner, {}); },
+  ]) {
+    const f = fixture();
+    f.options.admit = () => { change(f); return approved; };
+    assert.equal(installPinnedWorkerInit(f.options), true);
+    assert.equal(f.worker.init(marker), f.worker.source);
+    assert.deepEqual(f.events, [["stock", f.worker, [marker]]]);
+  }
+});
+
+test("declines runner proxies without reflecting their prototype or touching their getters", () => {
+  const f = fixture();
+  let inspections = 0;
+  f.worker.underlyingTestRunner = new Proxy(f.worker.underlyingTestRunner, {
+    getPrototypeOf(target) { inspections++; return Reflect.getPrototypeOf(target); },
+    getOwnPropertyDescriptor(target, key) { inspections++; return Reflect.getOwnPropertyDescriptor(target, key); },
+  });
+  assert.equal(installPinnedWorkerInit(f.options), true);
+  assert.equal(f.worker.init(marker), f.worker.source);
+  assert.equal(inspections, 0);
+  assert.deepEqual(f.events, [["stock", f.worker, [marker]]]);
+});

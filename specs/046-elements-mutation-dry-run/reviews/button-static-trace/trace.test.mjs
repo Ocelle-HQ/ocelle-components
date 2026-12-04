@@ -193,3 +193,56 @@ test("binds the original mutant path and sandbox task path independently", () =>
     { nativeFile: testFile },
   ]) assert.equal(reconcile(fixture({ ...paths, ...wrong }), report), undefined);
 });
+
+for (const locked of ["init", "mutantRun"]) {
+  test(`refuses a locked ${locked} without partial hooks or a stale attached mark`, async () => {
+    const { attachPinnedRunner } = await import("./trace.mjs");
+    const save = () => {};
+    const runner = { async init() {}, async mutantRun() {} };
+    Object.defineProperty(runner, locked, { writable: false });
+    const before = Object.getOwnPropertyDescriptors(runner);
+    let attached;
+    let failure;
+    try {
+      attached = attachPinnedRunner(runner, { save });
+    } catch (error) {
+      failure = error;
+    }
+    assert.deepEqual(Object.getOwnPropertyDescriptors(runner), before);
+    assert.equal(failure, undefined);
+    assert.equal(attached, false);
+    Object.defineProperty(runner, locked, { writable: true });
+    assert.equal(attachPinnedRunner(runner, { save }), true);
+    assert.equal(attachPinnedRunner(runner, { save }), false);
+  });
+}
+
+test("requires real data methods and refuses proxy traps and sealed inherited slots", async () => {
+  const { attachPinnedRunner } = await import("./trace.mjs");
+  const save = () => {};
+  let inspected = 0;
+  const accessor = { init() {}, get mutantRun() { inspected++; return () => {}; } };
+  const proxy = new Proxy({ init() {}, mutantRun() {} }, {
+    get(target, key, receiver) { inspected++; return Reflect.get(target, key, receiver); },
+    defineProperty(target, key, descriptor) { inspected++; return Reflect.defineProperty(target, key, descriptor); },
+  });
+  const sealed = Object.preventExtensions(Object.create({ init() {}, mutantRun() {} }));
+  for (const runner of [accessor, proxy, sealed]) assert.equal(attachPinnedRunner(runner, { save }), false);
+  assert.equal(inspected, 0);
+  assert.deepEqual(Object.keys(sealed), []);
+});
+
+test("preserves both existing method descriptor flags when it installs both hooks", async () => {
+  const { attachPinnedRunner } = await import("./trace.mjs");
+  const stock = async () => {};
+  const runner = Object.defineProperties({}, {
+    init: { value: stock, configurable: false, enumerable: false, writable: true },
+    mutantRun: { value: stock, configurable: true, enumerable: true, writable: true },
+  });
+  assert.equal(attachPinnedRunner(runner, { save() {} }), true);
+  for (const [name, configurable, enumerable] of [["init", false, false], ["mutantRun", true, true]]) {
+    const { value, ...flags } = Object.getOwnPropertyDescriptor(runner, name);
+    assert.notEqual(value, stock);
+    assert.deepEqual(flags, { configurable, enumerable, writable: true });
+  }
+});
