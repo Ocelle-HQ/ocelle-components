@@ -3,7 +3,7 @@ type: Run Summary
 title: op-063-manifest-base-chain
 description: Review rounds, findings and TDD checks per phase of op-063-manifest-base-chain, generated from its review files
 tags: [run, op-063-manifest-base-chain]
-generated: { by: process:story-summary, at: 2026-12-04T06:40:03Z }
+generated: { by: process:story-summary, at: 2026-12-04T07:06:15Z }
 sources:
   - id: p1-r1
     resource: ../../../ops/063-manifest-base-chain/reviews/phase-1/round-1.md
