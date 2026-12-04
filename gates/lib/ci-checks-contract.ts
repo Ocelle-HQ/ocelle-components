@@ -200,6 +200,7 @@ function jobId(cell: string | undefined, section: string, known: Set<string>): s
 }
 
 function parseContract(text: string): Contract {
+  if (/\r(?!\n)/.test(text)) throw new Error("CI contract contains a bare carriage return. Use LF or CRLF");
   const sections = inventorySections(text);
   const checks = sections.get("Required checks");
   const helpers = sections.get("Helper jobs");
