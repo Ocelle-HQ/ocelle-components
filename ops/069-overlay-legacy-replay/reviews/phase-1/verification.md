@@ -6,3 +6,6 @@ This op's new standalone declaration module is signed at `47a1ba599fe66ef82414dc
 
 
 The single-owner T004 implementation is signed at `ee6055b8885f33effb183f23a9b05f0b26a2d851`. The direct suite passed all five tests and the native configured-runner suite passed all 11 tests, including the independent complete head evaluation and the existing no-declaration and refusal controls. Both commands exited 0. Their JSON SHA-256 digests are `7b41fa5345806afe39d4cb6a7a80467250e7e5375f2442c21c5fc881116d5ae4` and `0c133ae8bdbac3e5717273b2b92dea073e9a05dd1e57e505183620d3db7eaaba`, respectively. The exact #61 consumer and shared-runner integration proofs are part of T005.
+
+
+The configured canonical runner passed at `f72524d5feadaec25c247ecbd47fa8dcda862d2a`. The unchanged signed producer and the final tests over the phase base each reached the same 13 assertion identities. Both complete head files passed in 56.265 seconds. Scoped Code and Test lint and full Typecheck passed. The canonical JSON SHA-256 is `0677fb72880aaff83744640e9c6c4ffe07a30a9214b340ca9c9d3a2affbfa9cd`. [Canonical replay](tdd-check.json) · [Green head](check-head.log)

@@ -1,0 +1,1 @@
+{"mode":"head","revision":"f72524d5feadaec25c247ecbd47fa8dcda862d2a","input":"7ae1f599180eb4809f852bf99e20c326acd20f42f70fe4d906d231d1f9c15fa0","selected":[{"project":"gates-integration","file":"gates/test/integration/story-legacy-replay.test.ts"},{"project":"gates","file":"gates/test/story-legacy-inputs.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":56.265}
