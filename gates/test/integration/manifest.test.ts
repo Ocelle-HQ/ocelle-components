@@ -151,3 +151,79 @@ describe("manifest gate with two internal superclass levels", () => {
     });
   });
 });
+
+function overrideRoot(origin: { readonly name: string; readonly module: string }): string {
+  const root = tempDir("manifest-override");
+  const pkg = join(root, "packages/elements");
+  const src = join(pkg, "src");
+  mkdirSync(join(src, "helpers"), { recursive: true });
+  writeFileSync(join(src, "ocelle-review.ts"), `import { Middle } from "./form-control.ts";
+/** Review element.
+ * @tagname ocelle-review
+ */
+export class Review extends Middle {}
+`);
+  writeFileSync(join(src, "form-control.ts"), `import { Grand } from "./helpers/grand.ts";
+export class Middle extends Grand {
+  /** The nearest declaration. */
+  override label: string = "near";
+}
+`);
+  writeFileSync(join(src, "helpers/grand.ts"), `export class Grand {
+  /** The deeper declaration. */
+  label: string = "far";
+}
+`);
+  const path = "src/ocelle-review.ts";
+  writeFileSync(join(pkg, "custom-elements.json"), JSON.stringify({
+    schemaVersion: "1.0.0",
+    readme: "",
+    modules: [{
+      kind: "javascript-module",
+      path,
+      declarations: [{
+        name: "Review",
+        kind: "class",
+        tagName: "ocelle-review",
+        customElement: true,
+        description: "Review element.",
+        superclass: { name: "Middle", module: "/src/form-control.ts" },
+        members: [{
+          name: "label",
+          kind: "field",
+          description: "The nearest declaration.",
+          default: '"near"',
+          type: { text: "string" },
+          inheritedFrom: origin,
+        }],
+        attributes: [],
+        events: [],
+        slots: [],
+        cssParts: [],
+        cssProperties: [],
+      }],
+      exports: [{ kind: "js", name: "Review", declaration: { name: "Review", module: path } }],
+    }],
+  }));
+  return root;
+}
+
+describe("manifest gate with an overridden inherited field", () => {
+  it("accepts an override attributed to the nearest class", async () => {
+    const fixture = overrideRoot({ name: "Middle", module: "src/form-control.ts" });
+    expect(await checkChain(fixture)).toEqual({ code: 0, stdout: ["manifest: 1 element checked, no finding"], stderr: [] });
+  });
+
+  it("reports the stale property when only the override's origin is wrong", async () => {
+    const fixture = overrideRoot({ name: "Grand", module: "src/helpers/grand.ts" });
+    const checked = await checkChain(fixture);
+    expect(checked).toEqual({
+      code: 1,
+      stdout: [
+        "packages/elements/custom-elements.json: manifest: stale: ocelle-review.property.label differs from the generated manifest",
+        "manifest: 1 finding; regenerate it with pnpm --filter @ocelle/elements run manifest",
+      ],
+      stderr: [],
+    });
+  });
+});
