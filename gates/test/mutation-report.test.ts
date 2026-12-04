@@ -981,3 +981,85 @@ describe("compact mutation report admission", () => {
     });
   });
 });
+
+describe("historical dry-run recognizer boundaries", () => {
+  const pid = 421;
+  const begins = (runner: string, coverage: string) =>
+    `Starting initial test run (${runner} test runner with "${coverage}" coverage analysis). This may take a while.`;
+  const start = begins("vitest", "perTest");
+  const success = (tests: number, net: string, overhead: string) =>
+    `Initial test run succeeded. Ran ${String(tests)} tests in 1 s (net ${net} ms, overhead ${overhead} ms).`;
+  const completion = success(1, "12.50", "0.125");
+  const passed = { kind: "passed", baseline: { tests: 1, elapsedMs: 12.625 } };
+  const failed = "One or more tests failed in the initial test run:";
+  const unknown = { kind: "indeterminate" };
+  const logger = (time: string, level: "INFO" | "ERROR", message: string, owner = String(pid)) =>
+    `${time} (${owner}) ${level} DryRunExecutor ${message}`;
+  const observed = (lines: readonly string[], owner = pid) =>
+    mutationReport.initialTestRun({ stdout: lines.join("\n"), stderr: "", pid: owner, exitCode: 0 }, 1000);
+
+  it.each([
+    { field: "hour digits", valid: "09:35:11", invalid: "0x:35:11", peer: "23:35:12" },
+    { field: "minute range", valid: "23:59:11", invalid: "23:69:11", peer: "23:59:12" },
+    { field: "minute digits", valid: "23:59:11", invalid: "23:5x:11", peer: "23:59:12" },
+    { field: "second digits", valid: "23:59:59", invalid: "23:59:5x", peer: "00:00:00" },
+  ])("requires the logger's exact $field", ({ valid, invalid, peer }) => {
+    const healthy = logger(peer, "INFO", completion);
+    expect(observed([logger(valid, "INFO", start), healthy])).toEqual(passed);
+    expect(observed([logger(invalid, "INFO", start), healthy])).toEqual(unknown);
+  });
+
+  it.each([
+    { owner: 7, unrelated: "8", malformed: "07" },
+    { owner: 421, unrelated: "1421", malformed: "4x1" },
+])("attributes a logger pair only to canonical owner $owner", ({ owner, unrelated, malformed }) => {
+    const completionForOwner = logger("09:12:12", "INFO", completion, String(owner));
+    expect(observed([logger("09:12:11", "INFO", start, String(owner)), completionForOwner], owner)).toEqual(passed);
+    expect(observed([logger("09:12:11", "INFO", start, unrelated), completionForOwner], owner)).toEqual(unknown);
+    expect(observed([logger("09:12:11", "INFO", start, malformed), completionForOwner], owner)).toEqual(unknown);
+  });
+
+  it("recognizes the recorded logger messages and disregards an empty outcome", () => {
+    const recorded = mutationReport.initialTestRun({ stdout: fixture("unread-pattern.output.txt"), stderr: "", pid: 1258, exitCode: 0 }, 1000);
+    expect(recorded).toEqual({ kind: "passed", baseline: { tests: 1, elapsedMs: 396 } });
+    expect(observed([logger("09:12:11", "INFO", start), logger("09:12:12", "INFO", "")])).toEqual(unknown);
+  });
+
+  it.each([
+    { runner: "command", coverage: "off" },
+    { runner: "jest", coverage: "all" },
+    { runner: "vitest", coverage: "perTest" },
+])("recognizes the exact $runner start with $coverage coverage", ({ runner, coverage }) => {
+    const outcome = logger("09:12:12", "ERROR", failed);
+    expect(observed([logger("09:12:11", "INFO", begins(runner, coverage)), outcome])).toEqual({ kind: "failed tests", loggedSeconds: 1 });
+    expect(observed([logger("09:12:11", "INFO", begins(`${runner} worker`, coverage)), outcome])).toEqual(unknown);
+  });
+
+  it.each([
+    { edge: "before", message: `Worker note: ${start}` },
+    { edge: "after", message: `${start} Worker note.` },
+])("rejects extra text $edge the exact start with an ordinary failed outcome", ({ message }) => {
+    const outcome = logger("09:12:12", "ERROR", failed);
+    expect(observed([logger("09:12:11", "INFO", start), outcome])).toEqual({ kind: "failed tests", loggedSeconds: 1 });
+    expect(observed([logger("09:12:11", "INFO", message), outcome])).toEqual(unknown);
+  });
+
+  it.each([
+    { format: "multidigit decimal durations", tests: 1, net: "12.50", overhead: "0.125", elapsedMs: 12.625 },
+    { format: "signed exponents in both durations", tests: 2, net: "2.5e+1", overhead: "5e-1", elapsedMs: 25.5 },
+    { format: "unsigned exponents and the largest safe test count", tests: Number.MAX_SAFE_INTEGER, net: "2e1", overhead: "5e0", elapsedMs: 25 },
+])("decodes a successful initial run with $format", ({ tests, net, overhead, elapsedMs }) => {
+    expect(observed([logger("09:12:11", "INFO", start), logger("09:12:12", "INFO", success(tests, net, overhead))]))
+      .toEqual({ kind: "passed", baseline: { tests, elapsedMs } });
+  });
+
+  it.each([
+    { cause: "an invalid net exponent sign", net: "2e!1", overhead: "1" },
+    { cause: "nondigits in a net exponent", net: "2ex", overhead: "1" },
+    { cause: "an invalid overhead exponent sign", net: "1", overhead: "2e!1" },
+    { cause: "a nonnumeric overhead", net: "1", overhead: "NaN" },
+    { cause: "a nonfinite sum of finite durations", net: "1e308", overhead: "1e308" },
+])("leaves a success record indeterminate with $cause", ({ net, overhead }) => {
+    expect(observed([logger("09:12:11", "INFO", start), logger("09:12:12", "INFO", success(1, net, overhead))])).toEqual(unknown);
+  });
+});
