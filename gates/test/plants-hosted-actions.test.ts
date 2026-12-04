@@ -35,7 +35,7 @@ const manifestMarker = `ocelle-plants-preparation-manifest/v1 ${JSON.stringify({
   bytes: manifest.length, sha256: createHash("sha256").update(manifest).digest("hex") })}`;
 const privateLogSentinel = "unrelated private original job log text";
 
-function fixture(variant?: "wrong log" | "foreign redirect" | "missing blob" | "wrong blob" | "stale refresh" | "changed page" | "artifact detail") {
+function fixture(variant?: "wrong log" | "foreign redirect" | "missing blob" | "wrong blob" | "stale refresh" | "stale postflight" | "changed page" | "artifact detail") {
   const owner = { id: repositoryId, full_name: repository };
   const run = { id: runId, run_attempt: attempt, path: workflow, workflow_id: workflowId, event: "pull_request", head_sha: apiPrHead, repository: owner,
     created_at: instant, run_started_at: instant };
@@ -60,7 +60,11 @@ function fixture(variant?: "wrong log" | "foreign redirect" | "missing blob" | "
     if (path.href === directStore) return new Response(variant === "wrong blob" ? new Uint8Array(content.length) : new Uint8Array(content));
     switch (path.pathname) {
       case root: return Response.json(owner);
-      case runPath: return Response.json({ ...run, run_attempt: ++currentRunCalls > 1 && variant === "stale refresh" ? 3 : attempt });
+      case runPath: {
+        currentRunCalls += 1;
+        const stale = (currentRunCalls > 1 && variant === "stale refresh") || (currentRunCalls > 2 && variant === "stale postflight");
+        return Response.json({ ...run, run_attempt: stale ? attempt + 1 : attempt });
+      }
       case attemptPath: return Response.json(run);
       case `${attemptPath}/jobs`: return Response.json(path.searchParams.get("page") === "1"
         ? { total_count: 2, jobs: [{ ...job, id: 432, name: "other" }] }
@@ -132,4 +136,59 @@ it("declines a stale recheck or different manifest and leaves direct bytes unadm
   const changed = fixture().preparationSource;
   expect(await changed.bindPreparationManifest(manifestApproval, Buffer.from(`${manifest.toString("utf8")} `))).toBeUndefined();
   await expect(Array.fromAsync(changed.download(upload))).rejects.toThrow();
+});
+
+function zipRequests(fetcher: ReturnType<typeof fixture>["fetcher"]): number {
+  return fetcher.mock.calls.filter(([url]) => new URL(String(url)).pathname === `${artifactPath}/zip`).length;
+}
+
+it("does not request a ZIP and revokes admission when the attempt is stale before download", async () => {
+  const { source, fetcher } = fixture("stale refresh");
+  expect(await source.metadata(expected)).toBeDefined();
+  await expect(Array.fromAsync(source.download(upload))).rejects.toThrow();
+  expect(zipRequests(fetcher)).toBe(0);
+  const attempts = fetcher.mock.calls.length;
+  await expect(Array.fromAsync(source.download(upload))).rejects.toThrow(/no admitted/);
+  expect(fetcher.mock.calls).toHaveLength(attempts);
+});
+
+it("revokes the matching admission if the attempt changes after the ZIP request", async () => {
+  const { source, fetcher } = fixture("stale postflight");
+  expect(await source.metadata(expected)).toBeDefined();
+  const yielded: Uint8Array[] = [];
+  async function collect() {
+    for await (const chunk of source.download(upload)) yielded.push(chunk);
+  }
+  await expect(collect()).rejects.toThrow();
+  expect(yielded).toEqual([]);
+  expect(zipRequests(fetcher)).toBe(1);
+  const attempts = fetcher.mock.calls.length;
+  await expect(Array.fromAsync(source.download(upload))).rejects.toThrow(/no admitted/);
+  expect(fetcher.mock.calls).toHaveLength(attempts);
+});
+
+it("does not start a superseded ZIP request or revoke the newer admission", async () => {
+  const { source, fetcher } = fixture();
+  expect(await source.metadata(expected)).toBeDefined();
+  const liveFetch = fetcher.getMockImplementation();
+  if (liveFetch === undefined) throw new Error("fixture fetch implementation is missing");
+  const started = Promise.withResolvers<void>();
+  const blocked = Promise.withResolvers<Response>();
+  let first = true;
+  fetcher.mockImplementation((url, options) => {
+    if (new URL(String(url)).pathname === runPath && first) {
+      first = false;
+      started.resolve();
+      return blocked.promise;
+    }
+    return liveFetch(url, options);
+  });
+  const oldDownload = expect(Array.fromAsync(source.download(upload))).rejects.toThrow();
+  await started.promise;
+  expect(await source.metadata(expected)).toBeDefined();
+  blocked.resolve(new Response(null, { status: 404 }));
+  await oldDownload;
+  expect(zipRequests(fetcher)).toBe(0);
+  expect(Buffer.concat(await Array.fromAsync(source.download(upload)))).toEqual(content);
+  expect(zipRequests(fetcher)).toBe(1);
 });
