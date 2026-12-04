@@ -9,11 +9,11 @@
 
 ### User Story 1 — Navigate and activate visibly available actions (Priority: P1)
 
-A keyboard or assistive-technology user works in a workflow canvas inside a custom clipped pane. Fully visible native actions remain navigable and operable. A node whose action or focus outline is clipped stays out of navigation and activation.
+Workflow Studio in the Ocelle web console places workflow graphs inside enclosing panes. A keyboard or assistive-technology user needs the same availability rules for the painted action, its focus outline and the named navigator. Fully visible native actions remain navigable and operable. A clipped action stays out of native navigation and activation while its name remains available through the navigator.
 
 **Why this priority** A custom shape can cut through a focus outline even while the browser reports full rectangular intersection.
 
-**Independent test** Use built strict-CSP Chromium with a curved CSS path, a nonconvex CSS path cutting into the outline, and a same-document SVG clipping definition in an enclosing shadow pane. Include the existing polygon control and both visible and clipped native actions in each relevant fixture.
+**Independent test** Use built strict-CSP Chromium with a curved CSS path, a nonconvex CSS path cutting into the outline, and a same-document SVG clipping definition in an enclosing shadow pane. Include the existing polygon control and both visible and clipped native actions in each relevant fixture. Compare a reference that the browser leaves unapplied with an applied clip whose containment lacks proof. Change a supported host clip at rest, sample native action membership in the accessibility tree, then probe sequential entry separately.
 
 **Acceptance Scenarios**
 
@@ -22,12 +22,15 @@ A keyboard or assistive-technology user works in a workflow canvas inside a cust
 3. Given an eligible action whose enclosing clip changes during input capture, when activation continues, then the current clip governs focus and activation even if the bounding rectangle and reported intersection ratio stay the same.
 4. Given an action visible through the custom clip but hidden by a second supported pane or by existing canvas overlap rules, when the canvas establishes availability, then the composed result keeps it unavailable.
 5. Given the existing supported shaped and rectangular panes, when the same navigation controls are used, then their visible and clipped actions keep their existing behavior.
+6. Given a selected action with fixed canvas inputs, action and pane bounds, and reported rectangular intersection, when only a supported custom host clip changes to hide the selected action and then expose it again, then availability refreshes in both states before any user input. The native action leaves the accessibility tree when hidden and the same action returns when exposed. A later Tab or Shift+Tab entry reaches the first eligible native action in the hidden state and the original selected action in the exposed state. The host-only transitions emit zero requests.
+7. Given a same-document reference that the browser leaves unapplied and an otherwise eligible positioned action, when the strict-CSP fixture exercises the reference and a control with no clip at that pane, then both have the same native accessibility-tree membership, sequential entry and activation behavior. Named Reveal and Follow focus the original action locally, with zero viewport or edit requests.
+8. Given a valid applied clip whose full containment of the action and its outline cannot be verified, when the strict-CSP fixture exercises it, then the action stays out of sequential navigation, direct focus, the accessibility tree and activation, with zero selection requests. Its name stays in the navigator. Reveal or Follow for a positioned target emits one viewport proposal and can focus the native action only after verified exposure. A target without a supplied position remains named with its Reveal and Follow controls unavailable.
 
 ### User Story 2 — Reveal a clipped node by name (Priority: P1)
 
-A keyboard user finds a clipped destination by name and asks the host to expose it. Focus remains visible while the host considers the viewport request and transfers to the original node action only after the host exposes it.
+A Workflow Studio keyboard user finds a clipped destination by name and asks the host to expose it. Workflow Studio owns the viewport decision. Focus remains visible while the host considers the request and transfers to the original node action only after verified exposure.
 
-**Independent test** Activate Reveal under each custom clip, check the complete request stream, withhold and then accept a viewport change, and independently move focus away before an accepted update.
+**Independent test** Activate Reveal for a clipped, positioned destination under each custom clip. Check the complete request stream, withhold and then accept a viewport change, and independently move focus away before an accepted update. Repeat named navigation for an already eligible destination and use a named connection's Follow control for both eligibility states.
 
 **Acceptance Scenarios**
 
@@ -35,6 +38,8 @@ A keyboard user finds a clipped destination by name and asks the host to expose 
 2. Given a withheld or partially effective change, when the target remains clipped, then focus stays visible and no second request appears. A change that exposes the same target transfers focus to its original native action if the initiating control still owns the handoff.
 3. Given the user has moved focus elsewhere or the target no longer exists, when the host applies a delayed update, then the canvas respects the user's new focus or existing recovery route. The canvas does not scroll the host or emit another request.
 4. Given a read-only canvas, when a user performs the same named navigation, then only explicit allowed viewport or selection actions can produce requests.
+5. Given an already eligible named destination inside a supported custom clip, when the user activates Reveal, then the original native action takes focus locally. The host receives zero viewport proposals.
+6. Given a named connection to an eligible destination or to a clipped destination with a supplied position, when the user activates Follow, then it uses the same Reveal operation. Focus transfers locally with zero viewport proposals for the eligible destination. The clipped destination sends one viewport proposal and follows the same host-controlled focus handoff. Both routes emit zero edit requests.
 
 ### User Story 3 — Keep clipped graphs responsive (Priority: P2)
 
@@ -51,20 +56,20 @@ An author works with the canvas in a small branching graph and a larger represen
 
 - A concave boundary crosses the interior of a focus outline while all corners and the complete rectangular overlap appear visible.
 - The clipping definition lives in an enclosing shadow pane and another supported pane applies a separate clip.
-- Host input updates invalidate prior visibility without changing bounding geometry.
+- A host-only change to a supported clip refreshes eligibility at rest with fixed canvas inputs, bounds and rectangular intersection. A capture-time change also invalidates prior visibility.
 - A target is clipped after initial focus or vanishes during a delayed named Reveal.
-- A locally defined SVG clip reference cannot be resolved to an effective supported shape.
+- A same-document reference the browser leaves unapplied contributes no clip. An applied clip whose containment cannot be verified leaves the action unavailable through native routes.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
 - **FR-001** Support curved and nonconvex CSS path clips and same-document SVG clip references in enclosing shadow panes using the browser's effective clipped region.
-- **FR-002** Evaluate the native action and complete focus outline under the effective canvas and host clipping and existing overlap rules. Keep visibility, focus, accessibility and activation eligibility consistent.
-- **FR-003** Apply current effective clipping to capture-time activation and navigation. A stale visible observation cannot admit a newly clipped action.
-- **FR-004** Use the existing named Reveal request and host-controlled handoff. Emit one viewport proposal, retain visible focus, and expose the original action only when effectively visible and still intended.
+- **FR-002** Evaluate the native action and complete focus outline under the effective canvas and host clipping and existing overlap rules. Keep native focus, accessibility-tree membership and activation eligibility consistent. Keep the unavailable action's name in the named navigator.
+- **FR-003** Refresh native action availability when a supported custom host clip changes at rest with fixed canvas inputs, bounds and rectangular intersection. Exclude the hidden action from sequential entry and the accessibility tree, restore the original eligible action and focus order on exposure, and emit zero requests for the host-only transitions. Use current clipping for capture-time activation and navigation.
+- **FR-004** Use the same named operation for Reveal and Follow. Focus an already eligible destination locally with zero viewport proposals. For a clipped destination with a supplied position, emit one existing viewport proposal and keep focus visible. Transfer focus to the original action only after verified exposure while the handoff is still intended. Keep a destination without a supplied position named, with its Reveal and Follow controls unavailable.
 - **FR-005** Preserve host scroll during canvas-performed focus or recovery, existing request semantics, read-only operation, and the published canvas surface.
-- **FR-006** Preserve the supported pane controls and offline strict CSP. Where an unresolvable reference has no effective supported shape, preserve the existing behavior without granting a clipped action eligibility based on unverified geometry.
+- **FR-006** Preserve supported pane controls and offline strict CSP. When the browser leaves a reference unapplied, derive native eligibility and named navigation from the other effective clips and existing overlap rules. When an applied clip lacks proof of full action and outline containment, withhold native focus, accessibility-tree inclusion and activation. Keep named navigation discoverable and use the clipped-target rules from FR-004.
 - **FR-007** Record the clipping cost and representative interaction results for both graph sizes and a supported-pane control.
 
 ### Key Entities
@@ -77,12 +82,13 @@ An author works with the canvas in a small branching graph and a larger represen
 
 ### Measurable Outcomes
 
-- **SC-001** The built strict-CSP Chromium cases prove each custom form, including the interior notch and capture-time clip change. Clipped actions have zero eligible focus or activation outcome and zero selection requests. Fully visible controls behave as expected.
-- **SC-002** Each named Reveal case reports exactly one viewport proposal, no unexpected request from host updates or focus recovery, and unchanged host scroll before and after canvas-managed focus.
+- **SC-001** Built strict-CSP Chromium cases cover curved and nonconvex paths, the interior notch, capture-time clipping, and a valid same-document reference in an enclosing shadow pane. The unapplied-reference control retains ordinary eligibility. Clipped actions and actions whose full containment cannot be verified have zero native focus or activation outcomes and zero selection requests. The host-only at-rest case records zero requests, removal and restoration of the same native action in the accessibility tree, and the corresponding sequential entry results with fixed canvas inputs, bounds and rectangular intersection.
+- **SC-002** Named Reveal and Follow each report exactly one viewport proposal for a clipped, positioned destination and zero viewport proposals when the original native action can take focus locally. The checks record zero unexpected requests during host updates or focus recovery, zero edit requests from Follow, and the same host scroll positions before and after canvas-managed focus.
 - **SC-003** The equivalent polygon and other existing supported-pane tests retain their verified eligibility, and the custom fixtures load with the existing strict policy.
 - **SC-004** The verification records graph sizes, timing and operation coverage for matched small and larger fixtures on the same browser runtime.
 
 ## Assumptions
 
-- The requested same-document SVG definition is already available in the host's document or enclosing shadow pane. Remote SVG files and new public inputs are outside scope.
+- The consumer is Workflow Studio in the Ocelle web console. Its enclosing panes need consistent clipping, native action accessibility and host-owned Reveal behavior. The workflow canvas keeps using its published surface and existing host request contract. [Consumer contract](../029-workflow-canvas/contracts/workflow-canvas.md#keyboard-touch-and-host-inspector)
+- The requested same-document SVG definition is supplied in the host's document or enclosing shadow pane. Remote SVG files and new public inputs are outside scope.
 - The existing canvas consumer contract defines supported transforms and other host pane geometry. Plan review will define the supported coordinate conditions for the added clip forms.
