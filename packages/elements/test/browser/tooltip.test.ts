@@ -417,8 +417,10 @@ describe("ocelle-button description ownership on the built tooltip under strict 
 
         expect(pendingOld.tooltip?.assigned).toEqual([]);
         expect(pendingOld.tooltip?.slotEvents).toEqual([{ trusted: true, blocked: late, assigned: [] }]);
+        expect(pendingOld.tooltip?.managed).toEqual(late ? before.tooltip?.managed : []);
         expect(pendingOld.tooltip?.connected).toBe(true);
         expect(releasedOld.tooltip).toMatchObject({ identity: before.tooltip?.identity, connected: !late });
+        expect(releasedOld.tooltip?.managed).toEqual([]);
         expect(newOwner.tooltip?.identity).not.toBe(before.tooltip?.identity);
         expect(newOwner.tooltip?.assigned.map(({ identity }) => identity)).toEqual([before.trigger.identity]);
         expect(newOwner.native?.identity).toBe(before.native?.identity);
