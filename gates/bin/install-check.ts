@@ -8,11 +8,11 @@
 // not import package test code), the signature adapter (`npm audit signatures --json` in the installed project, and the
 // registry's attestations endpoint), and the wall clock. The browser adapter is tested in process with real Chromium
 // (gates/test/install-check.test.ts); the entry by gates/test/integration/install-check.test.ts.
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { extname, join, normalize, resolve } from "node:path";
+import { extname, join, normalize, resolve, sep } from "node:path";
 import { chromium } from "playwright";
 import { main } from "../lib/cli.ts";
 import type { Io } from "../lib/cli.ts";
@@ -42,6 +42,19 @@ const types: Readonly<Record<string, string>> = {
 };
 
 /**
+ * The real path of the file that `path` (a request path, normalised, without its leading /) names below `root`, when
+ * that real path lies inside `<root>/@ocelle/`; otherwise undefined. A symlink, or a `..` that survives normalisation,
+ * that leads out of `@ocelle/` is not served, and nothing outside it is read (contracts/install-check.md, Steps;
+ * operator round reviews/phase-4/round-4.md O4-01).
+ */
+export function servedFile(root: string, path: string): string | undefined {
+  const file = join(root, path);
+  if (!existsSync(file)) return undefined;
+  const real = realpathSync(file);
+  return real.startsWith(`${realpathSync(root)}${sep}@ocelle${sep}`) && statSync(real).isFile() ? real : undefined;
+}
+
+/**
  * Loads the page of `pageHtml(assets)` in Chromium, served from 127.0.0.1 with the installed `@ocelle/` packages of
  * `root` (a node_modules directory) and nothing else, every response under the strict policy. Every request off the
  * page's origin is recorded and aborted; every CSP violation is recorded with its directive, blocked resource and source
@@ -54,11 +67,10 @@ export async function browserCheck(root: string, assets: readonly string[]): Pro
     // A URL's pathname starts with one /, which normalize() keeps single.
     const path = normalize(new URL(String(request.url), "http://localhost").pathname).slice(1);
     const headers = { "Content-Security-Policy": policy };
-    const file = join(root, path);
+    const file = servedFile(root, path);
     if (path === pagePath) response.writeHead(200, { ...headers, "Content-Type": types[".html"] }).end(page);
-    else if (path.startsWith("@ocelle/") && existsSync(file) && statSync(file).isFile()) {
-      response.writeHead(200, { ...headers, "Content-Type": types[extname(path)] ?? "application/octet-stream" }).end(readFileSync(file));
-    } else response.writeHead(404, headers).end();
+    else if (file === undefined) response.writeHead(404, headers).end();
+    else response.writeHead(200, { ...headers, "Content-Type": types[extname(path)] ?? "application/octet-stream" }).end(readFileSync(file));
   });
   await new Promise<void>((done) => server.listen(0, host, done));
   const origin = `http://${host}:${String((server.address() as AddressInfo).port)}`;
