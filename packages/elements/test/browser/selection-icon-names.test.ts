@@ -21,10 +21,10 @@ afterAll(async () => {
 });
 
 describe("Decorative selection icons on the strict-CSP build", { timeout: 120_000 }, () => {
-  for (const { name, fixture, run, expected } of selectionIconScenarios) {
+  for (const { name, fixture, run, expected, usesModule } of selectionIconScenarios) {
     it(name, async () => {
       if (browser === undefined || server === undefined) throw new Error("the suite did not start");
-      const opened = await visit(browser, server.origin, `${fixture}.html`, ["ocelle-elements.js", "axe.js"]);
+      const opened = await visit(browser, server.origin, `${fixture}.html`, usesModule ? ["ocelle-elements.js", "module.js"] : ["ocelle-elements.js", "axe.js"]);
       const driver = fixtureDriver(opened.page, opened.log);
       const observed = await run(driver);
       const clipboard = await driver.clipboardCalls();

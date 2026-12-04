@@ -158,7 +158,185 @@ async function releaseUnauthoredArtwork(driver: Driver, selection: Selection) {
   return { before, first, second, released: await driver.attribute("artwork", "aria-hidden") };
 }
 
-export const selectionIconScenarios = selections.flatMap((selection) => {
+const listbox = selections[0];
+const neighbor = '<svg id="neighbor" slot="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M1 2h14v12H1z"/></svg>';
+
+function authoredIcon(value: string | null): string {
+  return value === null ? icon : icon.replace(' slot="icon"', ` slot="icon" aria-hidden="${value}"`);
+}
+
+async function trace(driver: Driver): Promise<unknown> {
+  const value = await driver.attribute("parking", "data-trace");
+  if (value === null) throw new Error("The real icon slot did not record its lifecycle witness");
+  return JSON.parse(value) as unknown;
+}
+
+async function parkedArtwork(driver: Driver, authored: string | null, extras = ""): Promise<void> {
+  await driver.mount(markup(listbox, listbox.label, ""));
+  await driver.batch([{ op: "insert", container: "parking", markup: authoredIcon(authored) + extras }]);
+}
+
+async function assignment(driver: Driver, owner: "first" | "second") {
+  await driver.module(`const slot = document.getElementById(${JSON.stringify(owner)}).shadowRoot.querySelector('slot[name="icon"]');
+    document.getElementById("parking").dataset.trace = JSON.stringify(slot.assignedElements().map((node) => node.id));`);
+  return trace(driver);
+}
+
+async function visibilityWrites(driver: Driver) {
+  const observed = [];
+  for (const authored of ["true", "", null, "false"]) {
+    await parkedArtwork(driver, authored);
+    const before = await driver.attribute("artwork", "aria-hidden");
+    await driver.module(`const host = document.getElementById("first");
+      const slot = host.shadowRoot.querySelector('slot[name="icon"]');
+      const icon = document.getElementById("artwork");
+      const parking = document.getElementById("parking");
+      const writes = [];
+      const observer = new MutationObserver((records) => writes.push(...records));
+      observer.observe(icon, { attributeFilter: ["aria-hidden"], attributeOldValue: true });
+      const changed = new Promise((resolve) => slot.addEventListener("slotchange", resolve, { once: true }));
+      host.append(icon);
+      const event = await changed;
+      writes.push(...observer.takeRecords());
+      observer.disconnect();
+      parking.dataset.trace = JSON.stringify({ trusted: event.isTrusted, assigned: slot.assignedElements().map((node) => node.id),
+        writes: writes.map(({ oldValue }) => oldValue) });`);
+    const held = { value: await driver.attribute("artwork", "aria-hidden"), slot: await trace(driver),
+      rendered: await iconRendered(driver), control: await control(driver, "first", listbox.role) };
+    await driver.batch([{ op: "move", id: "artwork", to: "parking" }]);
+    observed.push({ before, held, released: await driver.attribute("artwork", "aria-hidden") });
+  }
+  return observed;
+}
+
+async function svgOnlyAndRetained(driver: Driver) {
+  const wrapper = '<span id="wrapper" slot="icon" aria-hidden="false"><svg id="wrapped" aria-hidden="true" viewBox="0 0 16 16"><path d="M1 2h14v12H1z"/></svg></span>';
+  await parkedArtwork(driver, "false", wrapper + neighbor);
+  await driver.module(`const host = document.getElementById("first");
+    const slot = host.shadowRoot.querySelector('slot[name="icon"]');
+    const wrapper = document.getElementById("wrapper");
+    const writes = [];
+    const observer = new MutationObserver((records) => writes.push(...records));
+    observer.observe(wrapper, { attributeFilter: ["aria-hidden"], attributeOldValue: true });
+    const changed = new Promise((resolve) => slot.addEventListener("slotchange", resolve, { once: true }));
+    host.append(document.getElementById("artwork"), wrapper);
+    await changed;
+    writes.push(...observer.takeRecords());
+    observer.disconnect();
+    document.getElementById("parking").dataset.trace = JSON.stringify(writes.map(({ oldValue }) => oldValue));`);
+  const wrapperWrites = await trace(driver);
+  const inspect = async () => ({ assigned: await assignment(driver, "first"), value: await driver.attribute("artwork", "aria-hidden"),
+    wrapper: await driver.attribute("wrapper", "aria-hidden"), wrapped: await driver.attribute("wrapped", "aria-hidden"),
+    rendered: await iconRendered(driver), control: await control(driver, "first", listbox.role) });
+  const initial = await inspect();
+  await driver.batch([{ op: "move", id: "neighbor", to: "first" }]);
+  const added = await inspect();
+  await driver.batch([{ op: "move", id: "neighbor", to: "parking" }]);
+  const removed = await inspect();
+  await driver.batch([{ op: "move", id: "artwork", to: "parking" }]);
+  return { wrapperWrites, initial, added, removed, released: await driver.attribute("artwork", "aria-hidden") };
+}
+
+async function ownershipTransfer(driver: Driver) {
+  const observed = [];
+  for (const destinationFirst of [false, true]) {
+    await parkedArtwork(driver, "false", neighbor);
+    await driver.batch([{ op: "move", id: "artwork", to: "first" }]);
+    const before = { assigned: await assignment(driver, "first"), value: await driver.attribute("artwork", "aria-hidden") };
+    await driver.module(`const first = document.getElementById("first");
+      const second = document.getElementById("second");
+      const slots = [first, second].map((host) => host.shadowRoot.querySelector('slot[name="icon"]'));
+      const events = [];
+      const changed = slots.map((slot, index) => new Promise((resolve) => slot.addEventListener("slotchange", (event) => {
+        events.push({ owner: index === 0 ? "first" : "second", trusted: event.isTrusted,
+          assigned: slot.assignedElements().map((node) => node.id) });
+        resolve();
+      }, { capture: true, once: true })));
+      ${destinationFirst ? "second" : "first"}.append(document.getElementById("neighbor"));
+      second.append(document.getElementById("artwork"));
+      await Promise.all(changed);
+      document.getElementById("parking").dataset.trace = JSON.stringify(events);`);
+    const held = { slots: await trace(driver), value: await driver.attribute("artwork", "aria-hidden"),
+      rendered: await iconRendered(driver), first: await control(driver, "first", listbox.role),
+      second: await control(driver, "second", listbox.role) };
+    await driver.batch([{ op: "move", id: "artwork", to: "parking" }]);
+    const released = await driver.attribute("artwork", "aria-hidden");
+    await driver.batch([{ op: "attribute", id: "artwork", name: "aria-hidden", value: null }]);
+    await driver.laterTask();
+    observed.push({ before, held, released, outsideEdit: await driver.attribute("artwork", "aria-hidden") });
+  }
+  return observed;
+}
+
+async function queuedAuthorEdit(driver: Driver) {
+  const observed = [];
+  for (const authored of [null, "false"]) {
+    await parkedArtwork(driver, authored);
+    await driver.batch([{ op: "move", id: "artwork", to: "first" }]);
+    await driver.module(`const slot = document.getElementById("first").shadowRoot.querySelector('slot[name="icon"]');
+      const icon = document.getElementById("artwork");
+      const parking = document.getElementById("parking");
+      const changed = new Promise((resolve) => slot.addEventListener("slotchange", (event) => {
+        const before = icon.getAttribute("aria-hidden");
+        ${authored === null ? 'icon.setAttribute("aria-hidden", "false");' : 'icon.removeAttribute("aria-hidden");'}
+        resolve({ trusted: event.isTrusted, assigned: slot.assignedElements().map((node) => node.id),
+          before, written: icon.getAttribute("aria-hidden"), parked: icon.parentElement === parking });
+      }, { capture: true, once: true }));
+      parking.append(icon);
+      parking.dataset.trace = JSON.stringify(await changed);`);
+    await driver.laterTask();
+    observed.push({ slot: await trace(driver), released: await driver.attribute("artwork", "aria-hidden"),
+      rendered: await iconRendered(driver), control: await control(driver, "first", listbox.role) });
+  }
+  return observed;
+}
+
+const exactFirst = expectedControl(listbox.label);
+const exactSecond = expectedControl("Other");
+const retainedIcon = { value: "true", wrapper: "false", wrapped: "true", rendered: true, control: exactFirst };
+const transferred = { value: "true", rendered: true, first: exactFirst, second: exactSecond };
+const sameSlot = { trusted: true, assigned: ["artwork"] };
+const transferBefore = { assigned: ["artwork"], value: "true" };
+const ownershipScenarios = [
+  {
+    name: "slot ownership: preserves authored visibility and avoids unnecessary writes",
+    fixture: listbox.fixture,
+    run: visibilityWrites,
+    expected: ["true", "", null, "false"].map((authored) => ({ before: authored,
+      held: { value: "true", slot: { ...sameSlot, writes: authored === "true" ? [] : [authored] }, rendered: true, control: exactFirst },
+      released: authored })),
+  },
+  {
+    name: "slot ownership: keeps direct SVGs assigned without editing non-SVG content",
+    fixture: listbox.fixture,
+    run: svgOnlyAndRetained,
+    expected: { wrapperWrites: [], initial: { ...retainedIcon, assigned: ["artwork", "wrapper"] },
+      added: { ...retainedIcon, assigned: ["artwork", "wrapper", "neighbor"] },
+      removed: { ...retainedIcon, assigned: ["artwork", "wrapper"] }, released: "false" },
+  },
+  {
+    name: "slot ownership: transfers one SVG in both same-task slotchange orders",
+    fixture: listbox.fixture,
+    run: ownershipTransfer,
+    expected: [
+      { before: transferBefore, held: { ...transferred, slots: [
+        { owner: "first", trusted: true, assigned: ["neighbor"] }, { owner: "second", ...sameSlot },
+      ] }, released: "false", outsideEdit: null },
+      { before: transferBefore, held: { ...transferred, slots: [
+        { owner: "second", trusted: true, assigned: ["neighbor", "artwork"] }, { owner: "first", trusted: true, assigned: [] },
+      ] }, released: "false", outsideEdit: null },
+    ],
+  },
+  {
+    name: "slot ownership: restores author writes queued during departure",
+    fixture: listbox.fixture,
+    run: queuedAuthorEdit,
+    expected: ["false", null].map((written) => ({ slot: { trusted: true, assigned: [], before: "true", written, parked: true },
+      released: written, rendered: true, control: exactFirst })),
+  },
+];
+
+const namingScenarios = selections.flatMap((selection) => {
   const prefix = selection.joined ? "joined segment" : selection.item;
   const first = expectedControl(selection.label);
   const second = expectedControl("Other");
@@ -216,3 +394,8 @@ export const selectionIconScenarios = selections.flatMap((selection) => {
     },
   ];
 });
+
+export const selectionIconScenarios = [
+  ...namingScenarios.map((scenario) => ({ ...scenario, usesModule: false })),
+  ...ownershipScenarios.map((scenario) => ({ ...scenario, usesModule: true })),
+];
