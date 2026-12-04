@@ -80,7 +80,7 @@ function fixture() {
     logLine(23, `Artifact ${pins.artifactName} has been successfully uploaded! Final size is ${String(archive.length)} bytes. Artifact ID is 444`),
   ].join("\n");
   const routes = new Map<string, () => Response>([
-    [root, () => Response.json(repository)], [attempt, () => Response.json(run)],
+    [root, () => Response.json(repository)], [runPath, () => Response.json(run)], [attempt, () => Response.json(run)],
     [jobsPath + "1", () => Response.json({ total_count: 1, jobs: [job] })],
     [artifactsPath + "1", () => Response.json({ total_count: 1, artifacts: [artifact] })],
     [artifactPath, () => Response.json(artifact)],
@@ -104,7 +104,7 @@ describe("authenticated first-use Actions acquisition", () => {
     expect(await test.collect()).toEqual({ ok: true, run: 55, attempt: 2, job: 999, artifact: 444,
       artifactDigest: test.artifact.digest, receipt: test.receipt });
     expect(test.requests.map(({ path }) => path)).toEqual([
-      root, attempt, jobsPath + "1", artifactsPath + "1", artifactPath, logPath, logBlob, artifactPath + "/zip", zipBlob,
+      root, runPath, attempt, jobsPath + "1", artifactsPath + "1", artifactPath, logPath, logBlob, artifactPath + "/zip", zipBlob, runPath,
     ]);
     expect(test.requests.map(({ url, auth, method, redirect }) => ({ method, redirect, auth, provider: new URL(url).hostname === "api.github.com" })))
       .toEqual(test.requests.map(({ url }) => new URL(url).hostname === "api.github.com"
@@ -138,9 +138,27 @@ describe("authenticated first-use Actions acquisition", () => {
       const test = fixture();
       test.routes.set(attempt, () => Response.json({ ...test.run, ...change }));
       expect(await test.collect()).toEqual({ ok: false, reason: "run" });
-      expect(test.requests.map(({ path }) => path)).toEqual([root, attempt]);
+      expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt]);
     },
   );
+
+  it("rejects a completed historical attempt if the provider already advanced the run", async () => {
+    const test = fixture();
+    test.routes.set(runPath, () => Response.json({ ...test.run, run_attempt: 3 }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "run" });
+    expect(test.requests.map(({ path }) => path)).toEqual([root, runPath]);
+  });
+
+  it("rechecks the current attempt after downloading the bytes before returning a verified producer", async () => {
+    const test = fixture();
+    let reads = 0;
+    test.routes.set(runPath, () => {
+      reads += 1;
+      return Response.json({ ...test.run, run_attempt: reads === 1 ? 2 : 3 });
+    });
+    expect(await test.collect()).toEqual({ ok: false, reason: "run" });
+    expect(test.requests.slice(-2).map(({ path }) => path)).toEqual([zipBlob, runPath]);
+  });
 
   it("refuses an inconsistent or truncated job inventory", async () => {
     const test = fixture();
@@ -200,6 +218,13 @@ describe("authenticated first-use Actions acquisition", () => {
     test.routes.set(logPath, () => Response.redirect("https://example.invalid/job"));
     expect(await test.collect()).toEqual({ ok: false, reason: "log" });
     expect(test.requests.at(-1)?.path).toBe(logPath);
+  });
+
+  it("refuses a second blob redirect instead of following it", async () => {
+    const test = fixture();
+    test.routes.set(logBlob, () => Response.redirect(zipBlob));
+    expect(await test.collect()).toEqual({ ok: false, reason: "log" });
+    expect(test.requests.at(-1)?.path).toBe(logBlob);
   });
 
   it("refuses transfer of a job log claiming an oversized body", async () => {
