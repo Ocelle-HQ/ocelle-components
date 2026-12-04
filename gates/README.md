@@ -110,6 +110,8 @@ An elements manifest that only adds new literal `./ocelle-*.js` exports pointing
 `./dist/` selects those four families plus Custom-elements manifest, Storybook build, Visual and Accessibility.
 All existing export keys, order and targets must remain intact. Changes to dependencies, scripts, package identity,
 existing export targets or conditions, and missing, unreadable or unfamiliar inputs keep the full fallback.
+These manifest and root Vitest comparisons require Linux descriptor-relative access and location observations.
+When the checkout cannot provide that proof, the affected path selects the full inventory.
 Independent README, CHANGELOG and test paths keep their existing behavior. When registered, Pack contents also
 receives applicable packaged descriptions, exports and docs, and Release readiness receives package changelogs.
 
