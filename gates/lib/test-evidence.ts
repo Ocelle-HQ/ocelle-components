@@ -115,19 +115,23 @@ function fileKeys(files: readonly TestFile[]): string[] {
   return files.map(fileKey).sort();
 }
 
-function sameInventory(expected: readonly TestFile[], actual: readonly TestFile[]): boolean {
-  return JSON.stringify(fileKeys(expected)) === JSON.stringify(fileKeys(actual));
+export function sameInventory(expected: readonly TestFile[], actual: readonly TestFile[]): boolean {
+  return expected.length === actual.length && unmatchedKeys(expected.map(fileKey), actual.map(fileKey)).length === 0;
 }
 
-function unmatchedFiles(files: readonly TestFile[], other: readonly TestFile[]): string[] {
+function unmatchedKeys(keys: readonly string[], other: readonly string[]): string[] {
   const counts = new Map<string, number>();
-  for (const key of fileKeys(other)) counts.set(key, (counts.get(key) ?? 0) + 1);
-  return fileKeys(files).filter((key) => {
+  for (const key of other) counts.set(key, (counts.get(key) ?? 0) + 1);
+  return keys.filter((key) => {
     const count = counts.get(key) ?? 0;
     if (count === 0) return true;
     counts.set(key, count - 1);
     return false;
   });
+}
+
+function unmatchedFiles(files: readonly TestFile[], other: readonly TestFile[]): string[] {
+  return unmatchedKeys(fileKeys(files), fileKeys(other));
 }
 
 // Unit tests rollout run 45046420891 exposed a small group taking over two minutes per file.
@@ -360,7 +364,7 @@ function fileAssertions(
 
 function caseInventory(run: TestRun): string[] {
   return run.files.flatMap((entry) => entry.tests.map(({ name, startLine }) =>
-    JSON.stringify([entry.project, entry.file, name, startLine]))).sort();
+    JSON.stringify([entry.project, entry.file, name, startLine])));
 }
 
 function classifyControl(input: StoryEvidenceInput, control: StoryObservation): StoryEvidence {
@@ -370,7 +374,8 @@ function classifyControl(input: StoryEvidenceInput, control: StoryObservation): 
   });
   if (comparison.status === "invalid") return invalid(`causal control: ${comparison.problem ?? "invalid result"}`);
   const cases = caseInventory(input.run);
-  if (new Set(cases).size !== cases.length || JSON.stringify(cases) !== JSON.stringify(caseInventory(control.run))) {
+  const controlCases = caseInventory(control.run);
+  if (new Set(cases).size !== cases.length || cases.length !== controlCases.length || unmatchedKeys(cases, controlCases).length !== 0) {
     return invalid("causal control case inventory differs from the candidate");
   }
   return comparison;

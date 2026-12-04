@@ -12,7 +12,7 @@ import type { ToolRun } from "../lib/spawn.ts";
 import { browserIdentity, checkKey as phaseCacheKey } from "../lib/story-cache.ts";
 import { collateralTestIdentity, exactStoryCases, plannedStoryResults, selectStoryTests } from "../lib/story-selection.ts";
 import type { StoryMode } from "../lib/story-selection.ts";
-import { assertionKey, classifyStoryEvidence, decodeCachedEvidence, decodeStoryObservation, decodeWorkerResult, storyEvidenceKey } from "../lib/test-evidence.ts";
+import { assertionKey, classifyStoryEvidence, decodeCachedEvidence, decodeStoryObservation, decodeWorkerResult, sameInventory, storyEvidenceKey } from "../lib/test-evidence.ts";
 import type { Assertion, StoryEvidence, StoryObservation, TestFile } from "../lib/test-evidence.ts";
 import { testFile, testRun, withVitest } from "../lib/vitest-run.ts";
 
@@ -203,7 +203,7 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
     if ("problem" in plan) return { evidence: invalid(plan.problem), selected: [] };
     const selected = plan.files.map(({ test: { project, file } }) => ({ project, file }));
     if (input.capture === "discovery") return { evidence: { status: "green", assertions: [] }, selected };
-    if (input.expectedInventory !== undefined && inventoryIdentity(selected) !== inventoryIdentity(input.expectedInventory)) {
+    if (input.expectedInventory !== undefined && !sameInventory(input.expectedInventory, selected)) {
       return { evidence: invalid("causal observation inventory differs from discovery"), selected: [] };
     }
     const runnable = input.capture === "observation" ? [...plan.files].sort((first, second) =>
@@ -575,10 +575,6 @@ function controlTree(candidate: TrackedTree, parent: TrackedTree, causal: Causal
   return control;
 }
 
-function inventoryIdentity(selected: readonly TestFile[]): string {
-  return JSON.stringify(selected.map(({ project, file }) => JSON.stringify([project, file])).sort());
-}
-
 function trackedSource(tree: TrackedTree, file: string, purpose: "consumer" | "assertion source"): TrackedBlob {
   const blob = tree.get(file);
   if (blob?.mode !== "100644" && blob?.mode !== "100755") {
@@ -684,7 +680,7 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
       const raw = await worker(name, "observation", inventory);
       verifyHeld(held, heldManifest(tree));
       const observation = decodeStoryObservation(raw);
-      if (observation === undefined || inventoryIdentity(observation.selected) !== inventoryIdentity(inventory)) {
+      if (observation === undefined || !sameInventory(inventory, observation.selected)) {
         throw new Error(decodeWorkerResult(raw)?.evidence.problem ?? `causal replay ${name} observation differs from discovery`);
       }
       return boundSources(observation, tree, check.expected, sources, tools.git);
@@ -696,7 +692,7 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
     const preparedCandidate = await prepare("candidate", candidate);
     const changed = changedInput(firstControl.generated, preparedCandidate.generated);
     if (changed !== undefined) throw new Error(`causal generated setup inputs differ at ${changed}`);
-    if (inventoryIdentity(firstControl.selected) !== inventoryIdentity(preparedCandidate.selected)) {
+    if (!sameInventory(firstControl.selected, preparedCandidate.selected)) {
       throw new Error("causal discovery candidate and control inventories differ");
     }
 
