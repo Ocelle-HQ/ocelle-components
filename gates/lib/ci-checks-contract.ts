@@ -20,31 +20,19 @@ function trimMarkdownSpace(text: string): string {
   return text.replace(/^[ \t]+|[ \t]+$/g, "");
 }
 
-const htmlBlockTags = new Set([
-  "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col", "colgroup",
-  "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "frame",
-  "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "iframe", "legend", "li", "link",
-  "main", "menu", "menuitem", "nav", "noframes", "ol", "optgroup", "option", "p", "param", "search", "section",
-  "summary", "table", "tbody", "td", "tfoot", "th", "thead", "title", "tr", "track", "ul",
-]);
+function createHtmlBlockTags(): ReadonlySet<string> {
+  return new Set([
+    "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col", "colgroup",
+    "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "frame",
+    "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "iframe", "legend", "li", "link",
+    "main", "menu", "menuitem", "nav", "noframes", "ol", "optgroup", "option", "p", "param", "search", "section",
+    "summary", "table", "tbody", "td", "tfoot", "th", "thead", "title", "tr", "track", "ul",
+  ]);
+}
 
 const htmlName = "[A-Za-z][A-Za-z0-9-]*";
 const htmlAttribute = "[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \\t]*=[ \\t]*(?:\"[^\"]*\"|'[^']*'|[^ \\t\"'=<>`]+))?";
 const standaloneHtmlTag = new RegExp(`^ {0,3}(?:</${htmlName}[ \\t]*>|<${htmlName}(?:[ \\t]+${htmlAttribute})*[ \\t]*/?>)[ \\t]*$`);
-
-/** GFM raw blocks can hide Markdown headings and tables even when their source text is unchanged. */
-function htmlBlockEnd(line: string, inParagraph: boolean): RegExp | undefined {
-  const rawText = /^ {0,3}<(pre|script|style|textarea)(?=[ \t>]|$)/i.exec(line)?.[1];
-  if (rawText !== undefined) return new RegExp(`</${rawText}>`, "i");
-  if (/^ {0,3}<!--/.test(line)) return /-->/;
-  if (/^ {0,3}<\?/.test(line)) return /\?>/;
-  if (/^ {0,3}<![A-Z]/.test(line)) return />/;
-  if (/^ {0,3}<!\[CDATA\[/.test(line)) return /\]\]>/;
-  const blockTag = /^ {0,3}<\/?([A-Za-z][A-Za-z0-9-]*)(?=[ \t]|\/?>|$)/.exec(line)?.[1]?.toLowerCase();
-  if (blockTag !== undefined && htmlBlockTags.has(blockTag)) return blankLine;
-  if (!inParagraph && standaloneHtmlTag.test(line)) return blankLine;
-  return undefined;
-}
 
 /** Hide HTML comments while preserving the source of escaped characters and inline code. */
 function visibleInline(line: string): { readonly text: string; readonly commentOpen: boolean } {
@@ -80,6 +68,22 @@ function visibleInline(line: string): { readonly text: string; readonly commentO
 const fenceMarker = /^ {0,3}(`{3,}|~{3,})/;
 
 function inventorySections(text: string): ReadonlyMap<string, string[]> {
+  const htmlBlockTags = createHtmlBlockTags();
+
+  /** GFM raw blocks can hide Markdown headings and tables even when their source text is unchanged. */
+  function htmlBlockEnd(line: string, inParagraph: boolean): RegExp | undefined {
+    const rawText = /^ {0,3}<(pre|script|style|textarea)(?=[ \t>]|$)/i.exec(line)?.[1];
+    if (rawText !== undefined) return new RegExp(`</${rawText}>`, "i");
+    if (/^ {0,3}<!--/.test(line)) return /-->/;
+    if (/^ {0,3}<\?/.test(line)) return /\?>/;
+    if (/^ {0,3}<![A-Z]/.test(line)) return />/;
+    if (/^ {0,3}<!\[CDATA\[/.test(line)) return /\]\]>/;
+    const blockTag = /^ {0,3}<\/?([A-Za-z][A-Za-z0-9-]*)(?=[ \t]|\/?>|$)/.exec(line)?.[1]?.toLowerCase();
+    if (blockTag !== undefined && htmlBlockTags.has(blockTag)) return blankLine;
+    if (!inParagraph && standaloneHtmlTag.test(line)) return blankLine;
+    return undefined;
+  }
+
   const sections = new Map<string, string[]>();
   let section: string[] | undefined;
   let fence: string | undefined;
