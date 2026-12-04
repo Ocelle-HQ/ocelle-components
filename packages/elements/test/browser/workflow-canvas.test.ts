@@ -4301,13 +4301,14 @@ describe("workflow canvas rectangular host effects in the strict-CSP aggregate",
     expect(focusedPeer, "the partly painted peer cannot take native focus").toBe(false);
     expect(await requests(page), "a trusted click in the exposed part of the peer emits no selection").toEqual(beforePeer);
     expect(await rectangularInput(canvas)).toEqual(expect.arrayContaining([peerGesture]));
-    expect(await controlledState(canvas)).toEqual(before);
+    const state = await controlledState(canvas);
     const input = (await rectangularInput(canvas)).slice(oldInputCount);
     expect(await finish()).toEqual(clean);
-    expect({ names, originalFocused, painted, selection: beforePeer, input },
-      "the verified filter retains raw AX, trusted keyboard entry and activation, and every painted edge on the original action").toMatchObject({
+    expect({ names, originalFocused, painted, selection: beforePeer, input, state },
+      "the verified filter retains raw AX, trusted activation, every painted edge, and unchanged host state").toMatchObject({
       names: ["Initial review"], originalFocused: true, painted: [true, true, true, true],
       selection: [{ type: selection, detail: { nodeId: "review" } }],
+      state: before,
       input: expect.arrayContaining([
         { type: "keydown", key: "Tab", target: "pane", trusted: true },
         { type: "keydown", key: "Enter", target: "review", trusted: true },
