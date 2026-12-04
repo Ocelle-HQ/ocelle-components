@@ -16,3 +16,7 @@ The source correction at `4f413bc26c7b58fed75c4ac112768da98fc739ec` keeps slot d
 | Scoped Code lint and Test lint | Both passed with zero errors or warnings |
 
 The phase-wide canonical replay, Mutation, affected Plants and independent phase review remain due. This record covers the bounded correction checks and the actual pre-product assertion failures.
+
+## Exact stale-owner refresh
+
+The signed tests-only return `92aedf2dff6cac88dad85f0963d5a64ff27d9701` extends the reached cross-root refresh in both existing ownership cases. Each checks the exact old tooltip object in its original authored root, still connected and with no managed description. The preceding assertions retain the current trigger's author references and native accessibility state. Both cases passed in the source and compiled strict-CSP projects on pinned Chromium. Changing only the root and slot predicate at `ocelle-tooltip.ts:426` admitted the stale old owner and failed that exact managed-description assertion in both cases. The original source was restored. The paired native receipt SHA-256 is `f124eabb415b58858a2a1fbf36abafd5bde684bbc023112c1332409a677466d6`.
