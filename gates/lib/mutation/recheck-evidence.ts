@@ -137,6 +137,39 @@ interface ReportedMutant {
   readonly status: string;
 }
 
+/** Inspect member tokens before the shared JSON readers collapse duplicate decoded names. */
+function hasDuplicateJsonMember(text: string): boolean {
+  const containers: (Set<string> | undefined)[] = [];
+  for (let cursor = 0; cursor < text.length; cursor += 1) {
+    const token = text[cursor];
+    if (token === "{") containers.push(new Set());
+    if (token === "[") containers.push(undefined);
+    if (token === "}" || token === "]") containers.pop();
+    if (token !== '"') continue;
+
+    const start = cursor;
+    for (cursor += 1; cursor < text.length; cursor += 1) {
+      if (text[cursor] === "\\") cursor += 1;
+      else if (text[cursor] === '"') break;
+    }
+    let after = cursor + 1;
+    while (after < text.length && " \t\r\n".includes(text.charAt(after))) after += 1;
+    const members = containers.at(-1);
+    if (text[after] !== ":" || members === undefined) continue;
+
+    let key: string;
+    try {
+      key = JSON.parse(text.slice(start, cursor + 1)) as string;
+    } catch {
+      // The shared reader reports malformed JSON. A valid key always decodes to a string.
+      return false;
+    }
+    if (members.has(key)) return true;
+    members.add(key);
+  }
+  return false;
+}
+
 export function validateOriginalEvidence(expected: OriginalInputs, observed?: OriginalObservation): OriginalEvidence {
   if (expected.selection.length === 0 && observed === undefined) {
     const verdict = classifyMutants({ report: '{"files":{}}', exitCode: 0, output: "" }, []);
@@ -152,12 +185,16 @@ export function validateOriginalEvidence(expected: OriginalInputs, observed?: Or
   const completed = (completion.outcome === "normal" && run.exitCode === 0)
     || (completion.outcome === "quality-threshold" && run.exitCode === 1);
   if (!completed) return unavailable("original completion outcome does not establish a completed run");
+  if (run.initialRun === "failed tests" || run.initialRun === "deadline") {
+    return unavailable("original completion contradicts the attributed initial test run failure");
+  }
   if (childClosure?.closed !== true || childClosure.invocationId !== expected.invocationId || childClosure.exitCode !== run.exitCode) {
     return unavailable("original child closure or exit status is not independently established");
   }
   if (run.report === undefined || createHash("sha256").update(run.report).digest("hex") !== completion.reportSha256) {
     return unavailable("original report bytes do not match the completion digest");
   }
+  if (hasDuplicateJsonMember(run.report)) return unavailable("original report has a duplicate JSON member");
 
   // The shared shadow reader validates every raw row, independently of the changed-line verdict.
   const raw = shadowMutantInventory(run, []);
