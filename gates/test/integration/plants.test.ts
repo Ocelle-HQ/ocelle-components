@@ -526,3 +526,75 @@ describe("plant job (gates/bin/plants.ts)", () => {
     });
   }, timeout);
 });
+
+describe("additional visible CI contract tables", () => {
+  const requiredHeader = "Check | Job id | Job runs | Checkout and limits";
+  const nextSection = {
+    "Required checks": "## Helper jobs",
+    "Helper jobs": "## Workflow setup and ruleset",
+  } as const;
+
+  function insertExample(path: string, section: keyof typeof nextSection, lines: readonly string[]): void {
+    const source = readFileSync(path, "utf8");
+    const boundary = `\n${nextSection[section]}\n`;
+    const insertion = `\n${lines.join("\n")}\n\n`;
+    expect(source.split(boundary)).toHaveLength(2);
+    const edited = source.replace(boundary, `${insertion}${nextSection[section]}\n`);
+    expect(edited.split(insertion)).toHaveLength(2);
+    write(path, edited);
+  }
+
+  function requiredExample(leading: string, trailing: string): string[] {
+    return [requiredHeader, "--- | --- | --- | ---", "Example | `example` | `true` | Visible row"]
+      .map((line) => `${leading}${line}${trailing}`);
+  }
+
+  it.each([
+    { section: "Required checks", form: "without outer pipes", lines: requiredExample("", "") },
+    { section: "Required checks", form: "with trailing pipes only", lines: requiredExample("", " |") },
+    { section: "Required checks", form: "with both outer pipes", lines: requiredExample("| ", " |") },
+    { section: "Required checks", form: "with leading pipes only", lines: requiredExample("| ", "") },
+    { section: "Helper jobs", form: "with optional edges and alignment",
+      lines: ["Job id | Runs | Checkout and limits |", ":--- | ---: | :---:", "`example` | `true` | Visible row"] },
+  ] as const)("--verdict rejects a second $section table $form", async ({ section, lines }) => {
+    const { root, count, verdict } = await contractVerdict();
+    insertExample(join(root, contractPath), section, lines);
+    expect(await verdict()).toEqual({
+      code: 1,
+      stdout: [`${contractPath}: plants: invalid-ci-contract: ${section} must contain only one inventory table`, `plants: 1 problem in ${String(count)} plants`],
+      stderr: [],
+    });
+  }, timeout);
+
+  it("--verdict accepts pipe prose and nonmatching optional-pipe delimiters", async () => {
+    const { root, count, verdict } = await contractVerdict();
+    insertExample(join(root, contractPath), "Required checks", [
+      "Plan | shards | receipt descriptions are ordinary prose.", "",
+      requiredHeader, "--- | --- | ---", "",
+      "Escaped \\| check | Job id", "--- | --- | ---",
+    ]);
+    const gates = (JSON.parse(readFileSync(join(root, registryPath), "utf8")) as unknown[]).length;
+    expect(await verdict()).toEqual({
+      code: 0,
+      stdout: [`plants: ${String(count)} plants of ${String(gates)} gates and the registry judged, every plant as expected`],
+      stderr: [],
+    });
+  }, timeout);
+
+  it("--verdict still rejects an open edge on the canonical required header", async () => {
+    const { root, count, verdict } = await contractVerdict();
+    const path = join(root, contractPath);
+    const source = readFileSync(path, "utf8");
+    const header = `| ${requiredHeader} |\n`;
+    const missingEdge = `| ${requiredHeader}\n`;
+    expect(source.split(header)).toHaveLength(2);
+    const edited = source.replace(header, missingEdge);
+    expect(edited.split(missingEdge)).toHaveLength(2);
+    write(path, edited);
+    expect(await verdict()).toEqual({
+      code: 1,
+      stdout: [`${contractPath}: plants: invalid-ci-contract: Required checks table row must have outer pipes`, `plants: 1 problem in ${String(count)} plants`],
+      stderr: [],
+    });
+  }, timeout);
+});
