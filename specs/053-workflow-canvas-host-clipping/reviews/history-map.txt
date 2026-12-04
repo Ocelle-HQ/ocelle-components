@@ -1,0 +1,4 @@
+# History fold phase-1 of codex/95-canvas-host-clipping: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/codex/95-canvas-host-clipping, 3fb7029a120f8566e11157f955dbf79ebe848ee5).
+9ea6795764b27e775c36ef319537ae0cdc914885 88d0027713bd7654a49cb275b89d5f94c32a260c
+3f03ff3973f163f7bf1648b1acb0e4c84fe553ed d094ffd8d69034698e1d5a12d235e97c583925e8
+3fb7029a120f8566e11157f955dbf79ebe848ee5 d42c75ccd40c1f6236262be1536133cc611c5d52
