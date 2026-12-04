@@ -34,4 +34,5 @@
 * [op-022-focus-trap-details-icon-name](op-022-focus-trap-details-icon-name.md) - Review rounds, findings and TDD checks per phase of op-022-focus-trap-details-icon-name, generated from its review files
 * [op-023-public-repo-hygiene](op-023-public-repo-hygiene.md) - Review rounds, findings and TDD checks per phase of op-023-public-repo-hygiene, generated from its review files
 * [op-032-workflow-hardening](op-032-workflow-hardening.md) - Review rounds, findings and TDD checks per phase of op-032-workflow-hardening, generated from its review files
+* [op-038-release-dependabot-alerts](op-038-release-dependabot-alerts.md) - Review rounds, findings and TDD checks per phase of op-038-release-dependabot-alerts, generated from its review files
 * [op-042-form-select-initial-value](op-042-form-select-initial-value.md) - Review rounds, findings and TDD checks per phase of op-042-form-select-initial-value, generated from its review files
