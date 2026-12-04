@@ -265,6 +265,22 @@ describe("ordinary first-use ledger evidence coverage", () => {
     },
   );
 
+  it.each([
+    { candidate: ["e\u0301", "\u00e9", "\u00e9"], expected: matching },
+    { candidate: ["e\u0301", "e\u0301", "\u00e9"], expected: rejected("parity") },
+    { candidate: ["e\u0301", "\u00e9"], expected: rejected("parity") },
+  ])("compares exact mutant identities and multiplicities for $candidate", ({ candidate, expected }) => {
+    const { plan, observations } = fixture();
+    const [standard, compact] = observations.timings;
+    const standardOutcomes = standard.outcomes?.map((row) =>
+      row.input === input ? { ...row, mutants: ["\u00e9", "\u00e9", "e\u0301"] } : row);
+    const candidateOutcomes = compact.outcomes?.map((row) =>
+      row.input === input ? { ...row, mutants: candidate } : row);
+    const withStandard = replaceRow(observations.timings, "job", standardJob, { outcomes: standardOutcomes });
+    const timings = replaceRow(withStandard, "job", candidateJob, { outcomes: candidateOutcomes });
+    expect(accountFirstUse(plan, { ...observations, timings })).toEqual(expected);
+  });
+
   it("accepts validated acquisition outcomes without treating them as mutation parity evidence", () => {
     const { plan, observations } = fixture();
     const outcomes = [
