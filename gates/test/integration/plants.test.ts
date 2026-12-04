@@ -12,9 +12,11 @@ import { baseEnv, cleanUp, repo, runGate, storybookInputs, tempDir } from "./wor
 // and ci.yml the test writes from the repository's. Every plant does what it expects, so the job's only problems are
 // the plants the other gates lack.
 const timeout = 120_000;
+const contractPath = "specs/001-repository-foundation/contracts/ci-checks.md";
 const copied = [
   "gates/gates.json",
   ".github/workflows/ci.yml",
+  contractPath,
   "gates/bin",
   "gates/lib",
   "gates/eslint",
@@ -61,6 +63,7 @@ function plantsRoot(): string {
   const withoutCsp = (JSON.parse(registryText) as { id: string }[]).filter((gate) => gate.id !== "csp");
   write(join(root, "gates/plants/plants/pass-matching/gates.json"), registryText);
   write(join(root, "gates/plants/plants/pass-matching/ci.yml"), workflow);
+  write(join(root, "gates/plants/plants/pass-matching/ci-checks.md"), readFileSync(join(root, contractPath), "utf8"));
   write(join(root, "gates/plants/plants/fail-gate-without-entry/gates.json"), JSON.stringify(withoutCsp));
   write(join(root, "gates/plants/plants/fail-gate-without-entry/ci.yml"), workflow);
   return root;
@@ -264,6 +267,28 @@ describe("plant job (gates/bin/plants.ts)", () => {
   // A junk GIT_INDEX_FILE leaves rev-parse working and makes git diff (and git ls-files) exit 128, so the job must exit
   // 2 naming git's first stderr line, not judge an empty selection and exit 0. The line names the index file in most
   // git versions, so the match leaves that part open.
+  it(
+    "--affected selects registry cases and reports a malformed current CI contract without a container",
+    async () => {
+      const root = plantsRoot();
+      const git = (...args: string[]): void => {
+        execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: root, env: baseEnv(), stdio: "ignore" });
+      };
+      git("init", "-q");
+      git("add", "-A");
+      git("commit", "-q", "-m", "plants root");
+      write(join(root, contractPath), "## Required checks\n");
+      const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD", "--list"], { cwd: tempDir("cwd"), env: baseEnv() });
+      expect({ code: ran.code, first: ran.stdout[0], last: ran.stdout.at(-1), stderr: ran.stderr }).toEqual({
+        code: 1,
+        first: expect.stringMatching(/^specs\/001-repository-foundation\/contracts\/ci-checks\.md: plants: invalid-ci-contract: /),
+        last: "plants: 51 problems in 0 plants (affected since HEAD; not the Plants check)",
+        stderr: ["fail-gate-without-entry", "pass-matching"].map((name) => `note: affected: plants/${name}, by ${contractPath}`),
+      });
+    },
+    timeout,
+  );
+
   it(
     "--affected HEAD exits 2 naming git's first stderr line when git diff fails, and judges no plant",
     async () => {

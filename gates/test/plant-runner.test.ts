@@ -933,9 +933,19 @@ describe("affectedPlants (op 016)", () => {
     expect(shared.map((path) => select([path]))).toEqual(shared.map((path) => full(path, "shared gate source")));
   });
 
-  it("selects every registry plant for the workflow, and one registry plant for its own files", () => {
+  it("selects every registry plant for each shared input and only the owning plant for a contract override", () => {
     expect(select([".github/workflows/ci.yml"])).toEqual(selected(["plants/pass-matching", ".github/workflows/ci.yml"], ["plants/fail-gate-without-entry", ".github/workflows/ci.yml"]));
-    expect(select(["gates/plants/plants/pass-matching/ci.yml"])).toEqual(selected(["plants/pass-matching", "gates/plants/plants/pass-matching/ci.yml"]));
+    const paths = [
+      "specs/001-repository-foundation/contracts/ci-checks.md",
+      "gates/plants/plants/pass-matching/ci.yml",
+      "gates/plants/plants/pass-matching/gates.json",
+      "gates/plants/plants/pass-matching/ci-checks.md",
+    ];
+    const override = "gates/plants/plants/fail-gate-without-entry/ci-checks.md";
+    expect([...paths, override].map((path) => select([path]))).toEqual([
+      ...paths.map((path) => selected(["plants/pass-matching", path], ["plants/fail-gate-without-entry", path])),
+      selected(["plants/fail-gate-without-entry", override]),
+    ]);
   });
 
   it("selects the plants whose baselinesOf names a deleted plant, and not the deleted plant", () => {

@@ -10,6 +10,9 @@ import type { Context, Io } from "../lib/cli.ts";
 // without a plant.json. The repository is in memory and every gate does what its plant expects.
 const registryText = readFileSync(new URL("fixtures/registry/gates.json", import.meta.url), "utf8");
 const workflow = readFileSync(new URL("fixtures/registry/ci.yml", import.meta.url), "utf8");
+const contract = readFileSync(new URL("fixtures/registry/ci-checks.md", import.meta.url), "utf8");
+const contractPath = "specs/001-repository-foundation/contracts/ci-checks.md";
+const workflowPath = ".github/workflows/ci.yml";
 const gateIds = (JSON.parse(registryText) as { id: string }[]).map((gate) => gate.id);
 const fail = (location: string, rule: string): string => JSON.stringify({ expect: "fail", why: "w", findings: [{ location, rule }] });
 const pass = JSON.stringify({ expect: "pass", why: "w" });
@@ -18,10 +21,12 @@ const error = JSON.stringify({ expect: "error", why: "w", cause: "could not run:
 function world(): Map<string, string> {
   const files = new Map<string, string>([
     ["gates/gates.json", registryText],
-    [".github/workflows/ci.yml", workflow],
+    [workflowPath, workflow],
+    [contractPath, contract],
     ["gates/plants/plants/pass-matching/plant.json", pass],
     ["gates/plants/plants/pass-matching/gates.json", registryText],
     ["gates/plants/plants/pass-matching/ci.yml", workflow],
+    ["gates/plants/plants/pass-matching/ci-checks.md", contract],
     ["gates/plants/plants/fail-no-entry/plant.json", fail("gates.json", "no-registry-entry")],
     ["gates/plants/plants/fail-no-entry/gates.json", JSON.stringify((JSON.parse(registryText) as { id: string }[]).filter((gate) => gate.id !== "csp"))],
     ["gates/plants/plants/fail-no-entry/ci.yml", workflow],
@@ -115,5 +120,140 @@ describe("plants: registry plants", () => {
     files.set("gates/plants/plants/notes/README.md", "x");
     for (const name of ["plant.json", "gates.json", "ci.yml"]) files.delete(`gates/plants/plants/fail-no-entry/${name}`);
     expect((await job(files)).out).toEqual(["gates/plants/plants: plants: missing-plant: the registry check has no fail plant", "plants: 1 problem in 55 plants"]);
+  });
+
+  it("judges a contract-only registry plant against the matching fixture and calls its one seeded finding", async () => {
+    const files = world();
+    const folder = "gates/plants/plants/fail-contract";
+    files.set(`${folder}/plant.json`, fail("ci-checks.md", "contract-missing-check"));
+    files.set(`${folder}/ci-checks.md`, contract.replace(/^\| Typecheck .*\n/m, ""));
+    expect(await job(files)).toEqual({ code: 0, out: ["plants: 57 plants of 18 gates and the registry judged, every plant as expected"] });
+  });
+
+  it("reports a missing shared contract for a complete local registry and workflow pair", async () => {
+    const files = world();
+    files.delete("gates/plants/plants/pass-matching/ci-checks.md");
+    expect((await job(files)).out).toContain(
+      "gates/plants/plants/pass-matching: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ci-checks.md is missing)",
+    );
+  });
+});
+
+describe("plants: live CI contract", () => {
+  it.each([
+    {
+      label: "a missing required row with the current counts intact",
+      text: contract.replace(/^\| Typecheck .*\n/m, ""),
+      findings: ["contract-missing-check: required row for typecheck (Typecheck) is missing"],
+    },
+    {
+      label: "a changed required ID",
+      text: contract.replace("`typecheck`", "`type-checker`"),
+      findings: ["contract-missing-check: required row for typecheck (Typecheck) is missing", "contract-extra-check: required row for type-checker is not registered"],
+    },
+    {
+      label: "a changed required label",
+      text: contract.replace("| Typecheck |", "| Types checked |"),
+      findings: ['contract-check-name: typecheck is documented as "Types checked", expected "Typecheck"'],
+    },
+    {
+      label: "a missing required Plants verdict",
+      text: contract.replace(/^\| Plants .*\n/m, ""),
+      findings: ["contract-missing-check: required row for plants (Plants) is missing"],
+    },
+    {
+      label: "a stale gate count with every row present",
+      text: contract.replace("Gate IDs: 18", "Gate IDs: 17"),
+      findings: ["contract-gate-count: Gate IDs is 17, expected 18"],
+    },
+    {
+      label: "a stale required count with escaped description pipes, CRLF and historical counts",
+      text: contract.replace("Required check names: 19", "Required check names: 18").replaceAll("\n", "\r\n"),
+      findings: ["contract-required-count: Required check names is 18, expected 19"],
+    },
+    {
+      label: "a missing helper row",
+      text: contract.replace(/^\| `mutation-plan` .*\n/m, ""),
+      findings: ["contract-missing-helper: helper row for mutation-plan is missing"],
+    },
+    {
+      label: "an extra helper row",
+      text: contract.replace("## Historical notes", "| `unused` | Describe the command | |\n\n## Historical notes").replace("| `plants-shard` | Describe the command | |\n\n", "| `plants-shard` | Describe the command | |\n"),
+      findings: ["contract-extra-helper: helper row for unused is not declared"],
+    },
+  ])("identifies $label", async ({ text, findings }) => {
+    const files = world();
+    files.set(contractPath, text);
+    expect(await job(files)).toEqual({
+      code: 1, out: [...findings.map((line) => `${contractPath}: plants: ${line}`),
+        `plants: ${String(findings.length)} ${findings.length === 1 ? "problem" : "problems"} in 56 plants`],
+    });
+  });
+
+  it.each([
+    { label: "a signed count", text: contract.replace("Gate IDs: 18", "Gate IDs: +18"), problem: /Gate IDs/ },
+    { label: "a leading zero", text: contract.replace("Gate IDs: 18", "Gate IDs: 018"), problem: /Gate IDs/ },
+    { label: "an unsafe integer", text: contract.replace("Gate IDs: 18", "Gate IDs: 9007199254740992"), problem: /Gate IDs/ },
+    { label: "count punctuation", text: contract.replace("Required check names: 19", "Required check names: 19."), problem: /Required check names/ },
+    { label: "a duplicate count", text: contract.replace("Gate IDs: 18", "Gate IDs: 18\nGate IDs: 18"), problem: /Gate IDs/ },
+    { label: "a missing count", text: contract.replace("Required check names: 19\n", ""), problem: /Required check names/ },
+    { label: "a count after the table", text: contract.replace("Gate IDs: 18\n", "").replace("## Helper jobs", "Gate IDs: 18\n\n## Helper jobs"), problem: /Gate IDs/ },
+    { label: "a repeated required heading", text: contract + "\n## Required checks\n", problem: /Required checks/ },
+    { label: "a missing helper heading", text: contract.replace("## Helper jobs", "## Other jobs"), problem: /Helper jobs/ },
+    { label: "the wrong table header", text: contract.replace("| Check | Job id |", "| Title | Job id |"), problem: /header/ },
+    { label: "a missing delimiter cell", text: contract.replace("| :--- | :---: | ---: | --- |", "| --- | --- | --- |"), problem: /delimiter/ },
+    { label: "a missing outer pipe", text: contract.replace("| Typecheck |", "Typecheck |"), problem: /row/ },
+    { label: "an unescaped description pipe", text: contract.replace("\\|\\|", "||"), problem: /column/ },
+    { label: "an unquoted ID", text: contract.replace("`typecheck`", "typecheck"), problem: /job ID/ },
+    { label: "an invalid ID", text: contract.replace("`typecheck`", "`2typecheck`"), problem: /job ID/ },
+    { label: "a formatted required label", text: contract.replace("| Typecheck |", "| **Typecheck** |"), problem: /plain text/ },
+    { label: "a duplicate required ID", text: contract.replace("`lint`", "`typecheck`"), problem: /duplicate job ID typecheck/ },
+    { label: "a duplicate required label", text: contract.replace("| Code lint |", "| Typecheck |"), problem: /duplicate check name Typecheck/ },
+    { label: "a duplicate helper ID", text: contract.replace("`mutation-shard`", "`mutation-plan`"), problem: /duplicate job ID mutation-plan/ },
+    { label: "an ID repeated across both tables", text: contract.replace("`mutation-plan`", "`plants`"), problem: /duplicate job ID plants/ },
+    { label: "a second inventory table in one section", text: contract.replace("## Historical notes", "| Another | Table |\n| --- | --- |\n\n## Historical notes"), problem: /table/ },
+  ])("fails a malformed current inventory with $label", async ({ text, problem }) => {
+    const files = world();
+    files.set(contractPath, text);
+    const { code, out } = await job(files);
+    expect({ code, first: out[0]?.split(": plants: ")[1], total: out.length }).toEqual({
+      code: 1, first: expect.stringMatching(/^invalid-ci-contract: /), total: 2,
+    });
+    expect(out[0]).toMatch(problem);
+  });
+
+  it.each([
+    { label: "a renamed static job", line: "    name: 'Types checked' # renamed", finding: 'ci-check-name: CI job typecheck is named "Types checked", expected "Typecheck"' },
+    { label: "a nested step name", line: "    steps:\n      - name: Typecheck", finding: "ci-check-name: CI job typecheck has no direct name" },
+    { label: "a duplicate name property", line: "    name: Typecheck\n    name: Typecheck", finding: "ci-check-name: CI job typecheck has multiple direct names" },
+    { label: "a dynamic name", line: "    name: ${{ matrix.check }}", finding: "ci-check-name: CI job typecheck must have a static name" },
+  ])("reports $label even when all required IDs agree", async ({ line, finding }) => {
+    const files = world();
+    files.set(workflowPath, workflow.replace("    name: Typecheck", line).replace("    name: Code lint", "    'name': \"Code lint\""));
+    expect(await job(files)).toEqual({
+      code: 1, out: [`${workflowPath}: plants: ${finding}`, "plants: 1 problem in 56 plants"],
+    });
+  });
+
+  it("reports a declared helper absent from the workflow's job map", async () => {
+    const files = world();
+    files.set(workflowPath, workflow.replace(/^  plants-plan:\n(?: {4}.*\n)*/m, ""));
+    expect(await job(files)).toEqual({
+      code: 1, out: [`${workflowPath}: plants: no-ci-helper: declared helper plants-plan has no CI job`, "plants: 1 problem in 56 plants"],
+    });
+  });
+
+  it("uses declared Unit test helpers and identifies the omitted third helper", async () => {
+    const files = world();
+    const helpers = ["unit-tests-plan", "unit-tests-shard", "unit-tests-full"];
+    const registry = (JSON.parse(registryText) as { id: string }[]).map((entry) =>
+      entry.id === "unit-tests" ? { ...entry, helperJobs: helpers } : entry);
+    files.set("gates/gates.json", JSON.stringify(registry));
+    files.set(workflowPath, workflow.replace("\nenv:", `${helpers.map((id) => `  ${id}:\n    steps: []\n`).join("")}\nenv:`));
+    files.set(contractPath, contract.replace("| `mutation-plan`", "| `unit-tests-plan` | Describe the command | |\n| `unit-tests-shard` | Describe the command | |\n| `mutation-plan`"));
+    expect(await job(files)).toEqual({
+      code: 1,
+      out: [`${contractPath}: plants: contract-missing-helper: helper row for unit-tests-full is missing`, "plants: 1 problem in 56 plants"],
+    });
   });
 });
