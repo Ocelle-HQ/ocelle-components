@@ -7,7 +7,9 @@ in_scope: [31]
 out_of_scope: [10, 27, 28, 30, 32, 34, 48, 66, 86]
 semver: none
 spec_prompt: "For #31 and triage 066, expose the actionable underlying error when Storybook cannot evaluate its config, correct the documented package-only CSP build and document the live Plants shard modes."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T04:40:39Z
 ---
 
 # Triage 066: Storybook gate diagnostics and CI contract notes
