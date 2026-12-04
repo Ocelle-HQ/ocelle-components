@@ -296,6 +296,13 @@ describe("entryPoints", () => {
     ]);
     expect(entryPoints({})).toEqual([]);
   });
+
+  it("strips ./ only at the start of a target", () => {
+    expect(entryPoints({ main: "dist/./m.js", types: "./t/./x.d.ts" })).toEqual([
+      { label: "main", target: "dist/./m.js" },
+      { label: "types", target: "t/./x.d.ts" },
+    ]);
+  });
 });
 
 describe("verdict: required and identical files (FR-002)", () => {
@@ -571,6 +578,18 @@ describe("readTarball", () => {
     expect([...readable(bytes).keys()]).toEqual(["deep/long.js", long.slice("package/".length), "next", "kept"]);
   });
 
+  /** The paths readTarball reads from a pax extended header with these records, followed by package/plain. */
+  const paxNamed = (records: string): string[] => [...readable(tar([{ name: "PaxHeader", type: "x", data: records }, { name: "package/plain", data: "p" }])).keys()];
+
+  it.each([
+    { name: "a path record after another record", records: paxRecord("mtime", "1") + paxRecord("path", "package/after"), paths: ["after"] },
+    { name: "a record whose value holds text like a path record", records: paxRecord("comment", "x 20 path=package/evil"), paths: ["plain"] },
+    { name: "a path that holds a carriage return", records: paxRecord("path", "package/a\rb"), paths: ["a\rb"] },
+    { name: "a path that holds a line separator", records: paxRecord("path", "package/a\u2028b"), paths: ["a\u2028b"] },
+  ])("reads the pax header of $name", ({ records, paths }) => {
+    expect(paxNamed(records)).toEqual(paths);
+  });
+
   it("reads a file whose data fills whole blocks, and an archive without its closing blocks", () => {
     const data = "x".repeat(1024);
     expect(readable(tar([{ name: "package/a", data }, { name: "package/b", data: "b" }], false)).get("b")).toEqual(Buffer.from("b"));
@@ -585,8 +604,15 @@ describe("readTarball", () => {
     { name: "a hard link", bytes: tar([{ name: "package/hard", type: "1" }]), problem: /^package\/hard is neither a file nor a directory$/ },
     { name: "data cut off", bytes: gzipSync(Buffer.concat([header("package/a", 600, "0"), Buffer.alloc(512)])), problem: /^package\/a is cut off$/ },
     { name: "a size that is not octal", bytes: gzipSync(Buffer.concat([Buffer.from(header("package/a", 1, "0")).fill(56, 124, 135), Buffer.alloc(1024)])), problem: /^package\/a has no octal size$/ },
+    { name: "a size with a non-octal byte before its digits", bytes: tar([{ name: "package/a", data: "a", sizeField: "9 000000001\u0000" }]), problem: /^package\/a has no octal size$/ },
+    { name: "a size with a non-octal byte after its digits", bytes: tar([{ name: "package/a", data: "a", sizeField: "000000001 9\u0000" }]), problem: /^package\/a has no octal size$/ },
   ])("rejects $name", ({ bytes, problem }) => {
     expect(() => readTarball(bytes)).toThrow(problem);
+  });
+
+  it("rejects a last header cut off", () => {
+    const bytes = gzipSync(Buffer.concat([header("package/a", 1, "0"), padded(Buffer.from("a")), header("package/b", 0, "0").subarray(0, 300)]));
+    expect(() => readTarball(bytes)).toThrow(/^entry at byte 1024 is cut off$/);
   });
 
   it("reads a name that fills its 100 bytes with no NUL, a space-padded size, and a last empty file of an archive without its closing blocks", () => {
@@ -622,6 +648,10 @@ describe("parsePackManifest", () => {
     { name: "@ocelle/elements", dir: "packages/elements", allow: ["package.json"], require: [], identical: [], peer: { "@ocelle/tokens": "^<version>" } },
   ];
 
+  it("keeps the JSON parser's error as the cause of text that is not JSON", () => {
+    expect(() => parsePackManifest("{")).toThrow(expect.objectContaining({ cause: expect.any(SyntaxError) as unknown }));
+  });
+
   it("reads the three entries, a bare identical path as the root file of the same name", () => {
     expect(() => parsePackManifest(JSON.stringify(valid))).not.toThrow();
     expect(parsePackManifest(JSON.stringify(valid))).toEqual([
@@ -645,6 +675,8 @@ describe("parsePackManifest", () => {
     { name: "an empty allow list", text: at(2, { allow: [] }), problem: /^package 3: allow must be a non-empty list of patterns$/ },
     { name: "an allow list with an empty pattern", text: at(2, { allow: ["a", ""] }), problem: /^package 3: allow must be a non-empty list of patterns$/ },
     { name: "an allow that is not a list", text: at(2, { allow: "a" }), problem: /^package 3: allow must be a non-empty list of patterns$/ },
+    { name: "an allow list with a pattern that is not text", text: at(2, { allow: ["a", 3] }), problem: /^package 3: allow must be a non-empty list of patterns$/ },
+    { name: "a require with a path that is not text", text: at(0, { require: [3] }), problem: /^package 1: require must be a list of paths$/ },
     { name: "a require that is not a list", text: at(0, { require: "LICENSE" }), problem: /^package 1: require must be a list of paths$/ },
     { name: "a require with an empty path", text: at(0, { require: [""] }), problem: /^package 1: require must be a list of paths$/ },
     { name: "an identical that is not a list", text: at(0, { identical: {} }), problem: /^package 1: identical must be a list of paths or \{ path, source \} entries$/ },
