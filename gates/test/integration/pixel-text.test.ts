@@ -52,4 +52,27 @@ describe("opt-in pixel text preflight", () => {
     const ran = await runGate(entry, ["preflight", "--mode", "rgb"], { cwd: repo, env: { ...baseEnv(), OCELLE_CHROMIUM_PATH: missing } });
     expect(ran).toEqual({ code: 2, stdout: [], stderr: [`Pixel text: Chromium override missing cannot be read. Check OCELLE_CHROMIUM_PATH and run pnpm run setup:online.`] });
   }, timeout);
+
+  it("rejects a complete reference with different font bytes before launching Chromium", async () => {
+    const reference = join(tempDir("pixel-font-reference"), "reference.json");
+    const digest = "a".repeat(64);
+    const sampleDigest = "b".repeat(64);
+    const pixels = { width: 3, height: 1, black: 1, white: 1, grayscaleEdges: 0, coloredEdges: 1, rgbEdges: 1, bgrEdges: 0 };
+    const normal = { mode: "rgb", pixels, digest, font: { familyName: "Liberation Sans", postScriptName: "LiberationSans", isCustomFont: false, glyphCount: 1 } };
+    const pinned = { ...normal, font: { familyName: "Schibsted Grotesk", postScriptName: "SchibstedGrotesk-Regular", isCustomFont: true, glyphCount: 1 } };
+    const observation = {
+      mode: "rgb", scale: 1, normal, pinned, fontDigest: digest, sampleDigest,
+      browser: { flavor: "chromium", version: "156.0.8078.4", revision: "1248", digest, rasterArgs: [] },
+      fontconfig: { match: "LiberationSans|1|1|1", digest, settingsDigest: digest },
+    };
+    writeFileSync(reference, JSON.stringify({
+      schema: "ocelle-pixel-text/v1", kind: "hosted-unit", mode: "rgb",
+      host: { repository: "Ocelle-HQ/ocelle-components", revision: "b".repeat(40), run: "1", attempt: "1", jobId: "2", job: "unit-tests-shard", shard: "0", platform: "linux", architecture: "x64", image: "ubuntu24", imageVersion: "20261201.1" },
+      observations: ["source", "fixture"].map((route) => ({ ...observation, route })),
+    }));
+    const ran = await runGate(entry, ["run", "--reference", reference], {
+      cwd: repo, env: { ...baseEnv(), OCELLE_CHROMIUM_PATH: join(tempDir("pixel-not-launched"), "missing") },
+    });
+    expect(ran).toEqual({ code: 2, stdout: [], stderr: ["Pixel text: hosted Unit reference uses different pinned font bytes. Measure this checkout again."] });
+  }, timeout);
 });
