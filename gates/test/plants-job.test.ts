@@ -235,6 +235,29 @@ describe("plants: live CI contract", () => {
     });
   });
 
+  it("rejects a tab-indented table and a count hidden by a same-line comment", async () => {
+    const files = world();
+    files.set(contractPath, contract.replace(/^\|/gm, "\t|"));
+    const tabbed = await job(files);
+    expect(tabbed).toEqual({ code: 1, out: [`${contractPath}: plants: invalid-ci-contract: Required checks has no matching table header`, "plants: 1 problem in 56 plants"] });
+    files.set(contractPath, contract.replace("Gate IDs: 18", "<!-- Gate IDs: 18 -->"));
+    const hidden = await job(files);
+    expect(hidden).toEqual({ code: 1, out: [`${contractPath}: plants: invalid-ci-contract: Gate IDs must appear once before the table as a canonical nonnegative decimal integer`, "plants: 1 problem in 56 plants"] });
+  });
+
+  it("rejects a continued plain name across a blank line", async () => {
+    const files = world();
+    files.set(workflowPath, workflow.replace("    name: Typecheck", "    name: Typecheck\n\n      continued"));
+    const renamed = await job(files);
+    expect(renamed).toEqual({ code: 1, out: [`${workflowPath}: plants: ci-check-name: CI job typecheck must have a static name`, "plants: 1 problem in 56 plants"] });
+  });
+
+  it("keeps a literal comment inside a code span and an escaped opener outside one", async () => {
+    const files = world();
+    files.set(contractPath, contract.replace("Describe the command | |", "`<!-- a literal opener` and \\<!-- escaped opener | |"));
+    expect(await job(files)).toEqual({ code: 0, out: ["plants: 56 plants of 18 gates and the registry judged, every plant as expected"] });
+  });
+
   it("reports a declared helper absent from the workflow's job map", async () => {
     const files = world();
     files.set(workflowPath, workflow.replace(/^  plants-plan:\n(?: {4}.*\n)*/m, ""));
