@@ -7,7 +7,9 @@ in_scope: [62]
 out_of_scope: [7, 8, 9, 13, 14, 15, 16, 61, 63, 73, 95]
 semver: none
 spec_prompt: "Op for #62 (triage/065-test-driver-ownership.md): record and compare shared test Driver declarations and owned scenario paths before implementation so parallel plans surface incompatible additions early, preserving both harnesses and deferring existing synonym consolidation."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T04:38:54Z
 ---
 
 # Triage 065 — Prevent shared test Driver collisions before implementation
