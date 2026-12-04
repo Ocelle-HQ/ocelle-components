@@ -1,9 +1,17 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { chmodSync, closeSync, constants, cpSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { run as runPlants } from "../../bin/plants.ts";
 import { otherShardSize, plantShards, shardSize } from "../../lib/plant-runner.ts";
 import { baseEnv, cleanUp, repo, runGate, storybookInputs, tempDir } from "./workspace.ts";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof fs>();
+  return { ...actual, open: vi.fn(actual.open), readlink: vi.fn(actual.readlink) };
+});
 
 // The plant job end to end (research.md R-08 kind 3, R-10; phase 4 review round 1, R1-09 and R1-11):
 // `gates/bin/plants.ts --root <tmp>` from a different working directory, on a temporary repository that holds the
@@ -91,6 +99,70 @@ function times(stderr: readonly string[]): string[] {
   return stderr.map(timeless).filter((line) => line.startsWith("note: plant time: ")).sort();
 }
 
+/** Observe this fixture's descriptor support independently of the selector, without reading file contents. */
+function descriptorAccess(root: string, relative: string): { openedLeaf: boolean; canLocate: boolean } {
+  if (process.platform !== "linux") return { openedLeaf: false, canLocate: false };
+  const opened: [number, string][] = [];
+  const segments = relative.split("/");
+  let openedLeaf = false;
+  try {
+    let at = realpathSync(root);
+    let fd = openSync(at, constants.O_RDONLY | constants.O_DIRECTORY);
+    opened.push([fd, at]);
+    for (const [index, segment] of segments.entries()) {
+      const directory = index < segments.length - 1;
+      fd = openSync(join("/proc/self/fd", String(fd), segment), constants.O_RDONLY | (directory ? constants.O_DIRECTORY : constants.O_NONBLOCK));
+      at = join(at, segment);
+      opened.push([fd, at]);
+    }
+    openedLeaf = true;
+    return { openedLeaf, canLocate: opened.every(([handle, expected]) => readlinkSync(`/proc/self/fd/${String(handle)}`) === expected) };
+  } catch {
+    return { openedLeaf, canLocate: false };
+  } finally {
+    for (const [fd] of opened.reverse()) closeSync(fd);
+  }
+}
+
+function selectionRoot(nested = false) {
+  const checkout = tempDir("plants-select");
+  const root = nested ? join(checkout, "nested") : checkout;
+  const registry = "gates/gates.json";
+  const workflow = ".github/workflows/ci.yml";
+  const contract = "specs/001-repository-foundation/contracts/ci-checks.md";
+  const manifest = "packages/elements/package.json";
+  for (const path of [registry, workflow, contract, "package.json", manifest, "vitest.config.ts"]) {
+    write(join(root, path), readFileSync(join(repo, path), "utf8"));
+  }
+  write(join(root, ".gitignore"), "*.ignored\n");
+  const gates = (JSON.parse(readFileSync(join(root, registry), "utf8")) as { id: string }[]).map(({ id }) => id);
+  for (const gate of [...gates, "plants"]) {
+    for (const kind of gate === "plants" ? ["fail", "pass"] : kinds) {
+      const folder = join(root, `gates/plants/${gate}/${kind}-sample`);
+      const outcome = kind === "error" ? { cause: "a sample error" } : kind === "fail" ? { findings: [{ location: "sample.ts:1", rule: "sample" }] } : {};
+      write(join(folder, "plant.json"), JSON.stringify({ expect: kind, why: "A valid case for selection", ...outcome }));
+      if (gate === "axe") write(join(folder, "delta.json"), '{"exceptions":"repository"}');
+    }
+  }
+  for (const [path, file] of [[registry, "gates.json"], [workflow, "ci.yml"], [contract, "ci-checks.md"]] as const) {
+    write(join(root, "gates/plants/plants/pass-sample", file), readFileSync(join(root, path), "utf8"));
+  }
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: root, env: baseEnv(), encoding: "utf8" });
+  if (nested) write(join(checkout, "package.json"), '{"name":"unrelated-parent"}');
+  git("-C", checkout, "init", "-q");
+  git("-C", checkout, "add", "-A");
+  git("commit", "-qm", "selection root");
+  git("tag", "phase-base");
+  const run = (...args: readonly string[]) => runGate("gates/bin/plants.ts", ["--root", root, ...args], { cwd: root, env: baseEnv() });
+  const list = () => run("--affected", "phase-base", "--list");
+  const count = gates.length * kinds.length + 2;
+  const listed = (selected: number, stderr: readonly string[]) => ({ code: 0, stdout: [`plants: affected since phase-base: ${String(selected)} of ${String(count)} plants selected, none judged (--list)`], stderr });
+  const full = (path: string) => listed(count, [`note: affected: every plant, by ${path} (not mapped)`]);
+  // Keep the assertion unconditional. Only expected output for a comparison depends on the probe.
+  const compared = (path: string): typeof listed => descriptorAccess(root, path).canLocate ? listed : () => full(path);
+  return { root, git, run, list, listed, full, compared, count, manifest };
+}
+
 async function contractVerdict() {
   const root = tempDir("plants-contract");
   for (const path of [registryPath, workflowPath, contractPath, plantPath]) {
@@ -117,6 +189,213 @@ async function contractVerdict() {
 afterEach(cleanUp);
 
 describe("plant job (gates/bin/plants.ts)", () => {
+  it("--affected compares the resolved Git base with effective contents beyond the staged manifest", async () => {
+    const { root, git, list, listed: ordinaryListing, full, compared } = selectionRoot(true);
+    const path = join(root, "package.json");
+    const baseText = readFileSync(path, "utf8");
+    const metadata = ["{", '  "description": "Records for operators",', ...baseText.split("\n").slice(1)].join("\n");
+    let listed = ordinaryListing;
+    expect(await list()).toEqual(listed(0, []));
+    write(path, metadata);
+    git("add", "package.json");
+    listed = compared("package.json");
+    expect(await list()).toEqual(listed(0, []));
+    write(path, metadata.replace('"private": true', '"private": false'));
+    expect(await list()).toEqual(full("package.json"));
+    write(path, baseText);
+    expect(await list()).toEqual(ordinaryListing(0, []));
+    git("reset", "--quiet", "phase-base", "--", "package.json");
+    const stagedMaterial = baseText.replace('"private": true', '"private": false');
+    write(path, stagedMaterial);
+    git("add", "package.json");
+    write(path, metadata);
+    expect(await list()).toEqual(listed(0, []));
+  }, timeout);
+
+  it("--affected binds the nested Git manifest and selects narrow or full from its actual working bytes", async () => {
+    const { root, git, list, compared, full, manifest } = selectionRoot(true);
+    const at = join(root, manifest);
+    const original = {
+      name: "@ocelle/elements",
+      type: "module",
+      version: "1.0.0",
+      exports: { ".": "./dist/index.js" },
+      publishConfig: { access: "public", registry: "https://example.invalid/" },
+    };
+    const additive = { ...original, exports: { ...original.exports, "./ocelle-probe.js": "./dist/ocelle-probe.js" } };
+    const invalidPublishConfig = { ...original.publishConfig, registry: false };
+    const originalBytes = JSON.stringify(original);
+    const additiveBytes = JSON.stringify(additive);
+    const invalidBytes = JSON.stringify({ ...additive, publishConfig: invalidPublishConfig });
+    write(at, originalBytes);
+    git("add", "--", manifest);
+    git("commit", "-qm", "Pin approved manifest fields");
+    git("tag", "-f", "phase-base");
+
+    const prefix = git("rev-parse", "--show-prefix").trim();
+    const base = git("rev-parse", "--verify", "phase-base^{commit}").trim();
+    const trackedPath = `${prefix}${manifest}`;
+    const baseBlob = git("rev-parse", `${base}:${trackedPath}`).trim();
+    expect(prefix).toBe("nested/");
+    expect(base).toBe(git("rev-parse", "HEAD").trim());
+    expect(git("-C", "..", "ls-tree", base, "--", trackedPath).trim()).toBe(`100644 blob ${baseBlob}\t${trackedPath}`);
+
+    write(at, invalidBytes);
+    git("add", "--", manifest);
+    const stagedBlob = git("-C", "..", "rev-parse", `:${trackedPath}`).trim();
+    write(at, additiveBytes);
+    expect(new Set([baseBlob, stagedBlob, git("hash-object", at).trim()]).size).toBe(3);
+    expect(git("diff", "--name-only", "--relative", base, "--").trim()).toBe(manifest);
+    expect([
+      git("cat-file", "blob", baseBlob),
+      git("cat-file", "blob", stagedBlob),
+      readFileSync(at, "utf8"),
+    ]).toEqual([originalBytes, invalidBytes, additiveBytes]);
+
+    const readers = ["typecheck", "lint", "unit-tests", "mutation", "manifest", "storybook-build", "visual", "axe"];
+    const notes = readers.flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by ${manifest}`));
+    expect(await list()).toEqual(compared(manifest)(notes.length, notes));
+    write(at, invalidBytes);
+    expect(await list()).toEqual(full(manifest));
+
+    const description = "Updated Elements metadata";
+    write(at, JSON.stringify({ ...original, description }));
+    expect(await list()).toEqual(compared(manifest)(0, []));
+
+    // Keep the invalid value unchanged across this pair so only its admission could narrow the result.
+    const invalidBase = { ...original, publishConfig: invalidPublishConfig };
+    write(at, JSON.stringify(invalidBase));
+    git("add", "--", manifest);
+    git("commit", "-qm", "Pin invalid publish config for the comparison control");
+    git("tag", "-f", "phase-base");
+    write(at, JSON.stringify({ ...invalidBase, description }));
+    expect(await list()).toEqual(full(manifest));
+  }, timeout);
+
+  it("--affected lists only the four actual root Vitest readers and leaves required registry validation live", async () => {
+    const { root, run, list, compared, count } = selectionRoot();
+    const path = join(root, "vitest.config.ts");
+    write(path, `${readFileSync(path, "utf8")}\n// A root Vitest edit\n`);
+    write(join(root, "README.md"), "New root guidance\n");
+    write(join(root, "packages/elements/CHANGELOG.md"), "A package changelog\n");
+    write(join(root, "gates/test/probe.test.ts"), "Independent test path\n");
+    write(join(root, "new.ignored"), "Ignored\n");
+    const notes = ["typecheck", "lint", "unit-tests", "mutation"].flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by vitest.config.ts`));
+    const listed = compared("vitest.config.ts");
+    expect(await list()).toEqual(listed(notes.length, notes));
+    const workflow = join(root, ".github/workflows/ci.yml");
+    write(path, readFileSync(join(repo, "vitest.config.ts"), "utf8"));
+    write(workflow, readFileSync(workflow, "utf8").replace("--verdict storybook/.visual/plant-shards", "--affected HEAD --verdict storybook/.visual/plant-shards"));
+    const drift = await list();
+    expect({ code: drift.code, stdout: drift.stdout, stderr: drift.stderr }).toEqual({
+      code: 1,
+      stdout: [expect.stringMatching(/^\.github\/workflows\/ci\.yml: plants: affected-in-ci: /), "plants: 1 problem in 0 plants (affected since phase-base; not the Plants check)"],
+      stderr: ["note: affected: plants/fail-sample, by .github/workflows/ci.yml", "note: affected: plants/pass-sample, by .github/workflows/ci.yml"],
+    });
+    write(workflow, readFileSync(join(repo, ".github/workflows/ci.yml"), "utf8"));
+    expect(await run("--affected", "phase-base")).toEqual({ code: 0, stdout: [`plants: affected since phase-base: no plant selected, 0 of ${String(count)} plants judged; not the Plants check`], stderr: [] });
+  }, timeout);
+
+  it("--affected keeps unproved manifest sides and unrelated unknown paths on the full path", async () => {
+    const { root, list, full, compared, manifest } = selectionRoot();
+    const path = join(root, manifest);
+    const baseText = readFileSync(path, "utf8");
+    write(path, `${baseText}\n`);
+    const listed = compared(manifest);
+    expect(await list()).toEqual(listed(0, []));
+    write(path, "{bad json");
+    expect(await list()).toEqual(full(manifest));
+    rmSync(path);
+    expect(await list()).toEqual(full(manifest));
+    const external = join(tempDir("manifest-target"), "package.json");
+    write(external, `${baseText}\n`);
+    symlinkSync(external, path);
+    expect(await list()).toEqual(full(manifest));
+    rmSync(path);
+    write(path, `${baseText}\n`);
+    chmodSync(path, 0o755);
+    expect(await list()).toEqual(full(manifest));
+    chmodSync(path, 0o644);
+    const canLocateManifest = descriptorAccess(root, manifest).canLocate;
+    write(join(root, "packages/new/package.json"), '{"name":"new","type":"module"}');
+    expect(await list()).toEqual(full(canLocateManifest ? "packages/new/package.json" : manifest));
+    rmSync(join(root, "packages/new"), { recursive: true });
+    write(join(root, "zz-unknown.txt"), "Unknown\n");
+    expect(await list()).toEqual(full(canLocateManifest ? "zz-unknown.txt" : manifest));
+  }, timeout);
+
+  it("--affected accepts exactly the PR #82 literal export additions through the real CLI", async () => {
+    const { root, git, list, compared, manifest } = selectionRoot();
+    const at = join(root, manifest);
+    const current = readFileSync(at, "utf8");
+    const data = JSON.parse(current) as { exports: Record<string, string> };
+    const entries = ["data-table", "event-timeline", "timeline-event", "evidence-chain", "evidence-step"].map((name) => `./ocelle-${name}.js`);
+    expect(entries.map((entry) => data.exports[entry])).toEqual(entries.map((entry) => `./dist/${entry.slice(2)}`));
+    const previous = Object.fromEntries(Object.entries(data.exports).filter(([entry]) => !entries.includes(entry)));
+    write(at, JSON.stringify({ ...data, exports: previous }));
+    git("add", manifest);
+    git("commit", "-qm", "Before the PR #82 exports");
+    git("tag", "-f", "phase-base");
+    write(at, current);
+    const readers = ["typecheck", "lint", "unit-tests", "mutation", "manifest", "storybook-build", "visual", "axe"];
+    const notes = readers.flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by ${manifest}`));
+    const listed = compared(manifest);
+    expect(await list()).toEqual(listed(notes.length, notes));
+  }, timeout);
+
+  it.each(["packages/elements/package.json", "vitest.config.ts"])(
+    "--affected lists %s narrowly only when the opened input is bound to the checkout",
+    async (path) => {
+      const { root, listed, full } = selectionRoot(true);
+      const at = join(realpathSync(root), path);
+      const current = `${readFileSync(at, "utf8")}\n`;
+      const actual = await vi.importActual<typeof fs>("node:fs/promises");
+      write(at, current);
+      const info = lstatSync(at);
+      const exactInfo = lstatSync(at, { bigint: true });
+      const contents = path.endsWith("package.json");
+      const { openedLeaf, canLocate } = descriptorAccess(root, path);
+      const list = async (verified: boolean, observationAvailable = true) => {
+        const stdout: string[] = [];
+        const stderr: string[] = [];
+        const readFile = vi.fn(() => Promise.resolve(Buffer.from(current)));
+        const close = vi.fn(() => Promise.resolve());
+        // Fictional descriptor and location evidence. The real filesystem is never moved or redirected.
+        const file = {
+          fd: 1_000_001,
+          stat: (options?: { bigint?: boolean }) => Promise.resolve(options?.bigint === true ? exactInfo : info),
+          readFile, close,
+        } as unknown as FileHandle;
+        const opened = vi.mocked(fs.open);
+        const location = vi.mocked(fs.readlink);
+        opened.mockImplementation((name, flags, mode) => typeof name === "string" && basename(name) === basename(path)
+          ? Promise.resolve(file) : actual.open(name, flags, mode));
+        location.mockImplementation(async (name, options) => {
+          if (name !== `/proc/self/fd/${String(file.fd)}`) return actual.readlink(name, options);
+          if (!observationAvailable) throw new Error("descriptor observation unavailable");
+          return verified ? at : join(root, "unbound-observation", basename(path));
+        });
+        try {
+          const code = await runPlants(["--root", root, "--affected", "phase-base", "--list"], {
+            cwd: root, env: baseEnv(), out: (line) => stdout.push(line), err: (line) => stderr.push(line),
+          });
+          return { code, stdout, stderr, reads: readFile.mock.calls.length, closes: close.mock.calls.length };
+        } finally {
+          opened.mockImplementation(actual.open);
+          location.mockImplementation(actual.readlink);
+        }
+      };
+      const notes = contents ? [] : ["typecheck", "lint", "unit-tests", "mutation"].flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by ${path}`));
+      const unproved = { ...full(path), reads: 0, closes: openedLeaf ? 1 : 0 };
+      expect([await list(true), await list(false)]).toEqual([
+        canLocate ? { ...listed(notes.length, notes), reads: contents ? 1 : 0, closes: 1 } : unproved,
+        unproved,
+      ]);
+      expect(await list(true, false)).toEqual(unproved);
+    },
+    timeout,
+  );
+
   it.each([
     { form: "a continued plain scalar", replacement: "    name: Typecheck\n      after renaming" },
     { form: "a folded block", replacement: "    name: >-\n      Typecheck\n      after renaming" },
@@ -491,6 +770,50 @@ describe("plant job (gates/bin/plants.ts)", () => {
     },
     timeout,
   );
+
+  it.each([
+    ["uppercase", "a-order-probe.txt", "Z-order-probe.txt"],
+    ["supplementary UTF-16 code unit", "\uE000-order-probe.txt", "\u{10000}-order-probe.txt"],
+  ])("--affected keeps the %s path first when combining tracked and untracked changes", async (_case, tracked, untracked) => {
+    const { root, git, list, full } = selectionRoot();
+    write(join(root, tracked), "The tracked selection control.\n");
+    git("add", "--", tracked);
+    git("commit", "-qm", "record the tracked order control");
+    git("tag", "-f", "phase-base");
+    write(join(root, tracked), "The changed tracked selection control.\n");
+    write(join(root, untracked), "The untracked selection control.\n");
+    expect(git("diff", "--name-only", "-z", "phase-base", "--")).toBe(`${tracked}\0`);
+    expect(git("ls-files", "--others", "--exclude-standard", "-z")).toBe(`${untracked}\0`);
+    expect(await list()).toEqual(full(untracked));
+  }, timeout);
+
+  it("--affected preserves the first full fallback with and without root Vitest descriptor proof", async () => {
+    const { root, list, full } = selectionRoot();
+    const config = "vitest.config.ts";
+    const unknown = "zz-order-probe.txt";
+    const path = join(root, config);
+    write(path, `${readFileSync(path, "utf8")}\n// A root Vitest edit\n`);
+    write(join(root, unknown), "A later unmapped selection control.\n");
+    const { canLocate } = descriptorAccess(root, config);
+    expect(await list()).toEqual(full(canLocate ? unknown : config));
+
+    const actual = await vi.importActual<typeof fs>("node:fs/promises");
+    const readlink = vi.mocked(fs.readlink);
+    readlink.mockImplementation(async (name, options) => {
+      if (typeof name === "string" && name.startsWith("/proc/self/fd/")) throw new Error("descriptor observation unavailable");
+      return actual.readlink(name, options);
+    });
+    try {
+      const stdout: string[] = [];
+      const stderr: string[] = [];
+      const code = await runPlants(["--root", root, "--affected", "phase-base", "--list"], {
+        cwd: root, env: baseEnv(), out: (line) => stdout.push(line), err: (line) => stderr.push(line),
+      });
+      expect({ code, stdout, stderr }).toEqual(full(config));
+    } finally {
+      readlink.mockImplementation(actual.readlink);
+    }
+  }, timeout);
 
   it("--verdict rejects a bare CR before a raw HTML opener with all reports passing", async () => {
     const { root, count, verdict } = await contractVerdict();
