@@ -178,6 +178,48 @@ describe("plant job (gates/bin/plants.ts)", () => {
     expect(await verdict()).toEqual({ code: 0, stdout: [`plants: ${String(count)} plants of 18 gates and the registry judged, every plant as expected`], stderr: [] });
   }, timeout);
 
+  it.each([
+    { side: "before the first pipe", replacement: "\u00a0| --- | --- | --- | --- |" },
+    { side: "after the last pipe", replacement: "| --- | --- | --- | --- |\u00a0" },
+  ])("--verdict rejects a nonbreaking space $side of the raw delimiter with all reports passing", async ({ replacement }) => {
+    const { root, count, verdict } = await contractVerdict();
+    const path = join(root, contractPath);
+    const source = readFileSync(path, "utf8");
+    const malformed = source.replace("| --- | --- | --- | --- |\n", `${replacement}\n`);
+    expect(malformed).not.toBe(source);
+    write(path, malformed);
+    expect(await verdict()).toEqual({
+      code: 1,
+      stdout: [`${contractPath}: plants: invalid-ci-contract: Required checks has a malformed table delimiter`, `plants: 1 problem in ${String(count)} plants`],
+      stderr: [],
+    });
+  }, timeout);
+
+  it("--verdict rejects an inventory hidden in a raw HTML block with all reports passing", async () => {
+    const { root, count, verdict } = await contractVerdict();
+    const path = join(root, contractPath);
+    const source = readFileSync(path, "utf8");
+    const hidden = source.replace("## Required checks", "<pre>\n## Required checks").replace("## Helper jobs", "</pre>\n\n## Helper jobs");
+    expect(hidden).not.toBe(source);
+    write(path, hidden);
+    expect(await verdict()).toEqual({
+      code: 1,
+      stdout: [`${contractPath}: plants: invalid-ci-contract: ## Required checks must appear exactly once`, `plants: 1 problem in ${String(count)} plants`],
+      stderr: [],
+    });
+  }, timeout);
+
+  it("--verdict accepts a visible aligned inventory near raw and fenced examples", async () => {
+    const { root, count, verdict } = await contractVerdict();
+    const path = join(root, contractPath);
+    const visible = readFileSync(path, "utf8")
+      .replace("## Required checks", "<PRE class=\"example\">\nVerbatim example\n\n</PRE>\n\n~~~md\n<pre>\n~~~\n\n## Required checks <!-- heading note -->")
+      .replace("| --- | --- | --- | --- |", "  | :--- | ---: | :---: | --- |\t")
+      .replace("`pnpm run gate:typecheck` | |", "`pnpm run gate:typecheck` | <em>descriptive note</em> <!-- cell note --> |");
+    write(path, visible);
+    expect(await verdict()).toEqual({ code: 0, stdout: [`plants: ${String(count)} plants of 18 gates and the registry judged, every plant as expected`], stderr: [] });
+  }, timeout);
+
   it("--verdict uses visible inventory with comments, examples, quoted names and escaped descriptions", async () => {
     const { root, count, verdict } = await contractVerdict();
     const path = join(root, contractPath);
