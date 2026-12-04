@@ -1,6 +1,8 @@
 import type { CDPSession, Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { monospaceFamilies } from "../../../../gates/bin/prefix.ts";
+import { emit } from "../../../../gates/lib/findings.ts";
+import { classifyVitest } from "../../../../gates/lib/vitest-report.ts";
 import { close, computed, scales, suite, tabTo, themes } from "./pages.ts";
 import type { Theme } from "./pages.ts";
 import { violations } from "./serve.ts";
@@ -96,16 +98,28 @@ async function reaches(page: Page, id: string): Promise<boolean> {
   return false;
 }
 
+interface ScrollObservation {
+  readonly table: string;
+  readonly start: number | null;
+  readonly stage: "settled" | "no movement" | "not settled" | "missing target";
+  readonly left: number | null;
+  readonly samples: readonly (number | null)[];
+}
+
 /** The table's scrollLeft once a smooth scroll has settled: two equal readings 50 ms apart (spike, Notes for the tests). */
-async function settledScroll(page: Page, id: string): Promise<number> {
+async function settledScroll(
+  table: string, start: number | null, read: () => Promise<number | null>, wait: () => Promise<void>, limit = 40,
+): Promise<ScrollObservation> {
   let last = Number.NaN;
-  for (let reading = 0; reading < 40; reading += 1) {
-    const now = await page.evaluate((id) => document.getElementById(id)?.scrollLeft ?? 0, id);
-    if (now === last) return now;
+  const samples: number[] = [];
+  for (let reading = 0; reading < limit; reading += 1) {
+    const now = (await read()) ?? 0;
+    samples.push(now);
+    if (now === last) return { table, start, stage: "settled", left: now, samples };
     last = now;
-    await page.waitForTimeout(50);
+    await wait();
   }
-  return last;
+  return { table, start, stage: "settled", left: last, samples };
 }
 
 /** Presses ArrowRight twice where focus is and returns the settled scrollLeft of the table `id`. */
@@ -113,8 +127,23 @@ async function arrowRight(page: Page, id: string): Promise<number> {
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await page.waitForTimeout(50);
-  return settledScroll(page, id);
+  const result = await settledScroll(id, 0, () => page.evaluate((id) => document.getElementById(id)?.scrollLeft ?? 0, id), () => page.waitForTimeout(50));
+  return result.left ?? 0;
 }
+
+describe("the prose table scroll observation", () => {
+  it.each([
+    { name: "waits for delayed movement and stability", start: 0, samples: [0, 0, 18, 61, 80, 80], stage: "settled", left: 80 },
+    { name: "rejects unchanged measured offsets", start: 0, samples: [0, 0, 0, 0], stage: "no movement", left: 0 },
+    { name: "rejects movement that never settles", start: 8, samples: [8, 18, 61, 80], stage: "not settled", left: 80 },
+    { name: "rejects a first positive reading at the bound", start: 0, samples: [0, 0, 18], stage: "not settled", left: 18 },
+    { name: "distinguishes a missing table from zero", start: null, samples: [], stage: "missing target", left: null },
+  ] as const)("$name", async ({ start, samples, stage, left }) => {
+    let index = 0;
+    const result = await settledScroll("wide", start, () => Promise.resolve(samples[index++] ?? null), () => Promise.resolve(), Math.max(1, samples.length));
+    expect(result).toEqual({ table: "wide", start, stage, left, samples });
+  });
+});
 
 interface AxNode {
   readonly nodeId: string;
@@ -360,11 +389,61 @@ async function tableRingProblems(page: Page, id: string): Promise<string[]> {
   return outside ? [`${id}: ring outside the viewport`] : [];
 }
 
+const keyboardTables = ["wide", "wide-plain"] as const;
+type KeyboardTable = (typeof keyboardTables)[number];
+
+interface KeyboardReading {
+  readonly ring: readonly string[];
+  readonly outline: Readonly<Record<string, string>>;
+  readonly node: { readonly role: string; readonly name: string | null };
+  readonly scrolled: boolean;
+  readonly page: boolean;
+}
+
+function expectedKeyboardRows(theme: Theme): Record<KeyboardTable, KeyboardReading> {
+  const outline = { "outline-style": "solid", "outline-width": "3px", "outline-color": colours[theme].focus, "outline-offset": "-3px" };
+  return {
+    wide: { ring: [], outline, node: { role: "table", name: caption }, scrolled: true, page: false },
+    "wide-plain": { ring: [], outline, node: { role: "table", name: "" }, scrolled: true, page: false },
+  };
+}
+
+function assertKeyboardRows(theme: Theme, found: Readonly<Partial<Record<KeyboardTable, KeyboardReading>>>): void {
+  expect(found).toEqual(expectedKeyboardRows(theme));
+}
+
+describe("the prose table Unit tests finding", () => {
+  it.each([
+    { theme: "dark", crossTable: false, detail: 'dark 320 px #wide outline-width expected "3px", actual "2px"' },
+    { theme: "light", crossTable: true, detail: 'light 320 px #wide outline-width expected "3px", actual "2px" | light 320 px #wide-plain name expected "", actual <missing>' },
+  ] as const)("identifies each deliberately wrong field in $theme", ({ theme, crossTable, detail }) => {
+    const rows = expectedKeyboardRows(theme);
+    rows.wide = { ...rows.wide, outline: { ...rows.wide.outline, "outline-width": "2px" } };
+    if (crossTable) rows["wide-plain"] = { ...rows["wide-plain"], node: { role: "table", name: null } };
+    let failure: unknown;
+    try {
+      assertKeyboardRows(theme, rows);
+    } catch (error) {
+      failure = error;
+    }
+    if (!(failure instanceof Error)) throw new Error("the controlled keyboard measurement did not produce a failed assertion");
+    const root = process.cwd();
+    const path = "packages/styles/test/browser/prose.test.ts";
+    const row = `US3-3: the keyboard prose tables in ${theme} at 320 px`;
+    const report = JSON.stringify({ success: false, testResults: [{
+      name: `${root}/${path}`, status: "failed", assertionResults: [{ fullName: row, status: "failed", failureMessages: [failure.stack ?? failure.message] }],
+    }] });
+    const lines: string[] = [];
+    const gate = emit(classifyVitest({ root, report, exitCode: 1, output: "" }), (line) => lines.push(line), (line) => lines.push(line));
+    expect({ gate, line: lines[0] }).toEqual({ gate: 1, line: expect.stringContaining(`${path}: unit-tests: ${row}: AssertionError: ${detail}`) as unknown });
+  });
+});
+
 describe("US3-3: Tab moves onto each wide table, which shows the inset ring, scrolls with ArrowRight and is named by its caption (FR-017)", { timeout: 60_000 }, () => {
   it.each(themes)("in %s at 320 px", async (theme) => {
     const page = await open("prose.html", { colorScheme: theme, width: 320 });
-    const found: Record<string, unknown> = {};
-    for (const id of ["wide", "wide-plain"]) {
+    const found: Partial<Record<KeyboardTable, KeyboardReading>> = {};
+    for (const id of keyboardTables) {
       const ring = await tableRingProblems(page, id);
       const outline = await computed(page, id, ["outline-style", "outline-width", "outline-color", "outline-offset"]);
       const node = await focusedNode(page);
@@ -375,11 +454,7 @@ describe("US3-3: Tab moves onto each wide table, which shows the inset ring, scr
     const planted = await open("prose.html?after=plants/table-ring", { colorScheme: theme, width: 320 });
     const plantedRing = [...(await tableRingProblems(planted, "wide")), ...(await tableRingProblems(planted, "wide-plain"))];
     await close(planted);
-    const outline = { "outline-style": "solid", "outline-width": "3px", "outline-color": colours[theme].focus, "outline-offset": "-3px" };
-    expect(found).toEqual({
-      wide: { ring: [], outline, node: { role: "table", name: caption }, scrolled: true, page: false },
-      "wide-plain": { ring: [], outline, node: { role: "table", name: "" }, scrolled: true, page: false },
-    });
+    assertKeyboardRows(theme, found);
     expect(plantedRing).toEqual(["wide: ring outside the viewport", "wide-plain: ring outside the viewport"]);
   });
 });
