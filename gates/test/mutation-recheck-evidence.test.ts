@@ -199,6 +199,43 @@ describe("complete original Mutation evidence", () => {
     expect(validateOriginalEvidence(expected, { ...receipt, inputs: changed })).toMatchObject(unavailable(/select|range|input/i));
   });
 
+  it("refuses reordered effective paths even when both receipts describe the same completed mutants", () => {
+    const second = "gates/lib/recheck-second-sample.ts";
+    const secondMutant = mutant('"other"', second);
+    const expected = inputs([entry(source), entry(second)]);
+    const receipt = observed(expected, [target, secondMutant], [timedOut, { identity: secondMutant, status: "Killed" }]);
+    expect(validateOriginalEvidence(expected, receipt)).toMatchObject({ kind: "verified", retryTargets: [target] });
+    const reordered = { ...expected, selection: [entry(second), entry(source)] };
+    expect(validateOriginalEvidence(expected, { ...receipt, inputs: reordered })).toMatchObject(unavailable(/select|order|input/i));
+  });
+
+  it.each([
+    { name: "configuration scope", change: { configuration: { ...ordinary, scope: "elements" as const } }, reason: /config|scope|input/i },
+    { name: "configuration bytes", change: { configuration: { ...ordinary, sha256: elements.sha256 } }, reason: /config|digest|input/i },
+    { name: "runtime bytes", change: { runtimeSha256: digest("different runtime") }, reason: /runtime|digest|input/i },
+    { name: "launch identity", change: { launchSha256: digest("different launch") }, reason: /launch|digest|input/i },
+  ])("rejects different $name for a complete original at the same HEAD", ({ change, reason }) => {
+    const expected = inputs();
+    const receipt = observed(expected, [target], [timedOut]);
+    expect(validateOriginalEvidence(expected, { ...receipt, inputs: { ...expected, ...change } })).toMatchObject(unavailable(reason));
+  });
+
+  it("rejects an original read from another resolved path even when its byte digest is unchanged", () => {
+    const expected = inputs();
+    const receipt = observed(expected, [target], [timedOut]);
+    const reads = expected.reads.map((input) => input.path === support ? { ...input, resolvedPath: `/fixture/alternate/${support}` } : input);
+    expect(validateOriginalEvidence(expected, { ...receipt, inputs: { ...expected, reads } }))
+      .toMatchObject(unavailable(/input|resolved|path|read/i));
+  });
+
+  it("rejects a different tested tree at the same hosted HEAD", () => {
+    const expected = { ...inputs(), tree: "3".repeat(40) };
+    const receipt = observed(expected, [target], [timedOut]);
+    expect(validateOriginalEvidence(expected, receipt)).toMatchObject({ kind: "verified", retryTargets: [target] });
+    expect(validateOriginalEvidence(expected, { ...receipt, inputs: { ...expected, tree: "4".repeat(40) } }))
+      .toMatchObject(unavailable(/input|tree|revision/i));
+  });
+
   it.each([
     { name: "missing result", inventory: [target, sibling], rows: [killed] },
     { name: "extra result", inventory: [sibling], rows: [timedOut, killed] },
