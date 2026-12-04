@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import "../src/ocelle-button.ts";
+import { OcelleButton } from "../src/ocelle-button.ts";
 import "../src/ocelle-dialog.ts";
 import "../src/ocelle-drawer.ts";
 import "../src/ocelle-tooltip.ts";
+import type { TooltipButton } from "../src/tooltip-button.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { eventually } from "./scenarios/dialog.ts";
 import { defineDialogStandIns, defineTooltipStandIns, readTooltipComposition, rest, standIns, tip, tooltipFixture, tooltipScenarios } from "./scenarios/tooltip.ts";
@@ -553,5 +554,89 @@ describe("ocelle-tooltip and native button description, in process (US1 and US2)
     expect(repaired.native?.refs).toEqual([...before.authors, supplement]);
     expect(axDescription(repaired)).toEqual(customButton(`${authored} ${tooltipText}`));
     expect(authorState(repaired)).toEqual({ raw: null, mirror: authoredIds });
+  });
+});
+
+async function mountButtonDescriptionCapability() {
+  const firstDescription = '<span id="capability-first" slot="description" hidden>First help text</span>';
+  const secondDescription = '<span id="capability-second" slot="description" hidden>Second help text</span>';
+  const foreignOwner = tooltipMarkup("", tooltipText, false, "capability-foreign");
+  const ownerMarkup = tooltipMarkup(buttonMarkup() + firstDescription + secondDescription, tooltipText, false);
+  await driver.mount(fixture(authorMarkup + ownerMarkup + foreignOwner));
+
+  const button = document.getElementById(buttonId);
+  const owner = document.getElementById(tooltipId);
+  const foreign = document.getElementById("capability-foreign");
+  const first = document.getElementById("capability-first");
+  const second = document.getElementById("capability-second");
+  const authorElements = authoredIds.split(" ").map((id) => document.getElementById(id));
+  if (!(button instanceof OcelleButton) || owner === null || foreign === null || first === null || second === null
+    || authorElements.some((element) => element === null)) {
+    throw new Error("Missing mounted button description witnesses");
+  }
+
+  // Read the same realm-local capability that the tooltip reads, without adding a runtime module import to older replays.
+  const readiness = Reflect.get(button, Symbol.for("ocelle.tooltip.button")) as { capability?: TooltipButton } | undefined;
+  const capability = readiness?.capability;
+  const native = capability?.control;
+  expect(native instanceof HTMLButtonElement, "the connected button publishes its actual native control").toBe(true);
+  if (capability === undefined || !(native instanceof HTMLButtonElement)) return;
+
+  expect(button.isUpdatePending).toBe(false);
+  expectDescriptionReferences(native, authorElements);
+  return { button, owner, foreign, first, second, capability, native, authorElements };
+}
+
+function expectDescriptionReferences(native: HTMLButtonElement, expected: readonly (Element | null)[]): void {
+  const actual = native.ariaDescribedByElements;
+  expect(actual).toHaveLength(expected.length);
+  for (const [index, reference] of expected.entries()) expect(actual?.[index]).toBe(reference);
+}
+
+describe("button-owned tooltip description capability in process", () => {
+  it("refuses an invalid owner, skips an identical offer, and replaces the exact managed node", async () => {
+    const mounted = await mountButtonDescriptionCapability();
+    if (mounted === undefined) return;
+    const { button, owner, foreign, first, second, capability, native, authorElements } = mounted;
+
+    capability.describe(foreign, first);
+    expect(button.isUpdatePending, "a foreign offer must be refused before render can revalidate it").toBe(false);
+    expectDescriptionReferences(native, authorElements);
+
+    capability.describe(owner, first);
+    expect(button.isUpdatePending, "the first valid offer schedules a native description update").toBe(true);
+    await button.updateComplete;
+    expectDescriptionReferences(native, [...authorElements, first]);
+
+    capability.describe(owner, first);
+    expect(button.isUpdatePending, "the same owner and node must not schedule an update").toBe(false);
+    expectDescriptionReferences(native, [...authorElements, first]);
+
+    capability.describe(owner, second);
+    expect(button.isUpdatePending, "the same owner's different node schedules an update").toBe(true);
+    await button.updateComplete;
+    expectDescriptionReferences(native, [...authorElements, second]);
+  });
+
+  it("refuses stale cleanup and refreshes the native references on an exact release", async () => {
+    const mounted = await mountButtonDescriptionCapability();
+    if (mounted === undefined) return;
+    const { button, owner, foreign, first, second, capability, native, authorElements } = mounted;
+    capability.describe(owner, first);
+    await button.updateComplete;
+    expectDescriptionReferences(native, [...authorElements, first]);
+
+    capability.undescribe(foreign, first);
+    expect(button.isUpdatePending, "the wrong owner must not schedule a release").toBe(false);
+    expectDescriptionReferences(native, [...authorElements, first]);
+
+    capability.undescribe(owner, second);
+    expect(button.isUpdatePending, "the wrong node must not schedule a release").toBe(false);
+    expectDescriptionReferences(native, [...authorElements, first]);
+
+    capability.undescribe(owner, first);
+    expect(button.isUpdatePending, "releasing the exact pair must schedule a native update").toBe(true);
+    await button.updateComplete;
+    expectDescriptionReferences(native, authorElements);
   });
 });
