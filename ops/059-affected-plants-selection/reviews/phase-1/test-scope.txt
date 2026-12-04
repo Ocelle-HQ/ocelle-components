@@ -1,4 +1,5 @@
 # Changed runnable tests and direct inventory, gate and registry controls.
+gates/test/affected-manifests.test.ts
 gates/test/integration/plants.test.ts
 gates/test/plant-runner.test.ts
 gates/test/plants-affected-inputs.test.ts
