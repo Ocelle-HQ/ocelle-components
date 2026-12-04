@@ -110,18 +110,21 @@ const optionalConfiguration = new Set(["storybook/baselines"]);
  * The release inputs (030 research.md R-17): the workflows and the shared action, gates/release/, the gap-table source,
  * the root licence files (the pack-tree builder copies them into the package trees) and the font licence the tokens
  * identical entry names; then per package its changelog, the stylesheets of packages/styles/src/ and each spec's
- * verification.md.
+ * verification.md. A function, not a module constant: a constant's mutants are static and run every test file (spec
+ * 001 research.md R-08), these only the tests that call it.
  */
-const releaseFiles = [
-  ".github/workflows",
-  ".github/actions",
-  "gates/release",
-  "specs/030-release-v1/sources/issue-1-gap-table.md",
-  "LICENSE",
-  "NOTICE",
-  "THIRD_PARTY_NOTICES",
-  "packages/tokens/fonts/OFL.txt",
-];
+function releaseFiles(): string[] {
+  return [
+    ".github/workflows",
+    ".github/actions",
+    "gates/release",
+    "specs/030-release-v1/sources/issue-1-gap-table.md",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES",
+    "packages/tokens/fonts/OFL.txt",
+  ];
+}
 
 /** A spec's verification.md, which a spec directory may lack (specs/003-base-styles has none; 030 research.md R-17). */
 const verification = /^specs\/[^/]+\/verification\.md$/;
@@ -142,7 +145,7 @@ export function configurationSet(packageDirs: readonly string[], specDirs: reado
       ...elementFiles,
       ...optionalElementFiles,
       ...storybookFiles,
-      ...releaseFiles,
+      ...releaseFiles(),
       ...packageDirs.map((dir) => `${dir}/CHANGELOG.md`),
       ...styleSheets.map((name) => `packages/styles/src/${name}`),
       ...specDirs.map((dir) => `${dir}/verification.md`),
@@ -891,7 +894,7 @@ export async function buildPackTree(repo: string, plant: string, into: string): 
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
   const staging = await mkdtemp(join(tmpdir(), "ocelle-pack-tree-"));
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
-  try {
+  const pack = async (): Promise<void> => {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
     for (const name of packages) {
       // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
@@ -910,10 +913,9 @@ export async function buildPackTree(repo: string, plant: string, into: string): 
       // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
       await run("tar", ["--format=ustar", "-czf", join(into, "tarballs", `${name}.tgz`), "-C", join(staging, name), "package"]);
     }
-  } finally {
-    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
-    await rm(staging, { recursive: true, force: true });
-  }
+  };
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildPackTree (030) archives each package tree alone under package/, with the root licence files copied in but where the tree ships one or omit.txt lists it, and lays tree/ over the configuration set"
+  await pack().finally(() => rm(staging, { recursive: true, force: true }));
 }
 
 /** A git repository in `into`: the configuration set and the plant's `base/`, then a commit with its `head/`. */

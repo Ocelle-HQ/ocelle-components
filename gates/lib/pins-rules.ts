@@ -41,7 +41,9 @@ export function dependencyFindings(path: string, manifest: Record<string, unknow
       // 030 plan decision D2 (research.md R-03; the constitution amendment of 030 US5): a peer range is a statement to
       // consumers, not an install pin, so peerDependencies alone may name a workspace package as
       // workspace:^<its own version>, which pnpm pack writes as ^<version>; the lockfile still pins the linked package.
-      const caret = field === "peerDependencies" && sibling !== undefined ? /^\^(.*)/.exec(workspace ?? "")?.[1] : undefined;
+      const peer = field === "peerDependencies" && sibling !== undefined;
+      // Stryker disable next-line StringLiteral: equivalent, the fallback for a spec without workspace: only has to hold no caret, and the replacement holds none either
+      const caret = peer ? /^\^(.*)/.exec(workspace ?? "")?.[1] : undefined;
       if (caret !== undefined && exact.test(caret)) {
         if (caret !== sibling) found.push(finding(path, "workspace", `${named}, but ${name} is at ${String(sibling)}; write "workspace:^${String(sibling)}"`));
       } else if (workspace !== undefined && !exact.test(workspace)) {

@@ -441,7 +441,7 @@ describe("verdict: declared contents and the deny list (FR-004)", () => {
   });
 
   it("is exactly the deny list of the contract", () => {
-    expect(denyPatterns).toEqual(["**/*.test.*", "**/*.spec.*", "**/*.stories.*", "**/.npmrc", "**/.env*", "**/*.pem", "**/*.key", "**/id_rsa*", "**/id_ed25519*", "**/test/**"]);
+    expect(denyPatterns()).toEqual(["**/*.test.*", "**/*.spec.*", "**/*.stories.*", "**/.npmrc", "**/.env*", "**/*.pem", "**/*.key", "**/id_rsa*", "**/id_ed25519*", "**/test/**"]);
   });
 
   it.each([

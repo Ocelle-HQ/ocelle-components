@@ -67,7 +67,13 @@ export interface Plant {
 /** The gates that build the Storybook in their plant roots (006 research.md R-07, R-16). */
 export const storybookGates: readonly string[] = ["storybook-build", "visual", "axe"];
 
-const keys = new Set(["expect", "why", "findings", "records", "reports", "cause", "base", "unlinked", "engine", "baselinesOf", "captureAlone", "args"]);
+/**
+ * The keys a plant.json may hold. A function, not a module constant: a constant's mutants are static and run every
+ * test file (spec 001 research.md R-08), these only the tests that call it.
+ */
+function plantKeys(): ReadonlySet<string> {
+  return new Set(["expect", "why", "findings", "records", "reports", "cause", "base", "unlinked", "engine", "baselinesOf", "captureAlone", "args"]);
+}
 const engines = ["both", "host", "missing"] as const;
 const unlinkable = "storybook/node_modules";
 
@@ -131,6 +137,7 @@ export function parsePlant(text: string): Plant | string {
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) return "plant.json is not an object";
   const fields = value as Record<string, unknown>;
+  const keys = plantKeys();
   const unknown = Object.keys(fields).find((key) => !keys.has(key));
   if (unknown !== undefined) return `unknown key ${unknown}`;
   const { expect, why } = fields;

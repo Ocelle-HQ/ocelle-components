@@ -15,7 +15,9 @@ import { parsePackManifest, verdict } from "../lib/pack-contents.ts";
 import type { PackEntry, TarballFile } from "../lib/pack-contents.ts";
 import { runTool } from "../lib/spawn.ts";
 
+// Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/pack-contents.test.ts "exits 2 for a missing or invalid gates/release/pack-manifest.json, before reading any tarball"
 const manifestPath = "gates/release/pack-manifest.json";
+// Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/pack-contents.test.ts "exits 2 naming the build on a copy of the workspace whose tokens build script exits non-zero"
 const build = ["--filter", "./packages/*", "-r", "build"];
 
 /** A flag's value, undefined when the flag is absent, or the cause when it has none. */
@@ -123,9 +125,9 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/pack-contents.test.ts "exits 2 naming the build on a copy of the workspace whose tokens build script exits non-zero"
   if (typeof packed === "string") return cannot(packed);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/pack-contents.test.ts "exits 0 on the real workspace, building and packing the three packages, with one line per package at the version of packages/tokens/package.json"
-  try {
+  const judge = async (dir: string): Promise<number> => {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/pack-contents.test.ts "with --tarballs reads the *.tgz files of the directory as given, against packages/tokens/package.json's version or --version"
-    const files = await tarballs(packed.dir);
+    const files = await tarballs(dir);
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/pack-contents.test.ts "exits 2 for --tarballs or --version without a value, for a tarballs directory that does not exist, and for a root without a tokens version"
     if (typeof files === "string") return cannot(files);
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/pack-contents.test.ts "with --tarballs reads the *.tgz files of the directory as given, against packages/tokens/package.json's version or --version"
@@ -134,10 +136,9 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     for (const line of judged.lines) io.out(line);
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/pack-contents.test.ts "with --tarballs reads the *.tgz files of the directory as given, against packages/tokens/package.json's version or --version"
     return emit(judged.result, io.out, io.err);
-  } finally {
-    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/pack-contents.test.ts "exits 0 on the real workspace, building and packing the three packages, with one line per package at the version of packages/tokens/package.json"
-    if (!("given" in packed)) await rm(packed.dir, { recursive: true, force: true });
-  }
+  };
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/pack-contents.test.ts "exits 0 on the real workspace, building and packing the three packages, with one line per package at the version of packages/tokens/package.json"
+  return "given" in packed ? judge(packed.dir) : judge(packed.dir).finally(() => rm(packed.dir, { recursive: true, force: true }));
 }
 
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/pack-contents.test.ts "exits 0 on the real workspace, building and packing the three packages, with one line per package at the version of packages/tokens/package.json"

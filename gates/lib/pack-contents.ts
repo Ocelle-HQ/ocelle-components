@@ -12,22 +12,30 @@ import { sandboxPathRule } from "./sandbox-paths.ts";
 
 const gate = "pack-contents";
 
-/** The deny list (contracts/pack-contents-gate.md): code, not data, so a plant cannot widen it. */
-export const denyPatterns: readonly string[] = [
-  "**/*.test.*",
-  "**/*.spec.*",
-  "**/*.stories.*",
-  "**/.npmrc",
-  "**/.env*",
-  "**/*.pem",
-  "**/*.key",
-  "**/id_rsa*",
-  "**/id_ed25519*",
-  "**/test/**",
-];
+/**
+ * The deny list (contracts/pack-contents-gate.md): code, not data, so a plant cannot widen it. A function, not a module
+ * constant: a constant's mutants are static and run every test file (spec 001 research.md R-08), these only the tests
+ * that call it.
+ */
+export function denyPatterns(): readonly string[] {
+  return [
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/*.stories.*",
+    "**/.npmrc",
+    "**/.env*",
+    "**/*.pem",
+    "**/*.key",
+    "**/id_rsa*",
+    "**/id_ed25519*",
+    "**/test/**",
+  ];
+}
 
-/** The packages of the release, each once in the pack manifest (data-model.md § Pack manifest). */
-const packageNames = ["@ocelle/tokens", "@ocelle/styles", "@ocelle/elements"];
+/** The packages of the release, each once in the pack manifest (data-model.md § Pack manifest); a function, as above. */
+function packageNames(): readonly string[] {
+  return ["@ocelle/tokens", "@ocelle/styles", "@ocelle/elements"];
+}
 
 /** The repository every packed manifest names (data-model.md § Package manifest fields). */
 const repositoryUrl = "git+https://github.com/Ocelle-HQ/ocelle-components.git";
@@ -76,7 +84,8 @@ function identicalEntry(value: unknown): IdenticalEntry | undefined {
 function packEntry(value: unknown, at: string): PackEntry {
   if (!isObject(value)) throw new Error(`${at} is not an object`);
   const { name, dir, allow, require, identical, peer } = value;
-  if (typeof name !== "string" || !packageNames.includes(name)) throw new Error(`${at}: name must be ${packageNames.slice(0, -1).join(", ")} or ${String(packageNames.at(-1))}`);
+  const names = packageNames();
+  if (typeof name !== "string" || !names.includes(name)) throw new Error(`${at}: name must be ${names.slice(0, -1).join(", ")} or ${String(names.at(-1))}`);
   if (typeof dir !== "string" || dir === "") throw new Error(`${at}: dir must be a non-empty string`);
   if (!isPaths(allow) || allow.length === 0) throw new Error(`${at}: allow must be a non-empty list of patterns`);
   if (!isPaths(require)) throw new Error(`${at}: require must be a list of paths`);
@@ -102,7 +111,7 @@ export function parsePackManifest(text: string): PackEntry[] {
     if (entries.some((other) => other.name === entry.name)) throw new Error(`${at}: ${entry.name} is listed twice`);
     entries.push(entry);
   }
-  const missing = packageNames.find((name) => !entries.some((entry) => entry.name === name));
+  const missing = packageNames().find((name) => !entries.some((entry) => entry.name === name));
   if (missing !== undefined) throw new Error(`no entry for ${missing}`);
   return entries;
 }
@@ -166,10 +175,10 @@ function field(block: Uint8Array, offset: number, length: number): string {
   return raw.subarray(0, end === -1 ? length : end).toString("utf8");
 }
 
-/** The `path` of a pax extended header's records, if it has one. */
+/** The `path` of a pax extended header's records, if it has one; its value may hold any character but the newline. */
 function paxPath(data: Uint8Array): string | undefined {
   for (const record of Buffer.from(data).toString("utf8").split("\n")) {
-    const path = /^\d+ path=(.*)$/.exec(record)?.[1];
+    const path = /^\d+ path=(.*)/s.exec(record)?.[1];
     if (path !== undefined) return path;
   }
   return undefined;
@@ -177,24 +186,26 @@ function paxPath(data: Uint8Array): string | undefined {
 
 /**
  * The regular files of a gzipped tarball by their path below `package/`, byte for byte: ustar headers (the prefix
- * joined to the name), a pax header's path for the next entry, directories and pax global headers skipped. Throws on
- * bytes that are not gzip, a block that is not a ustar header, a size that is not octal, data cut off, an entry outside
- * `package/`, and any entry that is neither a file nor a directory (a link among them).
+ * joined to the name), a pax header's path for the next entry, directories and pax global headers skipped; the archive
+ * ends at a zero block or with its bytes. Throws on bytes that are not gzip, a block that is not a ustar header, a
+ * header or data cut off, a size that is not octal, an entry outside `package/`, and any entry that is neither a file
+ * nor a directory (a link among them).
  */
 export function readTarball(bytes: Uint8Array): Map<string, Uint8Array> {
   const tar = gunzipSync(bytes);
   const files = new Map<string, Uint8Array>();
   let next: string | undefined;
-  for (let at = 0; at + 512 <= tar.length; ) {
+  for (let at = 0; ; ) {
     const block = tar.subarray(at, at + 512);
     if (block.every((byte) => byte === 0)) break;
+    if (block.length < 512) throw new Error(`entry at byte ${String(at)} is cut off`);
     if (!field(block, 257, 6).startsWith("ustar")) throw new Error(`entry at byte ${String(at)} has no ustar header`);
     const prefix = field(block, 345, 155);
     const path = next ?? (prefix === "" ? field(block, 0, 100) : `${prefix}/${field(block, 0, 100)}`);
     next = undefined;
     const size = field(block, 124, 12).trim();
     if (!/^[0-7]+$/.test(size)) throw new Error(`${path} has no octal size`);
-    const length = parseInt(size, 8);
+    const length = Number.parseInt(size, 8);
     const data = tar.subarray(at + 512, at + 512 + length);
     if (data.length < length) throw new Error(`${path} is cut off`);
     const type = String.fromCharCode(block[156] ?? 0);
@@ -252,16 +263,23 @@ function samePeers(actual: unknown, expected: Readonly<Record<string, string>>):
   return names.length === Object.keys(expected).length && names.every((name) => actual[name] === expected[name]);
 }
 
+/** A JSON text's value, or undefined when it does not parse. */
+function json(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  }
+  // Stryker disable next-line BlockStatement: equivalent, an empty catch block falls out of the function, which returns undefined as this block does
+  catch {
+    return undefined;
+  }
+}
+
 /** The package.json of a tarball's files, if it parses to an object. */
 function manifestOf(files: ReadonlyMap<string, Uint8Array>): Record<string, unknown> | undefined {
   const bytes = files.get("package.json");
   if (bytes === undefined) return undefined;
-  try {
-    const value: unknown = JSON.parse(Buffer.from(bytes).toString("utf8"));
-    return isObject(value) ? value : undefined;
-  } catch {
-    return undefined;
-  }
+  const value = json(Buffer.from(bytes).toString("utf8"));
+  return isObject(value) ? value : undefined;
 }
 
 /**
@@ -330,7 +348,7 @@ function packageFindings(packed: Packed, run: PackRun, first: Packed): Finding[]
     if (shipped !== undefined && !Buffer.from(shipped).equals(Buffer.from(bytes))) found.push(at(path, "not-identical", `differs from the repository's ${source}`));
   }
   for (const [path, bytes] of [...packed.files].sort(([a], [b]) => a.localeCompare(b))) {
-    const denied = denyPatterns.find((pattern) => globMatch(pattern, path));
+    const denied = denyPatterns().find((pattern) => globMatch(pattern, path));
     if (denied !== undefined) found.push(at(path, "denied", `matches the deny pattern ${denied}`));
     else if (!entry.allow.some((pattern) => globMatch(pattern, path))) found.push(at(path, "not-allowed", "matches no allow pattern of the pack manifest"));
     for (const line of sandboxLines(bytes)) found.push(at(path, "sandbox-path", `line ${String(line)} ${sandboxMessage}`));
