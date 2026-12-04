@@ -5,9 +5,11 @@
 // - `stale`, at the committed manifest: one finding per differing member `<element>.<kind>.<name>` (kinds property,
 //   attribute, event, slot, css-part, css-property), per element that only one of the two manifests declares, or one
 //   whole-file finding when the manifests differ only outside the elements' members;
-// - `no-description`, at the element's module: one finding per public member of the six kinds that the generated
-//   manifest gives no non-empty description.
-// Exit 2: the committed manifest missing or not JSON, or no element module to analyse.
+// - `no-description`, at the element's source module, `packages/elements/src/<name>.ts` (the generated manifest names the
+//   shipped module `dist/<name>.js`; `sourcePath` of the generator gives the source, 045 FR-008a): one finding per public
+//   member of the six kinds that the generated manifest gives no non-empty description.
+// Exit 2: the committed manifest missing or not JSON, no element module to analyse, or a module reference that names no
+// existing `.ts` under src/ (`could not run: <module>: reference "<reference>" …`, 045 FR-003).
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { generate, sourcePath } from "../../packages/elements/scripts/manifest.ts";
