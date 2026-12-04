@@ -3,7 +3,7 @@ type: Run Summary
 title: op-066-storybook-gate-diagnostics
 description: Review rounds, findings and TDD checks per phase of op-066-storybook-gate-diagnostics, generated from its review files
 tags: [run, op-066-storybook-gate-diagnostics]
-generated: { by: process:story-summary, at: 2026-12-04T05:56:52Z }
+generated: { by: process:story-summary, at: 2026-12-04T06:31:24Z }
 sources:
   - id: p1-r1
     resource: ../../../ops/066-storybook-gate-diagnostics/reviews/phase-1/round-1.md
