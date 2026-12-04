@@ -128,7 +128,8 @@ manifest regenerated from the source passes.
   from the analyzer as a bare `module` (`@lit/reactive-element`) because it strips only single quotes. The generator
   moves it unchanged to `package`. No source does this today.
 - **Ordering.** Modules stay ordered by path, by code point, after the rewrite. Every object's keys stay sorted. The
-  file stays stable across runs and locales.
+  file stays stable across runs and locales. Locale independence is the existing code-point sort guarantee, which this
+  feature leaves unchanged.
 - **An element without a tag name.** A class the analyzer marks as a custom element but that has no tag name gets no
   definition export. No such element exists today, and adding one is outside this feature.
 
@@ -198,7 +199,8 @@ manifest regenerated from the source passes.
 - **SC-002.** The manifest declares exactly one definition export per element: 52 of 52 today, each naming the
   element's own class and module.
 - **SC-003.** The generator's new tests and the repository test fail on the current main before the change and pass
-  after it. Red evidence is recorded.
+  after it. The one exception is the two-run byte-identity test (SC-005), a characterisation test that already passes
+  on main and is recorded as not red. Red evidence is recorded for every other new test.
 - **SC-004.** The `manifest` gate passes on the committed manifest. Each new plant fails as expected, each existing
   plant keeps its outcome, and the full plant run is green.
 - **SC-005.** Two consecutive generator runs produce byte-identical files.
