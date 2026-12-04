@@ -522,8 +522,9 @@ async function helperReplay(current: string, dir: string, tools: PhaseTools): Pr
     if (tools.hasCommittedHelperFile !== undefined) return committedStoryFile(tools.git, revision, file)?.contents;
     try {
       return tools.git(["show", `${revision}:${file}`]);
+    }
     // Stryker disable next-line BlockStatement: equivalent, an empty catch also returns undefined.
-    } catch {
+    catch {
       return undefined;
     }
   };
