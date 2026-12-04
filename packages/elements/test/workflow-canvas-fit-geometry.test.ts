@@ -290,6 +290,16 @@ it("reserves the entire author handle stroke and withholds Fit when only that st
 
 type RevealRoute = "Reveal" | "Follow";
 
+function setRevealPocket(pane: HTMLElement, { left, right, top, bottom }: DOMRectReadOnly, radius: number): void {
+  // The horizontal strips expose the named controls outside the map.
+  const pocketPath = [
+    "M", left + radius, top, "H", right - radius, "Q", right, top, right, top + radius,
+    "V", bottom - radius, "Q", right, bottom, right - radius, bottom, "H", left + radius,
+    "Q", left, bottom, left, bottom - radius, "V", top + radius, "Q", left, top, left + radius, top, "Z",
+  ].join(" ");
+  pane.style.clipPath = `path("${pocketPath} M 0 0 H 740 V 130 H 0 Z M 0 494 H 740 V 620 H 0 Z")`;
+}
+
 async function customRevealFixture(left: number, right: number) {
   const layout = [{ nodeId: "review", x: -620, y: -180 }, { nodeId: "publish", x: 1030, y: 64 }];
   const revealGraph = { ...graph, connections: graph.connections.slice(0, 1) };
@@ -297,17 +307,9 @@ async function customRevealFixture(left: number, right: number) {
   const separateControls = new CSSStyleSheet();
   separateControls.replaceSync(`svg.map { inset-inline-start: 0; inset-block-start: 144px; inline-size: 100%; block-size: 336px; }`);
   root.adoptedStyleSheets = [...root.adoptedStyleSheets, separateControls];
-  // The two horizontal strips expose named controls outside the map. Within
-  // the map, only the rounded rectangular pocket has any painted area.
   const top = 206;
   const bottom = 416;
-  const radius = 12;
-  const pocketPath = [
-    "M", left + radius, top, "H", right - radius, "Q", right, top, right, top + radius,
-    "V", bottom - radius, "Q", right, bottom, right - radius, bottom, "H", left + radius,
-    "Q", left, bottom, left, bottom - radius, "V", top + radius, "Q", left, top, left + radius, top, "Z",
-  ].join(" ");
-  pane.style.clipPath = `path("${pocketPath} M 0 0 H 740 V 130 H 0 Z M 0 494 H 740 V 620 H 0 Z")`;
+  setRevealPocket(pane, new DOMRect(left, top, right - left, bottom - top), 12);
   await document.fonts.ready;
   await settle(canvas);
   const host = pane.getBoundingClientRect();
@@ -371,7 +373,7 @@ async function customRevealFixture(left: number, right: number) {
     expect(proposals).toEqual([proposal]);
     return trigger;
   };
-  return { action, root, target, pocket, mapBounds, hitsMap, corners, measureOutline, accept };
+  return { action, canvas, root, target, pane, pocket, mapBounds, hitsMap, corners, measureOutline, accept };
 }
 
 it.each(["Reveal", "Follow"] as const)("uses the off-center curved pocket for a %s proposal with no visible map seed", async (route) => {
@@ -412,4 +414,41 @@ it("keeps the finite framing proposal provisional when the curved pocket is too 
   expect(framed.y + framed.height / 2).toBeCloseTo(mapBounds.y + mapBounds.height / 2, 3);
   expect(corners(framed).every(Boolean)).toBe(false);
   expect(root.activeElement).toBe(trigger);
+});
+
+it.each([
+  { outcome: "focuses the complete outline in a shallow off-center pocket", extraWidth: 8, fits: true, tolerance: 1.5 },
+  { outcome: "keeps the narrower pocket provisional", extraWidth: -2, fits: false, tolerance: 0.01 },
+])("$outcome after the host accepts Follow", async ({ extraWidth, fits, tolerance }) => {
+  const { action, canvas, root, target, pane, mapBounds, hitsMap, corners, measureOutline, accept } = await customRevealFixture(88, 372);
+  const before = measureOutline();
+  const host = pane.getBoundingClientRect();
+  const pocketCenter = { x: mapBounds.left + 232, y: mapBounds.top + 134 };
+  const mapCenter = { x: mapBounds.x + mapBounds.width / 2, y: mapBounds.y + mapBounds.height / 2 };
+  const width = before.width + extraWidth;
+  const height = before.height + 8;
+  setRevealPocket(pane, new DOMRect(pocketCenter.x - host.left - width / 2, pocketCenter.y - host.top - height / 2, width, height), 8);
+  await settle(canvas);
+
+  expect([...root.querySelectorAll<HTMLElement>("svg.map .face")].map((face) => face.inert),
+    "the new pocket has no visible original action to supply a placement").toEqual([true, true]);
+  expect(hitsMap(pocketCenter.x, pocketCenter.y), "the off-center pocket is painted in both shapes").toBe(true);
+  expect(hitsMap(pocketCenter.x - width / 2 + 1, pocketCenter.y - height / 2 + 1),
+    "the pocket's curved corner excludes a point inside its bounding rectangle").toBe(false);
+  const centered = new DOMRect(pocketCenter.x - before.width / 2, pocketCenter.y - before.height / 2, before.width, before.height);
+  expect(corners(centered).every(Boolean), "the browser witnesses the full-size outline's geometric fit").toBe(fits);
+  const atMapCenter = new DOMRect(mapCenter.x - before.width / 2, mapCenter.y - before.height / 2, before.width, before.height);
+  expect(corners(atMapCenter).every(Boolean), "the map center offers only provisional framing").toBe(false);
+
+  const trigger = await accept("Follow");
+  const projected = measureOutline();
+  const expected = fits ? pocketCenter : mapCenter;
+  expect(canvas.viewport.scale).toBe(1);
+  expect(Math.abs(canvas.viewport.x - (expected.x - (before.x + before.width / 2)))).toBeLessThan(tolerance);
+  expect(Math.abs(canvas.viewport.y - (expected.y - (before.y + before.height / 2)))).toBeLessThan(tolerance);
+  expect(projected.width).toBeCloseTo(before.width, 4);
+  expect(projected.height).toBeCloseTo(before.height, 4);
+  expect(corners(projected).every(Boolean), "the accepted projection proves the complete ring only in the wider pocket").toBe(fits);
+  expect(root.activeElement).toBe(fits ? target : trigger);
+  expect(target.shadowRoot?.activeElement ?? null).toBe(fits ? action : null);
 });
