@@ -97,3 +97,9 @@ The integrated run took 149.693 s including setup and cleanup. Page wall times s
 | 96 | local-svg | 1 | Baseline first | 30.65 / 37.70 / 2.562 | 116.40 / 253.00 / 8.250 |
 | 96 | local-svg | 2 | Candidate first | 30.35 / 46.40 / 2.747 | 141.15 / 285.70 / 9.121 |
 | 96 | local-svg | 3 | Baseline first | 29.90 / 36.80 / 2.420 | 127.55 / 253.60 / 8.190 |
+
+### Benchmark applicability after the pixel-text merge
+
+Merge `fd8f8dc9766562155027f3d7f9c324e11298bf38` incorporated main `7913a21c3ac49da8c07e4d90bf52d9529ae5ff97`. The upstream changes add the Unit text-rasterization observation and its documentation. The build still uses the explicit `vite.browser.config.ts` library entry, its unchanged source tree and unchanged dependency pins. The build recipe has no Git revision input. The standalone benchmark still uses the same driver, strict-CSP server, page helpers, fixtures, token sources and styles. The measured candidate remains `4603604819ec9888e23863cc1df77441b3c69f5e` for the bundle and driver digests above. [Browser build recipe](../../packages/elements/vite.browser.config.ts) · [Benchmark driver](../../packages/elements/test/browser/workflow-canvas-clipping-benchmark.ts)
+
+Both phase replay pins now use the integrated main revision. The original Phase 1 base and red remain `16dcc7c3cd40732f91d99c3b07cc80bb4e2de37b` and `d094ffd8d69034698e1d5a12d235e97c583925e8`. The original Phase 2 base and red remain `63f6e1c80333be85bfba443d02bdaf6700cf9388` and `ba940a0693b12ff3e284a2b7e60824d3d1ad31fb`. The upstream Vitest configuration and browser command additions are inputs to the canonical phase checks. Both integrated replays and the required hosted checks remain due. [Phase 1 replay pin](reviews/phase-1/replay-upstream.sha) · [Phase 2 replay pin](reviews/phase-2/replay-upstream.sha)
