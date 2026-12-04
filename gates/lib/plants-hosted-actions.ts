@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { maxDiscoveryArchiveBytes } from "./plants-hosted-transfer.ts";
 import { bindHostedPlantUpload } from "./plants-hosted-verdict.ts";
@@ -152,18 +153,20 @@ interface Upload {
   readonly id: number;
   readonly bytes: number;
   readonly digest: string;
+  readonly logRecords: readonly string[];
 }
 
 interface Line {
   readonly time: number;
   readonly text: string;
+  readonly raw: string;
 }
 
 function lines(log: string): Line[] {
   return log.replace(/^\uFEFF/, "").split(/\r?\n/).flatMap((line): Line[] => {
     const boundary = line.indexOf(" ");
     if (boundary < 0) return [];
-    return [{ time: timestamp(line.slice(0, boundary)), text: line.slice(boundary + 1) }];
+    return [{ time: timestamp(line.slice(0, boundary)), text: line.slice(boundary + 1), raw: line }];
   });
 }
 
@@ -182,7 +185,9 @@ function readUpload(artifactName: string, uploader: string, window: Window, log:
   if (openingLine === undefined || !inUpload(openingLine.time, window) || rows.findLastIndex(({ text }) => text === opening) !== start) return undefined;
   const groupEnd = rows.findIndex(({ text }, index) => index > start && text === "##[endgroup]");
   const input = `  name: ${artifactName}`;
-  if (groupEnd <= start || rows.slice(start + 1, groupEnd).filter(({ text }) => text === input).length !== 1) return undefined;
+  const inputLines = rows.slice(start + 1, groupEnd).filter(({ text }) => text === input);
+  const [inputLine] = inputLines;
+  if (groupEnd <= start || inputLines.length !== 1 || inputLine === undefined || !inUpload(inputLine.time, window)) return undefined;
   const next = rows.findIndex(({ text }, index) => index > start && text.startsWith("##[group]Run "));
   if (next !== -1 && next <= groupEnd) return undefined;
   const output = rows.slice(groupEnd + 1, next === -1 ? undefined : next).filter(({ time }) => inUpload(time, window));
@@ -198,7 +203,8 @@ function readUpload(artifactName: string, uploader: string, window: Window, log:
   const hash = /^SHA256 digest of uploaded artifact is ([0-9a-f]{64})$/.exec(digestLine.text)?.[1];
   const bytes = Number(match?.[1]);
   const id = Number(match?.[2]);
-  return hash !== undefined && isId(id) && isId(bytes) && bytes <= maxDiscoveryArchiveBytes ? { id, bytes, digest: `sha256:${hash}` } : undefined;
+  return hash !== undefined && isId(id) && isId(bytes) && bytes <= maxDiscoveryArchiveBytes
+    ? { id, bytes, digest: `sha256:${hash}`, logRecords: [openingLine.raw, inputLine.raw, digestLine.raw, end.raw] } : undefined;
 }
 
 function uniqueName(entries: readonly Row[], name: string): Row | undefined {
@@ -263,7 +269,8 @@ export function hostedPlantsActionsSource(expected: ExpectedHostedPlantUpload, o
       }
       if (upload === undefined || upload.id !== artifact.id || upload.bytes !== artifact.size_in_bytes || upload.digest !== artifact.digest) return undefined;
       const observations = { runAttempt, jobs, artifacts, uploadRecords: [{ source: { repositoryId, runId, attempt, jobId: job.id,
-        stepNumber: uploadStepNumber }, artifactId: upload.id, name: artifactName, digest: upload.digest }] };
+        stepNumber: uploadStepNumber }, artifactId: upload.id, name: artifactName, digest: upload.digest,
+        logSha256: createHash("sha256").update(rawLog).digest("hex"), logRecords: upload.logRecords }] };
       if (bindHostedPlantUpload(expected, observations) === undefined) return undefined;
       admitted = { upload, clocks };
       return observations;
@@ -274,7 +281,9 @@ export function hostedPlantsActionsSource(expected: ExpectedHostedPlantUpload, o
         throw new Error("discovery data has no admitted exact-attempt upload");
       }
       const archive = await reader.bytes(`${root}/actions/artifacts/${String(binding.upload.id)}/zip`, binding.upload.bytes);
-      if (archive?.length !== binding.upload.bytes) throw new Error("discovery direct artifact bytes are unavailable");
+      if (archive?.length !== binding.upload.bytes || `sha256:${createHash("sha256").update(archive).digest("hex")}` !== binding.upload.digest) {
+        throw new Error("discovery direct artifact bytes are unavailable or differ from the upload");
+      }
       const current = await reader.json(runPath);
       if (admitted !== binding || !matchesRun(current) || !fields(current, binding.clocks)) throw new Error("discovery workflow attempt changed during retrieval");
       yield archive;
