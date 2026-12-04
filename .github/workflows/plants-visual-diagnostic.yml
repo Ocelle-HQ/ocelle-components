@@ -27,7 +27,8 @@ jobs:
           test "$(git rev-parse HEAD)" = "$payload"
           test "$(git rev-parse HEAD^)" = "$scaffold"
           test "$(git rev-parse 'HEAD^{tree}')" = "$tree"
-          test "$(git rev-parse "$GITHUB_SHA^")" = "$payload"
+          git merge-base --is-ancestor "$payload" "$GITHUB_SHA"
+          test "$(git rev-parse "$GITHUB_SHA^")" = '69a006a89d624408ee51f083469346c0e5d92bf8'
           test "$(git diff --name-only "$payload" "$GITHUB_SHA")" = '.github/workflows/plants-visual-diagnostic.yml'
           test -z "$(git status --porcelain)"
           jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg workflow "$GITHUB_SHA" \
@@ -70,8 +71,8 @@ jobs:
 
           run_reporter visual-default-reporter
 
-          # Invoke only if the legacy gate retained the generic Docker CLI footer instead of its cause.
-          if grep -Fq 'docker run --help' "$out/visual-default-reporter.txt"; then
+          # Capture the cause when the legacy gate retained only a Docker or Node footer.
+          if grep -Eq 'docker run --help|visual: could not run: Node[.]js v26[.]13[.]0[)]' "$out/visual-default-reporter.txt"; then
             mkdir "$private/bin" "$private/docker-stderr"
             real_docker=$(command -v docker)
             {
