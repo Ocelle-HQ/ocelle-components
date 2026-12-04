@@ -7,7 +7,9 @@ in_scope: [61]
 out_of_scope: [29, 68, 71, 111]
 semver: none
 spec_prompt: "From #61 and triage/069-overlay-legacy-replay.md, make the configured story runner prove the original two-file historical overlay assertions with the genuine legacy support inputs and independently validate all six current files. Bind each selection and input to exact committed evidence, prove the new runner behavior test-first, and retain strict failure and landing requirements."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T11:14:38Z
 ---
 
 # Triage 069 — Prove the historical overlay observer in canonical replay
