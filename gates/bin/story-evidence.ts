@@ -416,7 +416,7 @@ function sameBlob(actual: TrackedBlob | undefined, expected: TrackedBlob): boole
   return actual?.mode === expected.mode && actual.oid === expected.oid;
 }
 
-function verifiedWorkingBlob(cwd: string, file: string, length: number): TrackedBlob | undefined {
+export function verifiedWorkingBlob(cwd: string, file: string, length: number): TrackedBlob | undefined {
   const path = resolve(cwd, file);
   if (!path.startsWith(`${cwd}/`) || realpathSync(dirname(path)) !== dirname(path)) return undefined;
   const stat = lstatSync(path);
@@ -469,7 +469,7 @@ interface InputStamp {
 
 type InputManifest = ReadonlyMap<string, InputStamp>;
 
-function changedInput(before: InputManifest, after: InputManifest, swapped?: ReadonlySet<string>): string | undefined {
+export function changedInput(before: InputManifest, after: InputManifest, swapped?: ReadonlySet<string>): string | undefined {
   const paths = new Set([...before.keys(), ...after.keys()]);
   return [...paths].find((path) => {
     const first = before.get(path);
@@ -478,7 +478,7 @@ function changedInput(before: InputManifest, after: InputManifest, swapped?: Rea
   });
 }
 
-function generatedInputManifest(cwd: string, tracked: ReadonlySet<string>, installedModules: string, held: boolean): InputManifest {
+export function generatedInputManifest(cwd: string, tracked: ReadonlySet<string>, installedModules: string, held: boolean): InputManifest {
   const dependencies = existsSync(installedModules) ? realpathSync(installedModules) : undefined;
   const workspacePackages = dependencies === undefined ? undefined : join(dirname(dependencies), "packages");
   const workspaceStorybook = dependencies === undefined ? undefined : join(dirname(dependencies), "storybook");
@@ -541,7 +541,7 @@ function generatedInputManifest(cwd: string, tracked: ReadonlySet<string>, insta
 }
 
 /** Replace the approved bytes in place without changing the index, path, or parent directory. */
-function swapCausalFixture(cwd: string, fixture: FixtureChange): void {
+export function swapCausalFixture(cwd: string, fixture: FixtureChange): void {
   const path = resolve(cwd, fixture.path);
   if (!path.startsWith(`${cwd}/`) || realpathSync(dirname(path)) !== dirname(path)) {
     throw new Error(`causal replay cannot substitute an aliased fixture: ${fixture.path}`);
