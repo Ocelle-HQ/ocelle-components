@@ -30,7 +30,6 @@ function object(value: unknown): value is Fields {
 
 const string = (value: unknown): boolean => typeof value === "string";
 const strings = (value: unknown): value is Fields => object(value) && Object.values(value).every(string);
-
 function validField(key: string, value: unknown): boolean {
   switch (key) {
     case "name":
@@ -57,6 +56,7 @@ function validField(key: string, value: unknown): boolean {
     case "publishConfig":
       return strings(value) && Object.keys(value).every((subkey) => subkey === "access" || subkey === "registry");
     default:
+      // Stryker disable next-line BooleanLiteral: equivalent, the sole call checks a private allowlist whose union is exactly the switch cases.
       return false;
   }
 }
