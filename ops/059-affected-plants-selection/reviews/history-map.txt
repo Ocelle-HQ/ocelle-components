@@ -1,0 +1,6 @@
+# History fold phase-1 of codex/66-affected-plants-selection: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/codex/66-affected-plants-selection, 23792b19911d405decfe0b5623226b0b5f91d348).
+d07785bd6474d15c2e4d799a16b972b1f685ba4f 47bb845f231d71e13f5f659db1db367f1c0e360a
+a0ede4e6e6670ea0ff28005a7ac2fe4f6289a404 ca39c7ba532fff3eda1c3e11948ca300d5f260e8
+cb3cf7d4f3377beb77baeb18d04d15e25487434e 8d9f15e2d96ba5e8738012e361fc206649af369a
+6e1af1c87b8a7e4d6b78f5a2647da2dbe7c54349 7277670ca17db3475b83e7570274a825c98479a1
+23792b19911d405decfe0b5623226b0b5f91d348 65c53b1e4122429ca2d8ab2c9910ddec9b8c0619
