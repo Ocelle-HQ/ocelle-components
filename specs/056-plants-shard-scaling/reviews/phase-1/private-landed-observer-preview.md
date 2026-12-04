@@ -1,0 +1,14 @@
+# Private observer integration with the landed CI contract
+
+The detached preview merge `be9b1eaf24a8d7fde1fdd6cdf1069820d9a222fd`, tree `6e60fc4b4880848938b546792dc57d2e7b49dae2`, has feature parent `8a72641b22366990ae81af650e4ef89ac3a6a6b7` and landed parent `7200ba9edcbdebe26fcfe2486a7831e60caf93ad`.
+
+Six conflict paths use the exact landed blobs. They are `gates/lib/ci-checks-contract.ts`, `gates/lib/registry.ts`, `gates/test/ci-checks-contract.test.ts`, `gates/test/integration/plants.test.ts`, `gates/test/plants-job.test.ts`, and `specs/001-repository-foundation/contracts/ci-checks.md`. The T006 diff between the pre-observer archive baseline `3eceff4b` and the feature parent applies directly to the landed `gates/bin/plants.ts` and `gates/lib/plant-runner.ts`. The ordinary verdict and structural inspection use the same live contract and unknown-gate checks, once per respective route. The observation path remains opt-in. The required workflow, registry, fixtures, and shared #131 test files are byte-identical to the landed parent.
+
+The preview leaves #66 with its own owner. A private merge-tree against `1f63511da` has conflicts only in the two shared source files, while its ordinary integration tests auto-merge. The authorized integrated source owner must reconcile those files after #66 lands. This preview carries the independent expected work-key derivation and the native test proving the verifier can miss a jointly omitted key. The current native result still returns success for the jointly omitted key. Accepting complete-looking supplied metadata remains insufficient. The staged certifier requires a trusted collector to obtain and authenticate the exact upload and prepared inputs and then enforce the independently derived key set. The hosted advisory route remains unwired, and the two Docker-backed Visual capture controls remain outstanding.
+
+## Targeted evidence
+
+- Gates Unit, one worker, through `pnpm exec vitest run --project gates --maxWorkers 1`. All 402 cases passed across `plants-hosted-plan.test.ts`, `plants-hosted-verdict.test.ts`, `ci-checks-contract.test.ts`, `plants-job.test.ts`, and `plant-runner.test.ts`. Transcript SHA-256 `c55afdb611f3ff06dd40e2ea5a76e0d4d225cbdc4c138da4edc4a952380d0ec6`.
+- `node gates/bin/typecheck.ts` exited 0 with no type errors.
+- The scoped native `both valid-looking receipts omit` test exited 1 at the intended assertion. The verifier returned 0 and no unresolved work for `axe/pass-basic`, where the test requires exit 2. Transcript SHA-256 `063e1c5805d3228e047e2c3174ef75491ff2dbce041fab308bc021fac72a1bc4`.
+- Gates integration passed all 37 selected cases. The native selection covered live verdict and unreadable overrides, advisory success and failure controls, and the ordinary Visual missing-engine and Axe invalid-exceptions observer receipts. Transcript SHA-256 `1695b5e855ab0e50dca2b12b56570eeb996156382e1b9d4789c6b410e0dfa69d`.
