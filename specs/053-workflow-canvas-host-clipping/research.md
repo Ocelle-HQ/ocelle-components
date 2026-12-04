@@ -2,24 +2,27 @@
 
 ## Decision
 
-Use the native hit probe for paint membership and an independent complete-outline boundary test. Preserve the existing geometry and focus consumer contract. Keep complex or unconfirmed applied clips conservatively ineligible for native actions.
+Use native paint hits after an independent full-outline containment proof. Keep the current host geometry and focus contract. Preserve named discovery and keep an action with unresolved applied clipping out of native routes until its outline is proved visible.
 
 ## Rationale
 
-The existing shaped-pane code proves polygon interior visibility using segment intersections plus the browser probe. Its corner-only convex proof misses custom concave notches and holes. Current observers watch ancestor class/style and geometric signals. Changes to a referenced SVG definition can preserve all these readings.
+Existing polygon support checks contour intersections before consulting the native probe. Convex corner checks cannot prove containment for an interior notch or enclosed hole. Use exact line intersections and conservative curve bounds. On no-intersection nested contours, use the effective fill to identify transitions between filled and unfilled regions. Reject a possible effective boundary in the action and focus rectangle, including a contained hole. Keep uncertain or complex geometry conservative.
 
-A boundary check uses exact line intersections and conservative interval subdivision for curves. For nonintersecting nested subpaths, select the contours that change fill under the effective rule. Geometry that cannot be resolved within the supported contract reports uncertainty. Native hit verification then confirms the coordinate mapping and composed paint result.
+The pinned strict-CSP Chromium probes show that the clipped element's actual DOM tree resolves a local fragment in the supported cases. A slotted light-DOM pane selects the document clip despite a shadow declaration. An inner pane selects its shadow clip through an outer `::part` declaration. Removing the inner definition leaves the pane unclipped even when the document has the same ID. These observed cases are the resolution baseline. Other unverified resolution models need an independent paint and geometry proof before they can grant eligibility. [Probe review](reviews/plan/round-1/refute.md) · [CSS local fragments](https://drafts.csswg.org/css-values-4/#local-urls)
+
+An authored SVG `d` can differ from computed path geometry. An inherited `clip-rule` can change the effective silhouette without changing either path string. Observe the relevant SVG definition, records and inherited inputs, and key reused normalized geometry to the effective values. Use the same probe to witness the result in its actual pane.
+
+Map eligibility and named-control focus have different rectangles and different state. A pending named handoff can survive an uncertain map outline while the initiating control's own outline and paint are verified. A clipped named outline needs verified recovery. The placement search must provide at least one independently witnessed exposing candidate where the inherited rectangular samples fail.
 
 ## Alternatives considered
 
-- IntersectionObserver, bounding boxes or corner-only probes miss the reported cut.
-- Fixed samples along edges miss a narrow notch, and edge-only sampling misses a closed hole inside the outline.
-- Path2D offers point fill but exposes no segments for a complete-outline proof. SVG fill geometry is also distinct from the effective clip rule.
-- Flattening custom contours into the existing full placement cross-product can multiply the geometric work. Keep eligibility bounds and placement candidates separate.
+- Rectangular observer ratios, bounds and fixed probes miss a hole or a narrow boundary between samples.
+- Path2D offers point fill without observable segments. SVG's fill test uses fill rule and does not establish an SVG clip's whole effective outline.
+- Feeding flattened curves into the full contact-line placement search can multiply work. Use bounded placement candidates and one current proof per evaluated outline.
+- A latency threshold cannot serve as a reliable red proof on shared hardware. Compare fixed runs under the same conditions and record operation results with elapsed time.
 
 ## References
 
 - [CSS Masking](https://drafts.csswg.org/css-masking-1/#clipping-paths)
-- [CSS local fragment references](https://drafts.csswg.org/css-values-4/#local-urls)
 - [SVG geometry interfaces](https://www.w3.org/TR/SVG2/types.html#InterfaceSVGGeometryElement)
-- [Existing canvas benchmark](../029-workflow-canvas/research.md)
+- [Existing canvas benchmark](../029-workflow-canvas/verification.md#shipped-renderer)

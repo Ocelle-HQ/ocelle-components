@@ -1,6 +1,7 @@
 # Data model
 
-- **Clip source** The current computed ancestor path or same-document SVG reference, its effective rule, coordinate context, and tracked definition changes.
-- **Resolved geometry** Finite transformed subpaths with effective boundaries, bounds and available work. A source can also be unapplied or applied without verifiable geometry.
-- **Measurement** A single current view of the canvas and ancestors. It evaluates an outline against bounds, all effective custom and existing clip regions, and actual browser hit membership.
-- **Named reveal** The existing target identifier, initiating control, focus epoch, accepted host state and one viewport request. Tentative placement is separate from verified focus eligibility.
+- **Clip source** The computed CSS path or same-document SVG reference of a clipped host element. The source records the observed resolution state, actual DOM tree, effective geometry, rule, coordinate units and transforms. A local SVG dependency includes its definition, relevant children and ancestor inputs. Replacing a source discards stale observations.
+- **Resolved geometry** Finite transformed subpaths with effective boundaries, bounds and a proof budget. A source can be unapplied or applied without inspectable geometry. Inspectable geometry can still yield an unverified result for a particular rectangle.
+- **Measurement** A current view of canvas bounds, ancestor composition, custom path boundaries and native paint membership. Each full outline resolves to verified visible, proven hidden or unverified. A named control uses its own token outline and separate measurement from the map action.
+- **Named reveal** The existing target, initiating or verified recovery control, focus epoch, proposal and accepted host state. A bounded placement check can mark its candidate as exposing. A provisional proposal preserves the request path and never proves focus eligibility. The pending state can outlast an unverified map interval while verified named focus is still owned.
+- **Captured move** The existing source, native pointer capture, map frame and preview. The source action and handle must remain eligible in live geometry. Loss clears capture and preview without a position request.
