@@ -262,36 +262,38 @@ function actionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOpti
     return matchesRun(current) && fields(current, binding.clocks);
   };
 
-  return {
-    async metadata(this: void, request: ExpectedHostedPlantUpload): Promise<unknown> {
-      const acquisition = begin();
-      const snapshot = await acquire(request);
-      if (snapshot === undefined || acquisition !== pending) return undefined;
-      admitted = snapshot.binding;
-      return snapshot.observations;
-    },
-    async bindPreparationManifest(this: void, approval: ManifestApproval, bytes: Uint8Array) {
-      const acquisition = begin();
-      const snapshot = await acquire(approval.upload);
-      if (snapshot === undefined || acquisition !== pending) return undefined;
-      const manifest = bindHostedPlantPreparationManifest(approval, { bytes, log: snapshot.rawLog, observations: snapshot.observations });
-      if (manifest === undefined || !(await admitsCurrent(snapshot.binding)) || acquisition !== pending) return undefined;
-      admitted = snapshot.binding;
-      return { ...manifest, compressedBytes: snapshot.binding.upload.bytes };
-    },
-    async *download(this: void, request: { readonly repositoryId: number; readonly artifactId: number }): AsyncIterable<Uint8Array> {
-      const binding = admitted;
-      if (binding === undefined || request.repositoryId !== repositoryId || request.artifactId !== binding.upload.id) {
-        throw new Error("discovery data has no admitted exact-attempt upload");
-      }
-      const archive = await reader.bytes(`${root}/actions/artifacts/${String(binding.upload.id)}/zip`, binding.upload.bytes);
-      if (archive?.length !== binding.upload.bytes || `sha256:${createHash("sha256").update(archive).digest("hex")}` !== binding.upload.digest) {
-        throw new Error("discovery direct artifact bytes are unavailable or differ from the upload");
-      }
-      if (!(await admitsCurrent(binding)) || admitted !== binding) throw new Error("discovery workflow attempt changed during retrieval");
-      yield archive;
-    },
-  };
+  async function metadata(request: ExpectedHostedPlantUpload): Promise<unknown> {
+    const acquisition = begin();
+    const snapshot = await acquire(request);
+    if (snapshot === undefined || acquisition !== pending) return undefined;
+    admitted = snapshot.binding;
+    return snapshot.observations;
+  }
+
+  async function bindPreparationManifest(approval: ManifestApproval, bytes: Uint8Array) {
+    const acquisition = begin();
+    const snapshot = await acquire(approval.upload);
+    if (snapshot === undefined || acquisition !== pending) return undefined;
+    const manifest = bindHostedPlantPreparationManifest(approval, { bytes, log: snapshot.rawLog, observations: snapshot.observations });
+    if (manifest === undefined || !(await admitsCurrent(snapshot.binding)) || acquisition !== pending) return undefined;
+    admitted = snapshot.binding;
+    return { ...manifest, compressedBytes: snapshot.binding.upload.bytes };
+  }
+
+  async function* download(request: { readonly repositoryId: number; readonly artifactId: number }): AsyncIterable<Uint8Array> {
+    const binding = admitted;
+    if (binding === undefined || request.repositoryId !== repositoryId || request.artifactId !== binding.upload.id) {
+      throw new Error("discovery data has no admitted exact-attempt upload");
+    }
+    const archive = await reader.bytes(`${root}/actions/artifacts/${String(binding.upload.id)}/zip`, binding.upload.bytes);
+    if (archive?.length !== binding.upload.bytes || `sha256:${createHash("sha256").update(archive).digest("hex")}` !== binding.upload.digest) {
+      throw new Error("discovery direct artifact bytes are unavailable or differ from the upload");
+    }
+    if (!(await admitsCurrent(binding)) || admitted !== binding) throw new Error("discovery workflow attempt changed during retrieval");
+    yield archive;
+  }
+
+  return { metadata, bindPreparationManifest, download };
 }
 
 export function hostedPlantsActionsSource(expected: ExpectedHostedPlantUpload, options: ActionsOptions) {
