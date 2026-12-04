@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AxeResults } from "../../lib/axe-verdict.ts";
 import { configurationSet, packagePaths } from "../../lib/plant-repo.ts";
+import { fixturePreparedWork } from "../fixtures/plants-hosted-work.ts";
 import { baseEnv, cleanUp, repo, runGate, tempDir } from "./workspace.ts";
 
 const hosted = "gates/bin/plants-hosted.ts";
@@ -215,7 +216,7 @@ interface FixtureWork {
 }
 
 type JobConclusion = "success" | "skipped" | "failure";
-type EvidenceVariant = "matching" | "mismatch" | "missing artifact" | "skipped" | "failed" | "stale" | "summary" | "mixed" | "shared omission";
+type EvidenceVariant = "matching" | "mismatch" | "missing artifact" | "skipped" | "failed" | "stale" | "summary" | "mixed" | "shared omission" | "missing inventory" | "wrong case bytes" | "wrong preparation" | "incomplete partition" | "unproved partition omission";
 
 function fixtureJobs(tested: { readonly attempt: number; readonly runId: number; readonly apiPrHead: string }) {
   const roles = [
@@ -335,7 +336,23 @@ async function verify(variant: EvidenceVariant) {
     }
     return receipt;
   });
+  const prepared = fixturePreparedWork(tested, ["visual", "axe"].flatMap((gate) => ["pass", "fail"].map((kind) => {
+    const caseId = `${gate}/${kind}-basic`;
+    return { caseId, caseInputBytesDigest: caseBytesDigest(root, caseId) };
+  })));
+  const preparedWork = variant === "missing inventory" ? undefined : {
+    ...prepared,
+    cases: prepared.cases.map((entry) => {
+      if (entry.caseId !== "axe/pass-basic") return entry;
+      if (variant === "wrong case bytes") return { ...entry, preparation: { ...entry.preparation, caseInputBytesDigest: inputDigest("different case") } };
+      if (variant === "wrong preparation") return { ...entry, preparationId: "some-other-preparation" };
+      if (variant === "incomplete partition") return { ...entry, scheduledKeys: entry.scheduledKeys.slice(0, 1) };
+      if (variant === "unproved partition omission") return { ...entry, scheduledKeys: entry.scheduledKeys.slice(0, 1), omittedKeys: entry.scheduledKeys.slice(1) };
+      return entry;
+    }),
+  };
   const envelope = {
+    preparedWork,
     schema: "hosted-plants-verdict/v1",
     tested,
     plan: { expectedJobs: jobs.map(({ name, role }) => ({ name, role })), cases: observations.map(({ caseId }) => caseId) },
@@ -360,6 +377,14 @@ describe("the native staged Plants verifier", () => {
       unresolved: expect.arrayContaining([expect.stringMatching(/axe\/pass-basic.*(?:work|inventory)/i) as unknown]) as unknown,
     } });
   });
+
+  it.each(["missing inventory", "wrong case bytes", "wrong preparation", "incomplete partition", "unproved partition omission"] as const)(
+    "refuses independent browser coverage with %s even when both receipts match", async (variant) => {
+      expect(await verify(variant)).toMatchObject({ code: 2, evidence: { exit: 2, findings: [],
+        unresolved: expect.arrayContaining([expect.stringMatching(/axe\/pass-basic.*(?:work|inventory)/i) as unknown]) as unknown,
+      } });
+    },
+  );
 
   it("returns an attributable mismatch when all planned stages completed", async () => {
     expect(await verify("mismatch")).toMatchObject({ code: 1, evidence: { exit: 1, findings: [mismatchFinding], unresolved: [] } });
