@@ -1066,6 +1066,12 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
     const old = `${current}^`;
     const recordedScope = redScope(dir, current, phaseScope, tools);
     const declared = recordedScope.shared.get(label);
+    if (declared !== undefined) {
+      const helpers = await helperReplay(current, dir, tools);
+      if (helpers?.entries.some((entry) => entry.label === label) === true) {
+        throw new Error("a replay lane cannot combine causal inputs and historical test helpers");
+      }
+    }
     if ([...recordedScope.shared.keys()].some((name) => name !== label && !records(dir, tools).some((record) => record.name === name))) {
       throw new Error("shared test input names an unknown red label");
     }
