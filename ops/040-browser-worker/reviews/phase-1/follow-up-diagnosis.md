@@ -22,12 +22,30 @@ The second replay kept the exact ordered `elements (chromium)` subset of histori
 
 The local scratch evidence is under `/workspace/work/ocelle-97-diagnosis`. The full and Chromium browser logs are `historical-shard-extended.log` and `historical-chromium-extended.log`. The Chromium plan SHA-256 is `a4cf546d92a2e179e8bdfb1d1ea7588b4562313dcdaed44343e6fcd57fc412b9`. Its result SHA-256 is `3e3293762bbe3538e57e65a9ed7edeb112913175bd822f31f964a5675a7bbd39`.
 
-## Status
-
-The complete local Chromium-only group did not reproduce the interruption. The full replay timed out before the original boundary, so the role of the co-located projects remains unresolved. The five hosted comparisons confirm completion on those exact merges but provide no browser cause for the historical stop. T002–T004 remain open. A recurrence with the corresponding plan, result and browser diagnostics is still needed to identify a mechanism for the regression and repair.
-
 ## Same-image passing control
 
 Passing job `139349153655` and failing jobs `139413394195` and `139244638603` used runner 2.338.2 and Ubuntu image `20261116.376.1`. The workflow, gate, package and Storybook trees, pinned tool inputs, and exact 68-file plans match. All three ran the same 27 Chromium files and the adjacent `story-redaction.test.ts`. All three emitted the same three Lit dependency prebundle warnings roughly 433–436 seconds into the test step. The passing run reports 3,910 tests across 68 files and uploaded artifact `15044166310`. The two failures emitted the same generic inventory error about 198 seconds after the warning. The matching passing run rules out the warnings and the assignment list alone as sufficient explanations. [Passing shard](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/45654905576/job/139349153655) · [Failing shard](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/45673036035/job/139413394195)
 
-Both failures reported 60 completed files, one pending list-detail file and seven missing Chromium file results. List-detail reached US3-9 and left 37 cases pending, with US3-10 first. No evidence establishes that US3-10 started or that a browser process exited. A matching comparison would keep the exact 27 Chromium files, runtime pins, browser pool and worker counts, then add only the real `story-redaction` work. Record actual execution overlap, nested pool errors, renderer exit or disconnect, and the final inventory. Require the same 18 passed and 37 pending fingerprint plus an attributable cause before changing production or test-runner behavior.
+Both failures reported 60 completed files, one pending list-detail file and seven missing Chromium file results. List-detail reached US3-9 and left 37 cases pending, with US3-10 first. The evidence ends before any observed start of US3-10 or browser process exit.
+
+## Matched local Chromium comparison
+
+Both arms used distinct cold checkouts of the historical tested merge `a058cc842c839cd21a777cc491020e23c40ecb69`, tree `1ca675ddc4d67674b756040589e36a8ca434df2f`. The pinned Node 26.13.0, pnpm 12.16.1, Vitest 5.0.5 and Playwright Chromium revision 1248 ran through `node gates/bin/test-shards.ts run <plan> 0 <result>`. Both used the same CPU affinity, configured worker counts and browser diagnostics. The second plan adds only the real `gates-integration` assignment `story-redaction.test.ts` after the same 27 Chromium assignments.
+
+| Arm | Assignments reported | Tests passed | List-detail | Shard duration | Exit |
+| --- | --- | --- | --- | --- | --- |
+| A, Chromium only | 27/27 | 480 | 55/55 in 28.63 s | 293.474 s | 0 |
+| B, Chromium and story-redaction | 28/28 | 495 | 55/55 in 28.39 s | 311.755 s | 0 |
+
+Both arms completed all seven Chromium files omitted from the historical failures, with zero missing, duplicate or unexpected identities, pending cases or runner errors. Chromium file and test identities matched across arms. All 15 story-redaction cases passed in 16.95 s. In arm B, the isolated Node work completed before the Chromium worker started. The comparison covers preceding Node work in the same runner invocation. The logs contain no overlapping Node and Chromium execution, renderer exit or browser disconnect. Neither arm increased the cgroup memory-limit or OOM counters.
+
+The immutable plans, results and diagnostics are in `ab-ready.W6fzV2yN` under the local scratch directory above. Times are UTC.
+
+| Arm | Start to finish on 2026-12-04 | Plan SHA-256 | Result SHA-256 |
+| --- | --- | --- | --- |
+| A | 07:34:03–07:38:56 | `571a876c5a7486bf8d8dec608aecb79c2b37aab3339462f912bba1eaf2cdf847` | `515331a6a357ce866efe374095a7ca08de769c8eaf2703f48dfe1ec48b396924` |
+| B | 07:38:56–07:44:08 | `f833e9a670fffe543030b0dc3808a3effa047230fb393c72c06688b8a0a9bedb` | `cc67974b1d4272b7e47438271fe83a6c79dd139704007230ddce2ec8e1254f94` |
+
+## Status
+
+The five hosted comparisons and the matched local pair completed list-detail. The full historical replay timed out before the original boundary, so the effect of the other co-located projects remains unresolved. T002–T004 remain open. A recurrence with its exact plan, result and browser diagnostics would allow a repair to target the 18 passed and 37 pending fingerprint and an attributable cause.
