@@ -744,6 +744,28 @@ describe("causal red checkpoints", () => {
     });
   });
 
+  it("refuses a mixed causal and helper red before running or changing its ledger", async () => {
+    const { tools, files, checks } = causalFixture(committedScope, committedScope);
+    const ledger = `phase ${initial}\n`;
+    const descriptor = helperDeclarationText();
+    const descriptorPath = join(root, helperDeclaration);
+    const ledgerPath = join(root, helperLedger);
+    files.set(descriptorPath, descriptor);
+    files.set(ledgerPath, ledger);
+    const git: PhaseTools["git"] = (args, input) => {
+      if (args[0] === "show" && args[1] === `${head}:${helperDeclaration}`) return descriptor;
+      if (args[0] === "show" && args[1] === `${head}:${helperLedger}`) return ledger;
+      return tools.git(args, input);
+    };
+    const writes: string[] = [];
+    const write: PhaseTools["write"] = (path, content) => { writes.push(path); tools.write(path, content); };
+    const red = { ...request, mode: "red", label: "phase" } as const;
+    const result = await checkPhase(red, { ...tools, git, write }).then(() => null, (error: unknown) => error);
+    expect({ result, checks, writes, ledger: files.get(ledgerPath) }).toEqual({
+      result: new Error("a replay lane cannot combine causal inputs and historical test helpers"), checks: [], writes: [], ledger,
+    });
+  });
+
   it.each([
     { label: "an unchanged blob", mode: "100644", after: oldBlob },
     { label: "a symlink blob", mode: "120000", after: newBlob },
