@@ -3,7 +3,7 @@ type: Run Summary
 title: op-059-affected-plants-selection
 description: Review rounds, findings and TDD checks per phase of op-059-affected-plants-selection, generated from its review files
 tags: [run, op-059-affected-plants-selection]
-generated: { by: process:story-summary, at: 2026-12-04T07:15:56Z }
+generated: { by: process:story-summary, at: 2026-12-04T08:10:40Z }
 sources:
   - id: p1-r1
     resource: ../../../ops/059-affected-plants-selection/reviews/phase-1/round-1.md
@@ -27,6 +27,6 @@ sources:
 
 | Phase | Title | Tasks done | Rounds | Blocking per round | Verdict | TDD check | Red commits | Disputed | Accepted |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | Narrow local affected Plants selection | 7/7 | 5 | 2, 1, 0, 0, 0 | approved | red | 2 | 0 | no |
+| 1 | Narrow local affected Plants selection | 9/10 | 5 | 2, 1, 0, 0, 0 | approved | red | 2 | 0 | no |
 
 Review files: `ops/059-affected-plants-selection/reviews/`.
