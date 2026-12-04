@@ -3,7 +3,7 @@ type: Run Summary
 title: op-044-webkit-closed-details
 description: Review rounds, findings and TDD checks per phase of op-044-webkit-closed-details, generated from its review files
 tags: [run, op-044-webkit-closed-details]
-generated: { by: process:story-summary, at: 2026-12-04T03:27:38Z }
+generated: { by: process:story-summary, at: 2026-12-04T03:45:49Z }
 sources:
   - id: p1-r1
     resource: ../../../ops/044-webkit-closed-details/reviews/phase-1/round-1.md
