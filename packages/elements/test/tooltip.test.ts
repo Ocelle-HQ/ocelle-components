@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
+import "../src/ocelle-button.ts";
 import "../src/ocelle-dialog.ts";
 import "../src/ocelle-drawer.ts";
 import "../src/ocelle-tooltip.ts";
 import { inProcessDriver } from "./in-process.ts";
-import { defineDialogStandIns, defineTooltipStandIns, tooltipScenarios } from "./scenarios/tooltip.ts";
+import { eventually } from "./scenarios/dialog.ts";
+import { defineDialogStandIns, defineTooltipStandIns, readTooltipComposition, rest, standIns, tooltipFixture, tooltipScenarios } from "./scenarios/tooltip.ts";
+import type { CompositionElement, TooltipComposition } from "./scenarios/tooltip.ts";
 
 // User Story 3's browser scenarios for `ocelle-tooltip`, in process on the element source (008 tasks.md T042): every
 // shared body of scenarios/tooltip.ts (contracts/checks.md § Tooltip) on the in-process driver, in the `elements`
@@ -31,4 +34,507 @@ describe("ocelle-tooltip, in process (US3)", { timeout: 30_000 }, () => {
       expect(await run(driver)).toEqual(expected);
     });
   }
+});
+
+const triggerName = "Open release settings";
+const tooltipText = "Changes affect every project";
+const iconTitle = "Painted gear symbol";
+const peerText = "Neighboring release status";
+const authored = "Primary author detail Secondary author detail";
+const authoredIds = "author-a author-b";
+const descriptionAttribute = "aria-describedby";
+const scopeId = "composition-scope";
+const buttonId = "composition-trigger";
+const tooltipId = "composition-tip";
+const authorMarkup = '<span id="author-a" hidden>Primary author detail</span><span id="author-b" hidden>Secondary author detail</span>';
+function buttonMarkup(attributes = `aria-label="${triggerName}" aria-describedby="${authoredIds}"`, id = buttonId): string {
+  const iconId = id === buttonId ? "composition-icon" : `${id}-icon`;
+  const icon = `<svg id="${iconId}" slot="icon" width="16" height="16" viewBox="0 0 16 16"><title>${iconTitle}</title><path d="M2 2h12v12H2z"/></svg>`;
+  return `<ocelle-button id="${id}" ${attributes}>${icon}</ocelle-button>`;
+}
+
+function tooltipMarkup(content: string, text = tooltipText, describes = true, id = tooltipId): string {
+  return `<ocelle-tooltip id="${id}" text="${text}" ${describes ? "describes" : ""}>${content}</ocelle-tooltip>`;
+}
+
+function fixture(content: string): string {
+  return `<div id="${scopeId}" role="group" aria-label="Release settings fixture"><span>${peerText}</span>${content}</div>${standIns}`;
+}
+
+function exactElement(id: string, root?: string): CompositionElement {
+  return root === undefined ? { id } : { id, root };
+}
+
+const trigger = exactElement(buttonId);
+const tooltip = exactElement(tooltipId);
+const authors = [exactElement("author-a"), exactElement("author-b")] as const;
+
+function read(target: CompositionElement = trigger, owner: CompositionElement = tooltip, references: readonly CompositionElement[] = authors): Promise<TooltipComposition> {
+  return readTooltipComposition(driver, { trigger: target, tooltip: owner, authors: references });
+}
+
+function authorState(result: TooltipComposition) {
+  return { raw: result.raw, mirror: result.mirror };
+}
+
+function relation(result: TooltipComposition) {
+  return result.native?.refs.map(({ identity }) => identity);
+}
+
+function authoredObjects(result: TooltipComposition) {
+  return result.authors.map(({ identity }) => identity);
+}
+
+function assignedNode(result: TooltipComposition) {
+  const { identity, root, connected, id } = result.trigger;
+  return { identity, root, connected, id };
+}
+
+function ownedObject(result: TooltipComposition) {
+  return result.tooltip?.managed[0];
+}
+
+function descriptionIds(result: TooltipComposition): string[] {
+  return [result.raw, result.mirror, result.native?.raw].flatMap((value) => value?.split(/\s+/) ?? []).filter(Boolean);
+}
+
+function axDescription(result: TooltipComposition) {
+  return { role: result.ax?.role, name: result.ax?.name, description: result.ax?.description };
+}
+
+function customButton(description: string, name = triggerName) {
+  return { role: "button", name, description };
+}
+
+function set(target: CompositionElement, name: string, value: string | null): Promise<void> {
+  return tooltipFixture(driver, { action: "attribute", element: target, name, value });
+}
+
+function move(element: CompositionElement, to: CompositionElement | null): Promise<void> {
+  return tooltipFixture(driver, { action: "move", element, to });
+}
+
+function hold(name: string, element: CompositionElement): Promise<void> {
+  return tooltipFixture(driver, { action: "hold", name, element });
+}
+
+function watch(tooltip: CompositionElement, blockDelivery: boolean): Promise<void> {
+  return tooltipFixture(driver, { action: "watchSlot", tooltip, blockDelivery });
+}
+
+async function hoverButton(): Promise<boolean> {
+  await driver.hover(buttonId, { inner: '[part="control"]' });
+  return eventually(async () => (await readTooltipComposition(driver, { trigger, tooltip })).tooltip?.bubble.painted === true);
+}
+
+describe("ocelle-tooltip and native button description, in process (US1 and US2)", { timeout: 30_000 }, () => {
+  for (const { describes, text, description, mode } of [
+    { describes: false, text: triggerName, description: authored, mode: "default" },
+    { describes: true, text: tooltipText, description: `${authored} ${tooltipText}`, mode: "describes" },
+  ]) {
+    it(`keeps the exact native name, description and AX subtree before, during and after painted ${mode} help`, async () => {
+      await driver.pointer([rest]);
+      await driver.mount(fixture(authorMarkup + `<div id="composition-origin">${buttonMarkup()}</div>` + tooltipMarkup("", text, describes)));
+      const standalone = await readTooltipComposition(driver, { trigger, authors });
+      await move(trigger, tooltip);
+      const targets = { trigger, tooltip, authors, icon: exactElement("composition-icon"), subtree: scopeId };
+      const hidden = await readTooltipComposition(driver, targets);
+      const painted = await hoverButton();
+      const shown = await readTooltipComposition(driver, targets);
+      await driver.pointer([rest]);
+      const dismissed = await readTooltipComposition(driver, targets);
+
+      expect(painted).toBe(true);
+      expect(axDescription(standalone)).toEqual(customButton(authored));
+      expect(standalone.native?.refs).toEqual(standalone.authors);
+      expect(shown.tooltip?.bubble).toEqual({ open: true, painted: true, text });
+      expect([hidden.tooltip?.bubble.open, dismissed.tooltip?.bubble.open]).toEqual([false, false]);
+      expect(shown.icon).toMatchObject({ title: iconTitle, painted: true, connected: true });
+      expect([hidden, shown, dismissed].map(axDescription)).toEqual(Array.from({ length: 3 }, () => customButton(description)));
+      expect([hidden, shown, dismissed].map(({ native }) => native?.identity)).toEqual(Array.from({ length: 3 }, () => standalone.native?.identity));
+      expect([hidden, shown, dismissed].map(authorState)).toEqual(Array.from({ length: 3 }, () => ({ raw: null, mirror: authoredIds })));
+      const expectedRefs = describes ? [...standalone.authors, ownedObject(hidden)] : standalone.authors;
+      expect([hidden, shown, dismissed].map(({ native }) => native?.refs)).toEqual(Array.from({ length: 3 }, () => expectedRefs));
+      const managed = describes ? [{ text, root: shown.trigger.root, connected: true }] : [];
+      expect([hidden, shown, dismissed].map(({ tooltip }) => tooltip?.managed.map(({ text, root, connected }) => ({ text, root, connected })))).toEqual([managed, managed, managed]);
+      const tree = shown.subtree ?? [];
+      expect(tree).toEqual(expect.arrayContaining([expect.objectContaining({ role: "StaticText", name: peerText })]));
+      expect(tree.filter(({ role, name }) => role === "button" && name === triggerName)).toHaveLength(1);
+      expect(tree.filter(({ role }) => role === "tooltip")).toEqual([]);
+      expect(tree.filter(({ name }) => name.includes(text)).map(({ role, name }) => ({ role, name }))).toEqual(describes ? [] : [{ role: "button", name: triggerName }]);
+    });
+  }
+
+  it("replaces authored references while painted, preserves raw removal and honors explicit clearing", async () => {
+    await driver.pointer([rest]);
+    const replacements = [exactElement("author-c"), exactElement("author-d")];
+    await driver.mount(fixture(authorMarkup + '<span id="author-c" hidden>Third author detail</span><span id="author-d" hidden>Fourth author detail</span>' + tooltipMarkup(buttonMarkup())));
+    const painted = await hoverButton();
+    const initial = await read();
+    const replacementIds = "author-d author-c";
+    await set(trigger, descriptionAttribute, replacementIds);
+    const rewritten = await read(trigger, tooltip, replacements);
+    await set(trigger, descriptionAttribute, null);
+    const rawRemoved = await read(trigger, tooltip, replacements);
+    await set(trigger, descriptionAttribute, "");
+    const cleared = await read(trigger, tooltip, []);
+    await driver.pointer([rest]);
+    const dismissed = await read(trigger, tooltip, []);
+
+    expect(painted).toBe(true);
+    expect(initial.native?.refs).toEqual([...initial.authors, ownedObject(initial)]);
+    expect(ownedObject(initial)).toMatchObject({ connected: true, text: tooltipText, root: initial.trigger.root });
+    expect([rewritten, rawRemoved, cleared, dismissed].map(({ trigger, native, tooltip }) => [trigger, native?.identity, tooltip?.assigned])).toEqual(
+      Array.from({ length: 4 }, () => [initial.trigger, initial.native?.identity, [assignedNode(initial)]]),
+    );
+    expect([initial, rewritten, rawRemoved, cleared].map(({ tooltip }) => tooltip?.bubble.painted)).toEqual([true, true, true, true]);
+    expect(dismissed.tooltip?.bubble.painted).toBe(false);
+    expect([rewritten.native?.refs, rawRemoved.native?.refs]).toEqual(
+      Array.from({ length: 2 }, () => [...rewritten.authors.toReversed(), ownedObject(initial)]),
+    );
+    expect([cleared.native?.refs, dismissed.native?.refs]).toEqual([[ownedObject(initial)], [ownedObject(initial)]]);
+    expect([rewritten, rawRemoved, cleared, dismissed].map(ownedObject)).toEqual(Array.from({ length: 4 }, () => ownedObject(initial)));
+    expect([rewritten, rawRemoved, cleared, dismissed].map(authorState)).toEqual([
+      { raw: null, mirror: replacementIds }, { raw: null, mirror: replacementIds }, { raw: null, mirror: null }, { raw: null, mirror: null },
+    ]);
+    expect([rewritten, rawRemoved, cleared, dismissed].map(axDescription)).toEqual([
+      customButton(`Fourth author detail Third author detail ${tooltipText}`), customButton(`Fourth author detail Third author detail ${tooltipText}`),
+      customButton(tooltipText), customButton(tooltipText),
+    ]);
+  });
+
+  it("keeps distinct equal-text author objects through replacement, tooltip text change and unlink", async () => {
+    const identical = '<span id="author-a" hidden>Shared author words</span><span id="author-b" hidden>Shared author words</span>';
+    const newHelp = "Updated release help";
+    const origin = exactElement("composition-origin");
+    await driver.mount(fixture(`<div id="author-container">${identical}</div><div id="composition-origin">${buttonMarkup()}</div>` + tooltipMarkup("")));
+    const standalone = await read();
+    await move(trigger, tooltip);
+    const attached = await read();
+    await hold("original-first-author", authors[0]);
+    await tooltipFixture(driver, { action: "children", element: exactElement("author-container"), markup: identical });
+    await set(trigger, descriptionAttribute, authoredIds);
+    const replacement = await read();
+    const oldAuthor = await read(trigger, tooltip, [{ held: "original-first-author" }]);
+    await set(tooltip, "text", newHelp);
+    const updated = await read();
+    await set(tooltip, "text", "");
+    const empty = await read();
+    await set(tooltip, "text", tooltipText);
+    const restored = await read();
+    await set(tooltip, "describes", null);
+    const disabled = await read();
+    await move(trigger, origin);
+    const released = await read();
+
+    expect(standalone.ax?.description).toMatch(/^Shared author words(?: Shared author words)?$/);
+    expect(new Set(authoredObjects(standalone)).size).toBe(2);
+    expect(standalone.native?.refs).toEqual(standalone.authors);
+    expect(relation(attached)).toEqual([...authoredObjects(standalone), ownedObject(attached)?.identity]);
+    expect(ownedObject(attached)).toMatchObject({ text: tooltipText, connected: true });
+    expect(attached.ax?.description).toBe(`${standalone.ax?.description ?? ""} ${tooltipText}`);
+    expect(oldAuthor.authors.map(({ identity, id, connected }) => ({ identity, id, connected }))).toEqual([
+      { identity: standalone.authors[0]?.identity, id: "author-a", connected: false },
+    ]);
+    expect(oldAuthor.authors[0]?.root).not.toBe(standalone.authors[0]?.root);
+    expect(replacement.authors.map(({ id, text }) => ({ id, text }))).toEqual(standalone.authors.map(({ id, text }) => ({ id, text })));
+    expect(authoredObjects(replacement)).not.toEqual(authoredObjects(standalone));
+    expect(replacement.native?.refs).toEqual([...replacement.authors, ownedObject(attached)]);
+    expect(updated.native?.refs).toEqual([...replacement.authors, ownedObject(updated)]);
+    expect(ownedObject(updated)).toEqual({ ...ownedObject(attached), text: newHelp });
+    expect(updated.ax?.description).toBe(`${standalone.ax?.description ?? ""} ${newHelp}`);
+    expect(relation(restored)).toEqual([...authoredObjects(replacement), ownedObject(restored)?.identity]);
+    expect(ownedObject(restored)).toMatchObject({ text: tooltipText, connected: true });
+    for (const detached of [empty, disabled, released]) {
+      expect(detached.native?.refs).toEqual(replacement.authors);
+      expect(detached.tooltip?.managed).toEqual([]);
+      expect(axDescription(detached)).toEqual(axDescription(standalone));
+      expect(authorState(detached)).toEqual({ raw: null, mirror: authoredIds });
+      expect(descriptionIds(detached)).not.toContain(ownedObject(attached)?.id);
+    }
+  });
+
+  const authorTitle = "Native title detail";
+  for (const { label, attributes, name, baseDescription, declaredIds, fallback } of [
+    { label: "title as description", attributes: `aria-label="${triggerName}" title="${authorTitle}"`, name: triggerName, baseDescription: authorTitle, declaredIds: null, fallback: true },
+    { label: "author ID precedence over title", attributes: `aria-label="${triggerName}" title="${authorTitle}" aria-describedby="${authoredIds}"`, name: triggerName, baseDescription: authored, declaredIds: authoredIds, fallback: false },
+    { label: "title as name", attributes: `title="${authorTitle}"`, name: authorTitle, baseDescription: "", declaredIds: null, fallback: false },
+  ]) {
+    it(`preserves ${label} before, during and after the exact tooltip contribution`, async () => {
+      await driver.pointer([rest]);
+      await driver.mount(fixture(authorMarkup + `<div id="composition-origin">${buttonMarkup(attributes)}</div>` + tooltipMarkup("")));
+      const references = declaredIds === null ? [] : authors;
+      const origin = exactElement("composition-origin");
+      const baseline = await read(trigger, tooltip, references);
+      await move(trigger, tooltip);
+      const attached = await read(trigger, tooltip, references);
+      const painted = await hoverButton();
+      const shown = await read(trigger, tooltip, references);
+      await driver.pointer([rest]);
+      const dismissed = await read(trigger, tooltip, references);
+      await move(trigger, origin);
+      const released = await read(trigger, tooltip, references);
+
+      const extended = baseDescription === "" ? tooltipText : `${baseDescription} ${tooltipText}`;
+      expect(painted).toBe(true);
+      expect(shown.tooltip?.bubble).toEqual({ open: true, painted: true, text: tooltipText });
+      expect(dismissed.tooltip?.bubble.painted).toBe(false);
+      expect([baseline, attached, shown, dismissed, released].map(axDescription)).toEqual([
+        customButton(baseDescription, name), customButton(extended, name), customButton(extended, name),
+        customButton(extended, name), customButton(baseDescription, name),
+      ]);
+      expect([baseline, attached, shown, dismissed, released].map(({ native }) => native?.title)).toEqual(Array.from({ length: 5 }, () => authorTitle));
+      expect([baseline, attached, shown, dismissed, released].map(authorState)).toEqual(Array.from({ length: 5 }, () => ({ raw: null, mirror: declaredIds })));
+      expect([baseline.native?.refs, released.native?.refs]).toEqual([baseline.authors, baseline.authors]);
+      const privateTitle = fallback ? attached.native?.refs[0] : undefined;
+      const anchor = privateTitle === undefined ? null : { text: privateTitle.text, connected: privateTitle.connected };
+      expect(anchor).toEqual(fallback ? { text: authorTitle, connected: true } : null);
+      const order = fallback ? [privateTitle, ownedObject(attached)] : [...baseline.authors, ownedObject(attached)];
+      expect(ownedObject(attached)).toMatchObject({ connected: true, text: tooltipText, root: attached.trigger.root });
+      expect([attached.native?.refs, shown.native?.refs, dismissed.native?.refs]).toEqual([order, order, order]);
+      expect([attached, shown, dismissed].map(ownedObject)).toEqual(Array.from({ length: 3 }, () => ownedObject(attached)));
+      expect(released.tooltip?.managed).toEqual([]);
+      expect(descriptionIds(released)).not.toContain(ownedObject(attached)?.id);
+    });
+  }
+
+  it("unlinks a detached trigger, describes its replacement and transfers that replacement to a new owner", async () => {
+    const nextTooltip = exactElement("composition-next-tip");
+    const replacement = exactElement("composition-replacement");
+    const nextText = "A different owner offers this help";
+    await driver.mount(fixture(authorMarkup + `<div id="composition-outside">${buttonMarkup(undefined, "composition-replacement")}</div>`
+      + tooltipMarkup(buttonMarkup()) + tooltipMarkup("", nextText, true, "composition-next-tip")));
+    const initial = await read();
+    await hold("detached-trigger", trigger);
+    await watch(tooltip, false);
+    await move({ held: "detached-trigger" }, null);
+    const detached = await read({ held: "detached-trigger" });
+    await move({ held: "detached-trigger" }, exactElement("composition-outside"));
+    const reconnected = await read({ held: "detached-trigger" });
+    await move({ held: "detached-trigger" }, tooltip);
+    const reassigned = await read({ held: "detached-trigger" });
+    const outgoing = document.getElementById(buttonId);
+    const incoming = document.getElementById("composition-replacement");
+    if (outgoing === null || incoming === null) throw new Error("missing real outgoing or incoming trigger fixture");
+    outgoing.replaceWith(incoming);
+    await driver.setAttribute("tt", "data-wait", "");
+    const replaced = await read({ held: "detached-trigger" });
+    const replacementRead = await read(replacement);
+    await move(replacement, nextTooltip);
+    const transferred = await read(replacement, nextTooltip);
+    const previousOwner = await read(replacement, tooltip);
+
+    expect(initial.native?.refs).toEqual([...initial.authors, ownedObject(initial)]);
+    expect(ownedObject(initial)).toMatchObject({ connected: true, text: tooltipText });
+    expect(detached.trigger).toMatchObject({ identity: initial.trigger.identity, connected: false });
+    expect(detached.ax).toBeNull();
+    expect(detached.native?.refs.map(({ identity }) => identity)).not.toContain(ownedObject(initial)?.identity);
+    expect(detached.tooltip?.slotEvents).toEqual([expect.objectContaining({ trusted: true, blocked: false, assigned: [] })]);
+    expect(reconnected.trigger).toEqual(initial.trigger);
+    expect(reconnected.native?.identity).toBe(initial.native?.identity);
+    expect(reconnected.native?.refs).toEqual(initial.authors);
+    expect(axDescription(reconnected)).toEqual(customButton(authored));
+    expect(reconnected.tooltip?.managed).toEqual([]);
+    expect(descriptionIds(reconnected)).not.toContain(ownedObject(initial)?.id);
+    expect(reassigned.native?.refs).toEqual([...initial.authors, ownedObject(reassigned)]);
+    expect(ownedObject(reassigned)).toMatchObject({ connected: true, text: tooltipText });
+    expect(replaced.trigger).toMatchObject({ identity: initial.trigger.identity, connected: false });
+    expect(relation(replaced)).not.toContain(ownedObject(reassigned)?.identity);
+    expect(replacementRead.trigger.identity).not.toBe(initial.trigger.identity);
+    expect(replacementRead.native?.refs).toEqual([...initial.authors, ownedObject(replacementRead)]);
+    expect(replacementRead.tooltip?.assigned).toEqual([assignedNode(replacementRead)]);
+    expect(axDescription(replacementRead)).toEqual(customButton(`${authored} ${tooltipText}`));
+    expect(transferred.trigger).toEqual(replacementRead.trigger);
+    expect(transferred.native?.identity).toBe(replacementRead.native?.identity);
+    expect(transferred.native?.refs).toEqual([...initial.authors, ownedObject(transferred)]);
+    expect(ownedObject(transferred)).toMatchObject({ text: nextText, connected: true });
+    expect(ownedObject(transferred)?.identity).not.toBe(ownedObject(replacementRead)?.identity);
+    expect(axDescription(transferred)).toEqual(customButton(`${authored} ${nextText}`));
+    expect(previousOwner.tooltip?.managed).toEqual([]);
+    expect(descriptionIds(transferred)).not.toContain(ownedObject(replacementRead)?.id);
+    expect([reconnected, replacementRead, transferred].map(authorState)).toEqual(Array.from({ length: 3 }, () => ({ raw: null, mirror: authoredIds })));
+  });
+
+  it("keeps the exact new owner's supplement when an old owner cleans up after transfer", async () => {
+    const newOwner = exactElement("composition-next-tip");
+    const nextText = "Matching text from two owners";
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup(), nextText) + tooltipMarkup("", nextText, true, "composition-next-tip")));
+    const original = await read();
+    expect(original.native?.refs).toEqual([...original.authors, ownedObject(original)]);
+    expect(authorState(original)).toEqual({ raw: null, mirror: authoredIds });
+    await hold("late-old-owner", tooltip);
+    await watch(tooltip, true);
+    try {
+      await move(trigger, newOwner);
+      const oldBefore = await read(trigger, tooltip);
+      const newBefore = await read(trigger, newOwner);
+      await move({ held: "late-old-owner" }, null);
+      const oldAfter = await read(trigger, { held: "late-old-owner" });
+      const newAfter = await read(trigger, newOwner);
+
+      expect(oldBefore.tooltip?.slotEvents).toEqual([expect.objectContaining({ trusted: true, blocked: true, assigned: [] })]);
+      expect(oldBefore.tooltip?.managed).toEqual([ownedObject(original)]);
+      expect(oldBefore.tooltip?.connected).toBe(true);
+      expect(newBefore.tooltip?.assigned).toEqual([assignedNode(original)]);
+      expect(ownedObject(newBefore)).toMatchObject({ text: nextText, connected: true });
+      expect(ownedObject(newBefore)?.identity).not.toBe(ownedObject(original)?.identity);
+      expect(newBefore.native?.refs).toEqual([...original.authors, ownedObject(newBefore)]);
+      expect(oldAfter.tooltip?.connected).toBe(false);
+      expect(oldAfter.tooltip?.managed).toEqual([]);
+      expect(newAfter.trigger).toEqual(original.trigger);
+      expect(newAfter.native?.identity).toBe(original.native?.identity);
+      expect(newAfter.native?.refs).toEqual([...original.authors, ownedObject(newBefore)]);
+      expect(ownedObject(newAfter)).toEqual(ownedObject(newBefore));
+      expect(axDescription(newAfter)).toEqual(customButton(`${authored} ${nextText}`));
+      expect(authorState(newAfter)).toEqual({ raw: null, mirror: authoredIds });
+      expect(descriptionIds(newAfter)).not.toContain(ownedObject(original)?.id);
+    } finally {
+      await tooltipFixture(driver, { action: "unwatchSlot", tooltip: { held: "late-old-owner" } });
+    }
+  });
+
+  for (const mode of ["open", "closed"] as const) {
+    it(`links the exact author objects and supplement in a real ${mode} authored shadow root and unlinks cleanly`, async () => {
+      const shadowHost = exactElement("composition-author-root");
+      const root = "authored";
+      const rootedButton = exactElement(buttonId, root);
+      const rootedTooltip = exactElement(tooltipId, root);
+      const rootedAuthors = [exactElement("author-a", root), exactElement("author-b", root)];
+      const origin = exactElement("composition-root-origin", root);
+      const decoy = exactElement("author-a");
+      await driver.mount(fixture('<span id="author-a" hidden>Document decoy detail</span><div id="composition-author-root"></div>'));
+      await tooltipFixture(driver, {
+        action: "root", host: shadowHost, name: root, mode,
+        markup: authorMarkup + `<div id="composition-root-origin">${buttonMarkup()}</div>` + tooltipMarkup(""),
+      });
+      const baseline = await read(rootedButton, rootedTooltip, [...rootedAuthors, decoy]);
+      await move(rootedButton, rootedTooltip);
+      const attached = await read(rootedButton, rootedTooltip, rootedAuthors);
+      await set(rootedTooltip, "describes", null);
+      const unlinked = await read(rootedButton, rootedTooltip, rootedAuthors);
+      await hold("rooted-trigger", rootedButton);
+      await move({ held: "rooted-trigger" }, null);
+      const removed = await read({ held: "rooted-trigger" }, rootedTooltip, rootedAuthors);
+      await move({ held: "rooted-trigger" }, origin);
+      const reunited = await read(rootedButton, rootedTooltip, rootedAuthors);
+
+      expect(baseline.native?.refs).toEqual(baseline.authors.slice(0, 2));
+      expect(baseline.authors[2]).toMatchObject({ id: "author-a", text: "Document decoy detail", connected: true });
+      expect(baseline.authors[2]?.root).not.toBe(baseline.trigger.root);
+      expect(baseline.native?.root).not.toBe(baseline.trigger.root);
+      expect(attached.trigger).toEqual(baseline.trigger);
+      expect(attached.tooltip?.assigned).toEqual([assignedNode(baseline)]);
+      expect(attached.tooltip?.root).toBe(baseline.trigger.root);
+      expect(attached.authors).toEqual(baseline.authors.slice(0, 2));
+      expect(attached.authors.map(({ root, connected }) => ({ root, connected }))).toEqual([
+        { root: baseline.trigger.root, connected: true }, { root: baseline.trigger.root, connected: true },
+      ]);
+      expect(ownedObject(attached)).toMatchObject({ root: baseline.trigger.root, connected: true, text: tooltipText });
+      expect(attached.native?.refs).toEqual([...baseline.authors.slice(0, 2), ownedObject(attached)]);
+      expect(axDescription(attached)).toEqual(customButton(`${authored} ${tooltipText}`));
+      expect(removed.trigger).toMatchObject({ identity: baseline.trigger.identity, connected: false });
+      expect(removed.ax).toBeNull();
+      for (const result of [unlinked, reunited]) {
+        expect(result.trigger).toEqual(baseline.trigger);
+        expect(result.native?.identity).toBe(baseline.native?.identity);
+        expect(result.native?.refs).toEqual(baseline.authors.slice(0, 2));
+        expect(result.tooltip?.managed).toEqual([]);
+        expect(axDescription(result)).toEqual(customButton(authored));
+        expect(descriptionIds(result)).not.toContain(ownedObject(attached)?.id);
+      }
+      expect([baseline, attached, unlinked, reunited].map(authorState)).toEqual(Array.from({ length: 4 }, () => ({ raw: null, mirror: authoredIds })));
+    });
+  }
+
+  it("refuses the exact old supplement when a reached old-owner refresh follows a move to another authored root", async () => {
+    const movedRoot = "destination";
+    const oldTooltipHost = exactElement(tooltipId, "source");
+    const oldButton = exactElement(buttonId, "source");
+    const nextButton = exactElement(buttonId, movedRoot);
+    const nextAuthors = [exactElement("author-a", movedRoot), exactElement("author-b", movedRoot)];
+    const oldRefresh = "The old owner refreshed its actual text";
+    await driver.mount(fixture('<div id="source-root"></div><div id="destination-root"></div>'));
+    await tooltipFixture(driver, {
+      action: "root", host: exactElement("source-root"), name: "source", mode: "open", markup: authorMarkup + tooltipMarkup(buttonMarkup()),
+    });
+    await tooltipFixture(driver, {
+      action: "root", host: exactElement("destination-root"), name: movedRoot, mode: "open",
+      markup: '<span id="author-a" hidden>Destination first detail</span><span id="author-b" hidden>Destination second detail</span><div id="destination"></div>',
+    });
+    const sourceAuthors = [exactElement("author-a", "source"), exactElement("author-b", "source")];
+    const original = await read(oldButton, oldTooltipHost, sourceAuthors);
+    expect(original.native?.refs).toEqual([...original.authors, ownedObject(original)]);
+    expect(axDescription(original)).toEqual(customButton(`${authored} ${tooltipText}`));
+    expect(ownedObject(original)).toMatchObject({ connected: true, root: original.trigger.root, text: tooltipText });
+    await watch(oldTooltipHost, true);
+    try {
+      await move(oldButton, exactElement("destination", movedRoot));
+      const relocated = await read(nextButton, oldTooltipHost, nextAuthors);
+      await set(oldTooltipHost, "text", oldRefresh);
+      const refreshed = await read(nextButton, oldTooltipHost, nextAuthors);
+
+      expect(relocated.tooltip?.slotEvents).toEqual([expect.objectContaining({ trusted: true, blocked: true, assigned: [] })]);
+      expect(refreshed.tooltip?.slotEvents).toEqual(relocated.tooltip?.slotEvents);
+      expect(refreshed.tooltip?.assigned).toEqual([]);
+      expect(refreshed.tooltip?.bubble.text).toBe(oldRefresh);
+      expect(refreshed.tooltip).toMatchObject({ identity: original.tooltip?.identity, root: original.trigger.root, connected: true });
+      expect(refreshed.trigger).toEqual(relocated.trigger);
+      expect(refreshed.trigger.identity).toBe(original.trigger.identity);
+      expect(refreshed.trigger.root).not.toBe(original.trigger.root);
+      expect(refreshed.native?.identity).toBe(original.native?.identity);
+      expect(refreshed.authors.map(({ root, connected }) => ({ root, connected }))).toEqual([
+        { root: refreshed.trigger.root, connected: true }, { root: refreshed.trigger.root, connected: true },
+      ]);
+      expect(authoredObjects(refreshed)).not.toEqual(authoredObjects(original));
+      expect(refreshed.native?.refs).toEqual(refreshed.authors);
+      expect(axDescription(refreshed)).toEqual(customButton("Destination first detail Destination second detail"));
+      expect(descriptionIds(refreshed)).not.toContain(ownedObject(original)?.id);
+      expect(authorState(refreshed)).toEqual({ raw: null, mirror: authoredIds });
+    } finally {
+      await tooltipFixture(driver, { action: "unwatchSlot", tooltip: oldTooltipHost });
+    }
+  });
+
+  it("keeps author-only anchor state and restores description on a new inner button without another slot event", async () => {
+    const href = "/release-settings";
+    const origin = exactElement("composition-origin");
+    await driver.mount(fixture(authorMarkup + `<div id="composition-origin">${buttonMarkup(`aria-label="${triggerName}" aria-describedby="${authoredIds}" href="${href}"`)}</div>` + tooltipMarkup("")));
+    const linkAlone = await read();
+    await set(trigger, "href", null);
+    await move(trigger, tooltip);
+    const original = await read();
+    await watch(tooltip, false);
+    try {
+      await set(trigger, "href", href);
+      const linked = await read();
+      await set(trigger, "href", null);
+      const restored = await read();
+      await move(trigger, origin);
+      const released = await read();
+
+      expect(linkAlone.native).toMatchObject({ tag: "a", href, refs: linkAlone.authors });
+      expect(axDescription(linkAlone)).toEqual({ role: "link", name: triggerName, description: authored });
+      expect(original.native).toMatchObject({ tag: "button", href: null, refs: [...linkAlone.authors, ownedObject(original)] });
+      expect(axDescription(original)).toEqual(customButton(`${authored} ${tooltipText}`));
+      expect(ownedObject(original)).toMatchObject({ connected: true, root: original.trigger.root, text: tooltipText });
+      expect(linked.native).toMatchObject({ tag: "a", href, refs: linkAlone.authors });
+      expect(axDescription(linked)).toEqual(axDescription(linkAlone));
+      expect(descriptionIds(linked)).not.toContain(ownedObject(original)?.id);
+      expect(restored.native).toMatchObject({ tag: "button", href: null, refs: [...linkAlone.authors, ownedObject(restored)] });
+      expect(new Set([original.native?.identity, linked.native?.identity, restored.native?.identity]).size).toBe(3);
+      expect(ownedObject(restored)).toMatchObject({ connected: true, root: original.trigger.root, text: tooltipText });
+      expect(axDescription(restored)).toEqual(customButton(`${authored} ${tooltipText}`));
+      expect([linked.trigger, restored.trigger, released.trigger]).toEqual([original.trigger, original.trigger, original.trigger]);
+      expect([linked.tooltip?.assigned, restored.tooltip?.assigned]).toEqual([[assignedNode(original)], [assignedNode(original)]]);
+      expect([linked.tooltip?.slotEvents, restored.tooltip?.slotEvents]).toEqual([[], []]);
+      expect([original, linked, restored, released].map(authorState)).toEqual(Array.from({ length: 4 }, () => ({ raw: null, mirror: authoredIds })));
+      expect(released.native?.identity).toBe(restored.native?.identity);
+      expect(released.native?.refs).toEqual(linkAlone.authors);
+      expect(axDescription(released)).toEqual(customButton(authored));
+      expect(released.tooltip?.managed).toEqual([]);
+      expect(descriptionIds(released)).not.toContain(ownedObject(restored)?.id);
+    } finally {
+      await tooltipFixture(driver, { action: "unwatchSlot", tooltip });
+    }
+  });
 });
