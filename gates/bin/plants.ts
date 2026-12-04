@@ -8,6 +8,7 @@
 // gates/lib/plant-judge.ts and the runner of gates/lib/plant-runner.ts; realTools() only hands it the file system, the
 // plant builders of gates/lib/plant-repo.ts and gate processes (the process boundary, run end to end by
 // gates/test/integration/plants.test.ts).
+import { createHash } from "node:crypto";
 import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -19,8 +20,8 @@ import { emit, formatFinding, plural } from "../lib/findings.ts";
 import { gateKeysProblem, judgePlant, parsePlant, plantFilesProblem, storybookGates } from "../lib/plant-judge.ts";
 import type { Plant, PlantRun } from "../lib/plant-judge.ts";
 import { buildCommitRepo, buildMutationRepo, buildRepoTree, buildTrackedTree, carriesConfiguration, parseDelta } from "../lib/plant-repo.ts";
-import { affectedPlants, containerDecision, gateRunsAtOnce, limiter, needsEngine, otherShardSize, plantSeconds, plantShards, plantTimeNote, runPlant, shardSize } from "../lib/plant-runner.ts";
-import type { RunnerTools, VisualCopyTools } from "../lib/plant-runner.ts";
+import { affectedPlants, containerDecision, errorText, gateRunsAtOnce, limiter, needsEngine, otherShardSize, plantGateObservationKey, plantObservation, plantSeconds, plantShards, plantTimeNote, runPlant, shardSize } from "../lib/plant-runner.ts";
+import type { PlantObservationSink, RunnerTools, VisualCopyTools } from "../lib/plant-runner.ts";
 import { affectedInCiFindings, checkRegistry, ciJobs, parseRegistry, plantJob, shardInPlantCheckFindings, skipContainerFindings } from "../lib/registry.ts";
 import type { Gate } from "../lib/registry.ts";
 import { runTool } from "../lib/spawn.ts";
@@ -61,6 +62,7 @@ export interface PlantTools {
   readonly reports?: (dir: string) => Promise<ReadonlyMap<string, string>>;
   /** The paths changed since a base commit, POSIX and relative to the root, or the cause they cannot be read (op 016). */
   readonly changed?: (base: string) => Promise<{ readonly paths: readonly string[] } | { readonly cause: string }>;
+  readonly observation?: PlantObservationSink;
 }
 
 /** The rule of a plant that did not do what it expects. */
@@ -194,6 +196,7 @@ interface PlantSet {
    * only these are judged and counted; absent: all.
    */
   readonly selected?: ReadonlySet<string> | undefined;
+  readonly collect?: (path: string, plant: Plant) => void;
 }
 
 /** One judged plant of a shard report (contracts/plants.md § Shards). */
@@ -236,6 +239,7 @@ async function judgeAll(
     const plant = await loadPlant(path, set.gate, tools);
     if (typeof plant === "string") return [plant];
     seen.add(plant.expect);
+    set.collect?.(path, plant);
     if (set.reported !== undefined) return set.reported.get(path) ?? [];
     if (!judged(path)) return undefined;
     const decision = set.decide === undefined ? "run" : await set.decide(plant);
@@ -529,7 +533,7 @@ async function judgeRun(
 ): Promise<Outcome> {
   const { only, reported, selected } = options;
   const whole = only === undefined;
-  const problems = contract === undefined ? [] : registryFindings(registry, workflow, contract, { registryPath, workflowPath, contractPath: ciContractPath }).map(formatFinding);
+  const problems = await liveFindings(registry, workflow, contract, tools, whole);
   // 006 research.md R-07: --skip-container leaves out every visual plant; otherwise the engines the visual plants are
   // given are probed once, before the first plant that needs one, and a plant that needs a missing engine is not run.
   const skipContainer = context.args.includes("--skip-container");
@@ -537,11 +541,6 @@ async function judgeRun(
   const engines = (): Promise<boolean> => (probed ??= tools.probe?.() ?? Promise.resolve(true));
   const decide = async (gate: Gate, plant: Plant): Promise<"run" | "skip" | "not-run"> =>
     containerDecision(gate.id, plant, { skipContainer, engines: skipContainer || !needsEngine(gate.id, plant) || (await engines()) });
-  const registered = new Set(registry.map((gate) => gate.id));
-  for (const dir of whole ? [...(await tools.dirs(plantsDir))].sort() : []) {
-    if (dir === plantJob || registered.has(dir)) continue;
-    problems.push(`${plantsDir}/${dir}: ${gateId}: unknown-gate: plants of ${dir}, which has no registry entry`);
-  }
   const note = (line: string): void => {
     io.err(line);
   };
@@ -556,7 +555,11 @@ async function judgeRun(
   const judgedSets: Judged[] = [];
   for (const gate of registry) judgedSets.push(await (together.get(gate.id) ?? judgeGate(gate, true)));
   judgedSets.push(
-    await judgeAll({ ...registrySet, only, reported, selected }, tools, async (plant, path) => judgePlant(gateId, plant, await registryRun(path, tools)), note),
+    await judgeAll({ ...registrySet, only, reported, selected }, tools, async (plant, path) => {
+      const run = await registryRun(path, tools);
+      if (tools.observation?.caseId === plantName(path)) await tools.observation.atomic(path, gateId, run);
+      return judgePlant(gateId, plant, run);
+    }, note),
   );
   return {
     count: judgedSets.reduce((sum, judged) => sum + judged.count, 0),
@@ -565,6 +568,55 @@ async function judgeRun(
     notRun: judgedSets.flatMap((judged) => judged.notRun),
     plants: judgedSets.flatMap((judged) => judged.plants),
   };
+}
+
+async function liveFindings(registry: readonly Gate[], workflow: string, contract: string | undefined, tools: PlantTools, whole: boolean): Promise<string[]> {
+  const problems = contract === undefined ? [] : registryFindings(registry, workflow, contract, { registryPath, workflowPath, contractPath: ciContractPath }).map(formatFinding);
+  const registered = new Set(registry.map((gate) => gate.id));
+  for (const dir of whole ? [...(await tools.dirs(plantsDir))].sort() : []) {
+    if (dir !== plantJob && !registered.has(dir)) problems.push(`${plantsDir}/${dir}: ${gateId}: unknown-gate: plants of ${dir}, which has no registry entry`);
+  }
+  return problems;
+}
+
+export interface LivePlantCase {
+  readonly gate: string;
+  readonly path: string;
+  readonly plant: Plant;
+}
+
+/** The whole-tree checks used by the ordinary gate, without spawning any of the case commands. */
+export async function inspectHostedPlants(root: string): Promise<{ cause: string } | {
+  readonly cases: ReadonlyMap<string, LivePlantCase>;
+  readonly findings: readonly string[];
+  readonly inputDigests: { readonly registry: string; readonly workflow: string; readonly contract: string };
+}> {
+  const io: Io = { cwd: root, env: process.env, out: () => undefined, err: () => undefined };
+  const tools = realTools(root, io);
+  const unable = (cause: string) => ({ cause: `${gateId}: could not run: ${cause}` });
+  const read = async (path: string) => (await readRegistryInput(root, path)) ?? { cause: `${path} is missing; restore it from git` };
+  const registryText = await read(registryPath);
+  if (typeof registryText !== "string") return unable(registryText.cause);
+  const workflow = await read(workflowPath);
+  if (typeof workflow !== "string") return unable(workflow.cause);
+  let registry: readonly Gate[];
+  try {
+    registry = parseRegistry(registryText);
+  } catch (error) {
+    return unable(`${errorText(error)}; fix ${registryPath}`);
+  }
+  const contract = await read(ciContractPath);
+  if (typeof contract !== "string") return unable(contract.cause);
+  const findings = await liveFindings(registry, workflow, contract, tools, true);
+  const cases = new Map<string, LivePlantCase>();
+  const selected = new Set<string>();
+  for (const set of [...registry.map(gateSet), registrySet]) {
+    const collect = (path: string, plant: Plant): void => { cases.set(plantName(path), { gate: set.gate, path, plant }); };
+    const inspected = await judgeAll({ ...set, selected, serial: true, collect }, tools, () => Promise.resolve(undefined), io.err);
+    findings.push(...inspected.problems);
+  }
+  const hash = (text: string): string => createHash("sha256").update(text).digest("hex");
+  return { cases, findings, inputDigests: { registry: hash(registryText), workflow: hash(workflow), contract: hash(contract) } };
 }
 
 /** The captures copy of failing visual pass plants (006 research.md R-11), with the job's environment. */
@@ -615,7 +667,7 @@ function visualCopyTools(io: Io): VisualCopyTools {
 
 /** The builders and gate processes of the repository at `root`. */
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
-function runnerTools(root: string, io: Io): RunnerTools {
+function runnerTools(root: string, io: Io, observation?: PlantObservationSink): RunnerTools {
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
   return {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
@@ -636,7 +688,8 @@ function runnerTools(root: string, io: Io): RunnerTools {
       workspace: (plant, into) => cp(plant, into, { recursive: true }).then(() => rm(join(into, "plant.json"))).then(() => ({})),
     },
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
-    run: (command, args) => runTool(command, args, root, io.env),
+    run: (command, args, observationKey) => runTool(command, args, root,
+      observationKey === undefined ? io.env : { ...io.env, [plantGateObservationKey]: observationKey }),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     node: process.execPath,
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants-robustness.test.ts "%s: the change is consistent, and every plant keeps its outcome"
@@ -647,6 +700,7 @@ function runnerTools(root: string, io: Io): RunnerTools {
     env: io.env,
     // Stryker disable next-line all: process boundary, covered by gate:plants in CI: a failing visual pass plant's captures under storybook/.visual/plants/ (research.md R-11)
     visual: visualCopyTools(io),
+    ...(observation === undefined ? {} : { observation }),
   };
 }
 
@@ -672,13 +726,14 @@ async function readRegistryInput(root: string, path: string): Promise<RegistryIn
 
 /** The file system and gate processes of the repository at `root`. */
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
-function realTools(root: string, io: Io): PlantTools {
+function realTools(root: string, io: Io, observation?: PlantObservationSink): PlantTools {
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
   const limit = limiter(gateRunsAtOnce(availableParallelism()));
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
-  const runner = runnerTools(root, io);
+  const runner = runnerTools(root, io, observation);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
   return {
+    ...(observation === undefined ? {} : { observation }),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     read: (path) => readFile(join(root, path), "utf8").catch(() => undefined),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected rejects a present but unreadable %s override without borrowing the shared contract"
@@ -739,8 +794,18 @@ function realTools(root: string, io: Io): PlantTools {
 export async function run(argv: readonly string[], io: Io): Promise<number> {
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
   const context = parseArgs(argv, io.cwd);
+  let observation: PlantObservationSink | undefined;
+  try {
+    observation = await plantObservation(context.root, io.env);
+  } catch (error) {
+    return emit({ exit: 2, cause: `${gateId}: could not run: ${errorText(error)}` }, io.out, io.err);
+  }
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
-  return plants(context, realTools(context.root, io), io);
+  const status = await plants(context, realTools(context.root, io, observation), io);
+  if (observation !== undefined && !observation.complete() && status !== 2) {
+    return emit({ exit: 2, cause: `${gateId}: could not run: no observation for ${observation.caseId}` }, io.out, io.err);
+  }
+  return status;
 }
 
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"

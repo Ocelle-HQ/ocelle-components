@@ -3,13 +3,19 @@
 // filled in, run with the current Node for `node`, the plant's keyed locations resolved in the built tree (002
 // contracts/gates.md § Keyed locations), and the directory removed again; plus the limit on gate runs at once. The decisions (which builder, which placeholder values, the output lines, the limit) are here and tested in
 // process (gates/test/plant-runner.test.ts) with doubles for the tools; gates/bin/plants.ts gives the real ones.
-import { join, posix } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { lstat, readFile, readdir, writeFile } from "node:fs/promises";
+import { dirname, join, posix, resolve } from "node:path";
 import { ciContractPath } from "./ci-checks-contract.ts";
+import { formatFinding, oneLine } from "./findings.ts";
+import type { GateResult } from "./findings.ts";
 import { plantArgs } from "./plant-judge.ts";
 import type { ExpectedFinding, Plant, PlantRun } from "./plant-judge.ts";
 import { baselineName } from "./visual-verdict.ts";
 import type { StoryTheme } from "./visual-verdict.ts";
 import type { Gate, PlantForm } from "./registry.ts";
+import { runTool } from "./spawn.ts";
 import type { ToolRun } from "./spawn.ts";
 import { pairLines, tokenLines } from "./token-source.ts";
 
@@ -28,7 +34,7 @@ export interface RunnerTools {
   /** Builds a plant (absolute path) into a directory, by plant form, as its parsed plant.json asks. */
   readonly build: Readonly<Record<PlantForm, (plant: string, into: string, spec: Plant) => Promise<BuiltRepo>>>;
   /** Runs a command in the repository root. */
-  readonly run: (command: string, args: readonly string[]) => Promise<ToolRun>;
+  readonly run: (command: string, args: readonly string[], observationKey?: string) => Promise<ToolRun>;
   /** The executable that runs `node` (the current Node). */
   readonly node: string;
   /** Reads a file (absolute path); undefined when it does not exist. */
@@ -39,6 +45,177 @@ export interface RunnerTools {
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** The tools of the captures copy of a failing visual pass plant (006 research.md R-11); absent: no copy. */
   readonly visual?: VisualCopyTools;
+  readonly observation?: PlantObservationSink;
+}
+
+type ObservationEnv = Readonly<Record<string, string | undefined>>;
+export const plantGateObservationKey = "OCELLE_PLANTS_GATE_OBSERVATION_KEY";
+const tokenPattern = /^[a-f0-9]{64}$/u;
+const objectIdPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
+const casePattern = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/u;
+const digest = (value: string | Uint8Array): string => createHash("sha256").update(value).digest("hex");
+
+export interface PlantCheckout {
+  readonly commit: string;
+  readonly tree: string;
+  readonly parents: readonly string[];
+}
+
+export type PlantStage = "inputs" | "build" | "capture" | "render" | "audit" | "evaluate";
+
+export interface PlantWork {
+  readonly key: string;
+  readonly outcome: string;
+  readonly result: object;
+}
+
+export interface PlantGateObserver {
+  readonly reach: (stage: PlantStage) => void;
+  readonly observe: (work: PlantWork) => void;
+  readonly finish: (result: GateResult) => void;
+}
+
+interface ObservationRequest {
+  readonly checkout: PlantCheckout;
+  readonly runId: number;
+  readonly attempt: number;
+  readonly jobId: number;
+  readonly caseId: string;
+  readonly inputDigest: string;
+}
+
+export interface PlantObservationSink {
+  readonly caseId: string;
+  readonly capture: (path: string, gate: string, into: string, key: string, run: PlantRun) => Promise<void>;
+  readonly atomic: (path: string, gate: string, run: PlantRun) => Promise<void>;
+  readonly complete: () => boolean;
+}
+
+function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function positiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+export function isPlantCheckout(value: unknown): value is PlantCheckout {
+  const oid = (id: unknown): boolean => typeof id === "string" && objectIdPattern.test(id);
+  return object(value) && oid(value.commit) && oid(value.tree) && Array.isArray(value.parents) && value.parents.every(oid);
+}
+
+export function samePlantCheckout(actual: PlantCheckout, expected: PlantCheckout): boolean {
+  return actual.commit === expected.commit && actual.tree === expected.tree && actual.parents.join(" ") === expected.parents.join(" ");
+}
+
+export async function currentPlantCheckout(root: string, env: ObservationEnv): Promise<PlantCheckout> {
+  const git = await runTool("git", ["show", "-s", "--format=%H%n%T%n%P", "HEAD"], root, env);
+  const [commit, tree, parents = ""] = git.stdout.split("\n");
+  const checkout = { commit, tree, parents: parents.split(" ").filter(Boolean) };
+  if (git.exitCode !== 0 || !isPlantCheckout(checkout)) throw new Error("cannot verify the tested Plants checkout");
+  const status = await runTool("git", ["diff", "--quiet", "HEAD", "--"], root, env);
+  if (status.exitCode !== 0) throw new Error("tested Plants checkout has changed tracked inputs");
+  return checkout;
+}
+
+/** Compatibility digest for the v1 envelope, alongside a lossless fingerprint for the actual case fixture files. */
+export async function plantInputDigests(root: string, caseId: string): Promise<{ inputDigest: string; inputBytesDigest: string }> {
+  if (!casePattern.test(caseId)) throw new Error("invalid Plants observation case identity");
+  const parent = `gates/plants/${caseId}`;
+  const directory = join(root, parent);
+  const entries = await readdir(directory, { recursive: true, withFileTypes: true });
+  if (entries.some((entry) => !entry.isFile() && !entry.isDirectory())) throw new Error(`${caseId}: case inputs must be regular files and directories`);
+  const paths = entries.filter((entry) => entry.isFile()).map((entry) => `${entry.parentPath.slice(root.length + 1)}/${entry.name}`).sort();
+  const files = await Promise.all(paths.map(async (path) => [path, await readFile(join(root, path))] as const));
+  return {
+    inputDigest: digest(JSON.stringify(files.map(([path, bytes]) => [path, bytes.toString("utf8")]))),
+    inputBytesDigest: digest(JSON.stringify(files.map(([path, bytes]) => [path, bytes.byteLength, digest(bytes)]))),
+  };
+}
+
+const journalPath = (root: string, key: string): string => join(root, `.ocelle-plant-observation-${key}.jsonl`);
+
+/** The gate writes only to the per-invocation file in its own plant root. */
+export function plantGateObserver(root: string, env: ObservationEnv): PlantGateObserver | undefined {
+  const key = env[plantGateObservationKey];
+  if (key === undefined) return undefined;
+  if (!tokenPattern.test(key)) throw new Error("invalid Plants gate observation key");
+  const path = journalPath(root, key);
+  writeFileSync(path, `${JSON.stringify({ key })}\n`, { flag: "wx", mode: 0o600 });
+  const append = (row: object): void => { appendFileSync(path, `${JSON.stringify(row)}\n`); };
+  const reached = new Set<PlantStage>();
+  let latest: PlantStage | undefined;
+  return {
+    reach: (stage) => {
+      if (stage === latest) return;
+      append({ stage });
+      latest = stage;
+      reached.add(stage);
+    },
+    observe: (work) => { append({ work }); },
+    finish: (result) => {
+      append({ gateExit: result.exit, terminalStage: latest, reachedStages: [...reached],
+        findings: result.exit === 1 ? result.findings.map(formatFinding) : [],
+        ...(result.exit === 2 ? { cause: oneLine(result.cause) } : {}) });
+    },
+  };
+}
+
+/** An explicit local request selects at most one plant and cannot publish for another checkout or case. */
+export async function plantObservation(root: string, env: ObservationEnv): Promise<PlantObservationSink | undefined> {
+  const source = env.OCELLE_PLANTS_OBSERVATION_REQUEST;
+  const target = env.OCELLE_PLANTS_OBSERVATION_RECEIPT;
+  if (source === undefined && target === undefined) return undefined;
+  if (source === undefined || target === undefined || resolve(source) === resolve(target) || dirname(resolve(source)) !== dirname(resolve(target))
+    || !(await lstat(source)).isFile()) throw new Error("Plants observation needs separate request and receipt files in one directory");
+  const request = JSON.parse(await readFile(source, "utf8")) as unknown;
+  if (!object(request) || request.schema !== "hosted-plants-observation/v1" || !isPlantCheckout(request.checkout)
+    || !positiveInteger(request.runId) || !positiveInteger(request.attempt) || !positiveInteger(request.jobId)
+    || typeof request.caseId !== "string" || !casePattern.test(request.caseId)
+    || typeof request.inputDigest !== "string" || !tokenPattern.test(request.inputDigest)) throw new Error("invalid Plants observation request");
+  const { checkout, runId, attempt, jobId, caseId, inputDigest }: ObservationRequest = {
+    checkout: request.checkout, runId: request.runId, attempt: request.attempt, jobId: request.jobId, caseId: request.caseId, inputDigest: request.inputDigest,
+  };
+  const current = await currentPlantCheckout(root, env);
+  if (!samePlantCheckout(current, checkout)) throw new Error("Plants observation tested checkout differs from the request");
+  const inputs = await plantInputDigests(root, caseId);
+  if (inputs.inputDigest !== inputDigest) throw new Error(`${caseId}: Plants observation input digest differs from the request`);
+  let written = false;
+  const publish = async (path: string, gate: string, run: PlantRun, terminal: Record<string, unknown>, work: readonly object[]) => {
+    if (written || path !== `gates/plants/${caseId}` || !caseId.startsWith(`${gate}/`)) throw new Error("Plants observation case does not match the request");
+    const notes = run.stderr.filter((line) => line !== terminal.cause);
+    await writeFile(target, `${JSON.stringify({ schema: "hosted-plants-case-receipt/v1", checkout, runId, attempt, jobId, caseId, ...inputs,
+      gateExit: run.exit, reachedStages: terminal.reachedStages, terminalStage: terminal.terminalStage, cause: terminal.cause,
+      findings: terminal.findings, work, notes, stdout: run.stdout, stderr: run.stderr, commits: run.commits, expected: run.expected })}\n`, { flag: "wx", mode: 0o600 });
+    written = true;
+  };
+  return {
+    caseId,
+    complete: () => written,
+    capture: async (path, gate, into, key, run) => {
+      const journal = journalPath(into, key);
+      if (!(await lstat(journal)).isFile()) throw new Error(`${caseId}: Plants observation journal is not a regular file`);
+      const rows = (await readFile(journal, "utf8")).trimEnd().split("\n").map((line) => JSON.parse(line) as unknown);
+      const initial = rows.shift();
+      const terminal = rows.pop();
+      const stages: string[] = [];
+      const work: Record<string, unknown>[] = [];
+      for (const row of rows) {
+        if (object(row) && typeof row.stage === "string") stages.push(row.stage);
+        else if (object(row) && object(row.work) && typeof row.work.key === "string"
+          && typeof row.work.outcome === "string" && object(row.work.result)) work.push(row.work);
+        else throw new Error(`${caseId}: incomplete Plants gate observation`);
+      }
+      if (!object(initial) || initial.key !== key || !object(terminal) || terminal.gateExit !== run.exit
+        || terminal.terminalStage !== stages.at(-1) || JSON.stringify(terminal.reachedStages) !== JSON.stringify([...new Set(stages)])
+        || new Set(work.map((item) => item.key)).size !== work.length) {
+        throw new Error(`${caseId}: Plants observation lacks a matching terminal gate result`);
+      }
+      await publish(path, gate, run, terminal, work);
+    },
+    atomic: (path, gate, run) => publish(path, gate, run, { reachedStages: ["inputs", "evaluate"], terminalStage: "evaluate",
+      cause: run.exit === 2 ? run.stderr[0] : undefined, findings: run.stdout.filter((line) => line.indexOf(`: ${gate}: `) > 0) }, []),
+  };
 }
 
 /** What the captures copy of a failing visual pass plant uses (006 research.md R-11). */
@@ -174,7 +351,10 @@ export async function runPlant(tools: RunnerTools, root: string, gate: Gate, pat
     });
     const engine = engineValue(plant, tools.env ?? {});
     const [command, ...args] = plantArgs(gate.plantCommand, { ...plantValues(gate.plantForm, into, built, plant), engine });
-    const ran = await tools.run(command === "node" ? tools.node : String(command), args);
+    const observation = tools.observation?.caseId === path.slice("gates/plants/".length) ? tools.observation : undefined;
+    const observationKey = observation !== undefined && (gate.id === "visual" || gate.id === "axe") ? randomBytes(32).toString("hex") : undefined;
+    const executable = command === "node" ? tools.node : String(command);
+    const ran = await (observationKey === undefined ? tools.run(executable, args) : tools.run(executable, args, observationKey));
     const commits = built.commits === undefined ? {} : { commits: built.commits };
     const findings = plant.findings ?? [];
     const view: TreeView = { read: (file) => tools.read(join(into, file)), stylesheet: () => tools.stylesheet(into) };
@@ -188,6 +368,10 @@ export async function runPlant(tools: RunnerTools, root: string, gate: Gate, pat
     const run: PlantRun = { exit: ran.exitCode, stdout: outputLines(ran.stdout), stderr: outputLines(ran.stderr), ...commits, ...expected };
     // Only a gate run that reported findings (exit 1) built the Storybook and captured; exit 2 leaves nothing to keep.
     if (tools.visual !== undefined && gate.id === "visual" && plant.expect === "pass" && run.exit === 1) await keepCaptures(tools.visual, root, path, plant, into, run);
+    if (observation !== undefined) {
+      if (observationKey === undefined) await observation.atomic(path, gate.id, run);
+      else await observation.capture(path, gate.id, into, observationKey, run);
+    }
     return run;
   } finally {
     await tools.removeDir(into);

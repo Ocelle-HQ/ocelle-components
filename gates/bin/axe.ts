@@ -23,6 +23,8 @@ import { main, parseArgs } from "../lib/cli.ts";
 import type { Io } from "../lib/cli.ts";
 import { emit } from "../lib/findings.ts";
 import type { GateResult } from "../lib/findings.ts";
+import { plantGateObserver } from "../lib/plant-runner.ts";
+import type { PlantGateObserver } from "../lib/plant-runner.ts";
 import { emptyRoot, outsideRoot } from "../lib/story-checks.ts";
 import { applyPointer, bodyChildren, closedShadows, openStory, rootNodes, runAxe, scrollBack, settle, waitForRender } from "../lib/story-page.ts";
 import { serve } from "../lib/storybook-serve.ts";
@@ -39,7 +41,8 @@ export interface AuditSetup {
 }
 
 /** One story-theme in a fresh browser context: its outcome (render failure, the checks, axe's results). */
-export async function auditStoryTheme(browser: Pick<Browser, "newContext">, setup: AuditSetup, story: string, theme: Theme): Promise<Outcome> {
+export async function auditStoryTheme(browser: Pick<Browser, "newContext">, setup: AuditSetup, story: string, theme: Theme, observation?: PlantGateObserver): Promise<Outcome> {
+  observation?.reach("render");
   const context = await browser.newContext(contextOptions(theme));
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
   const work = async (): Promise<Outcome> => {
@@ -65,6 +68,7 @@ export async function auditStoryTheme(browser: Pick<Browser, "newContext">, setu
     const rendered: Rendered = pointer === undefined ? { closed, empty, outside } : { closed, pointer, empty, outside };
     // Stryker disable next-line all: process boundary, covered by the axe plants fail-empty, fail-closed-shadow-root and fail-pointer-target-below-fold, and by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
     if (blocker(rendered) !== undefined) return { kind: "rendered", ...rendered };
+    observation?.reach("audit");
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
     return { kind: "rendered", ...rendered, results: await runAxe(page, setup.axePath, axeContext(), setup.rules) };
   };
@@ -109,7 +113,7 @@ function nodeTools(): AxeTools {
 
 /** The gate on a root (contracts/gates.md § `axe`): exceptions, axe-core, the build, then every story-theme. */
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
-export async function axe(root: string, env: Io["env"], note: (line: string) => void, tools: AxeTools = nodeTools()): Promise<GateResult> {
+export async function axe(root: string, env: Io["env"], note: (line: string) => void, tools: AxeTools = nodeTools(), observation?: PlantGateObserver): Promise<GateResult> {
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
   const fail = (cause: string): GateResult => ({ exit: 2, cause: `axe: could not run: ${cause}` });
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "exits 2 naming the malformed exceptions file before it builds anything"
@@ -120,10 +124,12 @@ export async function axe(root: string, env: Io["env"], note: (line: string) => 
   const states = await Promise.all(entries.map(async (entry) => recordedIn(entry, await readFile(join(root, entry.plan), "utf8").catch(() => undefined))));
   const core = axeCore(tools);
   if (core === undefined) return fail("axe-core not found; run pnpm install");
+  observation?.reach("build");
   // Stryker disable next-line all: process boundary, covered by the axe plant error-build-fails, and by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
   const stories = await tools.build(root, env);
   // Stryker disable next-line all: process boundary, covered by the axe plant error-build-fails, and by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
   if ("cause" in stories) return fail(stories.cause);
+  observation?.reach("render");
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "exits 2 naming the browser when OCELLE_CHROMIUM_PATH names no executable"
   const executablePath = env.OCELLE_CHROMIUM_PATH;
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "exits 2 naming the browser when OCELLE_CHROMIUM_PATH names no executable"
@@ -141,10 +147,22 @@ export async function axe(root: string, env: Io["env"], note: (line: string) => 
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
   const work = async (): Promise<void> => {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
-    for (const story of stories.value) for (const theme of themes) audits.push({ story: story.id, theme, outcome: await auditStoryTheme(launched, setup, story.id, theme) });
+    for (const story of stories.value) for (const theme of themes) {
+      const outcome = await auditStoryTheme(launched, setup, story.id, theme, observation);
+      audits.push({ story: story.id, theme, outcome });
+      if (observation !== undefined) {
+        const key = `${story.id}/${theme}`;
+        if (outcome.kind !== "rendered") observation.observe({ key, outcome: outcome.kind, result: { message: outcome.message } });
+        else {
+          const { results, ...rendered } = outcome;
+          observation.observe({ key, outcome: results === undefined ? "blocked" : "evaluated", result: { ...rendered, ...results } });
+        }
+      }
+    }
   };
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
   await work().finally(() => Promise.all([launched.close(), server.close()]));
+  observation?.reach("evaluate");
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
   const verdict = axeVerdict(audits, states);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
@@ -157,8 +175,12 @@ export async function axe(root: string, env: Io["env"], note: (line: string) => 
 export async function run(argv: readonly string[], io: Io): Promise<number> {
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
   const context = parseArgs(argv, io.cwd);
+  const observation = plantGateObserver(context.root, io.env);
+  observation?.reach("inputs");
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
-  return emit(await axe(context.root, io.env, io.err), io.out, io.err);
+  const result = await axe(context.root, io.env, io.err, undefined, observation);
+  observation?.finish(result);
+  return emit(result, io.out, io.err);
 }
 
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/axe.test.ts "audits the repository's 88 story-themes and exits 0, the Prose document's ten color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029)"
