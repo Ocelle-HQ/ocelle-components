@@ -8,7 +8,7 @@ The plan job uploaded artifact `15876829510`. Its GitHub service digest, job upl
 | --- | --- | --- | ---: | --- | --- |
 | 236 | button-1 | `packages/elements/src/ocelle-button.ts:601-630` | 30 | [145276466666](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47400154833/job/145276466666) | Completed, exit 0 |
 | 237 | button-2 | `packages/elements/src/ocelle-button.ts:631-660` | 30 | [145276466508](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47400154833/job/145276466508) | Completed, exit 0 |
-| 238 | button-3 | `packages/elements/src/ocelle-button.ts:661-674,packages/elements/src/ocelle-code-block.ts:1-30` | 44 | [145276466487](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47400154833/job/145276466487) | Running at first observation |
+| 238 | button-3 | `packages/elements/src/ocelle-button.ts:661-674,packages/elements/src/ocelle-code-block.ts:1-30` | 44 | [145276466487](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47400154833/job/145276466487) | Completed, exit 0 |
 
 ## Arm 237
 
@@ -32,10 +32,22 @@ GitHub service metadata, the job upload log and retrieved artifact `15880585851`
 | gate.stderr | 225 | `84ef0e74d33b747a8ca1456dd864da1aa47993f83983cb27887d6d2f2fba6c0e` |
 | mutation-elements.json | 2,424,957 | `e980544bcdbf1ef7c00e4a8f5911b659d826bf93aa32f908eac4e40fd67112f9` |
 
-Stryker's initial test passed 4,202 tests in 2,047.038 seconds. The stock gate interval from 18:41:06 to 19:24:33 UTC is 2,607 seconds. The observed setup-through-cleanup log interval from 18:40:42.8461343 to 19:24:35.6204111 UTC is 2,632.774 seconds. Arm 238 remains pending.
+Stryker's initial test passed 4,202 tests in 2,047.038 seconds. The stock gate interval from 18:41:06 to 19:24:33 UTC is 2,607 seconds. The observed setup-through-cleanup log interval from 18:40:42.8461343 to 19:24:35.6204111 UTC is 2,632.774 seconds.
 
-## Interim disposition
+## Arm 238
 
-At 19:36:01 UTC the parent matrix still showed job 145276466487 in the stock Mutation step. Its gate exit, complete setup-inclusive elapsed time and report are unavailable while active. The observation falls after the 50-minute threshold window indicated by the sibling jobs' approximately 18:40:42 UTC start. Record arm 238's own terminal times and outcome when available. The released job telemetry and independent log interval for each completed arm are separate from the stock gate timing. The 236 and 237 input digest manifests match byte for byte. All nine tracked input digests match the pinned Git tree and the installed-lock digest agrees between the arms.
+GitHub service metadata, the job upload log and retrieved artifact `15883170556` agree at ZIP SHA-256 `b593bcefae37ee04775d9ba3e7e1fdf2d861048fb377a9ab59829f40a681560c`. The current-attempt job completed successfully and confirmed the same pinned checkout, image and tools. Arm and plan both retain the code-block sibling. The independently checked capture has gate exit 0 and a complete stock report with six mutants on button lines 661–668, five killed and one compile error. The stock stdout reports no survivors, timeouts or equivalence records and one zero-mutant entry for the requested code-block lines 1–30. [Artifact](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47400154833/artifacts/15883170556)
 
-This first diagnostic attempt remains incomplete. SC-005 calls for two complete passing hosted attempts with all three ordinary stock gates green and the slowest setup-inclusive passing arm at most 3,000 seconds under the current 75-minute job cap. Keep the historical 45-minute results tied to their own attempts.
+| Captured file | Bytes | SHA-256 |
+| --- | ---: | --- |
+| gate.stdout | 342 | `4b5b6e704df8839c9c77b623d06e57654e0f35a9e888c0c4cb2822efc2f8cbc6` |
+| gate.stderr | 273 | `1e823b00fddb16fe975cc40c07f449f67d3e36fbc01a2dd6f1261f6354f892d0` |
+| mutation-elements.json | 2,319,407 | `da54b7097fea55f8b66876fdab627faeec6e01d1e9275074db1204de2173e5ed` |
+
+Stryker's initial test passed 4,202 tests in 2,043.076 seconds. The stock gate interval from 18:41:09 to 19:48:02 UTC is 4,013 seconds. The observed setup-through-cleanup log interval from 18:40:43.5292235 to 19:48:04.8596494 UTC is 4,041.330 seconds. At the interim 19:36:01 UTC observation the stock Mutation step was still active. The input digest manifests match byte for byte across all three completed arms. All nine tracked input digests independently match the pinned Git tree and the installed-lock digest agrees across arms.
+
+## Disposition
+
+All three ordinary stock gate verdicts in the first diagnostic attempt passed. Arm 238 exceeded the 3,000-second SC-005 headroom threshold by 1,013 seconds on gate time alone. Its setup-through-cleanup job log already implies a headroom deficit of about 1,562 seconds after applying 1.5× against the 4,500-second cap. The exact Actions API setup-inclusive start/end fields were unavailable through the connector. The authenticated gate interval alone determines the failed timing criterion.
+
+#55 remains open. SC-005 calls for two complete matched hosted attempts and every required-range job to pass with sufficient headroom. This first complete diagnostic attempt fails the timing criterion. The separate historical 45-minute results remain with their original attempts.
