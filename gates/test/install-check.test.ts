@@ -1063,6 +1063,22 @@ describe("the browser load under the strict CSP, in Chromium (FR-030; Constituti
   );
 
   it(
+    "answers 404 for a path through a directory symlink loop inside <root>/@ocelle/, and still serves the file by its own path (operator round O6-01)",
+    async () => {
+      // The probe reports what each import gave by a navigation off the origin, which the check records and aborts.
+      const urls = ["/@ocelle/elements/loop/dist/ok.js", "/@ocelle/elements/loop/loop/dist/ok.js", "/@ocelle/elements/dist/ok.js"];
+      const probe =
+        'const outcome = (url) => import(url).then(() => "loaded", () => "refused");\n' +
+        `const seen = await Promise.all(${JSON.stringify(urls)}.map(outcome));\n` +
+        'location.href = `http://report.invalid/${seen.join("-")}`;\n';
+      const root = served({ "@ocelle/elements/probe.js": probe, "@ocelle/elements/dist/ok.js": "export {};\n" });
+      symlinkSync(join(root, "@ocelle/elements"), join(root, "@ocelle/elements/loop"));
+      expect((await browserCheck(root, ["@ocelle/elements/probe.js"])).requests).toEqual(["http://report.invalid/refused-refused-loaded"]);
+    },
+    slow,
+  );
+
+  it(
     "serves a file of a type it does not know as application/octet-stream, which Chromium refuses as a stylesheet or a module script",
     async () => {
       const probe =
