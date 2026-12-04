@@ -1,5 +1,6 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { isDeepStrictEqual } from "node:util";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
@@ -1722,7 +1723,7 @@ describe("generate(root) on the repository's element source", () => {
       timeline: { name: timeline?.name, tagName: timeline?.tagName, events: timeline?.events },
     }, "ocelle-timeline-event in the generated manifest, which now writes dist/ paths").toEqual({
       declarations: [["OcelleTimelineEvent"], ["OcelleEventTimeline"]],
-      exported: ["OcelleTimelineEvent"],
+      exported: ["OcelleTimelineEvent", "ocelle-timeline-event"],
       internal: false,
       event: { name: "OcelleTimelineEvent", tagName: "ocelle-timeline-event", events: [] },
       timeline: { name: "OcelleEventTimeline", tagName: "ocelle-event-timeline", events: [] },
@@ -2180,7 +2181,7 @@ describe("generate(root) on the repository's element source: shipped paths and d
       const call = defineCall(readFileSync(sourceFile(module.path), "utf8"));
       found.push({ path: module.path, defined, call: call === undefined ? undefined : [definition(call.tag, call.name, module.path)] });
     }
-    expect(found.filter((each) => JSON.stringify(each.defined) !== JSON.stringify(each.call)).map((each) => each.path)).toEqual([]);
+    expect(found.filter((each) => !isDeepStrictEqual(each.defined, each.call)).map((each) => each.path)).toEqual([]);
     expect(found.filter((each) => each.call === undefined).map((each) => each.path)).toEqual([]);
     expect({ count: tags.length, duplicates: tags.filter((tag, index) => tags.indexOf(tag) !== index) }).toEqual({ count: 52, duplicates: [] });
   });

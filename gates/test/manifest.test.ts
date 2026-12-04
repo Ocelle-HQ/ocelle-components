@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,8 @@ const manifestPath = "packages/elements/custom-elements.json";
 const manifestPlants = "gates/plants/manifest";
 const fullManifestOverlays = [
   "fail-lost-attribute",
+  "fail-no-definition",
+  "fail-source-path",
   "fail-undescribed-attribute",
   "fail-undescribed-css-part",
   "fail-undescribed-css-property",
@@ -196,7 +198,12 @@ describe("component preflight manifest overlays", () => {
     const overlays = [...fullManifestOverlays, newOverlay].sort().map((name) => {
       const plant = `${manifestPlants}/${name}`;
       const { spec, findings } = manifestPlant(join(into, plant));
-      const locations = new Set([manifestPath, ...(spec.findings ?? []).map(({ location }) => location)]);
+      // The plant's own element source in its tree (a fail plant of 045 holds a fully described src/ocelle-plant.ts beside its manifest copy), read from the plant directory.
+      const sourceDir = join(into, plant, "tree/packages/elements/src");
+      const sources = (existsSync(sourceDir) ? readdirSync(sourceDir, { recursive: true, withFileTypes: true }) : [])
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name).slice(join(into, plant, "tree/").length));
+      const locations = new Set([manifestPath, ...(spec.findings ?? []).map(({ location }) => location), ...sources]);
       return {
         descriptor: `${plant}/plant.json`,
         fixturePaths: [...locations].sort().map((path) => `${plant}/tree/${path}`),

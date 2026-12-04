@@ -10,7 +10,7 @@
 // Exit 2: the committed manifest missing or not JSON, or no element module to analyse.
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
-import { generate } from "../../packages/elements/scripts/manifest.ts";
+import { generate, sourcePath } from "../../packages/elements/scripts/manifest.ts";
 import { main, parseArgs } from "../lib/cli.ts";
 import type { Io } from "../lib/cli.ts";
 import { emit, plural } from "../lib/findings.ts";
@@ -103,7 +103,7 @@ function descriptionFindings(generated: unknown): Finding[] {
         if (typeof entry.description !== "string" || entry.description.trim() === "") messages.push(`${element.name}.${kind}.${member} has no description`);
       }
     }
-    for (const message of messages.sort()) findings.push({ location: { path: `packages/elements/${element.path}` }, gate, rule: "no-description", message });
+    for (const message of messages.sort()) findings.push({ location: { path: `packages/elements/${sourcePath(element.path)}` }, gate, rule: "no-description", message });
   }
   return findings;
 }
