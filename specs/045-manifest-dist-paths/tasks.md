@@ -7,6 +7,8 @@ tests-only red commit before its implementation. FR-012: no task changes `packag
 
 ## Phase 1: User Story 1, 2 and 3 — Shipped paths, definition exports and the gate's new plants
 
+Operator round 4 keeps the pre-merge red/green evidence for Phase 1, because `tdd-check.sh` cannot replay the phases with main pinned after #134.
+
 **Goal.** The generator writes `dist/*.js` for every module path and module reference, adds one
 `custom-element-definition` export per element, and the `manifest` gate and its plants guard both. **Independent
 test.** `packages/elements/test/node/manifest.test.ts`, `packages/elements/test/build/manifest-paths.test.ts`,
@@ -62,6 +64,7 @@ test.** `packages/elements/test/node/manifest.test.ts`, `packages/elements/test/
   Record any surviving equivalent mutant with its reason. Confirm that `packages/elements/package.json` and `gates/lib/plant-repo.ts` are unchanged.
 
   Note: the 256 non-visual, non-axe plants were run and judged as expected (shards 1-4). The 73 axe and visual plants are deferred to CI's Plants check on the draft PR, under operator ruling (a) as recorded in `reviews/phase-1/plants.md`; the landing pass quotes CI's verdict for them.
+- [ ] T022 [US1] Operator round 4, finding O4-01: add the `normalise` coverage test for a named re-export (export `name`, not `*`) whose module is `../outside.ts`, expecting the exact `<from>: reference "../outside.ts" resolves outside src/` rejection without calling `exists`. It is a behaviour-neutral coverage fix with hand-applied-mutant evidence (the test fails with the mutant applied by hand and passes without it, and a mutation run leaves no survivor), per operator round 4, finding O4-01 (`reviews/phase-1/round-4.md`), and it kills the surviving mutant at `packages/elements/scripts/manifest.ts:131`.
 
 ## Phase 2: Documentation (FR-011)
 
