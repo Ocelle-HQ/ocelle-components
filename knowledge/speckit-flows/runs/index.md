@@ -36,3 +36,4 @@
 * [op-032-workflow-hardening](op-032-workflow-hardening.md) - Review rounds, findings and TDD checks per phase of op-032-workflow-hardening, generated from its review files
 * [op-038-release-dependabot-alerts](op-038-release-dependabot-alerts.md) - Review rounds, findings and TDD checks per phase of op-038-release-dependabot-alerts, generated from its review files
 * [op-039-visual-evidence-workflow-pin](op-039-visual-evidence-workflow-pin.md) - Review rounds, findings and TDD checks per phase of op-039-visual-evidence-workflow-pin, generated from its review files
+* [op-060-pixel-text-rendering](op-060-pixel-text-rendering.md) - Review rounds, findings and TDD checks per phase of op-060-pixel-text-rendering, generated from its review files
