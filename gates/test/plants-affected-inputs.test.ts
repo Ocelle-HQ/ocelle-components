@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { chmodSync, closeSync, lstatSync, mkdirSync, mkdtempSync, openSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import type { PathLike } from "node:fs";
 import { open, readlink } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -68,10 +69,11 @@ function canReadDescriptor(at: string): boolean {
   }
 }
 
-function recordRealHandles(): void {
+function recordRealHandles(observe?: (path: PathLike, handle: FileHandle) => Promise<void>): void {
   vi.mocked(open).mockImplementation(async (path, flags, mode) => {
     const handle = await nativeFs.open(path, flags, mode);
     handles.push(handle);
+    if (observe !== undefined) await observe(path, handle);
     return handle;
   });
 }
@@ -97,7 +99,7 @@ const readIndex = ["--literal-pathspecs", "ls-files", "--stage", "-z", "--", man
 describe("op 059 affected descriptor inputs", () => {
   it.each([
     { label: "40-digit regular blob", mode: "100644", flags: 0o644, oid: "b".repeat(40) },
-    { label: "64-digit executable blob", mode: "100755", flags: 0o755, oid: "c".repeat(64) },
+    { label: "64-digit executable blob", mode: "100755", flags: 0o755, oid: "c1".repeat(32) },
   ])("compares held working bytes with the exact base $label", async ({ mode, flags, oid }) => {
     const { at, file, checkout } = fixture();
     file(manifest, workText);
@@ -120,6 +122,7 @@ describe("op 059 affected descriptor inputs", () => {
     { name: "incomplete tree object identity", tree: result(treeRecord("100644", revision.slice(1))) },
     { name: "unsupported tree object identity width", tree: result(treeRecord("100644", revision + "b")) },
     { name: "nonhex tree object identity", tree: result(treeRecord("100644", "g".repeat(40))) },
+    { name: "nonhex 64-character tree object identity", tree: result(treeRecord("100644", "g".repeat(64))) },
     { name: "incomplete index object identity", index: result(indexRecord("100644", "")) },
     { name: "nonhex staged object identity", index: result(indexRecord("100644", "z".repeat(40))) },
     { name: "unmerged stage", index: result(indexRecord("100644", revision).replace(" 0\t", " 1\t")) },
@@ -185,6 +188,66 @@ describe("op 059 affected descriptor inputs", () => {
     vi.mocked(readlink).mockResolvedValueOnce(join(at, "unverified-fixture-location"));
     const recorded = gitRecords(result(treeRecord("100644", revision)), result(indexRecord("100644", revision)));
     expect(await comparableFile(checkout, recorded.git, revision, manifest, true)).toBeUndefined();
+    expect(recorded.calls).toEqual(process.platform === "linux" ? [readTree, readIndex] : []);
+    expect(handles.map(({ fd }) => fd)).toEqual(supported ? [-1, -1, -1, -1] : handles.map(() => -1));
+  });
+
+  it("skips comparable Git reads without a Linux checkout", async () => {
+    const { checkout } = fixture();
+    const recorded = gitRecords(result("", 2), result("", 2));
+    expect(await comparableFile(undefined, recorded.git, revision, manifest, true)).toBeUndefined();
+
+    const platform = process.platform;
+    const comparison = (() => {
+      Object.defineProperty(process, "platform", { value: "darwin" });
+      try {
+        return comparableFile(checkout, recorded.git, revision, manifest, true);
+      } finally {
+        Object.defineProperty(process, "platform", { value: platform });
+      }
+    })();
+    expect(await comparison).toBeUndefined();
+    expect(recorded.calls).toEqual([]);
+  });
+
+  it.each(["dev", "ino"] as const)("stops after opening a checkout whose %s differs", async (field) => {
+    const { at, file, checkout } = fixture();
+    file(manifest, workText);
+    checkout.info[field] += 1n;
+    recordRealHandles();
+    const recorded = gitRecords(result(treeRecord("100644", revision)), result(indexRecord("100644", revision)));
+    expect(await comparableFile(checkout, recorded.git, revision, manifest, true)).toBeUndefined();
+    const opened = vi.mocked(open).mock.calls.map(([path]) => path);
+    expect(opened).toEqual(process.platform === "linux" ? [at] : []);
+    expect(handles.map(({ fd }) => fd)).toEqual(process.platform === "linux" ? [-1] : []);
+  });
+
+  it("rejects a working directory at the expected manifest path before opening it", async () => {
+    const { at, checkout } = fixture();
+    mkdirSync(join(at, manifest), { recursive: true });
+    recordRealHandles();
+    const recorded = gitRecords(result(treeRecord("100644", revision)), result(indexRecord("100644", revision)));
+    expect(await comparableFile(checkout, recorded.git, revision, manifest, true)).toBeUndefined();
+    expect(vi.mocked(open).mock.calls.some(([path]) => typeof path === "string" && path.endsWith("/package.json"))).toBe(false);
+    expect(recorded.calls).toEqual(process.platform === "linux" ? [readTree, readIndex] : []);
+  });
+
+  it.each(["a nonregular file", "a different inode"] as const)("refuses held manifest metadata reporting %s", async (observed) => {
+    const { at, file, checkout } = fixture();
+    file(manifest, workText);
+    const supported = canReadDescriptor(join(at, manifest));
+    let observedLeaf = false;
+    recordRealHandles(async (path, handle) => {
+      if (typeof path !== "string" || !path.endsWith("/package.json")) return;
+      const info = await handle.stat({ bigint: true });
+      if (observed === "a nonregular file") info.isFile = () => false;
+      else info.ino += 1n;
+      vi.spyOn(handle, "stat").mockResolvedValue(info);
+      observedLeaf = true;
+    });
+    const recorded = gitRecords(result(treeRecord("100644", revision)), result(indexRecord("100644", revision)));
+    expect(await comparableFile(checkout, recorded.git, revision, manifest, true)).toBeUndefined();
+    expect(observedLeaf).toBe(supported);
     expect(recorded.calls).toEqual(process.platform === "linux" ? [readTree, readIndex] : []);
     expect(handles.map(({ fd }) => fd)).toEqual(supported ? [-1, -1, -1, -1] : handles.map(() => -1));
   });
