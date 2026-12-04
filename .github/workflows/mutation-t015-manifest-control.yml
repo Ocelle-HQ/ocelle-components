@@ -1,0 +1,48 @@
+name: T015 stock affected-manifest control
+on:
+  push:
+    branches: [ci/059-t015-manifest-control-7816d97c]
+permissions:
+  contents: read
+jobs:
+  control:
+    name: T015 stock manifest control
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 7816d97c65e1d36a604bd98b34f117b46799eb4b
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Materialize reviewed observer
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/ci/059-t015-manifest-control-7816d97c
+          test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
+          test "$(git show -s --format=%P "$GITHUB_SHA")" = 7816d97c65e1d36a604bd98b34f117b46799eb4b
+          git diff --name-status "$GITHUB_SHA^" "$GITHUB_SHA" | awk -F '\t' '
+            $1 == "A" && $2 == ".github/workflows/mutation-t015-manifest-control.yml" { workflow++; next }
+            $1 == "A" && $2 ~ /^\.github\/ci\/op059-t015\/[a-z0-9.-]+$/ { tools++; next }
+            { invalid++ }
+            END { exit !(workflow == 1 && tools == 8 && invalid == 0) }
+          '
+          bundle="$RUNNER_TEMP/t015-observer"
+          mkdir "$bundle"
+          git archive "$GITHUB_SHA" .github/ci/op059-t015/ |
+            tar -xf - -C "$bundle" --strip-components=3
+          (cd "$bundle" && sha256sum --quiet -c transport.sha256)
+          test "$(git rev-parse HEAD)" = "$(jq -er .control.head "$bundle/pins.json")"
+      - uses: ./.github/actions/setup
+      - name: Observe the unchanged normal Mutation gate
+        shell: bash
+        run: bash "$RUNNER_TEMP/t015-observer/run-hosted.sh"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: t015-manifest-control-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/t015-proof/
+          if-no-files-found: warn
+          retention-days: 7
