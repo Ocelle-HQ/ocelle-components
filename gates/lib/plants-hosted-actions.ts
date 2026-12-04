@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import type { ManifestApproval } from "./plants-hosted-preparation-manifest.ts";
 import { maxDiscoveryArchiveBytes } from "./plants-hosted-transfer.ts";
 import { bindHostedPlantUpload } from "./plants-hosted-verdict.ts";
 import type { ExpectedHostedPlantUpload } from "./plants-hosted-verdict.ts";
@@ -274,6 +275,9 @@ export function hostedPlantsActionsSource(expected: ExpectedHostedPlantUpload, o
       if (bindHostedPlantUpload(expected, observations) === undefined) return undefined;
       admitted = { upload, clocks };
       return observations;
+    },
+    bindPreparationManifest(_approval: ManifestApproval, _bytes: Uint8Array): Promise<unknown> {
+      return Promise.resolve(undefined);
     },
     async *download(request: { readonly repositoryId: number; readonly artifactId: number }): AsyncIterable<Uint8Array> {
       const binding = admitted;

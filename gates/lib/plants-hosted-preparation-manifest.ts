@@ -6,7 +6,7 @@ import { fileInventory } from "./plants-hosted-transfer.ts";
 import { bindHostedPlantUpload } from "./plants-hosted-verdict.ts";
 import type { ExpectedHostedPlantUpload } from "./plants-hosted-verdict.ts";
 
-interface ManifestApproval {
+export interface ManifestApproval {
   readonly upload: ExpectedHostedPlantUpload;
   readonly exporter: { readonly name: string; readonly number: number; readonly command: string };
   readonly preparationId: string;
