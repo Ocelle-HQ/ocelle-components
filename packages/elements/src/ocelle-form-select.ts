@@ -154,16 +154,30 @@ export class OcelleFormSelect extends FormControl {
     return [...this.querySelectorAll<HTMLOptionElement>(":scope > option, :scope > optgroup > option")];
   }
 
-  /** The value as the form submits it: none while no option is selected, as for a native select; the state is the value. */
+  protected override onConnect(): void {
+    super.onConnect();
+    if (!this.hasUpdated) this.syncFormValue();
+  }
+
+  /** Submit the light-DOM choice until the native select renders. An empty enabled option still supplies a value. */
   protected override syncFormValue(): void {
-    const selected = this.hasUpdated && this.control().selectedIndex !== -1;
-    this.internals.setFormValue(selected ? this.current : null, this.current);
+    if (this.hasUpdated) {
+      const selected = this.control().selectedIndex !== -1;
+      this.internals.setFormValue(selected ? this.current : null, this.current);
+      return;
+    }
+
+    const options = this.listedOptions();
+    const selected = this.dirty
+      ? options.find((option) => option.value === this.current)
+      : options[this.defaultIndex(options)];
+    const state = selected?.value ?? this.current;
+    this.internals.setFormValue(selected?.matches(":enabled") ? state : null, state);
   }
 
   protected override control(): HTMLSelectElement {
-    // The template always renders the select, and every caller runs once it has rendered: the option observer, the
-    // `value` setter and `syncFormValue()` wait for the first update, and the steps a form can call before it (a reset
-    // or a restore in the task of the insertion) do not ask for the select: `initialValue()` reads the light DOM.
+    // The rendered template always contains the select. Before the first render, initialization and form callbacks
+    // read options from the light DOM through initialValue() and syncFormValue().
     return this.shadowRoot?.getElementById("control") as HTMLSelectElement;
   }
 
