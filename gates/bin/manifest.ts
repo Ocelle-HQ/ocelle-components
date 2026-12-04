@@ -105,7 +105,8 @@ function descriptionFindings(generated: unknown): Finding[] {
         if (typeof entry.description !== "string" || entry.description.trim() === "") messages.push(`${element.name}.${kind}.${member} has no description`);
       }
     }
-    for (const message of messages.sort()) findings.push({ location: { path: `packages/elements/${sourcePath(element.path)}` }, gate, rule: "no-description", message });
+    // Stryker disable next-line EqualityOperator: equivalent, the messages of one element are unique (each holds the kind and a member name, and members are keyed by name), so a and b are never equal and `<` and `<=` agree
+    for (const message of messages.sort((a, b) => (a < b ? -1 : 1))) findings.push({ location: { path: `packages/elements/${sourcePath(element.path)}` }, gate, rule: "no-description", message });
   }
   return findings;
 }

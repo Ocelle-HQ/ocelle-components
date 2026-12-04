@@ -326,6 +326,45 @@ describe("manifestFindings(committed, generated)", () => {
     ]);
   });
 
+  // Phase 1 operator round 6 (O6-01): the no-description findings of one element are ordered by UTF-16 code unit, as the
+  // default sort does (SonarCloud S2871 asks for an explicit compare), not by locale: "Zed" comes before "alpha".
+  it("orders the no-description findings of one element by code unit, upper case before lower case, not by locale", () => {
+    const generated: Json = {
+      schemaVersion: "1.0.0",
+      readme: "",
+      modules: [
+        {
+          kind: "javascript-module",
+          path: "dist/ocelle-plant.js",
+          declarations: [{ kind: "class", name: "OcellePlant", tagName: "ocelle-plant", customElement: true, members: [{ kind: "field", privacy: "public", name: "alpha" }, { kind: "field", privacy: "public", name: "Zed" }], attributes: [], events: [], slots: [], cssParts: [], cssProperties: [] }],
+          exports: [],
+        },
+      ],
+    };
+    const at = (message: string): Finding => ({ location: { path: "packages/elements/src/ocelle-plant.ts" }, gate: "manifest", rule: "no-description", message });
+    expect(manifestFindings(generated, generated)).toEqual([at("ocelle-plant.property.Zed has no description"), at("ocelle-plant.property.alpha has no description")]);
+  });
+
+  it.each([
+    ["ascending", ["Beta", "Zed", "alpha", "mid"]],
+    ["descending", ["mid", "alpha", "Zed", "Beta"]],
+    ["scrambled", ["alpha", "Beta", "mid", "Zed"]],
+  ])("orders four no-description findings by code unit whatever the order the members come in (%s)", (_order, names) => {
+    const generated: Json = {
+      schemaVersion: "1.0.0",
+      readme: "",
+      modules: [
+        {
+          kind: "javascript-module",
+          path: "dist/ocelle-plant.js",
+          declarations: [{ kind: "class", name: "OcellePlant", tagName: "ocelle-plant", customElement: true, members: names.map((name) => ({ kind: "field", privacy: "public", name })), attributes: [], events: [], slots: [], cssParts: [], cssProperties: [] }],
+          exports: [],
+        },
+      ],
+    };
+    expect(manifestFindings(generated, generated).map(({ message }) => message)).toEqual(["Beta", "Zed", "alpha", "mid"].map((name) => `ocelle-plant.property.${name} has no description`));
+  });
+
   it("counts a blank description as none, and a private member not at all", () => {
     const generated = manifest(described);
     const plant = element(generated);
