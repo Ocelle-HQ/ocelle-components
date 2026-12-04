@@ -54,7 +54,7 @@ it.each(["ocelle-dialog", "ocelle-drawer"] as const)(
       const computed = originalStyle(element, pseudo);
       if (!(element instanceof HTMLDetailsElement) || pseudo !== "::details-content") return computed;
       return new Proxy(computed, {
-        get(target, property) {
+        get(target, property): unknown {
           if (property === "contentVisibility") return "";
           if (property === "getPropertyValue") {
             return (name: string) => name === "content-visibility" ? "" : target.getPropertyValue(name);

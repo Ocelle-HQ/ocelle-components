@@ -2,7 +2,11 @@
 
 | ID | Resolution | Failure evidence | Where |
 | --- | --- | --- | --- |
-| R4-01 | Planned | The exact required Code lint command reports `@typescript-eslint/no-unsafe-return` at the proxy forwarding return on the integrated candidate. [Hosted Code lint](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47261624826/job/144802201454) | `packages/elements/test/focusable-details.test.ts` |
+| R4-01 | Fixed. Declare the CSSOM proxy getter's return type as `unknown`. | The exact hosted `pnpm run gate:lint` command returned exit 1 for `@typescript-eslint/no-unsafe-return` at the forwarding return. The final focused Chromium run passed all seven cases. [Hosted Code lint](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47261624826/job/144802201454) | [`focusable-details.test.ts`](../../../../packages/elements/test/focusable-details.test.ts#L57) |
+
+The exact test-source comparison found one annotation addition. TypeScript emitted byte-identical JavaScript for both revisions, with SHA-256 `3f8e3036a3d1a9d2800abcb19fc738e6ad349164c640b581bfcef59a64b941f2`. The browser still exercises both overlays with an absent visibility signal, native hidden and open controls, and painted `visible` and `auto` controls. The prior phase checkpoint retains its three original assertions, and the `fix-1` and `fix-2` checkpoints retain two each. The lint failure supplies this round's test-mechanics evidence. The canonical replay for the corrected candidate follows this signed fix. [Existing replay and assertion history](tdd-check.json)
+
+The corrected `pnpm run gate:lint` returned exit 0 and reported `lint: 785 files checked, no finding`. `pnpm run gate:typecheck` also passed.
 
 1. Preserve the hosted failure and the local reproduction from `pnpm run gate:lint` on the round 4 base. The diagnostic names the return at line 63 in the retained CSSOM proxy. The test lint command uses a different rule configuration and cannot replace this receipt.
 2. Limit the correction to an explicit `unknown` return type on the proxy `get` trap. Keep the forwarding getter body identical. The ordinary style lookup, receiver passed to `Reflect.get`, native method binding, and the two branches exposing an empty `::details-content` value retain the same behavior. The annotation is erased from the emitted JavaScript and adds no assertion or runtime branch.
