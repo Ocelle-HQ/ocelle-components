@@ -458,6 +458,24 @@ async function observeClipping(action: Locator) {
   });
 }
 
+async function canvasControlOutlinePaints(control: Locator): Promise<boolean> {
+  return control.evaluate((element) => {
+    const root = element.getRootNode();
+    const pane = root instanceof ShadowRoot ? root.host.parentElement : null;
+    const paneRoot = pane?.getRootNode();
+    if (pane == null || !(paneRoot instanceof ShadowRoot) || !(element instanceof HTMLElement)) return false;
+    const bounds = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const outset = Number.parseFloat(style.getPropertyValue("--ocelle-focus-width"))
+      + Number.parseFloat(style.getPropertyValue("--ocelle-focus-offset"));
+    const x = outset * bounds.width / element.offsetWidth;
+    const y = outset * bounds.height / element.offsetHeight;
+    const corners = [[bounds.left - x, bounds.top - y], [bounds.right + x, bounds.top - y],
+      [bounds.left - x, bounds.bottom + y], [bounds.right + x, bounds.bottom + y]] as const;
+    return corners.every(([x, y]) => pane.contains(paneRoot.elementFromPoint(x, y)));
+  });
+}
+
 describe("workflow canvas on the built aggregate under strict CSP", () => {
   it("renders stable steps and a branching map, emitting exact native pointer and keyboard selection requests", async () => {
     const { page, finish } = await mount();
@@ -1607,15 +1625,16 @@ describe("workflow canvas on the built aggregate under strict CSP", () => {
       element.layout = [{ nodeId: "review", x: 2000, y: 20 }, { nodeId: "publish", x: 321, y: 20 }];
       await element.updateComplete;
       await document.fonts.ready;
-      pane.scrollTop = 4;
+      pane.scrollTop = 3;
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     }, keepPublish);
+    expect(await canvasControlOutlinePaints(picker), "the prospective Step outline is inside the scrolled pane").toBe(true);
     await reveal.evaluate((button: HTMLButtonElement) => { button.focus({ preventScroll: true }); });
     expect(await reveal.evaluate((button) => button.matches(":focus") && !button.matches(":disabled")), "Reveal is focused and enabled before the native request").toBe(true);
     await page.keyboard.press("Enter");
     expect(await reveal.evaluate((button) => button.matches(":focus") && !button.matches(":disabled")), "the focused Reveal stays enabled when the host withholds its viewport").toBe(true);
     const before = await controlledState(canvas);
-    expect(before.scroll).toEqual([0, 4]);
+    expect(before.scroll).toEqual([0, 3]);
     const recorded = await requests(page);
     expect(recorded, "the pending reveal has exactly one viewport proposal").toMatchObject([{ type: viewport, detail: { viewport: { scale: 1 } } }]);
     if (external) await externalButton.evaluate((button: HTMLButtonElement) => { button.focus({ preventScroll: true }); });
@@ -3433,7 +3452,7 @@ it("recovers from disabled Fit only to a control with a fully painted scaled out
     const mapped = raw * scale;
     const edge = bounds.left - (raw + mapped) / 2;
     const y = Math.floor((bounds.top + bounds.bottom) / 2);
-    const top = mapBounds.bottom - paneBounds.top;
+    const top = mapBounds.bottom - paneBounds.top - 2;
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(`#pane.fixture-fit-cut { clip-path: inset(${top}px 0 0 ${(edge - paneBounds.left) / scale}px); }`);
     paneRoot.adoptedStyleSheets = [...paneRoot.adoptedStyleSheets, sheet];
@@ -3468,6 +3487,7 @@ it("recovers from disabled Fit only to a control with a fully painted scaled out
   const before = await controlledState(canvas);
   await clipDock(true);
   await expect.poll(() => fit.isEnabled()).toBe(false);
+  expect(await canvasControlOutlinePaints(zoomIn), "the expected fallback has a fully painted prospective keyboard outline").toBe(true);
   const fallback = await zoomIn.boundingBox();
   if (fallback === null) throw new Error("The verified fallback must have a paint box");
   const image = PNG.sync.read(await page.screenshot());

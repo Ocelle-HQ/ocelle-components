@@ -1,3 +1,4 @@
+import { hasUnverifiedCanvasPaint, readCanvasCustomClip, unverifiedCanvasClip, type CanvasClipReference, type CanvasCustomClip } from "./workflow-canvas-custom-clip.ts";
 import type { WorkflowCanvasPoint, WorkflowCanvasViewport } from "./workflow-canvas-types.ts";
 
 export interface CanvasBounds {
@@ -26,6 +27,14 @@ interface CanvasClipGeometry {
 
 export interface CanvasClipMeasurement extends CanvasClipGeometry {
   contains(outline: CanvasBounds): boolean;
+}
+
+interface CanvasClipping extends CanvasClipGeometry {
+  readonly hasConvexClip: boolean;
+  readonly hasCustomClip: boolean;
+  readonly customClipInputs: readonly Element[];
+  readonly customClipReferences: readonly CanvasClipReference[];
+  containsCustomOutline(outline: CanvasBounds): boolean;
 }
 
 function screenInset(value: string, span: number, scale: number): number {
@@ -94,7 +103,7 @@ function axisAlignedScale(element: Element): WorkflowCanvasPoint | undefined {
     x *= matrix.a;
     y *= matrix.d;
   }
-  return { x, y };
+  return Number.isFinite(x) && Number.isFinite(y) && x > 0 && y > 0 ? { x, y } : undefined;
 }
 
 function polygonCoordinates(path: string): string | undefined {
@@ -159,27 +168,29 @@ export function canvasContourCrossesOutline(contour: CanvasClipContour, outline:
   });
 }
 
-export function canvasClipping(element: Element): CanvasClipGeometry & { readonly hasConvexClip: boolean } {
-  const rect = element.getBoundingClientRect();
+export function canvasClipping(element: Element, { includeSurfaceBounds = true } = {}): CanvasClipping {
+  const rect = includeSurfaceBounds ? element.getBoundingClientRect() : undefined;
   const viewport = element.ownerDocument.documentElement;
-  let left = Math.max(0, rect.left);
-  let top = Math.max(0, rect.top);
-  let right = Math.min(viewport.clientWidth, rect.right);
-  let bottom = Math.min(viewport.clientHeight, rect.bottom);
+  let left = Math.max(0, rect?.left ?? 0);
+  let top = Math.max(0, rect?.top ?? 0);
+  let right = Math.min(viewport.clientWidth, rect?.right ?? viewport.clientWidth);
+  let bottom = Math.min(viewport.clientHeight, rect?.bottom ?? viewport.clientHeight);
   let hasConvexClip = false;
   const contours: CanvasClipContour[] = [];
   const ellipses: CanvasEllipse[] = [];
-  for (const ancestor of composedAncestors(element)) {
+  const customClips: CanvasCustomClip[] = [];
+  for (const ancestor of [element, ...composedAncestors(element)]) {
     const style = getComputedStyle(ancestor);
     if (style.display === "contents") continue;
+    if (hasUnverifiedCanvasPaint(style)) customClips.push(unverifiedCanvasClip);
     const containment = style.contain;
     // A non-atomic inline HTML wrapper establishes neither an overflow nor a paint clip.
     const inline = style.display === "inline";
     const clipsPaint = !inline
       && (containment === "content" || containment === "strict" || containment.split(" ").includes("paint"));
     const hasOverflowBox = !inline || ancestor instanceof SVGElement;
-    const clipsX = clipsPaint || (hasOverflowBox && clippingOverflow.has(style.overflowX));
-    const clipsY = clipsPaint || (hasOverflowBox && clippingOverflow.has(style.overflowY));
+    const clipsX = ancestor !== element && (clipsPaint || (hasOverflowBox && clippingOverflow.has(style.overflowX)));
+    const clipsY = ancestor !== element && (clipsPaint || (hasOverflowBox && clippingOverflow.has(style.overflowY)));
     const clipPath = style.clipPath;
     const shape = clipPath.slice(0, clipPath.indexOf("("));
     const rounded = shape === "ellipse" || shape === "circle";
@@ -196,6 +207,16 @@ export function canvasClipping(element: Element): CanvasClipGeometry & { readonl
     }
     const offsets = inset?.[1];
     const shapeScale = coordinates !== undefined || rounded ? axisAlignedScale(ancestor) : undefined;
+    if (clipPath !== "none" && !rounded && shape !== "inset" && (shape !== "polygon" || shapeScale === undefined)) {
+      const border = ancestor.getBoundingClientRect();
+      const scale = axisAlignedScale(ancestor);
+      customClips.push(readCanvasCustomClip(ancestor, clipPath, border, scale, (box) => {
+        if (scale === undefined) return undefined;
+        const reference = box === "fill-box" ? "content-box" : box;
+        return reference === "padding-box" || reference === "content-box" || reference === "margin-box"
+          ? insetReferenceBox(border, style, reference, scale.x, scale.y) : border;
+      }));
+    }
     if (!clipsX && !clipsY && offsets === undefined && shapeScale === undefined) continue;
     const pane = ancestor.getBoundingClientRect();
     const scaleX = ancestor instanceof HTMLElement && ancestor.offsetWidth > 0 ? pane.width / ancestor.offsetWidth : 1;
@@ -243,7 +264,14 @@ export function canvasClipping(element: Element): CanvasClipGeometry & { readonl
       bottom = Math.min(bottom, clipBottom);
     }
   }
-  return { bounds: { left, top, right, bottom }, hasConvexClip, contours, ellipses };
+  const applied = customClips.filter(({ kind }) => kind !== "unapplied");
+  return {
+    bounds: { left, top, right, bottom }, hasConvexClip, contours, ellipses,
+    hasCustomClip: applied.length > 0,
+    customClipInputs: customClips.flatMap(({ inputs }) => inputs),
+    customClipReferences: customClips.flatMap(({ references }) => references),
+    containsCustomOutline: (outline) => applied.every((clip) => clip.contains(outline)),
+  };
 }
 
 export function effectiveCanvasClip(element: Element): CanvasBounds {
@@ -281,6 +309,24 @@ export function canvasActionBounds(action: HTMLButtonElement, transform: DOMMatr
   const x = transform === null ? outset : outset * Math.hypot(transform.a, transform.c);
   const y = transform === null ? outset : outset * Math.hypot(transform.b, transform.d);
   return { left: left - x, top: top - y, right: right + x, bottom: bottom + y };
+}
+
+export function canvasControlOutline(control: HTMLElement): CanvasBounds | undefined {
+  if (!control.isConnected) return undefined;
+  const style = getComputedStyle(control);
+  const scale = axisAlignedScale(control);
+  if (style.visibility !== "visible" || style.opacity === "0" || scale === undefined) return undefined;
+  const focusLength = /^-?(?:\d+\.?\d*|\.\d+)px$/;
+  const width = style.getPropertyValue("--ocelle-focus-width").trim();
+  const offset = style.getPropertyValue("--ocelle-focus-offset").trim();
+  if (!focusLength.test(width) || !focusLength.test(offset)) return undefined;
+  const outset = Math.max(0, Number.parseFloat(offset) + Number.parseFloat(width));
+  const { left, top, right, bottom } = control.getBoundingClientRect();
+  if (!(left < right && top < bottom) || !allFinite([left, top, right, bottom, outset])) return undefined;
+  const x = outset * scale.x;
+  const y = outset * scale.y;
+  return allFinite([left - x, top - y, right + x, bottom + y])
+    ? { left: left - x, top: top - y, right: right + x, bottom: bottom + y } : undefined;
 }
 
 export function canvasViewport(viewport: WorkflowCanvasViewport): WorkflowCanvasViewport {
