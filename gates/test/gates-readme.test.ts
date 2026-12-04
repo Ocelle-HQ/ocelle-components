@@ -219,28 +219,23 @@ describe("gates/README.md (013 R-10, phase 3)", () => {
   });
 });
 
+/**
+ * A gate's row in The gates: its first three cells (id, check, command), the plants of gates/plants/<id>/ in sorted order
+ * (none when the directory is missing), and those of them its plants cell does not name in backticks.
+ */
+function gateRow(id: string): { cells: string[] | undefined; plants: string[]; unlisted: string[] } {
+  const row = rows(section("The gates")).find((cells) => cells[0] === `\`${id}\``);
+  const dir = new URL(`../plants/${id}/`, import.meta.url);
+  const plants = existsSync(dir) ? readdirSync(dir).sort() : [];
+  return { cells: row?.slice(0, 3), plants, unlisted: plants.filter((plant) => !(row?.[4] ?? "").includes(`\`${plant}\``)) };
+}
+
 // Op 023 (#60, FR-010; plan.md *Plants*): the sandbox-paths gate in "The gates", with its check, its command and the
 // eight plants of gates/plants/sandbox-paths/ (the eighth, fail-gitattributes-diff, from operator round 4, O4-02).
 describe("gates/README.md (op 023)", () => {
   it("lists sandbox-paths in The gates with its check, its command and its eight plants", () => {
-    const row = rows(section("The gates")).find((cells) => cells[0] === "`sandbox-paths`");
-    const dir = new URL("../plants/sandbox-paths/", import.meta.url);
-    const plants = existsSync(dir) ? readdirSync(dir).sort() : [];
-    const listed = { cells: row?.slice(0, 3), plants, unlisted: plants.filter((plant) => !(row?.[4] ?? "").includes(`\`${plant}\``)) };
-    expect(listed).toEqual({
-      cells: ["`sandbox-paths`", "Sandbox paths", "`pnpm run gate:sandbox-paths`"],
-      plants: [
-        "error-no-tracked-file",
-        "fail-allowed-name-elsewhere",
-        "fail-file-url-in-json",
-        "fail-gitattributes-diff",
-        "fail-store-and-repo-root",
-        "pass-allowed-files",
-        "pass-binary-file",
-        "pass-near-misses",
-      ],
-      unlisted: [],
-    });
+    const plants = ["error-no-tracked-file", "fail-allowed-name-elsewhere", "fail-file-url-in-json", "fail-gitattributes-diff", "fail-store-and-repo-root", "pass-allowed-files", "pass-binary-file", "pass-near-misses"];
+    expect(gateRow("sandbox-paths")).toEqual({ cells: ["`sandbox-paths`", "Sandbox paths", "`pnpm run gate:sandbox-paths`"], plants, unlisted: [] });
   });
 });
 
@@ -248,33 +243,8 @@ describe("gates/README.md (op 023)", () => {
 // and the eighteen plants of gates/plants/pack-contents/ (fail, pass and breaking).
 describe("gates/README.md (030)", () => {
   it("lists pack-contents in The gates with its check, its command and its eighteen plants", () => {
-    const row = rows(section("The gates")).find((cells) => cells[0] === "`pack-contents`");
-    const dir = new URL("../plants/pack-contents/", import.meta.url);
-    const plants = existsSync(dir) ? readdirSync(dir).sort() : [];
-    expect({ cells: row?.slice(0, 3), plants, unlisted: plants.filter((plant) => !(row?.[4] ?? "").includes(`\`${plant}\``)) }).toEqual({
-      cells: ["`pack-contents`", "Pack contents", "`pnpm run gate:pack-contents`"],
-      plants: [
-        "break-manifest-invalid",
-        "break-tarball-unreadable",
-        "fail-export-missing",
-        "fail-extra-file",
-        "fail-license-missing",
-        "fail-notice-differs",
-        "fail-npmrc",
-        "fail-ofl-differs",
-        "fail-ofl-missing",
-        "fail-peer-exact",
-        "fail-private",
-        "fail-repository-directory",
-        "fail-sandbox-path",
-        "fail-test-file",
-        "fail-version-skew",
-        "fail-workspace-peer",
-        "pass-minimal",
-        "pass-star-export",
-      ],
-      unlisted: [],
-    });
+    const plants = ["break-manifest-invalid", "break-tarball-unreadable", "fail-export-missing", "fail-extra-file", "fail-license-missing", "fail-notice-differs", "fail-npmrc", "fail-ofl-differs", "fail-ofl-missing", "fail-peer-exact", "fail-private", "fail-repository-directory", "fail-sandbox-path", "fail-test-file", "fail-version-skew", "fail-workspace-peer", "pass-minimal", "pass-star-export"];
+    expect(gateRow("pack-contents")).toEqual({ cells: ["`pack-contents`", "Pack contents", "`pnpm run gate:pack-contents`"], plants, unlisted: [] });
   });
 });
 
@@ -282,46 +252,8 @@ describe("gates/README.md (030)", () => {
 // its command and the thirty-one plants of gates/plants/release-readiness/ (fail, pass and breaking).
 describe("gates/README.md (030 US2)", () => {
   it("lists release-readiness in The gates with its check, its command and its thirty-one plants", () => {
-    const row = rows(section("The gates")).find((cells) => cells[0] === "`release-readiness`");
-    const dir = new URL("../plants/release-readiness/", import.meta.url);
-    const plants = existsSync(dir) ? readdirSync(dir).sort() : [];
-    expect({ cells: row?.slice(0, 3), plants, unlisted: plants.filter((plant) => !(row?.[4] ?? "").includes(`\`${plant}\``)) }).toEqual({
-      cells: ["`release-readiness`", "Release readiness", "`pnpm run gate:release-readiness`"],
-      plants: [
-        "break-gap-rows-invalid",
-        "break-shallow",
-        "fail-allowlist-no-reason",
-        "fail-allowlist-stale",
-        "fail-changelog-missing-element",
-        "fail-changelog-missing-token-group",
-        "fail-changelog-undated",
-        "fail-row-spec-only",
-        "fail-row-unmet",
-        "fail-rows-reworded",
-        "fail-secret-anthropic",
-        "fail-secret-aws",
-        "fail-secret-deleted-later",
-        "fail-secret-env-assignment",
-        "fail-secret-github",
-        "fail-secret-google",
-        "fail-secret-npm",
-        "fail-secret-npmrc",
-        "fail-secret-openai",
-        "fail-secret-private-key",
-        "fail-secret-slack",
-        "fail-tag-mismatch",
-        "fail-unreleased-not-empty",
-        "fail-version-skew",
-        "pass-allowlisted",
-        "pass-env-variable",
-        "pass-lockfile-integrity",
-        "pass-npmrc-variable",
-        "pass-repository",
-        "pass-rule-prose",
-        "pass-token-prefix",
-      ],
-      unlisted: [],
-    });
+    const plants = ["break-gap-rows-invalid", "break-shallow", "fail-allowlist-no-reason", "fail-allowlist-stale", "fail-changelog-missing-element", "fail-changelog-missing-token-group", "fail-changelog-undated", "fail-row-spec-only", "fail-row-unmet", "fail-rows-reworded", "fail-secret-anthropic", "fail-secret-aws", "fail-secret-deleted-later", "fail-secret-env-assignment", "fail-secret-github", "fail-secret-google", "fail-secret-npm", "fail-secret-npmrc", "fail-secret-openai", "fail-secret-private-key", "fail-secret-slack", "fail-tag-mismatch", "fail-unreleased-not-empty", "fail-version-skew", "pass-allowlisted", "pass-env-variable", "pass-lockfile-integrity", "pass-npmrc-variable", "pass-repository", "pass-rule-prose", "pass-token-prefix"];
+    expect(gateRow("release-readiness")).toEqual({ cells: ["`release-readiness`", "Release readiness", "`pnpm run gate:release-readiness`"], plants, unlisted: [] });
   });
 });
 
@@ -330,47 +262,7 @@ describe("gates/README.md (030 US2)", () => {
 // rule, among them the eleven the contract names, two pass plants and the breaking plant).
 describe("gates/README.md (030 US3)", () => {
   it("lists release-workflow in The gates with its check, its command and its thirty-three plants", () => {
-    const row = rows(section("The gates")).find((cells) => cells[0] === "`release-workflow`");
-    const dir = new URL("../plants/release-workflow/", import.meta.url);
-    const plants = existsSync(dir) ? readdirSync(dir).sort() : [];
-    expect({ cells: row?.slice(0, 3), plants, unlisted: plants.filter((plant) => !(row?.[4] ?? "").includes(`\`${plant}\``)) }).toEqual({
-      cells: ["`release-workflow`", "Release workflow", "`pnpm run gate:release-workflow`"],
-      plants: [
-        "break-not-yaml",
-        "fail-bare-dry-run",
-        "fail-destructive-npm",
-        "fail-digest-after-pack",
-        "fail-digest-in-artifact",
-        "fail-dry-run-can-publish",
-        "fail-dry-run-gates-base",
-        "fail-dry-run-graph-drift",
-        "fail-dry-run-graph-extra-input",
-        "fail-dry-run-no-concurrency",
-        "fail-dry-run-verdict-not-always",
-        "fail-dry-run-verdict-partial-needs",
-        "fail-id-token-outside-publish",
-        "fail-install-check-needs-publish",
-        "fail-persisted-credentials",
-        "fail-prepare-needs-gates",
-        "fail-prepare-no-setup",
-        "fail-publish-extra-write",
-        "fail-publish-needs-prepare",
-        "fail-publish-node-pin",
-        "fail-publish-not-in-environment",
-        "fail-publish-order",
-        "fail-publish-rebuilds",
-        "fail-rehearse-in-prepare",
-        "fail-release-input-caller",
-        "fail-secret-read",
-        "fail-signoff-skipped-on-pr",
-        "fail-token-env",
-        "fail-trigger",
-        "fail-unpinned-action",
-        "fail-workflow-permissions",
-        "pass-local-action",
-        "pass-repository",
-      ],
-      unlisted: [],
-    });
+    const plants = ["break-not-yaml", "fail-bare-dry-run", "fail-destructive-npm", "fail-digest-after-pack", "fail-digest-in-artifact", "fail-dry-run-can-publish", "fail-dry-run-gates-base", "fail-dry-run-graph-drift", "fail-dry-run-graph-extra-input", "fail-dry-run-no-concurrency", "fail-dry-run-verdict-not-always", "fail-dry-run-verdict-partial-needs", "fail-id-token-outside-publish", "fail-install-check-needs-publish", "fail-persisted-credentials", "fail-prepare-needs-gates", "fail-prepare-no-setup", "fail-publish-extra-write", "fail-publish-needs-prepare", "fail-publish-node-pin", "fail-publish-not-in-environment", "fail-publish-order", "fail-publish-rebuilds", "fail-rehearse-in-prepare", "fail-release-input-caller", "fail-secret-read", "fail-signoff-skipped-on-pr", "fail-token-env", "fail-trigger", "fail-unpinned-action", "fail-workflow-permissions", "pass-local-action", "pass-repository"];
+    expect(gateRow("release-workflow")).toEqual({ cells: ["`release-workflow`", "Release workflow", "`pnpm run gate:release-workflow`"], plants, unlisted: [] });
   });
 });
