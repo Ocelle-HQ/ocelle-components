@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
@@ -173,8 +173,11 @@ describe("the native staged Plants receiver", () => {
     const entry = join(fixture.ready, fixture.index);
     const directory = statSync(fixture.ready, { throwIfNoEntry: false });
     const file = statSync(entry, { throwIfNoEntry: false });
+    const readOnlyWriteBits = ((directory?.mode ?? 0) | (file?.mode ?? 0)) & 0o222;
+    // Let the harness remove its read-only fixture after observing the actual permissions.
+    if (directory?.isDirectory() === true) chmodSync(fixture.ready, 0o700);
     expect({ ...result, contents: file === undefined ? null : readFileSync(entry, "utf8"),
-      readOnlyWriteBits: ((directory?.mode ?? 0) | (file?.mode ?? 0)) & 0o222,
+      readOnlyWriteBits,
     }).toMatchObject({
       code: 0,
       evidence: {
