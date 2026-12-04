@@ -1,0 +1,30 @@
+---
+phase: 1
+round: 1
+verdict: approved
+base: 438248384d1fffa00103859808550187064d674b
+head: 3f1191b973a56f53b40edf0ab0f848a4fb4529c4
+tdd_check: pass
+---
+
+# Phase 1 review, round 1
+
+## Findings
+
+No blocking findings or notes. T001–T005 have their requested source, tests and receipts. The canvas retains the controlled requests and uses one displayed viewport for its token-based paint and measured card positions. The route and arrow paint is noninteractive and hidden from assistive technology. Named relationships and keyboard reveal remain available, including when a destination is clipped or lacks a readable approach. Forced colors use visible system-color cues and suppress decorative dots. The phase changes no public canvas surface. [Canvas renderer](../../../../packages/elements/src/ocelle-workflow-canvas.ts#L742) · [Phase tasks](../../tasks.md#phase-1-user-story-1--follow-directional-connections)
+
+## Test quality
+
+- The exact implementation `4cd3c87ea118394609824bd6867d0de16545a770` passed the declared focused scope with no deferred tests. Its final tests fail on the phase base. I checked the five test-only checkpoint diffs, the replay logs and the compiled tests. The original 20 and follow-up 2, 1, 2 and 2 assertions reach the expected missing behavior or regression. The verification commit only adds evidence and marks T001–T005 complete. The test scope and tested implementation match. [Focused scope](test-scope.txt) · [Replay receipt](tdd-check.json) · [Hosted replay](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46778202822/job/143109128646)
+- The in-process tests assert actual SVG geometry, SVG paint, browser focus and accessibility, exact host event traffic and controlled inputs. Held-pan tests prove delivery and pointer capture before checking grid, card and edge alignment through acceptance, rejection and cancellation. The deck of cases covers both lateral directions, vertical direction, self-return, cramped and covered cards, a node-only move, native zoom and Fit, and keyboard reveal of a clipped named outcome. The standalone grid test exercises resize and spacing changes with stable host graph inputs. The strict packaged fixture measures the two downward branches after host movement, an exterior lateral reversal and self-return, viewport projection and actual light, dark and forced-color contrast. No compatibility test assertions were removed or weakened. [Ordinary tests](../../../../packages/elements/test/workflow-canvas.test.ts#L4200) · [Grid tests](../../../../packages/elements/test/workflow-canvas-grid.test.ts#L112) · [Packaged tests](../../../../packages/elements/test/browser/workflow-canvas.test.ts#L2012)
+- The final clearance test measures a valid right approach, moves the source until the centerline clears but a card corner would cover the arrow wing, and requires the actual SVG fill to miss that corner through the bottom approach. The direct sign-change overlay failed at the painted overlap assertion. The exact changed-source ordinary Mutation run produced 282 mutants and zero survivors. Its six timeouts and 113 compile diagnostics are reported with no equivalent records. [Clearance witness](../../../../packages/elements/test/workflow-canvas.test.ts#L4646) · [Mutation log](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46778202822/job/143109128205)
+
+## Checks run
+
+- Exact hosted replay, ordinary Mutation, typecheck, lint, package build, strict CSP and manifest checks passed at `4cd3c87e`. I verified the receipt and job pins against the exact review checkpoint. The local verification receipts show 335 focused ordinary, grid, viewport and touch cases and 63 strict packaged cases on the same production bytes. [Exact hosted verification](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46778202822) · [Verification record](verification.md)
+- The affected Plants record names the phase base. The exact hosted `--list` job selected 21 of 326 plants and judged none. I compared all 21 `note: affected:` lines with the evidence in order. I compared the judged artifact’s source, command, exit and output with the record. It shows exit `0` and 21 expected outcomes. [Selection job](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46778202155/job/143109120352) · [Judged artifact](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46778202155/artifacts/15561544583) · [Plants record](plants.md)
+- I matched all 18 existing Canvas baseline bytes against both-engine capture artifact `15543975624` and their recorded SHA-256 values. The `8d505928` capture source has the same production source and baselines as the tested implementation. The two Studio consumers were absent from the phase base. I matched the exact four integrated Studio PNGs against both-engine capture artifact `15543184163`. The earlier unadjusted draft run failed with stale Studio captures. The adjusted audit checkout `8fd231b0e678085e88c18f6e648a6b14c596c234` contains `4cd3c87e` and the audit’s main revision `0af9a6e7`, with only those four PNGs changed above the synthetic merge. All standard gate verdicts passed there, including Unit tests, Plants, Mutation, Strict CSP, Visual and Accessibility. Visual matched 876 captures in Docker and Podman. Accessibility checked 876 story-theme cases with zero serious or critical findings and 132 existing exceptions. [Canvas capture](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46751959775) · [Studio capture](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46752690918) · [Unadjusted draft CI](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46778138575) · [Adjusted integrated audit](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46780769836)
+
+## Earlier findings
+
+This is the first formal review. The follow-up red checkpoints and final assertions cover subpixel separation, a wholly covered destination, card-text contrast and routes clipped near the top and right map edges. The final overlay verifies the arrow-wing clearance regression.
