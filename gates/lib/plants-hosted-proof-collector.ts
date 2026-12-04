@@ -78,17 +78,7 @@ export async function collectPreparedPlantProof(root: string, request: ProofRequ
     return { unresolved: "original prepared archive could not be verified and received" };
   }
 
-  const proof = await collectVerifiedIndex().catch(() => ({ unresolved: "verified preparation index could not be checked" }));
-  try {
-    // The verified receiver admitted one regular member under this newly created read-only directory.
-    await chmod(paths.ready, 0o700);
-    await rm(paths.ready, { recursive: true });
-  } catch {
-    return { unresolved: "could not clean the verified preparation directory" };
-  }
-  return proof;
-
-  async function collectVerifiedIndex() {
+  const collectVerifiedIndex = async () => {
     const indexBytes = await readFile(join(paths.ready, "index.json"));
     const indexSha256 = createHash("sha256").update(indexBytes).digest("hex");
     if (indexBytes.length !== file?.bytes || `sha256:${indexSha256}` !== file.digest
@@ -106,5 +96,15 @@ export async function collectPreparedPlantProof(root: string, request: ProofRequ
     if ("unresolved" in discovered) return discovered;
     return { ...discovered, preparation: { jobId: producer.jobId, artifactId: producer.artifactId, archiveDigest: producer.digest,
       compressedBytes: producer.compressedBytes, indexSha256, manifestSha256: prepared.sha256 } };
+  };
+
+  const proof = await collectVerifiedIndex().catch(() => ({ unresolved: "verified preparation index could not be checked" }));
+  try {
+    // The verified receiver admitted one regular member under this newly created read-only directory.
+    await chmod(paths.ready, 0o700);
+    await rm(paths.ready, { recursive: true });
+  } catch {
+    return { unresolved: "could not clean the verified preparation directory" };
   }
+  return proof;
 }
