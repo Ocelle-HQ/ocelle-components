@@ -1,0 +1,1 @@
+{"mode":"head","revision":"affc42bd461a52aaf725a6b5febda4da6815c29c","input":"a9f70b8e17eb2e60a3c46c689f345847e2cd29f69bf57e2199382a25e0bc09d1","selected":[{"project":"gates","file":"gates/test/mutation-first-use-ledger.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":12.906}
