@@ -109,3 +109,60 @@ test("uses raw Vitest task packs and retains no result when native updates are u
   assert.equal(await runner.mutantRun({ activeMutant: active, mutantActivation: "static" }), result);
   assert.deepEqual(captured, [undefined]);
 });
+
+test("lookup and capture failures cannot replace the underlying stock result", async () => {
+  const { attachPinnedRunner } = await import("./trace.mjs");
+  const stock = { status: "killed", nrOfTests: 1100 };
+  const lookup = new Map();
+  lookup.get = () => { throw new Error("observer lookup failed"); };
+  const receipts = [];
+  const runner = {
+    async init() { this.ctx = { reporters: [], state: { idMap: lookup } }; },
+    async mutantRun() {
+      await this.ctx.reporters[0].onTaskUpdate([], [[taskId, "test-prepare"]]);
+      return stock;
+    },
+  };
+  attachPinnedRunner(runner, { save: (trace) => receipts.push(trace) });
+  await runner.init();
+  assert.equal(await runner.mutantRun({ activeMutant: active, mutantActivation: "static" }), stock);
+  assert.deepEqual(receipts, [undefined]);
+});
+
+test("stock init and mutant results survive reporter attachment and asynchronous sink failures", async () => {
+  const { attachPinnedRunner } = await import("./trace.mjs");
+  const initialized = { initialized: true };
+  const stock = { status: "killed", nrOfTests: 1100 };
+  const runner = {
+    async init() {
+      this.ctx = { reporters: Object.freeze([]), state: { idMap: new Map() } };
+      return initialized;
+    },
+    async mutantRun() { return stock; },
+  };
+  const calls = [];
+  attachPinnedRunner(runner, { save: async (trace) => {
+    calls.push(trace);
+    throw new Error("async observer sink failed");
+  } });
+  assert.equal(await runner.init(), initialized);
+  assert.equal(await runner.mutantRun({ activeMutant: active, mutantActivation: "static" }), stock);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(calls, [undefined]);
+});
+
+test("stock errors remain the original rejection objects", async () => {
+  const { attachPinnedRunner } = await import("./trace.mjs");
+  const rawInitError = new Error("runner init failure");
+  const rawMutantError = new Error("runner mutant failure");
+  const runner = {
+    async init() { throw rawInitError; },
+    async mutantRun() { throw rawMutantError; },
+  };
+  const receipts = [];
+  attachPinnedRunner(runner, { save: (trace) => receipts.push(trace) });
+  await assert.rejects(runner.init(), (error) => error === rawInitError);
+  await assert.rejects(runner.mutantRun({ activeMutant: active, mutantActivation: "static" }),
+    (error) => error === rawMutantError);
+  assert.deepEqual(receipts, []);
+});
