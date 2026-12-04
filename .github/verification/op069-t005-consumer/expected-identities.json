@@ -1,0 +1,207 @@
+{
+  "base": "1175979de0017f1adb99f4dcf78560187d310079",
+  "producerParent": "2db315336b9ad5244f1c4131b651a311f418b885",
+  "producer": "a90bd343782edefe569506a103123b597357cec3",
+  "originalGreen": "f1eea3f3f13d21e51cd8f659aa482e81a987b7c8",
+  "originalGreenTree": "c0cc1f10decc3aa550aea76262f02ada896e5979",
+  "consumer": "1387e580b987f4c4dbfa6b0099fabd6f21cf490e",
+  "consumerTree": "f1bb688562a76d968ce5c730b9c0cc55372c20d2",
+  "runner": "ee6055b8885f33effb183f23a9b05f0b26a2d851",
+  "replayBase": "1175979de0017f1adb99f4dcf78560187d310079",
+  "replayUpstream": null,
+  "producerScope": {
+    "committed": {
+      "mode": "100644",
+      "blob": "628b8ea94711b8378dd7935d8fc577f72c1f03d7"
+    },
+    "paths": [
+      "packages/elements/test/overlay-entry-toggle.test.ts",
+      "packages/elements/test/browser/overlay-entry-toggle.test.ts"
+    ]
+  },
+  "headScope": {
+    "committed": {
+      "mode": "100644",
+      "blob": "f42549db28d9c7f14cf8a1fd156f2c33b5cf2df4"
+    },
+    "paths": [
+      "packages/elements/test/dialog.test.ts",
+      "packages/elements/test/drawer.test.ts",
+      "packages/elements/test/overlay-entry-toggle.test.ts",
+      "packages/elements/test/browser/dialog.test.ts",
+      "packages/elements/test/browser/drawer.test.ts",
+      "packages/elements/test/browser/overlay-entry-toggle.test.ts"
+    ]
+  },
+  "declarationBlob": "88361a1bbcbe5564bd736f66306cb5b510f7090d",
+  "historicalFiles": [
+    {
+      "project": "elements-browser",
+      "file": "packages/elements/test/browser/overlay-entry-toggle.test.ts",
+      "mode": "100644",
+      "blob": "e1bdfe4cf97b879f4e4b5a9e1659b201fdb605d2"
+    },
+    {
+      "project": "elements (chromium)",
+      "file": "packages/elements/test/overlay-entry-toggle.test.ts",
+      "mode": "100644",
+      "blob": "718317003fb18f168ffbf4841ae2870cf61eb640"
+    }
+  ],
+  "historicalAssertions": [
+    {
+      "file": "packages/elements/test/browser/overlay-entry-toggle.test.ts",
+      "project": "elements-browser",
+      "test": "overlay entry rapid-toggle witness, built strict-CSP > dialog: Rapid toggle during the entry, motion on: open false and true in one task: the dialog stays shown, no event, the entry animation runs on (FR-014, R-06)",
+      "source": {
+        "text": "expect({ observed, recorded }).toEqual({ observed: row.expected, recorded: clean });",
+        "occurrence": 1,
+        "line": 33
+      },
+      "diagnostic": "expected { observed: { entry: [], \u2026(4) }, \u2026(1) } to deeply equal { observed: { \u2026(5) }, \u2026(1) }"
+    },
+    {
+      "file": "packages/elements/test/browser/overlay-entry-toggle.test.ts",
+      "project": "elements-browser",
+      "test": "overlay entry rapid-toggle witness, built strict-CSP > drawer: Rapid toggle during the entry, motion on: open false and true in one task: the dialog stays shown, no event, the entry animation runs on (FR-014, R-06)",
+      "source": {
+        "text": "expect({ observed, recorded }).toEqual({ observed: row.expected, recorded: clean });",
+        "occurrence": 1,
+        "line": 33
+      },
+      "diagnostic": "expected { observed: { entry: [], \u2026(4) }, \u2026(1) } to deeply equal { observed: { \u2026(5) }, \u2026(1) }"
+    },
+    {
+      "file": "packages/elements/test/overlay-entry-toggle.test.ts",
+      "project": "elements (chromium)",
+      "test": "overlay entry rapid-toggle witness, in process > dialog: Rapid toggle during the entry, motion on: open false and true in one task: the dialog stays shown, no event, the entry animation runs on (FR-014, R-06)",
+      "source": {
+        "text": "expect(observed).toEqual(row.expected);",
+        "occurrence": 1,
+        "line": 20
+      },
+      "diagnostic": "expected { entry: [], recorded: [], \u2026(3) } to deeply equal { \u2026(5) }"
+    },
+    {
+      "file": "packages/elements/test/overlay-entry-toggle.test.ts",
+      "project": "elements (chromium)",
+      "test": "overlay entry rapid-toggle witness, in process > drawer: Rapid toggle during the entry, motion on: open false and true in one task: the dialog stays shown, no event, the entry animation runs on (FR-014, R-06)",
+      "source": {
+        "text": "expect(observed).toEqual(row.expected);",
+        "occurrence": 1,
+        "line": 20
+      },
+      "diagnostic": "expected { entry: [], recorded: [], \u2026(3) } to deeply equal { \u2026(5) }"
+    }
+  ],
+  "finalFiles": [
+    {
+      "project": "elements-browser",
+      "file": "packages/elements/test/browser/dialog.test.ts",
+      "mode": "100644",
+      "blob": "aa17882ca3e5c3a3f36210febc5c909d1dc910a9"
+    },
+    {
+      "project": "elements-browser",
+      "file": "packages/elements/test/browser/drawer.test.ts",
+      "mode": "100644",
+      "blob": "0d3914b84d6c8884657876c217d6f59e616bc627"
+    },
+    {
+      "project": "elements-browser",
+      "file": "packages/elements/test/browser/overlay-entry-toggle.test.ts",
+      "mode": "100644",
+      "blob": "e1bdfe4cf97b879f4e4b5a9e1659b201fdb605d2"
+    },
+    {
+      "project": "elements (chromium)",
+      "file": "packages/elements/test/dialog.test.ts",
+      "mode": "100644",
+      "blob": "a57bcaecf6e976d5c7e75361c55aaea8100f0dfa"
+    },
+    {
+      "project": "elements (chromium)",
+      "file": "packages/elements/test/drawer.test.ts",
+      "mode": "100644",
+      "blob": "71b34142f654a12bbda9f9b693c75f090951429e"
+    },
+    {
+      "project": "elements (chromium)",
+      "file": "packages/elements/test/overlay-entry-toggle.test.ts",
+      "mode": "100644",
+      "blob": "718317003fb18f168ffbf4841ae2870cf61eb640"
+    }
+  ],
+  "requiredBuiltDialogCase": "ocelle-dialog on the strict-CSP fixture with the browser build (US1) > Close control activated during the entry, motion on: the request and the close carry close-button, focus back on the opener (FR-011, FR-013)",
+  "runnerFilesToRestore": {
+    "gates/bin/story-evidence.ts": {
+      "mode": "100644",
+      "blob": "23094fb019a6b72e27f1e9c0a506583237944178"
+    },
+    "gates/lib/story-cache.ts": {
+      "mode": "100644",
+      "blob": "3aa09c9a3a9223a147bfce78b551fe6dd134bdf9"
+    },
+    "gates/lib/story-legacy-inputs.ts": {
+      "mode": "100644",
+      "blob": "4dfa65a1d02330f7e7e47afad122b46e1d30fb81"
+    }
+  },
+  "runnerIdenticalDependencies": {
+    "gates/lib/test-evidence.ts": {
+      "mode": "100644",
+      "blob": "5ee622fb5683d902d6e69266151e7bf7beb8f29b"
+    },
+    "gates/lib/story-selection.ts": {
+      "mode": "100644",
+      "blob": "4c0f0789a4d5d2aa7ac166d219fd243a2a6a0237"
+    },
+    "gates/lib/vitest-run.ts": {
+      "mode": "100644",
+      "blob": "7637da6c31e27117e8f47cc7e801614946375bf6"
+    },
+    "gates/lib/spawn.ts": {
+      "mode": "100644",
+      "blob": "9f63ec7adb0a987563b7dc8dd75c7e374fdbed6f"
+    },
+    "tooling/speckit/bin/redact-sandbox-paths.sh": {
+      "mode": "100755",
+      "blob": "725d1b7917dbbfae91a48c697fd97077fb8827f8"
+    },
+    ".specify/scripts/bash/common.sh": {
+      "mode": "100755",
+      "blob": "ff18cba4d9d06a04a33fea271631ae760e218b43"
+    },
+    ".specify/scripts/bash/check-prerequisites.sh": {
+      "mode": "100755",
+      "blob": "430da3ca3c017e95402722a8117e39f490b7e52e"
+    }
+  },
+  "provenanceReceipts": {
+    "red-phase.log": {
+      "mode": "100644",
+      "blob": "3871b112ed338e375b9bce2cfb8ef68c03c9f7ce",
+      "sha256": "a35a2b1c4f11cda8872abe3c99dc5d90844ddc896d56d213521ea2b2d925e18e"
+    },
+    "check-red-phase.log": {
+      "mode": "100644",
+      "blob": "6253c75b2c656da6f09af2ac76ad99008e877b6f",
+      "sha256": "f70a69f8d2f1be35e9839ee17ef9d7655b9807e65d0b8621e0f5ee8002ce305a"
+    },
+    "check-final-tests-on-base.log": {
+      "mode": "100644",
+      "blob": "2e392afd39fbd666e40a8f910d961b2cd4f85a1b",
+      "sha256": "7d3c9557dd8a1748d537252796a98542c787b90384ca2adcae3c7f1ee34f19fb"
+    },
+    "check-head.log": {
+      "mode": "100644",
+      "blob": "e7ecb2fae8e68c63476dcbb1df161f0079604e61",
+      "sha256": "8368c9efa27131d431232853b5c8da0596f243d42058b4557289b0265a2e473b"
+    },
+    "tdd-check.json": {
+      "mode": "100644",
+      "blob": "a5d17ab3e1cf916b2c6e1e47e4653bc86edd8793",
+      "sha256": "283dd03bd99dd863fe97b0e6418dd37680d74dfaf5df41824ed73ce10a6adcb4"
+    }
+  }
+}

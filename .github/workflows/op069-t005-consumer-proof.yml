@@ -1,0 +1,60 @@
+name: Op069 T005 exact #61 consumer proof
+
+on:
+  push:
+    branches:
+      - ci/069-t005-consumer-d0ab7b25
+
+permissions:
+  contents: read
+
+jobs:
+  consumer-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pin the exact consumer checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          probe=d0ab7b25d9aafdc69df59af702052e76b80fa265
+          tree=d3683bf107b5425e531e41cf04da19e965193b4e
+          phase=ops/061-overlay-motion-test/reviews/phase-1
+          transport="$RUNNER_TEMP/op069-t005-transport"
+          support=.github/verification/op069-t005-consumer
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/ci/069-t005-consumer-d0ab7b25
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$GITHUB_SHA $probe"
+          test "$(git rev-parse "$probe^{tree}")" = "$tree"
+          expected="$(printf '%s\n' \
+            .github/workflows/op069-t005-consumer-proof.yml \
+            "$support/collect.py" "$support/expected-identities.json" "$support/verify-result.py" | LC_ALL=C sort)"
+          test "$(git diff --name-only "$probe" "$GITHUB_SHA" | LC_ALL=C sort)" = "$expected"
+          mkdir "$transport"
+          cp -- "$support/collect.py" "$support/expected-identities.json" "$support/verify-result.py" "$transport/"
+          git switch --detach "$probe"
+          test -z "$(git --no-optional-locks status --porcelain=v1)"
+          test "$(git hash-object "$phase/replay-legacy-inputs.json")" = 88361a1bbcbe5564bd736f66306cb5b510f7090d
+          cp -- "$phase/replay-legacy-inputs.json" "$transport/"
+          test ! -e reports/story-evidence
+      - name: Set up the exact probe
+        uses: ./.github/actions/setup
+      - name: Run and verify ordinary canonical replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          transport="$RUNNER_TEMP/op069-t005-transport"
+          output="$RUNNER_TEMP/op069-t005-evidence"
+          python3 "$transport/collect.py" "$output"
+      - name: Retain the exact fresh evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: op069-t005-consumer-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/op069-t005-evidence/
+          if-no-files-found: error
