@@ -1,7 +1,7 @@
-{"mode":"head","revision":"7336d55cccf0bce6b1bf611d77db03e8ee1ab0a9","input":"9422c2f76fac6fdacfa489a1fd93121dd09da857b3eb6309962ffba20399dafa","selected":[{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-cache.test.ts"},{"project":"gates","file":"gates/test/story-helper-coverage.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":89.588}
+{"mode":"head","revision":"4900ad402b94fc321d74defa65b492f9740a1e6c","input":"d4c3cc795962ade617c93159dbd1f1068bbba8533f5f79042ebff7c2f1813153","selected":[{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-cache.test.ts"},{"project":"gates","file":"gates/test/story-helper-compose-coverage.test.ts"},{"project":"gates","file":"gates/test/story-helper-coverage.test.ts"},{"project":"gates","file":"gates/test/story-helper-descriptor-coverage.test.ts"},{"project":"gates","file":"gates/test/story-helper-producer-coverage.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":101.486}
 Switched to a new branch 'feature'
 Switched to a new branch 'upstream'
 Switched to branch 'feature'
 Switched to a new branch 'future-main'
-HEAD is now at 485d55b advance the shared main history
-HEAD is now at 63624ee local criss-cross merge
+HEAD is now at c2adf74 advance the shared main history
+HEAD is now at 84379ab local criss-cross merge
