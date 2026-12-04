@@ -1,12 +1,12 @@
-# Plants of phase 2
+# Phase 2 affected Plants
 
 - base: 0a5f512035572e51ea41f25b8160fe6c4a40ae61
-- command: `pnpm run gate:plants -- --affected 7ed141cbb6eae050684f428b2c236028a7543a0e --list`
+- command: `pnpm run gate:plants -- --affected 0a5f512035572e51ea41f25b8160fe6c4a40ae61 --list`
 - exit: 0
-- result: selection only, repeated for the phase 2 round 1 fix. Shared mutation gate source selects every plant. Full hosted Plants remains required under the standing CI-first decision in [op 022](../../../../ops/022-focus-trap-details-icon-name/operator-decisions.md). No plant was judged locally by this command.
+- result: selection only on the folded phase base and integrated main. The advisory workflow change selects all 326 plants. The listing judged zero. Full hosted Plants remains required under the standing CI-first decision. [Operator decision](../../../../ops/022-focus-trap-details-icon-name/operator-decisions.md)
 
 ```text
-$ node gates/bin/plants.ts -- --affected 7ed141cbb6eae050684f428b2c236028a7543a0e --list
-note: affected: every plant, by gates/lib/mutation/report.ts (shared gate source)
-plants: affected since 7ed141cbb6eae050684f428b2c236028a7543a0e: 326 of 326 plants selected, none judged (--list)
+$ node gates/bin/plants.ts -- --affected 0a5f512035572e51ea41f25b8160fe6c4a40ae61 --list
+note: affected: every plant, by .github/workflows/mutation-compact-shadow.yml (not mapped)
+plants: affected since 0a5f512035572e51ea41f25b8160fe6c4a40ae61: 326 of 326 plants selected, none judged (--list)
 ```
