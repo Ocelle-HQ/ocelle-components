@@ -1,0 +1,54 @@
+{
+  "base": "7913a21c3ac49da8c07e4d90bf52d9529ae5ff97",
+  "control": {
+    "head": "771eb9d6394109ea47eb9d833fbfabf03b5747cd",
+    "tree": "3e90f282f013770b42eb8d2157bd54d912fb525c"
+  },
+  "historical": {
+    "head": "bb4e286182be944bc59ca2c06d3d186ebeaccf68",
+    "testedMerge": "bf40daca2cfac9ae491021d49db8847e6cfa7def",
+    "tree": "3da6f874fad39e51a84c1060d3d0ebeab308c601",
+    "run": 47310914567,
+    "job": 144965975802,
+    "observedStepSeconds": 584.0178082
+  },
+  "source": {
+    "path": "gates/lib/affected-manifests.ts",
+    "blob": "6f0daf0307d293a022d8b9cc3b17156046f0bb43"
+  },
+  "testBlobs": {
+    "gates/test/affected-manifests.test.ts": "9875b1bda9fceddcc0e25dedca086a8bf5fafdd4",
+    "gates/test/integration/plants.test.ts": "2097a9b26dfdba41b1bc27efb60af2f52744f642"
+  },
+  "selector": "gates/lib/affected-manifests.ts:61-90",
+  "ranges": "gates/lib/affected-manifests.ts:61-90",
+  "repoLockSha256": "4a321a83271ee06f40536fda029886640d5ecc89348857e5174957bbc98c3a9c",
+  "installedLockSha256": "bed5d3f0320c304a846f3e40f403dfca59d7a117b7a6c0d433c448aacafd7a10",
+  "capSeconds": 590,
+  "termGraceSeconds": 8,
+  "tools": {
+    "node": "26.13.0",
+    "pnpm": "12.16.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/typescript-checker": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
+    "typescript": "6.0.3",
+    "vitest": "5.0.5"
+  },
+  "comparison": {
+    "head": "7816d97c65e1d36a604bd98b34f117b46799eb4b",
+    "tree": "7ad8b86d67c65b0ad0af4182e02a7f1967171cd4",
+    "sourceBlob": "7260f3d45ad48240ce92ea1a72eb86dc8cd1487c"
+  },
+  "previousCandidate": {
+    "head": "eed54c7d8534c6421b372d38919542c7e616ee4a",
+    "tree": "df62d54127a546bc7c5ce07fdcc7153282103f8b",
+    "sourceBlob": "c28aeef73c7c4e8a332792407e3b4cca8a8cb4af",
+    "workflow": "ec0a378ca1509bf24740051e6f56518b8108d562",
+    "run": 47405742565,
+    "attempt": 1,
+    "job": 145295686080,
+    "artifact": 15878699459,
+    "archiveSha256": "eb3ec0a442a31bff41def664203f66ae9164a59d0e73b826bfebfde7027cebee"
+  }
+}

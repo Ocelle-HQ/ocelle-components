@@ -1,0 +1,63 @@
+{
+  "head": "771eb9d6394109ea47eb9d833fbfabf03b5747cd",
+  "tree": "3e90f282f013770b42eb8d2157bd54d912fb525c",
+  "base": "7913a21c3ac49da8c07e4d90bf52d9529ae5ff97",
+  "source": {
+    "path": "gates/lib/affected-manifests.ts",
+    "blob": "6f0daf0307d293a022d8b9cc3b17156046f0bb43"
+  },
+  "testBlobs": {
+    "gates/test/affected-manifests.test.ts": "9875b1bda9fceddcc0e25dedca086a8bf5fafdd4",
+    "gates/test/integration/plants.test.ts": "2097a9b26dfdba41b1bc27efb60af2f52744f642"
+  },
+  "configBlobs": {
+    "pnpm-lock.yaml": "7b883ac9dbdd3866f907a7102f401575bb1f1a69",
+    "package.json": "52a8c80dd778f714f3978a49ec9cd070882d513b",
+    "pnpm-workspace.yaml": "93cd2244eca3e6ae132e347714e1fac4e7205989",
+    "stryker.config.json": "2f6f996156757d28df82bd9c2f504acdb7c4cc73",
+    "vitest.mutation.config.ts": "7767f3172663238fb0048601770f1bac05dc42ef",
+    "tsconfig.json": "1c664e147277843b3eadcf7bb79da7dda3ed7cc4",
+    ".github/workflows/ci.yml": "ca6d20036f6bc61ba3f4116f68574796dfbebf52",
+    ".github/actions/setup/action.yml": "3c8211a282364e46895d9bdc0d173f85402fddbf",
+    "gates/bin/mutation.ts": "a3bab44984e4a4ba616d7ced6a233058f45c1e46",
+    "gates/lib/mutation/ranges.ts": "8e354f2930fb89eed13c3daa8fbe57dffcddbae5",
+    "gates/lib/mutation/shards.ts": "c221a106102e3253707c4e2516bfa15d9f681e46"
+  },
+  "selector": "gates/lib/affected-manifests.ts:61-90",
+  "ranges": "gates/lib/affected-manifests.ts:61-90",
+  "plan": [
+    {
+      "files": "gates/bin/plants.ts:11-637",
+      "lines": 30
+    },
+    {
+      "files": "gates/bin/plants.ts:638-667",
+      "lines": 30
+    },
+    {
+      "files": "gates/bin/plants.ts:668-697",
+      "lines": 30
+    },
+    {
+      "files": "gates/bin/plants.ts:698-727",
+      "lines": 30
+    },
+    {
+      "files": "gates/bin/plants.ts:728-773,gates/lib/affected-manifests.ts:1-30",
+      "lines": 34
+    },
+    {
+      "files": "gates/lib/affected-manifests.ts:31-60",
+      "lines": 30
+    },
+    {
+      "files": "gates/lib/affected-manifests.ts:61-90",
+      "lines": 30
+    },
+    {
+      "files": "gates/lib/affected-manifests.ts:91-120,gates/lib/plant-runner.ts",
+      "lines": 60
+    }
+  ],
+  "withinFileCuts": 7
+}
