@@ -58,11 +58,12 @@ function gitLine(output: Buffer): string {
 }
 
 function repository() {
-  const env = { ...process.env };
+  let env = { ...process.env };
   const git = (...args: readonly string[]) => execFileSync("/usr/bin/git", args, {
     cwd: driverRoot, env, stdio: ["ignore", "pipe", "pipe"],
   });
-  for (const name of gitLine(git("rev-parse", "--local-env-vars")).split("\n")) delete env[name];
+  const localGitVariables = new Set(gitLine(git("rev-parse", "--local-env-vars")).split("\n"));
+  env = Object.fromEntries(Object.entries(env).filter(([name]) => !localGitVariables.has(name)));
 
   const commonDir = realpathSync(gitLine(git("rev-parse", "--path-format=absolute", "--git-common-dir")));
   const worktrees: Worktree[] = [];
@@ -433,7 +434,7 @@ function capturedClip(observation: Observation): boolean {
 
 function recordedViewport(entry: RequestEvent): boolean {
   if (entry.type !== eventNames.viewport || typeof entry.detail !== "object" || entry.detail === null) return false;
-  const { viewport } = entry.detail as { readonly viewport?: Partial<WorkflowCanvasViewport> };
+  const { viewport } = entry.detail as { readonly viewport?: Partial<WorkflowCanvasViewport> | null };
   return typeof viewport === "object" && viewport !== null
     && Number.isFinite(viewport.x) && Number.isFinite(viewport.y) && viewport.scale === 1;
 }
