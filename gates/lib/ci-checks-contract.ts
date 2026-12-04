@@ -169,6 +169,23 @@ interface InventoryTable {
   readonly rows: readonly string[][];
 }
 
+/** A later GFM table can omit either outer pipe even though the inventory itself requires both. */
+function hasOptionalPipeTable(header: string, delimiter: string | undefined): boolean {
+  if (delimiter === undefined) return false;
+  const heading = trimMarkdownSpace(header);
+  if (atxHeading.test(heading) || /^(?:>|[-+*][ \t]|\d{1,9}[.)][ \t])/.test(heading)) return false;
+  const pipes = [...heading.matchAll(/\\.|\|/gs)].filter(([token]) => token === "|");
+  const lastPipe = pipes.at(-1);
+  if (lastPipe === undefined) return false;
+  // The existing pipe-led check handles a leading pipe on either line.
+  const columns = pipes.length + Number(lastPipe.index !== heading.length - 1);
+  const rule = trimMarkdownSpace(delimiter);
+  // A bare dashed underline makes a Setext heading instead of a one-column table.
+  if (/^-+$/.test(rule)) return false;
+  const fields = rule.replace(/\|$/, "").split("|");
+  return fields.length === columns && fields.every((field) => /^[ \t]*:?-+:?[ \t]*$/.test(field));
+}
+
 function table(lines: readonly string[], header: readonly string[], section: string): InventoryTable {
   const start = lines.findIndex((line) => tableLine.test(line));
   const first = lines[start];
@@ -187,7 +204,9 @@ function table(lines: readonly string[], header: readonly string[], section: str
     rows.push(cells(line, header.length, section));
     index += 1;
   }
-  if (lines.slice(index).some((line) => tableLine.test(line))) throw new Error(`${section} must contain only one inventory table`);
+  if (lines.slice(index).some((line, i, tail) => tableLine.test(line) || hasOptionalPipeTable(line, tail[i + 1]))) {
+    throw new Error(`${section} must contain only one inventory table`);
+  }
   return { start, rows };
 }
 

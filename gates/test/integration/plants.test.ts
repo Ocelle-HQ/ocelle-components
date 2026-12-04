@@ -462,7 +462,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
       const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD", "--list"], { cwd: tempDir("cwd"), env: baseEnv() });
       expect({ code: ran.code, first: ran.stdout[0], last: ran.stdout.at(-1), stderr: ran.stderr }).toEqual({
         code: 1,
-        first: expect.stringMatching(/^specs\/001-repository-foundation\/contracts\/ci-checks\.md: plants: invalid-ci-contract: /),
+        first: expect.stringMatching(/^specs\/001-repository-foundation\/contracts\/ci-checks\.md: plants: invalid-ci-contract: /) as unknown,
         last: "plants: 51 problems in 0 plants (affected since HEAD; not the Plants check)",
         stderr: ["fail-gate-without-entry", "pass-matching"].map((name) => `note: affected: plants/${name}, by ${contractPath}`),
       });

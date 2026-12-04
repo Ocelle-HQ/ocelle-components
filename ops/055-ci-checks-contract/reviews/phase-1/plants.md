@@ -49,3 +49,5 @@ After the round 2 Markdown correction, the full affected list again selected 331
 After the round 3 Markdown correction, the same full affected list exited 0 with 331 selections and no judged cases. The registry-only scratch comparison using the corrected gate and a historical prose edit also exited 0 and judged all 13 selected cases as expected.
 
 After the round 4 line-ending correction, the same full affected list exited 0 with 331 selections and no judged cases.
+
+For round 6 the same full affected list exited 0 with 331 selections and no judged cases. The registry-only scratch run with the exact live files and a historical prose edit judged 13 of 331 cases as expected and exited 0.
