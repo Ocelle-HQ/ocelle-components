@@ -388,3 +388,7 @@ export async function receiveHostedPlants(
   }
   return evidence;
 }
+
+export function decodeHostedPlantDiscoveryArchive(_archive: Uint8Array): Promise<unknown> {
+  return Promise.resolve(null);
+}
