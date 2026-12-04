@@ -243,7 +243,7 @@ describe("workflow canvas viewport geometry", () => {
     expect(getComputedStyle(pane).clipPath).toBe(clipPath);
     const clipping = canvasClipping(map);
     expect(clipping).toEqual({ bounds: { left, top, right, bottom }, hasConvexClip: true, contours: [], ellipses: [],
-      hasCustomClip: false, customClipInputs: [], customClipReferences: [], containsCustomOutline: expect.any(Function) });
+      hasCustomClip: false, customClipInputs: [], customClipReferences: [], containsCustomOutline: expect.any(Function) as unknown });
     expect(clipping.containsCustomOutline({ left, top, right, bottom })).toBe(true);
   });
 
@@ -674,13 +674,13 @@ function corners({ left, top, right, bottom }: CanvasBounds): readonly (readonly
 }
 
 function outerPath(pane: HTMLElement): string {
-  return `M 0 0 H ${pane.offsetWidth} V ${pane.offsetHeight} H 0 Z`;
+  return `M 0 0 H ${String(pane.offsetWidth)} V ${String(pane.offsetHeight)} H 0 Z`;
 }
 
 function innerHole(outline: CanvasBounds): { readonly path: string; readonly inside: readonly [number, number] } {
   const x = outline.left + (outline.right - outline.left) / 3;
   const y = outline.top + (outline.bottom - outline.top) / 3;
-  return { path: `M ${x - 4} ${y - 4} h 8 v 8 h -8 Z`, inside: [x, y] };
+  return { path: `M ${String(x - 4)} ${String(y - 4)} h 8 v 8 h -8 Z`, inside: [x, y] };
 }
 
 let svgClipRule: CSSStyleSheet | undefined;
@@ -719,9 +719,9 @@ describe("custom host outline geometry", () => {
     const box = localOutline(pane, frame);
     const x = box.left + (box.right - box.left) / 4;
     const bottom = (box.top + box.bottom) / 2;
-    const notch = kind === "quadratic" ? `Q ${x} ${2 * bottom} ${x + 7} 0` : `L ${x} ${bottom} L ${x + 7} 0`;
+    const notch = kind === "quadratic" ? `Q ${String(x)} ${String(2 * bottom)} ${String(x + 7)} 0` : `L ${String(x)} ${String(bottom)} L ${String(x + 7)} 0`;
     const width = pane.offsetWidth;
-    pane.style.clipPath = `path("M 0 0 H ${x - 7} ${notch} H ${width} V ${pane.offsetHeight} H 0 Z")`;
+    pane.style.clipPath = `path("M 0 0 H ${String(x - 7)} ${notch} H ${String(width)} V ${String(pane.offsetHeight)} H 0 Z")`;
     await refreshGeometry(canvas);
 
     const center = [(box.left + box.right) / 2, bottom] as const;
@@ -757,8 +757,8 @@ describe("custom host outline geometry", () => {
     const peer = localOutline(pane, outline("peer"));
     const width = units === "objectBoundingBox" ? pane.offsetWidth : 1;
     const height = units === "objectBoundingBox" ? pane.offsetHeight : 1;
-    const path = `M ${(target.left - 4) / width} ${(target.top - 4) / height} H ${(target.right + 4) / width}
-      V ${(target.bottom + 4) / height} H ${(target.left - 4) / width} Z`;
+    const path = `M ${String((target.left - 4) / width)} ${String((target.top - 4) / height)} H ${String((target.right + 4) / width)}
+      V ${String((target.bottom + 4) / height)} H ${String((target.left - 4) / width)} Z`;
     await applyLocalSvg(fixture, units, [path]);
 
     expect(paintedPoints(fixture, [...corners(target), ...corners(peer)])).toEqual([true, true, true, true, false, false, false, false]);
@@ -782,7 +782,7 @@ describe("custom host outline geometry", () => {
     const { pane, outline, inert } = fixture;
     const target = localOutline(pane, outline("target"));
     const peer = localOutline(pane, outline("peer"));
-    const boxPath = (box: CanvasBounds): string => `M ${box.left - 4} ${box.top - 4} H ${box.right + 4} V ${box.bottom + 4} H ${box.left - 4} Z`;
+    const boxPath = (box: CanvasBounds): string => `M ${String(box.left - 4)} ${String(box.top - 4)} H ${String(box.right + 4)} V ${String(box.bottom + 4)} H ${String(box.left - 4)} Z`;
     await applyLocalSvg(fixture, "userSpaceOnUse", [boxPath(target), boxPath(peer)]);
 
     expect(paintedPoints(fixture, [...corners(target), ...corners(peer)])).toEqual([true, true, true, true, true, true, true, true]);
@@ -796,8 +796,8 @@ describe("custom host outline geometry", () => {
     const x = box.left + 12;
     const y = box.top - 1;
     // The quadratic reaches the top edge at t = 1/3. Its control bounds straddle that edge under bounded bisection.
-    pane.style.clipPath = `path("M 0 0 H ${x} V ${y} Q ${x + 18} ${y + 3} ${x + 36} ${y - 3}
-      L ${x + 36} 0 H ${pane.offsetWidth} V ${pane.offsetHeight} H 0 Z")`.replaceAll("\n", " ");
+    pane.style.clipPath = `path("M 0 0 H ${String(x)} V ${String(y)} Q ${String(x + 18)} ${String(y + 3)} ${String(x + 36)} ${String(y - 3)}
+      L ${String(x + 36)} 0 H ${String(pane.offsetWidth)} V ${String(pane.offsetHeight)} H 0 Z")`.replaceAll("\n", " ");
     await refreshGeometry(canvas);
 
     const outside = [x + 12, box.top - 0.25] as const;
@@ -813,7 +813,7 @@ describe("custom host outline geometry", () => {
     const target = localOutline(pane, outline("target"));
     const peer = localOutline(pane, outline("peer"));
     const edge = (target.right + peer.left) / 2;
-    outer.style.clipPath = `polygon(0 0, ${edge}px 0, ${edge}px 100%, 0 100%)`;
+    outer.style.clipPath = `polygon(0 0, ${String(edge)}px 0, ${String(edge)}px 100%, 0 100%)`;
     await refreshGeometry(canvas);
     expect(inert(), "the polygon on its own excludes only the right-hand action").toEqual([false, true, false]);
 
