@@ -86,8 +86,20 @@ function ordered(actual: unknown, expected: readonly string[]): boolean {
   return Array.isArray(actual) && actual.length === expected.length && expected.every((value, index) => actual[index] === value);
 }
 
+function sameStrings(left: readonly string[], right: readonly string[]): boolean {
+  const counts = new Map<string, number>();
+  for (const key of left) counts.set(key, (counts.get(key) ?? 0) + 1);
+  for (const key of right) {
+    const count = counts.get(key);
+    if (count === undefined) return false;
+    if (count === 1) counts.delete(key);
+    else counts.set(key, count - 1);
+  }
+  return counts.size === 0;
+}
+
 function sameMutants(left: readonly { readonly key: string }[], right: readonly { readonly key: string }[]): boolean {
-  return ordered(left.map(({ key }) => key).sort(), right.map(({ key }) => key).sort());
+  return sameStrings(left.map(({ key }) => key), right.map(({ key }) => key));
 }
 
 function duration(value: unknown): value is number {
@@ -223,7 +235,7 @@ export function provesFirstUseMeasurement(measurement: FirstUseMeasurement): boo
   const { expectedEligibilityJobs, observedEligibilityJobs } = measurement;
   return !measurement.previousEvidence && measurement.completePlan &&
     new Set(expectedEligibilityJobs).size === expectedEligibilityJobs.length &&
-    ordered([...observedEligibilityJobs].sort(), [...expectedEligibilityJobs].sort());
+    sameStrings(observedEligibilityJobs, expectedEligibilityJobs);
 }
 
 interface Source {
