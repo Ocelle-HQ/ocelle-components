@@ -1,5 +1,6 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { changedFiles, mutateSpecs } from "../../lib/mutation/ranges.ts";
 import { selectFiles } from "../../lib/mutation/shards.ts";
 import { baseEnv, cleanUp, repo, runGate, tempDir } from "../integration/workspace.ts";
@@ -38,33 +39,46 @@ interface Job {
   readonly completed_at: string;
 }
 
-// Keep this probe runnable in shallow CI checkouts. Git responds with the pinned source trees and the historical
-// diff headers captured at the source pins. The observed command, evidence format and classification are real.
-const fakeGit = `#!/usr/bin/env node
-const fs = require("node:fs");
-const sources = JSON.parse(fs.readFileSync(process.env.SHADOW_FIXTURE_SOURCES, "utf8"));
-const [verb, ...args] = process.argv.slice(2);
-const lookup = sources.find((source) => args.includes(source.head) || args.includes(source.head + "^{tree}"));
-if (verb === "rev-parse" && args[0] === "HEAD") console.log(process.env.GITHUB_SHA);
-else if (verb === "rev-parse" && lookup) console.log(lookup.tree);
-else if (verb === "show" && args.at(-1) === process.env.GITHUB_SHA) console.log(process.env.PR_BASE, process.env.PR_HEAD);
-else if (verb === "merge-base" && lookup && args[1] === lookup.base) process.exitCode = 0;
-else if (verb === "diff" && lookup && args.includes(lookup.base)) console.log(lookup.diff);
-else process.exitCode = 2;
+// Stub only child-process requests for the captured historical Git inputs in shallow test checkouts.
+const gitQueries = String.raw`import childProcess from "node:child_process";
+import { readFileSync, appendFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const sources = JSON.parse(readFileSync(process.env.SHADOW_FIXTURE_SOURCES, "utf8"));
+childProcess.execFileSync = (executable, [verb, ...args]) => {
+  appendFileSync(process.env.SHADOW_GIT_REQUESTS, JSON.stringify({ executable, verb, args }) + "\n");
+  const lookup = sources.find((source) => args.includes(source.head) || args.includes(source.head + "^{tree}"));
+  if (verb === "rev-parse" && args[0] === "HEAD") return process.env.GITHUB_SHA;
+  if (verb === "rev-parse" && lookup) return lookup.tree;
+  if (verb === "show" && args.at(-1) === process.env.GITHUB_SHA) return process.env.PR_BASE + " " + process.env.PR_HEAD;
+  if (verb === "merge-base" && lookup && args[1] === lookup.base) return "";
+  if (verb === "diff" && lookup && args.includes(lookup.base)) return lookup.diff;
+  throw new Error("unexpected Git fixture request: " + verb);
+};
+syncBuiltinESMExports();
 `;
 
-export function hostedFixture() {
+interface Artifact {
+  readonly id: number;
+  readonly name: string;
+  readonly expired: boolean;
+  readonly workflow_run: { readonly id: number; readonly head_sha: string };
+}
+
+export function hostedFixture(attempts = 1) {
   const root = tempDir("compact-hosted");
   const sourcePath = join(repo, "gates/test/fixtures/mutation-compact-hosted-sources.json");
   const sources = JSON.parse(readFileSync(sourcePath, "utf8")) as readonly Source[];
   const put = (path: string, value: unknown) => writeFileSync(join(root, path), JSON.stringify(value));
   const repoRef = { full_name: repository };
   put("event.json", { pull_request: { number: prNumber, head: { sha: prHead, repo: repoRef }, base: { sha: prBase, repo: repoRef } } });
-  put("run.json", { id: runId, run_attempt: 1, path: workflow, event: "pull_request", head_sha: prHead,
+  put("run.json", { id: runId, run_attempt: attempts, path: workflow, event: "pull_request", head_sha: prHead,
     repository: repoRef, head_repository: repoRef });
-  writeFileSync(join(root, "git"), fakeGit, { mode: 0o700 });
-  const jobs: Job[] = [];
-  const artifacts = [];
+  const preload = join(root, "git-queries.mjs");
+  writeFileSync(preload, gitQueries);
+  const gitLog = join(root, "git-requests.jsonl");
+  const histories: Job[][] = Array.from({ length: attempts }, () => []);
+  const artifacts: Artifact[] = [];
+  const receiptPath = (arm: string, attempt: number) => `receipts/mutation-compact-${arm}-${String(attempt)}/receipt.json`;
   for (const { name, head, base, tree, diff } of sources) {
     const pieces = designs[name];
     const files = changedFiles(diff);
@@ -81,26 +95,41 @@ export function hostedFixture() {
           location: { start: { line: range.start, column: 0 }, end: { line: range.start, column: 1 } },
           coveredBy: pieces[indexes[index] ?? -1]?.coveredBy };
       });
-      const artifact = `mutation-compact-${arm}-1`;
-      mkdirSync(join(root, "receipts", artifact), { recursive: true });
-      put(`receipts/${artifact}/receipt.json`, {
-        arm, pins: { repository, workflow, runId: String(runId), attempt: 1, prNumber, prHead, prBase, merge,
-          sourceHead: head, sourceBase: base, sourceTree: tree, runtime },
-        selectors, ranges: mutateSpecs(selected.files), verdict: 0, configuration: "stryker.elements.config.json", testSelection: "full",
-        baseline: { tests: 1, elapsedMs: 100 }, totalMs: 200, mutants, zeroEntries: [],
-      });
-      artifacts.push({ id: 200 + jobs.length, name: artifact, expired: false, workflow_run: { id: runId, head_sha: prHead } });
-      jobs.push({ id: 100 + jobs.length, name: arm, status: "completed", conclusion: "success",
-        run_id: runId, run_attempt: 1, head_sha: prHead, started_at: "2026-12-04T01:00:00Z", completed_at: "2026-12-04T01:00:05Z" });
+      for (const [index, jobs] of histories.entries()) {
+        const attempt = index + 1;
+        const artifact = `mutation-compact-${arm}-${String(attempt)}`;
+        mkdirSync(join(root, "receipts", artifact), { recursive: true });
+        put(receiptPath(arm, attempt), {
+          arm, pins: { repository, workflow, runId: String(runId), attempt, prNumber, prHead, prBase, merge,
+            sourceHead: head, sourceBase: base, sourceTree: tree, runtime },
+          selectors, ranges: mutateSpecs(selected.files), verdict: 0, configuration: "stryker.elements.config.json", testSelection: "full",
+          baseline: { tests: 1, elapsedMs: 100 }, totalMs: 200, mutants, zeroEntries: [],
+        });
+        artifacts.push({ id: 200 + artifacts.length, name: artifact, expired: false, workflow_run: { id: runId, head_sha: prHead } });
+        jobs.push({ id: 100 + index * 10 + jobs.length, name: arm, status: "completed", conclusion: "success",
+          run_id: runId, run_attempt: attempt, head_sha: prHead, started_at: "2026-12-04T01:00:00Z",
+          completed_at: arm === "button-first" && attempt === 1 ? "2026-12-04T01:00:20Z" : "2026-12-04T01:00:05Z" });
+      }
     }
   }
-  put("artifacts.json", artifacts);
-  return { jobs, compare: (selectedJobs: readonly Job[]) => {
-    put("jobs-1.json", selectedJobs);
-    return runGate("gates/bin/mutation-compact-shadow.ts", ["compare", runtime, root], { cwd: root, env: {
-      ...baseEnv(), GITHUB_REPOSITORY: repository, GITHUB_SHA: merge, GITHUB_RUN_ID: String(runId), GITHUB_RUN_ATTEMPT: "1",
-      PR_HEAD: prHead, PR_BASE: prBase, PR_NUMBER: String(prNumber), GITHUB_EVENT_PATH: join(root, "event.json"),
-      PATH: root + delimiter + (process.env.PATH ?? ""), SHADOW_FIXTURE_SOURCES: sourcePath,
-    } });
-  } };
+  return {
+    jobs: histories.at(-1) ?? [],
+    history: histories,
+    artifacts,
+    gitRequests: () => readFileSync(gitLog, "utf8").trimEnd().split("\n").map((line): { executable: string } => JSON.parse(line) as { executable: string }),
+    removeReceipt: (arm: string, attempt: number) => rmSync(join(root, receiptPath(arm, attempt))),
+    changeReceipt: (arm: string, attempt: number, change: (receipt: Record<string, unknown>) => unknown) => {
+      const file = receiptPath(arm, attempt);
+      put(file, change(JSON.parse(readFileSync(join(root, file), "utf8")) as Record<string, unknown>));
+    },
+    compare: (selectedJobs: readonly Job[], prior: readonly (readonly Job[])[] = histories.slice(0, -1), uploads: readonly Artifact[] = artifacts) => {
+      put("artifacts.json", uploads);
+      for (const [index, jobs] of [...prior, selectedJobs].entries()) put(`jobs-${String(index + 1)}.json`, jobs);
+      return runGate("gates/bin/mutation-compact-shadow.ts", ["compare", runtime, root], { cwd: root, env: {
+        ...baseEnv(), GITHUB_REPOSITORY: repository, GITHUB_SHA: merge, GITHUB_RUN_ID: String(runId), GITHUB_RUN_ATTEMPT: String(attempts),
+        PR_HEAD: prHead, PR_BASE: prBase, PR_NUMBER: String(prNumber), GITHUB_EVENT_PATH: join(root, "event.json"),
+        NODE_OPTIONS: `--import=${pathToFileURL(preload).href}`, SHADOW_FIXTURE_SOURCES: sourcePath, SHADOW_GIT_REQUESTS: gitLog,
+      } });
+    },
+  };
 }

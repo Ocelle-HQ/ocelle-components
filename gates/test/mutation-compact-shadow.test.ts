@@ -157,3 +157,100 @@ describe("mutation compaction comparison", () => {
     expect(provesFirstUseMeasurement({ ...measured, observedEligibilityJobs: ["verification", "verification"] })).toBe(false);
   });
 });
+
+describe("mutation compaction verdict evidence", () => {
+  it.each(["Survived", "NoCoverage"])("rejects matching exit-zero arms containing a %s mutant", (status) => {
+    const { expected, receipts, jobs, artifacts } = receiptFixture();
+    const passingPlan: CompactComparisonPlan = { ...expected, arms: expected.arms.map((arm) => ({ ...arm, verdict: 0 })) };
+    const claimedPassing = receipts.map((receipt) => ({
+      ...receipt, verdict: 0, mutants: receipt.mutants.map((mutant) => mutant.path === a ? { ...mutant, status } : mutant),
+    }));
+    expect(compareMutationCompactShadow(passingPlan, claimedPassing, jobs, artifacts))
+      .toEqual({ matched: false, reason: "verdict" });
+  });
+
+  it("rejects an exit-one control without a blocking mutant when the other control really blocks", () => {
+    const { expected, receipts, jobs, artifacts } = receiptFixture();
+    const blockingPlan: CompactComparisonPlan = { ...expected, arms: expected.arms.map((arm) => ({ ...arm, verdict: 1 })) };
+    const claimedBlocking = receipts.map((receipt) => ({
+      ...receipt, verdict: 1, mutants: receipt.mutants.map((mutant) => ({ ...mutant, status: mutant.path === a ? "Killed" : "Survived" })),
+    }));
+    expect(compareMutationCompactShadow(blockingPlan, claimedBlocking, jobs, artifacts))
+      .toEqual({ matched: false, reason: "verdict" });
+  });
+});
+
+describe("historical Mutation button evidence", () => {
+  it("uses exact Git requests and authenticates both attempts before computing the margin", async () => {
+    const fixture = hostedFixture(2);
+    const valid = await fixture.compare(fixture.jobs);
+    const single = hostedFixture();
+    const diagnostic = await single.compare(single.jobs.map((job) => job.name === "button-first" ? { ...job, completed_at: "invalid" } : job));
+    const matchedSingle = await single.compare(single.jobs);
+    expect({
+      code: valid.code,
+      comparison: JSON.parse(valid.stdout.join("\n")) as unknown,
+      executable: [...new Set(fixture.gitRequests().map(({ executable }) => executable))],
+      invalidTiming: JSON.parse(diagnostic.stdout.join("\n")) as unknown,
+      single: JSON.parse(matchedSingle.stdout.join("\n")) as unknown,
+      distinct: provesFirstUseMeasurement({
+        previousEvidence: false, completePlan: true, expectedEligibilityJobs: ["e\u0301", "é"], observedEligibilityJobs: ["é", "e\u0301"],
+      }),
+      duplicates: provesFirstUseMeasurement({
+        previousEvidence: false, completePlan: true, expectedEligibilityJobs: ["e\u0301", "é"], observedEligibilityJobs: ["é", "é"],
+      }),
+    }).toMatchObject({
+      code: 0,
+      comparison: { results: [{ matched: true }, { matched: true }, { matched: true, slowestMs: 20_000, marginMs: 2_670_000, headroom: true }],
+        firstUseMeasured: false, promotionEligible: false },
+      executable: ["/usr/bin/git"],
+      invalidTiming: { histories: expect.arrayContaining([{ name: "button-first", attempt: 1, jobs: [expect.objectContaining({ elapsedMs: null })] }]) },
+      single: { results: [{ matched: true }, { matched: true }, { matched: true, headroom: false }] },
+      distinct: true,
+      duplicates: false,
+    });
+  });
+
+  it.each(["blocking gate", "missing receipt", "missing job", "duplicate job", "duplicate artifact", "failed job", "cancelled job", "stale receipt", "expired artifact"] as const)(
+    "rejects %s in the earlier attempt despite passing current receipts",
+    async (fault) => {
+      const fixture = hostedFixture(2);
+      const [original] = fixture.history;
+      assert.isDefined(original);
+      const earlier = original.find(({ name }) => name === "button-first");
+      const artifact = fixture.artifacts.find(({ name }) => name === "mutation-compact-button-first-1");
+      assert.isDefined(earlier);
+      assert.isDefined(artifact);
+      let jobs: readonly (typeof original)[number][] = original;
+      let artifacts = fixture.artifacts;
+      if (fault === "blocking gate") fixture.changeReceipt(earlier.name, 1, (receipt) => ({
+        ...receipt, verdict: 1, mutants: (receipt.mutants as readonly Record<string, unknown>[]).map((mutant) => ({ ...mutant, status: "Survived" })),
+      }));
+      if (fault === "missing receipt") fixture.removeReceipt(earlier.name, 1);
+      if (fault === "missing job") jobs = original.filter(({ id }) => id !== earlier.id);
+      if (fault === "duplicate job") jobs = [...original, { ...earlier, id: 500 }];
+      if (fault === "duplicate artifact") artifacts = [...artifacts, { ...artifact, id: 501 }];
+      if (fault === "failed job" || fault === "cancelled job") jobs = original.map((job) => job.id === earlier.id
+        ? { ...job, conclusion: fault === "failed job" ? "failure" : "cancelled" } : job);
+      if (fault === "stale receipt") fixture.changeReceipt(earlier.name, 1, (receipt) => ({
+        ...receipt, pins: { ...receipt.pins as Record<string, unknown>, attempt: 2 },
+      }));
+      if (fault === "expired artifact") artifacts = artifacts.map((upload) => upload.id === artifact.id ? { ...upload, expired: true } : upload);
+
+      const result = await fixture.compare(fixture.jobs, [jobs], artifacts);
+      expect({ code: result.code, report: JSON.parse(result.stdout.join("\n")) as unknown }).toMatchObject({
+        code: 2,
+        report: {
+          histories: expect.arrayContaining([{ name: earlier.name, attempt: 1, jobs: jobs.filter(({ name }) => name === earlier.name)
+            .map((job) => expect.objectContaining({ id: job.id, conclusion: job.conclusion, elapsedMs: 20_000 })) }]),
+          results: [{ matched: true }, { matched: true }, expect.objectContaining({
+            matched: false, reason: "button", history: expect.arrayContaining([expect.objectContaining({
+              arm: earlier.name, attempt: 1, problem: expect.any(String),
+              verdict: fault === "blocking gate" ? 1 : null,
+            })]),
+          })],
+        },
+      });
+    },
+  );
+});
