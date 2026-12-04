@@ -40,19 +40,15 @@ function strings(value: unknown): value is readonly string[] {
 }
 
 async function checkedArchive(stream: AsyncIterable<Uint8Array>, size: number, digest: string): Promise<Buffer | undefined> {
-  const chunks: Buffer[] = [];
-  const hash = createHash("sha256");
+  const archive = Buffer.alloc(size);
   let received = 0;
   for await (const chunk of stream) {
     if (chunk.byteLength > size - received) return undefined;
-    if (chunk.byteLength === 0) continue;
-    const bytes = Buffer.from(chunk);
-    chunks.push(bytes);
-    hash.update(bytes);
-    received += bytes.length;
+    archive.set(chunk, received);
+    received += chunk.byteLength;
   }
-  if (received !== size || `sha256:${hash.digest("hex")}` !== digest) return undefined;
-  return Buffer.concat(chunks, received);
+  if (received !== size || `sha256:${createHash("sha256").update(archive).digest("hex")}` !== digest) return undefined;
+  return archive;
 }
 
 /** Collect the separate discovery receipt for an already verified preparation. */
