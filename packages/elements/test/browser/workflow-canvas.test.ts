@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Browser, Locator, Page } from "playwright";
+import { PNG } from "pngjs";
 import { build } from "vite";
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vitest";
 import { contrastRatio } from "../../../../gates/lib/wcag.ts";
@@ -342,7 +343,7 @@ async function canvasActionNames(page: Page): Promise<string[]> {
   }
 }
 
-async function assertBuiltMoveHandleOverlap(): Promise<void> {
+async function assertBuiltMoveHandleOverlap(addCustomClip = false) {
   const { page, finish } = await mount(true);
   const canvas = page.locator("#canvas");
   await canvas.evaluate(async (element: OcelleWorkflowCanvas) => {
@@ -391,6 +392,19 @@ async function assertBuiltMoveHandleOverlap(): Promise<void> {
   expect(await canvasActionNames(page), "the built AX tree excludes Review under the ready later Move handle").toEqual(["Publish"]);
   expect(await focusedId(page)).toBe("publish");
   expect(await requests(page)).toEqual([]);
+
+  if (addCustomClip) {
+    await customClipPane(canvas, "curve");
+    const eligible = await canvasActionNames(page);
+    await changeCustomClip(canvas, "cut");
+    const hidden = await canvasActionNames(page);
+    await changeCustomClip(canvas, "restore");
+    const restored = await canvasActionNames(page);
+    expect(await controlledState(canvas)).toEqual(state);
+    expect(await requests(page)).toEqual([]);
+    expect(await finish()).toEqual(clean);
+    return { eligible, hidden, restored };
+  }
 
   const reveal = page.getByRole("button", { name: "Reveal step" });
   await reveal.focus();
@@ -2989,4 +3003,513 @@ describe("workflow canvas directional paint in the strict-CSP aggregate", () => 
       paths: 2, arrows: 2, contrast: [true, true, true, true], relationship: 1,
     });
   });
+});
+
+const customClipCases = [
+  { kind: "curve", name: "a curved CSS hole" },
+  { kind: "notch", name: "a nonconvex CSS notch" },
+  { kind: "d", name: "computed SVG path data in a shadow pane" },
+  { kind: "slotted", name: "document SVG path data on a slotted pane" },
+  { kind: "rule", name: "the inherited rule on an object-bounding-box SVG clip" },
+  { kind: "definition-class", name: "a secondary class on the SVG definition" },
+  { kind: "geometry-class", name: "a secondary class on the SVG path" },
+  { kind: "definition-target", name: "SVG definition target churn" },
+  { kind: "geometry-target", name: "SVG path target churn" },
+  { kind: "unsupported", name: "an unsupported secondary shape on the SVG path" },
+] as const;
+type CustomClipKind = (typeof customClipCases)[number]["kind"];
+
+/** Install the clip with CSS and DOM inputs a host can actually use under CSP. */
+async function customClipPane(canvas: Locator, kind: CustomClipKind): Promise<void> {
+  await canvas.evaluate(async (element: OcelleWorkflowCanvas, kind) => {
+    const pane = element.parentElement;
+    const host = document.getElementById("host");
+    const node = element.shadowRoot?.querySelectorAll("ocelle-workflow-node")[1];
+    const action = node?.shadowRoot?.querySelector("button");
+    if (pane === null || host === null || action == null) throw new Error("Missing the custom clip fixture's pane or Publish action");
+    await document.fonts.ready;
+    const slotted = kind === "slotted";
+    const slotRoot = slotted ? host.attachShadow({ mode: "open" }) : null;
+    slotRoot?.append(document.createElement("slot"));
+    const root = pane.getRootNode();
+    if (!(root instanceof ShadowRoot || root instanceof Document)) throw new Error("Missing the clipping element's DOM tree");
+    const stylesheet = new CSSStyleSheet();
+    stylesheet.replaceSync("#pane { position: relative; } #fixture-clip-hit { position: absolute; inset: 0; z-index: 10; }");
+    if (kind === "rule") stylesheet.insertRule("#pane { transform-origin: top left; transform: translateX(1px) scale(1.08, .94); }");
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, stylesheet];
+    pane.classList.remove("fixture-custom-cut");
+    const border = pane.getBoundingClientRect();
+    const rect = action.getBoundingClientRect();
+    const bounds = [rect.left - border.left, rect.top - border.top, rect.width, rect.height] as const;
+    const [left, top, width, height] = bounds;
+    const [cx, cy] = [left + width / 2, top + height / 2];
+    const [rx, ry] = [width / 7, height / 6];
+    const w = border.width;
+    const h = border.height;
+    const box = `M0 0H${w}V${h}H0Z`;
+    const hole = `M${cx - rx} ${cy - ry}H${cx + rx}V${cy + ry}H${cx - rx}Z`;
+    const ruleBox = `M0 0H1V1H0Z M${(cx - rx) / w} ${(cy - ry) / h}H${(cx + rx) / w}V${(cy + ry) / h}H${(cx - rx) / w}Z`;
+    const outer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    outer.id = "fixture-custom-definitions";
+    outer.setAttribute("width", "0");
+    outer.setAttribute("height", "0");
+    outer.setAttribute("aria-hidden", "true");
+    const defs = document.createElementNS(outer.namespaceURI, "defs");
+    const definition = document.createElementNS(outer.namespaceURI, "clipPath");
+    const path = document.createElementNS(outer.namespaceURI, "path");
+    defs.id = "fixture-custom-defs";
+    definition.id = "fixture-custom-primary";
+    path.id = "fixture-custom-path";
+    if (kind === "rule") definition.setAttribute("clipPathUnits", "objectBoundingBox");
+    path.setAttribute("d", kind === "rule" ? ruleBox : box);
+    definition.append(path);
+    defs.append(definition);
+    outer.append(defs);
+    if (root instanceof Document) root.body.append(outer);
+    else root.append(outer);
+    // Pin a same-ID shadow decoy. The actual slotted element still resolves its document definition.
+    const decoy = outer.cloneNode(true);
+    if (!(decoy instanceof SVGSVGElement)) throw new Error("Could not create the shadow-local SVG control");
+    decoy.removeAttribute("id");
+    decoy.querySelector("path")?.setAttribute("d", "M0 0H4V4H0Z");
+    slotRoot?.append(decoy);
+    const secondary = document.createElementNS(outer.namespaceURI, "clipPath");
+    const innerPath = document.createElementNS(outer.namespaceURI, "path");
+    secondary.id = "fixture-custom-secondary";
+    innerPath.setAttribute("d", `${box} ${hole}`);
+    innerPath.setAttribute("clip-rule", "evenodd");
+    secondary.append(innerPath);
+    const attachment = kind.startsWith("definition") ? definition : path;
+    const isTarget = kind.endsWith("target");
+    const invalidated = () => {
+      if (isTarget) defs.append(secondary);
+      else if (kind.endsWith("class") || kind === "unsupported") attachment.classList.add("fixture-custom-secondary");
+      else if (kind === "rule") defs.classList.add("fixture-custom-rule");
+      else if (kind === "d" || slotted) path.classList.add("fixture-custom-data");
+      else pane.classList.add("fixture-custom-cut");
+    };
+    const restored = () => {
+      if (isTarget) secondary.remove();
+      else attachment.classList.remove("fixture-custom-secondary");
+      defs.classList.remove("fixture-custom-rule");
+      path.classList.remove("fixture-custom-data");
+      pane.classList.remove("fixture-custom-cut");
+    };
+    if (kind.endsWith("class")) defs.append(secondary);
+    if (isTarget) attachment.classList.add("fixture-custom-secondary");
+    const curve = `${box} M${cx - rx} ${cy}A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}A${rx} ${ry} 0 1 0 ${cx - rx} ${cy}Z`;
+    const notch = `M0 0H${w}V${cy - ry}H${cx - rx}V${cy + ry}H${w}V${h}H0Z`;
+    const secondaryValue = kind === "unsupported" ? `path(evenodd, "${box} ${hole}")` : "url(#fixture-custom-secondary)";
+    const rules = `
+      .fixture-custom-rule { clip-rule: evenodd; }
+      .fixture-custom-data { d: path("${box} ${hole}"); clip-rule: evenodd; }
+      .fixture-custom-secondary { clip-path: ${secondaryValue}; }
+    `;
+    if (kind === "d") {
+      if (!(root instanceof ShadowRoot)) throw new Error("The interior pane must have a shadow root");
+      pane.setAttribute("part", "fixture-custom-pane");
+      const partSheet = new CSSStyleSheet();
+      partSheet.replaceSync("#host::part(fixture-custom-pane) { clip-path: url(#fixture-custom-primary); }");
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, partSheet];
+      const homonym = outer.cloneNode(true);
+      if (!(homonym instanceof SVGSVGElement)) throw new Error("Could not create the document SVG control");
+      homonym.removeAttribute("id");
+      homonym.querySelector("path")?.setAttribute("d", "M0 0H4V4H0Z");
+      document.body.append(homonym);
+    } else if (slotRoot !== null) {
+      const slottedSheet = new CSSStyleSheet();
+      slottedSheet.replaceSync("::slotted(#pane) { clip-path: url(#fixture-custom-primary); }");
+      slotRoot.adoptedStyleSheets = [slottedSheet];
+    } else stylesheet.insertRule(`#pane { clip-path: ${kind === "curve" || kind === "notch" ? "none" : "url(#fixture-custom-primary)"}; }`);
+    const shape = new CSSStyleSheet();
+    shape.replaceSync(`${rules} #pane.fixture-custom-cut { clip-path: path(evenodd, "${kind === "curve" ? curve : notch}"); }`);
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, shape];
+    // Dispatch only in the test's page context. No handler is added to the canvas implementation.
+    pane.addEventListener("fixture-custom-cut", invalidated);
+    pane.addEventListener("fixture-custom-restore", restored);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, kind);
+}
+
+/** Read native clipping independently of whether the canvas has made the real action inert. */
+async function customClipSnapshot(canvas: Locator) {
+  return canvas.evaluate(async (element: OcelleWorkflowCanvas) => {
+    const pane = element.parentElement;
+    const action = element.shadowRoot?.querySelectorAll("ocelle-workflow-node")[1]?.shadowRoot?.querySelector("button");
+    if (pane === null || action == null) throw new Error("Missing pane or Publish action for the native hit witness");
+    const root = pane.getRootNode();
+    if (!(root instanceof ShadowRoot || root instanceof Document)) throw new Error("Missing the native hit witness root");
+    const bounds = action.getBoundingClientRect();
+    const points = [[0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85], [0.5, 0.5]] as const;
+    const probe = document.createElement("div");
+    probe.id = "fixture-clip-hit";
+    probe.setAttribute("aria-hidden", "true");
+    pane.append(probe);
+    const hits = points.map(([x, y]) => root.elementFromPoint(bounds.left + bounds.width * x, bounds.top + bounds.height * y) === probe);
+    probe.remove();
+    const intersection = await new Promise<number | undefined>((resolve) => {
+      const observer = new IntersectionObserver(([entry]) => {
+        observer.disconnect();
+        resolve(entry?.intersectionRatio);
+      });
+      observer.observe(action);
+    });
+    return { hits, bounds: bounds.toJSON() as unknown, pane: pane.getBoundingClientRect().toJSON() as unknown, intersection };
+  });
+}
+
+async function svgClipInputs(canvas: Locator) {
+  return canvas.evaluate((element) => {
+    const pane = element.parentElement;
+    const root = pane?.getRootNode();
+    if (pane == null || !(root instanceof ShadowRoot || root instanceof Document)) throw new Error("Missing the fixture's clip tree");
+    const definition = root.querySelector("#fixture-custom-primary");
+    const path = root.querySelector("#fixture-custom-path");
+    if (definition === null || path === null) throw new Error("Missing the fixture's clip definition");
+    const css = getComputedStyle(path);
+    return { url: getComputedStyle(pane).clipPath, definitionUrl: getComputedStyle(definition).clipPath, pathUrl: css.clipPath,
+      path: css.getPropertyValue("d"), rule: css.clipRule, transform: css.transform };
+  });
+}
+
+async function changeCustomClip(canvas: Locator, state: "cut" | "restore"): Promise<void> {
+  await canvas.evaluate(async (element, state) => {
+    element.parentElement?.dispatchEvent(new Event(`fixture-custom-${state}`));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, state);
+}
+
+describe("workflow canvas custom host clips in the strict-CSP aggregate", () => {
+  it.each(customClipCases)("updates the same action and raw accessibility membership for $name", async ({ kind }) => {
+    const { page, finish } = await mount(kind !== "slotted");
+    const canvas = page.locator("#canvas");
+    await customClipPane(canvas, kind);
+    const original = await canvas.locator("ocelle-workflow-node").nth(1).locator("button").elementHandle();
+    const reveal = page.getByRole("button", { name: "Reveal step" });
+    const before = await controlledState(canvas);
+    const beforeHits = await customClipSnapshot(canvas);
+    const beforeInputs = await svgClipInputs(canvas);
+    const initialNames = await canvasActionNames(page);
+    await changeCustomClip(canvas, "cut");
+    const hiddenHits = await customClipSnapshot(canvas);
+    const hiddenInputs = await svgClipInputs(canvas);
+    const hiddenNames = await canvasActionNames(page);
+    const hiddenState = await controlledState(canvas);
+    const hiddenRequests = await requests(page);
+    const discoverable = await page.getByRole("combobox", { name: "Step" }).getByRole("option", { name: "Publish" }).count();
+    const checkRoutes = kind === "curve" || kind === "notch";
+    const traverse = async () => {
+      await reveal.focus();
+      await page.keyboard.press("Tab");
+      const forward = await focusedId(page);
+      await canvas.getByRole("button", { name: /^Follow Publish / }).focus();
+      await page.keyboard.press("Shift+Tab");
+      return { forward, backward: await focusedId(page) };
+    };
+    let hiddenRoutes: unknown;
+    if (checkRoutes) {
+      const entered = await traverse();
+      await original.evaluate((button) => { button.focus({ preventScroll: true }); });
+      const direct = await focusedId(page);
+      await page.keyboard.press("ArrowRight");
+      const arrow = await focusedId(page);
+      await page.keyboard.press("End");
+      const end = await focusedId(page);
+      await page.keyboard.press("Enter");
+      hiddenRoutes = { entered, direct, arrow, end, recorded: await requests(page) };
+    }
+    const axe = () => audit(page.mainFrame(), () => page.addScriptTag({ url: "axe.js" }), axeSetup().rules, "host");
+    const auditResults = kind === "definition-target" ? await axe() : [];
+    await changeCustomClip(canvas, "restore");
+    const restoredHits = await customClipSnapshot(canvas);
+    const restoredInputs = await svgClipInputs(canvas);
+    const restoredNames = await canvasActionNames(page);
+    const sameAction = await original.evaluate((button) => {
+      const node = (button.getRootNode() as ShadowRoot).host;
+      const root = node.getRootNode() as ShadowRoot;
+      return button.isConnected && root.querySelectorAll("ocelle-workflow-node")[1]?.shadowRoot?.querySelector("button") === button;
+    });
+    const restoredState = await controlledState(canvas);
+    const restoredRequests = await requests(page);
+    const restoredAuditResults = kind === "definition-target" ? await axe() : [];
+    let restoredRoutes: unknown;
+    if (checkRoutes) {
+      const entered = await traverse();
+      restoredRoutes = { entered, original: await original.evaluate((button) => button.isConnected && button.matches(":focus")) };
+    }
+    const full = [true, true, true, true, true];
+    const hidden = [true, true, true, true, false];
+    const selectedReview = [{ type: selection, detail: { nodeId: "review" } }];
+    const nativeNames = ["Initial review", "Publish"].sort();
+    expect(await finish()).toEqual(clean);
+    expect([...auditResults, ...restoredAuditResults].filter(({ kind }) => kind === "violation")).toEqual([]);
+    expect(beforeHits.hits, "paint probe reaches the complete original action").toEqual(full);
+    expect(restoredHits).toEqual(beforeHits);
+    expect({ ...hiddenHits, hits: beforeHits.hits }).toEqual(beforeHits);
+    expect(hiddenHits.hits, "only the interior hit disappears").toEqual(hidden);
+    expect(restoredInputs).toEqual(beforeInputs);
+    expect(sameAction, "the same original button is available again before input").toBe(true);
+    const targetOnlyInputs = kind.endsWith("target") ? hiddenInputs : beforeInputs;
+    expect(targetOnlyInputs, "target-only churn keeps both CSS URLs and the primary silhouette inputs fixed").toEqual(beforeInputs);
+    expect({ hiddenState, restoredState, hiddenRequests, discoverable }).toEqual({ hiddenState: before, restoredState: before, hiddenRequests: [], discoverable: 1 });
+    expect({ initialNames: initialNames.sort(), hiddenNames: hiddenNames.sort(), restoredNames: restoredNames.sort() },
+      "raw AX membership follows the proved outline before keyboard input").toEqual({
+      initialNames: nativeNames,
+      hiddenNames: /class|target|unsupported/.test(kind) ? [] : ["Initial review"],
+      restoredNames: nativeNames,
+    });
+    expect(restoredRequests).toEqual(checkRoutes ? selectedReview : []);
+    expect(hiddenRoutes).toEqual(checkRoutes ? { entered: { forward: "review", backward: "review" }, direct: "review", arrow: "review", end: "review", recorded: selectedReview } : undefined);
+    expect(restoredRoutes).toEqual(checkRoutes ? { entered: { forward: "publish", backward: "publish" }, original: true } : undefined);
+  });
+});
+
+it("treats the missing internal SVG reference like no clip despite a document homonym", async () => {
+  const { page, finish } = await mount(true);
+  const canvas = page.locator("#canvas");
+  const before = await controlledState(canvas);
+  const enterAndActivate = async () => {
+    const names = await canvasActionNames(page);
+    await page.getByRole("button", { name: "Reveal step" }).focus();
+    await page.keyboard.press("Tab");
+    const focused = await focusedId(page);
+    await page.keyboard.press("Enter");
+    return { names: names.sort(), focused };
+  };
+  const publish = canvas.locator("ocelle-workflow-node").nth(1).locator("button");
+  const unstyled = await publish.evaluate((button) => button.getBoundingClientRect().toJSON() as unknown);
+  const ordinary = await enterAndActivate();
+  await customClipPane(canvas, "d");
+  await changeCustomClip(canvas, "cut");
+  const applied = await customClipSnapshot(canvas);
+  const reference = await canvas.evaluate(async (element) => {
+    const pane = element.parentElement;
+    if (pane === null) throw new Error("Missing pane for dangling SVG control");
+    const root = pane.getRootNode();
+    if (!(root instanceof ShadowRoot)) throw new Error("The local SVG definition must be inside a shadow root");
+    const local = root.getElementById("fixture-custom-primary");
+    const outer = document.getElementById("fixture-custom-primary");
+    if (local === null || outer === null) throw new Error("Both same-ID definitions must exist before removal");
+    const before = getComputedStyle(pane).clipPath;
+    local.remove();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return { before, after: getComputedStyle(pane).clipPath, outside: outer.isConnected };
+  });
+  const dangling = await customClipSnapshot(canvas);
+  const available = await enterAndActivate();
+  const publishSelection = { type: selection, detail: { nodeId: "publish" } };
+  expect(await requests(page)).toEqual([publishSelection, publishSelection]);
+  expect(await controlledState(canvas)).toEqual(before);
+  expect(await finish()).toEqual(clean);
+  expect(reference).toEqual({ before: 'url("#fixture-custom-primary")', after: 'url("#fixture-custom-primary")', outside: true });
+  expect(applied.hits).toEqual([true, true, true, true, false]);
+  expect(dangling.hits).toEqual([true, true, true, true, true]);
+  expect(dangling.bounds).toEqual(unstyled);
+  expect(available).toEqual(ordinary);
+  expect(ordinary).toEqual({ focused: "publish", names: ["Initial review", "Publish"] });
+});
+
+it("rejects a trusted native click after a custom clip changes during capture", async () => {
+  const { page, finish } = await mount(true);
+  const canvas = page.locator("#canvas");
+  const publish = canvas.locator("ocelle-workflow-node").nth(1).locator("button");
+  await customClipPane(canvas, "curve");
+  const box = await publish.boundingBox();
+  if (box === null) throw new Error("Publish must have a native hit location");
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const first = [{ type: selection, detail: { nodeId: "publish" } }];
+  await page.mouse.click(point.x, point.y);
+  expect(await requests(page), "trusted positive control activates the original Publish action").toEqual(first);
+  const before = await controlledState(canvas);
+  const original = await publish.elementHandle();
+  await canvas.evaluate((element: OcelleWorkflowCanvas) => {
+    const pane = element.parentElement;
+    const button = element.shadowRoot?.querySelectorAll("ocelle-workflow-node")[1]?.shadowRoot?.querySelector("button");
+    if (pane === null || button == null) throw new Error("The capture guard needs the original Publish action");
+    document.addEventListener("click", (event) => {
+      const root = button.getRootNode() as ShadowRoot;
+      const rect = button.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const atButton = () => root.elementFromPoint(x, y)?.closest("button") === button;
+      const before = atButton();
+      pane.dispatchEvent(new Event("fixture-custom-cut"));
+      element.dataset.fixtureCapture = JSON.stringify({ trusted: event.isTrusted, reached: event.composedPath().includes(button), before, after: atButton() });
+    }, { capture: true, once: true });
+  });
+  await page.mouse.click(point.x, point.y);
+  expect(await canvas.getAttribute("data-fixture-capture")).toBe('{"trusted":true,"reached":true,"before":true,"after":false}');
+  const clipped = await customClipSnapshot(canvas);
+  expect(clipped.intersection).toBe(1);
+  expect(await original.evaluate((button) => button.isConnected)).toBe(true);
+  expect(await controlledState(canvas)).toEqual(before);
+  const result = { stream: await requests(page), names: await canvasActionNames(page) };
+  expect(await finish()).toEqual(clean);
+  expect(result, "the scoped captured click adds no selection and the changed clip removes Publish from the native tree")
+    .toEqual({ stream: first, names: ["Initial review"] });
+});
+
+it("clears trusted move capture and preview after a custom clip hides its source", async () => {
+  const { page, finish } = await mount(true);
+  const canvas = page.locator("#canvas");
+  await customClipPane(canvas, "notch");
+  const obj = canvas.locator("svg.map foreignObject").nth(1);
+  const start = await obj.getAttribute("x");
+  const before = await controlledState(canvas);
+  const handle = canvas.locator('svg.map .move-handle[data-node-id="publish"]');
+  const point = await handle.evaluate((target) => {
+    const map = target.closest("svg");
+    if (map === null) throw new Error("The Move handle must have an SVG capture surface");
+    map.addEventListener("pointerdown", (event) => {
+      const hit = event as PointerEvent;
+      map.dataset.fixtureMove = JSON.stringify({ trusted: hit.isTrusted, target: hit.composedPath().includes(target), id: hit.pointerId, captured: map.hasPointerCapture(hit.pointerId) });
+    }, { once: true });
+    const rect = target.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  });
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await page.mouse.move(point.x + 24, point.y + 8);
+  const map = canvas.locator("svg.map");
+  const active = await map.evaluate((map) => {
+    const encoded = map.getAttribute("data-fixture-move");
+    if (encoded === null) throw new Error("The trusted down event must reach the Move handle");
+    const witness = JSON.parse(encoded) as { trusted: boolean; target: boolean; id: number; captured: boolean };
+    const matrix = (map as SVGSVGElement).getScreenCTM();
+    if (matrix === null) throw new Error("The captured source must have a screen transform");
+    return { ...witness, frame: [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f] };
+  });
+  expect(active).toMatchObject({ trusted: true, target: true, captured: true });
+  await expect.poll(() => obj.getAttribute("x"), { message: "the captured move enters a nonzero preview" }).not.toBe(start);
+  expect(await requests(page)).toEqual([]);
+  await changeCustomClip(canvas, "cut");
+  const after = await map.evaluate((map, pointer) => {
+    const matrix = (map as SVGSVGElement).getScreenCTM();
+    if (matrix === null) throw new Error("The host-only clip must retain the map frame");
+    return { captured: map.hasPointerCapture(pointer), frame: [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f] };
+  }, active.id);
+  const preview = await obj.getAttribute("x");
+  await page.mouse.up();
+  expect(await controlledState(canvas)).toEqual(before);
+  const recorded = await requests(page);
+  expect(await finish()).toEqual(clean);
+  expect({ after, preview, requests: recorded }, "a clip-only edit cancels capture before release without sending a request")
+    .toEqual({ after: { captured: false, frame: active.frame }, preview: start, requests: [] });
+});
+
+it("recovers from disabled Fit only to a control with a fully painted scaled outline", async () => {
+  const { page, finish } = await mount(true);
+  const canvas = page.locator("#canvas");
+  await canvas.evaluate(async (element: OcelleWorkflowCanvas) => {
+    const root = element.getRootNode();
+    if (!(root instanceof ShadowRoot)) throw new Error("The scaled dock needs an enclosing shadow pane");
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("#pane { overflow: visible; transform-origin: top left; transform: scale(2, 1); } #canvas { --ocelle-color-focus: #b411e9; }");
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    element.graph = { nodes: element.graph.nodes.slice(0, 2), connections: [] };
+    element.layout = [{ nodeId: "review", x: 30, y: 30 }, { nodeId: "publish", x: 230, y: 70 }];
+    await element.updateComplete;
+    await document.fonts.ready;
+  });
+  const fit = canvas.getByRole("button", { name: "Fit", exact: true });
+  const zoomOut = canvas.getByRole("button", { name: "Zoom out", exact: true });
+  const zoomIn = canvas.getByRole("button", { name: "Zoom in", exact: true });
+  await expect.poll(() => fit.isEnabled(), { message: "the two positioned cards have an enabled scoped Fit control" }).toBe(true);
+  await zoomOut.focus();
+  const guide = await zoomOut.evaluate((button) => {
+    const root = button.getRootNode() as ShadowRoot;
+    const pane = root.host.parentElement;
+    const paneRoot = pane?.getRootNode();
+    const map = root.querySelector("svg.map");
+    if (pane == null || !(paneRoot instanceof ShadowRoot) || map === null) throw new Error("The Fit fixture needs its pane and map");
+    const bounds = button.getBoundingClientRect();
+    const paneBounds = pane.getBoundingClientRect();
+    const mapBounds = map.getBoundingClientRect();
+    const scale = paneBounds.width / pane.offsetWidth;
+    const css = getComputedStyle(button);
+    const width = Number.parseFloat(css.outlineWidth);
+    const gap = Number.parseFloat(css.outlineOffset);
+    const raw = width + gap;
+    const mapped = raw * scale;
+    const edge = bounds.left - (raw + mapped) / 2;
+    const y = Math.floor((bounds.top + bounds.bottom) / 2);
+    const top = mapBounds.bottom - paneBounds.top;
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`#pane.fixture-fit-cut { clip-path: inset(${top}px 0 0 ${(edge - paneBounds.left) / scale}px); }`);
+    paneRoot.adoptedStyleSheets = [...paneRoot.adoptedStyleSheets, sheet];
+    return { rawFits: bounds.left - raw > edge, mappedClipped: bounds.left - mapped < edge, y, mapped,
+      clipped: Math.ceil(bounds.left - mapped + 1), retained: Math.floor(bounds.left - gap * scale - 1) };
+  });
+  expect(guide).toMatchObject({ rawFits: true, mappedClipped: true });
+  const ring = async () => {
+    const image = PNG.sync.read(await page.screenshot());
+    const colorAt = (x: number) => [...image.data.subarray((guide.y * image.width + x) * 4, (guide.y * image.width + x) * 4 + 3)];
+    return { clipped: colorAt(guide.clipped), retained: colorAt(guide.retained) };
+  };
+  const ink = [180, 17, 233];
+  const beforeRing = await ring();
+  const clipDock = async (clipped: boolean) => canvas.evaluate(async (element, clipped) => {
+    element.parentElement?.classList.toggle("fixture-fit-cut", clipped);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, clipped);
+  await clipDock(true);
+  const cutRing = await ring();
+  expect(beforeRing).toEqual({ clipped: ink, retained: ink });
+  expect(cutRing.clipped).not.toEqual(ink);
+  expect(cutRing.retained).toEqual(ink);
+  await clipDock(false);
+  await expect.poll(() => fit.isEnabled()).toBe(true);
+  await zoomOut.focus();
+  await page.keyboard.press("Tab");
+  expect(await fit.evaluate((button) => button.matches(":focus-visible"))).toBe(true);
+  await zoomOut.evaluate((button) => {
+    button.addEventListener("focus", () => { button.dataset.fixtureFitRecovery = "true"; }, { once: true });
+  });
+  const before = await controlledState(canvas);
+  await clipDock(true);
+  await expect.poll(() => fit.isEnabled()).toBe(false);
+  const fallback = await zoomIn.boundingBox();
+  if (fallback === null) throw new Error("The verified fallback must have a paint box");
+  const image = PNG.sync.read(await page.screenshot());
+  const pixel = (guide.y * image.width + Math.ceil(fallback.x - guide.mapped + 1)) * 4;
+  const recovered = { wrongControlFocused: await zoomOut.getAttribute("data-fixture-fit-recovery"),
+    fallbackFocused: await zoomIn.evaluate((button) => button.matches(":focus-visible")),
+    fallbackInk: [...image.data.subarray(pixel, pixel + 3)], state: await controlledState(canvas), stream: await requests(page),
+  };
+  expect(await finish()).toEqual(clean);
+  expect(recovered, "Fit skips a zoom control whose border fits but whose mapped focus ring is clipped")
+    .toEqual({ wrongControlFocused: null, fallbackFocused: true, fallbackInk: ink, state: before, stream: [] });
+});
+
+it("composes a host CSS path with a second pane's established rectangular clip", async () => {
+  const { page, finish } = await mount(true);
+  const canvas = page.locator("#canvas");
+  await customClipPane(canvas, "curve");
+  await canvas.evaluate(async (element) => {
+    const pane = element.parentElement;
+    const root = pane?.getRootNode();
+    if (pane == null || !(root instanceof ShadowRoot)) throw new Error("The composed case needs the existing shadow pane");
+    const outer = document.createElement("div");
+    outer.id = "fixture-second-pane";
+    pane.before(outer);
+    outer.append(pane);
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("#fixture-second-pane { inline-size: 760px; clip-path: inset(0 0 0 200px); }");
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  const before = await controlledState(canvas);
+  const available = await canvasActionNames(page);
+  await changeCustomClip(canvas, "cut");
+  const bothClipped = await canvasActionNames(page);
+  await changeCustomClip(canvas, "restore");
+  const result = { available, bothClipped, restored: await canvasActionNames(page), state: await controlledState(canvas), stream: await requests(page) };
+  expect(await finish()).toEqual(clean);
+  expect(result, "the outer inset and inner curved hole independently exclude their own native action")
+    .toEqual({ available: ["Publish"], bothClipped: [], restored: ["Publish"], state: before, stream: [] });
+});
+
+it("composes a host CSS path with the established built Move handle overlap", async () => {
+  expect(await assertBuiltMoveHandleOverlap(true), "the existing Move handle still occludes Review independently of the host clip on Publish")
+    .toEqual({ eligible: ["Publish"], hidden: [], restored: ["Publish"] });
 });
