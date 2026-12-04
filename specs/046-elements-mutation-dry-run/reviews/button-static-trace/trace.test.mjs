@@ -54,7 +54,7 @@ test("reconciles comparable observed stages with a uniquely matched killed mutan
   assert.equal(result.workerInitMs, 100);
   assert.equal(result.readyToInvokeMs, 150);
   assert.deepEqual(result.invocationToTestStartMs, [1194, 1206]);
-  assert.equal(result.testFailureToReturnMs, 200);
+  assert.equal(result.failureEventToReturnMs, 200);
   assert.equal(result.testsCompleted, 1100);
   assert.equal(result.originalRunId, 47400154833);
   assert.equal(result.originalMutantId, "6");
@@ -85,4 +85,27 @@ test("rejects report joins from a different case, mutant or stale attempt", () =
   }
   assert.equal(reconcile({ ...trace, clock: "foreign" }, report), undefined);
   assert.equal(reconcile(undefined, report), undefined);
+});
+
+test("uses raw Vitest task packs and retains no result when native updates are unavailable", async () => {
+  const { acceptTaskUpdates, attachPinnedRunner } = await import("./trace.mjs");
+  const calls = [];
+  const taskFile = { projectName: "elements (chromium)", filepath: testFile };
+  const task = { id: taskId, type: "test", name: name.split(" > ")[1], file: taskFile,
+    suite: { name: name.split(" > ")[0], suite: taskFile }, location: { line: 20, column: 3 },
+    result: { state: "fail", startTime: 1234, errors: [{ message: failure }] } };
+  acceptTaskUpdates({ isActive: () => true, nativeTask: (...args) => calls.push(args) },
+    [[taskId, "onTestCaseReady"], [taskId, "test-prepare"]], () => task);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][1].name, name);
+  assert.equal(calls[0][1].startTime, 1234);
+
+  const result = { status: "killed", nrOfTests: 1100 };
+  const captured = [];
+  const runner = { async init() { this.ctx = {}; }, async mutantRun() { return result; } };
+  assert.equal(attachPinnedRunner(runner, { save: (trace) => captured.push(trace) }), true);
+  assert.equal(attachPinnedRunner(runner, { save: () => {} }), false);
+  await runner.init();
+  assert.equal(await runner.mutantRun({ activeMutant: active, mutantActivation: "static" }), result);
+  assert.deepEqual(captured, [undefined]);
 });
