@@ -8,7 +8,7 @@
 // gates/lib/plant-judge.ts and the runner of gates/lib/plant-runner.ts; realTools() only hands it the file system, the
 // plant builders of gates/lib/plant-repo.ts and gate processes (the process boundary, run end to end by
 // gates/test/integration/plants.test.ts).
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { checkCiContract, ciContractPath } from "../lib/ci-checks-contract.ts";
@@ -37,11 +37,14 @@ const registryPath = "gates/gates.json";
 const workflowPath = ".github/workflows/ci.yml";
 const plantsDir = "gates/plants";
 const kinds = ["fail", "pass", "error"] as const;
+type RegistryInput = string | undefined | { readonly cause: string };
 
 /** The tools the plant job uses, in the repository root. */
 export interface PlantTools {
   /** Reads a file (path relative to the root); undefined when it does not exist. */
   readonly read: (path: string) => Promise<string | undefined>;
+  /** Reads a registry fixture input, distinguishing an absent file from an unreadable entry. */
+  readonly readRegistryInput?: (path: string) => Promise<RegistryInput>;
   /** The names of the directories directly in a directory (path relative to the root); empty when it does not exist. */
   readonly dirs: (path: string) => Promise<readonly string[]>;
   /** Every file below a directory (path relative to the root), as paths relative to that directory. */
@@ -93,12 +96,16 @@ async function registryRun(path: string, tools: PlantTools): Promise<PlantRun> {
     stderr: [`${gateId}: could not run: ${cause}`],
   });
   const { registryPath, workflowPath, contractPath } = registryFixturePaths;
-  const read = (dir: string, file: string): Promise<string | undefined> => tools.read(`${dir}/${file}`);
+  const readInput = tools.readRegistryInput ?? tools.read;
+  const read = (dir: string, file: string): Promise<RegistryInput> => readInput(`${dir}/${file}`);
   let [registryText, workflow, contract] = await Promise.all([read(path, registryPath), read(path, workflowPath), read(path, contractPath)]);
+  if (typeof contract === "object") return broken(contract.cause);
   if (registryText === undefined && workflow === undefined && contract !== undefined) {
     [registryText, workflow] = await Promise.all([read(matchingRegistry, registryPath), read(matchingRegistry, workflowPath)]);
   }
+  if (typeof registryText === "object") return broken(registryText.cause);
   if (registryText === undefined) return broken("gates.json is missing");
+  if (typeof workflow === "object") return broken(workflow.cause);
   if (workflow === undefined) return broken("ci.yml is missing");
   let registry: readonly Gate[];
   try {
@@ -107,6 +114,7 @@ async function registryRun(path: string, tools: PlantTools): Promise<PlantRun> {
     return broken(error instanceof Error ? error.message : String(error));
   }
   contract ??= await read(matchingRegistry, contractPath);
+  if (typeof contract === "object") return broken(contract.cause);
   if (contract === undefined) return broken("ci-checks.md is missing");
   const findings = registryFindings(registry, workflow, contract, registryFixturePaths);
   return { exit: findings.length > 0 ? 1 : 0, stdout: findings.map(formatFinding), stderr: [] };
@@ -642,6 +650,26 @@ function runnerTools(root: string, io: Io): RunnerTools {
   };
 }
 
+/** Only a missing directory entry permits the registry fixture to borrow a shared input. */
+// Stryker disable all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected rejects a present but unreadable %s override without borrowing the shared contract"
+async function readRegistryInput(root: string, path: string): Promise<RegistryInput> {
+  const at = join(root, path);
+  const unreadable = { cause: `${path} cannot be read` };
+  let entry;
+  try {
+    entry = await lstat(at);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? undefined : unreadable;
+  }
+  try {
+    const target = entry.isSymbolicLink() ? await stat(at) : entry;
+    return target.isFile() ? await readFile(at, "utf8") : unreadable;
+  } catch {
+    return unreadable;
+  }
+}
+// Stryker restore all
+
 /** The file system and gate processes of the repository at `root`. */
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
 function realTools(root: string, io: Io): PlantTools {
@@ -653,6 +681,8 @@ function realTools(root: string, io: Io): PlantTools {
   return {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     read: (path) => readFile(join(root, path), "utf8").catch(() => undefined),
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected rejects a present but unreadable %s override without borrowing the shared contract"
+    readRegistryInput: (path) => readRegistryInput(root, path),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     dirs: async (path) => directoryNames(await readdir(join(root, path), { withFileTypes: true }).catch(() => [])),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"

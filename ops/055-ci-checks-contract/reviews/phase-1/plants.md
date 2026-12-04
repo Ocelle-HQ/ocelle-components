@@ -12,7 +12,7 @@ note: affected: every plant, by gates/bin/plants.ts (shared gate source)
 plants: affected since d3e130edeb91e6e82e6d746600af36e35a05940d: 331 of 331 plants selected, none judged (--list)
 ```
 
-A clean scratch worktree held the exact live contract and all registry fixtures. A historical prose edit to the contract was its only diff, selecting the entire registry set while exercising the current Plants gate. The command was `node <gate checkout>/gates/bin/plants.ts --root <scratch worktree> --affected HEAD`. It exited 0. The output includes the original eight registry cases and five new contract cases.
+A clean scratch repository held the exact live registry, workflow, contract and all Plants fixtures. A historical prose edit to the contract was its only diff, selecting the entire registry set while exercising the round 1 fix. The command was `node <gate checkout>/gates/bin/plants.ts --root <scratch repository> --affected HEAD`. It exited 0. The output includes the original eight registry cases and five seeded contract cases.
 
 ```text
 note: affected: plants/fail-affected-in-plant-check, by specs/001-repository-foundation/contracts/ci-checks.md

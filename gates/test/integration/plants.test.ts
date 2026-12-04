@@ -149,7 +149,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
     const path = join(root, contractPath);
     const example = "## Helper jobs\nGate IDs: +3\n| fake | table |\n| --- | --- |";
     const visible = readFileSync(path, "utf8")
-      .replace("Gate IDs: 18", `<!--\n${example}\n-->\n\n\`\`\`md\n${example}\n\`\`\`\n\n    ${example.replaceAll("\n", "\n    ")}\n\nGate IDs: 18`)
+      .replace("Gate IDs: 18", `<!--\n${example}\n-->\n\n\`\`\`md\n${example}\n<!-- literal inside the fence\n\`\`\`\n\n    ${example.replaceAll("\n", "\n    ")}\n\nGate IDs: 18`)
       .replace("`pnpm run gate:typecheck` | |", "`pnpm run gate:typecheck` | callable `inputs.base \\|\\| github.event.pull_request.base.sha` and \\<!-- literal marker |")
       .replaceAll("\n", "\r\n");
     write(path, visible);
