@@ -7,7 +7,9 @@ in_scope: [97]
 out_of_scope: [61, 96]
 semver: none
 spec_prompt: "From #97 and triage/048-browser-worker.md, isolate why the in-process elements Chromium session leaves list-detail.test.ts pending and drops later files. Compare the two failing shard receipts with a passing control and reproduce the old failure or an equivalent demonstrated mechanism. Fix the smallest verified cause test-first and show complete file inventory and passing tests with the original affected group. Preserve per-file browser isolation and timing-sensitive serialization, and keep the aggregate failing on missing or failed tests. Record and stop if a bounded diagnosis cannot distinguish the cause."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T00:43:07Z
 ---
 
 # Triage 048 — Incomplete Chromium unit shard
