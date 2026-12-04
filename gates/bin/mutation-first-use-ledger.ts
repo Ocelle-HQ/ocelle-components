@@ -50,22 +50,31 @@ interface Plan {
 }
 
 interface Run extends ExpectedRun {
+  readonly queued: number;
   readonly start: number;
 }
 
 interface Job {
   readonly id: number;
+  readonly queued: number;
   readonly start: number;
   readonly end: number;
+}
+
+interface InputOutcome {
+  readonly input: string;
+  readonly ranges: readonly string[];
+  readonly mutants: readonly string[];
 }
 
 interface Timing {
   readonly initialRuns: number;
   readonly initialMs: number;
+  readonly outcomes: readonly InputOutcome[];
 }
 
 const roles = new Set(["plan", "mutation", "acquire", "verify", "verdict"]);
-const noTiming: Timing = { initialRuns: 0, initialMs: 0 };
+const noTiming: Timing = { initialRuns: 0, initialMs: 0, outcomes: [] };
 
 function record(value: unknown): Readonly<Record<string, unknown>> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -153,6 +162,26 @@ function findPlanJobs(plan: Plan): ReadonlyMap<string, ExpectedJob> | undefined 
   return jobs;
 }
 
+function sameMultiset(left: readonly string[], right: readonly string[]): boolean {
+  const ordered = [...right].sort();
+  return left.length === right.length && [...left].sort().every((value, index) => value === ordered[index]);
+}
+
+function mutationJobs(arm: Arm, jobs: ReadonlyMap<string, ExpectedJob>): readonly ExpectedJob[] {
+  return arm.jobs.map((key) => jobs.get(key)).filter((job): job is ExpectedJob => job?.role === "mutation");
+}
+
+function selectorInputs(selector: string): readonly string[] {
+  return selector.split(",");
+}
+
+function coverageMatches(plan: Plan, jobs: ReadonlyMap<string, ExpectedJob>): boolean {
+  const inputs = (arm: Arm) => mutationJobs(arm, jobs).flatMap(({ selector }) => selectorInputs(selector ?? ""));
+  const standard = inputs(plan.standard);
+  const candidate = inputs(plan.candidate);
+  return standard.every(isText) && sameMultiset(standard, candidate);
+}
+
 function rows(value: unknown): readonly Readonly<Record<string, unknown>>[] | undefined {
   const isRecord = (entry: unknown): entry is Readonly<Record<string, unknown>> => record(entry) !== undefined;
   return items(value, isRecord) ? value : undefined;
@@ -174,10 +203,11 @@ function readRuns(plan: Plan, value: unknown): ReadonlyMap<number, Run> | undefi
   const result = new Map<number, Run>();
   for (const run of plan.runs) {
     const observed = indexed.get(run.id);
+    const queued = timestamp(observed?.created_at);
     const start = timestamp(observed?.run_started_at);
     if (observed?.run_attempt !== run.attempt || observed.path !== run.path ||
-      observed.head_sha !== plan.pins.head || !Number.isFinite(start)) return undefined;
-    result.set(run.id, { ...run, start });
+      observed.head_sha !== plan.pins.head || !Number.isFinite(queued) || !Number.isFinite(start) || queued > start) return undefined;
+    result.set(run.id, { ...run, queued, start });
   }
   return result;
 }
@@ -193,12 +223,14 @@ function readJobs(plan: Plan, runs: ReadonlyMap<number, Run>, value: unknown): R
   for (const spec of plan.jobs) {
     const observed = indexed.get(runJobKey(spec.run, spec.name));
     const run = runs.get(spec.run);
+    const queued = timestamp(observed?.created_at);
     const start = timestamp(observed?.started_at);
     const end = timestamp(observed?.completed_at);
     if (run === undefined || observed === undefined || !isId(observed.id) || observed.run_attempt !== run.attempt ||
       observed.head_sha !== plan.pins.head || observed.status !== "completed" || observed.conclusion !== "success" ||
-      !Number.isFinite(start) || !Number.isFinite(end) || start < run.start || end <= start) return undefined;
-    result.set(spec.key, { id: observed.id, start, end });
+      !Number.isFinite(queued) || !Number.isFinite(start) || !Number.isFinite(end) || queued < run.queued ||
+      queued > start || start < run.start || end <= start) return undefined;
+    result.set(spec.key, { id: observed.id, queued, start, end });
   }
   return result;
 }
@@ -215,15 +247,53 @@ function readTimings(plan: Plan, runs: ReadonlyMap<number, Run>, jobs: ReadonlyM
     const job = jobs.get(spec.key);
     const timing = timings.get(job?.id);
     const artifact = artifacts.get(timing?.artifact);
-    const owner = record(artifact?.workflow_run);
-    if (timing === undefined || job === undefined || run === undefined || timing.run !== run.id || timing.attempt !== run.attempt ||
-      timing.selector !== spec.selector || !isId(timing.artifact) || artifact === undefined || artifact.name !== spec.artifact || artifact.expired !== false ||
-      owner?.id !== run.id || owner.head_sha !== plan.pins.head || !samePins(timing.pins, plan.pins) ||
-      !isId(timing.initialRuns) || typeof timing.initialMs !== "number" || !Number.isFinite(timing.initialMs) ||
-      timing.initialMs <= 0 || timing.initialMs > job.end - job.start) return undefined;
-    result.set(spec.key, { initialRuns: timing.initialRuns, initialMs: timing.initialMs });
+    if (timing === undefined || job === undefined || run === undefined || spec.selector === undefined ||
+      timing.run !== run.id || timing.attempt !== run.attempt || timing.selector !== spec.selector ||
+      !isId(timing.artifact) || !samePins(timing.pins, plan.pins) ||
+      !matchesArtifact(artifact, spec, run, job, plan.pins.head, timing.artifactDigest)) return undefined;
+    const counts = initialWork(timing, spec, job.end - job.start);
+    const outcomes = readOutcomes(timing.outcomes, spec.selector, spec.role);
+    if (counts === undefined || outcomes === undefined) return undefined;
+    result.set(spec.key, { ...counts, outcomes });
   }
   return result;
+}
+
+function matchesArtifact(artifact: Readonly<Record<string, unknown>> | undefined, spec: ExpectedJob, run: Run,
+  job: Job, head: string, digest: unknown): boolean {
+  const owner = record(artifact?.workflow_run);
+  const created = timestamp(artifact?.created_at);
+  return artifact !== undefined && artifact.name === spec.artifact && artifact.expired === false &&
+    artifact.run_attempt === run.attempt && artifact.uploader_job_id === job.id &&
+    owner?.id === run.id && owner.head_sha === head && typeof digest === "string" &&
+    /^sha256:[a-f0-9]{64}$/.test(digest) && artifact.digest === digest && created >= job.start && created <= job.end;
+}
+
+function initialWork(timing: Readonly<Record<string, unknown>>, spec: ExpectedJob, elapsed: number):
+Omit<Timing, "outcomes"> | undefined {
+  const { initialRuns, initialMs } = timing;
+  if (spec.role === "acquire" && initialRuns === 0 && initialMs === 0) return { initialRuns, initialMs };
+  if (!isId(initialRuns) || typeof initialMs !== "number" || !Number.isFinite(initialMs) ||
+    initialMs <= 0 || initialMs > elapsed) return undefined;
+  return { initialRuns, initialMs };
+}
+
+function isOutcome(value: unknown): value is InputOutcome {
+  const row = record(value);
+  return row !== undefined && isText(row.input) && items(row.ranges, isText) && row.ranges.length > 0 &&
+    distinct(row.ranges) && items(row.mutants, isText);
+}
+
+function readOutcomes(value: unknown, selector: string, role: string): readonly InputOutcome[] | undefined {
+  if (role === "acquire" && value === undefined) return [];
+  return items(value, isOutcome) && sameMultiset(value.map(({ input }) => input), selectorInputs(selector)) ? value : undefined;
+}
+
+function outcomesMatch(plan: Plan, jobs: ReadonlyMap<string, ExpectedJob>, timings: ReadonlyMap<string, Timing>): boolean {
+  const outcomes = (arm: Arm) => mutationJobs(arm, jobs).flatMap(({ key }) =>
+    (timings.get(key)?.outcomes ?? []).map(({ input, ranges, mutants }) =>
+      JSON.stringify([input, [...ranges].sort(), [...mutants].sort()])));
+  return sameMultiset(outcomes(plan.standard), outcomes(plan.candidate));
 }
 
 function samePins(actual: unknown, expected: Pins): boolean {
@@ -233,7 +303,7 @@ function samePins(actual: unknown, expected: Pins): boolean {
 
 function totals(arm: Arm, planJobs: ReadonlyMap<string, ExpectedJob>, runs: ReadonlyMap<number, Run>,
   jobs: ReadonlyMap<string, Job>, timings: ReadonlyMap<string, Timing>): Totals | undefined {
-  const start = runs.get(arm.run)?.start;
+  const start = runs.get(arm.run)?.queued;
   const end = jobs.get(arm.verdict)?.end;
   if (start === undefined || end === undefined) return undefined;
 
@@ -244,7 +314,7 @@ function totals(arm: Arm, planJobs: ReadonlyMap<string, ExpectedJob>, runs: Read
     const spec = planJobs.get(key);
     const job = jobs.get(key);
     const jobRun = spec === undefined ? undefined : runs.get(spec.run);
-    if (spec === undefined || job === undefined || jobRun === undefined || jobRun.start < start || job.end > end ||
+    if (spec === undefined || job === undefined || jobRun === undefined || jobRun.queued < start || job.queued < start || job.end > end ||
       spec.needs.some((need) => (jobs.get(need)?.end ?? Infinity) > job.start)) return undefined;
     const timing = timings.get(key) ?? noTiming;
     initialRuns += timing.initialRuns;
@@ -264,6 +334,7 @@ export function accountFirstUse(plan: unknown, observations: unknown): Report {
   if (!isPlan(plan)) return reject("plan");
   const planJobs = findPlanJobs(plan);
   if (planJobs === undefined) return reject("plan");
+  if (!coverageMatches(plan, planJobs)) return reject("coverage");
   const evidence = record(observations);
   if (evidence === undefined) return reject("evidence");
   const runs = readRuns(plan, evidence.runs);
@@ -272,6 +343,7 @@ export function accountFirstUse(plan: unknown, observations: unknown): Report {
   if (jobs === undefined) return reject("jobs");
   const timings = readTimings(plan, runs, jobs, evidence);
   if (timings === undefined) return reject("timings");
+  if (!outcomesMatch(plan, planJobs, timings)) return reject("parity");
   const standard = totals(plan.standard, planJobs, runs, jobs, timings);
   const candidate = totals(plan.candidate, planJobs, runs, jobs, timings);
   if (standard === undefined || candidate === undefined) return reject("window");
