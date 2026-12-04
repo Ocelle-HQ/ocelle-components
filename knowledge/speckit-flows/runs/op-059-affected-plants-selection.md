@@ -3,7 +3,7 @@ type: Run Summary
 title: op-059-affected-plants-selection
 description: Review rounds, findings and TDD checks per phase of op-059-affected-plants-selection, generated from its review files
 tags: [run, op-059-affected-plants-selection]
-generated: { by: process:story-summary, at: 2026-12-04T08:10:40Z }
+generated: { by: process:story-summary, at: 2026-12-04T08:29:33Z }
 sources:
   - id: p1-r1
     resource: ../../../ops/059-affected-plants-selection/reviews/phase-1/round-1.md
