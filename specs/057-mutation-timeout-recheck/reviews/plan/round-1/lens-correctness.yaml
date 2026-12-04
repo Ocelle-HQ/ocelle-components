@@ -1,0 +1,36 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: correctness
+findings:
+  - id: PLAN-CORRECTNESS-1-001
+    severity: 4
+    title: "The repeat-timeout rule can credit a different or stricter stopping condition"
+    evidence:
+      - artifact: "plan.md Phase 1 step 3 asks to distinguish hit limit from wall timer, but Phase 2 step 3 and contracts/mutation-recheck-evidence.md result table require only the same Timeout status with a larger effective timer. data-model.md Retry observation does not bind the actual stop condition or limit to both executions."
+      - code: "Stryker core 10.1.1 dist/src/mutants/mutant-test-planner.js:122-153 computes the timer and the separate hit limit using fresh baseline inputs. core dist/src/test-runner/timeout-decorator.js:25-49 preserves the runner's hit-limit Timeout and generates a Timeout for wall expiration. Vitest runner 10.1.1 dist/src/vitest-test-runner.js:182-193 gives the hit-limit result precedence over the test result. An import probe of the pinned API's dist/src/test-runner/run-result-helpers.js:4-33 returned Survived for a passing test at 90/100 hits and Timeout for the same passing result at 101/100 hits."
+    claim: |
+      An original can expire its wall timer while an activated retry returns Timeout from its hit guard, even though the new wall timer was never reached. The same problem can occur between two hit-limit results if fresh coverage gives the retry a stricter hit cap. The promoted table allows both cases to produce exit 0. A larger configured effective timer does not make either retry a comparable longer evaluation, and the pinned runner can report a hit-limit Timeout in place of a completed passing test result.
+    remedies:
+      - "Bind both timeout origins and effective stopping conditions to the original and retry identity, and define which pairs qualify as verified repeat timeouts. Send an unmatched origin, missing cause, or stricter retry hit cap to unable-to-judge. Add pinned original-wall/retry-hit-limit and stricter-hit-cap red controls, with a separate real longer-wall repeat as the positive control."
+  - id: PLAN-CORRECTNESS-1-002
+    severity: 4
+    title: "Matching dry-run inventories can hide different mutation test selections"
+    evidence:
+      - artifact: "triage/057-mutation-timeout-recheck.md Scope and FR-003 require the same test inputs and coverage basis. plan.md Phase 1 steps 2–3 keep the test universe, before-and-after test identities and coverage rules, while contracts/mutation-recheck-evidence.md Original and retry evidence only requires observed activation and test or static execution start. data-model.md does not record an original/retry join of effective worker test selections."
+      - code: "Stryker core 10.1.1 dist/src/mutants/mutant-test-planner.js:55-106 and :122-154 chooses the target's filter and activation from fresh per-mutant coverage, with a separate static/global branch. Vitest runner 10.1.1 dist/src/vitest-test-runner.js:182-234 turns the IDs into a shared test-name suffix regex and a file list before ctx.start. dist/src/test-helpers.js:21-22 encodes the Stryker ID as file path and test name without project."
+    claim: |
+      Both dry runs can enumerate suites A and B under the same configuration and coverage mode, while the target's original coverage selects A and B and fresh coverage selects only B or changes the activation mode. B can still execute and time out after a larger deadline, so the proposed receipt and verdict can give passing credit for a different set of tests. Nominal Stryker filter IDs alone also cannot separate every effective Vitest project/file/task selection after the runner applies its regex. An explicitly supported fresh terminal zero-coverage branch can remain a finding without granting any detected credit for a changed nonempty selection.
+    remedies:
+      - "Make positive retry eligibility attest the exact original and retry effective worker test selection and activation mode, with stable project, repository-relative file and test identities, or fail closed on mismatch or ambiguity. Capture effective runnable selection at dispatch/collection before a timeout can truncate completion. Retain the separately verified terminal NoCoverage exception and add a real same-inventory, different target-filter control."
+  - id: PLAN-CORRECTNESS-1-003
+    severity: 3
+    title: "Git-object replay does not cover the existing local working-tree selectors"
+    evidence:
+      - artifact: "spec.md FR-001 and FR-004 preserve local whole-diff and explicit --files entry points. plan.md Phase 1 step 1 derives expected ranges from a pinned Git diff, and quickstart.md step 2 recovers the expected changed ranges from the actual tested Git objects. The input model carries a tested revision and tree but does not say how to bind a tracked local edit outside HEAD to that tree while retaining the stock selector."
+      - code: "gates/bin/mutation.ts:165-175 invokes git diff against base with no HEAD endpoint, :192-199 applies the same working-tree diff to --files, and :214-234 reads and passes the live selected files to Stryker."
+    claim: |
+      A tracked source edit after checkout of HEAD is included by the current local whole-diff and shard invocations. A committed-object replay can omit the edit or select different ranges, while a revision-only receipt can use the same identity before and after a tracked source or test changes. The clean witness permits either failure to go unnoticed. Applying this replay after promotion can turn ordinary tracked edits into unverified work or join two distinct local executions.
+    remedies:
+      - "Define the local effective working-tree input and independently derive the same tracked working-tree diff the gate already uses. Bind the actual source, test and configuration bytes observed on both legs and reject drift rather than silently substituting HEAD. Add retained local tracked edit controls for whole-diff and --files and an intervening change that cannot reuse the first receipt. Keep hosted clean-checkout verification tied to its exact tested commit."

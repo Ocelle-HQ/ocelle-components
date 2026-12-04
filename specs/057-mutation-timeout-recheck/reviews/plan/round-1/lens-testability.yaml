@@ -1,0 +1,46 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: testability
+findings:
+  - id: PLAN-TESTABILITY-1-001
+    severity: 3
+    title: "Exercise a retry admitted for preparation whose actual timer exceeds the remaining allowance"
+    evidence:
+      - artifact: "plan.md:39–40 requires independent preparation and dispatch decisions. quickstart.md:19–21 measures successful effective deadlines and exercises an allowance exhausted before retry, leaving positive but inadequate post-preparation headroom untested."
+      - code: "Pinned @stryker-mutator/core 10.1.1 dist/src/mutants/mutant-test-planner.js:122–149 calculates runOptions.timeout from measured net time, timeout factor, configured allowance and overhead. dist/src/test-runner/timeout-decorator.js:42–53 installs that resulting timeout."
+    claim: |
+      An exhausted-before-launch control passes with only an entrance check. Measuring a successful run also leaves that implementation green when the discovered effective timer plus the required reserve exceeds a still-positive budget after setup. Configured timeout values do not determine the effective timer at that decision.
+    remedies:
+      - "Require a deterministic red-first process-boundary fixture that admits preparation, advances the shared clock through setup and observes the actual timer. Pair a timer that exactly fits after the reserve with one exceeding it by a clock tick. Assert dispatch only for the fit, no target activation or timer installation for the refusal, and preservation of the original observation and refusal receipt."
+  - id: PLAN-TESTABILITY-1-002
+    severity: 3
+    title: "Prove the pinned runtime and original source remain unchanged through the real process"
+    evidence:
+      - artifact: "research.md:5,9–11 requires read-only installed packages and store, original source preservation, and refusal for mismatched pinned modules. plan.md:22 proposes read-only copies. quickstart.md:7,13–15 verifies setup identities on entry and includes a different runtime pin among receipt negatives."
+      - code: "gates/test/integration/mutation.test.ts:28–42 links the fixture's node_modules to the enclosing checkout and inherits the process environment. gates/bin/mutation.ts:285–300 resolves the actual tool from node_modules and starts it in the selected root."
+    claim: |
+      A digest on entry or a fabricated receipt with a different pin can pass even if the real child changes a shared runtime, store, or source file during an invocation. The existing integration harness alone does not supply a fixture with independent read-only assertions or prove that a real pin refusal happens before worker execution.
+    remedies:
+      - "Add a bounded real-runner fixture with a disposable runtime and independently verified read-only shared inputs. Check pre/post content and permitted writes through a completed trial and a deliberately mismatched expected module digest, and independently assert zero target-worker starts on the refusal. Keep the original source and evidence intact and confine scratch writes and refusal evidence to declared private paths."
+  - id: PLAN-TESTABILITY-1-003
+    severity: 3
+    title: "Exercise report ownership with two overlapping invocations of the same scope"
+    evidence:
+      - artifact: "contracts/mutation-recheck-evidence.md:7 requires disjoint invocation ownership. plan.md:44 and quickstart.md:27 require preservation of the original blocker with misleading retry output before or after the original failure, without requiring overlapping writers on the same inputs."
+      - code: "gates/bin/mutation.ts:70–73,229–240 constructs per-configuration report names, removes the previous file and reads the new report. gates/test/integration/mutation.test.ts:164–181 covers a stale file prepared before one failing execution."
+    claim: |
+      A sequential stale-file control passes with cleanup on entry and a shared filename. It cannot show whether an independently started invocation using the same configuration, selectors and report basename can remove or supply the file another invocation then treats as original or retry evidence.
+    remedies:
+      - "Require a bounded red-first gate fixture with two concurrent invocations of the same tested inputs. Coordinate real scratch writers with a barrier, give their reports distinguishable valid outcomes and complete them in the opposite order from launch. Assert that each invocation consumes only its own completed report and that a late report leaves the other invocation's original blocker and artifacts intact."
+  - id: PLAN-TESTABILITY-1-004
+    severity: 3
+    title: "Make the promoted survivor witness distinguish the new decision from the existing failure path"
+    evidence:
+      - artifact: "plan.md:40 calls for a hidden survivor during the advisory proof. plan.md:46–47 and quickstart.md:26–28 call for controlled exit-1 aggregation and preserved Mutation Plants without binding the exit-1 witness to a previously passing first run and its matched retry."
+      - code: "gates/plants/mutation/fail-mixed-survivors/plant.json:1–15 lists ordinary first-run survivors. gates/lib/mutation/report.ts:260–287 collects original Timeout separately from hard findings, and gates/bin/mutation.ts:261–282 derives failing status from the findings."
+    claim: |
+      Existing Plants and a generic exit-1 rehearsal can both succeed if required CI still uses only first-run findings, even when the advisory witness detects the retry survivor. This leaves the Phase 2 change to the required decision unproven at its normal entry point.
+    remedies:
+      - "Require a bounded registered Plant or equivalent real gate fixture in the no-publish rehearsal whose complete original contains the target timeout and no ordinary findings. Prove the same trial passes under the legacy decision, then require the promoted normal shard to return exit 1 for the exact matched survivor and the required aggregate to block."

@@ -1,0 +1,46 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: a11y-security
+findings:
+  - id: PLAN-A11Y-SECURITY-1-001
+    severity: 4
+    title: "Bind each promoted receipt to the shard that actually uploaded it"
+    evidence:
+      - artifact: "contracts/mutation-recheck-evidence.md:7,27 requires matching receipt content, launch identity and completed hosted job conclusions. data-model.md:5–11,19 records job identity for the hosted sample and omits the independent upload-to-producer join, immutable artifact identity and digest. quickstart.md:15,26 checks foreign and stale receipt fields and missing workers."
+      - code: "The pinned required aggregate in .github/workflows/ci.yml:199–217 receives plan and matrix summaries. The existing read-only Visual observer obtains an exact job's upload ID from that job's log and separately verifies API metadata and downloaded digest and size at tooling/speckit/bin/evidence-reuse-observe.ts:305–321. The artifact metadata fields checked there identify the workflow run and head, while the producing job comes from the independent job record."
+    claim: |
+      A successful expected shard and a plausible receipt in the same run are two independent facts. The current design can match both while accepting a receipt uploaded by another job in the same attempt. Receipt fields and file names cannot supply that missing producer identity. This gap affects the exact whole-matrix verdict and the mission 046 comparison whenever either consumes hosted evidence.
+    remedies:
+      - "Declare a per-shard receipt role and derive the expected producer from the trusted exact plan and current job/check inventory. Bind the immutable upload ID, byte count and digest to the expected completed producer through an independently verified upload record, verify downloaded bytes under a declared bound before parsing, and use data-only private staging outside the checkout. Exercise a wrong-producer artifact with matching run, attempt, tested revision, selector and receipt identity while the expected job also succeeded. Reject it and retain known findings at exit 2. Apply the same provenance to referenced mission 046 artifacts."
+  - id: PLAN-A11Y-SECURITY-1-002
+    severity: 4
+    title: "Keep the hosted clock credential outside candidate-controlled setup and execution"
+    evidence:
+      - artifact: "contracts/mutation-recheck-evidence.md:13–16 describes a workflow-owned read-only metadata boundary and preserving current caller permissions. plan.md:28,38,44 and quickstart.md:25 leave open where the lookup code is loaded and whether the reader shares a worker, workspace or environment with candidate code. The rehearsal excludes publication credentials without specifying a concrete no-elevation authority for metadata reads."
+      - code: "The pinned PR workflow declares contents: read at .github/workflows/ci.yml:12–16. The mutation shard runs candidate checkout, a local composite action and a repository package script at .github/workflows/ci.yml:178–198. That composite reads candidate configuration and executes setup:online at .github/actions/setup/action.yml:35–44,55–56. Nonpersistent checkout controls checkout credentials."
+    claim: |
+      A credential scoped to a later step still reaches code operating on the same mutable runner state if the candidate setup or the candidate checkout supplies its executable or inputs. A read-only scope does not establish that boundary. The callable rehearsal also needs credible production-caller permission parity. A rehearsal using extra metadata permissions cannot prove the release path that must retain its permissions.
+    remedies:
+      - "Pin the source, execution context and minimal read permission for the metadata authority outside candidate-controlled commands and their writable runner state. Deliver only an exact job-bound timing record over a read-only handoff to the candidate worker, and isolate later verification too. Retain the PR and callable release permission profiles in the design and rehearsal. Add harmless boundary checks for ordinary worker access and a caller with unavailable authority. Keep the current required path whenever that caller cannot obtain trusted timing without a permission uplift."
+  - id: PLAN-A11Y-SECURITY-1-003
+    severity: 4
+    title: "Separate the execution witness from mutable test and report state"
+    evidence:
+      - artifact: "research.md:5,9–11,27–33 keeps runtime packages read-only and proposes a trusted completion marker. plan.md:35–39 and contracts/mutation-recheck-evidence.md:5–9 require private invocation ownership and child observations without defining which principal can write the original input, observer and accepted receipt state or how this is enforced. quickstart.md:13–15 varies synthetic receipts and actual executions, without an independent write-boundary check."
+      - code: "The existing gate launches the runner from the repository root at gates/bin/mutation.ts:288–300 and its two Stryker configs name fixed report paths at stryker.config.json:12 and stryker.elements.config.json:13. gates/lib/spawn.ts:17–34 gives the child its working directory and environment and returns exit code and streams. It provides process observation without filesystem isolation or observer-only receipt ownership."
+    claim: |
+      A process-specific filename and a child exit establish useful correlation without proving who controlled the evidence bytes. A prototype can keep the runtime package read-only while the test process still shares writable state with its observer, the tested input, or another invocation. Both the original inventory used for parity and the new retry classification depend on the integrity of those data and boundaries.
+    remedies:
+      - "Pin a supervised retry layout that enforces read-only tested input, runtime and shared stores, with a private writable execution root and invocation-specific reports. Keep verifier-controlled expectations, original evidence and accepted receipts outside the worker's writable authority and specify the actual authenticated observation boundary. Ordinary child reports and diagnostics remain observations. Prove the real boundary on inert sentinels with the normal worker identity, including disjoint sibling roots and supervisor-owned evidence, and verify quiescence and input identity after each attempt. Keep advisory behavior when the pinned runtime cannot preserve that separation."
+  - id: PLAN-A11Y-SECURITY-1-004
+    severity: 3
+    title: "Pin the effective bootstrap environment as part of execution authority"
+    evidence:
+      - artifact: "research.md:9–11 pins the prototype hook, transformed modules and child bootstrap identity. plan.md:35–37 and data-model.md:5 require pinned inputs and runtime digests. The execution contract omits the inherited launch environment and approved preload order that determine which code runs before the pinned hook."
+      - code: "gates/bin/mutation.ts:288–300 selects the Node executable and passes strykerEnv(env) to the child. gates/lib/mutation/coverage.ts:15–19 preserves the provided environment and appends its coverage import after the existing NODE_OPTIONS. The repository's expected coverage bootstrap is the preload in coverage.ts:10–13."
+    claim: |
+      Byte-pinned private module sources can coexist with an unreviewed startup option or preload. The feasibility design can compare intended hook and module identities after startup while never recording which effective launch options were authorized. That weakens the trust of the observation and leaves the first-run comparison ambiguous when original and retry startup differ.
+    remedies:
+      - "Record and validate the actual executable, arguments, approved bootstrap order and launch environment across the observed original, retry and worker boundaries. Preserve the existing required coverage preload and approved runtime options. Make an unrecognized startup configuration ineligible for promoted evidence while retaining ordinary behavior under the existing path. Use an inert marker in a controlled launch-policy fixture and prove the verified expected coverage and worker activation still occur under the pinned positive configuration."

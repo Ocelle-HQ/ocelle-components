@@ -1,0 +1,36 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: fresh
+findings:
+  - id: PLAN-FRESH-1-001
+    severity: 4
+    title: "A selected mutant and a started test can still leave the mutation unexecuted"
+    evidence:
+      - artifact: "plan.md:36–37 requires worker activation for a reported Timeout or Survived. research.md:29 and contracts/mutation-recheck-evidence.md:9 allow actual test start as the runtime witness, while requiring observed active code for static loading. quickstart.md:13–14 tests missing start and wrong siblings, but does not exercise a started test that never reaches the target."
+      - code: "The installed pinned @stryker-mutator/vitest-runner 10.1.1 dist/src/vitest-test-runner.js:182–193 provides activeMutant before starting Vitest. dist/src/stryker-setup.js:12–29 sets that ID statically or in beforeAll and records hit count separately. @stryker-mutator/instrumenter 10.1.1 dist/src/util/syntax-helpers.js:44–56 detects an exact active branch hit. @stryker-mutator/core 10.1.1 dist/src/test-runner/timeout-decorator.js:25–45 times the runner call, which can expire before any such hit."
+    claim: |
+      An ordinary test can start under the correct active ID and then spend the whole longer deadline in shared setup or earlier code, without reaching the replacement. The proposed evidence can still join the terminal timeout to the correct identity and credit it as detected. That shows a timed-out worker with the right selection, without showing a completed recheck against the mutation itself.
+    remedies:
+      - "Distinguish installed target ID, entered test and positive target-branch execution for ordinary and static paths. Bind a branch witness to the admitted ID and the same worker attempt, and preserve it through a wall-timer termination. Add a pinned inert fixture that enters the intended test with the correct active ID but times out before reaching the branch, and require an unverified result. Keep a repeat-timeout control that reached the branch and keep the separate terminal NoCoverage rule."
+  - id: PLAN-FRESH-1-002
+    severity: 3
+    title: "Committed-tree receipts do not identify the ordinary local working-tree selection"
+    evidence:
+      - artifact: "plan.md:35,38 and quickstart.md:7–8 bind evidence to pinned Git objects and begin with a clean worktree. data-model.md:5–6 names the tested commit/tree and input digests but does not define the receipt or comparator for a local working-tree delta. spec.md:38,56,59 preserves the ordinary local whole-diff and explicit-shard entry points."
+      - code: "gates/bin/mutation.ts:165–174 invokes git diff with one base revision and no second tree, then derives changed lines from that working-tree diff. At :214–218 it reads the selected source from the actual root, and :229–239 passes those ranges to Stryker. Two invocations can share HEAD and its tree while their selected or consumed bytes differ."
+    claim: |
+      Deriving expected local ranges from the committed tree can reject source edits that the ordinary gate legitimately selects, while binding only the clean tree can mislabel which mutant and tests ran. A source or related test edit after the original also leaves HEAD unchanged. The proposed clean-tree controls do not show that the exact original-to-retry join preserves the ordinary local entry point.
+    remedies:
+      - "Define an immutable invocation input identity for local tracked edits and the actual consumed source, tests and configuration. Derive effective selectors from the same working-tree diff as the existing gate, independently verify the captured bytes and reuse them for the eligible retry. Retain the hosted merge-tree rule. Exercise a real uncommitted tracked edit in the normal local gate and invalidate a retry if its source or test input changes at the same HEAD. Document any narrower local support as a separate operator decision."
+  - id: PLAN-FRESH-1-003
+    severity: 3
+    title: "The release rehearsal can pass with metadata permissions the production caller lacks"
+    evidence:
+      - artifact: "contracts/mutation-recheck-evidence.md:13–16 needs an authoritative current shard start before admitting retries and exact job outcomes for promotion. quickstart.md:25 specifies the callable CI workflow, base and absence of publishing credentials, without requiring the rehearsal's effective metadata permissions to match the release caller. plan.md:28 keeps release workflow work with #11 and PR #121."
+      - code: "At b5729a13536532a3f8573ede8c8ee9e3b8fe5c28, .github/workflows/release.yml:14–19,42–47 invokes reusable CI under contents: read and supplies no Actions read grant. The current PR advisory precedent at .github/workflows/mutation-config-shadow.yml:127–147 instead grants actions: read to a separate job that reads records of completed predecessors. The Jobs REST API requires Actions read for this private repository and a reusable job cannot elevate its caller token. [Job metadata permissions](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt) · [Reusable workflow permissions](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)"
+    claim: |
+      A no-publish test caller can grant Actions read and prove timers and aggregate behavior with the exact same `uses` target. The held production release invocation need not be able to obtain those facts. A completed-job comparison outside the worker also cannot retroactively authorize a live retry. Without a permission-matched rehearsal or an explicit alternative trusted provider, a successful advisory trial can leave production admission unavailable.
+    remedies:
+      - "Require the positive no-publish callable rehearsal and the real caller path to have the same effective permissions. Identify the provider and delivery boundary for both live start and completed aggregate metadata while candidate processes remain uncredentialed. Exercise denied metadata on the real-shaped path and preserve the current required behavior when the boundary cannot be proved. Any change in production caller permissions or release routing needs the separately scoped decision already required by triage."
