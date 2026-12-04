@@ -36,6 +36,7 @@ import { ownStories } from "../lib/visual-verdict.ts";
 
 export { judgePlant, parsePlant, plantArgs } from "../lib/plant-judge.ts";
 export type { ExpectedFinding, ExpectedRecord, Plant, PlantRun } from "../lib/plant-judge.ts";
+export { changedInputs, comparableFile };
 
 const gateId = "plants";
 const registryPath = "gates/gates.json";
