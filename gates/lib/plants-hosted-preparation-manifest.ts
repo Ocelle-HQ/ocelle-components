@@ -94,3 +94,9 @@ export function bindHostedPlantPreparationManifest(approval: ManifestApproval, i
     return undefined;
   }
 }
+
+type ManifestProducerPins = Pick<ManifestApproval, "preparationId" | "caseId" | "caseInputBytesDigest" | "checkout">;
+
+export function hostedPlantPreparationManifestRecord(_pins: ManifestProducerPins, _bytes: Uint8Array): string | undefined {
+  return undefined;
+}
