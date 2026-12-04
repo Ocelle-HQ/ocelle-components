@@ -1,4 +1,4 @@
-{"mode":"head","revision":"60195fbc3e7f3affece094b8e63bfe76dc9b474a","input":"9b073865b083f9391003d8adf34c38a57d2e780f4069cc6856e263006da4ea9f","selected":[{"project":"elements (chromium)","file":"packages/elements/test/focusable-details.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":33.489}
+{"mode":"head","revision":"1ec8b91094dd3efb08cabe602acce14e74951210","input":"70c3be9d77092005a4296dbd370b9dbd92a342a5afd00f6d240b8627a6259433","selected":[{"project":"elements (chromium)","file":"packages/elements/test/focusable-details.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":60.905}
 Failed to resolve dependency: lit/directives/class-map.js, present in client 'optimizeDeps.include'
 Failed to resolve dependency: lit/directives/if-defined.js, present in client 'optimizeDeps.include'
 Failed to resolve dependency: lit/directives/live.js, present in client 'optimizeDeps.include'
