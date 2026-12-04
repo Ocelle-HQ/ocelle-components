@@ -9,7 +9,9 @@
 // plant builders of gates/lib/plant-repo.ts and gate processes (the process boundary, run end to end by
 // gates/test/integration/plants.test.ts).
 import { constants } from "node:fs";
-import { cp, lstat, mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import type { BigIntStats } from "node:fs";
+import { cp, lstat, mkdir, mkdtemp, open, readdir, readFile, readlink, realpath, rm, writeFile } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { isAffectedManifest } from "../lib/affected-manifests.ts";
@@ -624,7 +626,26 @@ function runnerTools(root: string, io: Io): RunnerTools {
 type GitRun = (args: readonly string[]) => Promise<ToolRun>;
 
 // Stryker disable all: process boundary, exercised by the op 059 affected CLI cases in gates/test/integration/plants.test.ts
-async function comparableFile(root: string, git: GitRun, base: string, path: string, readContents: boolean): Promise<ManifestChange | true | undefined> {
+interface CheckoutDirectory {
+  readonly at: string;
+  readonly info: BigIntStats;
+}
+
+async function checkoutDirectory(root: string): Promise<CheckoutDirectory | undefined> {
+  try {
+    const at = await realpath(root);
+    const info = await lstat(at, { bigint: true });
+    return info.isDirectory() ? { at, info } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const descriptorPath = (handle: FileHandle): string => `/proc/self/fd/${String(handle.fd)}`;
+const sameIdentity = (left: BigIntStats, right: BigIntStats): boolean => left.dev === right.dev && left.ino === right.ino;
+
+async function comparableFile(root: CheckoutDirectory | undefined, git: GitRun, base: string, path: string, readContents: boolean): Promise<ManifestChange | true | undefined> {
+  if (root === undefined || process.platform !== "linux") return undefined;
   try {
     const [from, staged] = await Promise.all([
       git(["--literal-pathspecs", "ls-tree", "-z", base, "--", path]),
@@ -634,25 +655,40 @@ async function comparableFile(root: string, git: GitRun, base: string, path: str
     const index = /^(100644|100755) [\da-f]+ 0\t([^\0]+)\0$/.exec(staged.stdout);
     if (from.exitCode !== 0 || staged.exitCode !== 0 || source?.[3] !== path || index?.[2] !== path || source[1] !== index[1]) return undefined;
 
-    let directory = root;
-    for (const part of path.split("/").slice(0, -1)) {
-      directory = join(directory, part);
-      if (!(await lstat(directory)).isDirectory()) return undefined;
-    }
-    const at = join(root, path);
-    if (!(await lstat(at)).isFile()) return undefined;
-    const file = await open(at, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const opened: { readonly handle: FileHandle; readonly at: string }[] = [];
     try {
-      const info = await file.stat();
-      const mode = (info.mode & 0o100) === 0 ? "100644" : "100755";
-      if (!info.isFile() || mode !== source[1]) return undefined;
+      const directoryFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_DIRECTORY;
+      let parent = await open(root.at, directoryFlags);
+      let at = root.at;
+      opened.push({ handle: parent, at });
+      if (!sameIdentity(root.info, await parent.stat({ bigint: true }))) return undefined;
+
+      // Each lookup starts at its held parent. Verify the resulting handles still name their checkout entries.
+      const parts = path.split("/");
+      const leaf = parts.pop() ?? "";
+      for (const part of parts) {
+        parent = await open(join(descriptorPath(parent), part), directoryFlags);
+        at = join(at, part);
+        opened.push({ handle: parent, at });
+      }
+      const candidate = join(descriptorPath(parent), leaf);
+      const before = await lstat(candidate, { bigint: true });
+      if (!before.isFile()) return undefined;
+      const file = await open(candidate, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      opened.push({ handle: file, at: join(at, leaf) });
+      const locations = await Promise.all(opened.map(({ handle, at }) => readlink(descriptorPath(handle)).then((location) => location === at)));
+      if (!locations.every(Boolean)) return undefined;
+
+      const info = await file.stat({ bigint: true });
+      const mode = (info.mode & 0o100n) === 0n ? "100644" : "100755";
+      if (!info.isFile() || !sameIdentity(before, info) || mode !== source[1]) return undefined;
       if (!readContents) return true;
       const bytes = await git(["cat-file", "blob", String(source[2])]);
       if (bytes.exitCode !== 0 || bytes.stdout.includes("\uFFFD")) return undefined;
       const current = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await file.readFile());
       return { base: bytes.stdout, current };
     } finally {
-      await file.close();
+      await Promise.all(opened.map(({ handle }) => handle.close()));
     }
   } catch {
     return undefined;
@@ -660,7 +696,8 @@ async function comparableFile(root: string, git: GitRun, base: string, path: str
 }
 
 async function changedInputs(root: string, base: string, env: Io["env"]): Promise<AffectedChanges | { readonly cause: string }> {
-  const git: GitRun = (args) => runTool("git", args, root, env);
+  const checkout = await checkoutDirectory(root);
+  const git: GitRun = (args) => runTool("git", args, checkout?.at ?? root, env);
   const resolved = await git(["rev-parse", "--verify", "--quiet", "--end-of-options", `${base}^{commit}`]);
   const commit = resolved.stdout.trim();
   if (resolved.exitCode !== 0 || !/^(?:[\da-f]{40}|[\da-f]{64})$/.test(commit)) {
@@ -676,10 +713,10 @@ async function changedInputs(root: string, base: string, env: Io["env"]): Promis
   const paths = [...new Set(runs.flatMap((ran) => ran.stdout.split("\0")).filter((path) => path !== ""))].sort();
   const manifestChanges = new Map<string, ManifestChange>();
   await Promise.all(paths.filter(isAffectedManifest).map(async (path) => {
-    const comparison = await comparableFile(root, git, commit, path, true);
+    const comparison = await comparableFile(checkout, git, commit, path, true);
     if (typeof comparison === "object") manifestChanges.set(path, comparison);
   }));
-  const rootVitestModified = paths.includes("vitest.config.ts") && await comparableFile(root, git, commit, "vitest.config.ts", false) === true;
+  const rootVitestModified = paths.includes("vitest.config.ts") && await comparableFile(checkout, git, commit, "vitest.config.ts", false) === true;
   return { paths, manifestChanges, rootVitestModified };
 }
 // Stryker restore all

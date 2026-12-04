@@ -25,3 +25,9 @@ The real CLI also checked the five literal PR #82 export additions, staged and e
 Five focused suites passed 244 tests. The final in-process rerun passed 96 runner tests, including three additional published-package reader controls. Typecheck and changed-file Code lint and Test lint passed.
 
 The narrow local `pnpm run gate:mutation -- --base 110917f2 --files gates/lib/plant-runner.ts:412-418` invocation was stopped at four minutes under the CI-first policy. It ended with SIGTERM and exit 143 before producing a verdict. The complete hosted Mutation check remains required.
+
+## Review round 1 fix
+
+Against the original base, the corrected CLI again listed all 327 Plants and judged zero. The full plan again returned shards 1–77. All five declared test files passed 252 tests, including the full-plan partition, completed required-verdict controls and the release and checkout-observation regressions. Typecheck, changed-file Code lint and Test lint passed.
+
+The candidate scratch checkout repeated the normal affected run with a single untracked probe in the placed selector Plant. It exited 0 and judged exactly `unit-tests/pass-affected-selector-consumers`, with a 9.2-second Plant time. The prior local scoped Mutation result remains exit 143 without a report. Full Plants and Mutation remain required through hosted CI. [Round 1 fix](round-1-fixes.md)
