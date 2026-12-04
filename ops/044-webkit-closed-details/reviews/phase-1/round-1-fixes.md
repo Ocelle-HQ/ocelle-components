@@ -2,7 +2,7 @@
 
 | ID | Resolution | Red test | Where |
 | --- | --- | --- | --- |
-| R1-01 | Planned. A reliably exposed closed panel follows the existing flat-tree candidate path. A hidden or unknown closed panel uses the first direct HTML summary path. | Add retained trusted keyboard and candidate assertions for the CSS-rendered closed panel in both overlays. Correct the unsupported-signal fixture and retain the exact WebKit run. | `packages/elements/test/focusable-details.test.ts`, `packages/elements/src/focusable.ts`, `ops/044-webkit-closed-details/verification.md` |
+| R1-01 | fixed | Test-only `b2a2c9b817aa141edcc7761274417598b0c2518a` reproduces the missing painted link in both overlays' trusted focus paths and in the overlay and direct-details candidate walks. [Canonical red receipt](red-fix-1.log) | `packages/elements/test/focusable-details.test.ts`, `packages/elements/src/focusable.ts`, `ops/044-webkit-closed-details/verification.md` |
 
 ## Test-only red
 

@@ -53,4 +53,39 @@ pnpm exec stryker run stryker.elements.config.json --mutate 'packages/elements/s
 pnpm exec stryker run stryker.elements.config.json --mutate 'packages/elements/src/focusable.ts:192-192' --testFiles packages/elements/test/focusable-details.test.ts --concurrency 2
 ```
 
-The affected Plants selection matched all 21 cases. The local `--skip-container` run completed 15 cases before it was stopped during the repository Axe case under the CI-first decision. The exit was 143. Hosted Plants must judge the full set. [Affected Plants receipt](reviews/phase-1/plants.md)
+The original implementation's affected Plants selection matched all 21 cases. The local `--skip-container` run completed 15 cases before it was stopped during the repository Axe case under the CI-first decision. The exit was 143. The review fix repeated the affected listing, which selected 21 of 326 cases and judged zero. Hosted Plants must judge the full set. [Latest affected Plants receipt](reviews/phase-1/plants.md)
+
+## Review round 1 — Author-rendered closed panels
+
+The shared walker follows the full panel when a closed `details` reports `content-visibility: visible` on its exact `::details-content` pseudo-element. Hidden and unknown values keep the first-summary traversal. Each nested disclosure is checked when the walk reaches it.
+
+The test-only red commit `b2a2c9b817aa141edcc7761274417598b0c2518a` failed at the candidate and focus path assertion in both real overlays. In each test, Chromium confirmed that the disclosure had no `open` attribute and that the panel pseudo-element reported `visible`. The panel link passed `checkVisibility()` and its center hit the link. Both flat and sequential walks omitted the link, including a walk directly from the disclosure. The native hidden and open controls reached their expected paths on the fix base. The separate WebKit simulation now empties only the exact pseudo-element's content-visibility value and preserves other CSSOM lookups. [Canonical fix red](reviews/phase-1/red-fix-1.log)
+
+The built strict-CSP Chromium fixture independently reproduced the exposed case with both overlays and themes on the previous bundle. On the rebuilt bundle, all 12 combinations of overlay, theme and panel state passed. Both bundles used Chromium 156.0.8078.4 and the standard fixture server and driver. The corrected rows retained one open modal and recorded zero CSP violations, unexpected requests, failed requests, or console messages.
+
+| Exposed closed panel | Initial focus | Prior bundle, both themes and overlays | Corrected bundle, both themes and overlays |
+|---|---|---|---|
+| Tab | `summary` | `dlg[button] b1 summary dlg[button] b1` | `panel-link dlg[button] b1 summary panel-link` |
+| Shift+Tab | `dlg[button]` | `summary b1 dlg[button] summary b1` | `panel-link summary b1 dlg[button] panel-link` |
+
+To repeat, mount `details#details` as the last body item in `overlays.html`, after `#b1`. Add `summary#summary`, link `#panel-link`, and hidden and inert controls to the disclosure. Expose the closed panel with the driver stylesheet rule `#details::details-content { content-visibility: visible; }`. After the modal's entrance animation, read the pseudo style and center hit and run five trusted keys in each direction from the table. Run again in dark mode. For controls, omit the stylesheet override and measure both the native closed disclosure and the open disclosure.
+
+| Review-fix runtime and artifact | Identity |
+|---|---|
+| Exact test and fixture checkout | `b2a2c9b817aa141edcc7761274417598b0c2518a` with the corrected source blob below |
+| Corrected `focusable.ts` Git blob | `8b3953a849f79268d58d5c27eedd59a500839944` |
+| Corrected `ocelle-elements.js` SHA-256 | `bdd39b6a17f6fae25a57a716b5b94c2bbccea7ac25b1c5dcdc983c3a26aab5cd` |
+| Previous `ocelle-elements.js` SHA-256 | `78f092c74d9e96f1616bee2cbb71e3196a9edac737cea9ca4c5560ea5eb9fc43` |
+| Exact WebKit runtime | WebKit 17.4 revision 1992, Linux x64, Playwright Core 1.43.1, Node 26.13.0, official image above |
+
+All 64 exact WebKit floor rows passed again in the network-isolated image. The original corrected bundle and the review-fix bundle produced identical row records, including trusted focus paths, modal state and clean fixture diagnostics. The rebuilt candidate also passed 125 selected Chromium tests across five files, including the five retained tests and the shared in-process and strict-CSP controls. Repository typecheck and scoped source and test ESLint passed.
+
+```bash
+pnpm exec vitest run --project elements --project elements-browser packages/elements/test/focusable-details.test.ts packages/elements/test/dialog.test.ts packages/elements/test/drawer.test.ts packages/elements/test/browser/dialog.test.ts packages/elements/test/browser/drawer.test.ts -t 'Tab cycle with a <details> at the end|visible details focus cycle|authored panel children|CSS-rendered closed panel'
+```
+
+The original phase base selects ten changed source lines. Controlled Stryker 10.1.1 with the standard elements config and retained details test exited 0. It killed 17 mutants and reported ten compile errors, with zero survivors, timeouts, or uncovered mutants. Four executable mutants on the new visibility branch and all three mutants on the recursion line were killed. Full hosted Mutation remains required.
+
+```bash
+pnpm exec stryker run stryker.elements.config.json --mutate 'packages/elements/src/focusable.ts:123-130,packages/elements/src/focusable.ts:193-193,packages/elements/src/focusable.ts:208-208' --testFiles packages/elements/test/focusable-details.test.ts --concurrency 2
+```
