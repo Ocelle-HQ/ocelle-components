@@ -1,0 +1,7 @@
+{"mode":"red","revision":"e2f5aa053707a7d6844569c776845e93fe13f421","input":"1685a2c25ef350ab3b7b272a5b84349b7959c8afea89f806eca19bbadf8a8860","selected":[{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-cache.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"}],"evidence":{"status":"red","assertions":[{"file":"gates/test/story-phase.test.ts","project":"gates","test":"attributes changed lines to the exact Git test file when a lookalike is also changed","source":{"text":"expect(checks[0]?.check.selection.changedLines).toEqual({","occurrence":1,"line":735},"diagnostic":"expected { …(2) } to deeply equal { …(2) }"},{"file":"gates/test/story-replay.test.ts","project":"gates","test":"refuses a replay destination with two local inode links","source":{"text":"expect(() => { materializeTestHelpers(worktree, [overlay]); }).toThrow(\"single-link\");","occurrence":1,"line":432},"diagnostic":"expected [Function] to throw an error"}]},"seconds":101.301}
+Switched to a new branch 'feature'
+Switched to a new branch 'upstream'
+Switched to branch 'feature'
+Switched to a new branch 'future-main'
+HEAD is now at 1022666 advance the shared main history
+HEAD is now at 93d988f local criss-cross merge
