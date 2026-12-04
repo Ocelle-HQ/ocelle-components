@@ -83,13 +83,17 @@ manifest regenerated from the source passes.
 3. **Given** a committed manifest without the definition exports, **when** the gate runs, **then** it fails in the
    same way.
 4. **Given** the existing `manifest` plants and the `style-lint` plants `pass-element-property`,
-   `element-property-clash` and `fail-element-property-misspelt`, which carry their own copies of the manifest,
-   **when** the plant run executes, **then** each one keeps its expected outcome. Plants that carry their own copy of the manifest carry one that matches the new generator, wherever the
-   plant expects agreement outside its planted defect.
+   `element-property-clash` and `fail-element-property-misspelt`, **when** the plant run executes, **then** each one
+   keeps its expected outcome. A `manifest` plant whose copy of the manifest must agree with a regeneration outside
+   its planted defect (`fail-lost-attribute`, `pass-reordered` and the six `fail-undescribed-*` plants) carries one
+   that matches the new generator. The three `style-lint` plants hold hand-written copies (`schemaVersion` "2.1.0",
+   module `src/button.ts`) that declare the custom properties the plants depend on (`--ocelle-button-gap`,
+   `--ocelle-space-2`). They never expect agreement with a regeneration, so they stay byte-for-byte unchanged.
+   `break-not-json` (its copy is not JSON) and `fail-stale-property` (no copy) are unchanged too.
 
 5. **Given** an element without a description, **when** the `manifest` gate runs, **then** its `no-description`
    finding is at `packages/elements/src/<name>.ts`, the source the maintainer edits, although the manifest names
-   `dist/<name>.js`. The seven `fail-undescribed-*` plants keep their expected location unchanged.
+   `dist/<name>.js`. The six `fail-undescribed-*` plants keep their expected location unchanged.
 
 ### Edge Cases
 
@@ -104,6 +108,9 @@ manifest regenerated from the source passes.
   (`dist/icons.js`, `dist/workflow-canvas-types.js`, `dist/form-control.js`, `dist/overlay.js`) name files in the
   package that no entry point exports, so Node cannot import them by package name. This is accepted, because the
   feature does not change `package.json`.
+- **`.js` specifiers.** `tsconfig.base.json` allows `./x.js` import specifiers (`nodenext`,
+  `rewriteRelativeImportExtensions`), though no element module uses one today. `./<p>.js` maps to `src/<p>.ts` when
+  that source exists, and then to `dist/<p>.js`. Without that source it is a generator error.
 - **Subdirectories and parent-relative re-exports.** A reference that resolves to a file inside a subdirectory of the
   element source maps to `dist/<sub>/<name>.js`. A reference that resolves outside the element source directory, or
   to a source file that does not exist, is a generator error. It is never written as a guessed path.
@@ -123,15 +130,20 @@ manifest regenerated from the source passes.
 - **FR-002.** Every reference to a module inside the manifest names the shipped path in the same form. This covers
   export declarations, re-export declarations, `inheritedFrom`, superclass and any other module reference that names
   a file of the element source. The generator accepts three input forms: `src/<name>.ts`, which is relative to the
-  package root; `./<name>.ts`, which is resolved against the referring module's directory; and `/src/<name>.ts`, which
-  is resolved against the package root. Each maps to `dist/<name>.js`, with any subdirectory kept.
+  package root; `./<name>.ts`, which is resolved against the referring module's directory (a `./<name>.js` specifier
+  maps to the `.ts` source of the same name); and `/src/<name>.ts`, which is resolved against the package root. Each
+  maps to `dist/<name>.js`, with any subdirectory kept. The path is normalised first, for all three forms, before the
+  `src/` check and before the existence check.
 - **FR-003.** A reference whose resolved source file under `packages/elements/src/` does not exist, or that
-  resolves outside the element source directory, makes the generator fail with a message that names the reference. It
-  never writes the path unmapped. The generator reads the source only, not the build output. When the `manifest`
+  resolves outside the element source directory, makes the generator fail with a message that names the reference and its module and says which of three causes
+  applies (outside `src/`, not a `.ts` source, source missing). The existence check never sees a path outside `src/`.
+  It never writes the path unmapped. The generator reads the source only, not the build output. When the `manifest`
   gate's in-process regeneration fails this way, the gate exits 2 and reports no finding, and a plant proves it.
 - **FR-004.** Each element declaration with a tag name gets exactly one export of kind
   `custom-element-definition` in its own module. Its name is the tag name, and its declaration names the class and
-  that module's shipped path.
+  that module's shipped path. The tag name comes from the class's `@tagname` tag. A repository test checks it against
+  the tag in the module's `define("<tag>", <Class>)` call. A raw manifest that already holds a definition export for
+  the tag keeps exactly one.
 - **FR-005.** Type-only re-exports stay in the exports, with their module mapped under FR-002.
 - **FR-006.** The output stays deterministic: modules ordered by path by code point, keys sorted, and within a
   module, the exports ordered as the analyzer gives them, followed by the definition exports in declaration order.
@@ -141,7 +153,7 @@ manifest regenerated from the source passes.
   paths or definition exports. New plants prove it: one where the committed manifest names a source path, and one
   where it lacks a definition export.
 - **FR-008a.** The `manifest` gate's `no-description` finding stays at the element's source module
-  `packages/elements/src/<name>.ts`, whatever module path the manifest names. The seven `fail-undescribed-*` plants
+  `packages/elements/src/<name>.ts`, whatever module path the manifest names. The six `fail-undescribed-*` plants
   keep their expected location unchanged.
 - **FR-009.** The existing `manifest` plants, and any other plant whose copy of the manifest must agree with a
   regeneration, keep their expected outcomes.
@@ -156,7 +168,9 @@ manifest regenerated from the source passes.
 - **FR-013.** A lasting repository test builds the package and asserts that every `dist/` path in the manifest,
   including `inheritedFrom` and superclass targets, is a file in the build output that the package ships (the build output filtered by `package.json` `files`, as the
   packed package contains it), so the path
-  rule cannot drift from the shipped files.
+  rule cannot drift from the shipped files. The test removes `packages/elements/dist` before it builds, so a stale
+  output file cannot satisfy it. It also asserts that every module path and every `{ module }` without `package`
+  starts with `dist/`, so it fails on a `src/` or `./` regression.
 
 ### Key Entities
 

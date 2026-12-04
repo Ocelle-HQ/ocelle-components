@@ -5,5 +5,6 @@
 2. Run it again: `git diff` is empty (SC-005).
 3. `pnpm exec vitest run --project elements-node packages/elements/test/node/manifest.test.ts` is green (US1, US2).
 4. `pnpm exec vitest run --project elements-build packages/elements/test/build/manifest-paths.test.ts` is green (FR-013, SC-001).
-5. `pnpm run gate:manifest` passes. `pnpm run gate:plants -- --only manifest/` shows the three new plants as expected
-   and the others unchanged (SC-004). Use the project's own plant selection flag if it differs.
+5. `pnpm run gate:manifest` passes. `pnpm run gate:plants -- --affected <base> --list` selects the manifest plants, and
+   `pnpm run gate:plants` shows the three new plants as expected and the others unchanged (SC-004). `gates/bin/plants.ts`
+   has no `--only` flag.

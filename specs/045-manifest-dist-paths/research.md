@@ -24,25 +24,51 @@ analyzer adds later. **Alternative rejected.** A per-key rewrite (`exports`, `in
 ## R-02 Mapping and existence
 
 `packages/elements/tsconfig.json` has `rootDir: "src"` and `outDir: "dist"`, so `src/<p>.ts` is emitted as
-`dist/<p>.js`, subdirectories kept. The mapping normalises the path (`node:path/posix`): `./x.ts` against
-`dirname(from)`, `/src/x.ts` and `src/x.ts` against the package root. A result that does not start with `src/`, does
-not end with `.ts`, or names a source file that does not exist is an `Error` whose message names the reference and the
-module it is in (FR-003). Existence comes from an injected predicate, so unit tests use fixtures (SPEC-3-01) and
-`generate()` passes `existsSync` under the package.
+`dist/<p>.js`, subdirectories kept. `tsconfig.base.json` allows `./x.js` specifiers (`nodenext`,
+`rewriteRelativeImportExtensions`), though no source file uses one today.
+
+**Decision.** The mapping runs in this order, for all three forms:
+
+1. Resolve with `node:path/posix`: `./x.ts` against `dirname(from)`, `/src/x.ts` and `src/x.ts` against the package
+   root, so `..` is resolved here and nowhere later. A `./<p>.js` reference is read as `./<p>.ts`.
+2. The result does not start with `src/`: throw the *outside* error.
+3. The result does not end with `.ts`: throw the *not-a-source* error.
+4. Only now call `exists(source)`; false throws the *missing* error. A path outside `src/` never reaches `exists`, so
+   `generate()`'s `join(root, "packages/elements", source)` cannot probe outside the package.
+
+The three errors have distinct messages, each naming the reference and `from` (FR-003):
+
+- outside: `<from>: reference "<reference>" resolves outside src/`
+- not a source: `<from>: reference "<reference>" is not a .ts source`
+- missing: `<from>: reference "<reference>" names <source>, which does not exist`
+
+Existence comes from an injected predicate, so unit tests use fixtures (SPEC-3-01). Tests for the outside and
+not-a-source causes use an always-true predicate (a recording one that must not be called for outside), so dropping
+either check cannot hide behind the existence check. Fixtures include `from` = `src/sub/a.ts`, so `dirname(from)` is
+told from the constant `src`. `generate()` passes `existsSync` under the package. It is `async`, so a thrown mapping
+error is a rejection, not a synchronous throw (today it returns `Promise.resolve(normalise(...))`). A
+temporary-root `generate()` test with `./missing.ts` absent asserts the exact rejection, and a twin with the file
+present asserts `dist/missing.js`, so the real base directory is exercised.
 
 ## R-03 Definition exports
 
 The schema's `CustomElementExport` is `{ kind: "custom-element-definition", name: <tag>, declaration: { name, module } }`.
 `define()` in `src/define.ts` hides the `customElements.define` call from the analyzer, so the generator adds one per
 declaration with `customElement: true` and a string `tagName`, after the analyzer's exports, in declaration order
-(FR-004, FR-006). All 52 element modules declare one element and define its tag in the same module (checked by the
+(FR-004, FR-006). A raw manifest that already holds a `custom-element-definition` export for the tag keeps exactly
+one, and a unit test shows it. All 52 element modules declare one element and define its tag in the same module (checked by the
 spec check, SPEC-2-06).
+
+**Decision (operator, fork PLAN-FRESH-1-004 (a)).** The tag name stays the class's `@tagname`. The registration is
+`define("<tag>" satisfies ..., Class)` (for example `ocelle-form-textarea.ts:166`), and a gate that compares generated
+with committed output would pass a wrong `@tagname`. So a repository test parses each `src/ocelle-*.ts` for its
+`define(<tag>, <Class>)` call (unwrapping `satisfies`) and compares tag and class with the definition export.
 
 ## R-04 The gate's `no-description` location
 
 `gates/bin/manifest.ts` line 106 builds the location as `packages/elements/${element.path}`. After FR-001 that is
 `dist/…`. **Decision.** The generator exports the inverse, `sourcePath(shipped)` (`dist/<p>.js` → `src/<p>.ts`), and
-the gate uses it (FR-008a). The seven `fail-undescribed-*` plants' `plant.json` stay unchanged.
+the gate uses it (FR-008a). The six `fail-undescribed-*` plants' `plant.json` stay unchanged (attribute, css-part, css-property, event, property, slot).
 
 ## R-05 The gate's `stale` finding
 
@@ -52,11 +78,31 @@ plants prove it. A generator `Error` already reaches the gate's exit 2 ("could n
 
 ## R-06 Plants that carry a manifest copy
 
-`gates/plants/manifest/*/tree/packages/elements/custom-elements.json` (9 copies) and three `style-lint` plants carry
-their own manifest. Each copy is regenerated from its own plant tree with the new generator, then the plant's planted
-difference is re-applied where the plant plants one (`pass-reordered`, `fail-lost-attribute`, `fail-stale-property`).
-The `style-lint` gate reads only `cssProperties` (`gates/stylelint/token-lists.ts`), so those copies are refreshed only
-for consistency.
+`gates/plants/manifest/` holds 12 plants. Three new ones make 15.
+
+| Plant | Copy | Action |
+|---|---|---|
+| `break-missing` | none | unchanged |
+| `break-not-json` | the 2 bytes `{\n` | unchanged |
+| `fail-stale-property` | none (its tree holds only `src/ocelle-icon.ts`) | unchanged |
+| `pass-repository` | none | unchanged |
+| `fail-lost-attribute`, `pass-reordered` | yes | regenerate from the plant's tree, then re-apply the planted difference |
+| `fail-undescribed-{attribute,css-part,css-property,event,property,slot}` | yes | regenerate from the plant's tree |
+
+That is 8 regenerable overlays. `tooling/speckit/bin/component-preflight.ts` `checkManifest` reports each overlay's
+unexpected and missing findings, and is the check for them (`manifest --base <phase-base-sha>`).
+
+The three `style-lint` plants (`pass-element-property`, `fail-element-property-misspelt`, `element-property-clash`)
+carry hand-written copies (`schemaVersion` "2.1.0", module `src/button.ts`) with trees that hold only `src/x.css`.
+Their outcomes depend on `--ocelle-button-gap` and `--ocelle-space-2`, which the committed manifest does not declare.
+Regenerating them would break FR-009 and SC-004, so they stay byte-for-byte unchanged.
+
+**New plant trees (operator, fork PLAN-CORRECTNESS-1-005 (b)).** `src/ocelle-plant.ts` does not exist in the
+repository. Each new tree that needs one gets a fully described `packages/elements/src/ocelle-plant.ts` (every public
+member with a description, `@tagname ocelle-plant`, one `define` call), its copy is regenerated from that tree, and
+then the one planted change is applied. With no undescribed member, the gate reports only the planted finding.
+`fail-source-path` and `fail-no-definition` each expect one `stale`, message `the committed manifest differs from the
+generated manifest` (the whole-file message of `gates/bin/manifest.ts`), at `packages/elements/custom-elements.json`.
 
 ## R-07 Shipped-file proof (FR-013)
 
@@ -64,6 +110,16 @@ for consistency.
 `pnpm pack --dry-run --json` (`pack.test.ts`, `package-build.ts`). **Decision.** A new file there,
 `manifest-paths.test.ts`, packs the built package and asserts that every `dist/` path of the committed manifest is in
 the packed list. A new file avoids `pack.test.ts`. It runs one file at a time like the others.
+
+**Clean build (operator, fork PLAN-FRESH-1-008 (a)).** `vite.browser.config.ts` sets `emptyOutDir: false`, tsc does
+not delete stale outputs and `buildPackage()` does not clean, so a leftover `dist/` file could satisfy the test
+locally. The new test removes `packages/elements/dist` before it builds.
+
+**Red.** The committed manifest has no `"dist/` string today, so "every `dist/` path is packed" holds on main and
+cannot be the red claim. The test first collects every module path and every `{ module }` without `package`, asserts
+each starts with `dist/` (this fails on main, which writes `src/`, `./` and `/src/`), pins SC-001's counts (52 paths,
+52 own-class exports, 12 re-exports, 52 definitions, 75 `inheritedFrom`, 5 superclass, 47 `lit` unchanged), and only
+then checks each is in the packed list.
 
 ## R-08 Overlap with pull request #121
 
