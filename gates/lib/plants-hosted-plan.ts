@@ -14,6 +14,23 @@ export interface HostedPlantsPlan {
   readonly unresolved: readonly string[];
 }
 
+export interface PreparedCaseWork {
+  readonly caseId: string;
+  readonly keys: readonly string[];
+}
+
+export function derivePreparedCaseWork(
+  _tested: unknown, _producerJobs: unknown, _preparation: unknown, _casePlan: unknown,
+): PreparedCaseWork {
+  return { caseId: "", keys: [] };
+}
+
+export function partitionsPreparedCaseWork(
+  _inventory: PreparedCaseWork, _scheduled: readonly string[], _omitted: readonly string[],
+): boolean {
+  return false;
+}
+
 type RecordValue = Record<string, unknown>;
 
 const maxManifestBytes = 16_000_000;
