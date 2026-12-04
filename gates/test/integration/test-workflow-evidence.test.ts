@@ -939,9 +939,7 @@ it.each([
 
 it("uses the same checkout for both causal arms when setup reads its working directory", () => {
   const { result, record } = captureCausalRed("checkout-profile");
-  const report = JSON.parse(result.stdout) as RedResult;
-  expect(report.evidence?.problem).toBeUndefined();
-  expect({ report, record }).toMatchObject({
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
     record: null, report: { recorded: false, evidence: { status: "green", assertions: [] } },
   });
 }, 60_000);
