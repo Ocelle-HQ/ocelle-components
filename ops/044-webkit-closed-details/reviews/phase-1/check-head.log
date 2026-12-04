@@ -1,0 +1,4 @@
+{"mode":"head","revision":"a5893863ca44768233ee458687863917807e1278","input":"789521bf75e3600ddf9ea28af9a9c3c48061e720060827e5deb2a235e492f45a","selected":[{"project":"elements (chromium)","file":"packages/elements/test/focusable-details.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":33.304}
+Failed to resolve dependency: lit/directives/class-map.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/if-defined.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/live.js, present in client 'optimizeDeps.include'
