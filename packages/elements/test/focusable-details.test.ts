@@ -50,8 +50,20 @@ it.each(["ocelle-dialog", "ocelle-drawer"] as const)(
   "keeps the visible details focus cycle when the browser omits the closed-panel signal in %s",
   async (tag) => {
     const originalStyle = window.getComputedStyle.bind(window);
-    const style = vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) =>
-      originalStyle(element, element instanceof HTMLDetailsElement && pseudo === "::details-content" ? null : pseudo));
+    const style = vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const computed = originalStyle(element, pseudo);
+      if (!(element instanceof HTMLDetailsElement) || pseudo !== "::details-content") return computed;
+      return new Proxy(computed, {
+        get(target, property) {
+          if (property === "contentVisibility") return "";
+          if (property === "getPropertyValue") {
+            return (name: string) => name === "content-visibility" ? "" : target.getPropertyValue(name);
+          }
+          const value: unknown = Reflect.get(target, property, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    });
     try {
       const observed = [];
       for (const { name, content } of cases) {
@@ -82,6 +94,65 @@ it.each(["ocelle-dialog", "ocelle-drawer"] as const)(
       })));
     } finally {
       style.mockRestore();
+    }
+  },
+);
+
+it.each(["ocelle-dialog", "ocelle-drawer"] as const)(
+  "includes a CSS-rendered closed panel in the trusted focus cycle of %s",
+  async (tag) => {
+    const panelStates = [
+      { name: "native closed panel", open: false, painted: false },
+      { name: "open panel", open: true, painted: true },
+      { name: "CSS-rendered closed panel", open: false, painted: true },
+    ];
+    for (const { name, open: initiallyOpen, painted } of panelStates) {
+      await driver.mount(`<button id="opener">Open</button><${tag} id="dlg" label="Test">
+        <button id="b1">First</button><details id="details"${initiallyOpen ? " open" : ""}>${summary}
+          <a id="panel-link" href="#after">Panel link</a>
+          <button id="hidden-button" hidden>Hidden</button><button id="inert-button" inert>Inert</button>
+        </details></${tag}><button id="after">After</button><ocelle-test-act id="act"></ocelle-test-act>`);
+      if (painted && !initiallyOpen) await driver.rules("#details::details-content { content-visibility: visible; }");
+      await driver.inputClick("opener");
+      await driver.setAttribute("dlg", "open", "");
+      const dialog = document.getElementById("dlg")?.shadowRoot?.querySelector("dialog");
+      const close = dialog?.querySelector('[part="close-button"]');
+      const first = document.getElementById("b1");
+      const details = document.getElementById("details");
+      const label = document.getElementById("summary");
+      const link = document.getElementById("panel-link");
+      if (dialog === undefined || dialog === null || close === undefined || close === null || first === null ||
+          !(details instanceof HTMLDetailsElement) || label === null || link === null) {
+        throw new Error("The painted-panel focus fixture is missing");
+      }
+      await Promise.all(dialog.getAnimations({ subtree: true }).map(({ finished }) => finished));
+      const linkBox = link.getBoundingClientRect();
+      const hit = document.elementFromPoint(linkBox.x + linkBox.width / 2, linkBox.y + linkBox.height / 2);
+      expect({
+        name, open: details.hasAttribute("open"), visibility: getComputedStyle(details, "::details-content").contentVisibility,
+        rendered: link.checkVisibility(), hit: link.contains(hit),
+      }).toEqual({ name, open: initiallyOpen, visibility: painted ? "visible" : "hidden", rendered: painted, hit: painted });
+
+      const panel = walk(dialog);
+      const disclosure = walk(details);
+      label.focus();
+      const tabStart = await driver.focusPath();
+      const tab = await presses(driver, 5);
+      await focusClose(driver);
+      const shiftTabStart = await driver.focusPath();
+      const shiftTab = await presses(driver, 5, true);
+      const detailsStops = painted ? [label, link] : [label];
+      const overlayStops = [close, first, ...detailsStops];
+      expect({
+        name, panelFlat: panel.flat.map(({ element }) => element), panelOrder: panel.order.map(({ element }) => element),
+        detailsFlat: disclosure.flat.map(({ element }) => element), detailsOrder: disclosure.order.map(({ element }) => element),
+        tabStart, tab, shiftTabStart, shiftTab, modal: await state(driver),
+      }).toEqual({
+        name, panelFlat: overlayStops, panelOrder: overlayStops, detailsFlat: detailsStops, detailsOrder: detailsStops,
+        tabStart: "summary", tab: painted ? "panel-link dlg[button] b1 summary panel-link" : "dlg[button] b1 summary dlg[button] b1",
+        shiftTabStart: "dlg[button]", shiftTab: painted ? "panel-link summary b1 dlg[button] panel-link" : "summary b1 dlg[button] summary b1",
+        modal: { open: true, modal: true, topLayer: 1 },
+      });
     }
   },
 );
