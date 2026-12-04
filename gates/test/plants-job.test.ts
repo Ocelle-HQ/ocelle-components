@@ -377,14 +377,17 @@ describe("ordinary Plants entry with real registry inputs", () => {
   const folder = `gates/plants/${name}`;
   const descriptor = `${folder}/plant.json`;
   const localContract = `${folder}/ci-checks.md`;
+  const matching = "gates/plants/plants/pass-matching";
+  const sharedContract = `${matching}/ci-checks.md`;
 
   it.each([
-    { kind: "absent", failure: false },
-    { kind: "a regular file", failure: false },
-    { kind: "a readable symlink", failure: false },
-    { kind: "a directory", failure: true },
-    { kind: "a dangling symlink", failure: true },
-  ] as const)("distinguishes a registry contract override that is $kind", async ({ kind, failure }) => {
+    { kind: "absent", failurePath: undefined },
+    { kind: "a regular file", failurePath: undefined },
+    { kind: "a readable symlink", failurePath: undefined },
+    { kind: "a directory", failurePath: localContract },
+    { kind: "a dangling symlink", failurePath: localContract },
+    { kind: "absent with a file blocking the shared directory", failurePath: sharedContract },
+  ] as const)("distinguishes a registry contract override that is $kind", async ({ kind, failurePath }) => {
     const root = mkdtempSync(join(tmpdir(), "ocelle-plants-input-"));
     try {
       const files = world();
@@ -392,7 +395,11 @@ describe("ordinary Plants entry with real registry inputs", () => {
       files.set(`${folder}/gates.json`, registryText);
       files.set(`${folder}/ci.yml`, workflow);
       if (kind === "a regular file" || kind === "a readable symlink") {
-        files.set("gates/plants/plants/pass-matching/ci-checks.md", "A different, invalid shared contract.\n");
+        files.set(sharedContract, "A different, invalid shared contract.\n");
+      }
+      if (kind === "absent with a file blocking the shared directory") {
+        for (const path of files.keys()) if (path.startsWith(`${matching}/`)) files.delete(path);
+        files.set(matching, "The shared fixture path is a regular file.\n");
       }
       for (const [path, content] of files) {
         mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -416,10 +423,10 @@ describe("ordinary Plants entry with real registry inputs", () => {
       const io: Io = { cwd: root, env: process.env, out: (line) => stdout.push(line), err: (line) => stderr.push(line) };
       const code = await run(["--root", root, "--affected", "HEAD"], io);
       expect({ code, stdout, stderr: stderr.map((line) => line.replace(/^(note: plant time: .+): \d+\.\d s$/, "$1: <s> s")) }).toEqual({
-        code: failure ? 1 : 0,
-        stdout: failure
-          ? [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${localContract} cannot be read)`, "plants: 1 problem in 1 plant (affected since HEAD; not the Plants check)"]
-          : ["plants: affected since HEAD: 1 of 57 plants judged, every plant as expected; not the Plants check"],
+        code: failurePath === undefined ? 0 : 1,
+        stdout: failurePath === undefined
+          ? ["plants: affected since HEAD: 1 of 57 plants judged, every plant as expected; not the Plants check"]
+          : [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${failurePath} cannot be read)`, "plants: 1 problem in 1 plant (affected since HEAD; not the Plants check)"],
         stderr: [`note: affected: ${name}, by ${descriptor}`, `note: plant time: ${name}: <s> s`],
       });
     } finally {
