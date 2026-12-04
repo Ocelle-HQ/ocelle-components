@@ -5,6 +5,8 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
+**Workflow Canvas respects custom host clips (#95, PATCH).** Curved and nonconvex CSS paths and supported local SVG clips now govern native action visibility and focus. Named Reveal and Follow keep focus on a verified named control until the host exposes the original action.
+
 **Form-select submits before its first render (#59, PATCH).** Forms read the selected value immediately after
 connecting or resetting a named `ocelle-form-select` with its options already present.
 
