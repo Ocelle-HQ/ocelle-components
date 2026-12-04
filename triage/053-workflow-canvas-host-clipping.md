@@ -7,7 +7,9 @@ in_scope: [95]
 out_of_scope: [1, 7, 15, 72, 73, 76, 92, 117, 118]
 semver: patch
 spec_prompt: "Use #95 and triage/053-workflow-canvas-host-clipping.md to extend the existing ocelle-workflow-canvas focus eligibility check to curved and nonconvex CSS path() clips and same-document SVG clipPath references in enclosing shadow panes. Test fully visible and clipped native actions, live input capture, keyboard and accessibility-tree exclusion, and one named Reveal viewport proposal with focus retained until the host exposes the original action. Verify request streams and host scroll, retain the supported panes and current public surface, and measure clipping on representative workflow graphs under strict CSP."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T01:43:11Z
 ---
 
 # Triage 053 for custom workflow canvas host clipping
