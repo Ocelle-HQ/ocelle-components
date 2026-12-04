@@ -7,7 +7,9 @@ in_scope: [113]
 out_of_scope: [11, 40]
 semver: none
 spec_prompt: "From #113 and triage/047-release-dependabot-alerts.md, record the exposure and disposition of each of the three pre-release Dependabot alerts. Prove with the production dependency graph and tarball contents that qs and minimatch do not ship. Use narrowly scoped exact patched resolutions where compatible, or document the evidence and conditions for accepting any remaining development-only alert. Verify the pinned install, affected lint and mutation flows, and release pack inventories without changing package APIs or gate policy."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T00:36:26Z
 ---
 
 # Triage 047 — Three Dependabot alerts before v1.0.0
