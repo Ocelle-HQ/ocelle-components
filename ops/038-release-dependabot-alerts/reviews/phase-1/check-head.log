@@ -1,1 +1,1 @@
-{"mode":"head","revision":"717e84f7e70555d3e7215aa59a20ffc9067fc7ce","input":"802463126b6a9dd4ca1a5537128a65841e68d760efc2e57ac1033263b32a6bf9","selected":[{"project":"gates","file":"gates/test/release-dependabot.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":5.465}
+{"mode":"head","revision":"c00c73fef37b5f04e25a1cbf1cd744ce0318dec9","input":"7dad2d4a2fae7d1ec4804f62c9f3bd4ba6f595bae3280c20544999778b7d111a","selected":[{"project":"gates","file":"gates/test/release-dependabot.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":9.591}
