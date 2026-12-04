@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
@@ -264,6 +264,50 @@ describe("full mutation compaction with a bounded real Stryker fixture", () => {
     const combined = readReceipt(paired.stderr);
     expect(combined.mutants).toEqual([...left.mutants, ...right.mutants]);
     expect(combined.zeroEntries).toEqual([...left.zeroEntries, ...right.zeroEntries]);
+
+    // Reuse the same seeded selector, but observe the ordinary writer before the child closes.
+    const elementConfig = join(root, "stryker.elements.config.json");
+    const config = JSON.parse(readFileSync(elementConfig, "utf8")) as {
+      readonly plugins: readonly string[];
+      readonly reporters: readonly string[];
+    };
+    writeFileSync(join(root, "report-barrier.mjs"), reportBarrierReporter);
+    writeFileSync(elementConfig, JSON.stringify({
+      ...config,
+      reporters: [...config.reporters, "fixture-report-barrier"],
+      plugins: [...config.plugins, "./report-barrier.mjs"],
+    }));
+    const barrier = tempDir("ordinary-elements-report");
+    const reportDir = join(root, "reports", "mutation");
+    const alias = join(reportDir, "mutation-elements.json");
+    const privateReports = () => readdirSync(reportDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name.startsWith(".gate-"))
+      .map((entry) => join(reportDir, entry.name, "report.json"));
+    const ordinary = runGate("gates/bin/mutation.ts", ["--root", root, "--base", fixtureBase, "--files", `${a}:1-30`], {
+      cwd: root,
+      env: { ...baseEnv(), OCELLE_REPORT_BARRIER: barrier },
+    });
+    try {
+      const report = await waitForReport(barrier, ordinary);
+      expect(report.files[a]?.mutants).toContainEqual(expect.objectContaining({
+        status: "Survived", mutatorName: "StringLiteral", replacement: '""',
+      }) as unknown);
+      const captured = readFileSync(join(barrier, "ready.json"));
+      expect(existsSync(alias), "ordinary Elements has no public alias before child close").toBe(false);
+      expect(privateReports().map((file) => readFileSync(file)), "the held child wrote one private complete report")
+        .toEqual([captured]);
+
+      writeFileSync(join(barrier, "release"), "");
+      const result = await ordinary;
+      expect(result.code).toBe(1);
+      expect(result.stdout).toContain(`${a}:1: mutation: StringLiteral: Survived: replaced by ""`);
+      expect(result.stderr.join("\n")).toMatch(/^mutation: initial test run \(stryker\.elements\.config\.json\): passed; \d+ tests?; [\d.]+ ms$/);
+      expect(readFileSync(alias)).toEqual(captured);
+      expect(privateReports()).toEqual([]);
+    } finally {
+      writeFileSync(join(barrier, "release"), "");
+      await Promise.allSettled([ordinary]);
+    }
   }, timeout);
 });
 
