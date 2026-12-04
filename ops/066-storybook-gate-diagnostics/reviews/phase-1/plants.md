@@ -1,0 +1,40 @@
+# Plants of phase 1
+
+- base: `966eb6a61fe0436d4a49908fa5a553cb403c63c3`
+- command: `pnpm --silent run gate:plants -- --affected 966eb6a61fe0436d4a49908fa5a553cb403c63c3 --list`
+- exit: `0`
+
+```text
+note: affected: every plant, by gates/lib/storybook-build.ts (shared gate source)
+plants: affected since 966eb6a61fe0436d4a49908fa5a553cb403c63c3: 326 of 326 plants selected, none judged (--list)
+```
+
+The shared gate edit selects the full inventory. Following the standing CI-first decision, the local execution used a scratch checkout containing the candidate. An untracked file inside the config-error Plant was its only affected path. [Standing CI-first decision](../../../022-focus-trap-details-icon-name/operator-decisions.md#after-the-t008-stop-condition-f5b0bdf)
+
+- command: `node <scratch>/gates/bin/plants.ts --root <scratch> --affected HEAD`
+- exit: `0`
+
+```text
+note: affected: storybook-build/error-config-unreadable, by gates/plants/storybook-build/error-config-unreadable/probe.txt
+plants: affected since HEAD: 1 of 326 plants judged, every plant as expected; not the Plants check
+```
+
+Replacing only the scratch gate library with its base version, then recording that version as the scratch baseline, repeated the same one-Plant selection. The command exited 1 because the old gate still exited 2 but its wrapper omitted `Expected identifier but found ";"`. The strengthened cause rejected it. The scratch changes were discarded.
+
+## CLI and contract check
+
+`pnpm --silent run gate:plants -- --plan` exited 0 and printed the JSON shard numbers 1 through 77. A bounded scratch root with the exact config-error Plant and live registry and workflow then exercised each mode.
+
+| Mode | Exit | Actual outcome |
+| --- | --- | --- |
+| `--plan` | 0 | JSON `[1]` |
+| Default | 1 | Ran the case and reported 55 expected structural findings for the deliberately sparse inventory. |
+| `--shard 1` | 0 | Judged exactly the config-error Plant as expected. Its `storybook/.visual/plant-shards/1.json` reported one assigned case, with no skipped or unrun cases. |
+| `--verdict <scratch>/storybook/.visual/plant-shards` | 1 | Read the complete report set. Stdout exactly matched the default run's structural findings and summary. |
+| `--verdict <scratch>/no-reports` | 2 | Reported `shard 1 of 1 reported no result`. |
+
+The two Content security contract entries were checked against the package-only build in the live workflow. `gates/bin/csp.ts` confirms that its scan is confined to `packages/*/dist/`.
+
+## Storybook and local checks
+
+The signed tests-only checkpoint `f35bd8fefbabf85bdb44851777450c33b457b176` recorded six intended failures and selected only the two Storybook test files. All 57 tests in those files passed on the correction, including the two real exit-2 configuration cases, the two real exit-1 story cases and the successful 445-story build. Typecheck and changed-file Code lint and Test lint passed. Full hosted Plants and Mutation remain required. [Recorded red](red-phase.log)
