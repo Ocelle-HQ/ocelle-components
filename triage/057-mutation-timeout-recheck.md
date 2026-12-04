@@ -7,7 +7,9 @@ in_scope: [33]
 out_of_scope: [11, 23, 35, 38, 39, 40, 42, 55]
 semver: none
 spec_prompt: "Mission for #33 (triage/057-mutation-timeout-recheck.md): prove an exact bounded serial recheck of changed-line Stryker Timeout mutants before changing the required verdict, preserve complete original selection and all non-timeout rules, and require identity-matched fresh evidence for any passing retry."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-04T02:29:29Z
 ---
 
 # Triage 057 — Verify per-mutant timeouts before counting them
