@@ -193,9 +193,10 @@ describe("plant job (gates/bin/plants.ts)", () => {
       publishConfig: { access: "public", registry: "https://example.invalid/" },
     };
     const additive = { ...original, exports: { ...original.exports, "./ocelle-probe.js": "./dist/ocelle-probe.js" } };
+    const invalidPublishConfig = { ...original.publishConfig, registry: false };
     const originalBytes = JSON.stringify(original);
     const additiveBytes = JSON.stringify(additive);
-    const invalidBytes = JSON.stringify({ ...additive, publishConfig: { ...original.publishConfig, registry: false } });
+    const invalidBytes = JSON.stringify({ ...additive, publishConfig: invalidPublishConfig });
     write(at, originalBytes);
     git("add", "--", manifest);
     git("commit", "-qm", "Pin approved manifest fields");
@@ -225,6 +226,19 @@ describe("plant job (gates/bin/plants.ts)", () => {
     const notes = readers.flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by ${manifest}`));
     expect(await list()).toEqual(compared(manifest)(notes.length, notes));
     write(at, invalidBytes);
+    expect(await list()).toEqual(full(manifest));
+
+    const description = "Updated Elements metadata";
+    write(at, JSON.stringify({ ...original, description }));
+    expect(await list()).toEqual(compared(manifest)(0, []));
+
+    // Keep the invalid value unchanged across this pair so only its admission could narrow the result.
+    const invalidBase = { ...original, publishConfig: invalidPublishConfig };
+    write(at, JSON.stringify(invalidBase));
+    git("add", "--", manifest);
+    git("commit", "-qm", "Pin invalid publish config for the comparison control");
+    git("tag", "-f", "phase-base");
+    write(at, JSON.stringify({ ...invalidBase, description }));
     expect(await list()).toEqual(full(manifest));
   }, timeout);
 
