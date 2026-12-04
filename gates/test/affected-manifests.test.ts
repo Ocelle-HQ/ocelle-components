@@ -149,3 +149,119 @@ describe("ordinary manifest metadata and JSON token boundaries", () => {
     ]).toEqual(["full", "full", "full"]);
   });
 });
+
+describe("affected manifest field families", () => {
+  const root = "package.json";
+  const elements = "packages/elements/package.json";
+  const tokens = "packages/tokens/package.json";
+  const styles = "packages/styles/package.json";
+  const storybook = "storybook/package.json";
+  const published = { type: "module", version: "1.0.0" };
+  const elementIdentity = { name: "@ocelle/elements", ...published };
+  const rootIdentity = { name: "ocelle-components", type: "module" };
+  const fixtures: readonly {
+    path: string;
+    identity: Record<string, unknown>;
+    fields: Record<string, unknown>;
+    disallowed: Record<string, unknown>;
+  }[] = [
+    {
+      path: root,
+      identity: rootIdentity,
+      fields: { private: true, packageManager: "pnpm@12.16.1", engines: { node: "26.13.0" }, devDependencies: { vitest: "^5.0.0" } },
+      disallowed: { version: "1.0.0" },
+    },
+    {
+      path: elements,
+      identity: elementIdentity,
+      fields: {
+        private: false,
+        scripts: { build: "assemble" },
+        exports: { ".": "./dist/index.js" },
+        files: ["dist"],
+        license: "",
+        repository: { type: "git", url: "https://example.invalid/component", directory: "packages/elements" },
+        publishConfig: { access: "public", registry: "https://example.invalid/" },
+        customElements: "custom-elements.json",
+        dependencies: { "@ocelle/tokens": "^1.0.0" },
+        peerDependencies: { "@ocelle/styles": "^1.0.0" },
+      },
+      disallowed: { devDependencies: { vitest: "^5.0.0" } },
+    },
+    {
+      path: tokens,
+      identity: { name: "@ocelle/tokens", ...published },
+      fields: { exports: { ".": "./dist/index.js", "./colors.js": "./dist/colors.js" }, files: ["dist", "README.md"], license: "MIT" },
+      disallowed: { peerDependencies: { "@ocelle/styles": "^1.0.0" } },
+    },
+    {
+      path: styles,
+      identity: { name: "@ocelle/styles", ...published },
+      fields: { scripts: {}, files: [], peerDependencies: { "@ocelle/tokens": "^1.0.0" } },
+      disallowed: { customElements: "custom-elements.json" },
+    },
+    {
+      path: storybook,
+      identity: { name: "@ocelle/storybook", ...published },
+      fields: { scripts: { build: "storybook build", dev: "storybook dev" }, devDependencies: {} },
+      disallowed: { exports: { ".": "./dist/index.js" } },
+    },
+  ];
+  const compare = (path: string, base: Record<string, unknown>, current: Record<string, unknown>) => manifestImpact(path, {
+    base: JSON.stringify(base),
+    current: JSON.stringify(current),
+  });
+  const descriptionEdit = (path: string, fields: Record<string, unknown>) =>
+    compare(path, { ...fields, description: "Prior wording" }, { ...fields, description: "Updated wording" });
+
+  it.each(fixtures)("preserves the independent $path field boundary", ({ path, identity, fields, disallowed }) => {
+    const admitted = Object.entries(fields).map(([field, value]) => ({
+      field,
+      impact: descriptionEdit(path, { ...identity, [field]: value }),
+    }));
+    expect(admitted).toEqual(Object.keys(fields).map((field) => ({ field, impact: "description" })));
+    expect([
+      descriptionEdit(path, identity),
+      descriptionEdit(path, { ...identity, ...fields }),
+      descriptionEdit(path, { ...identity, ...disallowed }),
+    ]).toEqual(["description", "description", "full"]);
+  });
+
+  const rejectedFields = [
+    { path: root, identity: rootIdentity, field: "packageManager", value: 12 },
+    { path: root, identity: rootIdentity, field: "engines", value: ["26.13.0"] },
+    { path: root, identity: rootIdentity, field: "devDependencies", value: null },
+    { path: elements, identity: elementIdentity, field: "customElements", value: { manifest: "custom-elements.json" } },
+    { path: elements, identity: elementIdentity, field: "dependencies", value: { "@ocelle/tokens": false } },
+    { path: elements, identity: elementIdentity, field: "peerDependencies", value: "^1.0.0" },
+    { path: elements, identity: elementIdentity, field: "exports", value: { ".": { default: "./dist/index.js" } } },
+    { path: elements, identity: elementIdentity, field: "files", value: { 0: "dist" } },
+    { path: elements, identity: elementIdentity, field: "license", value: ["MIT"] },
+    { path: elements, identity: elementIdentity, field: "repository", value: { type: "git", url: "https://example.invalid/component", path: "packages/elements" } },
+    { path: elements, identity: elementIdentity, field: "publishConfig", value: { access: "public", directory: "dist" } },
+    { path: elements, identity: elementIdentity, field: "__proto__", value: { name: "unsupported" } },
+  ];
+
+  it.each(rejectedFields)("requires full selection for invalid $field data on either side of $path", ({ path, identity, field, value }) => {
+    const prior = { ...identity, description: "Prior wording" };
+    const next = { ...identity, description: "Updated wording" };
+    expect([
+      compare(path, { ...prior, [field]: value }, next),
+      compare(path, prior, { ...next, [field]: value }),
+    ]).toEqual(["full", "full"]);
+  });
+
+  it("keeps a removed or reordered string record material while accepting a description edit with its exact values", () => {
+    const peerDependencies = { "@ocelle/tokens": "^1.0.0", "@ocelle/styles": "^1.0.0" };
+    const base = { ...elementIdentity, peerDependencies, description: "" };
+    const sameRecord = { ...base, description: "Updated wording" };
+    const reordered = { "@ocelle/styles": "^1.0.0", "@ocelle/tokens": "^1.0.0" };
+    const removed = { ...elementIdentity, description: "Updated wording" };
+    expect([
+      compare(elements, base, sameRecord),
+      compare(elements, base, { ...sameRecord, peerDependencies: reordered }),
+      compare(elements, base, removed),
+      compare(elements, removed, base),
+    ]).toEqual(["description", "full", "full", "full"]);
+  });
+});
