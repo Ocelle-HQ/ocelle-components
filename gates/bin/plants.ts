@@ -625,7 +625,6 @@ function runnerTools(root: string, io: Io): RunnerTools {
 
 type GitRun = (args: readonly string[]) => Promise<ToolRun>;
 
-// Stryker disable all: process boundary, exercised by the op 059 affected CLI cases in gates/test/integration/plants.test.ts
 interface CheckoutDirectory {
   readonly at: string;
   readonly info: BigIntStats;
@@ -722,7 +721,6 @@ async function changedInputs(root: string, base: string, env: Io["env"]): Promis
   const rootVitestModified = paths.includes("vitest.config.ts") && await comparableFile(checkout, git, commit, "vitest.config.ts", false) === true;
   return { paths, manifestChanges, rootVitestModified };
 }
-// Stryker restore all
 
 /** The file system and gate processes of the repository at `root`. */
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
