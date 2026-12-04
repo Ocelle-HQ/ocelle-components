@@ -194,7 +194,8 @@ export class OcelleTooltip extends LitElement {
   #unwatchButton: (() => void) | undefined;
   #buttonDescription: { readonly button: TooltipButton; readonly span: HTMLSpanElement } | undefined;
   readonly #observer = new MutationObserver(() => {
-    this.#describe();
+    // Slot and readiness callbacks handle button changes. This observer repairs the button's missing span.
+    if (this.#trigger?.localName !== "ocelle-button" || this.#span?.parentElement !== this) this.#describe();
   });
 
   constructor() {
