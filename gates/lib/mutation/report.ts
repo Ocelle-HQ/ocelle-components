@@ -52,6 +52,11 @@ const dryRunLogger = /^([01]\d|2[0-3]):([0-5]\d):([0-5]\d) \(([1-9]\d*)\) (INFO|
 const dryRunStart = /^Starting initial test run \([\w-]+ test runner with "(?:off|all|perTest)" coverage analysis\)\. This may take a while\.$/;
 const dryRunPassed = /^Initial test run succeeded\. Ran (\d+) tests in [^()]+ \(net (\d+(?:\.\d+)?(?:e[+-]?\d+)?) ms, overhead (\d+(?:\.\d+)?(?:e[+-]?\d+)?) ms\)\.$/;
 
+const dryRunFailed = "One or more tests failed in the initial test run:";
+const dryRunTimedOut = "Initial test run timed out!";
+const dryRunFailedSummary = "There were failed tests in the initial test run.";
+const initialRunErrors = [dryRunFailed, dryRunTimedOut, dryRunFailedSummary, "Something went wrong in the initial test run"];
+
 function dryRunRecords(stream: string, pid: number): DryRunRecord[] {
   return stripVTControlCharacters(stream).split(/\r?\n/).flatMap((line) => {
     const [, hour, minute, second, owner, level, message] = dryRunLogger.exec(line) ?? [];
@@ -83,8 +88,8 @@ export function initialTestRun(run: ToolRun, invocationMs: number): InitialTestR
 
   const elapsed = (complete.timestampSeconds - start.timestampSeconds + 86_400) % 86_400;
   const loggedSeconds = elapsed > 0 && elapsed * 1000 <= invocationMs ? elapsed : undefined;
-  if (complete.message === "One or more tests failed in the initial test run:") return { kind: "failed tests", loggedSeconds };
-  if (complete.message === "Initial test run timed out!") return { kind: "deadline", loggedSeconds };
+  if (complete.message === dryRunFailed) return { kind: "failed tests", loggedSeconds };
+  if (complete.message === dryRunTimedOut) return { kind: "deadline", loggedSeconds };
   return unknown;
 }
 
@@ -168,10 +173,14 @@ function cannotRun(cause: string): ReportFailure {
   return { ok: false, cause: `mutation: could not run: ${cause}` };
 }
 
-/** The message of the last ERROR line of Stryker's log output (`<time> (<pid>) ERROR <category> <message>`). */
-function lastError(output: string): string | undefined {
+/** The last ordinary process error. Initial-run claims require attributed records. */
+function lastOrdinaryError(output: string): string | undefined {
   const messages = output.split("\n").map((line) => /\bERROR \S+ (.+)/.exec(line)?.[1]);
-  return messages.filter((message) => message !== undefined).at(-1);
+  return messages.findLast((message) => {
+    if (message === undefined) return false;
+    const plain = stripVTControlCharacters(message);
+    return !initialRunErrors.some((initialError) => plain.includes(initialError));
+  });
 }
 
 function filesOf(report: string | undefined): Files | undefined {
@@ -381,8 +390,9 @@ function readReport(run: StrykerRun, shadow: boolean): { readonly ok: true; read
   }
   if (run.report === undefined) {
     const cause = run.initialRun === "deadline" ? "initial test run reached its deadline"
+      : run.initialRun === "failed tests" ? dryRunFailedSummary
       : run.initialRun === "indeterminate" ? "initial test run cause indeterminate"
-      : lastError(run.output) ?? `Stryker exited ${String(run.exitCode)}`;
+      : lastOrdinaryError(run.output) ?? `Stryker exited ${String(run.exitCode)}`;
     return cannotRun(`Stryker wrote no report (${cause}); ${fix}`);
   }
   if (files === undefined) return cannotRun(`the Stryker report is not a JSON object with files; ${fix}`);
