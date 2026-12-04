@@ -49,3 +49,18 @@ The immutable plans, results and diagnostics are in `ab-ready.W6fzV2yN` under th
 ## Status
 
 The five hosted comparisons and the matched local pair completed list-detail. The full historical replay timed out before the original boundary, so the effect of the other co-located projects remains unresolved. T002–T004 remain open. A recurrence with its exact plan, result and browser diagnostics would allow a repair to target the 18 passed and 37 pending fingerprint and an attributable cause.
+
+## Fresh hosted artifact comparison
+
+The six attempt-one pairs below came from the GitHub Actions plan artifact and the result artifact for the assigned `elements (chromium)` shard. Each plan and result agrees on the tested merge SHA. The full assigned and reported `(project, file)` multisets match exactly, with no shard runner errors. All six result files report `packages/elements/test/list-detail.test.ts` passed with 55 passed tests and zero pending tests.
+
+| Run | Tested merge | Plan / result artifact IDs | Shard and reported files | List-detail elapsed |
+| --- | --- | --- | --- | --- |
+| [PR #140, 47301242728](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47301242728) | `0462ab4c9a532ef7a2d8fcb3923502866ea977b3` | `15824436827` / `15826520498` | 1, 62/62 | 28.242 s |
+| [PR #136, 47312209621](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47312209621) | `9f6672928f0bd2f2c58724f36ac3372665c01b80` | `15829572216` / `15830083282` | 1, 65/65 | 28.257 s |
+| [PR #127, 47330059316](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47330059316) | `66457352ebbb357a5f82b18ef0edfa97bf542feb` | `15838242828` / `15840006147` | 1, 65/65 | 28.253 s |
+| [PR #131, 47365464335](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47365464335) | `28542797d15975d9a38c8637d0a274152b70ddc4` | `15854824526` / `15857128917` | 1, 65/65 | 28.265 s |
+| [PR #141, 47365471750](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47365471750) | `c39aab2951f3ee549ffbc36f6ee83139d55b3b42` | `15856861968` / `15858858953` | 1, 66/66 | 28.234 s |
+| [PR #142, 47378338706](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47378338706) | `e88e0f80c00de21024295a5b67dc506ca78cd6c0` | `15863810603` / `15865740218` | 2, 65/65 | 28.180 s |
+
+The six current controls all completed the file. The historical interruption remains unresolved. T002–T004 stay open until the original failure is attributable or a recurrence supplies the exact plan, result, and worker exit or disconnect diagnostics.
