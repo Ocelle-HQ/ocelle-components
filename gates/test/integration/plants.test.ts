@@ -504,4 +504,48 @@ describe("plant job (gates/bin/plants.ts)", () => {
     },
     timeout,
   );
+
+  it.each([
+    ["uppercase", "a-order-probe.txt", "Z-order-probe.txt"],
+    ["supplementary UTF-16 code unit", "\uE000-order-probe.txt", "\u{10000}-order-probe.txt"],
+  ])("--affected keeps the %s path first when combining tracked and untracked changes", async (_case, tracked, untracked) => {
+    const { root, git, list, full } = selectionRoot();
+    write(join(root, tracked), "The tracked selection control.\n");
+    git("add", "--", tracked);
+    git("commit", "-qm", "record the tracked order control");
+    git("tag", "-f", "phase-base");
+    write(join(root, tracked), "The changed tracked selection control.\n");
+    write(join(root, untracked), "The untracked selection control.\n");
+    expect(git("diff", "--name-only", "-z", "phase-base", "--")).toBe(`${tracked}\0`);
+    expect(git("ls-files", "--others", "--exclude-standard", "-z")).toBe(`${untracked}\0`);
+    expect(await list()).toEqual(full(untracked));
+  }, timeout);
+
+  it("--affected preserves the first full fallback with and without root Vitest descriptor proof", async () => {
+    const { root, list, full } = selectionRoot();
+    const config = "vitest.config.ts";
+    const unknown = "zz-order-probe.txt";
+    const path = join(root, config);
+    write(path, `${readFileSync(path, "utf8")}\n// A root Vitest edit\n`);
+    write(join(root, unknown), "A later unmapped selection control.\n");
+    const { canLocate } = descriptorAccess(root, config);
+    expect(await list()).toEqual(full(canLocate ? unknown : config));
+
+    const actual = await vi.importActual<typeof fs>("node:fs/promises");
+    const readlink = vi.mocked(fs.readlink);
+    readlink.mockImplementation(async (name, options) => {
+      if (typeof name === "string" && name.startsWith("/proc/self/fd/")) throw new Error("descriptor observation unavailable");
+      return actual.readlink(name, options);
+    });
+    try {
+      const stdout: string[] = [];
+      const stderr: string[] = [];
+      const code = await runPlants(["--root", root, "--affected", "phase-base", "--list"], {
+        cwd: root, env: baseEnv(), out: (line) => stdout.push(line), err: (line) => stderr.push(line),
+      });
+      expect({ code, stdout, stderr }).toEqual(full(config));
+    } finally {
+      readlink.mockImplementation(actual.readlink);
+    }
+  }, timeout);
 });

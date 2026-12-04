@@ -39,3 +39,13 @@ The affected listing against the phase base `110917f2e4ab12cfffe6e85923480518a1d
 The ordinary targeted outer Plant command exited 0 and judged only `unit-tests/pass-affected-selector-consumers` with native descriptor observations (5.2 s) and with unavailable descriptor observations (4.4 s). The Plant checks the nested list-only result against the exact four native families or the exact full fallback as appropriate. The three isolated negative selector controls all returned exit 1. [Round 2 fix and exact inputs](round-2-fixes.md)
 
 The previous scoped Mutation run remains exit 143 without a report. Full hosted Mutation, Plants and the rest of required CI remain pending, along with the orchestrator's fresh canonical replay of the test-only candidate.
+
+## Review round 3 sort correction
+
+The exact folded phase-base listing exited 0. It selected all 327 Plants via the shared gate source and judged zero. The normal full `--plan` returned shards 1 through 77. Full hosted Plants and Mutation remain required. [Equivalence checks](round-3-fixes.md)
+
+```text
+$ node gates/bin/plants.ts -- --affected 110917f2e4ab12cfffe6e85923480518a1dd0548 --list
+note: affected: every plant, by gates/bin/plants.ts (shared gate source)
+plants: affected since 110917f2e4ab12cfffe6e85923480518a1dd0548: 327 of 327 plants selected, none judged (--list)
+```
