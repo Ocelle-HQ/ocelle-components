@@ -43,3 +43,5 @@ note: plant time: plants/fail-skip-container-in-shard: 0.0 s
 note: plant time: plants/pass-split-plant-jobs: 0.0 s
 plants: affected since HEAD: 13 of 331 plants judged, every plant as expected; not the Plants check
 ```
+
+After the round 2 Markdown correction, the full affected list again selected 331 cases and judged none. The same registry-only proof used the updated gate against an exact scratch copy of the case inventory with a historical prose edit. All 13 selected cases returned their expected results.
