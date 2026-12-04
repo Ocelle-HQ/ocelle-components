@@ -1,6 +1,6 @@
 # Plants of phase 2
 
-- base: 7ed141cbb6eae050684f428b2c236028a7543a0e
+- base: 0a5f512035572e51ea41f25b8160fe6c4a40ae61
 - command: `pnpm run gate:plants -- --affected 7ed141cbb6eae050684f428b2c236028a7543a0e --list`
 - exit: 0
 - result: selection only, repeated for the phase 2 round 1 fix. Shared mutation gate source selects every plant. Full hosted Plants remains required under the standing CI-first decision in [op 022](../../../../ops/022-focus-trap-details-icon-name/operator-decisions.md). No plant was judged locally by this command.
