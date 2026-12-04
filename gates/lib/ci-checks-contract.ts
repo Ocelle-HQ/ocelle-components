@@ -36,7 +36,7 @@ function visibleInline(line: string): { readonly text: string; readonly commentO
   return { text: visible + line.slice(start), commentOpen: false };
 }
 
-/** Read the two inventory sections from visible Markdown at the document's top level. */
+/** Collect source lines in the two visible top-level inventory sections. */
 function inventorySections(text: string): ReadonlyMap<string, string[]> {
   const sections = new Map<string, string[]>();
   let section: string[] | undefined;
@@ -69,10 +69,10 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
     }
     const inline = visibleInline(raw);
     commentOpen = inline.commentOpen;
-    const line = inline.text;
-    const heading = /^ {0,3}##[ \t]+(.+)$/.exec(line)?.[1]?.trim();
+    const headingMarker = /^ {0,3}##(?=[ \t]|$)/.exec(raw)?.[0];
+    const heading = headingMarker === undefined ? undefined : inline.text.slice(headingMarker.length).trim();
     if (heading === undefined) {
-      section?.push(line);
+      section?.push(raw);
       continue;
     }
     section = undefined;
@@ -86,7 +86,7 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
 
 function count(lines: readonly string[], start: number, label: string): number {
   const prefix = `${label}:`;
-  const matching = lines.map((line, index) => ({ line: line.trim(), index })).filter(({ line }) => line.startsWith(prefix));
+  const matching = lines.map((line, index) => ({ line: visibleInline(line).text.trim(), index })).filter(({ line }) => line.startsWith(prefix));
   const first = matching[0];
   const token = first?.line.slice(prefix.length);
   const value = token !== undefined && /^[ \t]+(?:0|[1-9]\d*)$/.test(token) ? Number(token) : NaN;
@@ -96,7 +96,7 @@ function count(lines: readonly string[], start: number, label: string): number {
   return value;
 }
 
-/** Split at unescaped separators without interpreting pipes inside a descriptive cell. */
+/** Split at unescaped source separators, then read the visible text of each cell. */
 function cells(line: string, columns: number, section: string): string[] {
   const text = line.trim();
   if (!text.startsWith("|") || !text.endsWith("|")) throw new Error(`${section} table row must have outer pipes`);
@@ -106,7 +106,7 @@ function cells(line: string, columns: number, section: string): string[] {
   for (let cursor = start; cursor < text.length; cursor += 1) {
     const char = text[cursor];
     if (char === "|" && escapes % 2 === 0) {
-      result.push(text.slice(start, cursor).trim());
+      result.push(visibleInline(text.slice(start, cursor)).text.trim());
       start = cursor + 1;
     }
     escapes = char === "\\" ? escapes + 1 : 0;
