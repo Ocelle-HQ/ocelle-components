@@ -182,6 +182,41 @@ describe("complete original Mutation evidence", () => {
     expect(validateOriginalEvidence(expected, receipt)).toMatchObject(unavailable(/complet|failed|outcome|exit|inventory/i));
   });
 
+  it.each(["failed tests", "deadline"] as const)("refuses an attributed initial-run %s even with normal completion and child closure", (initialRun) => {
+    const expected = inputs();
+    const receipt = observed(expected, [target], [timedOut]);
+    expect(validateOriginalEvidence(expected, { ...receipt, run: { ...receipt.run, initialRun } }))
+      .toMatchObject(unavailable(/initial test run|initial-run/i));
+  });
+
+  it.each(["literal", "escaped"] as const)("refuses a duplicate %s JSON file key that would discard a malformed row", (spelling) => {
+    const expected = inputs();
+    const receipt = observed(expected, [target], [timedOut]);
+    const key = JSON.stringify(source);
+    const duplicate = spelling === "escaped" ? key.replace("/", String.raw`\u002f`) : key;
+    const body = report([timedOut]).replace('"files":{', `"files":{${duplicate}:{"mutants":[null]},`);
+    expect(validateOriginalEvidence(expected, {
+      ...receipt, run: { ...receipt.run, report: body }, completion: { ...receipt.completion, reportSha256: digest(body) },
+    })).toMatchObject(unavailable(/duplicate.*(?:key|member)/i));
+  });
+
+  it("refuses a duplicate decoded field in one mutant without confusing equal fields in sibling rows", () => {
+    const expected = inputs();
+    const receipt = observed(expected, [target, sibling], [timedOut, killed]);
+    expect(validateOriginalEvidence(expected, receipt)).toMatchObject({ kind: "verified", retryTargets: [target] });
+    const body = report([timedOut, killed]).replace('"status":"Timeout"', String.raw`"stat\u0075s":"Pending","status":"Timeout"`);
+    expect(validateOriginalEvidence(expected, {
+      ...receipt, run: { ...receipt.run, report: body }, completion: { ...receipt.completion, reportSha256: digest(body) },
+    })).toMatchObject(unavailable(/duplicate.*(?:key|member)/i));
+  });
+
+  it("does not mistake structural JSON punctuation inside a replacement string for report keys", () => {
+    const expected = inputs();
+    const literal = mutant(String.raw`{"files":{"a":{},"a":{}},"escaped":"\\\""}`);
+    const receipt = observed(expected, [literal], [{ identity: literal, status: "Timeout" }]);
+    expect(validateOriginalEvidence(expected, receipt)).toMatchObject({ kind: "verified", retryTargets: [literal] });
+  });
+
   it.each([
     { name: "selected source bytes", path: source },
     { name: "consumed support bytes", path: support },
