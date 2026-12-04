@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runCheck } from "../bin/story-evidence.ts";
 import type { CheckTools } from "../bin/story-evidence.ts";
@@ -347,4 +351,90 @@ describe("replay cache outcome matrix", () => {
     expect(await runCheck({ ...check, mode }, setup, tools)).toMatchObject({ evidence: red, resumed: false });
     expect(events).toContainEqual({ operation: "worker", args: [tested, inputFile, outputFile] });
   });
+});
+
+it("exposes exactly the historical helper file to setup and records its overlay identity", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "story-helper-replay-"));
+  const repository = join(scratch, "repository");
+  const worktreeParent = join(scratch, "runner");
+  const worktree = join(worktreeParent, "checkout");
+  const file = "test/answer.test.ts";
+  const source = (value: string) => `function answer(): string { return "${value}"; }\n`;
+  const contents = source("historical");
+  const candidate = source("final");
+  const git = (args: readonly string[], cwd = repository) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  try {
+    mkdirSync(join(repository, "test"), { recursive: true });
+    mkdirSync(worktreeParent);
+    git(["init", "--quiet"]);
+    git(["config", "user.name", "Replay fixture"]);
+    git(["config", "user.email", "replay-fixture@example.com"]);
+    git(["config", "commit.gpgsign", "false"]);
+    const commit = (text: string, value: string) => {
+      writeFileSync(join(repository, file), text);
+      git(["add", "--", file]);
+      git(["commit", "--quiet", "-s", "-m", value]);
+      return git(["rev-parse", "HEAD"]);
+    };
+    const base = commit(source("base"), "phase base");
+    const producer = commit(contents, "signed historical helper");
+    const final = commit(candidate, "signed final witness");
+    const producerBlob = git(["rev-parse", `${producer}:${file}`]);
+    const info = { label: "phase", path: file, helpers: ["answer"], producer,
+      producerBlob, finalBlob: git(["rev-parse", `${final}:${file}`]), effectiveBlob: producerBlob,
+    };
+    const { tools, records, logText } = fixture({ reusable: false });
+    let setupBytes = "";
+    const historicalCheck = { ...check, mode: "base" as const, revision: base, overlay: final,
+      expected: red.assertions, selection: { ...selection, deleted: [], extra: [] }, testHelperOverlays: [{ ...info, contents }],
+    };
+    const result = await runCheck(historicalCheck, setup, {
+      ...tools, root: repository, git, tempDir: () => worktreeParent,
+      exists: (path) => path === worktree ? existsSync(path) : records.has(path),
+      remove: (path, recursive) => { rmSync(path, { force: true, ...(recursive === undefined ? {} : { recursive }) }); },
+      setup: (_command, cwd) => {
+        setupBytes = readFileSync(join(cwd, file), "utf8");
+        return Promise.resolve(outcome());
+      },
+      worker: (_cwd, _input, output) => {
+        records.set(output, { evidence: red, selected });
+        return Promise.resolve(outcome());
+      },
+    });
+    expect(result.evidence.status).toBe("red");
+    expect(setupBytes).toBe(contents);
+    const receipt = JSON.parse(logText.get(log)?.split("\n", 1)[0] ?? "{}") as { readonly testHelperOverlays?: unknown };
+    expect(receipt).toMatchObject({ mode: "base", revision: base, overlay: final });
+    expect(receipt.testHelperOverlays).toEqual([info]);
+    expect(git(["show", `${final}:${file}`])).toBe(candidate.trim());
+    expect(existsSync(worktree)).toBe(false);
+  } finally {
+    rmSync(scratch, { force: true, recursive: true });
+  }
+});
+
+it("refuses a replay destination with two local inode links", async () => {
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const { materializeTestHelpers } = await import(require.resolve("../lib/story-test-overlay.ts")) as typeof import("../lib/story-test-overlay.ts");
+  const worktree = mkdtempSync(join(tmpdir(), "story-helper-inode-"));
+  const file = "test/answer.test.ts";
+  const destination = join(worktree, file);
+  const localAlias = join(worktree, "test/answer-local.txt");
+  const contents = 'function answer(): string { return "fixture"; }\n';
+  try {
+    const blob = execFileSync("git", ["hash-object", "--stdin"], { cwd: worktree, encoding: "utf8", input: contents }).trim();
+    const overlay = { label: "phase", path: file, helpers: ["answer"], producer: revision,
+      producerBlob: blob, finalBlob: blob, effectiveBlob: blob, contents };
+    mkdirSync(join(worktree, "test"));
+    writeFileSync(destination, contents);
+    linkSync(destination, localAlias);
+    expect(statSync(destination).nlink).toBe(2);
+    // Keep both fixture names on the same inert bytes even when running the unguarded writer.
+    expect(() => { materializeTestHelpers(worktree, [overlay]); }).toThrow("single-link");
+    expect(readFileSync(destination, "utf8")).toBe(contents);
+    expect(readFileSync(localAlias, "utf8")).toBe(contents);
+  } finally {
+    rmSync(worktree, { force: true, recursive: true });
+  }
 });

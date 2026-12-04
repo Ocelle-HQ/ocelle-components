@@ -81,6 +81,9 @@ const indexLine = /Unable to index \.\/(\S+):$/;
 const viteMessage = /^\[[^\]]+\] /;
 /** A Vite error's location, `╭─[ stories/<file>:<line>:<col> ]`, relative to storybook/. */
 const viteLocation = /╭─\[ (\S+?):\d+:\d+ \]/;
+const evaluationError = "MainFileEvaluationError";
+/** Logical boundaries that can remain within a cleaned configuration diagnostic line. */
+const configLineBreak = /[\r\u2028\u2029]/;
 
 /** The lines of a build's output without colour codes and line marks, trimmed. */
 function cleanLines(text: string): string[] {
@@ -116,11 +119,32 @@ export function buildFindings(run: BuildRun): Finding[] {
   return [{ location: { path: manifestPath }, gate, rule: "build-error", message: `the build failed with exit code ${String(run.exitCode)} and named no file` }];
 }
 
+/** The original diagnostic immediately following Storybook's wrapped configuration message. */
+function configErrorDetail(lines: readonly string[]): string | undefined {
+  const block = lines.findIndex((line) => line !== "" && line !== "evaluate your .storybook/main.ts file.");
+  if (lines[block] !== "Original error:") return undefined;
+
+  const first = lines[block + 1];
+  const detail = first?.split(configLineBreak, 1)[0]?.trimEnd();
+  if (detail?.match(/^Error: Transform failed with \d+ errors?:$/)) {
+    // A transform summary and its location diagnostic must occupy separate cleaned lines.
+    return detail === first ? lines[block + 2]?.match(/^.+:\d+:\d+: ERROR: (.+)$/)?.[1] : undefined;
+  }
+  return detail?.match(/^\w*Error: \S/) ? detail : undefined;
+}
+
 /** Why a failed build could not run, before any finding: a signal ended it, or Storybook cannot evaluate its configuration. */
 function failedRunProblem(run: BuildRun): string | undefined {
   if (run.exitCode === null) return "the build was ended by a signal";
-  const unreadable = cleanLines(`${run.stdout}\n${run.stderr}`).find((line) => line.includes("MainFileEvaluationError"));
-  return unreadable === undefined ? undefined : `storybook/.storybook/main.ts cannot be evaluated (${unreadable})`;
+  for (const stream of [run.stdout, run.stderr]) {
+    const lines = cleanLines(stream);
+    const at = lines.findIndex((line) => line.includes(evaluationError));
+    const unreadable = lines[at]?.split(configLineBreak).find((line) => line.includes(evaluationError));
+    if (unreadable === undefined) continue;
+    const detail = configErrorDetail(lines.slice(at + 1)) ?? unreadable.replace(mark, "").trim();
+    return `storybook/.storybook/main.ts cannot be evaluated (${detail})`;
+  }
+  return undefined;
 }
 
 /** The gate's result from the build's run and, after a successful build, the built index's text. */
