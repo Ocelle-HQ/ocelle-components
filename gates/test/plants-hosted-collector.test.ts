@@ -64,6 +64,13 @@ describe("independent hosted Plants discovery collection", () => {
     expect(source.download).not.toHaveBeenCalled();
   });
 
+  it("leaves discovery unresolved when the metadata transport cannot open", async () => {
+    const { expected, source } = fixture();
+    source.metadata.mockImplementation(() => { throw new Error("offline transport"); });
+    expect(await collectPreparedPlantDiscovery(expected, source)).toMatchObject({ unresolved: "discovery upload provenance differs" });
+    expect(source.download).not.toHaveBeenCalled();
+  });
+
   it("rejects an oversized recorded discovery upload before opening it", async () => {
     const { expected, source, observations } = fixture();
     const [artifact] = observations.artifacts;
