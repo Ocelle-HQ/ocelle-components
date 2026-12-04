@@ -403,7 +403,7 @@ export class OcelleWorkflowCanvas extends LitElement {
         max-inline-size: 100%;
         gap: var(--ocelle-space-1);
         padding: var(--ocelle-space-1) var(--ocelle-space-2);
-        padding-block-end: max(var(--ocelle-space-1), calc(var(--ocelle-focus-width) + var(--ocelle-focus-offset)));
+        padding-block-end: calc(var(--ocelle-focus-width) + var(--ocelle-focus-offset));
         color: var(--ocelle-color-ink);
         background-color: var(--ocelle-color-sheet);
       }
