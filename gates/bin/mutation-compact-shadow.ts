@@ -39,9 +39,16 @@ export interface CompactComparisonPlan {
   readonly witnesses: readonly CoverageWitness[];
 }
 
-export interface HostedJob {
+interface HostedJobIdentity {
+  readonly run_id: number | null;
+  readonly head_sha: string | null;
+  readonly run_attempt: number | null;
+}
+
+export interface HostedJob extends HostedJobIdentity {
   readonly id: number;
   readonly name: string;
+  /** The attempt whose API response contained the job. The raw job identity must agree. */
   readonly attempt: number;
   readonly status: string;
   readonly conclusion: string | null;
@@ -124,6 +131,10 @@ function reject(reason: string): ComparisonResult {
   return { matched: false, reason };
 }
 
+function hostedJobMatches(job: HostedJobIdentity, pins: ComparisonPins, attempt: number): boolean {
+  return String(job.run_id) === pins.runId && job.head_sha === pins.prHead && job.run_attempt === attempt;
+}
+
 function hostedInventory(plan: CompactComparisonPlan, jobs: readonly HostedJob[], artifacts: readonly HostedArtifact[]): boolean {
   const { pins, arms } = plan;
   if (jobs.length !== arms.length || artifacts.length !== arms.length ||
@@ -134,7 +145,8 @@ function hostedInventory(plan: CompactComparisonPlan, jobs: readonly HostedJob[]
     const uploaded = artifacts.filter((item) => item.name === `mutation-compact-${name}-${String(pins.attempt)}`);
     const [artifact] = uploaded;
     return matching.length === 1 && job !== undefined && Number.isSafeInteger(job.id) && job.id > 0 &&
-      job.attempt === pins.attempt && job.status === "completed" && job.conclusion === "success" && duration(job.elapsedMs) &&
+      job.attempt === pins.attempt && hostedJobMatches(job, pins, pins.attempt) &&
+      job.status === "completed" && job.conclusion === "success" && duration(job.elapsedMs) &&
       uploaded.length === 1 && artifact !== undefined && Number.isSafeInteger(artifact.id) && artifact.id > 0 &&
       artifact.runId === pins.runId && !artifact.expired;
   });
@@ -378,12 +390,19 @@ function array(value: unknown): readonly unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-function metadataJobs(input: unknown, attempt: number, names: readonly string[]): HostedJob[] {
+function metadataJobs(input: unknown, pins: ComparisonPins, attempt: number, names: readonly string[]): HostedJob[] {
   return array(input).flatMap((value) => {
     const job = record(value);
     if (job === undefined || typeof job.name !== "string" || !names.includes(job.name)) return [];
-    const elapsed = Date.parse(String(job.completed_at)) - Date.parse(String(job.started_at));
+    const identity = {
+      run_id: typeof job.run_id === "number" ? job.run_id : null,
+      head_sha: typeof job.head_sha === "string" ? job.head_sha : null,
+      run_attempt: typeof job.run_attempt === "number" ? job.run_attempt : null,
+    };
+    const verified = hostedJobMatches(identity, pins, attempt);
+    const elapsed = verified ? Date.parse(String(job.completed_at)) - Date.parse(String(job.started_at)) : NaN;
     return [{
+      ...identity,
       id: Number(job.id), name: job.name, status: String(job.status), attempt,
       conclusion: typeof job.conclusion === "string" ? job.conclusion : null,
       elapsedMs: Number.isFinite(elapsed) ? elapsed : null,
@@ -422,7 +441,7 @@ function hostedComparison(runtime: string, data: string): void {
   const names = expected.flatMap(({ arms }) => arms.map(({ name }) => name));
   const histories = Array.from({ length: pins.attempt }, (_, index) => {
     const attempt = index + 1;
-    const jobs = metadataJobs(readJson(join(data, `jobs-${String(attempt)}.json`)), attempt, names);
+    const jobs = metadataJobs(readJson(join(data, `jobs-${String(attempt)}.json`)), pins, attempt, names);
     return names.map((name) => ({
       name, attempt, jobs: jobs.filter((job) => job.name === name),
     }));
