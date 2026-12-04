@@ -107,7 +107,22 @@ function byCodePoint(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
-export function normalise(raw: Manifest, names: readonly string[]): Manifest {
+/** The shipped path (`dist/<p>.js`) of a source reference `reference` made from the module `from` (specs/045). Scaffold. */
+export function shippedPath(reference: string, from: string, exists: (source: string) => boolean): string {
+  void reference;
+  void from;
+  void exists;
+  throw new Error("not implemented");
+}
+
+/** The source path (`src/<p>.ts`) of a shipped path (`dist/<p>.js`); throws for any other input (specs/045). Scaffold. */
+export function sourcePath(shipped: string): string {
+  void shipped;
+  throw new Error("not implemented");
+}
+
+export function normalise(raw: Manifest, names: readonly string[], exists?: (source: string) => boolean): Manifest {
+  void exists;
   const union = names.length === 0 ? undefined : names.map((name) => JSON.stringify(name)).join(" | ");
   const modules = list(raw.modules)
     .map((module): Json => ({ ...module, declarations: list(module.declarations).map((declaration) => normaliseDeclaration(declaration, union)) }))
@@ -140,7 +155,7 @@ export function generate(root: string): Promise<Manifest> {
   const analysed = create({ modules, plugins: litPlugin() });
   const raw = { ...analysed, modules: list(analysed.modules).filter((module) => !internalBases.some((name) => module.path === `src/${name}`)) };
   const icons = join(dir, iconsFile);
-  return Promise.resolve(normalise(raw, existsSync(icons) ? iconNames(readFileSync(icons, "utf8")) : []));
+  return Promise.resolve(normalise(raw, existsSync(icons) ? iconNames(readFileSync(icons, "utf8")) : [], (source) => existsSync(join(root, "packages/elements", source))));
 }
 
 export function serialise(manifest: Manifest): string {
