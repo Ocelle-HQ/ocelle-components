@@ -1,0 +1,302 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { verifyHostedPlants } from "../lib/plants-hosted-verdict.ts";
+
+const registryPath = "gates/gates.json";
+const workflowPath = ".github/workflows/ci.yml";
+const contractPath = "specs/001-repository-foundation/contracts/ci-checks.md";
+const registry = readFileSync(new URL("fixtures/registry/gates.json", import.meta.url), "utf8");
+const workflow = readFileSync(new URL("fixtures/registry/ci.yml", import.meta.url), "utf8");
+const contract = readFileSync(new URL("fixtures/registry/ci-checks.md", import.meta.url), "utf8");
+const gates = (JSON.parse(registry) as readonly { id: string }[]).map(({ id }) => id);
+const runId = 217;
+const attempt = 2;
+const roots: string[] = [];
+const sample = "packages/tokens/src/sample.ts";
+const digest = (text: string): string => createHash("sha256").update(text).digest("hex");
+
+type Kind = "pass" | "fail" | "error";
+
+interface Checkout {
+  readonly commit: string;
+  readonly tree: string;
+  readonly parents: readonly string[];
+}
+
+interface Case {
+  readonly caseId: string;
+  readonly gate: string;
+  readonly kind: Kind;
+  readonly earlyCause?: string;
+  readonly finding?: { readonly location: string; readonly rule: string; readonly message: string };
+}
+
+function plantedFinding(gate: string): NonNullable<Case["finding"]> {
+  if (gate === "visual") return { location: "sample/dark", rule: "differs", message: "the capture differs from its baseline sample.dark.png" };
+  if (gate === "axe") return { location: "sample/dark", rule: "button-name", message: "critical: button" };
+  return { location: `${sample}:1`, rule: "rule-a", message: "planted defect" };
+}
+
+const cases: readonly Case[] = [
+  ...gates.flatMap((gate): Case[] => [
+    { caseId: `${gate}/error-basic`, gate, kind: "error", earlyCause: `${gate}: could not run: broken input` },
+    { caseId: `${gate}/fail-basic`, gate, kind: "fail", finding: plantedFinding(gate) },
+    { caseId: `${gate}/pass-basic`, gate, kind: "pass" },
+  ]),
+  { caseId: "plants/fail-missing-entry", gate: "plants", kind: "fail", finding: {
+    location: "gates.json", rule: "no-registry-entry", message: "gate csp has no registry entry",
+  } },
+  { caseId: "plants/pass-matching", gate: "plants", kind: "pass" },
+];
+
+function filesForCases(): Map<string, string> {
+  const files = new Map([[registryPath, registry], [workflowPath, workflow], [contractPath, contract]]);
+  for (const { caseId, gate, kind, finding, earlyCause } of cases) {
+    const folder = `gates/plants/${caseId}`;
+    files.set(`${folder}/plant.json`, JSON.stringify({ expect: kind, why: `A ${kind} case for hosted verdicts`,
+      ...(finding === undefined ? {} : { findings: [finding] }), ...(earlyCause === undefined ? {} : { cause: earlyCause }) }));
+    if (gate === "axe") files.set(`${folder}/delta.json`, JSON.stringify({ exceptions: "repository" }));
+    if (gate !== "plants" && kind === "fail") files.set(`${folder}/tree/${sample}`, "a planted fixture input\n");
+  }
+  for (const caseId of ["pass-matching", "fail-missing-entry"]) {
+    const folder = `gates/plants/plants/${caseId}`;
+    const listed = JSON.parse(registry) as readonly { id: string }[];
+    const caseRegistry = caseId === "pass-matching" ? registry : JSON.stringify(listed.filter(({ id }) => id !== "csp"));
+    files.set(`${folder}/gates.json`, caseRegistry);
+    files.set(`${folder}/ci.yml`, workflow);
+    files.set(`${folder}/ci-checks.md`, contract);
+  }
+  return files;
+}
+
+function file(root: string, path: string, text: string): void {
+  const destination = join(root, path);
+  mkdirSync(dirname(destination), { recursive: true });
+  writeFileSync(destination, text);
+}
+
+function git(root: string, ...args: readonly string[]): string {
+  return execFileSync("git", ["-c", "user.name=Plants fixture", "-c", "user.email=plants@example.invalid", "-c", "commit.gpgsign=false", ...args],
+    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+}
+
+function checkedOut(root: string, commit: string): Checkout {
+  return { commit, tree: git(root, "rev-parse", `${commit}^{tree}`), parents: git(root, "show", "-s", "--format=%P", commit).split(" ").filter(Boolean) };
+}
+
+function successfulJob(id: number, name: string, role: string, headSha: string) {
+  return { id, name, role, headSha, runId, attempt, status: "completed", conclusion: "success",
+    startedAt: "2026-12-04T07:00:00Z", completedAt: "2026-12-04T07:01:00Z",
+    upload: { artifactId: id + 100, digest: `sha256:${digest(`immutable ${name} receipt`)}` } };
+}
+
+function binding(job: ReturnType<typeof successfulJob>, checkout: Checkout) {
+  return { checkout, runId, attempt, jobId: job.id, artifactId: job.upload.artifactId, digest: job.upload.digest };
+}
+
+function caseReceipt(plant: Case, job: ReturnType<typeof successfulJob>, checkout: Checkout, inputDigest: string) {
+  const { caseId, gate, kind, finding, earlyCause } = plant;
+  const findings = finding === undefined ? [] : [`${finding.location}: ${gate}: ${finding.rule}: ${finding.message}`];
+  const notes: readonly string[] = [];
+  const stdout = kind === "error" ? [] : [...findings, `${gate}: ${kind === "pass" ? "1 file checked, no finding" : "1 finding in 1 file"}`];
+  const stderr = earlyCause === undefined ? [] : [earlyCause];
+  const phases = {
+    inputs: ["inputs"], visual: ["inputs", "build", "capture", "evaluate"], axe: ["inputs", "build", "render", "audit", "evaluate"],
+    atomic: ["inputs", "evaluate"],
+  };
+  const terminalStage = kind === "error" ? "inputs" : "evaluate";
+  const reachedStages = kind === "error" ? phases.inputs : gate === "visual" ? phases.visual : gate === "axe" ? phases.axe : phases.atomic;
+  const themes = ["light", "dark"];
+  const work = kind === "error" ? [] : gate === "visual"
+    ? themes.flatMap((theme) => ["docker", "podman"].flatMap((engine) => ["first", "second"].map((capture) => {
+      const imageDigest = digest(`${caseId}/${theme}`);
+      const baselineDigest = kind === "fail" && theme === "dark" ? digest(`${caseId}/${theme}/baseline`) : imageDigest;
+      return { key: `sample/${theme}/${engine}/${capture}`, outcome: "captured", result: { imageDigest, baselineDigest } };
+    })))
+    : gate === "axe" ? themes.map((theme) => ({ key: `sample/${theme}`, outcome: "evaluated",
+      result: { violations: kind === "fail" && theme === "dark" ? [{ id: "button-name", impact: "critical", nodes: [{ target: ["button"] }] }] : [], incomplete: [] } })) : [];
+  return { ...binding(job, checkout), caseId, inputDigest, gateExit: kind === "pass" ? 0 : kind === "fail" ? 1 : 2,
+    findings, notes, stdout, stderr, reachedStages, terminalStage, ...(earlyCause === undefined ? {} : { cause: earlyCause }), work };
+}
+
+interface FixtureOptions {
+  readonly change?: (files: Map<string, string>) => void;
+  readonly missingCase?: string;
+  readonly unreadable?: string;
+  readonly structuralFindings?: readonly string[];
+}
+
+function fixture(options: FixtureOptions = {}) {
+  const root = mkdtempSync(join(tmpdir(), "ocelle-hosted-plants-verdict-"));
+  roots.push(root);
+  const files = filesForCases();
+  options.change?.(files);
+  for (const [path, content] of files) if (path !== options.unreadable) file(root, path, content);
+  if (options.unreadable !== undefined) mkdirSync(join(root, options.unreadable), { recursive: true });
+  git(root, "init", "-q", "-b", "main");
+  git(root, "add", "--all");
+  git(root, "commit", "-qm", "full Plants fixture");
+  git(root, "switch", "-qc", "pull-request");
+  file(root, "README.md", "A benign change in the pull request.\n");
+  git(root, "add", "README.md");
+  git(root, "commit", "-qm", "sample pull request change");
+  const head = git(root, "rev-parse", "HEAD");
+  git(root, "switch", "-q", "main");
+  file(root, "main.txt", "A separate benign change on the base branch.\n");
+  git(root, "add", "main.txt");
+  git(root, "commit", "-qm", "sample base branch change");
+  const base = git(root, "rev-parse", "HEAD");
+  git(root, "merge", "-q", "--no-ff", "--no-edit", head);
+  const checkout = checkedOut(root, git(root, "rev-parse", "HEAD"));
+  const headCheckout = checkedOut(root, head);
+  const structuralJob = successfulJob(11, "structural", "structural", head);
+  const controlJob = successfulJob(12, "full-control", "full-control", head);
+  const stagedOther = successfulJob(13, "staged-other", "staged", head);
+  const stagedAxe = successfulJob(14, "staged-axe", "staged", head);
+  const jobs = [structuralJob, controlJob, stagedOther, stagedAxe];
+  const inventory = cases.filter(({ caseId }) => caseId !== options.missingCase);
+  const expectedJobs = jobs.map(({ name, role }) => ({ name, role }));
+  const records = (job: (plant: Case) => ReturnType<typeof successfulJob>) => inventory.map((plant) => {
+    const folder = `gates/plants/${plant.caseId}/`;
+    const inputs = [...files].filter(([path]) => path.startsWith(folder));
+    return caseReceipt(plant, job(plant), checkout, digest(JSON.stringify(inputs)));
+  });
+  const findings = options.structuralFindings ?? [];
+  const evidence = {
+    schema: "hosted-plants-verdict/v1",
+    tested: { repositoryId: 1001, workflow: ".github/workflows/plants-scaling-shadow.yml", runId, attempt,
+      apiPrHead: head, pullRequests: [], pr: { number: 48, head, base }, checkout },
+    plan: { expectedJobs, cases: inventory.map(({ caseId }) => caseId) },
+    jobs,
+    structural: { ...binding(structuralJob, checkout), inputDigests: {
+      registry: digest(files.get(registryPath) ?? registry), workflow: digest(files.get(workflowPath) ?? workflow),
+      contract: digest(files.get(contractPath) ?? contract),
+    }, exit: findings.length === 0 ? 0 : 1, findings, unresolved: [] },
+    control: records(() => controlJob),
+    staged: records(({ gate }) => gate === "axe" ? stagedAxe : stagedOther),
+  };
+  return { root, evidence, headCheckout };
+}
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+const clean = { exit: 0, findings: [], unresolved: [] };
+
+describe("hosted Plants verdict on a live tested checkout", () => {
+  it("accepts complete clean, matching finding and verified early-error cases on the actual merge tree", async () => {
+    const { root, evidence, headCheckout } = fixture();
+    expect(evidence.tested.checkout.parents).toEqual([evidence.tested.pr.base, evidence.tested.apiPrHead]);
+    expect(evidence.tested.checkout.commit).not.toBe(evidence.tested.apiPrHead);
+    expect(evidence.tested.checkout.tree).not.toBe(headCheckout.tree);
+    expect(await verifyHostedPlants(root, evidence)).toEqual(clean);
+  });
+
+  it("reports an unknown on-disk gate directory with complete receipts for the registered cases", async () => {
+    const finding = "gates/plants/extra-gate: plants: unknown-gate: plants of extra-gate, which has no registry entry";
+    const { root, evidence } = fixture({ structuralFindings: [finding], change: (files) => {
+      files.set("gates/plants/extra-gate/pass-basic/plant.json", JSON.stringify({ expect: "pass", why: "unregistered case" }));
+    } });
+    expect(await verifyHostedPlants(root, evidence)).toEqual({ exit: 1, findings: [finding], unresolved: [] });
+  });
+
+  it("reports a gate missing its last error descriptor with all remaining receipts complete", async () => {
+    const missingCase = "lint/error-basic";
+    const finding = "gates/plants/lint: plants: missing-plant: gate lint has no error plant";
+    const { root, evidence } = fixture({ missingCase, structuralFindings: [finding], change: (files) => {
+      files.delete(`gates/plants/${missingCase}/plant.json`);
+    } });
+    expect(await verifyHostedPlants(root, evidence)).toEqual({ exit: 1, findings: [finding], unresolved: [] });
+  });
+
+  it("reports the existing invalid-descriptor finding without treating that directory as executed", async () => {
+    const path = "gates/plants/lint/fail-odd/plant.json";
+    const finding = `${path}: plants: invalid-plant: a fail plant lists its findings`;
+    const { root, evidence } = fixture({ structuralFindings: [finding], change: (files) => {
+      files.set(path, JSON.stringify({ expect: "fail", why: "no findings" }));
+    } });
+    expect(await verifyHostedPlants(root, evidence)).toEqual({ exit: 1, findings: [finding], unresolved: [] });
+  });
+
+  it("retains the exact live CI contract drift finding alongside complete case evidence", async () => {
+    const finding = `${contractPath}: plants: contract-required-count: Required check names is 15, expected 19`;
+    const { root, evidence } = fixture({ structuralFindings: [finding], change: (files) => {
+      files.set(contractPath, contract.replace("Required check names: 19", "Required check names: 15"));
+    } });
+    expect(await verifyHostedPlants(root, evidence)).toEqual({ exit: 1, findings: [finding], unresolved: [] });
+  });
+
+  it.each([registryPath, workflowPath, contractPath])("does not certify case receipts when the live input %s is missing", async (path) => {
+    const { root, evidence } = fixture({ change: (files) => { files.delete(path); } });
+    expect(await verifyHostedPlants(root, evidence)).toEqual({ exit: 2, findings: [],
+      unresolved: [`plants: could not run: ${path} is missing; restore it from git`] });
+  });
+
+  it("reports an unreadable live contract as an inability to judge", async () => {
+    const { root, evidence } = fixture({ unreadable: contractPath });
+    const result = await verifyHostedPlants(root, evidence);
+    expect(result).toMatchObject({ exit: 2, findings: [], unresolved: expect.arrayContaining([expect.stringContaining(contractPath)]) as unknown });
+  });
+
+  it("does not certify complete case receipts when the live registry cannot be used", async () => {
+    const { root, evidence } = fixture({ change: (files) => { files.set(registryPath, "{}"); } });
+    expect(await verifyHostedPlants(root, evidence)).toEqual({ exit: 2, findings: [],
+      unresolved: ["plants: could not run: gates.json is not a list of gates; fix gates/gates.json"] });
+  });
+
+  it("rejects a full-control receipt for the bare PR head despite the matching API head and attempt", async () => {
+    const { root, evidence, headCheckout } = fixture();
+    const control = evidence.control.map((receipt) => receipt.caseId === "lint/pass-basic" ? { ...receipt, checkout: headCheckout } : receipt);
+    expect(await verifyHostedPlants(root, { ...evidence, control })).toMatchObject({ exit: 2, findings: [],
+      unresolved: expect.arrayContaining([expect.stringMatching(/lint\/pass-basic.*(?:checkout|tested (?:commit|tree))/i)]) as unknown });
+  });
+
+  it("rejects a full-control receipt from an earlier attempt despite otherwise matching inputs", async () => {
+    const { root, evidence } = fixture();
+    const control = evidence.control.map((receipt) => receipt.caseId === "lint/pass-basic" ? { ...receipt, attempt: attempt - 1 } : receipt);
+    expect(await verifyHostedPlants(root, { ...evidence, control })).toMatchObject({ exit: 2, findings: [],
+      unresolved: expect.arrayContaining([expect.stringMatching(/lint\/pass-basic.*attempt/i)]) as unknown });
+  });
+
+  it("rejects a plausible full-control summary when the actual Axe stages and work outcomes are absent", async () => {
+    const { root, evidence } = fixture();
+    const control = evidence.control.map((receipt) => {
+      if (receipt.caseId !== "axe/pass-basic") return receipt;
+      const summary: Partial<typeof receipt> = { ...receipt };
+      delete summary.reachedStages;
+      delete summary.terminalStage;
+      delete summary.work;
+      return { ...summary, asExpected: true };
+    });
+    expect(await verifyHostedPlants(root, { ...evidence, control })).toMatchObject({ exit: 2, findings: [],
+      unresolved: expect.arrayContaining([expect.stringMatching(/axe\/pass-basic.*(?:stage|work|observation)/i)]) as unknown });
+  });
+
+  it("reports a verified case mismatch at exit one with complete evidence", async () => {
+    const { root, evidence } = fixture();
+    const { control, staged } = missedLintFinding(evidence);
+    expect(await verifyHostedPlants(root, { ...evidence, control, staged })).toEqual({ exit: 1, findings: [missedLint], unresolved: [] });
+  });
+
+  it("retains a verified finding at exit two with an independently absent Axe case and producer", async () => {
+    const { root, evidence } = fixture();
+    const { control, staged } = missedLintFinding(evidence);
+    const jobs = evidence.jobs.filter(({ name }) => name !== "staged-axe");
+    const received = staged.filter(({ caseId }) => !caseId.startsWith("axe/"));
+    expect(await verifyHostedPlants(root, { ...evidence, control, staged: received, jobs })).toMatchObject({ exit: 2,
+      findings: [missedLint], unresolved: expect.arrayContaining([expect.stringMatching(/staged-axe|axe\/pass-basic/)]) as unknown });
+  });
+});
+
+const missedLint = "gates/plants/lint/fail-basic: plants: not-caught: expected exit 1 with the plant's 1 finding, got exit 0";
+
+function missedLintFinding({ control, staged }: ReturnType<typeof fixture>["evidence"]) {
+  const miss = (receipt: (typeof control)[number]) => receipt.caseId === "lint/fail-basic"
+    ? { ...receipt, gateExit: 0, findings: [], stdout: ["lint: 1 file checked, no finding"] } : receipt;
+  return { control: control.map(miss), staged: staged.map(miss) };
+}
