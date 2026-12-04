@@ -92,6 +92,16 @@ describe("signed hosted Mutation job start", () => {
     expect(validateHostedStart(request)).toMatchObject(unavailable);
     expect(validateHostedTiming({ ...timingRequest(["ordinary"], 600_000, 598_000), authority: "denied" })).toMatchObject(unavailable);
   });
+
+  it("rejects a matching start record signed by an unrelated fixture key", () => {
+    const anotherSigner = generateKeyPairSync("ed25519");
+    const signature = sign(null, Buffer.from(JSON.stringify(signedFields)), anotherSigner.privateKey).toString("base64");
+    const handoff = { ...signedFields, signature };
+    expect(verify(null, Buffer.from(JSON.stringify(signedFields)), anotherSigner.publicKey, Buffer.from(signature, "base64"))).toBe(true);
+    const result = validateHostedStart(startRequest({ handoff }));
+    expect(result).toMatchObject(unavailable);
+    expect(result).not.toHaveProperty("evidence");
+  });
 });
 
 describe("independent hosted Mutation completion time", () => {
@@ -119,6 +129,19 @@ describe("independent hosted Mutation completion time", () => {
   });
 
   it.each([
+    { scopes: ["ordinary"], cap: 600_000 }, { scopes: ["ordinary", "elements"], cap: 4_500_000 },
+  ] as const)("keeps in-budget $cap ms timing unavailable when independent authority is denied", ({ scopes, cap }) => {
+    const request = timingRequest(scopes, cap, cap - 1);
+    const allowed = validateHostedTiming(request);
+    const denied = validateHostedTiming({ ...request, authority: "denied" });
+    expect([allowed, denied]).toMatchObject([
+      { kind: "verified", evidence: { identity: expected, serviceDurationMs: cap - 1, headroomMs: 1 }, findings },
+      unavailable,
+    ]);
+    expect(denied).not.toHaveProperty("evidence");
+  });
+
+  it.each([
     { label: "missing completion", completion: undefined },
     { label: "timestamp missing", completion: { identity: expected, conclusion: "success" } },
     { label: "non-numeric timestamp", completion: { identity: expected, completedAtMs: "finished", conclusion: "success" } },
@@ -126,6 +149,8 @@ describe("independent hosted Mutation completion time", () => {
     { label: "cancelled job", completion: { identity: expected, completedAtMs: startedAtMs + 5_000, conclusion: "cancelled" } },
     { label: "different attempt", completion: { identity: { ...expected, attempt: 3 }, completedAtMs: startedAtMs + 5_000, conclusion: "success" } },
     { label: "different check", completion: { identity: { ...expected, checkId: 402 }, completedAtMs: startedAtMs + 5_000, conclusion: "success" } },
+    { label: "different caller", completion: { identity: { ...expected, caller: "release" }, completedAtMs: startedAtMs + 5_000, conclusion: "success" } },
+    { label: "different workflow", completion: { identity: { ...expected, workflow: "other.yml" }, completedAtMs: startedAtMs + 5_000, conclusion: "success" } },
   ])("keeps $label unavailable despite an authenticated start and valid local time", ({ completion }) => {
     expect(validateHostedTiming({ ...timingRequest(["ordinary"], 600_000, 5_000), completion })).toMatchObject(unavailable);
   });
@@ -198,6 +223,15 @@ describe("hosted Mutation artifact admission", () => {
   it("refuses artifact transfer when independent read-only authority is denied", async () => {
     const { request, read, decode } = artifactFixture();
     expect(await validateHostedArtifact({ ...request, authority: "denied" })).toMatchObject(unavailable);
+    expect(read).not.toHaveBeenCalled();
+    expect(decode).not.toHaveBeenCalled();
+  });
+
+  it("cannot substitute readable identical bytes for an absent independent upload record", async () => {
+    const { request, read, decode } = artifactFixture();
+    const result = await validateHostedArtifact({ ...request, upload: undefined });
+    expect(result).toMatchObject(unavailable);
+    expect(result).not.toHaveProperty("evidence");
     expect(read).not.toHaveBeenCalled();
     expect(decode).not.toHaveBeenCalled();
   });
