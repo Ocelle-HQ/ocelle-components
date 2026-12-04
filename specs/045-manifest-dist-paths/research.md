@@ -29,8 +29,12 @@ analyzer adds later. **Alternative rejected.** A per-key rewrite (`exports`, `in
 
 **Decision.** The mapping runs in this order, for all three forms:
 
-1. Resolve with `node:path/posix`: `./x.ts` against `dirname(from)`, `/src/x.ts` and `src/x.ts` against the package
-   root, so `..` is resolved here and nowhere later. A `./<p>.js` reference is read as `./<p>.ts`.
+0. Before the walk calls this function, a named re-export whose `module` does not start with `./`, `../`, `/` or
+   `src/` is a package specifier and is moved to `declaration.package` unchanged (R-02a).
+1. Resolve with `node:path/posix`: `./x.ts` and `../x.ts` against `dirname(from)`, a leading `/` and any other path
+   against the package root, so `..` is resolved here and nowhere later. Then read a normalised `src/<p>.js` as
+   `src/<p>.ts`. The analyzer 0.11.0 gives `/src/base.js` for an import, `src/icons.js` for `export *` and `./icons.js`
+   for a named re-export (reproduced in squad round 2), so the reading applies to all three.
 2. The result does not start with `src/`: throw the *outside* error.
 3. The result does not end with `.ts`: throw the *not-a-source* error.
 4. Only now call `exists(source)`; false throws the *missing* error. A path outside `src/` never reaches `exists`, so
@@ -49,6 +53,15 @@ told from the constant `src`. `generate()` passes `existsSync` under the package
 error is a rejection, not a synchronous throw (today it returns `Promise.resolve(normalise(...))`). A
 temporary-root `generate()` test with `./missing.ts` absent asserts the exact rejection, and a twin with the file
 present asserts `dist/missing.js`, so the real base directory is exercised.
+
+## R-02a Analyzer shapes (round 2)
+
+- Named re-export from a package, double-quoted: `export { css } from "@lit/reactive-element"` gives
+  `{ module: "@lit/reactive-element" }`, not `{ package }`, because the analyzer strips only `'`. Operator fork
+  PLAN-FRESH-2-002 (a): the generator treats it as a package specifier and moves it to `package` (see step 0). No source
+  re-exports from a package today.
+- Parent-relative: `export type { X } from "../outside.ts"` gives `../outside.ts`; `export * from "../outside2.ts"` gives
+  `outside2.ts` (leading slash stripped). Both are outside `src/`. From `src/sub/a.ts`, `../icons.ts` is valid.
 
 ## R-03 Definition exports
 

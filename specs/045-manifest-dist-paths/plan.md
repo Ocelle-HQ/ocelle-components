@@ -61,17 +61,23 @@ not change a test's meaning (Principle VIII). The overlay exclusion is made inde
 
 - Unit tests of `shippedPath` on fixture inputs:
   - the three forms, and `./p.js` mapping to `dist/p.js` when `src/p.ts` exists and rejected when it does not;
+  - the analyzer's three shapes of one `.js` import, all mapping to `dist/base.js`: `/src/base.js`, `src/base.js` and
+    `./base.js` (from `src/a.ts`), plus each rejected when `src/base.ts` is missing;
   - a subdirectory (`./sub/x.ts` from `src/a.ts` and from `src/sub/a.ts`, so `dirname(from)` differs from the constant
-    `src`);
+    `src`), and `../icons.ts` from `src/sub/a.ts` mapping to `dist/icons.js`;
+  - `outside.ts` from `src/a.ts` (the stripped `export *` shape) rejected as outside `src/`;
   - the three causes, each with its own message (contract), for each of the three forms: `../outside.ts`,
     `src/../outside.ts` and `/src/../outside.ts` against a recording predicate that is always true and must not be
-    called (normalisation precedes the `src/` check and the `exists` call); a non-`.ts` reference (`src/x.js`,
-    always-true predicate); a missing source (a false predicate). Each assertion matches the cause's own message, so
+    called (normalisation precedes the `src/` check and the `exists` call); a non-`.ts` reference (`src/x.css`,
+    always-true predicate; `.js` is a source reading, not a rejection); a missing source (a false predicate). Each assertion matches the cause's own message, so
     dropping any one check fails a test.
 - Unit tests of `sourcePath`, including that it rejects other input.
 - `normalise` on a fixture raw manifest:
   - rewrites `path`, export, re-export, `inheritedFrom` and `superclass.module`;
   - leaves `package` references alone;
+  - moves a named re-export whose raw `module` is `lit`, `@lit/reactive-element` or `lit/decorators.js` to `package`
+    unchanged, with no `module` and without calling `exists`; an `export *` with `module` `outside2.ts` is not moved and
+    is rejected as outside `src/`;
   - adds one definition export per tagged element, in declaration order after the other exports;
   - adds none for a module with no element, or for an element without `tagName`;
   - keeps exactly one when the raw manifest already holds a definition export for the tag;
@@ -121,7 +127,8 @@ manifest has `src/` paths). Only the two-run test is recorded as not red (a char
 tests and the temporary-root `generate()` tests fail on the scaffold.
 
 **Green.** Implement the contract in `scripts/manifest.ts`, with `generate` made `async`. Use a generic walk over
-objects with a string `module` and no `package` (research R-01). Run `pnpm --filter @ocelle/elements run manifest` to
+objects with a string `module` and no `package` (research R-01), first moving a named re-export's package specifier to
+`package` (research R-02, step 0). Run `pnpm --filter @ocelle/elements run manifest` to
 regenerate `custom-elements.json`. Update the file's header comment. Then apply the gate-suite green above.
 
 ## Phase 2 — US3: the new plants (P2)
@@ -152,11 +159,12 @@ FR-011's content is pinned by tests (`changelog.test.ts:21-30`, `readme.test.ts:
 this phase is not exempt.
 
 **Red (tests only).** Add a statement to `packages/elements/test/node/changelog.test.ts` (the Unreleased MINOR entry
-for #27) and one to `readme.test.ts` (the **Manifest** sentence: module paths are the shipped `dist/` files and each
-element has a definition export). They fail on the current text.
+for #27) and one to `readme.test.ts` (the **Manifest** sentence: module paths are the shipped `dist/` files, each
+element has a definition export, and a `dist/<name>.js` element module is imported as `@ocelle/elements/<name>.js`). They fail on the current text.
 
 **Green.** `packages/elements/CHANGELOG.md`: one Unreleased MINOR entry for #27. `packages/elements/README.md`: one
-sentence in **Manifest**.
+sentence in **Manifest**, with the import-specifier mapping (fork PLAN-FRESH-2-004 (a)). No `package.json` change; the
+`./dist/*.js` subpath export is recorded as a follow-up in the spec's Assumptions.
 
 ## Project structure
 

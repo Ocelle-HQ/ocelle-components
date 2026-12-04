@@ -108,14 +108,25 @@ manifest regenerated from the source passes.
   (`dist/icons.js`, `dist/workflow-canvas-types.js`, `dist/form-control.js`, `dist/overlay.js`) name files in the
   package that no entry point exports, so Node cannot import them by package name. This is accepted, because the
   feature does not change `package.json`.
+- **Importing an element module.** `package.json` `exports` maps `./<name>.js` to `./dist/<name>.js` and has no
+  `./dist/*`. The manifest's `dist/<name>.js` is a path inside the package, not an import specifier:
+  `import.meta.resolve("@ocelle/elements/dist/ocelle-button.js")` throws `ERR_PACKAGE_PATH_NOT_EXPORTED`, while
+  `@ocelle/elements/ocelle-button.js` resolves to that file. A tool imports an element module as
+  `@ocelle/elements/<name>.js` (operator decision, fork PLAN-FRESH-2-004 (a)). A `./dist/*.js` subpath export is not
+  added, because FR-012 forbids changing `package.json` while #121 is open.
 - **`.js` specifiers.** `tsconfig.base.json` allows `./x.js` import specifiers (`nodenext`,
   `rewriteRelativeImportExtensions`), though no element module uses one today. `./<p>.js` maps to `src/<p>.ts` when
-  that source exists, and then to `dist/<p>.js`. Without that source it is a generator error.
+  that source exists, and then to `dist/<p>.js`. Without that source it is a generator error. The analyzer writes the
+  same specifier as `./p.js` (named re-export), `/src/p.js` (import) or `src/p.js` (`export *`). The reading applies to
+  the normalised `src/<p>.js` result of all three forms.
 - **Subdirectories and parent-relative re-exports.** A reference that resolves to a file inside a subdirectory of the
-  element source maps to `dist/<sub>/<name>.js`. A reference that resolves outside the element source directory, or
-  to a source file that does not exist, is a generator error. It is never written as a guessed path.
+  element source maps to `dist/<sub>/<name>.js`. A reference that resolves outside the element source directory (`../x.ts` from `src/a.ts`), or
+  to a source file that does not exist, is a generator error. A `../` reference from a subdirectory that stays inside
+  `src/` (`../icons.ts` from `src/sub/a.ts`) maps to `dist/icons.js`. It is never written as a guessed path.
 - **External references.** A reference to another package, such as `lit`'s `LitElement` superclass, keeps its package
-  reference unchanged.
+  reference unchanged. A named re-export from a package, such as `export { css } from "@lit/reactive-element"`, comes
+  from the analyzer as a bare `module` (`@lit/reactive-element`) because it strips only single quotes. The generator
+  moves it unchanged to `package`. No source does this today.
 - **Ordering.** Modules stay ordered by path, by code point, after the rewrite. Every object's keys stay sorted. The
   file stays stable across runs and locales.
 - **An element without a tag name.** A class the analyzer marks as a custom element but that has no tag name gets no
@@ -130,9 +141,10 @@ manifest regenerated from the source passes.
 - **FR-002.** Every reference to a module inside the manifest names the shipped path in the same form. This covers
   export declarations, re-export declarations, `inheritedFrom`, superclass and any other module reference that names
   a file of the element source. The generator accepts three input forms: `src/<name>.ts`, which is relative to the
-  package root; `./<name>.ts`, which is resolved against the referring module's directory (a `./<name>.js` specifier
-  maps to the `.ts` source of the same name); and `/src/<name>.ts`, which is resolved against the package root. Each
-  maps to `dist/<name>.js`, with any subdirectory kept. The path is normalised first, for all three forms, before the
+  package root; `./<name>.ts` and `../<name>.ts`, which are resolved against the referring module's directory; and
+  `/src/<name>.ts`, which is resolved against the package root. Any other path is package-root-relative. A normalised
+  `src/<name>.js` (from any form) maps to the `.ts` source of the same name. Each maps to `dist/<name>.js`, with any
+  subdirectory kept. A named re-export from a package is a package reference, not a path (Edge Cases). The path is normalised first, for all three forms, before the
   `src/` check and before the existence check.
 - **FR-003.** A reference whose resolved source file under `packages/elements/src/` does not exist, or that
   resolves outside the element source directory, makes the generator fail with a message that names the reference and its module and says which of three causes
@@ -161,8 +173,8 @@ manifest regenerated from the source passes.
   real element source fail on the current generator before the change.
 - **FR-011.** The package changelog records the fix under Unreleased as a MINOR change, because definition exports
   are a new public manifest kind and the paths change. The package README's **Manifest** paragraph gains one
-  sentence that says the manifest's module paths are the shipped `dist/` files and that each element has a
-  definition export.
+  sentence that says the manifest's module paths are the shipped `dist/` files, that each element has a
+  definition export, and that a `dist/<name>.js` element module is imported as `@ocelle/elements/<name>.js`.
 - **FR-012.** This feature changes neither `packages/elements/package.json` nor `gates/lib/plant-repo.ts`. Open pull
   request #121 edits both.
 - **FR-013.** A lasting repository test builds the package and asserts that every `dist/` path in the manifest,
@@ -205,4 +217,6 @@ manifest regenerated from the source passes.
 - Release pull request #121 reads the manifest only for tags and members, which this feature does not change. Its
   plants' own manifest copies are its owner's to refresh after merging main. The changelog entry this feature adds
   under Unreleased is #121's to carry into its release section.
+- A `./dist/*.js` subpath export, so that manifest paths import as written, is a follow-up to record as an issue once
+  #121 has merged. It is out of scope here (FR-012).
 - Issue #58, which edits another part of the same generator, is out of scope. Whichever lands second rebases.
