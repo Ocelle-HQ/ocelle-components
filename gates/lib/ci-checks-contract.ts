@@ -89,7 +89,7 @@ function inventorySections(text: string): ReadonlyMap<string, string[]> {
       section?.push("");
       continue;
     }
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(raw);
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/s.exec(raw);
     if (fence !== undefined) {
       if (marker?.[1]?.startsWith(fence) === true && blankLine.test(marker[2] ?? "")) fence = undefined;
       continue;
