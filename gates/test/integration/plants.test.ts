@@ -1,8 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { chmodSync, cpSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { run as runPlants } from "../../bin/plants.ts";
 import { baseEnv, cleanUp, repo, runGate, storybookInputs, tempDir } from "./workspace.ts";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof fs>();
+  return { ...actual, open: vi.fn(actual.open), readlink: vi.fn(actual.readlink) };
+});
 
 // The plant job end to end (research.md R-08 kind 3, R-10; phase 4 review round 1, R1-09 and R1-11):
 // `gates/bin/plants.ts --root <tmp>` from a different working directory, on a temporary repository that holds the
@@ -211,6 +219,53 @@ describe("plant job (gates/bin/plants.ts)", () => {
     const notes = readers.flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by ${manifest}`));
     expect(await list()).toEqual(listed(notes.length, notes));
   }, timeout);
+
+  it.each(["packages/elements/package.json", "vitest.config.ts"])(
+    "--affected lists %s narrowly only when the opened input is bound to the checkout",
+    async (path) => {
+      const { root, listed, count } = selectionRoot(true);
+      const at = join(realpathSync(root), path);
+      const current = `${readFileSync(at, "utf8")}\n`;
+      const actual = await vi.importActual<typeof fs>("node:fs/promises");
+      write(at, current);
+      const info = lstatSync(at);
+      const exactInfo = lstatSync(at, { bigint: true });
+      const contents = path.endsWith("package.json");
+      const list = async (verified: boolean) => {
+        const stdout: string[] = [];
+        const stderr: string[] = [];
+        const readFile = vi.fn(() => Promise.resolve(Buffer.from(current)));
+        const close = vi.fn(() => Promise.resolve());
+        // Fictional descriptor and location evidence. The real filesystem is never moved or redirected.
+        const file = {
+          fd: 1_000_001,
+          stat: (options?: { bigint?: boolean }) => Promise.resolve(options?.bigint === true ? exactInfo : info),
+          readFile, close,
+        } as unknown as FileHandle;
+        const opened = vi.mocked(fs.open);
+        const location = vi.mocked(fs.readlink);
+        opened.mockImplementation((name, flags, mode) => typeof name === "string" && basename(name) === basename(path)
+          ? Promise.resolve(file) : actual.open(name, flags, mode));
+        location.mockImplementation((name, options) => name === `/proc/self/fd/${String(file.fd)}`
+          ? Promise.resolve(verified ? at : join(root, "unbound-observation", basename(path))) : actual.readlink(name, options));
+        try {
+          const code = await runPlants(["--root", root, "--affected", "phase-base", "--list"], {
+            cwd: root, env: baseEnv(), out: (line) => stdout.push(line), err: (line) => stderr.push(line),
+          });
+          return { code, stdout, stderr, reads: readFile.mock.calls.length, closes: close.mock.calls.length };
+        } finally {
+          opened.mockImplementation(actual.open);
+          location.mockImplementation(actual.readlink);
+        }
+      };
+      const notes = contents ? [] : ["typecheck", "lint", "unit-tests", "mutation"].flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by ${path}`));
+      expect([await list(true), await list(false)]).toEqual([
+        { ...listed(notes.length, notes), reads: contents ? 1 : 0, closes: 1 },
+        { ...listed(count, [`note: affected: every plant, by ${path} (not mapped)`]), reads: 0, closes: 1 },
+      ]);
+    },
+    timeout,
+  );
 
   it(
     "plants --root <tmp> runs each plant form through its gate and judges it",
