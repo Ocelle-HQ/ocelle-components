@@ -84,8 +84,9 @@ function times(stderr: readonly string[]): string[] {
   return stderr.map(timeless).filter((line) => line.startsWith("note: plant time: ")).sort();
 }
 
-function selectionRoot() {
-  const root = tempDir("plants-select");
+function selectionRoot(nested = false) {
+  const checkout = tempDir("plants-select");
+  const root = nested ? join(checkout, "nested") : checkout;
   const registry = "gates/gates.json";
   const workflow = ".github/workflows/ci.yml";
   const contract = "specs/001-repository-foundation/contracts/ci-checks.md";
@@ -107,8 +108,9 @@ function selectionRoot() {
     write(join(root, "gates/plants/plants/pass-sample", file), readFileSync(join(root, path), "utf8"));
   }
   const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: root, env: baseEnv(), encoding: "utf8" });
-  git("init", "-q");
-  git("add", "-A");
+  if (nested) write(join(checkout, "package.json"), '{"name":"unrelated-parent"}');
+  git("-C", checkout, "init", "-q");
+  git("-C", checkout, "add", "-A");
   git("commit", "-qm", "selection root");
   git("tag", "phase-base");
   const run = (...args: readonly string[]) => runGate("gates/bin/plants.ts", ["--root", root, ...args], { cwd: root, env: baseEnv() });
@@ -122,7 +124,7 @@ afterEach(cleanUp);
 
 describe("plant job (gates/bin/plants.ts)", () => {
   it("--affected compares the resolved Git base with effective contents beyond the staged manifest", async () => {
-    const { root, git, list, listed, count } = selectionRoot();
+    const { root, git, list, listed, count } = selectionRoot(true);
     const path = join(root, "package.json");
     const baseText = readFileSync(path, "utf8");
     const metadata = ["{", '  "description": "Records for operators",', ...baseText.split("\n").slice(1)].join("\n");
@@ -150,7 +152,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
     write(join(root, "packages/elements/CHANGELOG.md"), "A package changelog\n");
     write(join(root, "gates/test/probe.test.ts"), "Independent test path\n");
     write(join(root, "new.ignored"), "Ignored\n");
-    const notes = ["typecheck", "lint", "unit-tests", "mutation"].flatMap((gate) => kinds.map((kind) => `note: affected: ${gate}/${kind}-sample, by vitest.config.ts`));
+    const notes = ["typecheck", "lint", "unit-tests", "mutation"].flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by vitest.config.ts`));
     expect(await list()).toEqual(listed(notes.length, notes));
     const workflow = join(root, ".github/workflows/ci.yml");
     write(path, readFileSync(join(repo, "vitest.config.ts"), "utf8"));
@@ -190,6 +192,24 @@ describe("plant job (gates/bin/plants.ts)", () => {
     rmSync(join(root, "packages/new"), { recursive: true });
     write(join(root, "zz-unknown.txt"), "Unknown\n");
     expect(await list()).toEqual(full("zz-unknown.txt"));
+  }, timeout);
+
+  it("--affected accepts exactly the PR #82 literal export additions through the real CLI", async () => {
+    const { root, git, list, listed, manifest } = selectionRoot();
+    const at = join(root, manifest);
+    const current = readFileSync(at, "utf8");
+    const data = JSON.parse(current) as { exports: Record<string, string> };
+    const entries = ["data-table", "event-timeline", "timeline-event", "evidence-chain", "evidence-step"].map((name) => `./ocelle-${name}.js`);
+    expect(entries.map((entry) => data.exports[entry])).toEqual(entries.map((entry) => `./dist/${entry.slice(2)}`));
+    const previous = Object.fromEntries(Object.entries(data.exports).filter(([entry]) => !entries.includes(entry)));
+    write(at, JSON.stringify({ ...data, exports: previous }));
+    git("add", manifest);
+    git("commit", "-qm", "Before the PR #82 exports");
+    git("tag", "-f", "phase-base");
+    write(at, current);
+    const readers = ["typecheck", "lint", "unit-tests", "mutation", "manifest", "storybook-build", "visual", "axe"];
+    const notes = readers.flatMap((gate) => kinds.toSorted().map((kind) => `note: affected: ${gate}/${kind}-sample, by ${manifest}`));
+    expect(await list()).toEqual(listed(notes.length, notes));
   }, timeout);
 
   it(
