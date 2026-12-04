@@ -1,0 +1,105 @@
+name: Hosted Plants two-case Visual diagnostic
+on:
+  push:
+    branches: [ci/056-visual-diagnostic-24895a95]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 24895a95e20f11b40227854a45a5dd70f9336b58
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Record the two legacy Visual causes
+        shell: bash
+        run: |
+          set -euo pipefail
+          payload=24895a95e20f11b40227854a45a5dd70f9336b58
+          scaffold=4c06c796837aa7dd69149757467f864db20b1bd4
+          tree=38bfa58984ed270abe237d8349ab2bb9212a7f3d
+          out="$RUNNER_TEMP/plants-visual-diagnostic"
+          mkdir "$out"
+          test "$(git rev-parse HEAD)" = "$payload"
+          test "$(git rev-parse HEAD^)" = "$scaffold"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$tree"
+          test "$(git rev-parse "$GITHUB_SHA^")" = "$payload"
+          test "$(git diff --name-only "$payload" "$GITHUB_SHA")" = '.github/workflows/plants-visual-diagnostic.yml'
+          test -z "$(git status --porcelain)"
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg workflow "$GITHUB_SHA" \
+            --arg payload "$payload" --arg scaffold "$scaffold" --arg tree "$tree" \
+            '{purpose:"diagnostic-only", run:$run, attempt:$attempt, workflow:$workflow, payload:$payload, scaffold:$scaffold, tree:$tree}' > "$out/revisions.json"
+          docker info --format '{{.Driver}}' > "$out/docker-driver.txt"
+          docker --version > "$out/docker-version.txt"
+          docker_root=$(docker info --format '{{.DockerRootDir}}')
+          df -PB1 -- "$PWD" "$RUNNER_TEMP" "$docker_root" > "$out/storage-before.txt"
+
+          private=$(mktemp -d "${RUNNER_TEMP:?}/plants-visual-diagnostic.XXXXXXXX")
+          trap 'rm -rf -- "$private"' EXIT
+          test_file=gates/test/integration/plants-hosted.test.ts
+          test_name='keeps real legacy judgment and captures the reached work for visual/(fail-missing-baseline|pass-unused-face)$'
+
+          redact() {
+            tooling/speckit/bin/redact-sandbox-paths.sh |
+              sed -E 's#(/tmp|/home/runner/work/_temp)/ocelle-[[:alnum:]._-]+#<fixture-temp>#g; s#/home/runner/work/ocelle-components/ocelle-components#<repo>#g; s#/home/runner/#<runner>/#g'
+          }
+
+          record_cases() {
+            local input=$1 output=$2
+            # Capture the exact two default-reporter failure blocks, including the legacy diff.
+            awk '
+              /^ FAIL / { capture = /plants-hosted[.]test[.]ts/ && /visual\/(fail-missing-baseline|pass-unused-face)$/ }
+              capture { print }
+            ' "$input" | redact > "$output"
+          }
+
+          run_reporter() {
+            local label=$1 status=0
+            NO_COLOR=1 pnpm exec vitest run --project gates-integration --reporter=default --no-color \
+              --testNamePattern "$test_name" "$test_file" > "$private/$label.log" 2>&1 || status=$?
+            record_cases "$private/$label.log" "$out/$label.txt"
+            printf '%s\n' "$status" > "$out/$label.exit"
+            test "$status" = 1
+            grep -q '^ FAIL .*visual/fail-missing-baseline$' "$out/$label.txt"
+            grep -q '^ FAIL .*visual/pass-unused-face$' "$out/$label.txt"
+          }
+
+          run_reporter visual-default-reporter
+
+          # Invoke only if the legacy gate retained the generic Docker CLI footer instead of its cause.
+          if grep -Fq 'docker run --help' "$out/visual-default-reporter.txt"; then
+            mkdir "$private/bin" "$private/docker-stderr"
+            real_docker=$(command -v docker)
+            {
+              printf '#!/usr/bin/env bash\nreal_docker=%q\nobservations=%q\n' "$real_docker" "$private/docker-stderr"
+              cat <<'SHIM'
+          set -eu
+          if [[ ${1:-} != run ]]; then
+            exec "$real_docker" "$@"
+          fi
+          stderr=$(mktemp "$observations/run.XXXXXXXX")
+          status=0
+          "$real_docker" "$@" 2> "$stderr" || status=$?
+          cat "$stderr" >&2
+          if [[ "$status" == 0 ]]; then rm -- "$stderr"; fi
+          exit "$status"
+          SHIM
+            } > "$private/bin/docker"
+            chmod 700 "$private/bin/docker"
+            PATH="$private/bin:$PATH" run_reporter visual-docker-stderr
+            for failure in "$private/docker-stderr"/run.*; do
+              [[ -f $failure ]] || continue
+              redact < "$failure" > "$out/docker-${failure##*/}.txt"
+            done
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: plants-visual-diagnostic-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/plants-visual-diagnostic/
+          if-no-files-found: warn
+          retention-days: 7
