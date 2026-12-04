@@ -710,7 +710,10 @@ async function changedInputs(root: string, base: string, env: Io["env"]): Promis
   ]);
   const failed = runs.find((ran) => ran.exitCode !== 0);
   if (failed !== undefined) return { cause: `git failed (${String(failed.stderr.trim().split("\n")[0])})` };
-  const paths = [...new Set(runs.flatMap((ran) => ran.stdout.split("\0")).filter((path) => path !== ""))].sort();
+  const paths = [...new Set(runs.flatMap((ran) => ran.stdout.split("\0")).filter((path) => path !== ""))].sort((left, right) => {
+    if (left === right) return 0;
+    return left < right ? -1 : 1;
+  });
   const manifestChanges = new Map<string, ManifestChange>();
   await Promise.all(paths.filter(isAffectedManifest).map(async (path) => {
     const comparison = await comparableFile(checkout, git, commit, path, true);
