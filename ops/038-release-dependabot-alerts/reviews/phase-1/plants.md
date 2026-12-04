@@ -4,7 +4,7 @@
 - command: `pnpm run gate:plants -- --affected be0a842e8d04066f01d2e3d778c1081312b53db2 --list`
 - exit: 0 for the selection list
 
-The lockfile is an unmapped path, so the affected command selects all 326 plants. The standing CI-first decision in [op 022, decision 9](../../../022-focus-trap-details-icon-name/operator-decisions.md#development) leaves the full set to the required hosted Plants check before merge. The list records the selection without judging it.
+The lockfile is an unmapped path, so the affected command selects all 326 plants. The standing CI-first decision in [op 022, decision 9](../../../022-focus-trap-details-icon-name/operator-decisions.md#after-the-t008-stop-condition-f5b0bdf) leaves the full set to the required hosted Plants check before merge. The list records the selection without judging it.
 
 ```text
 $ node gates/bin/plants.ts -- --affected be0a842e8d04066f01d2e3d778c1081312b53db2 --list
