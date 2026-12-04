@@ -120,6 +120,29 @@ export function planShards(files: readonly ChangedFile[], shadowGrouped = false)
   return shards;
 }
 
+function selectorPath(entry: string): string {
+  return /^(.*):\d+-\d+$/.exec(entry)?.[1] ?? entry;
+}
+
+/** Pair standard element-only jobs without changing any entry or its effective mutation range. */
+export function compactElementShards(standard: readonly Shard[]): Shard[] {
+  const remaining = standard.map((shard) => ({ shard, paths: shard.files.map(selectorPath) }));
+  const elementOnly = (paths: readonly string[]) => paths.every((path) => path.startsWith("packages/elements/src/"));
+  const plan: Shard[] = [];
+  for (const [index, { shard, paths }] of remaining.entries()) {
+    const target = elementOnly(paths) ? remaining.findIndex((other, position) => position > index &&
+      elementOnly(other.paths) && shard.files.length + other.shard.files.length <= maxEntries &&
+      shard.lines + other.shard.lines <= maxLines && other.paths.every((path) => !paths.includes(path))) : -1;
+    if (target === -1) {
+      plan.push(shard);
+      continue;
+    }
+    const [paired] = remaining.splice(target, 1);
+    if (paired !== undefined) plan.push({ files: [...shard.files, ...paired.shard.files], lines: shard.lines + paired.shard.lines });
+  }
+  return plan;
+}
+
 /**
  * The plan's cuts within files: a file of `n` entries has `n - 1`, summed over the files, so the entries less the
  * files. An entry's file is the entry less its last `:start-end`; a whole entry is a changed path, which ends in
@@ -127,7 +150,7 @@ export function planShards(files: readonly ChangedFile[], shadowGrouped = false)
  */
 export function countCuts(shards: readonly Shard[]): number {
   const entries = shards.flatMap((shard) => shard.files);
-  return entries.length - new Set(entries.map((entry) => /(.*):\d+-\d+$/.exec(entry)?.[1] ?? entry)).size;
+  return entries.length - new Set(entries.map(selectorPath)).size;
 }
 
 /** The `--plan` output: the shards as one line of JSON, each shard's entries comma-separated for `--files`. */
