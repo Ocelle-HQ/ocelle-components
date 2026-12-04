@@ -13,8 +13,9 @@
 
 - [x] No open clarification markers remain.
 - [x] Requirements are testable with matched comparisons and deliberate failures.
-- [x] Success criteria cover parity, elapsed time, cost, failure handling and headroom.
-- [x] Acceptance scenarios cover the primary flows and unsupported evidence.
+- [x] Required adoption depends on measured parity, time savings and failure handling. The advisory outcome and open issues are explicit.
+- [x] Button-range closure uses repeated hosted measurements, the slowest required job and the headroom rule from op 015.
+- [x] Acceptance scenarios cover the primary flows, mixed and non-elements shards, and unsupported evidence.
 - [x] Scope, dependencies and assumptions are documented.
 
 ## Feature Readiness

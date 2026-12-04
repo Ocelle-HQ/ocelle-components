@@ -7,9 +7,9 @@
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Get the required mutation verdict sooner (Priority: P1)
+### User Story 1 - Evaluate a faster required mutation verdict (Priority: P1)
 
-A contributor changes an element and gets the same required mutation verdict with less repeated initial test work across the element shards.
+A contributor changes an element and gets an equally reliable required mutation verdict. A maintainer can use a comparison to decide whether a faster path meets the conditions for required CI.
 
 **Why this priority** The full initial test run repeats for each affected element shard. Growth in the shared test suite can exhaust every shard's budget before any mutants are evaluated.
 
@@ -17,10 +17,12 @@ A contributor changes an element and gets the same required mutation verdict wit
 
 **Acceptance Scenarios**
 
-1. Given representative changed ranges covering browser tests, shared and indirect coverage, and static mutants, when the candidate and the full control evaluate the same changes, then their mutation identities, outcomes, and verdict agree.
-2. Given missing, incomplete, untrusted, or incompatible evidence needed to use the faster path, when the required gate runs, then it uses the complete control or reports a blocking error. It cannot grant a pass with uncertain evidence.
+1. Given representative changed ranges covering browser tests, shared and indirect coverage, and static mutants, when the candidate and the full control evaluate the same changes, then the comparison reports any differences in mutation identities, outcomes, and verdict. Required CI adopts the candidate only when the comparison meets the parity, failure-handling, and performance criteria below.
+2. Given a promoted path and missing, incomplete, untrusted, or incompatible evidence needed to use it, when the required gate runs, then it uses the complete control or reports a blocking error.
 3. Given a surviving mutant or an unsuccessful initial test run, when the gate evaluates the change, then its existing required check blocks the merge.
-4. Given the historical button range in #55 or a current range traceable to it, when the two paths run with matched conditions, then the comparison reports elapsed time and remaining configured job headroom.
+4. Given the historical button range in #55 or a current range traceable to it, when both paths run on matched hosted runners in at least two independent attempts, then the comparison reports each complete job's elapsed time and remaining time under its configured limit. Close #55 only when the required path meets the headroom criterion below.
+5. Given a shard with both elements and other source, when the required gate runs, then any adopted optimization applies only to the elements entries and the other entries retain their full evaluation. Given a shard with only other source, its required evaluation uses the existing path.
+6. Given a parity difference, a failure-handling gap, a missed performance criterion, or insufficient evidence, when the comparison is recorded, then the candidate remains advisory, the full control remains required, and #40 stays open. Diagnostics can land with the comparison and its adoption decision.
 
 ### User Story 2 - Identify initial test failures from CI logs (Priority: P2)
 
@@ -48,13 +50,13 @@ A maintainer can see what the initial test run did, how long it took, and whethe
 
 ### Functional Requirements
 
-- **FR-001** Reduce redundant initial test work in required CI for representative element changes while retaining the required Mutation testing check and the complete control.
+- **FR-001** Evaluate a candidate that reduces redundant initial test work for representative element changes. Retain the required Mutation testing check and the complete control.
 - **FR-002** Preserve changed-source selection, shard entry bounds, configured limits, per-mutant verdict policy, and documented exit semantics.
-- **FR-003** Before using an optimized result in required CI, demonstrate per-mutant and gate-verdict parity with the full control on matched inputs, including known failures and static, indirect, and browser coverage.
+- **FR-003** Adopt the faster path in required CI only when the matched comparison meets the parity and performance criteria in SC-001 and SC-002 and the failure cases meet SC-003. The comparison includes known failures and static, indirect, and browser coverage.
 - **FR-004** Verify that evidence used to enable the faster path is complete and belongs to the exact run inputs. Use the complete control or fail closed when that evidence cannot be established.
 - **FR-005** Report the initial-run duration when a reliable measurement exists. Distinguish deadlines from failed tests only when supported by the evidence, and keep both outcomes blocking.
-- **FR-006** Record the equivalent button range, its derivation if the current range differs from the historical one, the matched timing results, and remaining headroom. Resolve #55 only when the results establish headroom for that range.
-- **FR-007** Keep the faster path advisory if the required-gate parity and failure checks cannot be demonstrated.
+- **FR-006** Record the equivalent button range, its derivation if the current range differs from the historical one, each matched timing result, and remaining headroom. Resolve #55 only when the required path meets SC-005.
+- **FR-007** If any adoption criterion is missed or lacks evidence, keep the faster path advisory and retain the full required control. Publish the evidence, the unmet criteria, and the decision to leave #40 open. Deliver the independently verified diagnostics for #38.
 
 ### Key Entities
 
@@ -66,11 +68,11 @@ A maintainer can see what the initial test run did, how long it took, and whethe
 
 ### Measurable Outcomes
 
-- **SC-001** The matched comparison has zero missing, extra, or changed mutation outcomes and the same overall verdict for each representative range.
-- **SC-002** The matched candidate spends less aggregate runner time on the initial tests than the control across measured element shards, without a slower measured required-job critical path. Publish both measurements and the slowest shard's headroom.
-- **SC-003** Every tested missing, mismatched, or incomplete-evidence case exercises the full control or produces a blocking result.
+- **SC-001** For required adoption, the matched comparison records zero missing, extra, or changed mutation outcomes and the same overall verdict for each representative range.
+- **SC-002** For required adoption, the matched candidate spends less aggregate runner time on initial tests than the control across measured element shards, and its measured required-job critical path is no longer. Publish both measurements and the slowest shard's headroom whether or not the candidate qualifies.
+- **SC-003** For required adoption, every tested missing, mismatched, or incomplete-evidence case exercises the full control or produces a blocking result.
 - **SC-004** Each diagnostic scenario emits the expected cause and available timing. A failed or uncertain initial run remains blocking.
-- **SC-005** The button-range measurement publishes its elapsed time and headroom against the existing job limit and records whether #55 is resolved.
+- **SC-005** Publish each button-range job's elapsed time and headroom against the existing limit. Close #55 only if all measured attempts on the required path pass and 1.5 times the longest complete job fits within the existing limit. This uses op 015's approved margin for runner variation. If the required path lacks enough matched measurements or misses that margin, leave #55 open and report the evidence.
 
 ## Assumptions
 
