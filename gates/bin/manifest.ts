@@ -105,7 +105,7 @@ function descriptionFindings(generated: unknown): Finding[] {
         if (typeof entry.description !== "string" || entry.description.trim() === "") messages.push(`${element.name}.${kind}.${member} has no description`);
       }
     }
-    // Stryker disable next-line EqualityOperator: equivalent, the messages of one element are unique (each holds the kind and a member name, and members are keyed by name), so a and b are never equal and `<` and `<=` agree
+    // Stryker disable next-line EqualityOperator: equivalent, `a < b` and `a <= b` differ only for equal strings, and a and b are never equal: membersOf keys the members by name in a Map (lines 65-67) and the six kinds (lines 27-34) are distinct and hold no dot, so within one element each message `<element>.<kind>.<member> has no description` decodes to exactly one (kind, member) pair
     for (const message of messages.sort((a, b) => (a < b ? -1 : 1))) findings.push({ location: { path: `packages/elements/${sourcePath(element.path)}` }, gate, rule: "no-description", message });
   }
   return findings;
