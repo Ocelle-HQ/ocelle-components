@@ -1,5 +1,9 @@
 # Spec Kit Flows Diary
 
+## 2026-12-04
+
+* A slot transition that writes a temporary accessibility attribute needs a separate release case for an originally absent attribute. The focused test found that dropping the cleanup branch retained aria-hidden after release. The integrated browser checks also exercised immediate icon transfer between an option and an Action Row. [PR #126](https://github.com/Ocelle-HQ/ocelle-components/pull/126) · [Landing review](../../ops/043-slotted-selection-icon-names/reviews/landing/round-1.md)
+
 ## 2026-11-27
 
 * **Finding**: mission 018 (#7, PR #105) ran triage → spec → plan squad → tasks → 7 phases with 14 review rounds and 8 blocking findings, all approved; the fresh landing second opinion approved with no blocking findings. CI green on every check, Plants included, at c7511f60 ([run 46012196150](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46012196150)). Landing took three folds: L-01 (mutation dry-run cap), T044a (font-dependent pixel pin), L-03 (three surviving mutants).
