@@ -1,0 +1,59 @@
+{
+  "artifact": 15933356929,
+  "zipBytes": 601153,
+  "zipSha256": "2aa7fdbe41b0c81ee183009ae5d0d9026a13a19cc337a4ba760a7afcb1f86a1e",
+  "logSha256": "641212dbb544157b45446fcdaf0ac326d9c34088be088d1d3141b323759161c9",
+  "producerChecksums": 49,
+  "subject": "48580fd146fb02800acaaa6334f31d840c000940",
+  "phaseBase": "dc1028234733773ff2b9faee26164d052920407b",
+  "nativeSummary": "plants: affected since dc1028234733773ff2b9faee26164d052920407b: 21 of 326 plants judged, every plant as expected; not the Plants check",
+  "timedCases": {
+    "contrast/repository-values": 0.2,
+    "brand-rules/repository-values": 0.2,
+    "manifest/break-not-json": 0.6,
+    "manifest/break-missing": 0.6,
+    "manifest/fail-undescribed-attribute": 1.3,
+    "manifest/fail-lost-attribute": 1.3,
+    "manifest/fail-undescribed-css-part": 2.1,
+    "manifest/fail-stale-property": 2.1,
+    "manifest/fail-undescribed-event": 2.8,
+    "manifest/fail-undescribed-property": 2.8,
+    "manifest/fail-undescribed-slot": 3.5,
+    "manifest/pass-reordered": 3.5,
+    "manifest/pass-repository": 4.2,
+    "manifest/fail-undescribed-css-property": 4.2,
+    "storybook-build/pass-repository": 2.1,
+    "visual/fail-missing-baseline": 821.0,
+    "visual/fail-one-pixel": 757.8,
+    "visual/fail-same-pixels-other-bytes": 763.7,
+    "visual/fail-token-changed": 909.5,
+    "visual/pass-repository": 732.0,
+    "axe/pass-repository": 383.3
+  },
+  "engineObservations": {
+    "expectedReference": "mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0",
+    "rawManifestDigestVerified": "sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0",
+    "configDigest": "sha256:a0d7b2b49ffa0e99787a00b7ec2af46eca58020082713f002ca9f0f1cfd1a017",
+    "engines": {
+      "docker": {
+        "imageId": "sha256:a0d7b2b49ffa0e99787a00b7ec2af46eca58020082713f002ca9f0f1cfd1a017",
+        "platform": "linux/amd64",
+        "digestState": "verified",
+        "verifiedFields": [
+          "RepoDigests"
+        ],
+        "absentFields": []
+      },
+      "podman": {
+        "imageId": "a0d7b2b49ffa0e99787a00b7ec2af46eca58020082713f002ca9f0f1cfd1a017",
+        "platform": "linux/amd64",
+        "digestState": "verified",
+        "verifiedFields": [
+          "Digest",
+          "RepoDigests"
+        ],
+        "absentFields": []
+      }
+    }
+  }
+}
