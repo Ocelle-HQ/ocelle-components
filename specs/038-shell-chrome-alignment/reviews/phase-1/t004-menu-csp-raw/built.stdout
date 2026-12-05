@@ -1,0 +1,15 @@
+
+ RUN  v5.0.5 /workspace/scratch/pr109-menu-csp-native.nsd83d/checkout
+
+ ✓ |elements-browser| packages/elements/test/browser/app-shell.test.ts (4 tests) 4109ms
+   ✓ resizes the built shell, dismisses its real drawer, and transfers skip focus under strict CSP 1102ms
+   ✓ preserves the app pane separator without a lower top-bar divider in light 974ms
+   ✓ preserves the app pane separator without a lower top-bar divider in dark 968ms
+   ✓ preserves the app pane separator without a lower top-bar divider in forced colours 1062ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  08:11:03
+   Duration  8.41s (tests 81%, import 14%, transform 5%)
+
+JSON report written to /workspace/scratch/pr109-menu-csp-native.nsd83d/built.json

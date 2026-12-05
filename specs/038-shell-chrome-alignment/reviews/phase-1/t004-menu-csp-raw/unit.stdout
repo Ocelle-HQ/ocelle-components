@@ -1,0 +1,16 @@
+
+ RUN  v5.0.5 /workspace/scratch/pr109-menu-csp-native.nsd83d/checkout
+
+ ✓ |elements (chromium)| packages/elements/test/top-bar.test.ts (8 tests) 1593ms
+   ✓ ocelle-top-bar (8)
+     ✓ paints no lower divider pixels in light 615ms
+     ✓ paints no lower divider pixels in dark 333ms
+     ✓ paints no lower divider pixels in forced colours 333ms
+ ✓ |elements (chromium)| packages/elements/test/app-shell-actions.test.ts (3 tests) 298ms
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  08:10:58
+   Duration  4.39s (worker 58%, tests 39%, import 3%)
+
+JSON report written to /workspace/scratch/pr109-menu-csp-native.nsd83d/unit.json
