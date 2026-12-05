@@ -1,0 +1,4 @@
+{
+  "expectedOnly": "first-use producer upload chronology authenticates a pinned receipt when the upload starts and finishes in the same recorded second",
+  "observedOnly": "first-use producer upload chronology authenticates a pinned receipt when the upload starts and finishes in the s…"
+}
