@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
@@ -164,7 +164,7 @@ it("replays one exact reviewed fix-parent conflict without altering the ordinary
     git(root, "switch", "--quiet", "-c", "upstream", base);
     write(root, progress, source("after", "before"));
     const upstream = commit(root, "independent upstream change");
-    git(root, "update-ref", "refs/remotes/origin/main", upstream);
+    publishFixtureMain(root, upstream);
     git(root, "switch", "--quiet", "feature");
     const merged = spawnSync("git", ["merge", "--no-commit", "--no-ff", upstream], { cwd: root, env: fixtureEnvironment() });
     expect(merged.status).toBe(1);
@@ -216,7 +216,82 @@ it("replays one exact reviewed fix-parent conflict without altering the ordinary
     });
     const final = admitted as { focused: { head: { selected: { project: string; file: string }[] } } };
     expect(final.focused.head.selected.map(({ file }) => file).sort()).toEqual([phaseTest, fixTest, headTest].sort());
+    verifyColdCache(root);
+    verifyAdmissionRefusals(root, base, head, upstream, entry);
   } finally {
     rmSync(root, { force: true, recursive: true });
   }
 }, 180_000);
+
+function publishFixtureMain(root: string, upstream: string): void {
+  git(root, "update-ref", "refs/heads/main", upstream);
+  git(root, "update-ref", "refs/remotes/origin/main", upstream);
+  git(root, "remote", "add", "origin", root);
+}
+
+function verifyColdCache(root: string): void {
+  const cache = join(root, "reports", "story-evidence");
+  expect(existsSync(cache)).toBe(false);
+  const logs = [
+    "check-red-phase.log", "check-red-fix-1.log", "check-final-tests-on-base.log",
+    "check-final-tests-on-fix-1-base.log", "check-head.log",
+  ];
+  const entries = logs.map((name) => {
+    const log = readFileSync(join(root, reviews, name), "utf8");
+    const { input, evidence, selected } = JSON.parse(log.split("\n", 1)[0] ?? "") as {
+      input: string; evidence: unknown; selected: unknown;
+    };
+    expect(input).toMatch(/^[a-f0-9]{64}$/);
+    const filename = `${input}.json`;
+    const content = JSON.stringify({ key: input, log: `${log}seeded cache sentinel\n`, evidence, selected });
+    write(root, `reports/story-evidence/${filename}`, content);
+    return { filename, content };
+  });
+  const result = story(root, "tdd-check");
+  expect(result).toMatchObject({
+    status: "pass",
+    red_commits: [{ resumed: false }, { resumed: false }],
+    focused: { base: { resumed: false }, fixes: [{ resumed: false }], head: { resumed: false } },
+  });
+  expect(readdirSync(cache).sort()).toEqual(entries.map(({ filename }) => filename).sort());
+  for (const { filename, content } of entries) expect(readFileSync(join(cache, filename), "utf8")).toBe(content);
+}
+
+function verifyAdmissionRefusals(
+  root: string, base: string, head: string, upstream: string, entry: ReturnType<typeof resolutionEntry>,
+): void {
+  const manifest = `${reviews}/replay-resolutions.json`;
+  const content = readFileSync(join(root, manifest), "utf8");
+  const checks: Record<string, unknown> = {};
+  git(root, "update-ref", "refs/heads/main", base);
+  checks.staleLiveMain = story(root, "tdd-check");
+  git(root, "update-ref", "refs/heads/main", upstream);
+
+  write(root, manifest, content.replace(/^{/, '{"version":1,'));
+  git(root, "add", "--", manifest);
+  git(root, "commit", "-s", "--quiet", "-m", "duplicate otherwise exact fixture declaration key");
+  checks.duplicateKey = story(root, "tdd-check");
+  git(root, "reset", "--hard", head);
+
+  write(root, manifest, `${JSON.stringify({ version: 1, upstream, fixes: [{ ...entry, original: base }] })}\n`);
+  git(root, "add", "--", manifest);
+  git(root, "commit", "-s", "--quiet", "-m", "declare forbidden base target");
+  checks.prohibitedBase = story(root, "tdd-check");
+  git(root, "reset", "--hard", head);
+
+  const unsigned = git(root, "commit-tree", `${entry.producer}^{tree}`, "-p", entry.original, "-m", "unsigned fix producer");
+  const withProducer = git(root, "commit-tree", `${head}^{tree}`, "-p", head, "-p", unsigned, "-m", "attach unsigned producer");
+  git(root, "reset", "--hard", withProducer);
+  const ledger = `${reviews}/red-commits`;
+  write(root, ledger, readFileSync(join(root, ledger), "utf8").replace(entry.producer, unsigned));
+  write(root, manifest, `${JSON.stringify({ version: 1, upstream, fixes: [{ ...entry, producer: unsigned }] })}\n`);
+  git(root, "add", "--", ledger, manifest);
+  git(root, "commit", "-s", "--quiet", "-m", "declare unsigned fixture producer");
+  checks.unsignedProducer = story(root, "tdd-check");
+  expect(checks).toMatchObject({
+    staleLiveMain: { status: "fail", problems: ["replay resolutions must match the live origin main and exact source HEAD"] },
+    duplicateKey: { status: "fail", problems: ["replay resolutions require canonical UTF-8 JSON with no repeated keys"] },
+    prohibitedBase: { status: "fail", problems: ["declared replay resolution does not target an eligible exact fix parent"] },
+    unsignedProducer: { status: "fail", problems: ["declared replay resolution producer is missing its exact author sign-off"] },
+  });
+}
