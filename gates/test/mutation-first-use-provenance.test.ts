@@ -310,6 +310,17 @@ describe("first-use producer ZIP integrity", () => {
     expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
   });
 
+  it.each([
+    { field: "signature", offset: 0 },
+    { field: "filename length", offset: 26 },
+    { field: "extra-field length", offset: 28 },
+    { field: "filename bytes", offset: 30 },
+  ])("rejects a rehashed stored ZIP with a wrong local $field", ({ offset }) => {
+    const archive = zip(receipt);
+    archive.writeUInt8(archive.readUInt8(offset) + 1, offset);
+    expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
+  });
+
   it("rejects a gap between a stored payload and its central directory", () => {
     const archive = zip(receipt);
     const central = centralOffset(archive);
