@@ -420,6 +420,17 @@ describe("first-use producer run chronology", () => {
     const run = { ...evidence.run, created_at };
     expect(checkFirstUseProducer(pins, { ...evidence, run })).toEqual({ ok: false, reason: "run" });
   });
+
+  it("authenticates a pinned receipt when the run and job start in the same recorded second", () => {
+    const evidence = fixture();
+    const startedAt = evidence.job.started_at;
+    const run = { ...evidence.run, created_at: startedAt, run_started_at: startedAt };
+    const job = { ...evidence.job, created_at: startedAt };
+    expect(checkFirstUseProducer(pins, { ...evidence, run, job })).toEqual({
+      ok: true, run: pins.run, attempt: pins.attempt, job: jobId, artifact: artifactId,
+      artifactDigest: evidence.artifact.digest, receipt: { arm: pins.arm, pins: receiptPins },
+    });
+  });
 });
 
 describe("first-use upload log grammar", () => {
