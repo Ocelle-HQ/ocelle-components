@@ -276,3 +276,83 @@ it("keys the configured replay on the test-helper composer bytes", () => {
   };
   expect(checkKey(withHelpers, setup, changed).key).not.toBe(checkKey(withHelpers, setup, runtime).key);
 });
+
+const legacyBase = {
+  ...phase,
+  legacy: {
+    inputs: {
+      producer: "1".repeat(40),
+      candidate: "2".repeat(40),
+      base: "3".repeat(40),
+      replayBase: "4".repeat(40),
+      upstream: "5".repeat(40),
+      descriptorBlob: "6".repeat(40),
+      producerScopeBlob: "7".repeat(40),
+      witnessPaths: [
+        "packages/elements/test/answer.test.ts",
+        "packages/elements/test/browser/answer.test.ts",
+      ],
+      support: [
+        {
+          path: "packages/elements/test/scenarios/answer.ts",
+          baseBlob: "8".repeat(40),
+          producerBlob: "8".repeat(40),
+          finalBlob: "9".repeat(40),
+          effectiveBlob: "8".repeat(40),
+          effectiveMode: "100644",
+        },
+        {
+          path: "packages/elements/test/scenarios/answer-witness.ts",
+          baseBlob: null,
+          producerBlob: "a".repeat(40),
+          finalBlob: "b".repeat(40),
+          effectiveBlob: "a".repeat(40),
+          effectiveMode: "100644",
+        },
+      ],
+    },
+    witnesses: [
+      { path: "packages/elements/test/answer.test.ts", blob: "c".repeat(40), mode: "100644" },
+      { path: "packages/elements/test/browser/answer.test.ts", blob: "d".repeat(40), mode: "100644" },
+    ],
+    selected: [
+      { project: "elements (chromium)", file: "packages/elements/test/answer.test.ts" },
+      { project: "elements-browser", file: "packages/elements/test/browser/answer.test.ts" },
+    ],
+  } as const,
+};
+
+it("fingerprints the legacy parser only for a legacy cache identity", () => {
+  const withHelpers = { ...phase, testHelperOverlays: [verifiedHelper] };
+  const changed: StoryCacheRuntime = {
+    ...runtime,
+    runnerFile: (path) => path === "gates/lib/story-legacy-inputs.ts" ? "changed legacy parser" : runtime.runnerFile(path),
+  };
+  expect(checkKey(phase, setup, changed)).toEqual(checkKey(phase, setup, runtime));
+  expect(checkKey(withHelpers, setup, changed)).toEqual(checkKey(withHelpers, setup, runtime));
+  const baseline = checkKey(legacyBase, setup, runtime);
+  expect(checkKey(legacyBase, setup, runtime)).toEqual(baseline);
+  expect(checkKey(legacyBase, setup, changed).key).not.toBe(baseline.key);
+});
+
+it("keys the legacy support material independently of ordinary replay inputs", () => {
+  const { legacy } = legacyBase;
+  const [scenario, witnessAdapter] = legacy.inputs.support;
+  const changed = {
+    ...legacyBase,
+    legacy: {
+      ...legacy,
+      inputs: {
+        ...legacy.inputs,
+        support: [{ ...scenario, effectiveBlob: "e".repeat(40) }, witnessAdapter] as const,
+      },
+    },
+  };
+  const ordinary = checkKey(phase, setup, runtime);
+  const legacyStock = checkKey(legacyBase, setup, runtime);
+  const legacyChanged = checkKey(changed, setup, runtime);
+  expect([ordinary.reusable, legacyStock.reusable, legacyChanged.reusable]).toEqual([true, true, true]);
+  expect(legacyChanged.key).not.toBe(legacyStock.key);
+  expect(legacyStock.key).not.toBe(ordinary.key);
+  expect(legacyChanged.key).not.toBe(ordinary.key);
+});
