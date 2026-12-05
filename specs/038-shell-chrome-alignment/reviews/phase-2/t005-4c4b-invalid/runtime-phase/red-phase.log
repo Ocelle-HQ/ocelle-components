@@ -1,0 +1,4 @@
+{"mode":"red","revision":"4c4b60e37085d858cf79187a1094ae1b3a2adb30","input":"071a06a6d872234ee426d3dee802d8bdd05f7b9484747ded7d42245ac7f8599f","selected":[{"project":"elements-browser","file":"packages/elements/test/browser/personal-rail.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/personal-rail.test.ts"}],"evidence":{"status":"invalid","assertions":[],"problem":"failing assertion has an ambiguous test name in its file"},"seconds":108.45}
+Failed to resolve dependency: lit/directives/class-map.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/if-defined.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/live.js, present in client 'optimizeDeps.include'
