@@ -79,15 +79,16 @@ export function decodeReplayDeclaration(
   return { upstream, fixes };
 }
 
-export function decodeGitNulRecords(output: Buffer): string[] {
+export function decodeGitNulRecords(output: Buffer): [string, ...string[]] {
   const text = output.toString("utf8");
   if (!Buffer.from(text).equals(output) || !text.endsWith("\0")) throw new Error("invalid Git NUL record");
-  return text.slice(0, -1).split("\0");
+  // Splitting on a nonempty string without a limit always yields at least one entry.
+  return text.slice(0, -1).split("\0") as [string, ...string[]];
 }
 
 export function requireCommittedReplayBlob(output: Buffer, path: string, expectedBlob?: string): string {
   const [entry, surplus] = decodeGitNulRecords(output);
-  const match = /^(100644) blob ([a-f0-9]+)\t(.+)$/.exec(entry ?? "");
+  const match = /^(100644) blob ([a-f0-9]+)\t(.+)$/.exec(entry);
   const blob = match?.[2];
   if (surplus !== undefined || match?.[3] !== path || blob === undefined || (expectedBlob !== undefined && blob !== expectedBlob)) {
     throw new Error("replay resolution input must be an exact committed regular file");
