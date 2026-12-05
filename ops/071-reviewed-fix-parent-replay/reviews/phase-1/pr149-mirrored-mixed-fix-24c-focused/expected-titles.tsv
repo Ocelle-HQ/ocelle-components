@@ -1,0 +1,111 @@
+gates/test/story-phase.test.ts	Story file syntax boundaries > does not interpret ci-only as a directive inside a local scope path
+gates/test/story-phase.test.ts	Story file syntax boundaries > rewrites prior red records with trailing whitespace-only lines
+gates/test/story-phase.test.ts	attributes changed lines to the exact Git test file when a lookalike is also changed
+gates/test/story-phase.test.ts	does not grant historical replay from a changed working-tree helper descriptor
+gates/test/story-phase.test.ts	does not grant historical replay from a uncommitted helper descriptor
+gates/test/story-phase.test.ts	phase CI collateral declarations > cannot exempt a phase that declares a changed runnable CI-only test
+gates/test/story-phase.test.ts	phase CI collateral declarations > rejects a malformed CI-only declaration (ci-only /tmp/outside.test.ts)
+gates/test/story-phase.test.ts	phase CI collateral declarations > rejects a malformed CI-only declaration (ci-only test/../other.test.ts)
+gates/test/story-phase.test.ts	phase CI collateral declarations > rejects a malformed CI-only declaration (ci-only)
+gates/test/story-phase.test.ts	phase CI collateral declarations > reports the deferred CI project and path alongside the focused head
+gates/test/story-phase.test.ts	phase checks with decoded ordinary fix resolutions > dispatches a declared projection and an ordinary fix to their respective parents
+gates/test/story-phase.test.ts	phase checks with decoded ordinary fix resolutions > dispatches an ordinary fix before a later declared projection
+gates/test/story-phase.test.ts	phase checks with decoded ordinary fix resolutions > refuses different sign-off before running any lane and disposes admission
+gates/test/story-phase.test.ts	phase checks with decoded ordinary fix resolutions > refuses different upstream before running any lane and disposes admission
+gates/test/story-phase.test.ts	phase checks with decoded ordinary fix resolutions > refuses fix parent outside scaffold before running any lane and disposes admission
+gates/test/story-phase.test.ts	phase checks with decoded ordinary fix resolutions > refuses projection when the exact fix producer did not reproduce a red
+gates/test/story-phase.test.ts	phase checks with decoded ordinary fix resolutions > refuses protected scaffold before running any lane and disposes admission
+gates/test/story-phase.test.ts	phase checks with decoded ordinary fix resolutions > uses the verified producer and dispatches only declared material to the projected fix
+gates/test/story-phase.test.ts	phase implementation story declarations > cannot exempt a phase that declares an implementation story
+gates/test/story-phase.test.ts	phase implementation story declarations > checks exact declared paths before recording a red, preserving an unrelated story change
+gates/test/story-phase.test.ts	phase implementation story declarations > does not interpret the directive inside an ordinary test path
+gates/test/story-phase.test.ts	phase implementation story declarations > keeps only ordinary changed and deleted stories in the overlay and runs the focused head
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects a declared story in recorded red history
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects a red that edits a declared story before running the test worker
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects competing declarations for a story (ci-only storybook/stories/Workflow_Studio-2.0/plan_v2.1.stories.ts)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects competing declarations for a story (storybook/stories/Workflow_Studio-2.0/plan_v2.1.stories.ts)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope ()
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope (/storybook/stories/plan.stories.ts)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope (:(glob)storybook/stories/plan.stories.ts)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope (packages/storybook/stories/plan.stories.ts)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope (storybook/stories/*.stories.ts)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope (storybook/stories/../plan.stories.ts)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope (storybook/stories/./plan.stories.ts)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope (storybook/stories/.stories.ts)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope (storybook/stories//plan.stories.ts)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope (storybook/stories/a.stories.tsx)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope (storybook/stories/my plan.stories.ts)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope (storybook/stories/plan.test.ts)
+gates/test/story-phase.test.ts	phase implementation story declarations > rejects malformed implementation story scope (storybook/stories/sub\\plan.stories.ts)
+gates/test/story-phase.test.ts	phase record validation > accepts a multi-digit phase and fix number
+gates/test/story-phase.test.ts	phase record validation > does not write phase evidence outside a valid phase (../outside, 1)
+gates/test/story-phase.test.ts	phase record validation > does not write phase evidence outside a valid phase (specs/001-answer, bad)
+gates/test/story-phase.test.ts	phase record validation > emits a failure for a missing base even when an exemption file exists
+gates/test/story-phase.test.ts	phase record validation > emits an exemption only when there is no red history
+gates/test/story-phase.test.ts	phase record validation > recognizes full-length SHA-256 input and requires Git to resolve it
+gates/test/story-phase.test.ts	phase record validation > rejects a malformed phase base 
+gates/test/story-phase.test.ts	phase record validation > rejects a malformed phase base aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+gates/test/story-phase.test.ts	phase record validation > rejects a malformed phase base aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+gates/test/story-phase.test.ts	phase record validation > rejects a malformed phase base gggggggggggggggggggggggggggggggggggggggg
+gates/test/story-phase.test.ts	phase record validation > rejects a malformed phase base not-a-sha
+gates/test/story-phase.test.ts	phase record validation > rejects an invalid revision under a valid red label
+gates/test/story-phase.test.ts	phase record validation > rejects malformed red history fix- cccccccccccccccccccccccccccccccccccccccc before checking worktrees
+gates/test/story-phase.test.ts	phase record validation > rejects malformed red history phase before checking worktrees
+gates/test/story-phase.test.ts	phase record validation > rejects malformed red history phase cccccccccccccccccccccccccccccccccccccccc unexpected before checking worktrees
+gates/test/story-phase.test.ts	phase record validation > rejects malformed red history phase cccccccccccccccccccccccccccccccccccccccc\nphase cccccccccccccccccccccccccccccccccccccccc\n before checking worktrees
+gates/test/story-phase.test.ts	phase record validation > rejects malformed red history special cccccccccccccccccccccccccccccccccccccccc before checking worktrees
+gates/test/story-phase.test.ts	phase record validation > requires a red commit for a phase that is not exempt
+gates/test/story-phase.test.ts	phase record validation > requires the whole phase identifier to be numeric (12suffix)
+gates/test/story-phase.test.ts	phase record validation > requires the whole phase identifier to be numeric (prefix12)
+gates/test/story-phase.test.ts	phase record validation > requires the whole recorded red label to match (phase-extra)
+gates/test/story-phase.test.ts	phase record validation > requires the whole recorded red label to match (prefixphase)
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > fails closed on bad replay ancestry 1111111111111111111111111111111111111111:ffffffffffffffffffffffffffffffffffffffff
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > fails closed on bad replay ancestry 1111111111111111111111111111111111111111:refs/remotes/origin/main
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > fails closed on bad replay ancestry cccccccccccccccccccccccccccccccccccccccc:1111111111111111111111111111111111111111
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > omits integrated metadata for a phase without a main pin
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > refuses a Git inspection error before running any replay
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > refuses an older shared pin before running any replay
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > refuses multiple best common ancestors before running any replay
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > refuses no common ancestor before running any replay
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > rejects a replay pin containing any recorded red even if another red is still separate
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > reports a replay merge conflict and never runs final tests on an incorrect base
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > requires the pinned SHA to identify a real commit
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > retains historical red revisions and uses integrated snapshots for base, scaffold, fix and selection
+gates/test/story-phase.test.ts	phase replay pinned to integrated main > reuses a historical revision when it already includes the upstream
+gates/test/story-phase.test.ts	phase verdict > blocks the phase for an invalid ancestry relationship (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…)
+gates/test/story-phase.test.ts	phase verdict > blocks the phase for an invalid ancestry relationship (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…)
+gates/test/story-phase.test.ts	phase verdict > blocks the phase for an invalid ancestry relationship (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb…)
+gates/test/story-phase.test.ts	phase verdict > blocks the phase for an invalid ancestry relationship (ccccccccccccccccccccccccccccccccccccccc…)
+gates/test/story-phase.test.ts	phase verdict > does not run a red proof for a commit with product changes
+gates/test/story-phase.test.ts	phase verdict > fails closed for an unproven stage (final tests on HEAD: environment error)
+gates/test/story-phase.test.ts	phase verdict > fails closed for an unproven stage (final tests on HEAD: tests failed)
+gates/test/story-phase.test.ts	phase verdict > fails closed for an unproven stage (final tests on base: no failing asserti…)
+gates/test/story-phase.test.ts	phase verdict > fails closed for an unproven stage (final tests on base: unrelated failure)
+gates/test/story-phase.test.ts	phase verdict > fails closed for an unproven stage (final tests on fix-1 base: no failing a…)
+gates/test/story-phase.test.ts	phase verdict > fails closed for an unproven stage (final tests on fix-1 base: wrong assert…)
+gates/test/story-phase.test.ts	phase verdict > fails closed for an unproven stage (final tests on scaffold: no collection)
+gates/test/story-phase.test.ts	phase verdict > fails closed for an unproven stage (final tests on scaffold: no failing ass…)
+gates/test/story-phase.test.ts	phase verdict > fails closed for an unproven stage (red commit phase: collection error)
+gates/test/story-phase.test.ts	phase verdict > fails closed for an unproven stage (red commit phase: no failing assertion)
+gates/test/story-phase.test.ts	phase verdict > handles an unscaffolded phase and a fix-only record
+gates/test/story-phase.test.ts	phase verdict > names each stage log and checks ancestry and scaffold additions with Git
+gates/test/story-phase.test.ts	phase verdict > rejects a traversal or option in declared scope (-option)
+gates/test/story-phase.test.ts	phase verdict > rejects a traversal or option in declared scope (/tmp/outside.test.ts)
+gates/test/story-phase.test.ts	phase verdict > rejects a traversal or option in declared scope (test/../other.test.ts)
+gates/test/story-phase.test.ts	phase verdict > rejects an invalid scope entry alongside a valid test path
+gates/test/story-phase.test.ts	phase verdict > requires a red scaffold when the base cannot load the module (scaffold=false)
+gates/test/story-phase.test.ts	phase verdict > requires a red scaffold when the base cannot load the module (scaffold=true)
+gates/test/story-phase.test.ts	phase verdict > selects the full changed-line ranges and parses a multiline scope without a scaffold
+gates/test/story-phase.test.ts	phase verdict > uses the initial proof for base/scaffold, each fix's own parent, and all assertions at head
+gates/test/story-phase.test.ts	red capture > does not write a red record for green
+gates/test/story-phase.test.ts	red capture > does not write a red record for invalid
+gates/test/story-phase.test.ts	red capture > does not write a red record for missing module
+gates/test/story-phase.test.ts	red capture > does not write a red record for product changes
+gates/test/story-phase.test.ts	red capture > normalizes indented records and interprets pathspec magic only at the start of an argument
+gates/test/story-phase.test.ts	red capture > rejects a red label with a valid name as its suffix
+gates/test/story-phase.test.ts	red capture > rejects invalid red capture labels ()
+gates/test/story-phase.test.ts	red capture > rejects invalid red capture labels (fix-)
+gates/test/story-phase.test.ts	red capture > rejects invalid red capture labels (other)
+gates/test/story-phase.test.ts	red capture > rejects invalid red capture labels (phase-extra)
+gates/test/story-phase.test.ts	red capture > rejects invalid red capture labels (undefined)
+gates/test/story-phase.test.ts	red capture > replaces one matching red label while preserving normalized prior records
