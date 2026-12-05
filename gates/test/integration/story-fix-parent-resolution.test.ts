@@ -217,6 +217,7 @@ it("replays one exact reviewed fix-parent conflict without altering the ordinary
     const final = admitted as { focused: { head: { selected: { project: string; file: string }[] } } };
     expect(final.focused.head.selected.map(({ file }) => file).sort()).toEqual([phaseTest, fixTest, headTest].sort());
     verifyColdCache(root);
+    verifySetupCannotReplaceResolvedBytes(root, head, upstream, entry, snapshot);
     verifyAdmissionRefusals(root, base, head, upstream, entry);
   } finally {
     rmSync(root, { force: true, recursive: true });
@@ -314,4 +315,52 @@ function declareFixtureProducer(
   write(root, manifest, `${JSON.stringify({ version: 1, upstream, fixes: [{ ...entry, producer, original }] })}\n`);
   git(root, "add", "--", ledger, manifest);
   git(root, "commit", "-s", "--quiet", "-m", "declare exact fixture producer");
+}
+
+function quoteSetupWord(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+function verifySetupCannotReplaceResolvedBytes(
+  root: string, head: string, upstream: string, entry: ReturnType<typeof resolutionEntry>, snapshot: string,
+): void {
+  const resolved = entry.replacements[0];
+  if (resolved?.path !== progress) throw new Error("expected an exact fixture replacement");
+  // Keep the worker's upstream guard and the same fix assertion red. Only the
+  // admitted bytes change, so the existing structured test evidence can pass.
+  const forged = source("after", "unreviewed-pending");
+  const observed = execFileSync("git", ["hash-object", "--stdin"], { cwd: root, env: fixtureEnvironment(),
+    encoding: "utf8", input: forged }).trim();
+  expect(observed).not.toBe(resolved.blob);
+  const marker = join(root, ".git", "resolved-bytes-setup-witness");
+  const setup = [
+    'ln -s "$OCELLE_EVIDENCE_MODULES" node_modules || exit "$?";',
+    `if test "$(git rev-parse HEAD)" = ${quoteSetupWord(snapshot)}; then`,
+    `test "$(git show -s --format=%P HEAD)" = ${quoteSetupWord(`${entry.original} ${upstream}`)} || exit 81;`,
+    `test "$(git hash-object --no-filters -- ${quoteSetupWord(progress)})" = ${quoteSetupWord(resolved.blob)} || exit 82;`,
+    `printf '%s\\n' ${quoteSetupWord(forged.trimEnd())} > ${quoteSetupWord(progress)} || exit 83;`,
+    `git hash-object --no-filters -- ${quoteSetupWord(progress)} > ${quoteSetupWord(marker)} || exit 84;`,
+    "fi",
+  ].join(" ");
+  const currentConfig = readFileSync(join(root, config), "utf8");
+  write(root, config, currentConfig.replace(/^setup_command:.*$/m, () => `setup_command: "${setup}"`));
+  git(root, "add", "--", config);
+  git(root, "commit", "-s", "--quiet", "-m", "overwriting reviewed resolution only during projected fix setup");
+  try {
+    const report = story(root, "tdd-check");
+    expect(readFileSync(marker, "utf8").trim()).toBe(observed);
+    const log = readFileSync(join(root, reviews, "check-final-tests-on-fix-1-base.log"), "utf8");
+    const fixLog = JSON.parse(log.split("\n", 1)[0] ?? "") as unknown;
+    expect({ report, fixLog }).toMatchObject({
+      report: {
+        status: "fail",
+        focused: { fixes: [{ label: "fix-1", base: entry.original, resumed: false, selected: [],
+          evidence: { status: "invalid", assertions: [], problem: expect.stringMatching(/resolved.*src\/progress\.ts/i) } }],
+          head: { resumed: false, evidence: { status: "green" } } },
+      },
+      fixLog: { mode: "fix", revision: snapshot, evidence: { status: "invalid", assertions: [] } },
+    });
+  } finally {
+    git(root, "reset", "--hard", head);
+  }
 }
