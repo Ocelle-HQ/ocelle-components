@@ -1,0 +1,4 @@
+32	2026-12-05T09:07:22.6659312Z Complete job name: Mutation testing
+331	2026-12-05T09:07:44.7848542Z   PLAN: success
+332	2026-12-05T09:07:44.7848666Z   SHARDS: failure
+336	2026-12-05T09:07:44.7924075Z ##[error]Process completed with exit code 1.

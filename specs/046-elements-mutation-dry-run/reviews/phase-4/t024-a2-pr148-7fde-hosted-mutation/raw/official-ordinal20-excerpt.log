@@ -1,0 +1,40 @@
+932	2026-12-05T08:59:32.3425524Z HEAD is now at c0d011f53 Merge 7fde5c0bae658a4e336372487b5ca2fc911f4eba into bba4a28db59585c8eebb9ee4ab8c306666359428
+1135	2026-12-05T08:59:53.4053996Z $ node gates/bin/mutation.ts -- --base bba4a28db59585c8eebb9ee4ab8c306666359428 --files gates/lib/mutation/first-use-provenance.ts:181-210
+1137	2026-12-05T09:05:58.9972389Z gates/lib/mutation/first-use-provenance.ts:188: mutation: compile-error: ArrowFunction: replaced by () => undefined
+1138	2026-12-05T09:05:58.9974323Z gates/lib/mutation/first-use-provenance.ts:189: mutation: compile-error: ArrowFunction: replaced by () => undefined
+1139	2026-12-05T09:05:58.9975375Z gates/lib/mutation/first-use-provenance.ts:203: mutation: compile-error: LogicalOperator: replaced by method !== 0 || method !== 8
+1140	2026-12-05T09:05:58.9976369Z gates/lib/mutation/first-use-provenance.ts:203: mutation: compile-error: ConditionalExpression: replaced by true
+1141	2026-12-05T09:05:58.9977079Z gates/lib/mutation/first-use-provenance.ts:203: mutation: compile-error: EqualityOperator: replaced by method === 0
+1142	2026-12-05T09:05:58.9977997Z gates/lib/mutation/first-use-provenance.ts:190: mutation: ConditionalExpression: Survived: replaced by false
+1143	2026-12-05T09:05:58.9978731Z gates/lib/mutation/first-use-provenance.ts:190: mutation: EqualityOperator: Survived: replaced by end <= localHeader
+1144	2026-12-05T09:05:58.9979753Z gates/lib/mutation/first-use-provenance.ts:194: mutation: LogicalOperator: Survived: replaced by (central < localHeader + memberName.length || central + centralSize !== end) && u32(end + 12) !== centralSize
+1145	2026-12-05T09:05:58.9980670Z gates/lib/mutation/first-use-provenance.ts:194: mutation: ConditionalExpression: Survived: replaced by false
+1146	2026-12-05T09:05:58.9981529Z gates/lib/mutation/first-use-provenance.ts:194: mutation: LogicalOperator: Survived: replaced by central < localHeader + memberName.length && central + centralSize !== end
+1147	2026-12-05T09:05:58.9982405Z gates/lib/mutation/first-use-provenance.ts:194: mutation: ConditionalExpression: Survived: replaced by false
+1148	2026-12-05T09:05:58.9983185Z gates/lib/mutation/first-use-provenance.ts:194: mutation: EqualityOperator: Survived: replaced by central <= localHeader + memberName.length
+1149	2026-12-05T09:05:58.9983925Z gates/lib/mutation/first-use-provenance.ts:194: mutation: ConditionalExpression: Survived: replaced by false
+1150	2026-12-05T09:05:58.9984709Z gates/lib/mutation/first-use-provenance.ts:194: mutation: ArithmeticOperator: Survived: replaced by localHeader - memberName.length
+1151	2026-12-05T09:05:58.9985507Z gates/lib/mutation/first-use-provenance.ts:194: mutation: ConditionalExpression: Survived: replaced by false
+1152	2026-12-05T09:05:58.9986186Z gates/lib/mutation/first-use-provenance.ts:194: mutation: ConditionalExpression: Survived: replaced by false
+1153	2026-12-05T09:05:58.9987206Z gates/lib/mutation/first-use-provenance.ts:197: mutation: ConditionalExpression: Survived: replaced by false
+1154	2026-12-05T09:05:58.9988315Z gates/lib/mutation/first-use-provenance.ts:203: mutation: ConditionalExpression: Survived: replaced by false
+1155	2026-12-05T09:05:58.9989592Z gates/lib/mutation/first-use-provenance.ts:203: mutation: LogicalOperator: Survived: replaced by ((flag & ~0x808) !== 0 || method !== 0 && method !== 8) && length > zipLimit
+1156	2026-12-05T09:05:58.9990998Z gates/lib/mutation/first-use-provenance.ts:203: mutation: LogicalOperator: Survived: replaced by (flag & ~0x808) !== 0 && method !== 0 && method !== 8
+1157	2026-12-05T09:05:58.9992584Z gates/lib/mutation/first-use-provenance.ts:203: mutation: ConditionalExpression: Survived: replaced by false
+1158	2026-12-05T09:05:58.9993696Z gates/lib/mutation/first-use-provenance.ts:203: mutation: ConditionalExpression: Survived: replaced by false
+1159	2026-12-05T09:05:58.9994829Z gates/lib/mutation/first-use-provenance.ts:203: mutation: ConditionalExpression: Survived: replaced by false
+1160	2026-12-05T09:05:58.9995973Z gates/lib/mutation/first-use-provenance.ts:203: mutation: ConditionalExpression: Survived: replaced by false
+1161	2026-12-05T09:05:58.9997143Z gates/lib/mutation/first-use-provenance.ts:203: mutation: EqualityOperator: Survived: replaced by length >= zipLimit
+1162	2026-12-05T09:05:58.9998486Z gates/lib/mutation/first-use-provenance.ts:204: mutation: ConditionalExpression: Survived: replaced by false
+1163	2026-12-05T09:05:58.9999609Z gates/lib/mutation/first-use-provenance.ts:204: mutation: ConditionalExpression: Survived: replaced by false
+1164	2026-12-05T09:05:59.0000670Z gates/lib/mutation/first-use-provenance.ts:210: mutation: ConditionalExpression: Survived: replaced by false
+1165	2026-12-05T09:05:59.0002363Z gates/lib/mutation/first-use-provenance.ts:210: mutation: LogicalOperator: Survived: replaced by (payloadEnd + 16 !== central || u32(14) !== 0 || u32(18) !== 0) && u32(22) !== 0
+1166	2026-12-05T09:05:59.0003681Z gates/lib/mutation/first-use-provenance.ts:210: mutation: ConditionalExpression: Survived: replaced by false
+1167	2026-12-05T09:05:59.0005075Z gates/lib/mutation/first-use-provenance.ts:210: mutation: LogicalOperator: Survived: replaced by (payloadEnd + 16 !== central || u32(14) !== 0) && u32(18) !== 0
+1168	2026-12-05T09:05:59.0006344Z gates/lib/mutation/first-use-provenance.ts:210: mutation: ConditionalExpression: Survived: replaced by false
+1169	2026-12-05T09:05:59.0007632Z gates/lib/mutation/first-use-provenance.ts:210: mutation: LogicalOperator: Survived: replaced by payloadEnd + 16 !== central && u32(14) !== 0
+1170	2026-12-05T09:05:59.0009049Z gates/lib/mutation/first-use-provenance.ts:210: mutation: ConditionalExpression: Survived: replaced by false
+1171	2026-12-05T09:05:59.0010324Z gates/lib/mutation/first-use-provenance.ts:210: mutation: ConditionalExpression: Survived: replaced by false
+1172	2026-12-05T09:05:59.0011526Z gates/lib/mutation/first-use-provenance.ts:210: mutation: ConditionalExpression: Survived: replaced by false
+1173	2026-12-05T09:05:59.0012636Z gates/lib/mutation/first-use-provenance.ts:210: mutation: ConditionalExpression: Survived: replaced by false
+1174	2026-12-05T09:05:59.0013773Z mutation: 32 findings in 1 changed file (154 mutants on changed lines; 0 timeouts, 5 compile errors, 0 zero-mutant entries)
