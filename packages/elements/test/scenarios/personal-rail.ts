@@ -336,6 +336,176 @@ const sentinels: Readonly<Record<string, string>> = {
   "space-2": "11px",
 };
 
+/** Reads the painted rule and destination positions relative to a populated vertical rail. */
+async function dividerPlacement(driver: Driver, id: string, colour?: string) {
+  const primary = pids(id);
+  const bottom = bids(id);
+  const ids = [...primary, ...bottom];
+  const host = await driver.box(id);
+  const layout = await boxes(driver, ids);
+  const lastPrimary = pick(layout, `${id}-p3`);
+  const firstBottom = pick(layout, `${id}-b1`);
+  const dividers = await dividersOf(driver, id, "rows", colour);
+  const row = dividers.at[0];
+  const rule = await tokenPx(driver, "border-width");
+  return {
+    height: tenth(host.height),
+    order: await shapeOf(driver, id, ids),
+    items: ids.map((item) => {
+      const { x, y, width, height } = pick(layout, item);
+      return [tenth(x - host.x), tenth(y - host.y), tenth(width), tenth(height)];
+    }),
+    dividers: dividers.thickness,
+    before: row === undefined ? null : tenth(row - (lastPrimary.y + lastPrimary.height - host.y)),
+    after: row === undefined ? null : tenth(firstBottom.y - host.y - (row + rule)),
+  };
+}
+
+function compareDividerPlacement(
+  plain: Awaited<ReturnType<typeof dividerPlacement>>,
+  opted: Awaited<ReturnType<typeof dividerPlacement>>,
+  gap: number,
+) {
+  return {
+    height: [plain.height, opted.height],
+    order: [plain.order, opted.order],
+    dividers: [plain.dividers, opted.dividers],
+    destinationsUnchanged: plain.items.every((box, index) => box.every((value, dimension) => value === opted.items[index]?.[dimension])),
+    defaultGapBefore: plain.before !== null && Math.abs(plain.before - gap) <= 0.5,
+    optedGapAfter: opted.after !== null && Math.abs(opted.after - gap) <= 0.5,
+    spareMoved: plain.after !== null && opted.before !== null
+      && plain.after > gap + 0.5 && Math.abs(plain.after - opted.before) <= 0.5,
+  };
+}
+
+function placedAtEnd(height: number) {
+  return {
+    height: [height, height],
+    order: [vertical, vertical],
+    dividers: [["border-width"], ["border-width"]],
+    destinationsUnchanged: true,
+    defaultGapBefore: true,
+    optedGapAfter: true,
+    spareMoved: true,
+  };
+}
+
+const settingsRailItems = (id: string): string => primaries(id) + `<a id="${id}-b1" href="#settings" slot="bottom" aria-label="Settings">S</a>`;
+
+export const dividerAtEndScenarios: Scenario[] = [
+  ...([null, "vertical", "", "sideways"] as const).map((orientation) => ({
+    name: `038 US2: places the divider beside Settings at two heights with orientation ${JSON.stringify(orientation)}`,
+    run: async (driver) => {
+      const attributes = orientation === null ? "" : ` orientation="${orientation}"`;
+      await mount(driver, box("plain", rail("plain", settingsRailItems("plain"), attributes))
+        + box("opted", rail("opted", settingsRailItems("opted"), `${attributes} divider-at-end`)));
+      for (const id of ["plain", "opted"]) await driver.size(`${id}-box`, 320, 600);
+      const gap = await tokenPx(driver, "space-1");
+      const plain = await dividerPlacement(driver, "plain");
+      const opted = await dividerPlacement(driver, "opted");
+      for (const id of ["plain", "opted"]) await driver.size(`${id}-box`, 320, 700);
+      const tallerPlain = await dividerPlacement(driver, "plain");
+      const tallerOpted = await dividerPlacement(driver, "opted");
+      return {
+        at600: compareDividerPlacement(plain, opted, gap),
+        at700: compareDividerPlacement(tallerPlain, tallerOpted, gap),
+        addedSpacePrecedesDivider: opted.before !== null && tallerOpted.before !== null
+          && Math.abs(tallerOpted.before - opted.before - 100) <= 0.5,
+        attributes: await inOrder(["plain", "opted"], (id) => driver.attribute(id, "orientation")),
+      };
+    },
+    expected: { at600: placedAtEnd(600), at700: placedAtEnd(700), addedSpacePrecedesDivider: true, attributes: [orientation, orientation] },
+  })),
+  {
+    name: "038 US2: an opted-in horizontal rail keeps its divider and opted-in empty groups take no space",
+    run: async (driver) => {
+      await mount(driver, box("row", rail("row", settingsRailItems("row"), ' orientation="horizontal" divider-at-end'))
+        + box("primary-only", rail("primary-only", primaries("primary-only", 2), " divider-at-end"))
+        + box("bottom-only", rail("bottom-only", bottoms("bottom-only", 2), " divider-at-end")));
+      await driver.size("row-box", 600, 200);
+      const naturalHeight = 2 * await tokenPx(driver, "size-rail-item") + await tokenPx(driver, "space-1") + 2 * await tokenPx(driver, "space-2");
+      return {
+        horizontal: await horizontalOf(driver, "row", "row-box", pids("row"), bids("row"), false),
+        emptyGroups: await inOrder(["primary-only", "bottom-only"], async (id) => ({
+          dividers: (await dividersOf(driver, id, "rows")).at.length,
+          height: tenth((await driver.box(id)).height) === tenth(naturalHeight),
+        })),
+      };
+    },
+    expected: { horizontal: horizontalExpected(3, 1), emptyGroups: [{ dividers: 0, height: true }, { dividers: 0, height: true }] },
+  },
+  {
+    name: "038 US2: an opted-in rail keeps focus and Tab order when turning horizontal and back",
+    run: async (driver) => {
+      await mount(driver, '<a id="before" href="#before">Before</a>'
+        + box("turn", rail("turn", settingsRailItems("turn"), " divider-at-end"))
+        + '<a id="after" href="#after">After</a>');
+      await driver.size("turn-box", 600, 600);
+      for (let press = 0; press < 3; press += 1) await driver.tab();
+      const focused = (await driver.activeElement()).id;
+      const ids = [...pids("turn"), ...bids("turn")];
+      await driver.setProperty("turn", "orientation", "horizontal");
+      const horizontalFocus = (await driver.activeElement()).id;
+      const row = await shapeOf(driver, "turn", ids);
+      const horizontalDivider = await horizontalOf(driver, "turn", "turn-box", pids("turn"), bids("turn"), false);
+      const tabbed = async (): Promise<string[]> => {
+        const order: string[] = [];
+        for (let press = 0; press < 3; press += 1) {
+          await driver.tab();
+          order.push((await driver.activeElement()).id);
+        }
+        return order;
+      };
+      const horizontalOrder = await tabbed();
+      for (let press = 0; press < 3; press += 1) await driver.tab(true);
+      await driver.setProperty("turn", "orientation", "vertical");
+      return {
+        focused,
+        horizontalFocus,
+        row,
+        horizontalDivider,
+        horizontalOrder,
+        verticalFocus: (await driver.activeElement()).id,
+        column: await shapeOf(driver, "turn", ids),
+        verticalOrder: await tabbed(),
+        optedIn: await driver.attribute("turn", "divider-at-end"),
+      };
+    },
+    expected: {
+      focused: "turn-p2",
+      horizontalFocus: "turn-p2",
+      row: horizontal,
+      horizontalDivider: horizontalExpected(3, 1),
+      horizontalOrder: ["turn-p3", "turn-b1", "after"],
+      verticalFocus: "turn-p2",
+      column: vertical,
+      verticalOrder: ["turn-p3", "turn-b1", "after"],
+      optedIn: "",
+    },
+  },
+  ...themes.map((palette) => ({
+    name: `038 US2: moves the system-colour divider without moving destinations in forced colours with the ${palette} palette`,
+    run: async (driver) => {
+      await mount(driver, box("plain", rail("plain", settingsRailItems("plain")))
+        + box("opted", rail("opted", settingsRailItems("opted"), " divider-at-end")));
+      for (const id of ["plain", "opted"]) await driver.size(`${id}-box`, 320, 600);
+      await driver.forcedColors("active", palette);
+      try {
+        const text = systemColours[palette].CanvasText;
+        const plain = await dividerPlacement(driver, "plain", text);
+        const opted = await dividerPlacement(driver, "opted", text);
+        return {
+          placement: compareDividerPlacement(plain, opted, await tokenPx(driver, "space-1")),
+          unlikeCanvas: text !== (await driver.resolveColour("Canvas")),
+        };
+      } finally {
+        await driver.forcedColors("none");
+      }
+    },
+    expected: { placement: placedAtEnd(600), unlikeCanvas: true },
+  })),
+];
+
 /** The scenarios of the plain rail page. */
 const plain: Scenario[] = [
   {
