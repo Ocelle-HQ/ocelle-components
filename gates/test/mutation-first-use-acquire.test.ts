@@ -19,7 +19,7 @@ function tools() {
     sha: manifest.merge, tree: { sha: manifest.mergeTree },
     parents: [{ sha: manifest.prBase }, { sha: manifest.prHead }],
   };
-  const routes = new Map([
+  const routes = new Map<string, unknown>([
     [`/git/commits/${manifest.merge}`, carrier],
     [`/git/commits/${sourceHead}`, { sha: sourceHead, tree: { sha: manifest.sourceTree } }],
     [`/contents/${workflow}?ref=${manifest.merge}`, { sha: manifest.workflowBlob, type: "file", path: workflow }],
