@@ -335,13 +335,19 @@ describe("first-use producer ZIP integrity", () => {
 });
 
 describe("first-use producer run chronology", () => {
-  it("authenticates a pinned receipt when the run was created and started at the same instant", () => {
+  it.each([stamp(1), "2026-12-04T00:00:01Z"])("authenticates a pinned receipt when creation %s equals start", (created_at) => {
     const evidence = fixture();
-    const run = { ...evidence.run, created_at: evidence.run.run_started_at };
+    const run = { ...evidence.run, created_at };
     expect(checkFirstUseProducer(pins, { ...evidence, run })).toEqual({
       ok: true, run: pins.run, attempt: pins.attempt, job: jobId, artifact: artifactId,
       artifactDigest: evidence.artifact.digest, receipt: { arm: pins.arm, pins: receiptPins },
     });
+  });
+
+  it.each(["2026-02-31T00:00:00Z", "2026-12-04T25:00:00Z"])("rejects the invalid creation time %s as run data", (created_at) => {
+    const evidence = fixture();
+    const run = { ...evidence.run, created_at };
+    expect(checkFirstUseProducer(pins, { ...evidence, run })).toEqual({ ok: false, reason: "run" });
   });
 });
 
