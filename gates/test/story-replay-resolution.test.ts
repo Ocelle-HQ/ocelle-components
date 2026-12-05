@@ -1,0 +1,153 @@
+import { Buffer } from "node:buffer";
+import { describe, expect, it } from "vitest";
+import { decodeGitNulRecords, decodeReplayDeclaration } from "../lib/story-replay-resolution.ts";
+
+const phaseDir = "ops/071-reviewed-fix-parent-replay/reviews/phase-1";
+const replacementDir = `${phaseDir}/replay-resolution-files`;
+const path = "src/progress.ts";
+const format = "sha1";
+const id = (digit: string, objectFormat: "sha1" | "sha256" = format) => digit.repeat(objectFormat === "sha1" ? 40 : 64);
+const bytes = (value: unknown) => Buffer.from(`${JSON.stringify(value)}\n`);
+
+function pair(n = 1, objectFormat: "sha1" | "sha256" = format, paths = [path]) {
+  const blob = id("b", objectFormat);
+  return {
+    label: `fix-${String(n)}`,
+    producer: id(String(n), objectFormat),
+    original: id(String(n + 3), objectFormat),
+    rawTree: id("a", objectFormat),
+    resolvedTree: id("e", objectFormat),
+    stages: paths.flatMap((file) => [1, 2, 3].map((stage) => ({ mode: "100644", blob, stage, path: file }))),
+    replacements: paths.map((file, index) => ({
+      mode: "100644", blob, sha256: "d".repeat(64), path: file, file: `${replacementDir}/${String(index)}.txt`,
+    })),
+  };
+}
+
+const upstream = id("f");
+const ordinary = pair();
+const replacement = ordinary.replacements[0];
+const ordinaryStage = ordinary.stages[0];
+if (replacement === undefined || ordinaryStage === undefined) throw new Error("Missing declaration fixture data");
+
+const manifest = { version: 1, upstream, fixes: [ordinary] };
+const canonical = bytes(manifest);
+const exactFields = "unexpected replay resolution fields";
+const invalidManifest = "invalid replay resolution manifest";
+const invalidPair = "invalid replay resolution pair";
+const invalidReplacement = "invalid or duplicate replay resolution replacement";
+const invalidStage = "invalid or duplicate replay resolution stage";
+
+function decode(value: unknown) {
+  return decodeReplayDeclaration(bytes(value), format, phaseDir);
+}
+
+function withFix(fix: unknown) {
+  return { ...manifest, fixes: [fix] };
+}
+
+function withReplacement(value: unknown) {
+  return withFix({ ...ordinary, replacements: [value] });
+}
+
+function withStage(value: unknown) {
+  return withFix({ ...ordinary, stages: [value, ...ordinary.stages.slice(1)] });
+}
+
+describe("committed replay declaration decoding", () => {
+  it.each(["sha1", "sha256"] as const)("returns the exact ordinary %s declaration payload", (objectFormat) => {
+    const fixes = [pair(1, objectFormat)];
+    const main = id("f", objectFormat);
+    expect(decodeReplayDeclaration(bytes({ version: 1, upstream: main, fixes }), objectFormat, phaseDir))
+      .toEqual({ upstream: main, fixes });
+  });
+
+  it("preserves input pair, replacement and stage order at the supported counts", () => {
+    const fixes = [pair(3, format, ["src/last.ts", "src/first.ts", "src/extra.ts", "src/more.ts"]), pair(1), pair(2)];
+    expect(decode({ ...manifest, fixes })).toEqual({ upstream, fixes });
+  });
+
+  it.each([
+    { label: "missing terminal LF", input: canonical.subarray(0, -1) },
+    { label: "extra space", input: Buffer.from(JSON.stringify(manifest, null, 2) + "\n") },
+    { label: "repeated version key", input: Buffer.from(canonical.toString("utf8").replace(/^{/, '{"version":1,')) },
+  ])("rejects a $label as noncanonical", ({ input }) => {
+    expect(() => decodeReplayDeclaration(input, format, phaseDir))
+      .toThrow(new Error("replay resolutions require canonical UTF-8 JSON with no repeated keys"));
+  });
+
+  it("rejects bytes that are not UTF-8 before parsing", () => {
+    expect(() => decodeReplayDeclaration(Buffer.from([0xc3, 0x28, 0x0a]), format, phaseDir))
+      .toThrow(new Error("replay resolutions must be UTF-8"));
+  });
+
+  it("preserves the JSON syntax failure for incomplete data", () => {
+    expect(() => decodeReplayDeclaration(Buffer.from("{\n"), format, phaseDir)).toThrow(SyntaxError);
+  });
+
+  it.each([
+    { label: "null", value: null, reason: exactFields },
+    { label: "an ordered list instead of a declaration", value: [manifest], reason: exactFields },
+    { label: "a scalar instead of a declaration", value: 1, reason: exactFields },
+    { label: "missing fixes", value: { version: 1, upstream }, reason: exactFields },
+    { label: "unknown top-level field", value: { ...manifest, note: "review" }, reason: exactFields },
+    { label: "unknown field in place of fixes", value: { version: 1, upstream, items: [ordinary] }, reason: exactFields },
+    { label: "unexpected version", value: { ...manifest, version: 2 }, reason: invalidManifest },
+    { label: "wrong upstream ID format", value: { ...manifest, upstream: id("f", "sha256") }, reason: invalidManifest },
+    { label: "nontext upstream", value: { ...manifest, upstream: 1 }, reason: invalidManifest },
+    { label: "nonarray fixes", value: { ...manifest, fixes: ordinary }, reason: invalidManifest },
+    { label: "zero fixes", value: { ...manifest, fixes: [] }, reason: invalidManifest },
+    { label: "four fixes", value: { ...manifest, fixes: [pair(1), pair(2), pair(3), pair(4)] }, reason: invalidManifest },
+    { label: "unexpected fix field", value: withFix({ ...ordinary, note: "review" }), reason: exactFields },
+    { label: "nontext label", value: withFix({ ...ordinary, label: 1 }), reason: invalidPair },
+    { label: "zero fix number", value: withFix({ ...ordinary, label: "fix-0" }), reason: invalidPair },
+    { label: "wrong producer ID format", value: withFix({ ...ordinary, producer: id("1", "sha256") }), reason: invalidPair },
+    { label: "no replacements", value: withFix({ ...ordinary, replacements: [], stages: [] }), reason: invalidPair },
+    { label: "five replacements", value: withFix(pair(1, format, ["a", "b", "c", "d", "e"])), reason: invalidPair },
+    { label: "missing stage", value: withFix({ ...ordinary, stages: ordinary.stages.slice(1) }), reason: invalidPair },
+    { label: "unexpected replacement field", value: withReplacement({ ...replacement, note: "review" }), reason: exactFields },
+    { label: "executable replacement", value: withReplacement({ ...replacement, mode: "100755" }), reason: invalidReplacement },
+    { label: "wrong replacement blob format", value: withReplacement({ ...replacement, blob: id("b", "sha256") }), reason: invalidReplacement },
+    { label: "nontext byte digest", value: withReplacement({ ...replacement, sha256: 1 }), reason: invalidReplacement },
+    { label: "wrong byte digest", value: withReplacement({ ...replacement, sha256: id("d") }), reason: invalidReplacement },
+    { label: "nonliteral path", value: withReplacement({ ...replacement, path: "./src/progress.ts" }), reason: invalidReplacement },
+    { label: "file outside phase replacements", value: withReplacement({ ...replacement, file: "src/notes.txt" }), reason: invalidReplacement },
+    { label: "unexpected stage field", value: withStage({ ...ordinaryStage, note: "review" }), reason: exactFields },
+    { label: "nonregular stage mode", value: withStage({ ...ordinaryStage, mode: "120000" }), reason: invalidStage },
+    { label: "wrong stage blob format", value: withStage({ ...ordinaryStage, blob: id("b", "sha256") }), reason: invalidStage },
+    { label: "invalid stage number", value: withStage({ ...ordinaryStage, stage: 4 }), reason: invalidStage },
+    { label: "stage names an undeclared file", value: withStage({ ...ordinaryStage, path: "src/other.ts" }), reason: invalidStage },
+    { label: "duplicate stage", value: withStage({ ...ordinaryStage, stage: 2 }), reason: invalidStage },
+  ])("rejects $label with the exact diagnostic", ({ value, reason }) => {
+    expect(() => decode(value)).toThrow(new Error(reason));
+  });
+
+  it.each(["path", "file"] as const)("rejects a duplicated replacement %s in one pair", (field) => {
+    const fix = pair(1, format, [path, "src/other.ts"]);
+    const first = fix.replacements[0];
+    const second = fix.replacements[1];
+    if (first === undefined || second === undefined) throw new Error("Missing pair fixture data");
+    expect(() => decode(withFix({ ...fix, replacements: [first, { ...second, [field]: first[field] }] })))
+      .toThrow(new Error(invalidReplacement));
+  });
+
+  it.each(["label", "original", "producer"] as const)("rejects a duplicated pair %s", (field) => {
+    const other = { ...pair(2), [field]: ordinary[field] };
+    expect(() => decode({ ...manifest, fixes: [ordinary, other] })).toThrow(new Error("duplicate replay resolution pair"));
+  });
+});
+
+describe("Git NUL record decoding", () => {
+  it("preserves the order and interior empty records", () => {
+    expect(decodeGitNulRecords(Buffer.from("second\0\0first\0"))).toEqual(["second", "", "first"]);
+    expect(decodeGitNulRecords(Buffer.from("\0"))).toEqual([""]);
+  });
+
+  it.each([
+    { label: "empty bytes", input: Buffer.alloc(0) },
+    { label: "no terminal delimiter", input: Buffer.from("first\0second") },
+    { label: "invalid UTF-8", input: Buffer.from([0xc3, 0x28, 0]) },
+  ])("rejects $label", ({ input }) => {
+    expect(() => decodeGitNulRecords(input)).toThrow(new Error("invalid Git NUL record"));
+  });
+});
