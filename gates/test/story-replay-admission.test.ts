@@ -1,0 +1,317 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { expect, it } from "vitest";
+import { openFixReplay } from "../bin/story-evidence.ts";
+import { storyEvidenceKey } from "../lib/test-evidence.ts";
+
+type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main"
+  | "wrong replacement digest" | "wrong resolved tree" | "untracked protected scope" | "stale live tracking ref"
+  | "uncontrolled source objects" | "uncontrolled source attributes" | "ordinary without declaration";
+
+function exerciseAdmission(admissionCase: AdmissionCase): string {
+  const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
+  const source = join(temp, "source");
+  const origin = join(temp, "origin.git");
+  const phase = "specs/001-replay/reviews/phase-1";
+  const progress = "src/progress.ts";
+  const material = `${phase}/replay-resolution-files/0.txt`;
+  const replacement = "reviewed resolution\n";
+  const env = {
+    PATH: process.env.PATH, LC_ALL: "C", GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null", GIT_ATTR_NOSYSTEM: "1", GIT_NO_REPLACE_OBJECTS: "1",
+  };
+  const gitAt = (cwd: string, ...args: string[]) => execFileSync("git", args, {
+    cwd, env, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
+  const git = (...args: string[]) => gitAt(source, ...args);
+  const write = (path: string, text: string) => {
+    const file = join(source, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  };
+  const commit = (title: string) => {
+    git("add", "--all");
+    git("commit", "--quiet", "-s", "-m", title);
+    return git("rev-parse", "HEAD");
+  };
+  try {
+    mkdirSync(source);
+    git("init", "--quiet", "--object-format=sha1", "--initial-branch=feature", "--template=");
+    git("config", "user.name", "Replay Fixture");
+    git("config", "user.email", "replay-fixture@example.test");
+    git("config", "commit.gpgsign", "false");
+    write(progress, "base\n");
+    const base = commit("start replay fixture");
+    write(progress, "historical parent\n");
+    const original = commit("retain historical fix parent");
+    write("test/fix.test.ts", "// Signed producer fixture\n");
+    const producer = commit("record the historical fix producer");
+
+    git("switch", "--quiet", "-c", "resolution", original);
+    write(progress, replacement);
+    commit("record the expected resolved tree independently");
+    const resolvedTree = git("rev-parse", "HEAD^{tree}");
+    const replacementBlob = git("rev-parse", `HEAD:${progress}`);
+
+    git("switch", "--quiet", "-c", "upstream", base);
+    write(progress, "upstream\n");
+    const upstream = commit("change the same path on upstream");
+    git("init", "--quiet", "--bare", "--template=", origin);
+    gitAt(origin, "fetch", "--quiet", "--no-tags", source, upstream);
+    gitAt(origin, "update-ref", "refs/heads/main", upstream);
+    git("remote", "add", "origin", origin);
+    git("update-ref", "refs/remotes/origin/main", upstream);
+
+    git("switch", "--quiet", "feature");
+    const merge = spawnSync("git", ["merge", "--no-commit", "--no-ff", upstream], {
+      cwd: source, env, timeout: 5000, encoding: "utf8",
+    });
+    expect(merge.status).toBe(1);
+    expect(git("diff", "--name-only", "--diff-filter=U")).toBe(progress);
+    write(progress, replacement);
+    commit("integrate upstream into the tested head");
+
+    if (admissionCase === "ordinary without declaration") {
+      write(`${phase}/base.sha`, `${base}\n`);
+      const head = commit("start the ordinary replay phase");
+      const declarationFile = `${phase}/replay-resolutions.json`;
+      expect(git("ls-tree", "--full-tree", "-z", head, "--", `:(literal)${declarationFile}`)).toBe("");
+      expect(existsSync(join(source, declarationFile))).toBe(false);
+      expect(git("status", "--porcelain")).toBe("");
+      const worktrees = git("worktree", "list", "--porcelain");
+
+      const replay = openFixReplay(source, join(source, phase), head);
+      try {
+        expect(replay).toBeUndefined();
+      } finally {
+        replay?.dispose();
+      }
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      expect(git("status", "--porcelain")).toBe("");
+      expect(git("worktree", "list", "--porcelain")).toBe(worktrees);
+      expect(existsSync(join(source, "reports", "story-evidence"))).toBe(false);
+      return temp;
+    }
+
+    const conflict = spawnSync("git", ["merge-tree", "--write-tree", "--no-messages", "-z", original, upstream], {
+      cwd: source, env, timeout: 5000, maxBuffer: 64 * 1024,
+    });
+    expect(conflict.status).toBe(1);
+    const stages = [base, original, upstream].map((revision, index) => ({
+      mode: "100644", blob: git("rev-parse", `${revision}:${progress}`), stage: index + 1, path: progress,
+    }));
+    const [rawTree, ...records] = conflict.stdout.toString("utf8").split("\0");
+    if (rawTree === undefined || !/^[a-f0-9]{40}$/.test(rawTree)) throw new Error("Missing raw conflict tree");
+    expect(records).toEqual([...stages.map(({ mode, blob, stage, path }) => `${mode} ${blob} ${String(stage)}\t${path}`), ""]);
+    const fix = {
+      label: "fix-1", producer, original, rawTree, resolvedTree, stages,
+      replacements: [{
+        mode: "100644", blob: replacementBlob, sha256: createHash("sha256").update(replacement).digest("hex"),
+        path: progress, file: material,
+      }],
+    };
+    let declaration = fix;
+    if (admissionCase === "stale stage") {
+      declaration = { ...fix, stages: stages.map((stage) => stage.stage === 2 ? { ...stage, blob: replacementBlob } : stage) };
+    } else if (admissionCase === "wrong replacement digest") {
+      const wrongDigest = createHash("sha256").update("different reviewed bytes\n").digest("hex");
+      expect(wrongDigest).not.toBe(fix.replacements[0]?.sha256);
+      declaration = { ...fix, replacements: fix.replacements.map((item) => ({ ...item, sha256: wrongDigest })) };
+    } else if (admissionCase === "wrong resolved tree") {
+      const originalTree = git("rev-parse", `${original}^{tree}`);
+      expect(originalTree).not.toBe(resolvedTree);
+      declaration = { ...fix, resolvedTree: originalTree };
+    }
+    write(material, replacement);
+    write(`${phase}/replay-upstream.sha`, `${upstream}\n`);
+    write(`${phase}/replay-resolutions.json`, `${JSON.stringify({ version: 1, upstream, fixes: [declaration] })}\n`);
+    const head = commit("declare the reviewed replay resolution");
+
+    if (admissionCase === "moved live main") {
+      gitAt(origin, "update-ref", "refs/heads/main", base, upstream);
+      expect(() => {
+        openFixReplay(source, join(source, phase), head)?.dispose();
+      }).toThrow("replay resolutions must match the live origin main and exact source HEAD");
+      expect(gitAt(origin, "rev-parse", "refs/heads/main")).toBe(base);
+      expect(git("rev-parse", "refs/remotes/origin/main")).toBe(upstream);
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      expect(git("status", "--porcelain")).toBe("");
+      return temp;
+    }
+
+    if (admissionCase === "untracked protected scope") {
+      const scope = `${phase}/test-scope.txt`;
+      write(scope, "test/fix.test.ts\n");
+      try {
+        expect(git("ls-tree", "--full-tree", "-z", "HEAD", "--", `:(literal)${scope}`)).toBe("");
+        expect(git("status", "--porcelain")).toBe(`?? ${scope}`);
+        expect(() => {
+          openFixReplay(source, join(source, phase), head)?.dispose();
+        }).toThrow("invalid Git NUL record");
+      } finally {
+        rmSync(join(source, scope));
+      }
+      expect(gitAt(origin, "rev-parse", "refs/heads/main")).toBe(upstream);
+      expect(git("rev-parse", "refs/remotes/origin/main")).toBe(upstream);
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      expect(git("status", "--porcelain")).toBe("");
+      return temp;
+    }
+
+    if (admissionCase === "uncontrolled source objects" || admissionCase === "uncontrolled source attributes") {
+      const relativeMarker = admissionCase === "uncontrolled source objects" ? "objects/info/alternates" : "info/attributes";
+      const marker = git("rev-parse", "--path-format=absolute", "--git-path", relativeMarker);
+      expect(marker).toBe(join(source, ".git", relativeMarker));
+      const markerParent = dirname(marker);
+      mkdirSync(markerParent, { recursive: true });
+      expect(realpathSync(markerParent)).toBe(markerParent);
+      writeFileSync(marker, "", { flag: "wx" });
+      try {
+        expect(git("rev-parse", "HEAD")).toBe(head);
+        expect(git("rev-parse", "refs/remotes/origin/main")).toBe(upstream);
+        expect(gitAt(origin, "rev-parse", "refs/heads/main")).toBe(upstream);
+        expect(git("status", "--porcelain")).toBe("");
+        expect(() => {
+          openFixReplay(source, join(source, phase), head)?.dispose();
+        }).toThrow("uncontrolled source Git object or merge configuration");
+      } finally {
+        rmSync(marker);
+      }
+      expect(existsSync(marker)).toBe(false);
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      expect(git("status", "--porcelain")).toBe("");
+      return temp;
+    }
+
+    const replay = openFixReplay(source, join(source, phase), head);
+    if (replay === undefined) throw new Error("Expected committed replay resolution admission");
+    let privateGit: string | undefined;
+    try {
+      privateGit = replay.git(["rev-parse", "--absolute-git-dir"]).trim();
+      expect(privateGit).not.toBe(join(source, ".git"));
+      expect(replay.provenance.origin).toBe(origin);
+      if (admissionCase === "admit") {
+        const executable = replay.provenance.executable;
+        expect(realpathSync(executable)).toBe(executable);
+        const provenance = {
+          executable,
+          origin,
+          sha256: createHash("sha256").update(readFileSync(executable)).digest("hex"),
+          version: git("version", "--build-options"),
+        };
+        expect(replay.provenance).toEqual(provenance);
+        const declarationDigest = createHash("sha256").update(
+          readFileSync(join(source, phase, "replay-resolutions.json")),
+        ).digest("hex");
+        expect(replay.context.identity).toBe(storyEvidenceKey({ head, upstream, provenance, declaration: declarationDigest }));
+        const { workerEnvironment } = replay.context;
+        expect(workerEnvironment).toMatchObject({ ...env, CI: "true" });
+        expect(Object.keys(workerEnvironment).filter((key) => key.startsWith("GIT_")).sort())
+          .toEqual(Object.keys(env).filter((key) => key.startsWith("GIT_")).sort());
+      }
+      expect(replay.upstream).toBe(upstream);
+      expect(replay.fixes).toEqual([declaration]);
+
+      const [entry] = replay.fixes;
+      if (entry === undefined) throw new Error("Expected admitted fix declaration");
+      if (admissionCase === "stale stage") {
+        expect(() => replay.project(entry)).toThrow("declared raw merge tree or exact conflict stages disagree");
+      } else if (admissionCase === "changed material") {
+        const edited = "unlisted resolution\n";
+        expect(Buffer.byteLength(edited)).toBe(Buffer.byteLength(replacement));
+        write(material, edited);
+        try {
+          expect(() => replay.project(entry)).toThrow("working replay resolution input differs from committed HEAD");
+        } finally {
+          write(material, replacement);
+        }
+      } else if (admissionCase === "wrong replacement digest") {
+        expect(() => replay.project(entry)).toThrow("committed replacement byte digest disagrees");
+      } else if (admissionCase === "wrong resolved tree") {
+        expect(() => replay.project(entry)).toThrow("resolved tree or changed paths disagree");
+      } else {
+        const projected = replay.project(entry);
+        expect(projected).toMatchObject({
+          ...fix, upstream, status: "admitted",
+          conflict: { exit: 1, sha256: createHash("sha256").update(conflict.stdout).digest("hex") },
+        });
+        expect(replay.git(["show", "-s", "--format=%T %P", projected.snapshot]).trim()).toBe(
+          `${resolvedTree} ${original} ${upstream}`,
+        );
+        expect(replay.git(["show", `${projected.snapshot}:${progress}`])).toBe(replacement);
+      }
+      if (admissionCase === "stale live tracking ref") {
+        git("update-ref", "refs/remotes/origin/main", base, upstream);
+        try {
+          expect(gitAt(origin, "rev-parse", "refs/heads/main")).toBe(upstream);
+          expect(git("rev-parse", "refs/remotes/origin/main")).toBe(base);
+          expect(git("rev-parse", "HEAD")).toBe(head);
+          expect(() => { replay.assertLive(); }).toThrow("replay resolutions must match the live origin main and exact source HEAD");
+        } finally {
+          git("update-ref", "refs/remotes/origin/main", upstream, base);
+        }
+      }
+      replay.assertLive();
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      expect(git("status", "--porcelain")).toBe("");
+      expect(git("worktree", "list", "--porcelain").split("\n").filter((line) => line.startsWith("worktree "))).toEqual([
+        `worktree ${source}`,
+      ]);
+      expect(existsSync(join(source, "reports", "story-evidence"))).toBe(false);
+    } finally {
+      replay.dispose();
+    }
+    expect(privateGit).toBeDefined();
+    expect(existsSync(privateGit)).toBe(false);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+  return temp;
+}
+
+it("admits, projects and disposes an exact fix-parent conflict with real Git", () => {
+  expect(existsSync(exerciseAdmission("admit"))).toBe(false);
+}, 15_000);
+
+it("rejects a stale declared conflict stage before projecting the fix", () => {
+  expect(existsSync(exerciseAdmission("stale stage"))).toBe(false);
+}, 15_000);
+
+it("rejects an equal-length working edit to the reviewed replacement", () => {
+  expect(existsSync(exerciseAdmission("changed material"))).toBe(false);
+}, 15_000);
+
+it("rejects a moved live bare main while source pins still match", () => {
+  expect(existsSync(exerciseAdmission("moved live main"))).toBe(false);
+}, 15_000);
+
+it("rejects a wrong digest for the exact committed replacement bytes", () => {
+  expect(existsSync(exerciseAdmission("wrong replacement digest"))).toBe(false);
+}, 15_000);
+
+it("rejects an incorrect resolved tree with the exact replacement paths", () => {
+  expect(existsSync(exerciseAdmission("wrong resolved tree"))).toBe(false);
+}, 15_000);
+
+it("rejects untracked protected test scope alongside the committed resolution", () => {
+  expect(existsSync(exerciseAdmission("untracked protected scope"))).toBe(false);
+}, 15_000);
+
+it("rejects tracking ref drift after admission while source HEAD and live bare main still match", () => {
+  expect(existsSync(exerciseAdmission("stale live tracking ref"))).toBe(false);
+}, 15_000);
+
+it("rejects an empty source alternate-object marker before replay projection", () => {
+  expect(existsSync(exerciseAdmission("uncontrolled source objects"))).toBe(false);
+}, 15_000);
+
+it("rejects an empty source Git attributes file before replay projection", () => {
+  expect(existsSync(exerciseAdmission("uncontrolled source attributes"))).toBe(false);
+}, 15_000);
+
+it("keeps an ordinary clean phase without a replay declaration unchanged", () => {
+  expect(existsSync(exerciseAdmission("ordinary without declaration"))).toBe(false);
+}, 15_000);

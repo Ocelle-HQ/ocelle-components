@@ -773,3 +773,170 @@ it.each([
   });
   expect(checks.filter(({ check }) => check.mode === "base" || check.mode === "fix")).toEqual([]);
 });
+
+type DecodedPhaseReplay = NonNullable<ReturnType<NonNullable<PhaseTools["openFixReplay"]>>>;
+type FixRoleFixture = "eligible" | "protected scaffold" | "fix parent outside scaffold"
+  | "different sign-off" | "different upstream" | "missing producer red";
+
+function declaredFixFixture(change: FixRoleFixture) {
+  const test = pinnedFixture();
+  const actualAuthor = "Replay Fixture <fixture@example.test>";
+  const otherSigner = "Other Fixture <other@example.test>";
+  const path = "src/progress.ts";
+  const entry: DecodedPhaseReplay["fixes"][number] = {
+    label: "fix-1", producer: fix, original: fixParent, rawTree: mergedTree, resolvedTree: "6".repeat(40),
+    stages: [1, 2, 3].map((stage) => ({ mode: "100644", blob: "7".repeat(40), stage, path })),
+    replacements: [{ mode: "100644", blob: "8".repeat(40), sha256: "9".repeat(64), path,
+      file: `${feature}/reviews/phase-1/replay-resolution-files/0.txt` }],
+  };
+  test.files.set(join(dir, "red-commits"), `phase ${initial}\nfix-1 ${fix}\n`);
+  if (change === "protected scaffold") test.files.set(join(dir, "scaffold.sha"), fixParent + "\n");
+  if (change === "fix parent outside scaffold") {
+    test.files.set(join(dir, "scaffold.sha"), scaffold + "\n");
+    test.stale.add(`${scaffold}:${fixParent}`);
+  }
+  if (change === "missing producer red") test.statuses.set(`red:${fix}`, result("green"));
+
+  const events: string[] = [];
+  const git: PhaseTools["git"] = (args, input) => {
+    if (args.join(" ") === `rev-list --parents -1 ${fix}`) return `${fix} ${fixParent}\n`;
+    if (args.join(" ") === `show -s --format=%an <%ae>%x00%(trailers:key=Signed-off-by,valueonly,unfold) ${fix}`) {
+      const signer = change === "different sign-off" ? otherSigner : actualAuthor;
+      return `${actualAuthor}\0${signer}\n`;
+    }
+    return test.tools.git(args, input);
+  };
+  const declaredUpstream = change === "different upstream" ? "a".repeat(40) : upstream;
+  const context: DecodedPhaseReplay["context"] = {
+    identity: "ordinary reviewed phase fixture",
+    git,
+    workerGit: () => { throw new Error("phase fixture does not start a worker"); },
+    workerEnvironment: { CI: "true" },
+  };
+  const provenance = { executable: "fixture-git", origin: "fixture-origin", sha256: "b".repeat(64), version: "fixture-version" };
+  const replay: DecodedPhaseReplay = {
+    git, context, provenance, upstream: declaredUpstream, fixes: [entry],
+    project: (declared) => {
+      events.push("project");
+      return { ...declared, snapshot: virtualFix, upstream: declaredUpstream, status: "admitted",
+        conflict: { exit: 1, sha256: "c".repeat(64) } };
+    },
+    assertLive: () => { events.push("verify live"); },
+    dispose: () => { events.push("dispose"); },
+  };
+  const tools: PhaseTools = {
+    ...test.tools,
+    openFixReplay: () => replay,
+    runCheck: (check, command) => {
+      events.push(check.mode);
+      return test.tools.runCheck(check, command);
+    },
+  };
+  return { ...test, tools, events, entry, context, provenance };
+}
+
+describe("phase checks with decoded ordinary fix resolutions", () => {
+  it("uses the verified producer and dispatches only declared material to the projected fix", async () => {
+    const { tools, checks, outputs, events, entry, context, provenance } = declaredFixFixture("eligible");
+
+    await checkPhase(request, tools);
+
+    expect(events).toEqual(["red", "red", "project", "base", "fix", "head", "verify live", "dispose"]);
+    expect(checks.map(({ check }) => [check.mode, check.revision, check.resolvedFixPaths])).toEqual([
+      ["red", initial, undefined], ["red", fix, undefined], ["base", anchor, undefined],
+      ["fix", virtualFix, entry.replacements], ["head", head, undefined],
+    ]);
+    expect(checks.map(({ check }) => check.replay)).toEqual([context, context, context, context, context]);
+    expect(checks.find(({ check }) => check.mode === "fix")?.check).toMatchObject({ overlay: head, expected: [second] });
+    expect(outputs).toMatchObject([{ filename: verdict, output: {
+      status: "pass", problems: [], replay_upstream: upstream, replayProvenance: provenance,
+      replayResolutions: [{ ...entry, status: "admitted", snapshot: virtualFix }],
+      focused: { fixes: [{ label: "fix-1", base: fixParent }], head: { evidence: { status: "green" } } },
+    } }]);
+  });
+
+  async function checkMixedFixOrder(projectedFirst: boolean) {
+    const { tools, files, known, stale, statuses, checks, events, outputs, entry, context } = declaredFixFixture("eligible");
+    const ordinary = "ab".repeat(20);
+    const ordinaryParent = "cd".repeat(20);
+    const projectedLabel = projectedFirst ? "fix-1" : "fix-2";
+    const fixesInLedgerOrder: readonly [string, string] = projectedFirst ? [fix, ordinary] : [ordinary, fix];
+    const ordinaryAssertion: Assertion = {
+      ...first, test: "keeps the ordinary fix", source: { text: "expect(value).toBe(ordinary);", occurrence: 1, line: 3 },
+    };
+    known.add(ordinary);
+    known.add(ordinaryParent);
+    stale.add(`${ordinary}:${upstream}`);
+    files.set(join(dir, "red-commits"), `phase ${initial}\nfix-1 ${fixesInLedgerOrder[0]}\nfix-2 ${fixesInLedgerOrder[1]}\n`);
+    statuses.set(`red:${ordinary}`, result("red", [ordinaryAssertion]));
+    statuses.set(`fix:${ordinaryParent}`, result("red", [ordinaryAssertion]));
+
+    await checkPhase(request, {
+      ...tools,
+      openFixReplay: (cwd, phaseDir, current) => {
+        const replay = tools.openFixReplay?.(cwd, phaseDir, current);
+        if (replay === undefined) throw new Error("expected the declared replay fixture");
+        return {
+          ...replay,
+          fixes: [{ ...entry, label: projectedLabel }],
+          git: (args, input) => args.join(" ") === `rev-parse ${ordinary}^`
+            ? `${ordinaryParent}\n`
+            : replay.git(args, input),
+        };
+      },
+    });
+
+    expect(events).toEqual(["red", "red", "red", "project", "base", "fix", "fix", "head", "verify live", "dispose"]);
+    expect(checks.filter(({ check }) => check.mode === "red").map(({ check }) => check.revision))
+      .toEqual([initial, ...fixesInLedgerOrder]);
+    const projectedCheck = [virtualFix, head, entry.replacements, [second], context];
+    const ordinaryCheck = [ordinaryParent, head, undefined, [ordinaryAssertion], context];
+    expect(checks.filter(({ check }) => check.mode === "fix").map(({ check }) =>
+      [check.revision, check.overlay, check.resolvedFixPaths, check.expected, check.replay]))
+      .toEqual(projectedFirst ? [projectedCheck, ordinaryCheck] : [ordinaryCheck, projectedCheck]);
+    return { outputs, ordinaryParent };
+  }
+
+  it("dispatches a declared projection and an ordinary fix to their respective parents", async () => {
+    const { outputs, ordinaryParent } = await checkMixedFixOrder(true);
+    expect(outputs).toMatchObject([{ filename: verdict, output: {
+      status: "pass", problems: [],
+      replayResolutions: [{ label: "fix-1", snapshot: virtualFix }],
+      focused: { fixes: [{ label: "fix-1", base: fixParent }, { label: "fix-2", base: ordinaryParent }] },
+    } }]);
+  });
+
+  it("dispatches an ordinary fix before a later declared projection", async () => {
+    const { outputs, ordinaryParent } = await checkMixedFixOrder(false);
+    expect(outputs).toMatchObject([{ filename: verdict, output: {
+      status: "pass", problems: [],
+      replayResolutions: [{ label: "fix-2", snapshot: virtualFix }],
+      focused: { fixes: [{ label: "fix-1", base: ordinaryParent }, { label: "fix-2", base: fixParent }] },
+    } }]);
+  });
+
+  it.each([
+    { change: "protected scaffold", reason: "declared replay resolution does not target an eligible exact fix parent" },
+    { change: "fix parent outside scaffold", reason: "declared replay resolution does not target an eligible exact fix parent" },
+    { change: "different sign-off", reason: "declared replay resolution producer is missing its exact author sign-off" },
+    { change: "different upstream", reason: "replay resolutions require a committed main pin and red ledger" },
+  ] as const)("refuses $change before running any lane and disposes admission", async ({ change, reason }) => {
+    const { tools, checks, outputs, events } = declaredFixFixture(change);
+
+    await expect(checkPhase(request, tools)).rejects.toThrow(reason);
+
+    expect(checks).toEqual([]);
+    expect(outputs).toEqual([]);
+    expect(events).toEqual(["dispose"]);
+  });
+
+  it("refuses projection when the exact fix producer did not reproduce a red", async () => {
+    const { tools, checks, outputs, events } = declaredFixFixture("missing producer red");
+
+    await expect(checkPhase(request, tools)).rejects.toThrow("declared replay resolution does not match an exact verified fix parent");
+
+    expect(checks.map(({ check }) => [check.mode, check.revision])).toEqual([["red", initial], ["red", fix]]);
+    expect(outputs).toEqual([]);
+    expect(events).toEqual(["red", "red", "dispose"]);
+  });
+});
