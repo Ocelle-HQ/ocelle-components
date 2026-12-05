@@ -1,0 +1,115 @@
+name: Tooltip Phase 1 full Mutation evidence
+on:
+  push:
+    branches:
+      - evidence/064-phase1-full-mutation-09dd
+permissions:
+  contents: read
+concurrency:
+  group: 064-phase1-full-mutation-09dd
+  cancel-in-progress: false
+
+jobs:
+  tooltip-phase-mutation:
+    if: >-
+      github.repository == 'Ocelle-HQ/ocelle-components' &&
+      github.run_attempt == 1 &&
+      github.actor == 'MOES-Media' &&
+      github.event.created == true
+    name: Tooltip Phase 1 Mutation observation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      SUBJECT: 09dd69701fceecfce656c2dfb39c93ad50b09748
+      SUBJECT_TREE: 7f328c90868237a11392a23257eb1ef4cfc43f38
+      PHASE_BASE: a71681895a15b788b7b8e1df75839f2b0fcc76d2
+      REQUIRED_RUN: '47477834407'
+      REQUIRED_MERGE: 09dd69701fceecfce656c2dfb39c93ad50b09748
+      REQUIRED_RECEIPT: 2d7e9f6cd49d037026a4dd942a4ec84641b1a329
+      REQUIRED_BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+      REQUIRED_HEAD: 3d5cb2edf03a760dd177d7b56967af18cc13562d
+      PLANTS_HOSTED_RECEIPT: 9c69eb388d60a738828635405e4e1787cbf69e85
+      PLANTS_LIST_RECEIPT: 275fa4b2c51289dd56371fc4c3a2b937a6365d51
+      CARRIER_REF: refs/heads/evidence/064-phase1-full-mutation-09dd
+    steps:
+      - name: Admit the dedicated first-push event
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REPOSITORY_ID" = 1442951599
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_ACTOR" = MOES-Media
+          test "$GITHUB_ACTOR_ID" = 34285209
+          test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/064-phase1-full-mutation.yml@$CARRIER_REF"
+          jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+            .after == $sha and .ref == $ref
+            and .before == "0000000000000000000000000000000000000000"
+            and .created == true and .deleted == false and .forced == false
+            and .repository.full_name == "Ocelle-HQ/ocelle-components" and .repository.id == 1442951599
+            and .sender.login == "MOES-Media" and .sender.id == 34285209
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+      - name: Check out the workflow revision for provenance
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind the workflow revision and the single added file
+        shell: bash
+        run: |
+          set -euo pipefail
+          workflow=.github/workflows/064-phase1-full-mutation.yml
+          parents=$(git rev-list --parents -1 HEAD)
+          changed=$(git diff-tree -r --no-commit-id --name-status HEAD)
+          blob=$(git rev-parse --verify "HEAD:$workflow")
+          actual=$(git hash-object --no-filters -- "$workflow")
+          test "$parents" = "$GITHUB_WORKFLOW_SHA $SUBJECT"
+          test "$changed" = "$(printf 'A\t%s' "$workflow")"
+          test "$blob" = "$actual"
+          printf 'Tooltip Phase 1 workflow carrier=%s blob=%s\n' "$GITHUB_WORKFLOW_SHA" "$blob"
+      - name: Check out the exact phase candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 09dd69701fceecfce656c2dfb39c93ad50b09748
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the exact subject before setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse --verify HEAD)
+          tree=$(git rev-parse --verify 'HEAD^{tree}')
+          test "$head" = "$SUBJECT"
+          test "$tree" = "$SUBJECT_TREE"
+          parents=$(git rev-list --parents -1 HEAD)
+          test "$parents" = "$REQUIRED_MERGE $REQUIRED_BASE $REQUIRED_HEAD"
+      - name: Provision stock pinned tools and dependencies
+        uses: ./.github/actions/setup
+      - name: Run stock Mutation against the recorded phase base
+        timeout-minutes: 325
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse --verify HEAD)
+          tree=$(git rev-parse --verify 'HEAD^{tree}')
+          phase_base=$(cat specs/064-tooltip-button-trigger/reviews/phase-1/base.sha)
+          checkout_status=$(git status --porcelain --untracked-files=all)
+          test "$head" = "$SUBJECT"
+          test "$tree" = "$SUBJECT_TREE"
+          parents=$(git rev-list --parents -1 HEAD)
+          test "$parents" = "$REQUIRED_MERGE $REQUIRED_BASE $REQUIRED_HEAD"
+          test "$phase_base" = "$PHASE_BASE"
+          test -z "$checkout_status"
+          git merge-base --is-ancestor "$PHASE_BASE" HEAD
+          printf 'Tooltip Phase 1 Mutation head=%s tree=%s base=%s\n' "$head" "$tree" "$phase_base"
+          printf 'Required CI history run=%s merge=%s receipt=%s\n' \
+            "$REQUIRED_RUN" "$REQUIRED_MERGE" "$REQUIRED_RECEIPT"
+          printf 'Separate Plants receipts hosted=%s affected-list=%s\n' \
+            "$PLANTS_HOSTED_RECEIPT" "$PLANTS_LIST_RECEIPT"
+          exec pnpm run gate:mutation -- --base "$PHASE_BASE"
