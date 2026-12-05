@@ -1,0 +1,62 @@
+name: Isolated T029 stock Mutation observation
+on:
+  push:
+    branches: [ci/095-t029-stock-20986f73]
+
+permissions:
+  contents: read
+
+jobs:
+  stock:
+    name: Stock T029 single row
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      PAYLOAD: 20986f737b2ee0ae14130434f7678dce5ba0c841
+      PAYLOAD_TREE: 7173f264a42fa406be36e84bee3aa0d319ce3179
+      BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+      CARRIER_WORKFLOW: .github/workflows/issue-95-t029-stock.yml
+      CAPTURE: tooling/speckit/bin/issue-95-t029-stock.mjs
+      CAPTURE_TEST: tooling/speckit/test/issue-95-t029-stock.test.mjs
+      CAPTURE_BLOB: 8d149a5ba8cc067df3faecc6750f9be8246b2515
+      CAPTURE_TEST_BLOB: 0820ef785cc14a036e6b115dbb4f83ec2569304a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PAYLOAD }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Admit exact payload and one-shot carrier
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID/$GITHUB_EVENT_NAME/$GITHUB_REF/$GITHUB_RUN_ATTEMPT" \
+            = '1442951599/push/refs/heads/ci/095-t029-stock-20986f73/1'
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_WORKFLOW@$GITHUB_REF"
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P "$GITHUB_SHA")" = "$PAYLOAD"
+          test "$(git rev-parse HEAD)" = "$PAYLOAD"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$PAYLOAD_TREE"
+          git merge-base --is-ancestor "$BASE" HEAD
+          test -z "$(git status --porcelain)"
+          diff -u <(printf 'A\t%s\n' "$CARRIER_WORKFLOW" "$CAPTURE" "$CAPTURE_TEST") \
+            <(git diff --name-status --no-renames "$PAYLOAD" "$GITHUB_SHA")
+          test "$ImageOS/$RUNNER_OS/$RUNNER_ARCH" = ubuntu24/Linux/X64
+          [[ "$ImageVersion" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+          test "$(git rev-parse "$GITHUB_SHA:$CAPTURE")" = "$CAPTURE_BLOB"
+          test "$(git rev-parse "$GITHUB_SHA:$CAPTURE_TEST")" = "$CAPTURE_TEST_BLOB"
+          git show "$GITHUB_SHA:$CAPTURE" > "$RUNNER_TEMP/issue-95-t029-stock.mjs"
+      - uses: ./.github/actions/setup
+      - name: Run exact ordinary T029 and capture bounded evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object --no-filters "$RUNNER_TEMP/issue-95-t029-stock.mjs")" = "$CAPTURE_BLOB"
+          node "$RUNNER_TEMP/issue-95-t029-stock.mjs"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: issue-95-t029-stock-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/issue-95-t029-public/
+          if-no-files-found: warn
+          retention-days: 7
