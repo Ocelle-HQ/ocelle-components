@@ -1,0 +1,9 @@
+# T004 resumption against current main
+
+Issue #109 is assigned to MOES-Media and the backlog session recorded its claim. The approved mission 038 branch was found at `be87feddf8b96ba15319340ca7dce144cb9d6ad6`, with T001–T003 complete and T004 open. The earlier component drafts #83–#85 are closed and unmerged. [Claim](https://github.com/Ocelle-HQ/ocelle-components/issues/109#issuecomment-7433018603)
+
+The private merge `06fbdc8eee4a3899a1b28e65c1be7591f22e07f0` has tree `1fc0d51241c910d6a1538690a3257d3a37509777` and ordered parents `be87fedd` and current main `bba4a28d`. Independent review verified the sole conflict in the elements changelog. The resolution adds the exact mission 038 entry before the existing #57 entry. Removing the mission entry yields current main's changelog byte for byte. The Phase 1 top-bar source, scoped tests, fixture files and pinned capture image input match the historical branch exactly.
+
+The earlier final receipt workflow exported the canonical report from its companion validation run for `be87fedd`. The companion's replay and changed-source Mutation, strict CSP, Visual on both engines, and Axe checks succeeded. Its Plants plan and aggregate failed, and the shard stage was skipped. The export only confirmed the replay report it retrieved. [Historical validation](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46092973214) · [Historical report export](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46093632525)
+
+T004 still requires fresh exact replay against the pinned Phase 1 base, the inherited menu and actions evidence, actual changed-source Mutation output, strict CSP, Visual, and current lane verification. Current main changed the lockfile, CI and canonical replay tooling. The historical workflow outcomes prove only the old allocation. T004 and the later phases remain open.
