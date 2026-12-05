@@ -1,0 +1,25 @@
+{
+  "head": "5ee87efbea65be3ba54402288ea21b7e2ca964ba",
+  "canonicalRawSHA256": "36707adaa0c6d18b32677251c1106404464bf9021e6177aa3803226b89705131",
+  "canonicalCold": true,
+  "producerIdentities": 140,
+  "scaffoldIdentities": 140,
+  "stockHeadCases": 249,
+  "stockHeadFiles": {
+    "gates/gates/test/mutation-first-use-acquire.test.ts": 5,
+    "gates/gates/test/mutation-first-use-actions.test.ts": 62,
+    "gates/gates/test/mutation-first-use-attempt.test.ts": 60,
+    "gates/gates/test/mutation-first-use-provenance.test.ts": 110,
+    "gates-integration/gates/test/integration/mutation-first-use-acquire-entry.test.ts": 12
+  },
+  "stockNativeReportSHA256": {
+    "gates": "e08fb376f4eaaaf8c657c42a76689f6d7ab2c9bc97bb68417f5c9674e34e1508",
+    "gates-integration": "6cb8d72dcea57697c9598fdf6369f66ba1fa2873801f34f5a1e8d771da21a307"
+  },
+  "coldLaneLogSHA256": {
+    "red": "ace5baf16c8b3d31777c48e7885d257d7d8c3414da275d74ed7500b148dbfdff",
+    "base": "48f2e0fa8c4429d712a014d6c9bde68a84761288c547d88dd64454992cc17104",
+    "scaffold": "3fe33e7927d2fe1884ed94598aeb73554c0232037e67310d8188d17b5003e153",
+    "head": "80178d9caab5a01e61f4d610aef791f730cb95dc3e8a38606f57f38856d5c258"
+  }
+}
