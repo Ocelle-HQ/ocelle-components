@@ -28,7 +28,7 @@ export const Vertical: StoryObj = { render: () => rail(' label="Personal"', prim
 export const DividerAtEnd: StoryObj = {
   render: () => `<div data-story="rail-items"><div data-story="rail-tall">
     <ocelle-personal-rail label="Personal" divider-at-end>${primary}
-      <a href="#settings" slot="bottom" aria-label="Settings">Se</a>
+      <a href="#settings" slot="bottom">Settings</a>
     </ocelle-personal-rail>
   </div></div>`,
 };
