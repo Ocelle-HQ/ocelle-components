@@ -366,6 +366,28 @@ describe("authenticated first-use Actions acquisition", () => {
     expect(test.requests.at(-1)?.path).toBe(logBlob);
   });
 
+  it.each([
+    { label: "partial content", status: 206, header: "content-range", value: "bytes 0-5/12" },
+    { label: "oversized length", status: 200, header: "content-length", value: String(4 * 1024 * 1024 + 1) },
+  ])("cancels the unread job log body for $label", async ({ status, header, value }) => {
+    const test = fixture();
+    let cancellations = 0;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("prefix"));
+        controller.close();
+      },
+      cancel() { cancellations += 1; },
+    });
+    test.routes.set(logBlob, () => new Response(body, { status, headers: { [header]: value } }));
+
+    expect(await test.collect()).toEqual({ ok: false, reason: "log" });
+    expect(cancellations).toBe(1);
+    expect(test.requests.map(({ path }) => path)).toEqual([
+      root, runPath, attempt, jobsPath + "1", artifactsPath + "1", artifactPath, logPath, logBlob,
+    ]);
+  });
+
   it("classifies an unavailable ZIP independently after the exact job log", async () => {
     const test = fixture();
     test.routes.set(zipBlob, () => new Response("", { status: 403 }));
