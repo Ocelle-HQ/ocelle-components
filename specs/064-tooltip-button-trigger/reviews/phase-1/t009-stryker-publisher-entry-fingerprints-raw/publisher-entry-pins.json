@@ -1,0 +1,54 @@
+{
+  "entries": {
+    "cliImplementation": {
+      "bytes": 15818,
+      "matchingLocalInstalledBytes": true,
+      "officialProvisioningComparison": "not-observed",
+      "packageRelativePath": "dist/src/stryker-cli.js",
+      "sha256": "932149a148d9c54d3ec3554f2658d994f352617311d6e1daadec68f34d9d9da6"
+    },
+    "coreManifest": {
+      "bytes": 3136,
+      "matchingLocalInstalledBytes": true,
+      "officialProvisioningComparison": "matched",
+      "packageRelativePath": "package.json",
+      "sha256": "1b4b304cebbc3927f5e5d93b8c2e4a21c23c64de48fe4ab22988d3fffadccba2"
+    },
+    "implementationIndex": {
+      "bytes": 213,
+      "matchingLocalInstalledBytes": true,
+      "officialProvisioningComparison": "not-observed",
+      "packageRelativePath": "dist/src/index.js",
+      "sha256": "f89012348f49ae351445abfc6c892c6618ae4173ed2cb852542ecd35b455a123"
+    },
+    "launcher": {
+      "bytes": 158,
+      "matchingLocalInstalledBytes": true,
+      "officialProvisioningComparison": "matched",
+      "packageRelativePath": "bin/stryker.js",
+      "sha256": "68ff1362368a0cf3d26c4b76955667dff7bf08baffc68d2ffd9bdd0cf6dbbd89"
+    },
+    "strykerImplementationEntry": {
+      "bytes": 4267,
+      "matchingLocalInstalledBytes": true,
+      "officialProvisioningComparison": "not-observed",
+      "packageRelativePath": "dist/src/stryker.js",
+      "sha256": "40aad2f8b42dd95e4732d5d0aefb9c528f5e3ffae457f00399b146c429210252"
+    }
+  },
+  "lockBlob": "7b883ac9dbdd3866f907a7102f401575bb1f1a69",
+  "lockSha256": "4a321a83271ee06f40536fda029886640d5ecc89348857e5174957bbc98c3a9c",
+  "officialProvisioningManifestSha256": "fa855767aff92230a92da59d674793a9fb0e191f989e88dc9cdce2fc0e286829",
+  "package": "@stryker-mutator/core",
+  "scope": "publisher-core-entry-fingerprints-only",
+  "subject": "09dd69701fceecfce656c2dfb39c93ad50b09748",
+  "tarball": {
+    "bytes": 299881,
+    "declaredUncompressedBytes": 1230542,
+    "lockedIntegrity": "sha512-4xJAOCw9utJMLyrTk9gINi434tBxnyuwt8lU/InyoKagKd2/zh/2ui7ncWoD0qZeJrxClYzblg8iUh5ewBAB3Q==",
+    "members": 631,
+    "sha256": "a879881206a74a610fd922039a2c0289f38b33db687d415e847d6ea81e3c1d0e",
+    "url": "https://registry.npmjs.org/@stryker-mutator/core/-/core-10.1.1.tgz"
+  },
+  "version": "10.1.1"
+}
