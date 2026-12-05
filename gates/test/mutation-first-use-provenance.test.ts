@@ -119,7 +119,11 @@ describe("first-use producer provenance", () => {
   });
 
   it.each([
-    { parents: [pins.prHead, pins.prBase] }, { merge: pins.sourceHead }, { mergeTree: pins.sourceTree },
+    { parents: [pins.prHead, pins.prBase] },
+    { parents: [pins.prBase, pins.prHead, pins.sourceHead] },
+    { parents: [pins.sourceBase, pins.prHead] },
+    { parents: [pins.prBase, pins.sourceHead] },
+    { merge: pins.sourceHead }, { mergeTree: pins.sourceTree },
     { sourceHead: pins.prHead }, { sourceBaseIsAncestor: false }, { workflowBlob: pins.sourceTree },
     { ref: "refs/heads/main" }, { sourceTree: pins.mergeTree }, { pr: 64 },
   ])("rejects a different executable checkout or carrier proof %j", (change) => {
