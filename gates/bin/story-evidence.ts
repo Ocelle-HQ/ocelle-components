@@ -678,7 +678,7 @@ function verifyReplayTree(
   return { snapshot: replaySnapshot(tools.git, tree, original, upstream), conflict: { exit: 1, sha256: digest(transcript) } };
 }
 
-function openFixReplay(cwd: string, dir: string, current: string): FixReplay | undefined {
+export function openFixReplay(cwd: string, dir: string, current: string): FixReplay | undefined {
   const path = relative(cwd, join(dir, fixReplayFile));
   const filename = join(cwd, path);
   // Preserve the ordinary route and its existing Git behavior when there is no declaration.
