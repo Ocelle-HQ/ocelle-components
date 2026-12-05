@@ -1,0 +1,10 @@
+.specify/extensions/story/scripts/tdd-check.sh	9074f6e9e452e91c2a3e0648e78c69f11f902f72
+gates/bin/story-evidence.ts	d2b320a6a7af08e7dce7689470b6cc92195ab8cd
+gates/lib/story-replay-resolution.ts	57b9a6b10e872767070065e3e109a7f85b19c4e1
+gates/test/integration/story-fix-parent-resolution.test.ts	55b5b8cfe72c289b3571f88ff6a7fbe6fa948524
+gates/test/story-replay.test.ts	2993b82981b8059ffa3c9fb1c2664d8368affea5
+gates/test/story-phase.test.ts	9211e493cbc894f0702f690b8bd92c3921b5a2e0
+gates/test/story-replay-resolution.test.ts	53154e5a230f35aa07cd850a5257df496b2ce1de
+gates/test/integration/story-redaction.test.ts	40180b1b72a82f4d6c8e4c6c7714d5a689adee09
+gates/test/integration/test-workflow-evidence.test.ts	ec81e6b3c1115141f8a9830a04617f1c0fbb034c
+gates/test/story-replay-admission.test.ts	c5569809912e9780a2a0767c4f18ccc40419c96e
