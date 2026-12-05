@@ -304,6 +304,16 @@ describe("first-use producer ZIP integrity", () => {
     { field: "CRC", offset: 14 },
     { field: "compressed size", offset: 18 },
     { field: "expanded size", offset: 22 },
+  ])("rejects a rehashed descriptor-mode ZIP with a nonzero local $field placeholder", ({ offset }) => {
+    const archive = zip(receipt, "receipt.json", 0o100644, true);
+    incrementWord(archive, offset);
+    expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
+  });
+
+  it.each([
+    { field: "CRC", offset: 14 },
+    { field: "compressed size", offset: 18 },
+    { field: "expanded size", offset: 22 },
   ])("rejects a rehashed stored ZIP with a wrong local $field", ({ offset }) => {
     const archive = zip(receipt);
     incrementWord(archive, offset);
