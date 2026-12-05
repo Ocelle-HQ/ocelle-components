@@ -1142,8 +1142,7 @@ describe("packages/elements/README.md", () => {
 
   it("publishes the ordered input and an event-free step indicator in the committed manifest", () => {
     const manifest = JSON.parse(read("custom-elements.json")) as { modules: { path: string; declarations: unknown[] }[] };
-    const declaration = manifest.modules.find(({ path }) => path === "src/ocelle-step-indicator.ts")?.declarations[0];
-    expect(declaration).toMatchObject({
+    expect(manifest.modules.find(({ path }) => path === "dist/ocelle-step-indicator.js")?.declarations[0]).toMatchObject({
       tagName: "ocelle-step-indicator",
       members: [{ name: "steps", type: { text: "readonly StepIndicatorStep[]" }, default: "[]", privacy: "public" }],
       attributes: [],
@@ -2211,5 +2210,20 @@ describe("THIRD_PARTY_NOTICES: the Lit entry (FR-029)", () => {
   it("ships Lit's licence text unchanged as licenses/lit-BSD-3-Clause.txt", () => {
     expect(read("licenses/lit-BSD-3-Clause.txt")).toBe(read("node_modules/lit/LICENSE"));
     expect(read("licenses/lit-BSD-3-Clause.txt")).toContain("BSD 3-Clause License");
+  });
+});
+
+// 045-manifest-dist-paths (#27, FR-011): the Manifest paragraph says the module paths are the shipped files, that each
+// element has a definition export, and how a `dist/<name>.js` element module is imported.
+describe("packages/elements/README.md: the manifest names the shipped modules (#27, FR-011)", () => {
+  /** The Manifest paragraph, flattened: from its bold lead to the blank line that ends it. */
+  const paragraph = flat(/^\*\*Manifest\.\*\*[\s\S]*?(?=\n\n)/m.exec(read("README.md"))?.[0] ?? "");
+
+  it.each([
+    "The module paths of the manifest are the shipped `dist/` files, such as `dist/ocelle-icon.js`, not the `src/` files",
+    "each element has a `custom-element-definition` export",
+    "a `dist/<name>.js` element module is imported as `@ocelle/elements/<name>.js`",
+  ])("states in the Manifest paragraph: %s", (statement) => {
+    expect(paragraph).toContain(flat(statement));
   });
 });

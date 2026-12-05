@@ -3226,6 +3226,9 @@ properties, each list stated even when empty. An `--ocelle-*` token of `@ocelle/
 inheritance is not one of the element's CSS custom properties and is not in its manifest entry. This README names the
 tokens each element reads, and overriding a token is the way to change what the element takes from it. An element's
 own hook is a CSS custom property named `--ocelle-<element>-<property>`, which matches no token name.
+The module paths of the manifest are the shipped `dist/` files, such as `dist/ocelle-icon.js`, not the `src/` files, and
+each element has a `custom-element-definition` export for its tag; a `dist/<name>.js` element module is imported as
+`@ocelle/elements/<name>.js`.
 
 **One native element.** A container whose content is one native element is styled by `@ocelle/styles` rules scoped to
 it and assigns that element by manual slot assignment; other children are not shown. `ocelle-data-table` is the first.
