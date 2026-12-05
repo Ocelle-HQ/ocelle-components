@@ -1,0 +1,4 @@
+{"mode":"red","revision":"df63e9e0c86f7e8dfbc575efcd754cf22d318263","input":"3b666910b1462e8dbc10e1f97c730b7ba00f5740d207b2c3e1252eba40130fb2","selected":[{"project":"elements-browser","file":"packages/elements/test/browser/personal-rail.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/personal-rail.test.ts"}],"evidence":{"status":"invalid","assertions":[],"problem":"unrelated failure in packages/elements/test/browser/personal-rail.test.ts: ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) > 038 US2: places the divider beside Sett…"},"seconds":106.194}
+Failed to resolve dependency: lit/directives/class-map.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/if-defined.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/live.js, present in client 'optimizeDeps.include'
