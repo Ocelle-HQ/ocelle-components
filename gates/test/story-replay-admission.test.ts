@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 import { openFixReplay } from "../bin/story-evidence.ts";
 
 type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main"
-  | "wrong replacement digest" | "wrong resolved tree";
+  | "wrong replacement digest" | "wrong resolved tree" | "untracked protected scope" | "stale live tracking ref";
 
 function exerciseAdmission(admissionCase: AdmissionCase): string {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
@@ -118,6 +118,25 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
       return temp;
     }
 
+    if (admissionCase === "untracked protected scope") {
+      const scope = `${phase}/test-scope.txt`;
+      write(scope, "test/fix.test.ts\n");
+      try {
+        expect(git("ls-tree", "--full-tree", "HEAD", "--", `:(literal)${scope}`)).toBe("");
+        expect(git("status", "--porcelain")).toBe(`?? ${scope}`);
+        expect(() => {
+          openFixReplay(source, join(source, phase), head)?.dispose();
+        }).toThrow("replay resolution input must be an exact committed regular file");
+      } finally {
+        rmSync(join(source, scope));
+      }
+      expect(gitAt(origin, "rev-parse", "refs/heads/main")).toBe(upstream);
+      expect(git("rev-parse", "refs/remotes/origin/main")).toBe(upstream);
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      expect(git("status", "--porcelain")).toBe("");
+      return temp;
+    }
+
     const replay = openFixReplay(source, join(source, phase), head);
     if (replay === undefined) throw new Error("Expected committed replay resolution admission");
     let privateGit: string | undefined;
@@ -155,6 +174,17 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
           `${resolvedTree} ${original} ${upstream}`,
         );
         expect(replay.git(["show", `${projected.snapshot}:${progress}`])).toBe(replacement);
+      }
+      if (admissionCase === "stale live tracking ref") {
+        git("update-ref", "refs/remotes/origin/main", base, upstream);
+        try {
+          expect(gitAt(origin, "rev-parse", "refs/heads/main")).toBe(upstream);
+          expect(git("rev-parse", "refs/remotes/origin/main")).toBe(base);
+          expect(git("rev-parse", "HEAD")).toBe(head);
+          expect(() => { replay.assertLive(); }).toThrow("replay resolutions must match the live origin main and exact source HEAD");
+        } finally {
+          git("update-ref", "refs/remotes/origin/main", upstream, base);
+        }
       }
       replay.assertLive();
       expect(git("rev-parse", "HEAD")).toBe(head);
@@ -196,4 +226,12 @@ it("rejects a wrong digest for the exact committed replacement bytes", () => {
 
 it("rejects an incorrect resolved tree with the exact replacement paths", () => {
   expect(existsSync(exerciseAdmission("wrong resolved tree"))).toBe(false);
+}, 15_000);
+
+it("rejects untracked protected test scope alongside the committed resolution", () => {
+  expect(existsSync(exerciseAdmission("untracked protected scope"))).toBe(false);
+}, 15_000);
+
+it("rejects tracking ref drift after admission while source HEAD and live bare main still match", () => {
+  expect(existsSync(exerciseAdmission("stale live tracking ref"))).toBe(false);
 }, 15_000);
