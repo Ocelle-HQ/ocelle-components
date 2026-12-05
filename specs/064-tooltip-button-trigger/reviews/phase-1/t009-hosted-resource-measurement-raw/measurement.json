@@ -1,0 +1,1 @@
+{"finiteAncestors": 0, "initialDiskFloorBytes": 4000000000, "initialFloorMet": true, "memoryFloorBytes": 4294967296, "nonrootAncestors": 2, "runningDiskFloorBytes": 3000000000, "runningFloorMet": true, "scope": "guest-cgroup-v2-resource-measurement-only"}

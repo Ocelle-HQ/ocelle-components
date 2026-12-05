@@ -1,0 +1,29 @@
+{
+  "scope": "guest-cgroup-v2-resource-measurement-only",
+  "repository": "Ocelle-HQ/ocelle-components",
+  "ref": "refs/heads/advisory/56-tooltip-resource-measurement-09dd697",
+  "workflowPath": ".github/workflows/tooltip-resource-measurement.yml",
+  "carrier": "4630c9a3a36107ecfff133599abffae740705f25",
+  "workflowBlob": "9a7fa98093f76c688c4f81d741f54410fc6e39ec",
+  "probeSha256": "22576beaaf93f05e31740bb00d0bfd9157bc567a3d35d25f1e9147f7ef69483a",
+  "subject": "09dd69701fceecfce656c2dfb39c93ad50b09748",
+  "tree": "7f328c90868237a11392a23257eb1ef4cfc43f38",
+  "parents": [
+    "bba4a28db59585c8eebb9ee4ab8c306666359428",
+    "3d5cb2edf03a760dd177d7b56967af18cc13562d"
+  ],
+  "run": 47503923100,
+  "attempt": 1,
+  "logicalJob": "measurement",
+  "actorId": 34285209,
+  "imageVersion": "20261129.29.1",
+  "machine": "x86_64",
+  "kernelRelease": "7.0.0-1020-azure",
+  "kernelGnuBuildId": "b530e15eb61dde5acc8a282f36d9a3359b802742",
+  "sourcePackage": "linux-azure-7.0",
+  "sourceVersion": "7.0.0-1020.21~24.04.2",
+  "canonicalBuildReceipt": "5e43858edecf7066705916d957bfb06d36b925e2",
+  "canonicalSourceReceipt": "56c5003e694e68d659be2c5c5b518ef6504e60bb",
+  "authorityOnlyReceipt": "6234ea2b9cbeebc5a4e8c200b76cecc2d9212e7d",
+  "samplerSha256": "7bdaca846ad05f10e0fc9b415ef170c29ce1058d9ff8f5b19c1176e19be90a84"
+}
