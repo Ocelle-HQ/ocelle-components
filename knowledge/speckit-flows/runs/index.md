@@ -1,5 +1,7 @@
 # Run summaries
 
+Browse the [run summaries directory](./) on GitHub or open this directory in a local checkout to find all runs. Each publication adds or updates its own Markdown file. The links below preserve the catalog from before this change.
+
 * [001-repository-foundation](001-repository-foundation.md) - Review rounds, findings and TDD checks per phase of 001-repository-foundation, generated from its review files
 * [002-design-tokens](002-design-tokens.md) - Review rounds, findings and TDD checks per phase of 002-design-tokens, generated from its review files
 * [003-base-styles](003-base-styles.md) - Review rounds, findings and TDD checks per phase of 003-base-styles, generated from its review files
@@ -41,6 +43,7 @@
 * [op-042-form-select-initial-value](op-042-form-select-initial-value.md) - Review rounds, findings and TDD checks per phase of op-042-form-select-initial-value, generated from its review files
 * [op-043-slotted-selection-icon-names](op-043-slotted-selection-icon-names.md) - Review rounds, findings and TDD checks per phase of op-043-slotted-selection-icon-names, generated from its review files
 * [op-044-webkit-closed-details](op-044-webkit-closed-details.md) - Review rounds, findings and TDD checks per phase of op-044-webkit-closed-details, generated from its review files
+* [op-055-ci-checks-contract](op-055-ci-checks-contract.md) - Review rounds, findings and TDD checks per phase of op-055-ci-checks-contract, generated from its review files
 * [op-058-story-fallback-red-evidence](op-058-story-fallback-red-evidence.md) - Review rounds, findings and TDD checks per phase of op-058-story-fallback-red-evidence, generated from its review files
 * [op-060-pixel-text-rendering](op-060-pixel-text-rendering.md) - Review rounds, findings and TDD checks per phase of op-060-pixel-text-rendering, generated from its review files
 * [op-063-manifest-base-chain](op-063-manifest-base-chain.md) - Review rounds, findings and TDD checks per phase of op-063-manifest-base-chain, generated from its review files
