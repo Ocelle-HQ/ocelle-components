@@ -1,4 +1,5 @@
 // Inputs that identify an isolated phase replay and its browser runtime.
+import type { LegacyCheckIdentity } from "./story-legacy-inputs.ts";
 import type { StoryScope } from "./story-selection.ts";
 import type { TestHelperOverlay, TestHelperOverlayIdentity } from "./story-test-overlay.ts";
 import { storyEvidenceKey } from "./test-evidence.ts";
@@ -30,6 +31,7 @@ export interface StoryCacheCheck {
   readonly testHelperDescriptor?: string;
   readonly testHelperParserVersion?: string;
   readonly expected: readonly Assertion[];
+  readonly legacy?: LegacyCheckIdentity;
   readonly missingModules: readonly string[];
   readonly selection: Pick<StoryScope, "changed" | "deleted" | "extra"> & {
     readonly changedLines: StoryEvidenceInput["changedLines"];
@@ -102,6 +104,7 @@ export function checkKey(check: StoryCacheCheck, setup: string, runtime: StoryCa
   const overlayRevision = check.overlay;
   const overlay = overlayRevision === undefined ? null : check.selection.changed.map((file) => [file, runtime.blob(overlayRevision, file)]);
   const helpers = check.testHelperOverlays;
+  const legacy = check.legacy;
   const runner = helpers === undefined ? runnerPaths : [...runnerPaths, "gates/lib/story-test-overlay.ts"];
   const key = storyEvidenceKey({
     mode: check.mode,
@@ -125,6 +128,10 @@ export function checkKey(check: StoryCacheCheck, setup: string, runtime: StoryCa
     browser: runtime.browser,
     environment: environmentNames.map((name) => [name, runtime.environment[name] ?? ""]),
     runner: runner.map((path) => [path, runtime.runnerFile(path)]),
+    ...(legacy === undefined ? {} : {
+      legacy,
+      legacyRunner: runtime.runnerFile("gates/lib/story-legacy-inputs.ts"),
+    }),
   });
   return { key, reusable: runtime.browser !== null && runtime.pnpm !== "" };
 }
