@@ -4,7 +4,7 @@ import { commands } from "vitest/browser";
 import "../src/ocelle-personal-rail.ts";
 import railItems from "./browser/fixtures/rail-items.css?raw";
 import { inProcessDriver } from "./in-process.ts";
-import { personalRailScenarios } from "./scenarios/personal-rail.ts";
+import { dividerAtEndScenarios, personalRailScenarios } from "./scenarios/personal-rail.ts";
 
 // 011 User Story 4's personal-rail scenarios, in process on the element source (research.md R-13, T042): the shared
 // bodies of scenarios/personal-rail.ts on the in-process driver at the spec's 1280 × 800 px viewport, with the
@@ -27,7 +27,30 @@ afterEach(async () => {
 });
 
 describe("ocelle-personal-rail, in process (011 US4)", () => {
+  it("defaults the divider flag to false and reflects property changes", async () => {
+    await driver.mount('<ocelle-personal-rail id="divider-flag"></ocelle-personal-rail>');
+    const rail = document.getElementById("divider-flag");
+    if (rail === null) throw new Error("Missing mounted personal rail");
+    const initial: unknown = Reflect.get(rail, "dividerAtEnd");
+    const initialAttribute = await driver.attribute("divider-flag", "divider-at-end");
+    await driver.setProperty("divider-flag", "dividerAtEnd", true);
+    const enabledAttribute = await driver.attribute("divider-flag", "divider-at-end");
+    await driver.setProperty("divider-flag", "dividerAtEnd", false);
+    expect({
+      initial,
+      initialAttribute,
+      enabledAttribute,
+      disabledAttribute: await driver.attribute("divider-flag", "divider-at-end"),
+    }).toEqual({ initial: false, initialAttribute: null, enabledAttribute: "", disabledAttribute: null });
+  });
+
   it.each(personalRailScenarios)("$name", async ({ run, expected }) => {
     expect(await run(driver)).toEqual(expected);
   });
+
+  for (const { name, run, expected } of dividerAtEndScenarios) {
+    it(name, async () => {
+      expect(await run(driver), "the rendered rail matches the scenario").toEqual(expected);
+    });
+  }
 });
