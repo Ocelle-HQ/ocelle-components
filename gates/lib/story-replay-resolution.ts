@@ -108,3 +108,14 @@ export function requireReplayConflictTranscript(transcript: Buffer, rawTree: str
     throw new Error("declared raw merge tree or exact conflict stages disagree");
   }
 }
+
+export function requireReplayHttpsOrigin(origin: string): void {
+  const url = new URL(origin);
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
+    throw new Error("replay resolutions require an HTTPS or exact local origin");
+  }
+}
+
+export function matchesReplayLiveMainRecord(ref: string, upstream: string): boolean {
+  return ref === `${upstream}\trefs/heads/main\n`;
+}

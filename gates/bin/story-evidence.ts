@@ -11,9 +11,11 @@ import type { ToolRun } from "../lib/spawn.ts";
 import { browserIdentity, checkKey as phaseCacheKey, testHelperIdentities } from "../lib/story-cache.ts";
 import {
   decodeReplayDeclaration,
+  matchesReplayLiveMainRecord,
   requireCommittedReplayBlob,
   requireCommittedReplayBlobSize,
   requireReplayConflictTranscript,
+  requireReplayHttpsOrigin,
 } from "../lib/story-replay-resolution.ts";
 import type { FixReplacement, FixResolution } from "../lib/story-replay-resolution.ts";
 import { collateralTestIdentity, exactStoryCases, plannedStoryResults, selectStoryTests } from "../lib/story-selection.ts";
@@ -719,15 +721,12 @@ function openFixReplay(cwd: string, dir: string, current: string): FixReplay | u
       throw new Error("local replay origin must be a distinct bare repository");
     }
   } else {
-    const url = new URL(origin);
-    if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
-      throw new Error("replay resolutions require an HTTPS or exact local origin");
-    }
+    requireReplayHttpsOrigin(origin);
   }
   const assertLive = (): void => {
     const ref = source.git(["-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "protocol.file.allow=always",
       "-c", "http.followRedirects=false", "ls-remote", "--refs", "--exit-code", origin, "refs/heads/main"]);
-    if (ref !== `${upstream}\trefs/heads/main\n` || head(source.git) !== current
+    if (!matchesReplayLiveMainRecord(ref, upstream) || head(source.git) !== current
       || source.git(["rev-parse", "refs/remotes/origin/main"]).trim() !== upstream) {
       throw new Error("replay resolutions must match the live origin main and exact source HEAD");
     }
