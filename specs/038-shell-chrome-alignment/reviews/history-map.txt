@@ -1,0 +1,5 @@
+# History fold phase-1 of 038-shell-chrome-alignment: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/038-shell-chrome-alignment, 3abdf1154997fdadfef91e1d32586950143c0f4a).
+17db64cf6789969b9a1baeec5e7b17c38543afdd c637d6bf9fb6d60debde4390084e73a825fe67ae
+66bcdcac20e1b3bce9e6a233f25bb1080b254616 24d43db8ae703c4b409b6257bf2dcb22023fb43e
+be87feddf8b96ba15319340ca7dce144cb9d6ad6 2de5394ad4e744cfee57dd27d4f2230293891539
+3abdf1154997fdadfef91e1d32586950143c0f4a 0de8dcf905162dbe53f1ff7e4665d699717de680
