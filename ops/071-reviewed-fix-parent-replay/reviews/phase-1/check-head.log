@@ -1,0 +1,1 @@
+{"mode":"head","revision":"8a80fb214b42afe3d3e3809a604a567bcdb362bd","input":"366a60d53f3d17af51b7c9d7a13901ecb2d7f54d8de1fdf0840e6de836c8b1ca","selected":[{"project":"gates-integration","file":"gates/test/integration/story-fix-parent-resolution.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":25.687}
