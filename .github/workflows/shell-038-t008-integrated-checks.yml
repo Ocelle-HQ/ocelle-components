@@ -1,0 +1,353 @@
+name: Shell 038 T008 integrated stock checks
+on:
+  push:
+    branches: [ci/038-t008-integrated-checks]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SUBJECT: 48580fd146fb02800acaaa6334f31d840c000940
+  SUBJECT_TREE: f92de991595c0ca5f12ba29f2569fd53d7323415
+  PHASE_BASE: dc1028234733773ff2b9faee26164d052920407b
+  MISSION_REF: refs/heads/038-shell-chrome-alignment
+  MAIN_HEAD: bba4a28db59585c8eebb9ee4ab8c306666359428
+  ARCHIVE_HEAD: 5ab4d3dc0b645350355213f213c1af5176aaf247
+  ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-current-main
+  PEER_HEAD: 4cbe4a622ac2d9def7cab710bbf29ab28028b206
+  CORRECTION_HEAD: 880f8d05cacba79c5a56794122ee97897f92cd98
+  CORRECTION_REF: refs/heads/ci/038-t008-settings-correction
+  CARRIER_REF: refs/heads/ci/038-t008-integrated-checks
+  CARRIER_PATH: .github/workflows/shell-038-t008-integrated-checks.yml
+jobs:
+  checks:
+    name: Shell T008 integrated stock checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: [visual, axe-csp, inventory]
+    env:
+      CHECK_ARM: ${{ matrix.gate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind workflow carrier
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_PATH@$CARRIER_REF"
+          workflow_blob=$(git rev-parse "$GITHUB_SHA:$CARRIER_PATH") || exit 1
+          observed=$(git hash-object --no-filters "$CARRIER_PATH") || exit 1
+          test "$observed" = "$workflow_blob"
+          observed=$(git rev-parse HEAD) || exit 1
+          test "$observed" = "$GITHUB_SHA"
+          observed=$(git rev-list --parents -1 HEAD) || exit 1
+          test "$observed" = "$GITHUB_SHA $SUBJECT"
+          observed=$(git diff --name-status "$SUBJECT" HEAD) || exit 1
+          test "$observed" = "$(printf 'A\t%s' "$CARRIER_PATH")"
+          receipt="$RUNNER_TEMP/t008-checks-receipt"
+          mkdir "$receipt"
+          printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$workflow_blob" "$CARRIER_PATH" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$GITHUB_JOB" "$CHECK_ARM" "$SUBJECT" "$SUBJECT_TREE" "$PHASE_BASE" "$MISSION_REF" >"$receipt/identity.txt"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 48580fd146fb02800acaaa6334f31d840c000940
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind combined subject and Phase 2 base
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t008-checks-receipt"
+          observed=$(git rev-parse HEAD) || exit 1
+          test "$observed" = "$SUBJECT"
+          observed=$(git rev-parse HEAD^{tree}) || exit 1
+          test "$observed" = "$SUBJECT_TREE"
+          observed=$(git rev-parse --is-shallow-repository) || exit 1
+          test "$observed" = false
+          test "$(cat specs/038-shell-chrome-alignment/reviews/phase-2/base.sha)" = "$PHASE_BASE"
+          git merge-base --is-ancestor "$PHASE_BASE" "$SUBJECT"
+          observed=$(git rev-list --count "$PHASE_BASE..$SUBJECT") || exit 1
+          test "$observed" = 9
+          git rev-list --merges "$PHASE_BASE..$SUBJECT" >"$receipt/phase-merges.txt" || exit 1
+          test ! -s "$receipt/phase-merges.txt"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-initial.z" || exit 1
+          test ! -s "$receipt/status-initial.z"
+          pins="$RUNNER_TEMP/t008-checks-pins"
+          cat >"$pins" <<'PINS'
+          set -euo pipefail
+          expected=$(printf '%s\t%s\n' \
+            "$MAIN_HEAD" refs/heads/main "$PHASE_BASE" "$MISSION_REF" "$ARCHIVE_HEAD" "$ARCHIVE_REF" \
+            "$PEER_HEAD" refs/pull/142/head "$CORRECTION_HEAD" "$CORRECTION_REF" "$GITHUB_SHA" "$CARRIER_REF" \
+            | LC_ALL=C sort -k2,2)
+          actual=$(git ls-remote origin refs/heads/main "$MISSION_REF" "$ARCHIVE_REF" refs/pull/142/head "$CORRECTION_REF" "$CARRIER_REF" | LC_ALL=C sort -k2,2) || exit 1
+          test "$actual" = "$expected"
+          printf '%s\n' "$actual"
+          PINS
+          bash "$pins" >"$receipt/live-refs-before.tsv"
+          git diff --name-only --no-renames --no-ext-diff --relative -z "$PHASE_BASE" -- >"$receipt/changed-paths.z" || exit 1
+          git diff-tree --no-commit-id --name-only --no-renames -r -z "$PHASE_BASE" "$SUBJECT" >"$receipt/committed-changed-paths.z"
+          cmp -- "$receipt/changed-paths.z" "$receipt/committed-changed-paths.z"
+          printf '%s  %s\n' 62ee411f25daf62904642b88d474760676f84ac184301da9671eedc78c5d8133 "$receipt/committed-changed-paths.z" | sha256sum --check --status
+          observed=$(git rev-parse HEAD:storybook/baselines) || exit 1
+          test "$observed" = 7567c803ea014548496f71a37b7747b9340090c8
+          git ls-tree -r --name-only HEAD storybook/baselines >"$receipt/baseline-paths.txt" || exit 1
+          test "$(wc -l <"$receipt/baseline-paths.txt")" -eq 840
+          git ls-tree HEAD -- storybook/stories/personal-rail.stories.ts storybook/.storybook/stories-layout.css \
+            storybook/baselines gates/test/integration >"$receipt/phase2-story-inputs.tsv"
+          git ls-tree HEAD -- .node-version pnpm-lock.yaml .github/actions/setup/action.yml .github/workflows/ci.yml \
+            gates/bin/plants.ts gates/gates.json storybook/visual/container.json >"$receipt/tracked-inputs.tsv"
+          observed=$(git rev-parse HEAD:pnpm-lock.yaml) || exit 1
+          test "$observed" = 023d382918ffc7c3f093db424bafc986574d3243
+          observed=$(git rev-parse HEAD:.github/actions/setup/action.yml) || exit 1
+          test "$observed" = 3c8211a282364e46895d9bdc0d173f85402fddbf
+          observed=$(git rev-parse HEAD:gates/bin/plants.ts) || exit 1
+          test "$observed" = aa6b4bd96feaf6f310191c35c62ea3f8be223ca1
+          observed=$(git rev-parse HEAD:storybook/visual/container.json) || exit 1
+          test "$observed" = 4a0bfa4163abe3246b66b5c4bd2bb1631ca94854
+
+      - name: Allocate hosted disk as in the historical Plants shard
+        run: |
+          df -PB1 / /tmp >"$RUNNER_TEMP/t008-checks-receipt/disk-before.txt"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -PB1 / /tmp >"$RUNNER_TEMP/t008-checks-receipt/disk-after-cleanup.txt"
+
+      - uses: ./.github/actions/setup
+
+      - name: Record exact setup and input custody
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t008-checks-receipt"
+          test "$(node --version)" = v26.13.0
+          test "$(pnpm --version)" = 12.16.1
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-after-setup.z" || exit 1
+          test ! -s "$receipt/status-after-setup.z"
+          git ls-files --stage -z >"$receipt/index-before.z" || exit 1
+          git ls-files --others --exclude-standard -z >"$receipt/untracked-before.z" || exit 1
+          test ! -s "$receipt/untracked-before.z"
+          selection=specs/038-shell-chrome-alignment/reviews/phase-2/t008-48580fd-affected-selection/raw
+          observed=$(git show -s --format='%H %P %T' "$ARCHIVE_HEAD") || exit 1
+          test "$observed" = "$ARCHIVE_HEAD dea83cbf664f2f423fe8e3c23053f36c197cf4a5 98b69e53f9068e790c260971a4caa5746df6dfd4"
+          git show "$ARCHIVE_HEAD:$selection/SUCCESS-SHA256SUMS" >"$receipt/selection-success.sha256" || exit 1
+          printf '%s  %s\n' 8c6668a4b34a31b9cb01224e0be735698297e179c83bf993bbe5666b1cba756b "$receipt/selection-success.sha256" | sha256sum --check --status
+
+      - name: Run stock full both-engine Visual comparison
+        if: matrix.gate == 'visual'
+        timeout-minutes: 55
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t008-checks-receipt"
+          for variable in DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH \
+            CONTAINER_HOST CONTAINER_CONNECTION CONTAINERS_CONF CONTAINERS_CONF_OVERRIDE PODMAN_CONNECTIONS_CONF; do
+            test -z "${!variable-}"
+          done
+          test "$(docker context show)" = default
+          test "$(docker context inspect default --format '{{(index .Endpoints "docker").Host}}')" = unix:///var/run/docker.sock
+          read -r remote podman_server < <(podman info --format '{{.Host.ServiceIsRemote}} {{.Version.Version}}')
+          test "$remote" = false
+          test -n "$podman_server"
+          { docker --version; docker version --format '{{.Server.Version}}'; podman --version; skopeo --version; } >"$receipt/engines.txt"
+          status=0
+          pnpm run gate:visual -- --engine both >"$receipt/visual.stdout" 2>"$receipt/visual.stderr" || status=$?
+          printf '%s\n' "$status" >"$receipt/visual.exit"
+          cat "$receipt/visual.stdout"
+          cat "$receipt/visual.stderr" >&2
+          test "$status" = 0
+          grep -Fx 'visual: 840 captures match their baselines (docker+podman)' "$receipt/visual.stdout"
+          cp storybook/visual/container.json "$receipt/container.json"
+          reference=$(jq -er '.image+"@"+.digest' "$receipt/container.json")
+          test "$reference" = 'mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0'
+          test "$(jq -er .platform "$receipt/container.json")" = linux/amd64
+          skopeo inspect --raw "docker://$reference" >"$receipt/pin-manifest.json"
+          printf '%s  %s\n' "${reference##*@sha256:}" "$receipt/pin-manifest.json" | sha256sum --check
+          docker image inspect "$reference" >"$receipt/docker-image.json"
+          podman image inspect "$reference" >"$receipt/podman-image.json"
+          config=$(jq -er '.config.digest | select(test("^sha256:[a-f0-9]{64}$"))' "$receipt/pin-manifest.json")
+          python3 - "$receipt" "$reference" "$config" <<'PY'
+          import json, sys
+          from pathlib import Path
+          root, reference, config = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          for engine in ("docker", "podman"):
+              image, = json.loads((root / f"{engine}-image.json").read_bytes())
+              assert (image["Os"], image["Architecture"]) == ("linux", "amd64")
+              assert image["Id"].removeprefix("sha256:") == config.removeprefix("sha256:")
+              assert reference in image["RepoDigests"]
+          PY
+
+      - name: Run stock Storybook build, Axe and built-package CSP
+        if: matrix.gate == 'axe-csp'
+        timeout-minutes: 50
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t008-checks-receipt"
+          run_stock() {
+            local key=$1 status=0
+            shift
+            "$@" >"$receipt/$key.stdout" 2>"$receipt/$key.stderr" || status=$?
+            printf '%s\n' "$status" >"$receipt/$key.exit"
+            printf 'Stock %s exit: %s\n' "$key" "$status"
+            if (( status != 0 )); then
+              tail -100 "$receipt/$key.stdout"
+              tail -100 "$receipt/$key.stderr" >&2
+              exit "$status"
+            fi
+          }
+          run_stock storybook pnpm run gate:storybook-build
+          grep -Fx 'storybook-build: built 420 stories' "$receipt/storybook.stdout"
+          run_stock axe env DEBUG=pw:browser pnpm run gate:axe
+          grep -Fx 'axe: 840 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted)' "$receipt/axe.stdout"
+          python3 - "$receipt/axe.stderr" >"$receipt/browser-path.txt" <<'PY'
+          import re, sys
+          from pathlib import Path
+          launches = re.findall(r"<launching>\s+(\S+)", Path(sys.argv[1]).read_text())
+          assert len(launches) == 1, launches
+          runner = Path(launches[0])
+          assert runner.is_absolute() and "chromium_headless_shell-1248" in runner.parts
+          assert runner.name == "chrome-headless-shell"
+          print(runner)
+          PY
+          browser=$(cat "$receipt/browser-path.txt")
+          test -x "$browser"
+          sha256sum "$browser" >"$receipt/browser.sha256"
+          test -s storybook/dist/index.json
+          test -s storybook/dist/iframe.html
+          run_stock packages pnpm --filter "./packages/*" -r build
+          node --input-type=module - >"$receipt/csp-output.sha256" <<'JS'
+          import assert from "node:assert/strict";
+          import { createHash } from "node:crypto";
+          import { readdir, readFile } from "node:fs/promises";
+          import { join } from "node:path";
+          import { filePaths } from "./gates/lib/entries.ts";
+          import { selectOutput } from "./gates/bin/csp.ts";
+
+          const cwd = process.cwd();
+          const entries = await readdir(join(cwd, "packages"), { recursive: true, withFileTypes: true });
+          const outputs = selectOutput(filePaths(entries, cwd));
+          assert.equal(outputs.length, 93);
+          assert.deepEqual([...new Set(outputs.map((path) => path.split("/")[1]))].sort(),
+            ["elements", "styles", "tokens"]);
+          for (const path of outputs) {
+            const digest = createHash("sha256").update(await readFile(path)).digest("hex");
+            console.log(digest + "  " + path);
+          }
+          JS
+          sed -E 's/^[a-f0-9]{64}  //' "$receipt/csp-output.sha256" >"$receipt/csp-output-paths.txt"
+          printf '%s  %s\n' 29af4b7c7614679e7cdc1c6407194b30c686029c07736a520a8cfbfb3e053a3a "$receipt/csp-output-paths.txt" | sha256sum --check --status
+          run_stock csp pnpm run gate:csp
+          grep -Fx 'csp: 93 files checked, no finding' "$receipt/csp.stdout"
+          sha256sum --check --status "$receipt/csp-output.sha256"
+
+      - name: Run the six stock Storybook inventory integration files
+        if: matrix.gate == 'inventory'
+        timeout-minutes: 100
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t008-checks-receipt"
+          files=(
+            gates/test/integration/axe.test.ts
+            gates/test/integration/plant-repo.test.ts
+            gates/test/integration/storybook-build.test.ts
+            gates/test/integration/visual-capture.test.ts
+            gates/test/integration/visual-findings.test.ts
+            gates/test/integration/visual.test.ts
+          )
+          printf '%s\n' "${files[@]}" >"$receipt/integration-files.txt"
+          status=0
+          pnpm exec vitest run --project gates-integration --maxWorkers=1 "${files[@]}" \
+            --reporter=json --outputFile="$receipt/integration-result.json" \
+            >"$receipt/integration.stdout" 2>"$receipt/integration.stderr" || status=$?
+          printf '%s\n' "$status" >"$receipt/integration.exit"
+          tail -100 "$receipt/integration.stdout"
+          tail -100 "$receipt/integration.stderr" >&2
+          test "$status" = 0
+          python3 - "$receipt" "$GITHUB_WORKSPACE" >"$receipt/integration-summary.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          root, checkout = map(Path, sys.argv[1:])
+          native = json.loads((root / "integration-result.json").read_text())
+          expected = set((root / "integration-files.txt").read_text().splitlines())
+          assert native["success"] and native["numFailedTests"] == native["numFailedTestSuites"] == 0
+          assert native["numPendingTests"] == native["numTodoTests"] == 0
+          assert native.get("unhandledErrors") in (None, [])
+          observed = {}
+          for suite in native["testResults"]:
+              path = str(Path(suite["name"]).relative_to(checkout))
+              tests = suite["assertionResults"]
+              assert path in expected and path not in observed and tests and suite["status"] == "passed"
+              assert all(test["status"] == "passed" and not test["failureMessages"] for test in tests)
+              observed[path] = len(tests)
+          assert observed.keys() == expected
+          assert sum(observed.values()) == native["numTotalTests"] == native["numPassedTests"]
+          print(json.dumps({"perFile": observed, "total": native["numPassedTests"]}, indent=2))
+          PY
+
+      - name: Bind exact built index and completed check custody
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t008-checks-receipt"
+          if [[ "$CHECK_ARM" != inventory ]]; then
+            cp storybook/dist/index.json "$receipt/index.json"
+            git ls-tree -r --name-only HEAD storybook/baselines >"$receipt/pinned-baseline-paths.txt" || exit 1
+            python3 - "$receipt" >"$receipt/story-ids.txt" <<'PY'
+          from pathlib import Path
+          import json, re, sys
+          root = Path(sys.argv[1])
+          pairs = {}
+          for path in (root / "pinned-baseline-paths.txt").read_text().splitlines():
+              match = re.fullmatch(r"storybook/baselines/(.+)\.(dark|light)\.png", path)
+              assert match, path
+              story, theme = match.groups()
+              pairs.setdefault(story, []).append(theme)
+          entries = json.loads((root / "index.json").read_text())["entries"]
+          ids = [row["id"] for row in entries.values() if row["type"] == "story"]
+          assert len(ids) == len(set(ids)) == len(pairs) == 420 and set(ids) == pairs.keys()
+          assert all(sorted(pair) == ["dark", "light"] for pair in pairs.values())
+          assert entries["elements-ocelle-personal-rail--divider-at-end"]["importPath"] == "./stories/personal-rail.stories.ts"
+          print(*sorted(ids), sep="\n")
+          PY
+          fi
+          observed=$(git rev-parse HEAD HEAD^{tree}) || exit 1
+          test "$observed" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-final.z" || exit 1
+          git ls-files --stage -z >"$receipt/index-final.z" || exit 1
+          git ls-files --others --exclude-standard -z >"$receipt/untracked-final.z" || exit 1
+          test ! -s "$receipt/status-final.z"
+          test ! -s "$receipt/untracked-final.z"
+          cmp "$receipt/index-before.z" "$receipt/index-final.z"
+          cmp "$receipt/untracked-before.z" "$receipt/untracked-final.z"
+          bash "$RUNNER_TEMP/t008-checks-pins" >"$receipt/live-refs-after.tsv"
+          cmp "$receipt/live-refs-before.tsv" "$receipt/live-refs-after.tsv"
+          cd "$receipt"
+          find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >"$RUNNER_TEMP/t008-checks-sums"
+          mv "$RUNNER_TEMP/t008-checks-sums" SHA256SUMS
+          sha256sum --check --status SHA256SUMS
+
+      - name: Retain completed stock checks evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-t008-integrated-checks-${{ matrix.gate }}-48580fd-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/t008-checks-receipt/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Retain bounded failed check evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-t008-integrated-checks-incomplete-${{ matrix.gate }}-48580fd-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/t008-checks-receipt/identity.txt
+            ${{ runner.temp }}/t008-checks-receipt/live-refs-*.tsv
+            ${{ runner.temp }}/t008-checks-receipt/*.exit
+            ${{ runner.temp }}/t008-checks-receipt/integration-result.json
+          if-no-files-found: ignore
+          retention-days: 7
