@@ -1,0 +1,7 @@
+# PR #149 Chromium control on current main
+
+GitHub Actions run 47536248183 attempt 1, job 145724368377, passed on exact integration checkout `2588b792366561443b328532a7d2e5fb1fe02480`, with ordered parents `a67dcbe9ee18c51379820acb6bb32490f14ae07c` and `359a509ad9058bc8dc4a40b54c2df3a7c36f6d01`. The official checkout and artifact upload were verified. The decoded job log SHA-256 is `f8342847a0f6966d6f45a7f6b86c5497887f458504b2c4e5b832b5da1016962c`. [Official job](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47536248183/job/145724368377)
+
+Official plan artifact 15939685463 SHA-256 `22abab4d665914cf5f35af2f27bd35900bde2103c20839d6f4ed38d85b932966` and shard 2 archive 15941150864 (101,326 bytes, SHA-256 `751670c260133298a3c0dc37f961606c3d2f94907550603c8131e18518786d86`) carry the exact integration revision. The planned and observed project and file pairs agree at 70, with zero duplicates, missing files, runner errors, or file errors. All 2,900 tests passed. The target `elements (chromium) / packages/elements/test/list-detail.test.ts` passed all 55 tests in 28.262 seconds.
+
+The stock step took 1,891.554 seconds and the full job took 32 minutes 1 second. The separate `gates-integration / gates/test/integration/visual-capture.test.ts` file reported 1,589.126 seconds. These measurements do not identify elapsed-time attribution or the cause of the historical browser interruption. The original symptom did not recur on this workload. No new diagnostic was launched.
