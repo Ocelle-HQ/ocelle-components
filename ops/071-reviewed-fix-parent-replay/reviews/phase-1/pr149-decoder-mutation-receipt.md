@@ -1,0 +1,7 @@
+# T004 PR #149 decoder extraction Mutation result
+
+GitHub Actions run 47483080195 attempt 1 tested PR head `8a3263884b4e3d054c306b743f5e74dadddf5101`. Independent review matched all 14 stock Mutation shards to synthetic checkout `b5f4e38bbaad90ef6f958070adcba9c3f62b1a6b`, ordered parents `bba4a28db59585c8eebb9ee4ab8c306666359428` and the PR head, and tree `d233dbff`. All 14 failed. The [Mutation aggregate](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47483080195/job/145561032158) failed. The retained decoded aggregate log SHA-256 is `43274034ef35e9eb5a0886f8088402c174b8d54e99190bce27f0df0e389c5a4c`.
+
+Of 1,038 changed-line mutant entries, 449 were reported as NoCoverage and 76 as Survived. The runner accounted for all 449 NoCoverage and 61 Survived. The extracted decoder accounted for 15 Survived and zero NoCoverage. There were 8 timeouts, 166 compile errors, and zero missing logs, unclassified findings, or zero-mutant entries. The [shard census](pr149-decoder-mutation-census.json) records every exact log hash and line count.
+
+The original attempt recorded 1,046 changed-line entries, 818 NoCoverage, 11 Survived, 14 timeouts, and 159 compile errors. The new totals reflect changed source and shard boundaries. Individual mutant identity or kill attribution remains unverified. Hosted Code lint, Test lint, Typecheck, and SonarCloud passed on the new candidate. The workflow was still active after Mutation finished. T004 and landing remain pending.
