@@ -1,0 +1,44 @@
+{
+  "scope": "standalone-observed-allocation",
+  "plant": "visual/fail-token-changed",
+  "observedJob": {
+    "run": 47502091381,
+    "attempt": 1,
+    "job": 145618168920,
+    "artifact": 15926405347,
+    "artifactZipSHA256": "d9ad24be1533c5bfbeedb6f5674a2c13737c9663f9f161e9cfe45eb58ce3f643",
+    "jobLogSHA256": "149e6f9997bf0c1d52059a0cc9728ee41d79b1ac1b113e7e9d91332829d7afce"
+  },
+  "memoryAuthority": {
+    "authority": "unknown",
+    "reason": "memory-controller-value-unavailable"
+  },
+  "plantProcessSpansSeconds": {
+    "temporary-repository-allocation": 0.000271407,
+    "temporary-repository-preparation": 0.088499702,
+    "visual-child-inclusive": 1354.240233002,
+    "plant-result-handling": 0.000124382,
+    "temporary-repository-removal": 0.080022141
+  },
+  "visualProcessSpansSeconds": {
+    "engine-resolution": 0.003818393,
+    "pin-file-read": 0.000596093,
+    "pin-docker": 26.569443288,
+    "build": 2.654851448,
+    "capture-1-docker": 487.638121366,
+    "pin-podman": 21.87055124,
+    "capture-2-podman": 497.476927396,
+    "clear-capture-runs": 0.086908259,
+    "baseline-verdict-and-output": 317.678416616
+  },
+  "observedVisualIdentity": {
+    "requestDigest": "40f6642720d6d24555116d165a025160fddfecd91acb28ba3b16123209b8c106",
+    "resultDigest": "dc7b242c14629fb3117d128007b0831c68159967121a3252ed7c589a8eadfc6c"
+  },
+  "observedStockSeconds": 1354.4,
+  "requiredShardCredit": false,
+  "pairedComparison": {
+    "status": "outside-observed-only-scope",
+    "credited": false
+  }
+}
