@@ -4,8 +4,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { collectPreparedPlantDiscovery } from "../lib/plants-hosted-collector.ts";
 import { bindHostedPlantUpload, verifyHostedPlants } from "../lib/plants-hosted-verdict.ts";
+import type { CollectedBrowserWork } from "../lib/plants-hosted-verdict.ts";
 
+import { discoveryZip } from "./fixtures/plants-hosted-discovery-zip.ts";
 import { fixturePreparedWork } from "./fixtures/plants-hosted-work.ts";
 
 const registryPath = "gates/gates.json";
@@ -294,6 +297,48 @@ function fixture(options: FixtureOptions = {}) {
   return { root, evidence, headCheckout };
 }
 
+async function collectFixtureWork({ tested, preparedWork }: ReturnType<typeof fixture>["evidence"]) {
+  const cases = new Map<string, CollectedBrowserWork>();
+  for (const [index, row] of preparedWork.cases.entries()) {
+    const { inventoryWitness, ...preparation } = row.preparation;
+    const { repositoryId, workflow, apiPrHead, runId, attempt } = tested;
+    const expected = {
+      repositoryId, workflow, apiPrHead, runId, attempt,
+      jobName: `discover-${row.caseId}`, uploadStep: "Upload discovery", artifactName: `inventory-${row.caseId}`,
+    };
+    const archive = discoveryZip(Buffer.from(JSON.stringify({
+      ...inventoryWitness, runId, attempt, preparationId: preparation.id, preparationArchiveDigest: preparation.receipt.digest,
+    })));
+    const archiveDigest = `sha256:${createHash("sha256").update(archive).digest("hex")}`;
+    const jobId = 3000 + index;
+    const artifactId = 4000 + index;
+    const stamp = "2026-01-15T01:02:00Z";
+    const step = { name: expected.uploadStep, number: 1, started_at: stamp, completed_at: stamp,
+      status: "completed", conclusion: "success" };
+    const observations = {
+      runAttempt: { id: runId, run_attempt: attempt, path: workflow, head_sha: apiPrHead, repository: { id: repositoryId } },
+      jobs: [{ id: jobId, name: expected.jobName, run_id: runId, run_attempt: attempt, head_sha: apiPrHead,
+        status: "completed", conclusion: "success", started_at: stamp, completed_at: stamp, steps: [step] }],
+      artifacts: [{ id: artifactId, name: expected.artifactName, digest: archiveDigest, size_in_bytes: archive.length,
+        expired: false, created_at: stamp, workflow_run: { id: runId, head_sha: apiPrHead, repository_id: repositoryId } }],
+      uploadRecords: [{ source: { repositoryId, runId, attempt, jobId, stepNumber: step.number },
+        artifactId, name: expected.artifactName, digest: archiveDigest }],
+    };
+    // These are the fixture's independent preparation and discovery transports. Neither reads a case result.
+    const result = await collectPreparedPlantDiscovery({
+      tested, discovery: expected, preparation, preparationJobs: preparedWork.jobs, casePlan: row,
+      caseInputBytesDigest: preparation.caseInputBytesDigest,
+    }, {
+      metadata: () => Promise.resolve(observations),
+      download: async function* () { yield await Promise.resolve(archive); },
+    });
+    if ("unresolved" in result) throw new Error(result.unresolved);
+    cases.set(row.caseId, { tested, caseInputBytesDigest: preparation.caseInputBytesDigest, inventory: result.inventory,
+      preparation: preparation.receipt, discovery: result.discovery });
+  }
+  return cases;
+}
+
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
@@ -307,6 +352,21 @@ describe("hosted Plants verdict on a live tested checkout", () => {
     expect(evidence.tested.checkout.commit).not.toBe(evidence.tested.apiPrHead);
     expect(evidence.tested.checkout.tree).not.toBe(headCheckout.tree);
     expect(await verifyHostedPlants(root, evidence)).toEqual(clean);
+  });
+
+  it("reduces complete collected browser work and verified early errors on the actual merge tree", async () => {
+    const { root, evidence } = fixture();
+    const collected = await collectFixtureWork(evidence);
+    expect(collected.get("axe/pass-basic")?.inventory.keys).toEqual(["axe/pass-basic|sample|light", "axe/pass-basic|sample|dark"]);
+    expect(collected.get("axe/fail-basic")?.inventory.keys).toEqual(["axe/fail-basic|sample|light", "axe/fail-basic|sample|dark"]);
+    expect(collected.has("axe/error-basic")).toBe(false);
+    expect(evidence.preparedWork.earlyInputCases).toEqual(expect.arrayContaining([expect.objectContaining({ caseId: "axe/error-basic" })]));
+    expect(evidence.control.find(({ caseId }) => caseId === "axe/fail-basic")?.findings).toHaveLength(1);
+    const collectedEvidence = { ...evidence, preparedWork: { ...evidence.preparedWork, jobs: [], cases: [] } };
+    expect(await verifyHostedPlants(root, collectedEvidence, collected)).toEqual(clean);
+    const { control, staged } = missedLintFinding(evidence);
+    expect(await verifyHostedPlants(root, { ...collectedEvidence, control, staged }, collected))
+      .toEqual({ exit: 1, findings: [missedLint], unresolved: [] });
   });
 
   it("reports an unknown on-disk gate directory with complete receipts for the registered cases", async () => {
