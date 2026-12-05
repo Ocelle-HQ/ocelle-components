@@ -1,0 +1,32 @@
+{
+  "carrier": "ac2dae54eef5b74ac6cd130d73ba928cddf60fae",
+  "workflowBlob": "20f3dad8d9200e5670bc952e5f001162d1d6b72a",
+  "subject": "2e96e05befe0b29fe3b7504d89af1ae70623ed8f",
+  "tree": "200684746bb045d0dc0082b472b63595fdc6ea06",
+  "phaseBase": "dc1028234733773ff2b9faee26164d052920407b",
+  "run": 47532400455,
+  "attempt": 1,
+  "job": 145712278075,
+  "decodedLogSha256": "8a3da858f69df3a4798a2933c43a946092bc4e54729ef2b56452c4381eb5e213",
+  "decodedLogBytes": 193280,
+  "stockStep": 8,
+  "stockStepExit": 0,
+  "stockSeconds": 2699,
+  "stock": {
+    "changedLineMutants": 4,
+    "changedFiles": 1,
+    "findings": 0,
+    "timeouts": 0,
+    "compileErrors": 0,
+    "zeroEntries": 0,
+    "equivalenceRecords": 0
+  },
+  "postRefStep": 9,
+  "postRefStepExit": 1,
+  "jobConclusion": "failure",
+  "runConclusion": "failure",
+  "expectedMainAtAdmission": "bba4a28db59585c8eebb9ee4ab8c306666359428",
+  "observedMainAfterward": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "mainForwardLandedDuringStock": "2026-12-05T14:48:33Z",
+  "postRefStepPrintedActualRefs": false
+}

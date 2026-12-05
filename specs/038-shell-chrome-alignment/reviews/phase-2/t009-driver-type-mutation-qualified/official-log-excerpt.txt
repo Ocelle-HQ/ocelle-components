@@ -1,0 +1,6 @@
+2026-12-05T14:46:27.5248847Z Shell 038 Phase 2 workflow carrier=ac2dae54eef5b74ac6cd130d73ba928cddf60fae blob=20f3dad8d9200e5670bc952e5f001162d1d6b72a
+2026-12-05T14:46:32.7532632Z HEAD is now at 2e96e05be test(shell): type the generated rail scenario drivers
+2026-12-05T14:46:48.8442198Z Shell 038 Phase 2 Mutation head=2e96e05befe0b29fe3b7504d89af1ae70623ed8f tree=200684746bb045d0dc0082b472b63595fdc6ea06 base=dc1028234733773ff2b9faee26164d052920407b
+2026-12-05T14:46:48.8601450Z $ node gates/bin/mutation.ts -- --base dc1028234733773ff2b9faee26164d052920407b
+2026-12-05T15:31:47.9320444Z mutation: 4 mutants on the changed lines of 1 file, none survived; 0 timeouts, 0 compile errors, 0 zero-mutant entries; 0 equivalent records
+2026-12-05T15:31:48.1239601Z ##[error]Process completed with exit code 1.
