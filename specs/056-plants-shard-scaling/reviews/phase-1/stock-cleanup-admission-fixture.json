@@ -1,0 +1,80 @@
+{
+  "scope": "Synthetic stock cleanup admission inputs for T010",
+  "requiredStartBytes": 6442450944,
+  "allowanceMs": 45000,
+  "workPath": "/fixture/work",
+  "cleanupTarget": "/fixture/disposable/tool-cache",
+  "cases": [
+    {
+      "id": "sufficient-at-exact-reserve",
+      "beforeBytes": 6442450944,
+      "cleanup": null,
+      "expected": "skip-cleanup"
+    },
+    {
+      "id": "recoverable-at-exact-reserve-and-time",
+      "beforeBytes": 5368709120,
+      "cleanup": {
+        "verificationStartedMs": 1000,
+        "deletionFinishedMs": 44000,
+        "writersStoppedMs": 45000,
+        "recheckedMs": 46000,
+        "afterBytes": 6442450944,
+        "recheckMountMatches": true
+      },
+      "expected": "proceed-after-cleanup"
+    },
+    {
+      "id": "unrecoverable-one-byte-short",
+      "beforeBytes": 5368709120,
+      "cleanup": {
+        "verificationStartedMs": 1000,
+        "deletionFinishedMs": 44000,
+        "writersStoppedMs": 45000,
+        "recheckedMs": 46000,
+        "afterBytes": 6442450943,
+        "recheckMountMatches": true
+      },
+      "expected": "refuse-insufficient-reserve"
+    },
+    {
+      "id": "unrecoverable-one-millisecond-late",
+      "beforeBytes": 5368709120,
+      "cleanup": {
+        "verificationStartedMs": 1000,
+        "deletionFinishedMs": 44000,
+        "writersStoppedMs": 45000,
+        "recheckedMs": 46001,
+        "afterBytes": 6442450944,
+        "recheckMountMatches": true
+      },
+      "expected": "refuse-cleanup-time"
+    },
+    {
+      "id": "unrecoverable-writer-not-proven-stopped",
+      "beforeBytes": 5368709120,
+      "cleanup": {
+        "verificationStartedMs": 1000,
+        "deletionFinishedMs": 44000,
+        "writersStoppedMs": null,
+        "recheckedMs": 46000,
+        "afterBytes": 6442450944,
+        "recheckMountMatches": true
+      },
+      "expected": "refuse-unverified-termination"
+    },
+    {
+      "id": "unrecoverable-recheck-on-another-mount",
+      "beforeBytes": 5368709120,
+      "cleanup": {
+        "verificationStartedMs": 1000,
+        "deletionFinishedMs": 44000,
+        "writersStoppedMs": 45000,
+        "recheckedMs": 46000,
+        "afterBytes": 6442450944,
+        "recheckMountMatches": false
+      },
+      "expected": "refuse-unverified-mount"
+    }
+  ]
+}
