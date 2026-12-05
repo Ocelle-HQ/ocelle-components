@@ -1,0 +1,96 @@
+{
+  "arm": "axe",
+  "artifact": 15930036232,
+  "zipBytes": 36313,
+  "zipSha256": "b08f1c5f4113e0d89ba8f7f601391eb8e18206bf843fba21e44544c0601eb5e1",
+  "producerChecksums": 16,
+  "logSha256": "b3c048228d2ee68dd5e589054a176423c19ac95c4c44382f4846dedf58aea6d8",
+  "storyIds": 420,
+  "nativeSummary": "axe: 840 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted)",
+  "geometry": [
+    {
+      "theme": "light",
+      "text": "Settings",
+      "href": "#settings",
+      "slot": "bottom",
+      "ariaLabel": null,
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "font": {
+        "family": "\"Schibsted Grotesk\", \"Helvetica Neue\", Arial, system-ui, sans-serif",
+        "size": "12px",
+        "weight": "400"
+      },
+      "rail": {
+        "left": 48,
+        "right": 100,
+        "top": 48,
+        "bottom": 528,
+        "width": 52,
+        "height": 480
+      },
+      "link": {
+        "left": 51.5,
+        "right": 96.5,
+        "top": 480,
+        "bottom": 520,
+        "width": 45,
+        "height": 40
+      },
+      "textBoxes": [
+        {
+          "left": 51.5,
+          "right": 96.5,
+          "top": 492.296875,
+          "bottom": 507.296875,
+          "width": 45,
+          "height": 15
+        }
+      ]
+    },
+    {
+      "theme": "dark",
+      "text": "Settings",
+      "href": "#settings",
+      "slot": "bottom",
+      "ariaLabel": null,
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "font": {
+        "family": "\"Schibsted Grotesk\", \"Helvetica Neue\", Arial, system-ui, sans-serif",
+        "size": "12px",
+        "weight": "400"
+      },
+      "rail": {
+        "left": 48,
+        "right": 100,
+        "top": 48,
+        "bottom": 528,
+        "width": 52,
+        "height": 480
+      },
+      "link": {
+        "left": 51.5,
+        "right": 96.5,
+        "top": 480,
+        "bottom": 520,
+        "width": 45,
+        "height": 40
+      },
+      "textBoxes": [
+        {
+          "left": 51.5,
+          "right": 96.5,
+          "top": 492.296875,
+          "bottom": 507.296875,
+          "width": 45,
+          "height": 15
+        }
+      ]
+    }
+  ]
+}

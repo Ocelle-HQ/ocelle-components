@@ -1,0 +1,7 @@
+2026-12-05T11:15:44.3592902Z Stock Accessibility exit: 0
+2026-12-05T11:15:44.5889233Z [36;1mgrep -Ex 'axe: 840 story-theme runs, 0 serious or critical; .+' "$receipt/stock.stdout"[0m
+2026-12-05T11:15:44.7580233Z /home/runner/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell: OK
+2026-12-05T11:15:44.7600959Z axe: 840 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted)
+2026-12-05T11:15:46.8740167Z SHA256 digest of uploaded artifact is b08f1c5f4113e0d89ba8f7f601391eb8e18206bf843fba21e44544c0601eb5e1
+2026-12-05T11:15:47.2077785Z Artifact shell-038-t008-settings-axe-420268e8-run-47512801214-attempt-1 successfully finalized. Artifact ID 15930036232
+2026-12-05T11:15:47.2080065Z Artifact shell-038-t008-settings-axe-420268e8-run-47512801214-attempt-1 has been successfully uploaded! Final size is 36313 bytes. Artifact ID is 15930036232
