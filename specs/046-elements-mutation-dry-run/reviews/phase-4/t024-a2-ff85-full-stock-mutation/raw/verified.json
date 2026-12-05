@@ -1,0 +1,23 @@
+{
+  "job": 145702625324,
+  "rawSHA256": "ff6cac660e315888197580e6d59e1e34a1cba277c7c85ea358056a0baf8735ef",
+  "rawBytes": 265933,
+  "runConclusion": "failure",
+  "stockStepConclusion": "failure",
+  "stockTerminalSummary": [
+    "mutation: 102 findings in 3 changed files (1607 mutants on changed lines; 13 timeouts, 480 compile errors, 0 zero-mutant entries)"
+  ],
+  "qualifiedPhaseVerdict": true,
+  "recordedNonzeroProcessCodes": [
+    1
+  ],
+  "findings": {
+    "Survived": 100,
+    "NoCoverage": 2
+  },
+  "sourceHead": "ff85c561dcadc90aaa6da6cfc3d3cda8c63e882e",
+  "sourceTree": "a18ce00ec7140a3475ead9f08a32aa87acec829b",
+  "phaseBase": "34efb2d00d2a9ce5e9f6c6ac5081b4d3e58d8346",
+  "carrier": "9a0d356cf2a8b63e17d2a75663e93d41db69a32b",
+  "workflowBlob": "7480499548005bae0a22d449204e201564c328b0"
+}

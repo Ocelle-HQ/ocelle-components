@@ -1,0 +1,96 @@
+{
+  "id": 145702625324,
+  "name": "Phase 4 first-use Mutation observation",
+  "status": "completed",
+  "conclusion": "failure",
+  "run_id": 47529279715,
+  "head_sha": "9a0d356cf2a8b63e17d2a75663e93d41db69a32b",
+  "started_at": "2026-12-05T14:13:19Z",
+  "completed_at": "2026-12-05T14:58:41Z",
+  "steps": [
+    {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T14:13:20Z",
+      "completed_at": "2026-12-05T14:13:21Z"
+    },
+    {
+      "name": "Admit the dedicated first-push event",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T14:13:21Z",
+      "completed_at": "2026-12-05T14:13:21Z"
+    },
+    {
+      "name": "Check out the workflow revision for provenance",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T14:13:21Z",
+      "completed_at": "2026-12-05T14:13:24Z"
+    },
+    {
+      "name": "Bind the workflow revision and the single added file",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T14:13:24Z",
+      "completed_at": "2026-12-05T14:13:24Z"
+    },
+    {
+      "name": "Check out the exact phase candidate",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T14:13:24Z",
+      "completed_at": "2026-12-05T14:13:30Z"
+    },
+    {
+      "name": "Verify the exact subject before setup",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T14:13:30Z",
+      "completed_at": "2026-12-05T14:13:30Z"
+    },
+    {
+      "name": "Provision stock pinned tools and dependencies",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T14:13:30Z",
+      "completed_at": "2026-12-05T14:13:49Z"
+    },
+    {
+      "name": "Run stock Mutation against the recorded phase base",
+      "status": "completed",
+      "conclusion": "failure",
+      "started_at": "2026-12-05T14:13:49Z",
+      "completed_at": "2026-12-05T14:58:37Z"
+    },
+    {
+      "name": "Post Provision stock pinned tools and dependencies",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T14:58:37Z",
+      "completed_at": "2026-12-05T14:58:37Z"
+    },
+    {
+      "name": "Post Check out the exact phase candidate",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T14:58:37Z",
+      "completed_at": "2026-12-05T14:58:37Z"
+    },
+    {
+      "name": "Post Check out the workflow revision for provenance",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T14:58:37Z",
+      "completed_at": "2026-12-05T14:58:37Z"
+    },
+    {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-05T14:58:37Z",
+      "completed_at": "2026-12-05T14:58:37Z"
+    }
+  ]
+}

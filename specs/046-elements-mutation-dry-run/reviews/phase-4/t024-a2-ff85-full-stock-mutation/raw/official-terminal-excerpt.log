@@ -1,0 +1,6 @@
+224	2026-12-05T14:13:24.4952628Z Phase 4 workflow carrier=9a0d356cf2a8b63e17d2a75663e93d41db69a32b blob=7480499548005bae0a22d449204e201564c328b0
+1425	2026-12-05T14:13:49.4805595Z Phase 4 first-use Mutation head=ff85c561dcadc90aaa6da6cfc3d3cda8c63e882e tree=a18ce00ec7140a3475ead9f08a32aa87acec829b base=34efb2d00d2a9ce5e9f6c6ac5081b4d3e58d8346
+1426	2026-12-05T14:13:49.4807020Z Required CI reference run=47526725546 merge=31b668366bfc56c9176a405650c2a1e123a3d764 receipt=ba7540f54eba2f12ac7c50b93c7693e2b7387749 canonical=7dd00939d6fe3f404466851c23ddadfe8d5d6db8
+1427	2026-12-05T14:13:49.4948413Z $ node gates/bin/mutation.ts -- --base 34efb2d00d2a9ce5e9f6c6ac5081b4d3e58d8346
+2025	2026-12-05T14:58:37.2538552Z mutation: 102 findings in 3 changed files (1607 mutants on changed lines; 13 timeouts, 480 compile errors, 0 zero-mutant entries)
+2026	2026-12-05T14:58:37.2551042Z ##[error]Process completed with exit code 1.

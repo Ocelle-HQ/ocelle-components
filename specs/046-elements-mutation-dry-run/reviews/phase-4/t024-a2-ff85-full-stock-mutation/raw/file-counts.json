@@ -1,0 +1,20 @@
+{
+  "gates/lib/mutation/first-use-actions.ts": {
+    "Survived": 23,
+    "NoCoverage": 0,
+    "timeout": 4,
+    "compile-error": 215
+  },
+  "gates/lib/mutation/first-use-attempt.ts": {
+    "Survived": 17,
+    "NoCoverage": 2,
+    "timeout": 4,
+    "compile-error": 105
+  },
+  "gates/lib/mutation/first-use-provenance.ts": {
+    "Survived": 60,
+    "NoCoverage": 0,
+    "timeout": 5,
+    "compile-error": 160
+  }
+}
