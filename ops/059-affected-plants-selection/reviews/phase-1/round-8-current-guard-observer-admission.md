@@ -8,7 +8,13 @@ The SBOM establishes binary presence on that published historical image. No appr
 
 One local invocation used existing `/usr/bin/strace` version `6.13+ds-1` with executable SHA-256 `69f88291a4e47f258b8e32b089c919a247509f063ef3d6afe5389939051102b3`, five seconds of deadline and one second of forced-stop grace. The trace ran with a clean environment and confined output. A private Node fixture parent synchronously launched exactly one synthetic child. The child checked both literal arguments, including one containing a space, and changed its process title. The observer returned exit 0. A bounded checker found exactly one complete successful parent exec and one complete successful child exec with the expected literal argv and no truncated record. The raw trace stays private. Its SHA-256 is `bbb1bd7f71b47c23d7d47dbc4b71bf786580b8ce03449095464459aad674194b` and it is 1,155 bytes. The parent and child fixture sources have SHA-256 `7dbb931130b911bcb3dfd2535468b02dcd467f4cc4844d814ba4819b019fa95e` and `d196a0ea06625c861b08d749b76a811f4b9caf5d65c9c25b7f9acf714d2f73bf`.
 
-This shows child tracing under the local policy and local binary. Move observation and the hosted admission below remain pending.
+This shows child tracing under the local policy and local binary. Hosted admission remains pending.
+
+## One local inert file-move result
+
+One separate unprivileged Linux inotify fixture ran outside the checkout under a three-second deadline and one-second forced-stop grace. It watched the private and parent directories, opened the intended regular source file with no symlink following, and renamed the file to the expected alias. The two events had the exact expected watch and filename roles and one shared nonzero move cookie. The held source descriptor and newly opened alias had the same device, inode, 20-byte size and SHA-256 `e1a02d414fed79b95b7c67f4c354d51a01dd945a84ec7ac75d5f4f8fb832a5bd`. The control rejected a mismatched cookie. A separate inert child then replaced the alias using an unrelated source. The checker rejected that genuine second move pair, rejected the extra pair appended to the expected pair, and detected that the alias no longer identified the held intended source.
+
+The fixture exited 0. Its source SHA-256 is `a23466c8c577c3435d754b6e2f871bcd08958d42392976e3450cadb9321e4b45` and the allowlisted result SHA-256 is `b92981dfc2c5ebf8dd98509defa50e747fb1f2b68ea35bd73e14668d1e2f77b7`. Inotify supplies move pairing and file-path events. It does not expose a writer PID. Hosted admission still needs the separately authenticated process chain, exclusive disposable checkout and observer readiness. The local fixture's pre-established watches do not prove that watch registration will succeed in time on the future stock invocation.
 
 ## Inert validation design for a future approved allocation
 
