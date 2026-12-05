@@ -1,0 +1,133 @@
+﻿2026-12-05T09:38:29.8161211Z Current runner version: '2.338.2'
+2026-12-05T09:38:29.8182138Z ##[group]Runner Image Provisioner
+2026-12-05T09:38:29.8182941Z Hosted Compute Agent
+2026-12-05T09:38:29.8183441Z Version: 20261111.635
+2026-12-05T09:38:29.8183958Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-05T09:38:29.8184880Z Build Date: 2026-11-11T01:49:01Z
+2026-12-05T09:38:29.8185532Z Worker ID: {9e2becd5-733a-455f-a237-a4f88e657f7a}
+2026-12-05T09:38:29.8186189Z Region: westus3
+2026-12-05T09:38:29.8186648Z Cloud: Azure
+2026-12-05T09:38:29.8187084Z ##[endgroup]
+2026-12-05T09:38:29.8188258Z ##[group]Operating System
+2026-12-05T09:38:29.8188793Z Ubuntu
+2026-12-05T09:38:29.8189207Z 24.04.5
+2026-12-05T09:38:29.8189655Z LTS
+2026-12-05T09:38:29.8190084Z ##[endgroup]
+2026-12-05T09:38:29.8190529Z ##[group]Runner Image
+2026-12-05T09:38:29.8191027Z Image: ubuntu-24.04
+2026-12-05T09:38:29.8191809Z Version: 20261129.29.1
+2026-12-05T09:38:29.8192997Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-05T09:38:29.8194256Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-05T09:38:29.8195112Z ##[endgroup]
+2026-12-05T09:38:29.8196008Z ##[group]GITHUB_TOKEN Permissions
+2026-12-05T09:38:29.8198098Z Contents: read
+2026-12-05T09:38:29.8198568Z Metadata: read
+2026-12-05T09:38:29.8199123Z ##[endgroup]
+2026-12-05T09:38:29.8201202Z Secret source: Actions
+2026-12-05T09:38:29.8202299Z Cache mode: write
+2026-12-05T09:38:29.8202875Z Prepare workflow directory
+2026-12-05T09:38:29.8469270Z Prepare all required actions
+2026-12-05T09:38:29.8528897Z Getting action download info
+2026-12-05T09:38:30.1653099Z Download action repository 'pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413' (SHA:ea17c68df8912ef543352723c149a84f56e3d413)
+2026-12-05T09:38:30.6565497Z Download action repository 'actions/setup-node@820762786026740c76f36085b0efc47a31fe5020' (SHA:820762786026740c76f36085b0efc47a31fe5020)
+2026-12-05T09:38:30.7670196Z Download action repository 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-12-05T09:38:30.9538662Z Complete job name: provisioning-evidence
+2026-12-05T09:38:31.0120234Z ##[group]Run set -euo pipefail
+2026-12-05T09:38:31.0120998Z [36;1mset -euo pipefail[0m
+2026-12-05T09:38:31.0122000Z [36;1mtest "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components[0m
+2026-12-05T09:38:31.0122932Z [36;1mtest "$GITHUB_REF" = refs/heads/advisory/56-tooltip-provisioning-inventory-diagnostic-09dd697[0m
+2026-12-05T09:38:31.0124255Z [36;1mtest "$GITHUB_WORKFLOW_REF" = "Ocelle-HQ/ocelle-components/.github/workflows/tooltip-provisioning-evidence.yml@$GITHUB_REF"[0m
+2026-12-05T09:38:31.0125266Z [36;1mtest "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"[0m
+2026-12-05T09:38:31.0125869Z [36;1mtest "$GITHUB_EVENT_NAME" = push[0m
+2026-12-05T09:38:31.0126434Z [36;1mtest "$GITHUB_RUN_ATTEMPT" = 1[0m
+2026-12-05T09:38:31.0126988Z [36;1m[[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]][0m
+2026-12-05T09:38:31.0127656Z [36;1m[[ "$PROBE_SHA256" =~ ^[a-f0-9]{64}$ ]][0m
+2026-12-05T09:38:31.0128192Z [36;1mumask 077[0m
+2026-12-05T09:38:31.0129041Z [36;1mexport GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0[0m
+2026-12-05T09:38:31.0130007Z [36;1mremote=https://github.com/Ocelle-HQ/ocelle-components.git[0m
+2026-12-05T09:38:31.0130702Z [36;1mcarrier="$GITHUB_WORKSPACE/carrier"[0m
+2026-12-05T09:38:31.0131290Z [36;1msubject="$GITHUB_WORKSPACE/subject"[0m
+2026-12-05T09:38:31.0132049Z [36;1msubject_sha=09dd69701fceecfce656c2dfb39c93ad50b09748[0m
+2026-12-05T09:38:31.0132747Z [36;1mbase=bba4a28db59585c8eebb9ee4ab8c306666359428[0m
+2026-12-05T09:38:31.0133399Z [36;1mpreview=3d5cb2edf03a760dd177d7b56967af18cc13562d[0m
+2026-12-05T09:38:31.0134086Z [36;1mfor checkout in "$carrier" "$subject"; do[0m
+2026-12-05T09:38:31.0134661Z [36;1m  mkdir "$checkout"[0m
+2026-12-05T09:38:31.0135153Z [36;1m  git -C "$checkout" init -q[0m
+2026-12-05T09:38:31.0135863Z [36;1mdone[0m
+2026-12-05T09:38:31.0136694Z [36;1mgit -C "$carrier" -c credential.helper= -c http.followRedirects=false fetch -q --depth=2 --no-tags "$remote" "$GITHUB_SHA"[0m
+2026-12-05T09:38:31.0137857Z [36;1mtest "$(git -C "$carrier" rev-list --parents -n1 FETCH_HEAD)" = "$GITHUB_SHA $subject_sha"[0m
+2026-12-05T09:38:31.0139708Z [36;1mtest "$(git -C "$carrier" diff-tree --no-commit-id --name-status -r "$GITHUB_SHA")" = "$(printf 'A\t.github/probes/tooltip-provisioning-evidence.py\nA\t.github/probes/tooltip-provisioning-resources.py\nA\t.github/workflows/tooltip-provisioning-evidence.yml')"[0m
+2026-12-05T09:38:31.0141316Z [36;1mgit -C "$carrier" checkout -q --detach FETCH_HEAD[0m
+2026-12-05T09:38:31.0142763Z [36;1mtest "$(git -C "$carrier" hash-object --no-filters .github/workflows/tooltip-provisioning-evidence.yml)" = "$(git -C "$carrier" rev-parse "HEAD:.github/workflows/tooltip-provisioning-evidence.yml")"[0m
+2026-12-05T09:38:31.0144398Z [36;1mtest "$(sha256sum "$carrier/.github/probes/tooltip-provisioning-evidence.py" | cut -d' ' -f1)" = "$PROBE_SHA256"[0m
+2026-12-05T09:38:31.0145713Z [36;1mgit -C "$subject" -c credential.helper= -c http.followRedirects=false fetch -q --depth=2 --no-tags "$remote" "$subject_sha"[0m
+2026-12-05T09:38:31.0146803Z [36;1mtest "$(git -C "$subject" rev-parse FETCH_HEAD)" = "$subject_sha"[0m
+2026-12-05T09:38:31.0147690Z [36;1mtest "$(git -C "$subject" rev-list --parents -n1 FETCH_HEAD)" = "$subject_sha $base $preview"[0m
+2026-12-05T09:38:31.0148803Z [36;1mtest "$(git -C "$subject" rev-parse FETCH_HEAD^{tree})" = 7f328c90868237a11392a23257eb1ef4cfc43f38[0m
+2026-12-05T09:38:31.0149823Z [36;1mgit -C "$subject" checkout -q --detach FETCH_HEAD[0m
+2026-12-05T09:38:31.0150662Z [36;1m/usr/bin/python3 -I -B "$carrier/.github/probes/tooltip-provisioning-evidence.py" precheck[0m
+2026-12-05T09:38:31.0180753Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-05T09:38:31.0181881Z env:
+2026-12-05T09:38:31.0182529Z   PROBE_SHA256: 5db0b27c945a4ded3bd378cc5a391c8c0ac40491dfdc4e2895919dc2fbca2492
+2026-12-05T09:38:31.0183281Z ##[endgroup]
+2026-12-05T09:38:44.1766174Z ##[group]Run pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+2026-12-05T09:38:44.1766769Z with:
+2026-12-05T09:38:44.1767090Z   package_json_file: subject/package.json
+2026-12-05T09:38:44.1767458Z   run_install: false
+2026-12-05T09:38:44.1767861Z   dest: ~/setup-pnpm
+2026-12-05T09:38:44.1768156Z   cache: false
+2026-12-05T09:38:44.1768507Z   cache_dependency_path: pnpm-lock.yaml
+2026-12-05T09:38:44.1768862Z   standalone: false
+2026-12-05T09:38:44.1769178Z ##[endgroup]
+2026-12-05T09:38:44.4215458Z ##[group]Running self-installer...
+2026-12-05T09:38:45.9740872Z 
+2026-12-05T09:38:45.9741958Z added 2 packages, and audited 3 packages in 1s
+2026-12-05T09:38:45.9746750Z 
+2026-12-05T09:38:45.9747069Z found 0 vulnerabilities
+2026-12-05T09:38:46.0047123Z Checking for updates...
+2026-12-05T09:38:46.2994948Z Switching pnpm from v12.3.4 to v12.16.1...
+2026-12-05T09:38:47.1437635Z Downloading @pnpm/exe.linux-x64@12.16.1: 0.00 B/25.62 MB
+2026-12-05T09:38:47.4552447Z Packages are hard linked from the content-addressable store to the virtual store.
+2026-12-05T09:38:47.4553563Z   Content-addressable store is at: /home/runner/setup-pnpm/node_modules/.bin/store/v11
+2026-12-05T09:38:47.4554237Z   Virtual store is at:             node_modules/.bin/global/v11/872-18ee520f4ef971ce-0/node_modules/.pnpm
+2026-12-05T09:38:47.4589117Z .../global/v11/872-18ee520f4ef971ce-0    | Progress: resolved 2, reused 0, downloaded 2, added 2, done
+2026-12-05T09:38:47.7186094Z Successfully updated pnpm to v12.16.1
+2026-12-05T09:38:47.7220195Z ##[endgroup]
+2026-12-05T09:38:47.7418825Z Installation Completed!
+2026-12-05T09:38:47.7555828Z ##[group]Run actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+2026-12-05T09:38:47.7556279Z with:
+2026-12-05T09:38:47.7556560Z   node-version-file: subject/.node-version
+2026-12-05T09:38:47.7556887Z   package-manager-cache: false
+2026-12-05T09:38:47.7557208Z   check-latest: false
+2026-12-05T09:38:47.7559757Z   token: ***
+2026-12-05T09:38:47.7560058Z env:
+2026-12-05T09:38:47.7560365Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-05T09:38:47.7560718Z ##[endgroup]
+2026-12-05T09:38:47.8674653Z Node version file is not JSON file
+2026-12-05T09:38:47.8676450Z Resolved subject/.node-version as 26.13.0
+2026-12-05T09:38:47.8688212Z Attempting to download 26.13.0...
+2026-12-05T09:38:48.8383210Z Acquiring 26.13.0 - x64 from https://github.com/actions/node-versions/releases/download/26.13.0-41378513395/node-26.13.0-linux-x64.tar.gz
+2026-12-05T09:38:49.3593815Z Extracting ...
+2026-12-05T09:38:49.3695352Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/87bc76fb-5c9f-46d9-9ab0-3730f504a477 -f /home/runner/work/_temp/13311772-49d7-47ed-a3dd-5bfbb798f4f3
+2026-12-05T09:38:50.6512088Z Adding to the cache ...
+2026-12-05T09:38:52.7409275Z ##[group]Environment details
+2026-12-05T09:38:52.9224049Z node: v26.13.0
+2026-12-05T09:38:52.9224418Z npm: 11.20.0
+2026-12-05T09:38:52.9225196Z yarn: 1.22.22
+2026-12-05T09:38:52.9226186Z ##[endgroup]
+2026-12-05T09:38:52.9371036Z ##[group]Run set -euo pipefail
+2026-12-05T09:38:52.9371763Z [36;1mset -euo pipefail[0m
+2026-12-05T09:38:52.9372252Z [36;1mprobe="$GITHUB_WORKSPACE/carrier/.github/probes/tooltip-provisioning-evidence.py"[0m
+2026-12-05T09:38:52.9372784Z [36;1mtest "$(sha256sum "$probe" | cut -d' ' -f1)" = "$PROBE_SHA256"[0m
+2026-12-05T09:38:52.9373203Z [36;1m/usr/bin/python3 -I -B "$probe" inspect[0m
+2026-12-05T09:38:52.9399574Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-05T09:38:52.9400023Z env:
+2026-12-05T09:38:52.9400312Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-05T09:38:52.9400850Z   PROBE_SHA256: 5db0b27c945a4ded3bd378cc5a391c8c0ac40491dfdc4e2895919dc2fbca2492
+2026-12-05T09:38:52.9401518Z   PROVISION_PNPM_BIN_DEST: /home/runner/setup-pnpm/node_modules/.bin/bin
+2026-12-05T09:38:52.9401951Z ##[endgroup]
+2026-12-05T09:39:16.4813282Z Tooltip provisioning evidence declined stage=online-inventory check=headless-installed-path.
+2026-12-05T09:39:16.4926062Z ##[error]Process completed with exit code 1.
+2026-12-05T09:39:16.5020790Z Post job cleanup.
+2026-12-05T09:39:16.6353180Z Pruning is unnecessary.
+2026-12-05T09:39:16.6485773Z Cleaning up orphan processes
