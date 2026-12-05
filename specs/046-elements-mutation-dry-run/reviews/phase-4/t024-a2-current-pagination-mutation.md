@@ -1,0 +1,9 @@
+# Exact pagination successor hosted Mutation census
+
+GitHub Actions run 47490717446 attempt 1 used PR #148 head `622d8700aff2200c7f1e947cba92b83810de3259`, base `bba4a28db59585c8eebb9ee4ab8c306666359428`, and checked synthetic merge `d6321e95306e9408b85ad599848f3bd492baefca`. The stock plan succeeded, 7 of 22 Mutation shards succeeded, and 15 failed. Required Mutation testing aggregate job 145584776621 failed with `PLAN: success`, `SHARDS: failure`, and exit 1.
+
+The 22 native summaries report 1,576 mutants on changed lines and 191 findings. Every finding has an explicit status. There were 187 Survived and 4 NoCoverage findings, with 8 Timeout, 460 CompileError, 2 zero-mutant entries, and zero emitted equivalence records tracked separately. The [shard census](t024-a2-current-pagination-mutation.json) records exact selectors, provider job IDs, source checksums, native summary lines, and all reported finding excerpts. The first 16 sources are complete decoded job logs and the last six are retained decoded excerpts.
+
+Prior run 47476084264 attempt 1 used head `6bcea7ff` and synthetic `794410cb` with the same base, 22 matching selectors, and the same three first-use production files. Its 1,576 changed rows included 214 explicit Survived, 4 NoCoverage, and one unclassified finding. Its separately counted statuses were 17 Timeout, 460 CompileError, and 2 zero-mutant entries. By selector, provenance lines 61–90 changed from 10 to 9 explicit Survived and the timestamp-equality comparison at line 75 is absent from the newer report. Provenance lines 151–180 changed from 37 explicit Survived plus one unclassified finding to 21 explicit Survived. These are native report comparisons across candidates.
+
+The earlier local Phase 4 canonical and 223-case supplemental evidence remains scoped to its exact candidate. Separate scoped local checks and the required hosted result still need resolution.
