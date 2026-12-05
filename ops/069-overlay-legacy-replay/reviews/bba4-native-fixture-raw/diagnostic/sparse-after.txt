@@ -1,0 +1,1 @@
+Verified 7821 tracked paths with only specs paths sparse.

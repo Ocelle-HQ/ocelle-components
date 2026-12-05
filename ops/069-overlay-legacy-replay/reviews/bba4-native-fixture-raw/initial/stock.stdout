@@ -1,0 +1,2 @@
+gates/test/integration/story-legacy-replay.test.ts:495: unit-tests: reruns a cached historical result whose valid shape covers only one witness file: AssertionError: expected 'invalid' to be 'red' // Object.is equality
+unit-tests: 1 of 11 tests failed

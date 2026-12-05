@@ -1,0 +1,1 @@
+$ node gates/bin/test.ts --project gates-integration --maxWorkers=1 --reporter=./gates/reporters/unit-test-inventory.ts --reporter=/workspace/scratch/pr61-native-fixture-diagnostic-r2.0DC6z4a1/assertion-observer.mjs gates/test/integration/story-legacy-replay.test.ts

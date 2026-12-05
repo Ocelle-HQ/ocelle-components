@@ -1,0 +1,2 @@
+$ node gates/bin/test.ts --project gates-integration --maxWorkers=1 --reporter=./gates/reporters/unit-test-inventory.ts gates/test/integration/story-legacy-replay.test.ts
+[ELIFECYCLE] Command failed with exit code 1.
