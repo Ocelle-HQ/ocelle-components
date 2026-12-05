@@ -1,0 +1,28 @@
+{
+  "control": {
+    "head": "29061b87556fe48f3c8783a2485f933370459144",
+    "tree": "bc0fa10a5bfc02c1672badfc8e0524e34179c971"
+  },
+  "base": "aa99e4b8b1266857a267cdef6d0448330a6eb6c4",
+  "selector": "gates/bin/plants.ts:768-833,gates/lib/affected-manifests.ts:1-30",
+  "ranges": "gates/bin/plants.ts:768-769,gates/bin/plants.ts:832-833,gates/lib/affected-manifests.ts:1-30",
+  "repoLockSha256": "4a321a83271ee06f40536fda029886640d5ecc89348857e5174957bbc98c3a9c",
+  "capSeconds": 590,
+  "termGraceSeconds": 8,
+  "tools": {
+    "node": "26.13.0",
+    "pnpm": "12.16.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/typescript-checker": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
+    "typescript": "6.0.3",
+    "vitest": "5.0.5"
+  },
+  "source": {
+    "path": "gates/lib/affected-manifests.ts",
+    "blob": "6f0daf0307d293a022d8b9cc3b17156046f0bb43"
+  },
+  "installedLockSha256": "bed5d3f0320c304a846f3e40f403dfca59d7a117b7a6c0d433c448aacafd7a10",
+  "sourceParent": "154c31ed0c90afd3f6fee6dcd1b17521d362ca6d",
+  "image": "ubuntu24/20261129.29.1/Linux/X64"
+}

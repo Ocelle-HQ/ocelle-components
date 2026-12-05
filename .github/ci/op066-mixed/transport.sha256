@@ -1,0 +1,11 @@
+14e4708dd72b5c30bde6acedccad2a32b046a1ffe5c3a3edaf5844ef6b73b33e  ./adapter/graph.expected.json
+72e494bff81ed024f974da069304d153c37e1f95ecb1e82b9002de88c4adb416  ./adapter/graph.source.json
+6f45ad61f875e24b6439bc0eb3e7225ca7779c47be9d75d1eb013246733c0145  ./adapter/mixed_report.py
+21639a3963be637deea83346cdb74589648685ea9291147bfee3eb38c5d4a483  ./adapter/observe.mjs
+1cc29816eb214254ffc4bcf4646a6adacff967e7761070ad0ad42763e921847c  ./adapter/pins.json
+89a9972a3f4d908645413c9b1703f75179765061ce39255e6aaca72e63f62364  ./adapter/receipt-t017.py
+0e51159a5e14f48cb2fa47eb1077225f77ad1b5352de5b0a45eface314b21c25  ./adapter/receipt.py
+24da761a7d4777c58f92ce4e92013a3461e53a97e63e3731e6e2d76d2b4d96ff  ./adapter/run-hosted.sh
+82ada3ce78a317a7b4b763aee588f65d32165c70eeef002dc768a51c005ef9e6  ./adapter/selection-verified.json
+1c3b810936d391caeb7296ba8868cb93b55bdf48353375e81a17c5450366d7d6  ./adapter/selection.mjs
+7e203fde97bb53ad5314d05de711248c3ce8602055ec3c60657ba0a7764f27c7  ./pin.mjs

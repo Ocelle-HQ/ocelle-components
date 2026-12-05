@@ -1,0 +1,132 @@
+{
+  "head": "29061b87556fe48f3c8783a2485f933370459144",
+  "tree": "bc0fa10a5bfc02c1672badfc8e0524e34179c971",
+  "base": "aa99e4b8b1266857a267cdef6d0448330a6eb6c4",
+  "plan": [
+    {
+      "files": "gates/bin/plants.ts:11-677",
+      "lines": 30
+    },
+    {
+      "files": "gates/bin/plants.ts:678-707",
+      "lines": 30
+    },
+    {
+      "files": "gates/bin/plants.ts:708-737",
+      "lines": 30
+    },
+    {
+      "files": "gates/bin/plants.ts:738-767",
+      "lines": 30
+    },
+    {
+      "files": "gates/bin/plants.ts:768-833,gates/lib/affected-manifests.ts:1-30",
+      "lines": 34
+    },
+    {
+      "files": "gates/lib/affected-manifests.ts:31-60",
+      "lines": 30
+    },
+    {
+      "files": "gates/lib/affected-manifests.ts:61-90",
+      "lines": 30
+    },
+    {
+      "files": "gates/lib/affected-manifests.ts:91-120,gates/lib/plant-runner.ts",
+      "lines": 60
+    }
+  ],
+  "withinFileCuts": 7,
+  "mixed": {
+    "selector": "gates/bin/plants.ts:768-833,gates/lib/affected-manifests.ts:1-30",
+    "ranges": "gates/bin/plants.ts:768-769,gates/bin/plants.ts:832-833,gates/lib/affected-manifests.ts:1-30"
+  },
+  "nearestNeighbors": [
+    {
+      "selector": "gates/bin/plants.ts:738-767",
+      "ranges": "gates/bin/plants.ts:738-767"
+    },
+    {
+      "selector": "gates/lib/affected-manifests.ts:31-60",
+      "ranges": "gates/lib/affected-manifests.ts:31-60"
+    }
+  ],
+  "adjacentManifestBoundary": [
+    {
+      "selector": "gates/lib/affected-manifests.ts:61-90",
+      "ranges": "gates/lib/affected-manifests.ts:61-90"
+    },
+    {
+      "selector": "gates/lib/affected-manifests.ts:91-120,gates/lib/plant-runner.ts",
+      "ranges": "gates/lib/affected-manifests.ts:91-120,gates/lib/plant-runner.ts:7-8,gates/lib/plant-runner.ts:404-405,gates/lib/plant-runner.ts:416-421,gates/lib/plant-runner.ts:428-447"
+    }
+  ],
+  "allEffectiveLanes": [
+    {
+      "selector": "gates/bin/plants.ts:11-677",
+      "ranges": "gates/bin/plants.ts:11-15,gates/bin/plants.ts:18-19,gates/bin/plants.ts:33-33,gates/bin/plants.ts:41-41,gates/bin/plants.ts:50-55,gates/bin/plants.ts:77-77,gates/bin/plants.ts:456-456,gates/bin/plants.ts:497-497,gates/bin/plants.ts:506-507,gates/bin/plants.ts:668-677"
+    },
+    {
+      "selector": "gates/bin/plants.ts:678-707",
+      "ranges": "gates/bin/plants.ts:678-707"
+    },
+    {
+      "selector": "gates/bin/plants.ts:708-737",
+      "ranges": "gates/bin/plants.ts:708-737"
+    },
+    {
+      "selector": "gates/bin/plants.ts:738-767",
+      "ranges": "gates/bin/plants.ts:738-767"
+    },
+    {
+      "selector": "gates/bin/plants.ts:768-833,gates/lib/affected-manifests.ts:1-30",
+      "ranges": "gates/bin/plants.ts:768-769,gates/bin/plants.ts:832-833,gates/lib/affected-manifests.ts:1-30"
+    },
+    {
+      "selector": "gates/lib/affected-manifests.ts:31-60",
+      "ranges": "gates/lib/affected-manifests.ts:31-60"
+    },
+    {
+      "selector": "gates/lib/affected-manifests.ts:61-90",
+      "ranges": "gates/lib/affected-manifests.ts:61-90"
+    },
+    {
+      "selector": "gates/lib/affected-manifests.ts:91-120,gates/lib/plant-runner.ts",
+      "ranges": "gates/lib/affected-manifests.ts:91-120,gates/lib/plant-runner.ts:7-8,gates/lib/plant-runner.ts:404-405,gates/lib/plant-runner.ts:416-421,gates/lib/plant-runner.ts:428-447"
+    }
+  ],
+  "sourceBlobs": {
+    "gates/bin/plants.ts": "cd63d92db3fcd0a2daa0c0a451633b737e01c974",
+    "gates/lib/affected-manifests.ts": "6f0daf0307d293a022d8b9cc3b17156046f0bb43",
+    "gates/lib/plant-runner.ts": "d69c70ad0c6e81fa8eaa6319e06b2131a4a51e02"
+  },
+  "corpusBlobs": {
+    "gates/test/affected-manifests.test.ts": "9875b1bda9fceddcc0e25dedca086a8bf5fafdd4",
+    "gates/test/integration/plants.test.ts": "9bbf61a987a4b0cbf5b7c5e2e62507308fb935c2",
+    "gates/test/plant-runner.test.ts": "13573b0fb43989a0ce7a232f4660663ecf04fc29",
+    "package.json": "52a8c80dd778f714f3978a49ec9cd070882d513b",
+    "packages/elements/package.json": "dc92c6ef5034a234244a6de87f9f94fd55b6cbca",
+    "packages/tokens/package.json": "3ca5a5de7ab4e6c9653609c55aa4fc61f3b97e8f",
+    "packages/styles/package.json": "d23b259d6b9f73bade0c99c1d1a2da5bdbc325c8",
+    "storybook/package.json": "2f65bb9cdd774d4f711baf3512ef9707c694c929"
+  },
+  "configBlobs": {
+    ".node-version": "1dda03ddb06ad1c7da5b913539290187eb7fc5aa",
+    "package.json": "52a8c80dd778f714f3978a49ec9cd070882d513b",
+    "pnpm-lock.yaml": "7b883ac9dbdd3866f907a7102f401575bb1f1a69",
+    "pnpm-workspace.yaml": "93cd2244eca3e6ae132e347714e1fac4e7205989",
+    "stryker.config.json": "2f6f996156757d28df82bd9c2f504acdb7c4cc73",
+    "vitest.config.ts": "17893af3f8df99853603ce595573c5b5a46fe60d",
+    "vitest.mutation.config.ts": "7767f3172663238fb0048601770f1bac05dc42ef",
+    "tsconfig.json": "1c664e147277843b3eadcf7bb79da7dda3ed7cc4",
+    "tsconfig.base.json": "0165e98a8aa684bd1427cc1338fd0d0556759046",
+    ".github/workflows/ci.yml": "ca6d20036f6bc61ba3f4116f68574796dfbebf52",
+    ".github/actions/setup/action.yml": "3c8211a282364e46895d9bdc0d173f85402fddbf",
+    "gates/bin/mutation.ts": "16ade84da958cd6ed59ab18631577307bde34aee",
+    "gates/lib/mutation/ranges.ts": "8e354f2930fb89eed13c3daa8fbe57dffcddbae5",
+    "gates/lib/mutation/shards.ts": "dcc7a1199d122eaaf5e82398a1b4715a1e399391",
+    "gates/lib/mutation/coverage.ts": "1db0a41ef0f02f8749d292b9e4beec88bd53dfb0"
+  },
+  "nativeCorpusReceiptRequired": true,
+  "measuredCorpusHere": false
+}
