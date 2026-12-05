@@ -1,0 +1,8 @@
+# Exact PR #149 fixture Unit recovery
+
+On run 47485390763 attempt 1, GitHub tested head `9c7bc0ce3d1b671183c12c65cb546732f2b5373c` at synthetic checkout `b3414de7028bdcaaf7534912699708d1f39b54b8`, tree `416bdede0b2f6fa125c546c5832fce95f25f023b`. Independent reviewers verified the exact official log, uploader and original artifact for each recovered shard.
+
+- [Shard 1](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47485390763/job/145565879209) passed all 1,701 cases and all 66 planned file identities. Workflow-evidence passed all 45 original cases, including the 32 that failed on the previous head. Artifact 15919095786 has 40,221 bytes and SHA-256 `e311140605c5ed106f2fcf16b91bcb07cf1a44c079540f408013fac4a934ac12`. Its raw result member SHA-256 is `19467b99d0bb835f777d869ac3564f5542417f854d08d3cdade422bb1f703096`. The decoded job log SHA-256 is `a21d6784f48124f6e562c2800db997f81a7d452b3854b7d8a0a8cab910ae6d30`.
+- [Shard 4](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47485390763/job/145565879356) passed all 4,139 cases and all 77 planned file identities with the same project, file and case-name multiset as the previous attempt. Story-redaction passed all 35 original cases, including its five previous failures. Artifact 15918314866 has 126,692 bytes and SHA-256 `351c98b51976e2a7f7258c702f15b5f248320cd7a04c9dcaa9f179e4a93102ce`. Its raw result member SHA-256 is `5629701626a3d6cd8b426aca072f9b65a3850bdf234666cbacf3d9836f9a982f`. The decoded job log SHA-256 is `cc54b702a11f8a00044defa9b0b66e63678b8c497b8e88f01e973eac1473a5e4`.
+
+This evidence applies to the published fixture repair. Required Mutation failed on this exact head. Independent phase approval, canonical replay and any successor's exact checks remain pending.
