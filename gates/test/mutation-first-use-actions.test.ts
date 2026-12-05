@@ -537,3 +537,27 @@ describe("Actions direct job log outcomes", () => {
     expect(test.requests.map(({ path }) => path)).toEqual(requestsThroughLog);
   });
 });
+
+describe("Actions jobs metadata", () => {
+  it("reports truncated jobs JSON before requesting artifacts", async () => {
+    const jobsPage = jobsPath + "1";
+    const requestsThroughJobs = [root, runPath, attempt, jobsPage];
+    const valid = fixture();
+    expect(await valid.collect()).toEqual({
+      ok: true, run: 55, attempt: 2, job: 999, artifact: 444,
+      artifactDigest: valid.artifact.digest, receipt: valid.receipt,
+    });
+    expect(valid.requests.map(({ path }) => path)).toEqual([
+      ...requestsThroughJobs, artifactsPath + "1", artifactPath, logPath, logBlob, artifactPath + "/zip", zipBlob, runPath,
+    ]);
+
+    const truncated = fixture();
+    const jobsBody = JSON.stringify({ total_count: 1, jobs: [truncated.job] });
+    truncated.routes.set(jobsPage, () => new Response(jobsBody.slice(0, -1), {
+      headers: { "content-type": "application/json" },
+    }));
+
+    expect(await truncated.collect()).toEqual({ ok: false, reason: "jobs" });
+    expect(truncated.requests.map(({ path }) => path)).toEqual(requestsThroughJobs);
+  });
+});
