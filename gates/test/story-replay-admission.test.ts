@@ -8,7 +8,7 @@ import { openFixReplay } from "../bin/story-evidence.ts";
 
 type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main";
 
-function exerciseAdmission(admissionCase: AdmissionCase): void {
+function exerciseAdmission(admissionCase: AdmissionCase): string {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
   const source = join(temp, "source");
   const origin = join(temp, "origin.git");
@@ -105,7 +105,7 @@ function exerciseAdmission(admissionCase: AdmissionCase): void {
       expect(git("rev-parse", "refs/remotes/origin/main")).toBe(upstream);
       expect(git("rev-parse", "HEAD")).toBe(head);
       expect(git("status", "--porcelain")).toBe("");
-      return;
+      return temp;
     }
 
     const replay = openFixReplay(source, join(source, phase), head);
@@ -157,20 +157,21 @@ function exerciseAdmission(admissionCase: AdmissionCase): void {
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
+  return temp;
 }
 
 it("admits, projects and disposes an exact fix-parent conflict with real Git", () => {
-  exerciseAdmission("admit");
+  expect(existsSync(exerciseAdmission("admit"))).toBe(false);
 }, 15_000);
 
 it("rejects a stale declared conflict stage before projecting the fix", () => {
-  exerciseAdmission("stale stage");
+  expect(existsSync(exerciseAdmission("stale stage"))).toBe(false);
 }, 15_000);
 
 it("rejects an equal-length working edit to the reviewed replacement", () => {
-  exerciseAdmission("changed material");
+  expect(existsSync(exerciseAdmission("changed material"))).toBe(false);
 }, 15_000);
 
 it("rejects a moved live bare main while source pins still match", () => {
-  exerciseAdmission("moved live main");
+  expect(existsSync(exerciseAdmission("moved live main"))).toBe(false);
 }, 15_000);
