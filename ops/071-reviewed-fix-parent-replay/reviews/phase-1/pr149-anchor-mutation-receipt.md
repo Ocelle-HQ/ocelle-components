@@ -1,0 +1,7 @@
+# T004 exact decoder anchor and origin Mutation result
+
+GitHub Actions run 47489368977 attempt 1 tested PR head `014d500b81d4882197b0b88ae11515397af704d0` at synthetic checkout `65a8fbfb9ad89f88c921184be460b99751c5e78b`, tree `7adc08b4da7954effff55b554f0ced795edb949e`. Independent review verified all 16 stock Mutation shards. Four passed and 12 failed. The [aggregate](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47489368977/job/145580819528) failed. Its decoded log SHA-256 is `b1a5019e210a0898cd689a0d00351b1683a17deb92110fc8c54bfc197bf16f45`.
+
+The logs contain 1,045 changed-line entries and 421 findings, comprising 362 NoCoverage and 59 Survived. The decoder accounted for one NoCoverage finding at line 90, the fallback string for an absent first record. The two previous regex-anchor survivors and the numeric-trim survivor were absent. Compile errors for those groups were unchanged, with the numeric group now covering a wider range. The mixed shard passed at its new range. Stock reported 10 timeouts, 165 compile errors, three inherited record annotations, one zero-mutant entry and zero unclassified findings. The [census](pr149-anchor-mutation-census.json) retains official log hashes and counts.
+
+The reviewed private follow-up `43c2570d03d4bdb8a6103c14df86197ce3b75c57` expresses the nonempty array guarantee of NUL splitting and removes the fallback. It still needs exact stock validation. The 420 runner findings, canonical replay and other exact required checks remain open.
