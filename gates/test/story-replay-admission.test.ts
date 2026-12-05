@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { openFixReplay } from "../bin/story-evidence.ts";
+import { storyEvidenceKey } from "../lib/test-evidence.ts";
 
 type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main"
   | "wrong replacement digest" | "wrong resolved tree" | "untracked protected scope" | "stale live tracking ref"
@@ -173,12 +174,21 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
       if (admissionCase === "admit") {
         const executable = replay.provenance.executable;
         expect(realpathSync(executable)).toBe(executable);
-        expect(replay.provenance).toEqual({
+        const provenance = {
           executable,
           origin,
           sha256: createHash("sha256").update(readFileSync(executable)).digest("hex"),
           version: git("version", "--build-options"),
-        });
+        };
+        expect(replay.provenance).toEqual(provenance);
+        const declarationDigest = createHash("sha256").update(
+          readFileSync(join(source, phase, "replay-resolutions.json")),
+        ).digest("hex");
+        expect(replay.context.identity).toBe(storyEvidenceKey({ head, upstream, provenance, declaration: declarationDigest }));
+        const { workerEnvironment } = replay.context;
+        expect(workerEnvironment).toMatchObject({ ...env, CI: "true" });
+        expect(Object.keys(workerEnvironment).filter((key) => key.startsWith("GIT_")).sort())
+          .toEqual(Object.keys(env).filter((key) => key.startsWith("GIT_")).sort());
       }
       expect(replay.upstream).toBe(upstream);
       expect(replay.fixes).toEqual([declaration]);
