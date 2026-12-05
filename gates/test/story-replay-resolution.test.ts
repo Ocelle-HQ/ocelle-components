@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   decodeGitNulRecords,
   decodeReplayDeclaration,
+  matchesReplayLiveMainRecord,
   requireCommittedReplayBlob,
   requireCommittedReplayBlobSize,
   requireReplayConflictTranscript,
+  requireReplayHttpsOrigin,
 } from "../lib/story-replay-resolution.ts";
 
 const phaseDir = "ops/071-reviewed-fix-parent-replay/reviews/phase-1";
@@ -294,5 +296,76 @@ describe("committed replay record validation", () => {
     expect(() => {
       requireReplayConflictTranscript(records("a".repeat(limit - 1)), rawTree, stages);
     }).toThrow(conflictError);
+  });
+});
+
+describe("replay HTTPS origin validation", () => {
+  const policyError = "replay resolutions require an HTTPS or exact local origin";
+
+  it("accepts HTTPS origins with ordinary paths and the existing URL normalization", () => {
+    const origins = [
+      "https://example.test/owner/repository.git",
+      "HTTPS://example.test:8443/nested/repository.git",
+      "https://example.test/repository.git?",
+      "https://example.test/repository.git#",
+    ];
+    for (const origin of origins) {
+      expect(() => {
+        requireReplayHttpsOrigin(origin);
+      }).not.toThrow();
+    }
+  });
+
+  it("rejects parsed non-HTTPS URL schemes with the existing policy diagnostic", () => {
+    for (const origin of ["http://example.test/repository.git", "file:///tmp/origin.git"]) {
+      expect(() => {
+        requireReplayHttpsOrigin(origin);
+      }).toThrow(policyError);
+    }
+  });
+
+  it("rejects each parsed username, password, query and fragment independently", () => {
+    const origins = [
+      "https://fixture@example.test/repository.git",
+      "https://:fixture@example.test/repository.git",
+      "https://example.test/repository.git?fixture",
+      "https://example.test/repository.git#fixture",
+    ];
+    for (const origin of origins) {
+      expect(() => {
+        requireReplayHttpsOrigin(origin);
+      }).toThrow(policyError);
+    }
+  });
+
+  it("preserves the URL parser TypeError for malformed syntax", () => {
+    expect(() => {
+      requireReplayHttpsOrigin("not a URL");
+    }).toThrow(TypeError);
+  });
+});
+
+describe("replay live main record matching", () => {
+  it("matches the exact pinned main record for both supported object formats", () => {
+    const sha1 = id("a", "sha1");
+    const sha256 = id("b", "sha256");
+    expect(matchesReplayLiveMainRecord(`${sha1}\trefs/heads/main\n`, sha1)).toBe(true);
+    expect(matchesReplayLiveMainRecord(`${sha256}\trefs/heads/main\n`, sha256)).toBe(true);
+  });
+
+  it("rejects a different object or ref and any change to raw record framing", () => {
+    const upstream = id("a");
+    const exact = `${upstream}\trefs/heads/main\n`;
+    const outputs = [
+      `${id("b")}\trefs/heads/main\n`,
+      `${upstream}\trefs/heads/other\n`,
+      `${upstream} refs/heads/main\n`,
+      exact.trimEnd(),
+      `${upstream}\trefs/heads/main\r\n`,
+      exact + exact,
+    ];
+    for (const output of outputs) {
+      expect(matchesReplayLiveMainRecord(output, upstream)).toBe(false);
+    }
   });
 });
