@@ -1,0 +1,7 @@
+gates/test/integration/story-fix-parent-resolution.test.ts
+gates/test/integration/story-redaction.test.ts
+gates/test/integration/test-workflow-evidence.test.ts
+gates/test/story-phase.test.ts
+gates/test/story-replay-admission.test.ts
+gates/test/story-replay-resolution.test.ts
+gates/test/story-replay.test.ts
