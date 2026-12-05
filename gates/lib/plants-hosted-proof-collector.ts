@@ -7,7 +7,7 @@ import { hostedPlantsActionsSource, hostedPlantsPreparationActionsSource } from 
 import { collectPreparedPlantDiscovery } from "./plants-hosted-collector.ts";
 import type { ManifestApproval } from "./plants-hosted-preparation-manifest.ts";
 import { receiveHostedPlants } from "./plants-hosted-transfer.ts";
-import type { ExpectedHostedPlantUpload } from "./plants-hosted-verdict.ts";
+import type { CollectedBrowserWork, ExpectedHostedPlantUpload } from "./plants-hosted-verdict.ts";
 
 interface ProofRequest {
   readonly tested: {
@@ -94,8 +94,11 @@ export async function collectPreparedPlantProof(root: string, request: ProofRequ
       casePlan: { caseId, role: "axe", preparationId: approval.preparationId, scheduledKeys, omittedKeys: [] },
     }, hostedPlantsActionsSource(discovery, { ...options, uploadStepNumber: options.discoveryUploadStepNumber }));
     if ("unresolved" in discovered) return discovered;
-    return { ...discovered, preparation: { jobId: producer.jobId, artifactId: producer.artifactId, archiveDigest: producer.digest,
-      compressedBytes: producer.compressedBytes, indexSha256, manifestSha256: prepared.sha256 } };
+    const preparation = { jobId: producer.jobId, artifactId: producer.artifactId, archiveDigest: producer.digest,
+      compressedBytes: producer.compressedBytes, indexSha256, manifestSha256: prepared.sha256 };
+    const collectedWork: CollectedBrowserWork = { tested, caseInputBytesDigest: approval.caseInputBytesDigest,
+      inventory: discovered.inventory, preparation, discovery: discovered.discovery };
+    return { ...discovered, preparation, collectedWork };
   };
 
   const proof = await collectVerifiedIndex().catch(() => ({ unresolved: "verified preparation index could not be checked" }));

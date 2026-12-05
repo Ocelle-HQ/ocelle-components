@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { plantInputDigests } from "../lib/plant-runner.ts";
 import { collectPreparedPlantProof } from "../lib/plants-hosted-proof-collector.ts";
+import { collectedBrowserWorkKeys } from "../lib/plants-hosted-verdict.ts";
 import { discoveryZip } from "./fixtures/plants-hosted-discovery-zip.ts";
 
 const roots: string[] = [];
@@ -122,11 +123,15 @@ afterEach(() => {
 
 it("receives the original preparation index before accepting independently collected Axe work", async () => {
   const { root, request, options, index, paths, prep } = await fixture();
-  expect(await collectPreparedPlantProof(root, request, options)).toMatchObject({
+  const proof = await collectPreparedPlantProof(root, request, options);
+  expect(proof).toMatchObject({
     inventory: { caseId, keys: scheduledKeys },
     preparation: { jobId: prep.job.id, artifactId: prep.artifact.id, archiveDigest: prep.artifact.digest, indexSha256: digest(index) },
     discovery: { jobId: 432, artifactId: 702 },
   });
+  if ("unresolved" in proof) throw new Error(proof.unresolved);
+  expect(collectedBrowserWorkKeys(proof.collectedWork, request.tested, caseId, request.approval.caseInputBytesDigest))
+    .toEqual(new Set(["repository--inherited/light", "repository--inherited/dark", "second-render--button/light", "second-render--button/dark"]));
   expect(Object.values(paths).map(existsSync)).toEqual([false, false, false]);
 });
 

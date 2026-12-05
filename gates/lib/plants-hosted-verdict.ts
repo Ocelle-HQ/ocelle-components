@@ -4,6 +4,7 @@ import { judgePlant } from "./plant-judge.ts";
 import { currentPlantCheckout, isPlantCheckout, plantInputDigests, positiveInteger, samePlantCheckout } from "./plant-runner.ts";
 import type { PlantCheckout } from "./plant-runner.ts";
 import { derivePreparedCaseWork, partitionsPreparedCaseWork } from "./plants-hosted-plan.ts";
+import type { PreparedCaseWork } from "./plants-hosted-plan.ts";
 
 export interface HostedPlantsVerdict {
   readonly exit: 0 | 1 | 2;
@@ -27,10 +28,21 @@ export interface BoundHostedPlantUpload {
   readonly upload: { readonly artifactId: number; readonly digest: string };
 }
 
+/** In-process result of the authenticated preparation and discovery collector. */
+export interface CollectedBrowserWork {
+  readonly tested: Attempt;
+  readonly caseInputBytesDigest: string;
+  readonly inventory: PreparedCaseWork;
+  readonly preparation: { readonly jobId: number; readonly artifactId: number };
+  readonly discovery: { readonly jobId: number; readonly artifactId: number };
+}
+
 type Fields = Record<string, unknown>;
 
 interface Attempt {
   readonly checkout: PlantCheckout;
+  readonly repositoryId: number;
+  readonly workflow: string;
   readonly apiPrHead: string;
   readonly runId: number;
   readonly attempt: number;
@@ -140,7 +152,8 @@ function testedAttempt(value: unknown): Attempt | undefined {
     || !positiveInteger(value.attempt) || value.workflow !== ".github/workflows/plants-scaling-shadow.yml" || !object(value.pr)
     || !positiveInteger(value.pr.number) || typeof value.apiPrHead !== "string" || value.pr.head !== value.apiPrHead
     || value.checkout.parents.length !== 2 || value.checkout.parents[0] !== value.pr.base || value.checkout.parents[1] !== value.pr.head) return undefined;
-  return { checkout: value.checkout, apiPrHead: value.apiPrHead, runId: value.runId, attempt: value.attempt };
+  return { checkout: value.checkout, repositoryId: value.repositoryId, workflow: value.workflow,
+    apiPrHead: value.apiPrHead, runId: value.runId, attempt: value.attempt };
 }
 
 function readProducers(expected: readonly unknown[], received: readonly unknown[], tested: Attempt, unresolved: string[]): ReadonlyMap<number, Producer> {
@@ -266,6 +279,19 @@ function observedWorkKey(key: string): string {
   return engine === undefined ? `${story}/${theme}` : `${story}/${theme}/${engine}/${capture === "run-1" ? "first" : "second"}`;
 }
 
+/** Match authoritative collected work to the live case and this exact attempt. */
+export function collectedBrowserWorkKeys(
+  collected: CollectedBrowserWork, tested: Attempt, caseId: string, caseInputBytesDigest: string,
+): ReadonlySet<string> | undefined {
+  const claimed = collected.tested;
+  if (!samePlantCheckout(claimed.checkout, tested.checkout) || claimed.repositoryId !== tested.repositoryId
+    || claimed.workflow !== tested.workflow || claimed.apiPrHead !== tested.apiPrHead
+    || claimed.runId !== tested.runId || claimed.attempt !== tested.attempt
+    || collected.inventory.caseId !== caseId || collected.caseInputBytesDigest !== caseInputBytesDigest) return undefined;
+  const keys = new Set(collected.inventory.keys.map(observedWorkKey));
+  return keys.size > 0 && keys.size === collected.inventory.keys.length ? keys : undefined;
+}
+
 /** Validate the collector's independent inputs before comparing either arm. */
 function requiredBrowserWork(
   entry: Fields, caseId: string, gate: string, caseInputBytesDigest: string, tested: unknown, jobs: unknown,
@@ -298,7 +324,9 @@ function caseMismatch(control: CaseReceipt, staged: CaseReceipt): boolean {
 }
 
 /** Local whole-tree and receipt verification after the hosted collector establishes the producer metadata. */
-export async function verifyHostedPlants(root: string, evidence: unknown): Promise<HostedPlantsVerdict> {
+export async function verifyHostedPlants(
+  root: string, evidence: unknown, collectedWork?: ReadonlyMap<string, CollectedBrowserWork>,
+): Promise<HostedPlantsVerdict> {
   const live = await inspectHostedPlants(root);
   if ("cause" in live) return { exit: 2, findings: [], unresolved: [live.cause] };
   const findings = [...live.findings];
@@ -368,16 +396,24 @@ export async function verifyHostedPlants(root: string, evidence: unknown): Promi
       const entry = plannedBrowserWork.get(caseId);
       const earlyInput = plannedEarlyInputs.get(caseId);
       if (earlyInput !== undefined) {
-        if (entry !== undefined || plant.expect !== "error" || earlyInput.caseInputBytesDigest !== inputs.inputBytesDigest
+        if (entry !== undefined || collectedWork?.has(caseId) === true || plant.expect !== "error" || earlyInput.caseInputBytesDigest !== inputs.inputBytesDigest
           || !isPlantCheckout(earlyInput.checkout) || !samePlantCheckout(earlyInput.checkout, tested.checkout)
           || earlyInput.runId !== tested.runId || earlyInput.attempt !== tested.attempt
           || ordinary?.terminalStage !== "inputs" || candidate?.terminalStage !== "inputs") {
           unresolved.push(`${caseId}: invalid independent early input work inventory`);
         }
       } else {
-        const expected = entry === undefined ? undefined : requiredBrowserWork(
-          entry, caseId, gate, inputs.inputBytesDigest, evidence.tested, prepared?.jobs, producers, comparisonArtifacts,
-        );
+        const collected = collectedWork?.get(caseId);
+        let expected: ReadonlySet<string> | undefined;
+        if (collectedWork === undefined) {
+          if (entry !== undefined) expected = requiredBrowserWork(
+            entry, caseId, gate, inputs.inputBytesDigest, evidence.tested, prepared?.jobs, producers, comparisonArtifacts,
+          );
+        } else if (collected !== undefined
+          && ![collected.preparation, collected.discovery].some(({ jobId, artifactId }) =>
+            producers.has(jobId) || comparisonArtifacts.has(artifactId))) {
+          expected = collectedBrowserWorkKeys(collected, tested, caseId, inputs.inputBytesDigest);
+        }
         if (expected === undefined) unresolved.push(`${caseId}: missing or invalid independent prepared work inventory`);
         else if ([ordinary, candidate].some((receipt) => receipt !== undefined && !exactKeys([...receipt.work.keys()], expected))) {
           unresolved.push(`${caseId}: browser observations do not cover the independent work inventory`);
