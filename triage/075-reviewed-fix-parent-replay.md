@@ -7,7 +7,9 @@ in_scope: [111]
 out_of_scope: [11, 27, 61]
 semver: none
 spec_prompt: "From issue #111 and this prerequisite triage, let the stock focused runner replay one independently approved exact fix-parent conflict resolution. Preserve original test-only producers, normal clean merge and no-manifest conflict behavior, exact current main, cold replay and independent committed HEAD. Prove the generic repository-only capability in one native test-first phase. Leave the #111 consumer and issue open."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-05T02:56:53Z
 ---
 
 # Triage 075 — Reproduce reviewed fix-parent conflict resolutions
