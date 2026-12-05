@@ -1,5 +1,6 @@
 // Inputs that identify an isolated phase replay and its browser runtime.
 import type { StoryScope } from "./story-selection.ts";
+import type { TestHelperOverlay, TestHelperOverlayIdentity } from "./story-test-overlay.ts";
 import { storyEvidenceKey } from "./test-evidence.ts";
 import type { Assertion, StoryEvidenceInput } from "./test-evidence.ts";
 
@@ -25,6 +26,9 @@ export interface StoryCacheCheck {
   readonly mode: StoryScope["mode"];
   readonly revision: string;
   readonly overlay?: string | undefined;
+  readonly testHelperOverlays?: readonly TestHelperOverlay[];
+  readonly testHelperDescriptor?: string;
+  readonly testHelperParserVersion?: string;
   readonly expected: readonly Assertion[];
   readonly missingModules: readonly string[];
   readonly selection: Pick<StoryScope, "changed" | "deleted" | "extra"> & {
@@ -89,14 +93,27 @@ const runnerPaths = [
 
 const environmentNames = ["OCELLE_CHROMIUM_PATH", "PLAYWRIGHT_BROWSERS_PATH", "NODE_OPTIONS", "TZ", "LANG", "LC_ALL"];
 
+export function testHelperIdentities(overlays: readonly TestHelperOverlay[]): readonly TestHelperOverlayIdentity[] {
+  return overlays.map(({ label, path, helpers, producer, producerBlob, finalBlob, effectiveBlob }) =>
+    ({ label, path, helpers, producer, producerBlob, finalBlob, effectiveBlob }));
+}
+
 export function checkKey(check: StoryCacheCheck, setup: string, runtime: StoryCacheRuntime): { key: string; reusable: boolean } {
   const overlayRevision = check.overlay;
   const overlay = overlayRevision === undefined ? null : check.selection.changed.map((file) => [file, runtime.blob(overlayRevision, file)]);
+  const helpers = check.testHelperOverlays;
+  const runner = helpers === undefined ? runnerPaths : [...runnerPaths, "gates/lib/story-test-overlay.ts"];
   const key = storyEvidenceKey({
     mode: check.mode,
     // Tree identity includes the committed lockfile, project setup and Vitest configuration without binding history traversal to a SHA.
     testedTree: runtime.tree(check.revision),
     overlay,
+    ...(helpers === undefined ? {} : {
+      testHelperOverlays: testHelperIdentities(helpers),
+      testHelperDescriptor: check.testHelperDescriptor,
+      testHelperParserVersion: check.testHelperParserVersion,
+      testHelperRevision: check.revision,
+    }),
     selection: check.selection,
     expected: check.expected,
     missingModules: check.missingModules,
@@ -107,7 +124,7 @@ export function checkKey(check: StoryCacheCheck, setup: string, runtime: StoryCa
     pnpm: runtime.pnpm,
     browser: runtime.browser,
     environment: environmentNames.map((name) => [name, runtime.environment[name] ?? ""]),
-    runner: runnerPaths.map((path) => [path, runtime.runnerFile(path)]),
+    runner: runner.map((path) => [path, runtime.runnerFile(path)]),
   });
   return { key, reusable: runtime.browser !== null && runtime.pnpm !== "" };
 }

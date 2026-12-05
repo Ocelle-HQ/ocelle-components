@@ -1,0 +1,4 @@
+{"mode":"head","revision":"9aa1e262037c38c2844af8a98cfe657e95db75f1","input":"9f8b4aa2b0735344b162e2b1c43e91dcd9a9026c673285abb3b8890e3f1a73a0","selected":[{"project":"elements-browser","file":"packages/elements/test/browser/form-select-initial-submission.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/form-select-initial-submission.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/form-select-rules.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":24.034}
+Failed to resolve dependency: lit/directives/class-map.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/if-defined.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/live.js, present in client 'optimizeDeps.include'

@@ -1,0 +1,46 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: correctness
+findings:
+  - id: PLAN-CORRECTNESS-1-001
+    severity: 3
+    title: "The packaged verification can mask an unregistered compact icon"
+    evidence:
+      - artifact: "plan.md § Phase 1 says to render a valid library icon and use the packaged test. research.md prescribes iconOf and the ocelle-icon convention. FR-003 requires the icon to display."
+      - code: "packages/elements/src/icons.ts:150-155 resolves names without defining a custom element. The definition lives in packages/elements/src/ocelle-icon.ts:90. packages/elements/test/browser/fixtures/workflow-node.html:8 loads the aggregate bundle. specs/027-workflow-node/contracts/workflow-node.md § opening guarantees direct import of the standalone node entry."
+    claim: |
+      If the compact markup emits ocelle-icon after validating through iconOf but relies on the aggregate bundle to define it, the existing packaged fixture will pass while a direct node consumer gets an empty square. The approved compact appearance must work through the existing standalone entry as well.
+    remedies:
+      - "State how the node alone provides the decorative rendering, such as a self-contained SVG template or an explicit dependency on the icon element definition. Verify a known icon paints in a strict packaged fixture loading the node entry without the aggregate or a separate host icon import."
+  - id: PLAN-CORRECTNESS-1-002
+    severity: 3
+    title: "Existing painted host padding can leave a visible noninteractive rim"
+    evidence:
+      - artifact: "FR-004, SC-002 and contracts/compact-node.md require the entire compact face to be the original selection action. plan.md § Phase 1 gives the selected border to the button, then names pointer checks on icon-side and trailing padding."
+      - code: "packages/elements/src/ocelle-workflow-node.ts:40-46 puts padding, border and radius on the host. The host paints a sheet background in the ordinary theme at lines 106-110, outside the existing native button."
+    claim: |
+      Putting compact title and icon inside the existing button leaves the painted host rim if the detailed host styling still applies. Tests at two points within the button's own padding could pass even though a click in the compact card's visible outer padding emits no request.
+    remedies:
+      - "Give compact card surface, padding and border ownership to the native button. Preserve the existing host chrome in detailed mode. Measure the visible compact face against the native hit region and prove trusted activation near the outer bounds on both logical axes."
+  - id: PLAN-CORRECTNESS-1-003
+    severity: 2
+    title: "The sole compact story leaves state baselines unspecified"
+    evidence:
+      - artifact: "plan.md § Phase 1 inventories only CompactTypes and one theme pair. FR-006 and SC-003 require distinct selected, focused, waiting and invalid cues in compact mode."
+      - code: ".specify/memory/constitution.md § V requires a story per variant and state with both theme baselines. storybook/stories/workflow-node.stories.ts:57-67 lists separate selected, focused, waiting, invalid and combined detailed stories."
+    claim: |
+      The plan can produce five default compact type cards and meet the specified capture list without putting any changed compact state styling under pinned visual regression. The existing detailed state captures exercise a different card surface.
+    remedies:
+      - "Keep the five-type specimen and inventory compact state examples and their light and dark captures for the changed selected, focused, waiting and invalid appearances. Include a selected-and-focused example and carry the exact IDs into the capture and Plant assignments."
+  - id: PLAN-CORRECTNESS-1-004
+    severity: 2
+    title: "The coordinated compact interface omits its property and attribute mapping"
+    evidence:
+      - artifact: "contracts/compact-node.md § opening names presentation, type-label, icon and icon-tint as HTML inputs without giving the corresponding programmatic inputs or reflection behavior. plan.md § Technical context calls this a MINOR addition to the Elements API."
+      - code: "specs/027-workflow-node/contracts/workflow-node.md § Input specifies the programmatic and HTML representations separately. packages/elements/src/ocelle-workflow-canvas.ts:530-535 uses property bindings for host-supplied node data."
+    claim: |
+      The canvas follow-up will consume the compact node using programmatic data. Leaving the public bindings and their defaults implicit allows the manifest or mode styling to behave differently for HTML and property callers, even if the attribute-only specimen passes.
+    remedies:
+      - "Document each new public property and attribute, the type, default and unsupported-value behavior, and whether it reflects. Verify equivalent compact rendering from direct markup and the programmatic binding form that the canvas can consume."

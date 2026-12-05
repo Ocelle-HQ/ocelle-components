@@ -19,7 +19,7 @@
               }
             },
             {
-              "description": "Moved onto the inner control: the ids, space-separated, of the elements that describe the row, resolved in the host's own tree; it replaces the description and tags slots' description; an empty value clears it.",
+              "description": "Moved onto the inner control: the ids, space-separated, of the elements that describe the row, resolved in the host's own tree; it replaces the supporting description; an empty value clears it.",
               "name": "aria-describedby",
               "type": {
                 "text": "string"
@@ -80,11 +80,11 @@
             },
             {
               "default": "undefined",
-              "description": "`row` (icon, title and description, then the tags and the trailing icon, on one line; the tags and the trailing\nicon move to a second line together when the line cannot hold them) or `card`; absent or any other value renders\n`row`. Reflected.",
+              "description": "`row` (icon, title and description, then the tags and the trailing icon, on one line; the tags and the trailing\nicon move to a second line together when the line cannot hold them), `card`, or `record` for a valid link.\nAbsent or any other value renders `row`. Reflected.",
               "fieldName": "layout",
               "name": "layout",
               "type": {
-                "text": "\"row\" | \"card\" | undefined"
+                "text": "\"row\" | \"card\" | \"record\" | undefined"
               }
             },
             {
@@ -134,11 +134,20 @@
             },
             {
               "default": "undefined",
-              "description": "`page` or `true`: the row is the current item, reported as `aria-current` with that value on the inner control and\ndrawn with the current mark (an `--ocelle-color-accent-low` surface, `--ocelle-color-chrome-hover` on chrome, and\na bar in `--ocelle-color-current` at the inline start, apart from the focus ring), which stays on hover; absent or\nany other value is not current. Reflected.",
+              "description": "`page` or `true`: the row is the current item, reported as `aria-current` with that value on the inner control and\ndrawn with an inline-start bar in `--ocelle-color-current`. A record link also emphasizes the title and keeps the\nshared resting and hover surface. Other layouts use `--ocelle-color-accent-low`, or `--ocelle-color-chrome-hover`\non chrome, for the current surface. Absent or any other value is not current. Reflected.",
               "fieldName": "current",
               "name": "current",
               "type": {
                 "text": "\"page\" | \"true\" | undefined"
+              }
+            },
+            {
+              "default": "undefined",
+              "description": "A nonblank localized description that shows the record link's unread mark. Reflected as `unread-label`.",
+              "fieldName": "unreadLabel",
+              "name": "unread-label",
+              "type": {
+                "text": "string | undefined"
               }
             },
             {
@@ -180,7 +189,7 @@
           ],
           "cssProperties": [],
           "customElement": true,
-          "description": "An activatable row: a leading icon, a title, a description, tags and a trailing icon, activated by pointer or\nkeyboard with one `ocelle-action-row-activate` event that carries the row's id; a row or a card, bordered or flush,\non the ground the host states, a link with `href`, the current item of a list and an unavailable item.",
+          "description": "An activatable row: a leading icon, a title, a description, tags and a trailing icon, activated by pointer or\nkeyboard with one `ocelle-action-row-activate` event that carries the row's id; a row or a card, bordered or flush,\non the ground the host states, a link with `href`, the current item of a list and an unavailable item.\nA record link can also show plain end text and an unread mark with a localized description.",
           "events": [
             {
               "description": "Dispatched from the element on each activation (a pointer click, Enter, Space in button mode, `click()`), before a link's navigation; bubbles, composed and cancelable, `detail` `{ rowId }`, the current `row-id` or `\"\"`; `preventDefault()` cancels a link's navigation. Not dispatched for a Ctrl, Meta, Shift or Alt click or a middle click in link mode, nor while the row is unavailable.",
@@ -218,13 +227,13 @@
             {
               "attribute": "layout",
               "default": "undefined",
-              "description": "`row` (icon, title and description, then the tags and the trailing icon, on one line; the tags and the trailing\nicon move to a second line together when the line cannot hold them) or `card`; absent or any other value renders\n`row`. Reflected.",
+              "description": "`row` (icon, title and description, then the tags and the trailing icon, on one line; the tags and the trailing\nicon move to a second line together when the line cannot hold them), `card`, or `record` for a valid link.\nAbsent or any other value renders `row`. Reflected.",
               "kind": "field",
               "name": "layout",
               "privacy": "public",
               "reflects": true,
               "type": {
-                "text": "\"row\" | \"card\" | undefined"
+                "text": "\"row\" | \"card\" | \"record\" | undefined"
               }
             },
             {
@@ -290,13 +299,25 @@
             {
               "attribute": "current",
               "default": "undefined",
-              "description": "`page` or `true`: the row is the current item, reported as `aria-current` with that value on the inner control and\ndrawn with the current mark (an `--ocelle-color-accent-low` surface, `--ocelle-color-chrome-hover` on chrome, and\na bar in `--ocelle-color-current` at the inline start, apart from the focus ring), which stays on hover; absent or\nany other value is not current. Reflected.",
+              "description": "`page` or `true`: the row is the current item, reported as `aria-current` with that value on the inner control and\ndrawn with an inline-start bar in `--ocelle-color-current`. A record link also emphasizes the title and keeps the\nshared resting and hover surface. Other layouts use `--ocelle-color-accent-low`, or `--ocelle-color-chrome-hover`\non chrome, for the current surface. Absent or any other value is not current. Reflected.",
               "kind": "field",
               "name": "current",
               "privacy": "public",
               "reflects": true,
               "type": {
                 "text": "\"page\" | \"true\" | undefined"
+              }
+            },
+            {
+              "attribute": "unread-label",
+              "default": "undefined",
+              "description": "A nonblank localized description that shows the record link's unread mark. Reflected as `unread-label`.",
+              "kind": "field",
+              "name": "unreadLabel",
+              "privacy": "public",
+              "reflects": true,
+              "type": {
+                "text": "string | undefined"
               }
             },
             {
@@ -337,7 +358,7 @@
           "name": "OcelleActionRow",
           "slots": [
             {
-              "description": "The title: the row's accessible name; the description, the tags and the trailing content never join it.",
+              "description": "The title: the row's accessible name; supporting text and trailing artwork never join it.",
               "name": ""
             },
             {
@@ -355,6 +376,10 @@
             {
               "description": "One icon at the end of the row (the slot convention), for example `arrow-end`.",
               "name": "trailing"
+            },
+            {
+              "description": "Plain end-aligned record text. It follows the description and tags in the accessible description.",
+              "name": "trailing-text"
             }
           ],
           "superclass": {
@@ -1056,6 +1081,15 @@
               }
             },
             {
+              "default": "undefined",
+              "description": "Decorative one- or two-grapheme initials for a named button without a slotted icon or label. Reflected.",
+              "fieldName": "initials",
+              "name": "initials",
+              "type": {
+                "text": "string | undefined"
+              }
+            },
+            {
               "default": "false",
               "description": "Busy: while a host waits for the result of an action the button is unavailable (in the tab order and focusable,\n`aria-disabled`, not activated: no `click`, no `ocelle-button-activate`), reports `aria-busy`, and shows a spinner in\nthe icon's place (six turns in 4.8 s, then still; still under reduced motion); a busy link has no `href`.\n`disabled` wins. Reflected.",
               "fieldName": "busy",
@@ -1204,6 +1238,18 @@
               "reflects": true,
               "type": {
                 "text": "boolean"
+              }
+            },
+            {
+              "attribute": "initials",
+              "default": "undefined",
+              "description": "Decorative one- or two-grapheme initials for a named button without a slotted icon or label. Reflected.",
+              "kind": "field",
+              "name": "initials",
+              "privacy": "public",
+              "reflects": true,
+              "type": {
+                "text": "string | undefined"
               }
             },
             {
@@ -1598,6 +1644,24 @@
               "type": {
                 "text": "string"
               }
+            },
+            {
+              "default": "false",
+              "description": "Shows identifiers with a separate prefix and groups of four Unicode code points. Values containing internal\nwhitespace use plain rendering. The Copy action still requests the original value.",
+              "fieldName": "grouped",
+              "name": "grouped",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "default": "false",
+              "description": "Shows the ends of a grouped identifier with at least three body groups, with a control that toggles the full\ndisplay. Changing the value restores the preview.",
+              "fieldName": "compact",
+              "name": "compact",
+              "type": {
+                "text": "boolean"
+              }
             }
           ],
           "cssParts": [
@@ -1633,6 +1697,28 @@
               "privacy": "public",
               "type": {
                 "text": "string"
+              }
+            },
+            {
+              "attribute": "grouped",
+              "default": "false",
+              "description": "Shows identifiers with a separate prefix and groups of four Unicode code points. Values containing internal\nwhitespace use plain rendering. The Copy action still requests the original value.",
+              "kind": "field",
+              "name": "grouped",
+              "privacy": "public",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "attribute": "compact",
+              "default": "false",
+              "description": "Shows the ends of a grouped identifier with at least three body groups, with a control that toggles the full\ndisplay. Changing the value restores the preview.",
+              "kind": "field",
+              "name": "compact",
+              "privacy": "public",
+              "type": {
+                "text": "boolean"
               }
             },
             {
@@ -4258,7 +4344,7 @@
               "fieldName": "name",
               "name": "name",
               "type": {
-                "text": "\"chevron-start\" | \"chevron-end\" | \"chevron-up\" | \"chevron-down\" | \"arrow-start\" | \"arrow-end\" | \"menu\" | \"close\" | \"folder\" | \"file\" | \"search\" | \"table\" | \"copy\" | undefined"
+                "text": "\"chevron-start\" | \"chevron-end\" | \"chevron-up\" | \"chevron-down\" | \"arrow-start\" | \"arrow-end\" | \"menu\" | \"close\" | \"folder\" | \"file\" | \"search\" | \"table\" | \"copy\" | \"inbox\" | \"history\" | \"settings\" | \"notifications\" | \"appearance\" | undefined"
               }
             },
             {
@@ -4287,7 +4373,7 @@
               "privacy": "public",
               "reflects": true,
               "type": {
-                "text": "\"chevron-start\" | \"chevron-end\" | \"chevron-up\" | \"chevron-down\" | \"arrow-start\" | \"arrow-end\" | \"menu\" | \"close\" | \"folder\" | \"file\" | \"search\" | \"table\" | \"copy\" | undefined"
+                "text": "\"chevron-start\" | \"chevron-end\" | \"chevron-up\" | \"chevron-down\" | \"arrow-start\" | \"arrow-end\" | \"menu\" | \"close\" | \"folder\" | \"file\" | \"search\" | \"table\" | \"copy\" | \"inbox\" | \"history\" | \"settings\" | \"notifications\" | \"appearance\" | undefined"
               }
             },
             {
@@ -7169,7 +7255,7 @@
           "members": [
             {
               "default": "{ nodes: [], connections: [] }",
-              "description": "Ordered workflow steps and their supplied outcome connections.",
+              "description": "Ordered workflow steps and their supplied outcome connections. A step can set `compact` with optional\n`typeLabel`, `icon` and `iconTint` display inputs. An omitted `compact` uses the detailed card.",
               "kind": "field",
               "name": "graph",
               "privacy": "public",
@@ -7543,6 +7629,42 @@
               "type": {
                 "text": "boolean"
               }
+            },
+            {
+              "default": "null",
+              "description": "Set to \"compact\" to paint and select the whole card. Reflected.",
+              "fieldName": "presentation",
+              "name": "presentation",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "default": "null",
+              "description": "The compact type or provider text. Blank or omitted text uses the step kind.",
+              "fieldName": "typeLabel",
+              "name": "type-label",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "default": "null",
+              "description": "The exact name of a decorative compact icon from the Ocelle registry.",
+              "fieldName": "icon",
+              "name": "icon",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "default": "null",
+              "description": "The compact icon tint: neutral, accent, info, success or warning. Neutral is the fallback.",
+              "fieldName": "iconTint",
+              "name": "icon-tint",
+              "type": {
+                "text": "string | null"
+              }
             }
           ],
           "cssParts": [
@@ -7663,6 +7785,51 @@
               "privacy": "public",
               "type": {
                 "text": "0 | -1"
+              }
+            },
+            {
+              "attribute": "presentation",
+              "default": "null",
+              "description": "Set to \"compact\" to paint and select the whole card. Reflected.",
+              "kind": "field",
+              "name": "presentation",
+              "privacy": "public",
+              "reflects": true,
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "attribute": "type-label",
+              "default": "null",
+              "description": "The compact type or provider text. Blank or omitted text uses the step kind.",
+              "kind": "field",
+              "name": "typeLabel",
+              "privacy": "public",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "attribute": "icon",
+              "default": "null",
+              "description": "The exact name of a decorative compact icon from the Ocelle registry.",
+              "kind": "field",
+              "name": "icon",
+              "privacy": "public",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "attribute": "icon-tint",
+              "default": "null",
+              "description": "The compact icon tint: neutral, accent, info, success or warning. Neutral is the fallback.",
+              "kind": "field",
+              "name": "iconTint",
+              "privacy": "public",
+              "type": {
+                "text": "string | null"
               }
             },
             {

@@ -1,0 +1,59 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: a11y-security
+findings:
+  - id: PLAN-A11Y-SECURITY-1-001
+    severity: 3
+    title: "Preserve the title-derived accessible description while unread is present"
+    evidence:
+      - artifact: "spec.md FR-002 and FR-006 preserve both the effective description and unread text. contracts/record-row.md:8 covers host and supporting-text descriptions and gives no rule for the title fallback."
+      - code: "packages/elements/src/ocelle-action-row.ts:650,658,674-676 sets native title and a separate reflected description relation. specs/012-button-action-row/research.md:277-287 records the Chromium AX title fallback disappearing when a description relation is supplied."
+      - standard: "https://www.w3.org/TR/accname-1.2/#mapping_additional_nd_te uses the first applicable description source. Tooltip title comes after the described-by relation and is applicable only if it was not used for the name."
+    claim: |
+      Appending an unread node to ariaDescribedByElements allows unread to
+      replace the title fallback when the row has no effective host reference
+      or supporting text. The proposed verification can pass with an explicit
+      description and still miss that loss.
+    remedies:
+      - "Define composition of the existing effective description with unread, including the native title fallback when eligible. Keep element targets in valid scopes. Assert computed name and description before, during and after unread while the link stays focused, including title-only, higher-priority and no-description cases."
+  - id: PLAN-A11Y-SECURITY-1-002
+    severity: 2
+    title: "Verify a distinct forced-colors hover cue in the record layout"
+    evidence:
+      - artifact: "spec.md FR-007 requires distinguishable hover, current, unread and focus. plan.md:30 lists only focus, current and unread in forced colors. quickstart.md:6 calls for a forced-colors focus check."
+      - code: "packages/elements/src/ocelle-action-row.ts:392-438 uses a Highlight border for ordinary forced-colors hover, or a dashed outline for the flush variant, and a solid focus outline. The new record hairline can change the border path on which that hover signal relies."
+    claim: |
+      Testing the shared hover tint in normal light and dark plus the
+      other states in forced colors leaves forced-colors hover unproved.
+      A separator and distinct current mark can render correctly while
+      pointer hover becomes visually indistinguishable from rest.
+    remedies:
+      - "Choose the record layout's system-color hover treatment and verify it with a real hover on available ordinary and current-unread records in forced colors. Check that the mark and inline-start rule survive hover and that keyboard focus remains a distinct visible cue."
+  - id: PLAN-A11Y-SECURITY-1-003
+    severity: 2
+    title: "Measure the primary link's effective target against the size token"
+    evidence:
+      - artifact: "plan.md:28-30 and quickstart.md:5 ask for row-wide hit testing and no overflow or collision. Neither specifies the minimum effective hit area's block and inline size."
+      - code: ".specify/memory/constitution.md:56 requires --ocelle-target-min for a primary action. packages/tokens/src/source.ts:213 sets 2.75rem. packages/elements/src/ocelle-action-row.ts:151-164 and 209-217 size the row and its hit overlay separately from the native control's DOM box."
+    claim: |
+      The record is one primary link. Clicking three content regions and
+      measuring text reflow can still pass if a compact styling override or
+      narrow container shrinks the effective hit region. The native anchor's
+      DOM rectangle on its own does not measure the hit overlay.
+    remedies:
+      - "Record how the record layout keeps the effective hit region at least --ocelle-target-min in both axes. Test the actual hit region with short and long content at narrow widths and enlarged text, confirming it delivers input to the one native anchor."
+  - id: PLAN-A11Y-SECURITY-1-004
+    severity: 2
+    title: "Cover the known Axe name-reference edge for short labels"
+    evidence:
+      - artifact: "plan.md:22-24 adds a same-shadow fallback name reference and calls for computed Chromium AX proof. quickstart.md:4 covers a titled SVG and name precedence, with no case for short text or Axe on that path."
+      - code: "ops/022-focus-trap-details-icon-name/reviews/phase-1/notes.md:127-140 recorded a correct AX name of S and a serious Axe label-content-name-mismatch incomplete after adding the analogous name reference to a titled slotted SVG."
+    claim: |
+      The analogous control had a correct computed name while the pinned
+      Axe rule reported a serious incomplete. A long-title computed AX
+      check alone does not establish that the Action Row change avoids the
+      same accessibility gate regression for existing short-label consumers.
+    remedies:
+      - "Verify computed names and pinned Axe findings for a single-character visible title with the titled SVG in both native modes, including removal of the icon. Assess any reproduced incomplete separately from the name result before Phase 1 closes."

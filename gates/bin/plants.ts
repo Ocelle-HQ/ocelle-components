@@ -8,9 +8,10 @@
 // gates/lib/plant-judge.ts and the runner of gates/lib/plant-runner.ts; realTools() only hands it the file system, the
 // plant builders of gates/lib/plant-repo.ts and gate processes (the process boundary, run end to end by
 // gates/test/integration/plants.test.ts).
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { checkCiContract, ciContractPath } from "../lib/ci-checks-contract.ts";
 import { main, parseArgs } from "../lib/cli.ts";
 import type { Context, Io } from "../lib/cli.ts";
 import { directoryNames, filePaths } from "../lib/entries.ts";
@@ -36,11 +37,14 @@ const registryPath = "gates/gates.json";
 const workflowPath = ".github/workflows/ci.yml";
 const plantsDir = "gates/plants";
 const kinds = ["fail", "pass", "error"] as const;
+type RegistryInput = string | undefined | { readonly cause: string };
 
 /** The tools the plant job uses, in the repository root. */
 export interface PlantTools {
   /** Reads a file (path relative to the root); undefined when it does not exist. */
   readonly read: (path: string) => Promise<string | undefined>;
+  /** Reads a registry fixture input, distinguishing an absent file from an unreadable entry. */
+  readonly readRegistryInput?: (path: string) => Promise<RegistryInput>;
   /** The names of the directories directly in a directory (path relative to the root); empty when it does not exist. */
   readonly dirs: (path: string) => Promise<readonly string[]>;
   /** Every file below a directory (path relative to the root), as paths relative to that directory. */
@@ -62,15 +66,46 @@ export interface PlantTools {
 /** The rule of a plant that did not do what it expects. */
 const missed = { fail: "not-caught", pass: "not-accepted", error: "not-reported-broken" } as const;
 
-/** The registry check on a registry plant's gates.json and ci.yml, as a gate run (exit 0, 1 or 2). */
-function registryRun(registryText: string | undefined, workflow: string | undefined): PlantRun {
+interface RegistryPaths {
+  readonly registryPath: string;
+  readonly workflowPath: string;
+  readonly contractPath: string;
+}
+
+const registryFixturePaths = { registryPath: "gates.json", workflowPath: "ci.yml", contractPath: "ci-checks.md" };
+const matchingRegistry = `${plantsDir}/${plantJob}/pass-matching`;
+
+function registryFindings(registry: readonly Gate[], workflow: string, contract: string, paths: RegistryPaths) {
+  const ids = checkRegistry({ registry, registryPath: paths.registryPath, jobs: ciJobs(workflow), workflowPath: paths.workflowPath });
+  return [
+    ...ids,
+    ...skipContainerFindings(workflow, paths.workflowPath),
+    ...shardInPlantCheckFindings(workflow, paths.workflowPath),
+    ...affectedInCiFindings(workflow, paths.workflowPath),
+    // Compare the documentation once the executable inputs agree on the gate identities.
+    ...(ids.length === 0 ? checkCiContract({ registry, workflow, contract, ...paths }) : []),
+  ];
+}
+
+/** The registry check on a plant's effective inputs, as a gate run (exit 0, 1 or 2). */
+async function registryRun(path: string, tools: PlantTools): Promise<PlantRun> {
   const broken = (cause: string): PlantRun => ({
     exit: 2,
     // Stryker disable next-line ArrayDeclaration: equivalent, the verdict reads a run's stdout only for lines of this gate, and any other text there is ignored
     stdout: [],
     stderr: [`${gateId}: could not run: ${cause}`],
   });
+  const { registryPath, workflowPath, contractPath } = registryFixturePaths;
+  const readInput = tools.readRegistryInput ?? tools.read;
+  const read = (dir: string, file: string): Promise<RegistryInput> => readInput(`${dir}/${file}`);
+  let [registryText, workflow, contract] = await Promise.all([read(path, registryPath), read(path, workflowPath), read(path, contractPath)]);
+  if (typeof contract === "object") return broken(contract.cause);
+  if (registryText === undefined && workflow === undefined && contract !== undefined) {
+    [registryText, workflow] = await Promise.all([read(matchingRegistry, registryPath), read(matchingRegistry, workflowPath)]);
+  }
+  if (typeof registryText === "object") return broken(registryText.cause);
   if (registryText === undefined) return broken("gates.json is missing");
+  if (typeof workflow === "object") return broken(workflow.cause);
   if (workflow === undefined) return broken("ci.yml is missing");
   let registry: readonly Gate[];
   try {
@@ -78,7 +113,10 @@ function registryRun(registryText: string | undefined, workflow: string | undefi
   } catch (error) {
     return broken(error instanceof Error ? error.message : String(error));
   }
-  const findings = [...checkRegistry({ registry, registryPath: "gates.json", jobs: ciJobs(workflow), workflowPath: "ci.yml" }), ...skipContainerFindings(workflow, "ci.yml"), ...shardInPlantCheckFindings(workflow, "ci.yml"), ...affectedInCiFindings(workflow, "ci.yml")];
+  contract ??= await read(matchingRegistry, contractPath);
+  if (typeof contract === "object") return broken(contract.cause);
+  if (contract === undefined) return broken("ci-checks.md is missing");
+  const findings = registryFindings(registry, workflow, contract, registryFixturePaths);
   return { exit: findings.length > 0 ? 1 : 0, stdout: findings.map(formatFinding), stderr: [] };
 }
 
@@ -139,7 +177,7 @@ interface PlantSet {
   readonly needed: readonly (typeof kinds)[number][];
   /**
    * Whether a case directory without plant.json is a plant (an invalid one). True for a gate's plants, whose cases
-   * hold their inputs in tree/, base/ and head/; false for the registry's plants, each a gates.json and ci.yml pair
+   * hold their inputs in tree/, base/ and head/; false for the registry's plants with fixture inputs at the case root
    * that its plant.json makes a plant.
    */
   readonly everyDir: boolean;
@@ -385,6 +423,8 @@ export async function plants(context: Context, tools: PlantTools, io: Io): Promi
     return 0;
   }
   if (mode.kind === "error") return fail(mode.cause);
+  const contract = mode.kind === "shard" ? undefined : await tools.read(ciContractPath);
+  if (mode.kind !== "shard" && contract === undefined) return fail(`${ciContractPath} is missing; restore it from git`);
   const k = mode.kind === "shard" ? mode.shard : undefined;
   let shard: readonly string[] | undefined;
   if (k !== undefined) {
@@ -402,7 +442,7 @@ export async function plants(context: Context, tools: PlantTools, io: Io): Promi
     affected = await selection(all, registry, changes.paths, tools, io);
   }
   const selected = affected === undefined ? undefined : mode.kind === "affected" && mode.list ? new Set<string>() : new Set(affected.map((plant) => `${plantsDir}/${plant}`));
-  const outcome = await judgeRun(context, tools, io, registry, workflow, { only, reported: reported === undefined ? undefined : lines, selected });
+  const outcome = await judgeRun(context, tools, io, registry, workflow, contract, { only, reported: reported === undefined ? undefined : lines, selected });
 
   if (shard !== undefined) {
     const report: ShardReport = { shard: Number(k), of: n, plants: outcome.plants, skipped: outcome.skipped.map(plantName), notRun: outcome.notRun.map(plantName) };
@@ -484,12 +524,12 @@ async function judgeRun(
   io: Io,
   registry: readonly Gate[],
   workflow: string,
+  contract: string | undefined,
   options: { readonly only: ReadonlySet<string> | undefined; readonly reported: ReadonlyMap<string, readonly string[]> | undefined; readonly selected?: ReadonlySet<string> | undefined },
 ): Promise<Outcome> {
   const { only, reported, selected } = options;
   const whole = only === undefined;
-  const registryFindings = whole ? [...checkRegistry({ registry, registryPath, jobs: ciJobs(workflow), workflowPath }), ...skipContainerFindings(workflow, workflowPath), ...shardInPlantCheckFindings(workflow, workflowPath), ...affectedInCiFindings(workflow, workflowPath)] : [];
-  const problems = registryFindings.map(formatFinding);
+  const problems = contract === undefined ? [] : registryFindings(registry, workflow, contract, { registryPath, workflowPath, contractPath: ciContractPath }).map(formatFinding);
   // 006 research.md R-07: --skip-container leaves out every visual plant; otherwise the engines the visual plants are
   // given are probed once, before the first plant that needs one, and a plant that needs a missing engine is not run.
   const skipContainer = context.args.includes("--skip-container");
@@ -516,7 +556,7 @@ async function judgeRun(
   const judgedSets: Judged[] = [];
   for (const gate of registry) judgedSets.push(await (together.get(gate.id) ?? judgeGate(gate, true)));
   judgedSets.push(
-    await judgeAll({ ...registrySet, only, reported, selected }, tools, async (plant, path) => judgePlant(gateId, plant, registryRun(await tools.read(`${path}/gates.json`), await tools.read(`${path}/ci.yml`))), note),
+    await judgeAll({ ...registrySet, only, reported, selected }, tools, async (plant, path) => judgePlant(gateId, plant, await registryRun(path, tools)), note),
   );
   return {
     count: judgedSets.reduce((sum, judged) => sum + judged.count, 0),
@@ -610,6 +650,24 @@ function runnerTools(root: string, io: Io): RunnerTools {
   };
 }
 
+/** Only a missing directory entry permits the registry fixture to borrow a shared input. */
+async function readRegistryInput(root: string, path: string): Promise<RegistryInput> {
+  const at = join(root, path);
+  const unreadable = { cause: `${path} cannot be read` };
+  let entry;
+  try {
+    entry = await lstat(at);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? undefined : unreadable;
+  }
+  try {
+    const target = entry.isSymbolicLink() ? await stat(at) : entry;
+    return target.isFile() ? await readFile(at, "utf8") : unreadable;
+  } catch {
+    return unreadable;
+  }
+}
+
 /** The file system and gate processes of the repository at `root`. */
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
 function realTools(root: string, io: Io): PlantTools {
@@ -621,6 +679,8 @@ function realTools(root: string, io: Io): PlantTools {
   return {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     read: (path) => readFile(join(root, path), "utf8").catch(() => undefined),
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected rejects a present but unreadable %s override without borrowing the shared contract"
+    readRegistryInput: (path) => readRegistryInput(root, path),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     dirs: async (path) => directoryNames(await readdir(join(root, path), { withFileTypes: true }).catch(() => [])),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"

@@ -1,0 +1,5 @@
+# Squad round 3: verify 1
+
+| ID | Status | Reason |
+|----|--------|--------|
+| PLAN-FRESH-3-001 | resolved | Phase 1 steps 2 and 3 and the row contract make the documented icon-and-title part a compatibility condition for any naming route in button and link modes. The surface and border stay outside the part. This matches the existing inner part, README and manifest source, and the inherited slot color and size in icon-slot.ts. The same short-title rows must apply an actual host part rule under strict CSP and compare computed title and icon color and rendered SVG dimensions against its overrides. The fixture's rules helper uses a constructed stylesheet. The plan retains separate computed-name, image and pinned Axe checks through icon insertion and removal, plus trusted clicks on icon, title and supporting regions that activate once through the native control and existing keyboard behavior. An icon relocation that loses part styling fails this proof even if its accessible name is correct. |

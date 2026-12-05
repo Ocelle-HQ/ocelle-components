@@ -1,0 +1,15 @@
+{
+  "source": "storybook/stories/workflow-studio-run-inspection.ts",
+  "test": "storybook/test/unit/browser/workflow-studio.test.ts",
+  "project": "storybook-browser",
+  "normalVitestConfig": "vitest.config.ts",
+  "strykerConfig": "stryker.config.json",
+  "mutationVitestConfig": "vitest.mutation.config.ts",
+  "normalProjects": [
+    "storybook-browser (chromium)"
+  ],
+  "mutationProjects": [
+    "storybook-browser (chromium)"
+  ],
+  "mutationEvidence": "required"
+}
