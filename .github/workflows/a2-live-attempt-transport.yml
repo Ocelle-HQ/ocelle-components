@@ -1,0 +1,53 @@
+name: A2 exact-attempt transport qualification
+
+on:
+  push:
+    branches: [ci/040-a2-live-attempt-transport-bba4]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: a2-exact-attempt-transport-47274170666-1
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    name: Verify live original-byte transport
+    if: >-
+      github.repository == 'Ocelle-HQ/ocelle-components' &&
+      github.actor == 'MOES-Media' &&
+      github.ref == 'refs/heads/ci/040-a2-live-attempt-transport-bba4' &&
+      github.event.created && !github.event.deleted && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Materialize reviewed carrier
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: carrier
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Materialize exact approved collector
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 8998a8a44a138a0090089332292632d75f874975
+          path: collector
+          persist-credentials: false
+          sparse-checkout: gates/lib/mutation
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 26.13.0
+      - name: Verify pinned probe and collector materialization
+        shell: bash
+        run: |
+          echo '6d0be1c49f0719be3c82eb8e5a59ef9ca76bb75acf21f1c7d56face39316b1db  carrier/tooling/speckit/bin/a2-live-attempt-transport.mjs' | sha256sum --check --status
+          node carrier/tooling/speckit/bin/a2-live-attempt-transport.mjs --preflight collector
+          node carrier/tooling/speckit/bin/a2-live-attempt-transport.mjs --event-preflight collector carrier
+      - name: Qualify transport against completed attempt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node carrier/tooling/speckit/bin/a2-live-attempt-transport.mjs --live collector carrier
