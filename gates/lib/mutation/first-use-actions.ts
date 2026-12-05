@@ -1,4 +1,6 @@
 import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
+import { checkArchivedFirstUseProducer } from "./first-use-attempt.ts";
 import { checkFirstUseProducer } from "./first-use-provenance.ts";
 import type { FirstUseProducerPins, FirstUseProducerResult } from "./first-use-provenance.ts";
 
@@ -7,16 +9,19 @@ export interface FirstUseActionsOptions {
   readonly fetch?: typeof globalThis.fetch;
 }
 
-export type FirstUseActionsResult = FirstUseProducerResult
+export type FirstUseActionsResult = FirstUseProducerResult | ReturnType<typeof checkArchivedFirstUseProducer>
   | { readonly ok: false; readonly reason: "repository" | "jobs" | "artifacts" | "log" };
 
 type Row = Readonly<Record<string, unknown>>;
+type AttemptArchiveEvidence = Pick<Parameters<typeof checkArchivedFirstUseProducer>[1], "attemptArchive">;
 type Reason = Extract<FirstUseActionsResult, { ok: false }>["reason"];
 
 const apiOrigin = "https://api.github.com";
 const apiVersion = "2022-11-28";
 const textLimit = 4 * 1024 * 1024;
 const zipLimit = 2 * 1024 * 1024;
+const attemptArchiveLimit = 32 * 1024 * 1024;
+const unavailableLog = Symbol("unavailable direct job log");
 const pageSize = 100;
 const pageLimit = 20;
 const deadlineMs = 30_000;
@@ -81,27 +86,39 @@ function makeReader(options: FirstUseActionsOptions) {
   const fetcher = options.fetch ?? globalThis.fetch;
   const headers = { Accept: "application/vnd.github+json", Authorization: `Bearer ${options.token}`, "X-GitHub-Api-Version": apiVersion };
 
-  async function bytes(path: string, limit: number, download: boolean): Promise<Buffer | undefined> {
+  async function bytes(path: string, limit: number, mode: "metadata" | "download" | "direct-log"): Promise<Buffer | typeof unavailableLog | undefined> {
+    async function read(response: Response): Promise<Buffer | typeof unavailableLog | undefined> {
+      // Only an explicit unavailable response permits fallback. Invalid transfers retain their refusal.
+      if (mode === "direct-log" && [403, 404, 410].includes(response.status)) {
+        await discard(response);
+        return unavailableLog;
+      }
+      return boundedBody(response, limit);
+    }
     try {
       const signal = AbortSignal.timeout(deadlineMs);
       const response = await fetcher(apiOrigin + path, { method: "GET", headers, redirect: "manual", credentials: "omit", cache: "no-store", signal });
-      if (!download || response.status < 300 || response.status >= 400) return await boundedBody(response, limit);
+      if (mode === "metadata" || response.status < 300 || response.status >= 400) return await read(response);
       const destination = storageLocation(response.headers.get("location"));
       await discard(response);
       if (destination === undefined) return undefined;
       // Artifact and job-log URLs carry their own authorization. Never forward the API token.
       const transfer = await fetcher(destination, { method: "GET", redirect: "error", credentials: "omit", signal });
-      return await boundedBody(transfer, limit);
+      return await read(transfer);
     } catch {
       return undefined;
     }
   }
 
   return {
-    bytes: (path: string, limit: number) => bytes(path, limit, true),
+    directLog: (path: string) => bytes(path, textLimit, "direct-log"),
+    bytes: async (path: string, limit: number): Promise<Buffer | undefined> => {
+      const body = await bytes(path, limit, "download");
+      return Buffer.isBuffer(body) ? body : undefined;
+    },
     json: async (path: string): Promise<Row | undefined> => {
-      const body = await bytes(path, textLimit, false);
-      if (body === undefined) return undefined;
+      const body = await bytes(path, textLimit, "metadata");
+      if (!Buffer.isBuffer(body)) return undefined;
       try {
         return row(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body)) as unknown);
       } catch {
@@ -205,17 +222,29 @@ export async function collectFirstUseActions(
     id: listed.id, digest: listed.digest, size_in_bytes: listed.size_in_bytes, created_at: listed.created_at,
   })) return reject("artifact");
 
-  const log = await reader.bytes(`${root}/actions/jobs/${String(job.id)}/logs`, textLimit);
+  const log = await reader.directLog(`${root}/actions/jobs/${String(job.id)}/logs`);
   if (log === undefined) return reject("log");
-  let uploadLog: string;
-  try {
-    uploadLog = new TextDecoder("utf-8", { fatal: true }).decode(log);
-  } catch {
-    return reject("log");
+  let logEvidence: { readonly uploadLog: string } | AttemptArchiveEvidence;
+  if (log === unavailableLog) {
+    const bytes = await reader.bytes(`${attempt}/logs`, attemptArchiveLimit);
+    if (bytes === undefined) return reject("attempt-archive");
+    logEvidence = { attemptArchive: {
+      repositoryId: pins.repositoryId, run: pins.run, attempt: pins.attempt, bytes,
+      digest: createHash("sha256").update(bytes).digest("hex"),
+    } };
+  } else {
+    try {
+      logEvidence = { uploadLog: new TextDecoder("utf-8", { fatal: true }).decode(log) };
+    } catch {
+      return reject("log");
+    }
   }
   const archive = await reader.bytes(`${artifactPath}/zip`, zipLimit);
   if (archive === undefined) return reject("archive");
-  const checked = checkFirstUseProducer(pins, { run, checkout, job, uploadLog, artifact, archive });
+  const evidence = { run, checkout, job, artifact, archive };
+  const checked = "uploadLog" in logEvidence
+    ? checkFirstUseProducer(pins, { ...evidence, ...logEvidence })
+    : checkArchivedFirstUseProducer(pins, { ...evidence, ...logEvidence });
   if (!checked.ok) return checked;
   const refreshed = await reader.json(runPath);
   return matchesRun(pins, refreshed, ownership) && fields(refreshed, clocks) ? checked : reject("run");
