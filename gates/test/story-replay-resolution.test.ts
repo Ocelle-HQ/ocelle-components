@@ -151,3 +151,56 @@ describe("Git NUL record decoding", () => {
     expect(() => decodeGitNulRecords(input)).toThrow(new Error("invalid Git NUL record"));
   });
 });
+
+describe("exact text boundaries in replay declarations", () => {
+  it("rejects a replacement digest with text before or after its 64 hex digits", () => {
+    const digest = replacement.sha256;
+    expect(() => decode(withReplacement({ ...replacement, sha256: `x${digest}` })))
+      .toThrow(new Error(invalidReplacement));
+    expect(() => decode(withReplacement({ ...replacement, sha256: `${digest}x` })))
+      .toThrow(new Error(invalidReplacement));
+  });
+
+  it("rejects a SHA-256 upstream object ID with text before or after its 64 hex digits", () => {
+    const main = id("f", "sha256");
+    const fixes = [pair(1, "sha256")];
+    const decodeMain = (upstream: string) => decodeReplayDeclaration(bytes({ version: 1, upstream, fixes }), "sha256", phaseDir);
+    expect(() => decodeMain(`x${main}`)).toThrow(new Error(invalidManifest));
+    expect(() => decodeMain(`${main}x`)).toThrow(new Error(invalidManifest));
+  });
+
+  it("rejects list-valued IDs and digests even when the element is well formed", () => {
+    expect(() => decode(withFix({ ...ordinary, producer: [ordinary.producer] }))).toThrow(new Error(invalidPair));
+    expect(() => decode(withReplacement({ ...replacement, blob: [replacement.blob] })))
+      .toThrow(new Error(invalidReplacement));
+    expect(() => decode(withReplacement({ ...replacement, sha256: [replacement.sha256] })))
+      .toThrow(new Error(invalidReplacement));
+    expect(() => decode(withStage({ ...ordinaryStage, blob: [ordinaryStage.blob] }))).toThrow(new Error(invalidStage));
+  });
+
+  it("rejects nontext replacement path and file fields with the replacement diagnostic", () => {
+    const nullPath = {
+      ...ordinary,
+      replacements: [{ ...replacement, path: null }],
+      stages: ordinary.stages.map((stage) => ({ ...stage, path: null })),
+    };
+    expect(() => decode(withFix(nullPath))).toThrow(new Error(invalidReplacement));
+    expect(() => decode(withReplacement({ ...replacement, file: [replacement.file] })))
+      .toThrow(new Error(invalidReplacement));
+  });
+
+  it("rejects a list-valued upstream even when the element is a valid object ID", () => {
+    expect(() => decode({ ...manifest, upstream: [upstream] })).toThrow(new Error(invalidManifest));
+  });
+
+  it("rejects fix labels with extra text or a nontext wrapper", () => {
+    expect(() => decode(withFix({ ...ordinary, label: "other-fix-1" }))).toThrow(new Error(invalidPair));
+    expect(() => decode(withFix({ ...ordinary, label: "fix-1-extra" }))).toThrow(new Error(invalidPair));
+    expect(() => decode(withFix({ ...ordinary, label: [ordinary.label] }))).toThrow(new Error(invalidPair));
+  });
+
+  it("preserves an exact positive multi-digit fix label", () => {
+    const fixes = [{ ...ordinary, label: "fix-12" }];
+    expect(decode({ ...manifest, fixes })).toEqual({ upstream, fixes });
+  });
+});
