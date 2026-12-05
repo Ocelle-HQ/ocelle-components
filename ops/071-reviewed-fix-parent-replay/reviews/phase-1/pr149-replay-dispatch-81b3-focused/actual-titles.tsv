@@ -1,0 +1,71 @@
+gates/test/story-replay.test.ts	cold replay boundaries > leaves the earlier committed cache unchanged if the atomic rename fails
+gates/test/story-replay.test.ts	cold replay boundaries > restores an overlay, passes its selection to the actual worker path, sanitizes logs and publishes atomically
+gates/test/story-replay.test.ts	cold replay boundaries > skips overlay restoration when there are no changed files, while still applying deletions
+gates/test/story-replay.test.ts	cold replay boundaries > still removes the scratch directory when git cleanup fails
+gates/test/story-replay.test.ts	cold replay boundaries > tests HEAD without restoring or deleting files from the phase selection
+gates/test/story-replay.test.ts	exposes exactly the historical helper file to setup and records its overlay identity
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > cleans up and does not cache a failed child
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > cleans up and does not cache a killed child
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > cleans up and does not cache a setup exception
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > cleans up and does not cache a worker exception
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > cleans up and does not cache an absent report
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > cleans up and does not cache malformed JSON
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > does not accept a worker that emits a duplicated selection
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > does not accept a worker that emits a missing selection
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > does not accept a worker that emits a red report with no assertion
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > does not accept a worker that emits an assertion in an unreported file
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > does not accept a worker that emits an empty successful selection
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > does not accept a worker that emits an invalid status without a diagnostic
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > does not accept a worker that emits an unknown status
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > removes the scratch directory even when the git checkout never attached
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > reports failed setup plus sanitized output and does not launch tests
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > retains a structured invalid diagnostic without publishing it
+gates/test/story-replay.test.ts	failed subprocesses or worker evidence > writes structured evidence with empty subprocess output when checkout fails before setup
+gates/test/story-replay.test.ts	material used by a projected fix > aliased parent yields before setup
+gates/test/story-replay.test.ts	material used by a projected fix > executable file yields before setup
+gates/test/story-replay.test.ts	material used by a projected fix > missing file yields before setup
+gates/test/story-replay.test.ts	material used by a projected fix > none yields accepted
+gates/test/story-replay.test.ts	material used by a projected fix > overlay bytes yields before setup
+gates/test/story-replay.test.ts	material used by a projected fix > replacement at the size limit yields accepted
+gates/test/story-replay.test.ts	material used by a projected fix > replacement one byte over the size limit yields before setup
+gates/test/story-replay.test.ts	material used by a projected fix > setup HEAD yields after setup
+gates/test/story-replay.test.ts	material used by a projected fix > setup bytes yields after setup
+gates/test/story-replay.test.ts	material used by a projected fix > worker bytes yields after worker
+gates/test/story-replay.test.ts	refuses a replay destination with two local inode links
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed base evidence with status green only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed base evidence with status invalid only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed base evidence with status missing-module only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed base evidence with status red only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed fix evidence with status green only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed fix evidence with status invalid only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed fix evidence with status missing-module only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed fix evidence with status red only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed head evidence with status green only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed head evidence with status invalid only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed head evidence with status missing-module only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed head evidence with status red only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed red evidence with status green only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed red evidence with status invalid only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed red evidence with status missing-module only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed red evidence with status red only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed scaffold evidence with status green only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed scaffold evidence with status invalid only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed scaffold evidence with status missing-module only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > publishes completed scaffold evidence with status red only when reusable
+gates/test/story-replay.test.ts	replay cache outcome matrix > runs the worker if a completed cache contains an inadmissible base outcome
+gates/test/story-replay.test.ts	replay cache outcome matrix > runs the worker if a completed cache contains an inadmissible fix outcome
+gates/test/story-replay.test.ts	replay cache outcome matrix > runs the worker if a completed cache contains an inadmissible red outcome
+gates/test/story-replay.test.ts	replay cache outcome matrix > runs the worker if a completed cache contains an inadmissible scaffold outcome
+gates/test/story-replay.test.ts	replay reuse > does not read or replace cache data when the runtime could not be pinned
+gates/test/story-replay.test.ts	replay reuse > reruns and publishes fresh evidence for a corrupted cached selection
+gates/test/story-replay.test.ts	replay reuse > reruns and publishes fresh evidence for a malformed log envelope
+gates/test/story-replay.test.ts	replay reuse > reruns and publishes fresh evidence for a missing-module record at head
+gates/test/story-replay.test.ts	replay reuse > reruns and publishes fresh evidence for a red record at head
+gates/test/story-replay.test.ts	replay reuse > reruns and publishes fresh evidence for a stale key
+gates/test/story-replay.test.ts	replay reuse > reruns and publishes fresh evidence for an absent record
+gates/test/story-replay.test.ts	replay reuse > reruns when the saved log cannot be restored
+gates/test/story-replay.test.ts	replay reuse > reuses matching validated base evidence without a worktree
+gates/test/story-replay.test.ts	replay reuse > reuses matching validated fix evidence without a worktree
+gates/test/story-replay.test.ts	replay reuse > reuses matching validated head evidence without a worktree
+gates/test/story-replay.test.ts	replay reuse > reuses matching validated red evidence without a worktree
+gates/test/story-replay.test.ts	replay reuse > reuses matching validated scaffold evidence without a worktree
