@@ -449,16 +449,19 @@ describe("material used by a projected fix", () => {
     { change: "setup bytes", point: "after setup", expectedSetup: 1, expectedWorker: 0 },
     { change: "setup HEAD", point: "after setup", expectedSetup: 1, expectedWorker: 0 },
     { change: "worker bytes", point: "after worker", expectedSetup: 1, expectedWorker: 1 },
+    { change: "replacement at the size limit", point: "accepted", expectedSetup: 1, expectedWorker: 1, bytes: 512 * 1024 },
+    { change: "replacement one byte over the size limit", point: "before setup", expectedSetup: 0, expectedWorker: 0, bytes: 512 * 1024 + 1 },
   ] as const;
 
-  it.each(cases)("$change yields $point", async ({ change, point, expectedSetup, expectedWorker }) => {
+  it.each(cases)("$change yields $point", async (testCase) => {
+    const { change, point, expectedSetup, expectedWorker } = testCase;
     const { createHash } = await import("node:crypto");
     const scratch = realpathSync(mkdtempSync(join(tmpdir(), "story-fix-material-")));
     const worktreeParent = join(scratch, "replay");
     const worktree = join(worktreeParent, "checkout");
     const path = change === "overlay bytes" ? changed : "src/progress.ts";
     const destination = join(worktree, path);
-    const original = "reviewed\n";
+    const original = "bytes" in testCase ? `${"x".repeat(testCase.bytes - 1)}\n` : "reviewed\n";
     const different = "modified\n";
     const sha256 = createHash("sha256").update(original).digest("hex");
     const blob = createHash("sha1").update(`blob ${String(Buffer.byteLength(original))}\0`).update(original).digest("hex");
