@@ -1,0 +1,9 @@
+# T009 Canonical kernel build match
+
+The running x86-64 Azure kernel observed in identity-only GitHub Actions run 47502211719 has release `7.0.0-1020-azure` and GNU build ID `b530e15eb61dde5acc8a282f36d9a3359b802742`. The same build ID was recovered by offline data inspection of the Canonical Noble security archive's `linux-image-7.0.0-1020-azure`, amd64 version `7.0.0-1020.21~24.04.2`.
+
+The Ubuntu Archive Automatic Signing Key with published full fingerprint `F6ECB3762474EDA9D21B7022871920D1991BC93C` verified the retained `noble-security` InRelease. Its signed SHA-256 entries authenticated both amd64 binary and source indexes. The matched binary stanza specifies SHA-256 `2ced0cdf99d13e5b29516a86c2e35191a3fe10085f31d212fbff1efc1d459a41` for the 16,926,226-byte package, with `Source: linux-signed-azure-7.0` and `Built-Using: linux-azure-7.0 (= 7.0.0-1020.21~24.04.2)`. The source index binds the same exact source version and signed source metadata file SHA-256 `6847cc68b80da6bddede784f5eb50de5e6fa2f3c616f8a67401d76df01da0610`.
+
+The verified package's boot-image member was inspected as data. Its x86 boot header located a Zstd stream whose bounded decoded ELF64 x86-64 image matched the 71,014,420-byte declared size. The ELF GNU note matched the exact observed build ID. No package was installed and the kernel was never executed in this verification. The archived signature receipt, selected index stanzas, source metadata, ELF note and input digests provide the compact audit trail. The binary package, image and compressed indexes are omitted from this commit.
+
+This establishes vendor build identity. Existing cgroup authority and resource admission remain separate. [Canonical release notice](https://ubuntu.com/security/notices/USN-9160-1) · [Ubuntu archive verification](https://documentation.ubuntu.com/security/software-integrity/archive-verification/)

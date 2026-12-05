@@ -1,0 +1,24 @@
+Package: linux-image-7.0.0-1020-azure
+Source: linux-signed-azure-7.0
+Priority: optional
+Section: kernel
+Installed-Size: 16833
+Maintainer: Canonical Kernel Team <kernel-team@lists.ubuntu.com>
+Architecture: amd64
+Version: 7.0.0-1020.21~24.04.2
+Recommends: grub-pc | grub-efi-amd64 | grub-efi-ia32 | grub
+Suggests: fdutils, linux-azure-7.0-doc-7.0.0 | linux-azure-7.0-source-7.0.0, linux-azure-7.0-tools, linux-headers-7.0.0-1020-azure, initramfs-tools | linux-initramfs-tool
+Provides: fuse-module, ivtv-modules, kvm-api-4, linux-image, redhat-cluster-modules, spl-dkms, spl-modules, v4l2loopback-dkms, v4l2loopback-modules, virtualbox-guest-modules, zfs-dkms, zfs-modules
+Depends: kmod, linux-base (>= 4.5ubuntu1~16.04.1), linux-modules-7.0.0-1020-azure
+Conflicts: linux-image-unsigned-7.0.0-1020-azure
+Filename: pool/main/l/linux-signed-azure-7.0/linux-image-7.0.0-1020-azure_7.0.0-1020.21~24.04.2_amd64.deb
+Size: 16926226
+MD5sum: 06873612e3104eb6e33ac43bebda07d7
+SHA1: 5ed5ee62d6f1310fb40f03f911f6609851789f22
+SHA256: 2ced0cdf99d13e5b29516a86c2e35191a3fe10085f31d212fbff1efc1d459a41
+SHA512: 9de60c82b42c4c5805455b66fdfcb1302cbe5514e6af5378664b65d9bc3269daaeb7461aa3f3fd745efba327f6e669ecfb7d95382a5f9c46ac0c260b25246aad
+Description: Signed kernel image azure
+Description-md5: a97547a316dd89fcd627f217a100729f
+Built-Using: linux-azure-7.0 (= 7.0.0-1020.21~24.04.2)
+Origin: Ubuntu
+Bugs: https://bugs.launchpad.net/ubuntu/+filebug
