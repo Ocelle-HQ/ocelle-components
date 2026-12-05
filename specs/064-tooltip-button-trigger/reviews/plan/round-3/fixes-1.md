@@ -1,0 +1,6 @@
+# Squad round 3 fixes 1
+
+| ID | Resolution | Where |
+| --- | --- | --- |
+| PLAN-FRESH-3-001 | fixed | A separately built standalone tooltip waits on the exact unresolved assigned button before the aggregate loads. The witness checks the first constructor and pending author state, then same-node readiness and exact native and AX attachment before any author or slot edit, followed by clean unlink. The existing button-first, shared-chunk and isolated entry controls remain separate. [Plan](../../../plan.md#phase-1--attach-and-release-the-supplemental-description) · [Two independent load orders](../../../quickstart.md#independent-built-entries) · [Ownership contract](../../../contracts/tooltip-button.md#entry-and-root-ownership) |
+| PLAN-FRESH-3-002 | fixed | Both harnesses verify a real enabled inner anchor admits trusted hover and a separate Tab arrival, paints a bubble in each interval and closes on ordinary departure. Exact author-only references and AX description remain throughout, and the same host restores the supplement when it returns to button mode. [Plan](../../../plan.md#phase-2--show-and-dismiss-through-the-real-inner-control) · [Link witness](../../../quickstart.md#focus-admission-and-dismissal) · [Visibility contract](../../../contracts/tooltip-button.md#focus-and-visibility) |

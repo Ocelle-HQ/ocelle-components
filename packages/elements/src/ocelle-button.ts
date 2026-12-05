@@ -42,6 +42,8 @@ import type { ControlState } from "./control.ts";
 import { define } from "./define.ts";
 import { iconSlotStyles } from "./icon-slot.ts";
 import { spinner, spinnerStyles } from "./spinner.ts";
+import { publishTooltipButton } from "./tooltip-button.ts";
+import type { TooltipButton } from "./tooltip-button.ts";
 
 const graphemes = new Intl.Segmenter();
 
@@ -504,6 +506,10 @@ export class OcelleButton extends LitElement {
   /** The elements each moved ID reference names, resolved when it is set and when the element is connected. */
   readonly #resolved: Record<(typeof references)[number][0], Element[]> = { "aria-controls": [], "aria-labelledby": [], "aria-describedby": [] };
 
+  #supplement: { readonly owner: Element; readonly node: Element } | undefined;
+  #titleDescription: HTMLSpanElement | undefined;
+  readonly #tooltipButton = this.#makeTooltipButton();
+
   /** The custom states (`expanded`, `pressed`, `current`). */
   readonly #internals = this.attachInternals();
 
@@ -576,8 +582,35 @@ export class OcelleButton extends LitElement {
   }
 
   /** The inner `<button>` or `<a>`, once rendered. */
-  #control(): HTMLElement | null {
-    return this.renderRoot.querySelector<HTMLElement>(".control");
+  #control(): TooltipButton["control"] {
+    return this.renderRoot.querySelector<HTMLButtonElement | HTMLAnchorElement>(".control");
+  }
+
+  #makeTooltipButton(): TooltipButton {
+    const control = () => this.isConnected ? this.#control() : null;
+    return {
+      get control() {
+        return control();
+      },
+      describe: (owner, node) => {
+        if (!this.#validSupplement(this.#control(), owner, node)) return;
+        if (this.#supplement?.owner === owner && this.#supplement.node === node) return;
+        this.#supplement = { owner, node };
+        this.requestUpdate();
+      },
+      undescribe: (owner, node) => {
+        if (this.#supplement?.owner !== owner || this.#supplement.node !== node) return;
+        this.#supplement = undefined;
+        this.requestUpdate();
+      },
+    };
+  }
+
+  #validSupplement(control: TooltipButton["control"], owner: Element, node: Element): boolean {
+    const root = this.getRootNode();
+    return control instanceof HTMLButtonElement && control.isConnected && owner.localName === "ocelle-tooltip" && this.parentElement === owner
+      && owner.getRootNode() === root && node.parentElement === owner && node.getRootNode() === root
+      && node.getAttribute("slot") === "description" && node.textContent !== "";
   }
 
   /**
@@ -640,6 +673,32 @@ export class OcelleButton extends LitElement {
     return this.#iconed && this.#name() === undefined ? [...this.renderRoot.querySelectorAll(".label")] : null;
   }
 
+  #describedBy(inner: HTMLButtonElement | HTMLAnchorElement, authored: Element[]): Element[] | null {
+    const supplement = this.#supplement;
+    if (supplement === undefined || !this.#validSupplement(inner, supplement.owner, supplement.node)) {
+      this.#supplement = undefined;
+      this.#titleDescription?.remove();
+      return authored.length === 0 ? null : authored;
+    }
+
+    if (authored.length > 0) {
+      this.#titleDescription?.remove();
+      return [...authored.filter((node) => node !== supplement.node), supplement.node];
+    }
+
+    // A reflected description takes precedence over title. Carry the existing fallback only for a named control.
+    const title = this.#moved.get("title");
+    if (title === undefined || !(this.#resolved["aria-labelledby"].length > 0 || this.#name() !== undefined || this.#labelled)) {
+      this.#titleDescription?.remove();
+      return [supplement.node];
+    }
+    const reference = this.#titleDescription ??= this.ownerDocument.createElement("span");
+    reference.hidden = true;
+    if (reference.textContent !== title) reference.textContent = title;
+    if (reference.parentElement !== inner) inner.append(reference);
+    return [reference, supplement.node];
+  }
+
   /**
    * Relates the inner control to the resolved references (`aria-labelledby` by `#labelledBy`) and sets the custom
    * states from the moved values.
@@ -649,7 +708,9 @@ export class OcelleButton extends LitElement {
     if (inner !== null) {
       for (const [name, property] of references) {
         const found = this.#resolved[name];
-        inner[property] = name === "aria-labelledby" ? this.#labelledBy(found) : found.length === 0 ? null : found;
+        if (name === "aria-labelledby") inner.ariaLabelledByElements = this.#labelledBy(found);
+        else if (name === "aria-describedby") inner.ariaDescribedByElements = this.#describedBy(inner, found);
+        else inner[property] = found.length === 0 ? null : found;
       }
     }
     const states: readonly (readonly [string, boolean])[] = [
@@ -662,6 +723,7 @@ export class OcelleButton extends LitElement {
       if (on) this.#internals.states.add(state);
       else this.#internals.states.delete(state);
     }
+    publishTooltipButton(this, this.#tooltipButton);
   }
 }
 

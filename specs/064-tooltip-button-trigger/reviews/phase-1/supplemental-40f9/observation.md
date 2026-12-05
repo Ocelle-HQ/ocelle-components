@@ -1,0 +1,9 @@
+# Private supplemental Phase 1 canonical attempt
+
+The ordinary run tested private merge `40f9d238e4058fa4086f361c1fa56e58e7f66077` against live main `89d8a68f1b65cf6f854c0aa493ab87db6bac94c9`. Live draft source was unchanged at `4220196aa1d7252a5470d9b0dd647d244a3ccbbb` at launch. Private merge parents are the previously passing exact replay evidence and the T007 sensitivity receipt. Only the retained tooltip test file and T007 receipt differ from the first parent.
+
+The original phase checkpoint `4c6fa239c74a1195828882c143d8340702f77538` reached the same 34 asserted red identities as in the passing e3e9031d replay. The final overlay on exact original-base snapshot `ec3016815da829696062bf67eaa8d39e1114a35f` also retained the same 34 assertion identities. The stock original-base route selects the recorded exact case names, so this base result is limited to the recorded assertions. The fresh private head selected the same nine project/file pairs and was green in 411.735 seconds, including the test file containing the two added tests.
+
+The full canonical result is `fail` despite the wrapper shell exit of zero. On exact original fix-red checkpoint `831750de93b668aa661335f5b9a3255e8edda4a2`, the classifier flagged the unchanged Hover delay/persistence scenario at `packages/elements/test/tooltip.test.ts:34`. The fix-base probe then correctly refused to run without freshly proven red assertion identities. The historical producer remains unchanged, and the separately signed e3e9031d replay includes the two valid fix-red assertions. This attempt preserves its own result and does not replace the earlier passing receipt.
+
+T009, fresh complete canonical evidence, independent review and required CI remain open. No hosted work ran for this supplemental candidate. Phase 2 ownership and inputs remain outside this return.

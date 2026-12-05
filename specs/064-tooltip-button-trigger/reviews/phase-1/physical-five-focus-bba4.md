@@ -1,0 +1,19 @@
+# Focused physical refresh and release witnesses
+
+The five-arm local sequence ran on exact tests-only candidate `26d4deb1303a52d53b4e5ec8282e815dd97fe407`, tree `31ea29623bd8cbfe715da567c4ce09ce85a94e5d`. Published PR #145 head `bbbec5e8de6f3f070056d8cd54b1d9108b22c1a6` and upstream `bba4a28db59585c8eebb9ee4ab8c306666359428` matched GitHub before and after the sequence. The exact two tests in the [stock receipt](stock-two-focus-bba4.md) ran in `elements (chromium)` with stock Vitest 5.0.5, pinned Node and Chromium, and fresh short-path workspaces. Every arm selected the two named tests and filtered the other 121. The supervised detached-browser probe and drain succeeded, the disposable checkout was removed, and the wrapper exited 0.
+
+Each local physical variant was chosen from one uniquely compatible stock syntax node for the reported line, operator and replacement. The [official console](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47466401713/job/145504382919) did not expose native mutant IDs. The independently reviewed source position map SHA-256 is `8bfdb228d7c961f4724b1292eddfb23b18a8c65f5d68b7510465dda6b1921703`. After each physical arm the source was restored to `971b15fcb3a6743dfc3aba69d57ea546b53ebe2bca15412ec45083f3e72cf970` and tracked status verified before interpreting the result or advancing.
+
+| Arm | Native exit and observed outcome | Active source SHA-256 | Native JSON SHA-256 | Combined native log SHA-256 |
+| --- | --- | --- | --- | --- |
+| Stock | 0. Both controls passed. | `971b15fcb3a6743dfc3aba69d57ea546b53ebe2bca15412ec45083f3e72cf970` | `c073c6ead63697f0991a096cc12549de50faf791c8a3cd7942c75e9ca1c06c07` | `1a79d6e00435892ea6078229ee05826cd428f65a216940a77f786d65dfe3d47c` |
+| Line 479 condition to `true` | 1. Refresh order assertion failed. Release control passed. | `084050f55b618db03e57e70bd660c4301d530750a4ad0039ac742ddc183189bf` | `2d46831088e0fa937d748fad578490d84e24e0185873bb61346857c27a521da2` | `19791fb5d050a0581a90e1c970bc38b5e0d70c7f2e252b21218d0d54179219e9` |
+| Line 499 method block to `{}` | 1. Revoked offer assertion failed. Refresh control passed. | `7a378a7dfa2e23215c27b36fe6d259aa2a3eaddfbc5effe943c8cc5555fe6ea7` | `0f82aa396bec517efafbaa5e9041d3b46526b5a6c364ec4e50a9a637df1a543a` | `acd136fcfdfa885f6e65c2647add7486736dcfe4284418cff2b1f81fbaf5a0cb` |
+| Line 513 call statement to `;` | 1. Revoked offer assertion failed. Refresh control passed. | `5441037e30112f9552efcfcc6fd78dd0b8ae4ab7f3e4891036b929983b3e3e07` | `4f2013f217334f86ca7089c7f76e96b23af3bb74771b2657e34d5d39bc616a01` | `e1adb8a6a4e5c17893480e882e76b53fabfafdc999c85fdcf9be3584bedc09a2` |
+| Restored stock | 0. Both controls passed. | `971b15fcb3a6743dfc3aba69d57ea546b53ebe2bca15412ec45083f3e72cf970` | `e7d7491460525c9cb28b89a667f718aeed16f0289e5e5ab28ce3fa5497b1d539` | `419fb0915f6e159500787bc0fb6ed622a7b784ae52da2969592f909374ee7981` |
+
+Line 479 moved the still-connected managed span past the author sentinel, so the exact span's next sibling became null. Lines 499 and 513 reintroduced the same revoked node on the original control after the author reinserted it and triggered a normal button update. Both release variants exposed three description references where the two exact author references were expected.
+
+The five-arm launcher SHA-256 is `2b1de602481d1f45228a26c41107d195ff8cc5fd6dc5aacb3b6c609110d38d21`. The supervisor SHA-256 is `c6421ebab9b5e058bcc83b095227a5d17b5af2eab49e76b961b58fcf2cf86f88`. The restored result manifest SHA-256 is `6919ecdb8081c6d04c7541343953581283b2c5965e2ccf9386f9afe3d008f58d`.
+
+These focused witnesses establish test sensitivity for the isolated substitutions. The required hosted Mutation aggregate remains failed, including its four canceled selectors, and exact required CI remains due for a later candidate. T009 and Phase 2 remain open.

@@ -1,0 +1,38 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 2
+lens: fresh
+findings:
+  - id: PLAN-FRESH-2-001
+    severity: 3
+    title: "A shared chunk masks a private capability split across built copies"
+    evidence:
+      - artifact: "plan.md lines 20 and 35–36 and quickstart.md lines 13–15 introduce a private capability and put both staged compiled entries in one multi-entry build with shared chunks. The normal built fixture loads both definitions from the same aggregate."
+      - code: "packages/elements/src/define.ts:1–16 keeps the first constructor when independently built copies load. packages/elements/test/browser/workflow-canvas.test.ts:116–148 and :1683–1698 already exercise a separately bundled element followed by the built aggregate and require real cross-copy interaction. packages/elements/README.md:40–62 documents both independent tooltip and button exports."
+    claim: |
+      Both planned positive routes give the entries the same module instance for the capability. A module-local WeakMap or unique Symbol would pass those routes but leave an existing button unknown to the tooltip when the button's standalone bundle registered first and a separately built aggregate later supplies the tooltip. Guarded registration keeps the first button constructor, so the aggregate cannot repair that split by registering its copy. The existing same-version mixed-bundle route can therefore leave the supported composition stuck in pending state.
+    remedies:
+      - "Add a bounded built strict-CSP witness from genuinely independent builds of the same pinned candidate, using the existing standalone-entry-plus-aggregate pattern or separate bundles without a shared capability chunk. Retain and prove the first constructor and test exact inner description, relevant focus and cleanup across that boundary. Keep reciprocal isolation and the shared-chunk late-upgrade witness as separate controls."
+
+  - id: PLAN-FRESH-2-002
+    severity: 3
+    title: "An already upgraded trigger can replace its native control without a slot change"
+    evidence:
+      - artifact: "data-model.md line 9 and plan.md line 36 require reapplication on native control or mode changes. Quickstart description and ownership exercises describes toggling, text, authorship and host moves. Its upgrade witness starts before custom-element definition. The plan mentions a link-mode control without specifying a live button-to-link-to-button sequence."
+      - code: "packages/elements/src/ocelle-button.ts:615–628 renders separate native anchor and button templates based on href, and :647–653 applies references to the current inner control. packages/elements/src/ocelle-tooltip.ts:387–394 responds to a change of the first assigned host. An href change replaces the native node without replacing that assigned host."
+    claim: |
+      A capability wired only to first definition or first native readiness, slotchange and tooltip edits can pass planned startup and transfer checks. The same upgraded, still-slotted host can subsequently render an anchor and then a new native button. A stale contribution can reach the ineligible anchor or remain absent when the new eligible button appears without a fresh tooltip edit. A standalone link-mode negative does not observe either transition.
+    remedies:
+      - "Require a focused live href transition with the same described trigger still assigned in both harnesses. Prove the actual inner button, anchor and returned button identities. Verify author-only state in link mode, then one current supplemental reference and exact AX description on the returned native button without editing the tooltip or rearranging its slot. Preserve existing link behavior."
+
+  - id: PLAN-FRESH-2-003
+    severity: 2
+    title: "Different roots alone can make the cross-tree refusal witness vacuous"
+    evidence:
+      - artifact: "quickstart.md line 9 and contracts/tooltip-button.md line 15 require different root objects and missing supplemental state, but the cross-tree case does not require a real attempted attachment or refresh by an earlier owner. The later held-cleanup control addresses ownership separately."
+      - code: "packages/elements/src/ocelle-tooltip.ts:387–394 takes the first non-flattened assigned element and :401–425 appends its description to the tooltip. A bounded pinned Chromium 156.0.8078.4 check had the assigned direct button initially share the tooltip root. Moving it into a second authored root immediately changed assignedElements() to empty while the former assigned object remained connected in the other root."
+    claim: |
+      A static fixture that places the would-be trigger in another root has no assigned trigger to reach description contribution. It can pass the planned no-reference and no-raw-ID assertions even if the real stale owner would try to reuse its former target after a cross-root move. Observing unlike roots and the button's existing author references does not distinguish those cases.
+    remedies:
+      - "Anchor the cross-tree negative in an actual accepted first contribution. Move that exact trigger to the second authored root, then demonstrably reach a real old-owner refresh or delayed readiness path while its captured target is stale. Prove the original relationship cannot follow the target, and check the new root's authored identities. Record which live membership or root check refused it. Retain the existing same-root transfer and separate document-decoy positive."
