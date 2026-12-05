@@ -1,0 +1,13 @@
+{
+  "arm": "visual",
+  "artifact": 15929189284,
+  "zipBytes": 34435,
+  "zipSha256": "e3e92473557a8065adaf7b6d75f46c2fcbb22e34b50643c1b84a74221512ad1f",
+  "producerChecksums": 19,
+  "logSha256": "8772910bd4421783908570dc1ff421a313158809ec5690e79e80cccb43859b22",
+  "storyIds": 420,
+  "baselineSha256": {
+    "elements-ocelle-personal-rail--divider-at-end.dark.png": "8253b5b1ac92775a04b600b4604e668e159deaf7cec6bd83bcc5b51ee608ce25",
+    "elements-ocelle-personal-rail--divider-at-end.light.png": "b6ee0ac9b3995a5da154c5f6791ffa945109a8474e232c732d6a96d9e20e2d5f"
+  }
+}
