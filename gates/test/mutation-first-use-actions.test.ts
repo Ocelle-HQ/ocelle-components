@@ -113,7 +113,7 @@ function fixture(overrides: Partial<FirstUseProducerPins> = {}, credential = tok
     logLine(22, `SHA256 digest of uploaded artifact is ${digest}`),
     logLine(23, `Artifact ${pins.artifactName} has been successfully uploaded! Final size is ${String(archive.length)} bytes. Artifact ID is 444`),
   ].join("\n");
-  const routes = new Map<string, () => Response>([
+  const routes = new Map<string, () => Response | Promise<Response>>([
     [root, () => Response.json(repository)], [runPath, () => Response.json(run)], [attempt, () => Response.json(run)],
     [jobsPath + "1", () => Response.json({ total_count: 1, jobs: [job] })],
     [artifactsPath + "1", () => Response.json({ total_count: 1, artifacts: [artifact] })],
@@ -502,5 +502,38 @@ describe("Actions job inventory pagination bounds", () => {
 
     expect(await test.collect()).toEqual({ ok: false, reason: "jobs" });
     expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1"]);
+  });
+});
+
+describe("Actions direct job log outcomes", () => {
+  const requestsThroughLog = [root, runPath, attempt, jobsPath + "1", artifactsPath + "1", artifactPath, logPath];
+
+  it("uses a successful direct job log response", async () => {
+    const test = fixture();
+    test.routes.set(logPath, () => new Response(test.log));
+
+    expect(await test.collect()).toEqual({
+      ok: true, run: 55, attempt: 2, job: 999, artifact: 444,
+      artifactDigest: test.artifact.digest, receipt: test.receipt,
+    });
+    expect(test.requests.map(({ path }) => path)).toEqual([
+      ...requestsThroughLog, artifactPath + "/zip", zipBlob, runPath,
+    ]);
+  });
+
+  it.each([400, 503])("reports direct job log HTTP %i", async (status) => {
+    const test = fixture();
+    test.routes.set(logPath, () => new Response(null, { status }));
+
+    expect(await test.collect()).toEqual({ ok: false, reason: "log" });
+    expect(test.requests.map(({ path }) => path)).toEqual(requestsThroughLog);
+  });
+
+  it("reports a rejected direct job log request", async () => {
+    const test = fixture();
+    test.routes.set(logPath, () => Promise.reject(new TypeError("fetch failed")));
+
+    expect(await test.collect()).toEqual({ ok: false, reason: "log" });
+    expect(test.requests.map(({ path }) => path)).toEqual(requestsThroughLog);
   });
 });
