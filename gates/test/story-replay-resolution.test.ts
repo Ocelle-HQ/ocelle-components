@@ -246,6 +246,11 @@ describe("committed replay record validation", () => {
     }
   });
 
+  it("rejects extra text before or after a committed regular blob record", () => {
+    expect(() => requireCommittedReplayBlob(records(`prefix ${blobRecord}`), literalPath)).toThrow(exactFileError);
+    expect(() => requireCommittedReplayBlob(records(`${blobRecord}\ntrailing text`), literalPath)).toThrow(exactFileError);
+  });
+
   it("admits only a nonnegative safe size at or below the supplied inclusive limit", () => {
     const limit = 128 * 1024;
     expect(() => {
