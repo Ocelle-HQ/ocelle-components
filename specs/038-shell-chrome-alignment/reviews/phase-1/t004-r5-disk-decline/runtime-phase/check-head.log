@@ -1,0 +1,1 @@
+{"mode":"head","revision":"038e1c7de92566328969d9a4ebf94b1b73cf65a1","input":"9056ba3afcd1ae0e22245f0636c6b15b900525ef3a3c3e4322aa4b40c34f0b32","selected":[],"evidence":{"status":"invalid","assertions":[],"problem":"replay worktree failed: Command failed: git worktree add --quiet --detach <worktree> 038e1c7de92566328969d9a4ebf94b1b73cf65a1"},"seconds":1.099}
