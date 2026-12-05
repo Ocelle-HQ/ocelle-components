@@ -1,0 +1,31 @@
+946	2026-12-05T12:51:39.5960470Z HEAD is now at d322858c2 Merge a96d6b1a4c36e5b517727af88428768d1fbb6ab4 into bba4a28db59585c8eebb9ee4ab8c306666359428
+1149	2026-12-05T12:51:56.9815811Z $ node gates/bin/mutation.ts -- --base bba4a28db59585c8eebb9ee4ab8c306666359428 --files gates/lib/mutation/first-use-actions.ts:31-60
+1151	2026-12-05T12:55:26.6212999Z gates/lib/mutation/first-use-actions.ts:33: mutation: compile-error: BlockStatement: replaced by {}
+1152	2026-12-05T12:55:26.6214010Z gates/lib/mutation/first-use-actions.ts:35: mutation: compile-error: LogicalOperator: replaced by present !== undefined || Object.entries(expected).every(([key, match]) => Object.hasOwn(present, key) && present[key] === match)
+1153	2026-12-05T12:55:26.6214939Z gates/lib/mutation/first-use-actions.ts:35: mutation: compile-error: ConditionalExpression: replaced by true
+1154	2026-12-05T12:55:26.6215710Z gates/lib/mutation/first-use-actions.ts:35: mutation: compile-error: EqualityOperator: replaced by present === undefined
+1155	2026-12-05T12:55:26.6216451Z gates/lib/mutation/first-use-actions.ts:38: mutation: compile-error: BlockStatement: replaced by {}
+1156	2026-12-05T12:55:26.6217410Z gates/lib/mutation/first-use-actions.ts:39: mutation: compile-error: LogicalOperator: replaced by typeof value === "number" && Number.isSafeInteger(value) || value > 0
+1157	2026-12-05T12:55:26.6218317Z gates/lib/mutation/first-use-actions.ts:39: mutation: compile-error: ConditionalExpression: replaced by true
+1158	2026-12-05T12:55:26.6219276Z gates/lib/mutation/first-use-actions.ts:39: mutation: compile-error: LogicalOperator: replaced by typeof value === "number" || Number.isSafeInteger(value)
+1159	2026-12-05T12:55:26.6220177Z gates/lib/mutation/first-use-actions.ts:39: mutation: compile-error: ConditionalExpression: replaced by true
+1160	2026-12-05T12:55:26.6220916Z gates/lib/mutation/first-use-actions.ts:39: mutation: compile-error: EqualityOperator: replaced by typeof value !== "number"
+1161	2026-12-05T12:55:26.6221427Z gates/lib/mutation/first-use-actions.ts:39: mutation: compile-error: StringLiteral: replaced by ""
+1162	2026-12-05T12:55:26.6221864Z gates/lib/mutation/first-use-actions.ts:42: mutation: compile-error: BlockStatement: replaced by {}
+1163	2026-12-05T12:55:26.6222340Z gates/lib/mutation/first-use-actions.ts:44: mutation: compile-error: EqualityOperator: replaced by part === "."
+1164	2026-12-05T12:55:26.6223028Z gates/lib/mutation/first-use-actions.ts:48: mutation: compile-error: OptionalChaining: replaced by response.body.cancel
+1165	2026-12-05T12:55:26.6223984Z gates/lib/mutation/first-use-actions.ts:53: mutation: compile-error: ConditionalExpression: replaced by true
+1166	2026-12-05T12:55:26.6224466Z gates/lib/mutation/first-use-actions.ts:53: mutation: compile-error: ConditionalExpression: replaced by false
+1167	2026-12-05T12:55:26.6225271Z gates/lib/mutation/first-use-actions.ts:53: mutation: compile-error: LogicalOperator: replaced by (response.status !== 200 || response.body === null) && advertised !== null && (!/^\d+$/.test(advertised) || Number(advertised) > limit)
+1168	2026-12-05T12:55:26.6226008Z gates/lib/mutation/first-use-actions.ts:53: mutation: compile-error: ConditionalExpression: replaced by false
+1169	2026-12-05T12:55:26.6226651Z gates/lib/mutation/first-use-actions.ts:53: mutation: compile-error: LogicalOperator: replaced by response.status !== 200 && response.body === null
+1170	2026-12-05T12:55:26.6227247Z gates/lib/mutation/first-use-actions.ts:53: mutation: compile-error: ConditionalExpression: replaced by false
+1171	2026-12-05T12:55:26.6228013Z gates/lib/mutation/first-use-actions.ts:53: mutation: compile-error: EqualityOperator: replaced by response.body !== null
+1172	2026-12-05T12:55:26.6228672Z gates/lib/mutation/first-use-actions.ts:54: mutation: compile-error: LogicalOperator: replaced by advertised !== null || !/^\d+$/.test(advertised) || Number(advertised) > limit
+1173	2026-12-05T12:55:26.6231013Z gates/lib/mutation/first-use-actions.ts:54: mutation: compile-error: ConditionalExpression: replaced by true
+1174	2026-12-05T12:55:26.6231816Z gates/lib/mutation/first-use-actions.ts:54: mutation: compile-error: EqualityOperator: replaced by advertised === null
+1175	2026-12-05T12:55:26.6232304Z gates/lib/mutation/first-use-actions.ts:54: mutation: compile-error: BlockStatement: replaced by {}
+1176	2026-12-05T12:55:26.6232967Z gates/lib/mutation/first-use-actions.ts:59: mutation: compile-error: ArrayDeclaration: replaced by ["Stryker was here"]
+1177	2026-12-05T12:55:26.6233453Z gates/lib/mutation/first-use-actions.ts:54: mutation: Regex: Survived: replaced by /\d+$/
+1178	2026-12-05T12:55:26.6233867Z gates/lib/mutation/first-use-actions.ts:54: mutation: Regex: Survived: replaced by /^\d+/
+1179	2026-12-05T12:55:26.6234362Z mutation: 2 findings in 1 changed file (77 mutants on changed lines; 0 timeouts, 26 compile errors, 0 zero-mutant entries)
