@@ -1175,3 +1175,53 @@ it("matches native rounded SVG rectangle paint across three corner outlines", as
     false, false, false, true,
   ]);
 });
+
+it("matches native SVG ellipse paint for a contained outline and an exterior outline", async () => {
+  const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+  const fixture = await customPaneFixture();
+  const { canvas, root, pane, map } = fixture;
+  const cx = 180;
+  const cy = 140;
+  const rx = 72;
+  const ry = 40;
+  const outlines = [
+    { left: cx - 8, top: cy - 6, right: cx + 8, bottom: cy + 6 },
+    { left: cx + rx + 12, top: cy - 6, right: cx + rx + 28, bottom: cy + 6 },
+  ];
+  const samples = outlines.map(({ left, top, right, bottom }) =>
+    [[left, top], [right, top], [right, bottom], [left, bottom]] as const);
+  const painted = [true, true, true, true];
+  expect(samples.map((points) => paintedPoints(fixture, points)), "the unclipped pane paints both outlines")
+    .toEqual([painted, painted]);
+
+  const ellipse = document.createElementNS(svg, "ellipse");
+  for (const [attribute, value] of Object.entries({ cx, cy, rx, ry })) {
+    ellipse.setAttribute(attribute, String(value));
+  }
+  await applyLocalSvg(fixture, "userSpaceOnUse", []);
+  const clip = root.getElementById("viewport-local-clip");
+  if (!(clip instanceof SVGClipPathElement)) throw new Error("Missing the local SVG clip definition");
+  clip.append(ellipse);
+  await refreshGeometry(canvas);
+
+  const computed = getComputedStyle(ellipse);
+  expect(["cx", "cy", "rx", "ry"].map((property) => computed.getPropertyValue(property)))
+    .toEqual([cx, cy, rx, ry].map((value) => `${String(value)}px`));
+  const nativeHits = samples.map((points) => paintedPoints(fixture, points));
+  expect(nativeHits, "the native ellipse paints only the center outline")
+    .toEqual([painted, [false, false, false, false]]);
+
+  const frame = pane.getBoundingClientRect();
+  const scaleX = frame.width / pane.offsetWidth;
+  const scaleY = frame.height / pane.offsetHeight;
+  const measured = canvasClipping(map);
+  expect(measured.customClipInputs).toContain(ellipse);
+  const measuredInside = outlines.map(({ left, top, right, bottom }) => measured.containsCustomOutline({
+    left: frame.left + left * scaleX,
+    top: frame.top + top * scaleY,
+    right: frame.left + right * scaleX,
+    bottom: frame.top + bottom * scaleY,
+  }));
+  expect(measuredInside, "measured ellipse containment agrees with native paint")
+    .toEqual(nativeHits.map((hits) => hits.every(Boolean)));
+});
