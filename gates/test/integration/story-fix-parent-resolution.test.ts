@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
@@ -164,7 +164,7 @@ it("replays one exact reviewed fix-parent conflict without altering the ordinary
     git(root, "switch", "--quiet", "-c", "upstream", base);
     write(root, progress, source("after", "before"));
     const upstream = commit(root, "independent upstream change");
-    git(root, "update-ref", "refs/remotes/origin/main", upstream);
+    publishFixtureMain(root, upstream);
     git(root, "switch", "--quiet", "feature");
     const merged = spawnSync("git", ["merge", "--no-commit", "--no-ff", upstream], { cwd: root, env: fixtureEnvironment() });
     expect(merged.status).toBe(1);
@@ -216,7 +216,102 @@ it("replays one exact reviewed fix-parent conflict without altering the ordinary
     });
     const final = admitted as { focused: { head: { selected: { project: string; file: string }[] } } };
     expect(final.focused.head.selected.map(({ file }) => file).sort()).toEqual([phaseTest, fixTest, headTest].sort());
+    verifyColdCache(root);
+    verifyAdmissionRefusals(root, base, head, upstream, entry);
   } finally {
     rmSync(root, { force: true, recursive: true });
   }
 }, 180_000);
+
+function publishFixtureMain(root: string, upstream: string): void {
+  const origin = join(root, ".git", "fixture-origin.git");
+  git(root, "init", "--quiet", "--bare", origin);
+  git(origin, "fetch", "--quiet", "--no-tags", root, upstream);
+  git(origin, "update-ref", "refs/heads/main", upstream);
+  git(root, "update-ref", "refs/remotes/origin/main", upstream);
+  git(root, "remote", "add", "origin", origin);
+}
+
+function verifyColdCache(root: string): void {
+  const cache = join(root, "reports", "story-evidence");
+  expect(existsSync(cache)).toBe(false);
+  const logs = [
+    "check-red-phase.log", "check-red-fix-1.log", "check-final-tests-on-base.log",
+    "check-final-tests-on-fix-1-base.log", "check-head.log",
+  ];
+  const entries = logs.map((name) => {
+    const log = readFileSync(join(root, reviews, name), "utf8");
+    const { input, evidence, selected } = JSON.parse(log.split("\n", 1)[0] ?? "") as {
+      input: string; evidence: unknown; selected: unknown;
+    };
+    expect(input).toMatch(/^[a-f0-9]{64}$/);
+    const filename = `${input}.json`;
+    const content = JSON.stringify({ key: input, log: `${log}seeded cache sentinel\n`, evidence, selected });
+    write(root, `reports/story-evidence/${filename}`, content);
+    return { filename, content };
+  });
+  const result = story(root, "tdd-check");
+  expect(result).toMatchObject({
+    status: "pass",
+    red_commits: [{ resumed: false }, { resumed: false }],
+    focused: { base: { resumed: false }, fixes: [{ resumed: false }], head: { resumed: false } },
+  });
+  expect(readdirSync(cache).sort()).toEqual(entries.map(({ filename }) => filename).sort());
+  for (const { filename, content } of entries) expect(readFileSync(join(cache, filename), "utf8")).toBe(content);
+}
+
+function verifyAdmissionRefusals(
+  root: string, base: string, head: string, upstream: string, entry: ReturnType<typeof resolutionEntry>,
+): void {
+  const manifest = `${reviews}/replay-resolutions.json`;
+  const content = readFileSync(join(root, manifest), "utf8");
+  const checks: Record<string, unknown> = {};
+  const origin = git(root, "remote", "get-url", "origin");
+  git(origin, "update-ref", "refs/heads/main", base);
+  checks.staleLiveMain = story(root, "tdd-check");
+  git(origin, "update-ref", "refs/heads/main", upstream);
+
+  git(root, "remote", "set-url", "origin", join(root, ".git"));
+  checks.aliasedOrigin = story(root, "tdd-check");
+  git(root, "remote", "set-url", "origin", origin);
+
+  write(root, manifest, content.replace(/^{/, '{"version":1,'));
+  git(root, "add", "--", manifest);
+  git(root, "commit", "-s", "--quiet", "-m", "duplicate otherwise exact fixture declaration key");
+  checks.duplicateKey = story(root, "tdd-check");
+  git(root, "reset", "--hard", head);
+
+  const scaffold = `${reviews}/scaffold.sha`;
+  expect(git(root, "rev-list", "--parents", "-1", entry.producer)).toBe(`${entry.producer} ${entry.original}`);
+  expect(git(root, "show", "-s", "--format=%(trailers:key=Signed-off-by,valueonly)", entry.producer))
+    .toBe("Replay Fixture <replay-fixture@example.com>");
+  write(root, scaffold, `${entry.original}\n`);
+  git(root, "add", "--", scaffold);
+  git(root, "commit", "-s", "--quiet", "-m", "give the exact conflict parent the prohibited scaffold role");
+  checks.prohibitedScaffold = story(root, "tdd-check");
+  git(root, "reset", "--hard", head);
+
+  const unsigned = git(root, "commit-tree", `${entry.producer}^{tree}`, "-p", entry.original, "-m", "unsigned fix producer");
+  declareFixtureProducer(root, head, upstream, entry, unsigned, entry.original);
+  checks.unsignedProducer = story(root, "tdd-check");
+  expect(checks).toMatchObject({
+    staleLiveMain: { status: "fail", problems: ["replay resolutions must match the live origin main and exact source HEAD"] },
+    aliasedOrigin: { status: "fail", problems: ["local replay origin must be a distinct bare repository"] },
+    duplicateKey: { status: "fail", problems: ["replay resolutions require canonical UTF-8 JSON with no repeated keys"] },
+    prohibitedScaffold: { status: "fail", problems: ["declared replay resolution does not target an eligible exact fix parent"] },
+    unsignedProducer: { status: "fail", problems: ["declared replay resolution producer is missing its exact author sign-off"] },
+  });
+}
+
+function declareFixtureProducer(
+  root: string, head: string, upstream: string, entry: ReturnType<typeof resolutionEntry>, producer: string, original: string,
+): void {
+  const attached = git(root, "commit-tree", `${head}^{tree}`, "-p", head, "-p", producer, "-m", "attach exact fixture producer");
+  git(root, "reset", "--hard", attached);
+  const ledger = `${reviews}/red-commits`;
+  const manifest = `${reviews}/replay-resolutions.json`;
+  write(root, ledger, readFileSync(join(root, ledger), "utf8").replace(entry.producer, producer));
+  write(root, manifest, `${JSON.stringify({ version: 1, upstream, fixes: [{ ...entry, producer, original }] })}\n`);
+  git(root, "add", "--", ledger, manifest);
+  git(root, "commit", "-s", "--quiet", "-m", "declare exact fixture producer");
+}
