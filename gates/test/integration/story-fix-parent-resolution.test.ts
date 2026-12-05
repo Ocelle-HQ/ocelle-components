@@ -224,9 +224,12 @@ it("replays one exact reviewed fix-parent conflict without altering the ordinary
 }, 180_000);
 
 function publishFixtureMain(root: string, upstream: string): void {
-  git(root, "update-ref", "refs/heads/main", upstream);
+  const origin = join(root, ".git", "fixture-origin.git");
+  git(root, "init", "--quiet", "--bare", origin);
+  git(origin, "fetch", "--quiet", "--no-tags", root, upstream);
+  git(origin, "update-ref", "refs/heads/main", upstream);
   git(root, "update-ref", "refs/remotes/origin/main", upstream);
-  git(root, "remote", "add", "origin", root);
+  git(root, "remote", "add", "origin", origin);
 }
 
 function verifyColdCache(root: string): void {
@@ -263,9 +266,14 @@ function verifyAdmissionRefusals(
   const manifest = `${reviews}/replay-resolutions.json`;
   const content = readFileSync(join(root, manifest), "utf8");
   const checks: Record<string, unknown> = {};
-  git(root, "update-ref", "refs/heads/main", base);
+  const origin = git(root, "remote", "get-url", "origin");
+  git(origin, "update-ref", "refs/heads/main", base);
   checks.staleLiveMain = story(root, "tdd-check");
-  git(root, "update-ref", "refs/heads/main", upstream);
+  git(origin, "update-ref", "refs/heads/main", upstream);
+
+  git(root, "remote", "set-url", "origin", join(root, ".git"));
+  checks.aliasedOrigin = story(root, "tdd-check");
+  git(root, "remote", "set-url", "origin", origin);
 
   write(root, manifest, content.replace(/^{/, '{"version":1,'));
   git(root, "add", "--", manifest);
@@ -273,25 +281,37 @@ function verifyAdmissionRefusals(
   checks.duplicateKey = story(root, "tdd-check");
   git(root, "reset", "--hard", head);
 
-  write(root, manifest, `${JSON.stringify({ version: 1, upstream, fixes: [{ ...entry, original: base }] })}\n`);
-  git(root, "add", "--", manifest);
-  git(root, "commit", "-s", "--quiet", "-m", "declare forbidden base target");
-  checks.prohibitedBase = story(root, "tdd-check");
+  const scaffold = `${reviews}/scaffold.sha`;
+  expect(git(root, "rev-list", "--parents", "-1", entry.producer)).toBe(`${entry.producer} ${entry.original}`);
+  expect(git(root, "show", "-s", "--format=%(trailers:key=Signed-off-by,valueonly)", entry.producer))
+    .toBe("Replay Fixture <replay-fixture@example.com>");
+  write(root, scaffold, `${entry.original}\n`);
+  git(root, "add", "--", scaffold);
+  git(root, "commit", "-s", "--quiet", "-m", "give the exact conflict parent the prohibited scaffold role");
+  checks.prohibitedScaffold = story(root, "tdd-check");
   git(root, "reset", "--hard", head);
 
   const unsigned = git(root, "commit-tree", `${entry.producer}^{tree}`, "-p", entry.original, "-m", "unsigned fix producer");
-  const withProducer = git(root, "commit-tree", `${head}^{tree}`, "-p", head, "-p", unsigned, "-m", "attach unsigned producer");
-  git(root, "reset", "--hard", withProducer);
-  const ledger = `${reviews}/red-commits`;
-  write(root, ledger, readFileSync(join(root, ledger), "utf8").replace(entry.producer, unsigned));
-  write(root, manifest, `${JSON.stringify({ version: 1, upstream, fixes: [{ ...entry, producer: unsigned }] })}\n`);
-  git(root, "add", "--", ledger, manifest);
-  git(root, "commit", "-s", "--quiet", "-m", "declare unsigned fixture producer");
+  declareFixtureProducer(root, head, upstream, entry, unsigned, entry.original);
   checks.unsignedProducer = story(root, "tdd-check");
   expect(checks).toMatchObject({
     staleLiveMain: { status: "fail", problems: ["replay resolutions must match the live origin main and exact source HEAD"] },
+    aliasedOrigin: { status: "fail", problems: ["local replay origin must be a distinct bare repository"] },
     duplicateKey: { status: "fail", problems: ["replay resolutions require canonical UTF-8 JSON with no repeated keys"] },
-    prohibitedBase: { status: "fail", problems: ["declared replay resolution does not target an eligible exact fix parent"] },
+    prohibitedScaffold: { status: "fail", problems: ["declared replay resolution does not target an eligible exact fix parent"] },
     unsignedProducer: { status: "fail", problems: ["declared replay resolution producer is missing its exact author sign-off"] },
   });
+}
+
+function declareFixtureProducer(
+  root: string, head: string, upstream: string, entry: ReturnType<typeof resolutionEntry>, producer: string, original: string,
+): void {
+  const attached = git(root, "commit-tree", `${head}^{tree}`, "-p", head, "-p", producer, "-m", "attach exact fixture producer");
+  git(root, "reset", "--hard", attached);
+  const ledger = `${reviews}/red-commits`;
+  const manifest = `${reviews}/replay-resolutions.json`;
+  write(root, ledger, readFileSync(join(root, ledger), "utf8").replace(entry.producer, producer));
+  write(root, manifest, `${JSON.stringify({ version: 1, upstream, fixes: [{ ...entry, producer, original }] })}\n`);
+  git(root, "add", "--", ledger, manifest);
+  git(root, "commit", "-s", "--quiet", "-m", "declare exact fixture producer");
 }

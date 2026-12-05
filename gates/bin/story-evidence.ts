@@ -744,6 +744,12 @@ function openFixReplay(cwd: string, dir: string, current: string): FixReplay | u
   const origin = source.git(["remote", "get-url", "origin"]).trim();
   if (isAbsolute(origin)) {
     if (realpathSync(origin) !== origin || !statSync(origin).isDirectory()) throw new Error("invalid local replay origin");
+    const local = projectionGit(executable, origin, env);
+    const originCommon = local.git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim();
+    const sourceCommon = source.git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim();
+    if (originCommon !== origin || originCommon === realpathSync(sourceCommon) || local.git(["rev-parse", "--is-bare-repository"]).trim() !== "true") {
+      throw new Error("local replay origin must be a distinct bare repository");
+    }
   } else {
     const url = new URL(origin);
     if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
