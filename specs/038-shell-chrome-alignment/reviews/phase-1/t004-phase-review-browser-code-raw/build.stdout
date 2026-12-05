@@ -1,0 +1,6 @@
+packages/tokens build$ tsc -p tsconfig.json && node scripts/build.ts
+packages/tokens build: Done
+packages/elements build$ tsc -p tsconfig.json && vite build -c vite.browser.config.ts && cp ../../LICENSE ../../NOTICE ../../THIRD_PARTY_NOTICES .
+packages/styles build$ tsc -p tsconfig.json && node scripts/build.ts
+packages/styles build: Done
+packages/elements build: Done

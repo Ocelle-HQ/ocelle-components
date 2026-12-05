@@ -1,0 +1,16 @@
+
+ RUN  v5.0.5 /workspace/scratch/pr109-t004-review-browser-code-native.aREDr6/checkout
+
+ ✓ |elements (chromium)| packages/elements/test/top-bar.test.ts (8 tests) 1594ms
+   ✓ ocelle-top-bar (8)
+     ✓ paints no lower divider pixels in light 432ms
+     ✓ paints no lower divider pixels in dark 549ms
+     ✓ paints no lower divider pixels in forced colours 317ms
+ ✓ |elements (chromium)| packages/elements/test/app-shell-actions.test.ts (3 tests) 293ms
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  10:34:11
+   Duration  4.35s (worker 58%, tests 39%, import 2%)
+
+JSON report written to /workspace/scratch/pr109-t004-review-browser-code-native.aREDr6/unit.json

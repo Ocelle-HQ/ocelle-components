@@ -1,0 +1,15 @@
+
+ RUN  v5.0.5 /workspace/scratch/pr109-t004-review-browser-code-native.aREDr6/checkout
+
+ ✓ |elements-browser| packages/elements/test/browser/app-shell.test.ts (4 tests) 4070ms
+   ✓ resizes the built shell, dismisses its real drawer, and transfers skip focus under strict CSP 1190ms
+   ✓ preserves the app pane separator without a lower top-bar divider in light 1065ms
+   ✓ preserves the app pane separator without a lower top-bar divider in dark 902ms
+   ✓ preserves the app pane separator without a lower top-bar divider in forced colours 909ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  10:34:17
+   Duration  8.85s (tests 80%, import 15%, transform 4%)
+
+JSON report written to /workspace/scratch/pr109-t004-review-browser-code-native.aREDr6/built.json

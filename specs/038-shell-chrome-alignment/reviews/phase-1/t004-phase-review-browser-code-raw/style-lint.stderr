@@ -1,0 +1,1 @@
+$ node gates/bin/style-lint.ts
