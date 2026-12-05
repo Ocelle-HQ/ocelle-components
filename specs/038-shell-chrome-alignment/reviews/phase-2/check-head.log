@@ -1,0 +1,4 @@
+{"mode":"head","revision":"c840d62166c6079b896918c2646d14f6eda7db6d","input":"fedffc322e73da421968114fea72df969d135573dae53f686aa0d4adb282ed37","selected":[{"project":"elements-browser","file":"packages/elements/test/browser/personal-rail.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/personal-rail.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":108.54}
+Failed to resolve dependency: lit/directives/class-map.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/if-defined.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/live.js, present in client 'optimizeDeps.include'
