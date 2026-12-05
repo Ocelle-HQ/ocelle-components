@@ -1,0 +1,166 @@
+{
+  "browserReferences": [
+    "21f04b73e012e2597d04db135ca1ab46ab78bd73",
+    "e728a7003be1af8ee6c22d99f42174608373c6c8"
+  ],
+  "classification": "provisioning-metadata-only",
+  "installed": {
+    "browserRegistry": {
+      "path": "node_modules/.pnpm/playwright-core@1.64.1/node_modules/playwright-core/browsers.json",
+      "sha256": "2cfd419f71ac6475d81e1301fa86c34cf2a2a6bae2a0da4b5a2b18310216b6bf"
+    },
+    "chromium": {
+      "bytes": 301186376,
+      "path": "chromium-1248/chrome-linux64/chrome",
+      "revision": "1248",
+      "sha256": "377a9fc07b495c3b8d0ab8ec1fdfd153641759f9756fea34d8dfce4de82f5025"
+    },
+    "ffmpeg": {
+      "bytes": 5270472,
+      "path": "ffmpeg-1013/ffmpeg-linux",
+      "revision": "1013",
+      "sha256": "e829f7f8c497178109f4a388247b778a86637bf075d7bba5834c797a9d61a269"
+    },
+    "headless": {
+      "bytes": 207474000,
+      "path": "chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell",
+      "revision": "1248",
+      "sha256": "4fa61f0ba0b4f89b7bec242c32ca16d3bccf69dbfef0651924a9ba8fede5f9d6"
+    },
+    "playwright": {
+      "path": "node_modules/.pnpm/playwright@1.64.1/node_modules/playwright/package.json",
+      "sha256": "313d23ce667d93962d3a1ab4be80908cefe840e4d9e48f1cd5863b91f65e8e39"
+    },
+    "playwrightCore": {
+      "path": "node_modules/.pnpm/playwright-core@1.64.1/node_modules/playwright-core/package.json",
+      "sha256": "8aa1c9863fa8dea324e674254158cdc79440f4124ef2d84d38053013541cb7d6"
+    },
+    "strykerAdapter": {
+      "path": "node_modules/.pnpm/@stryker-mutator+vitest-runner@10.1.1_@stryker-mutator+core@10.1.1_@types+node@26.6.5__vitest@5.0.5/node_modules/@stryker-mutator/vitest-runner/package.json",
+      "sha256": "6ca8b7ced2942f4e53f29ee8724b74fa4b07990c95f29df5fb57e5f3971e4230"
+    },
+    "strykerAdapterEntry": {
+      "path": "node_modules/.pnpm/@stryker-mutator+vitest-runner@10.1.1_@stryker-mutator+core@10.1.1_@types+node@26.6.5__vitest@5.0.5/node_modules/@stryker-mutator/vitest-runner/dist/src/index.js",
+      "sha256": "094dfe20dc1e057ee6fb40deecd1693ca85ad8aa0aa905407fe7158fff5a1998"
+    },
+    "strykerChecker": {
+      "path": "node_modules/.pnpm/@stryker-mutator+typescript-checker@10.1.1_@stryker-mutator+core@10.1.1_@types+node@26.6.5__typescript@6.0.3/node_modules/@stryker-mutator/typescript-checker/package.json",
+      "sha256": "7436b1f064797c4cef454aaf83be923926a39d22f5a2eb7fbf018493e3761445"
+    },
+    "strykerCheckerEntry": {
+      "path": "node_modules/.pnpm/@stryker-mutator+typescript-checker@10.1.1_@stryker-mutator+core@10.1.1_@types+node@26.6.5__typescript@6.0.3/node_modules/@stryker-mutator/typescript-checker/dist/src/index.js",
+      "sha256": "c7188425d41c01882cf1812972cfd09393d832976472130b7f80df7f16efb8ed"
+    },
+    "strykerCli": {
+      "path": "node_modules/.pnpm/@stryker-mutator+core@10.1.1_@types+node@26.6.5/node_modules/@stryker-mutator/core/bin/stryker.js",
+      "sha256": "68ff1362368a0cf3d26c4b76955667dff7bf08baffc68d2ffd9bdd0cf6dbbd89"
+    },
+    "strykerCoreManifest": {
+      "path": "node_modules/.pnpm/@stryker-mutator+core@10.1.1_@types+node@26.6.5/node_modules/@stryker-mutator/core/package.json",
+      "sha256": "1b4b304cebbc3927f5e5d93b8c2e4a21c23c64de48fe4ab22988d3fffadccba2"
+    },
+    "vitest": {
+      "path": "node_modules/.pnpm/vitest@5.0.5_@types+node@26.6.5_@vitest+browser-playwright@5.0.5_@vitest+ui@5.0.5_vite@_9a72a916c313afd84a75ab975ae86b86/node_modules/vitest/package.json",
+      "sha256": "d00333f3a13ed44fedc77184c8675bae45246534f06684d94cff5e4f8a9f7c10"
+    }
+  },
+  "provider": {
+    "arch": "x64",
+    "attempt": 1,
+    "carrier": "8e143b5d7f7288af0f33e89644056e5de96e3200",
+    "imageVersion": "20261129.29.1",
+    "probeSha256": "9e84cd7205940f139e93f38e54774ce293588ca3260ab172243c68a7d1b8641d",
+    "run": 47505772253,
+    "workflowBlob": "36de175393ff695983ea812ce6ee59e36dcd9dd5",
+    "workflowPath": ".github/workflows/tooltip-provisioning-evidence.yml"
+  },
+  "resources": {
+    "checksPassed": 96,
+    "diskFilesystems": [
+      "private",
+      "tmp",
+      "subject"
+    ],
+    "initialDiskFloorBytes": 4000000000,
+    "memoryFloorBytes": 4294967296,
+    "priorIdleMeasurementReceipt": "0c6133d23c4a00a29956aafa042612bee1ffaecd",
+    "runningDiskFloorBytes": 3000000000,
+    "samplerSha256": "64c5a70e478c8824700114864ae66aebdbef2b78a020a0fe47c1277159c177f2",
+    "scope": "same-process-guest-cgroup-v2-live",
+    "setupProcessObservation": "owned-direct-leader-verified; descendants-drained"
+  },
+  "setup": {
+    "offline": {
+      "exit": 0,
+      "stderrBytes": 34,
+      "stdoutBytes": 101
+    },
+    "online": {
+      "exit": 0,
+      "stderrBytes": 74,
+      "stdoutBytes": 8219
+    }
+  },
+  "subject": {
+    "head": "09dd69701fceecfce656c2dfb39c93ad50b09748",
+    "lockBlob": "7b883ac9dbdd3866f907a7102f401575bb1f1a69",
+    "lockSha256": "4a321a83271ee06f40536fda029886640d5ecc89348857e5174957bbc98c3a9c",
+    "parents": [
+      "bba4a28db59585c8eebb9ee4ab8c306666359428",
+      "3d5cb2edf03a760dd177d7b56967af18cc13562d"
+    ],
+    "publicRefs": {
+      "refs/heads/advisory/56-tooltip-provisioning-headless-path-09dd697": "8e143b5d7f7288af0f33e89644056e5de96e3200",
+      "refs/heads/main": "bba4a28db59585c8eebb9ee4ab8c306666359428",
+      "refs/pull/145/head": "3d5cb2edf03a760dd177d7b56967af18cc13562d",
+      "refs/pull/145/merge": "09dd69701fceecfce656c2dfb39c93ad50b09748"
+    },
+    "tree": "7f328c90868237a11392a23257eb1ef4cfc43f38"
+  },
+  "tools": {
+    "node": {
+      "distributionSha256": "5848553868b402d3fabb5b09270649977780a390f832155721025a08b5104455",
+      "path": "/opt/hostedtoolcache/node/26.13.0/x64/bin/node",
+      "providerReleaseMetadata": {
+        "assetId": 700265296,
+        "reportedPackageBytes": 63334061,
+        "reportedPackageSha256": "a7511cc4a13d9812d011c6a2315dabf4623f6288654085ace80167fb8c7f614b",
+        "tag": "26.13.0-41378513395"
+      },
+      "sha256": "0adde40d1b7dfa57c8bc83cbc319758c3ec6ebba21363bb2fa752ea6b267ad1b",
+      "version": "26.13.0"
+    },
+    "openssl": {
+      "package": "openssl 3.0.13-0ubuntu3.16 amd64",
+      "path": "/usr/bin/openssl",
+      "publisherMemberVerified": false,
+      "sha256": "b4f547c0f16272d1cc7f870330a6f2c243710c335e7a99c734ff7a0c6fdb2503"
+    },
+    "pnpmBootstrapPath": "/home/runner/setup-pnpm/node_modules/.bin/pnpm",
+    "pnpmInstallRoot": "/home/runner/setup-pnpm",
+    "pnpmPayload": {
+      "path": "/home/runner/setup-pnpm/node_modules/.bin/global/v11/886-18ee526101c30de7-0/node_modules/.pnpm/@pnpm+exe.linux-x64@12.16.1/node_modules/@pnpm/exe.linux-x64/pnpm",
+      "sha256": "41fe8049fc73f4239b99487c35def4eacdb3cb18659a6003573500e3cc313628",
+      "version": "12.16.1"
+    },
+    "pnpmPayloadManifest": {
+      "path": "/home/runner/setup-pnpm/node_modules/.bin/global/v11/886-18ee526101c30de7-0/node_modules/.pnpm/@pnpm+exe.linux-x64@12.16.1/node_modules/@pnpm/exe.linux-x64/package.json",
+      "sha256": "0db579e82c4d48bc9b6e76e002f7eda75a1e6a13548587de4f968d3fe943d5ef"
+    },
+    "pnpmPublisher": {
+      "payloadIntegrity": "sha512-RK//8ZLcXGW8A2k8bQOXZDBN1Qu92zN4dYnG1bzj1zoQ1fkZ6jNzZ1AvXtsfGVma795CJtvoaF5bLXf4l/FIUw==",
+      "wrapperReferenceIntegrity": "sha512-CR0d7nknV1Zhsl2rPCrjHK/BxU1rce1qZgDPDByxBDSkR+rhQBXxsj4ua+3u1535SpMuIWTSgyKA3OP7MvZW0Q=="
+    },
+    "pnpmShim": {
+      "path": "/home/runner/setup-pnpm/node_modules/.bin/bin/pnpm",
+      "resolvedPath": "/home/runner/setup-pnpm/node_modules/.bin/bin/pnpm",
+      "sha256": "ba27034d5c4986060eb35f5da3759d6001f4f81c7a13651819f2413b78007c74"
+    },
+    "ps": {
+      "package": "procps 2:4.0.4-4ubuntu3.3 amd64",
+      "path": "/usr/bin/ps",
+      "publisherMemberVerified": false,
+      "sha256": "26a77f641ef5d6799195675dc4d23fc8de4a0ca04e3955637faf0d84f87554fd"
+    }
+  }
+}
