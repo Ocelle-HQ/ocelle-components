@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
-import { crc32 } from "node:zlib";
+import { crc32, deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { collectFirstUseActions } from "../lib/mutation/first-use-actions.ts";
 import type { FirstUseProducerPins } from "../lib/mutation/first-use-provenance.ts";
@@ -20,6 +20,8 @@ const artifactsPath = `${runPath}/artifacts?per_page=100&page=`;
 const artifactPath = `${root}/actions/artifacts/444`;
 const logPath = `${root}/actions/jobs/999/logs`;
 const logBlob = "https://productionresultssa1.blob.core.windows.net/action/jobs/999";
+const attemptLogPath = `${attempt}/logs`;
+const attemptLogBlob = "https://productionresultssa1.blob.core.windows.net/action/attempts/2";
 const zipBlob = "https://productionresultssa1.blob.core.windows.net/action/artifacts/444";
 const token = "inert-fixture-token";
 
@@ -54,6 +56,38 @@ function fixtureArchive(content: Buffer): Buffer {
   end.writeUInt32LE(central.length + name.length, 12);
   end.writeUInt32LE(local.length + name.length + content.length, 16);
   return Buffer.concat([local, name, content, central, name, end]);
+}
+
+function attemptArchive(name: string, log: string): Buffer {
+  const filename = Buffer.from(name);
+  const bytes = Buffer.from(log);
+  const packed = deflateRawSync(bytes);
+  const local = Buffer.alloc(30);
+  const descriptor = Buffer.alloc(16);
+  const central = Buffer.alloc(46);
+  const end = Buffer.alloc(22);
+  local.writeUInt32LE(0x04034b50);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(8, 6);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt16LE(filename.length, 26);
+  descriptor.writeUInt32LE(0x08074b50);
+  descriptor.writeUInt32LE(crc32(bytes), 4);
+  descriptor.writeUInt32LE(packed.length, 8);
+  descriptor.writeUInt32LE(bytes.length, 12);
+  central.writeUInt32LE(0x02014b50);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt16LE(8, 8);
+  central.writeUInt16LE(8, 10);
+  descriptor.copy(central, 16, 4);
+  central.writeUInt16LE(filename.length, 28);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + filename.length, 12);
+  end.writeUInt32LE(local.length + filename.length + packed.length + descriptor.length, 16);
+  return Buffer.concat([local, filename, packed, descriptor, central, filename, end]);
 }
 
 function fixture() {
@@ -95,7 +129,7 @@ function fixture() {
     requests.push({ url: url.href, path, method: init?.method, auth: new Headers(init?.headers).get("authorization"), redirect: init?.redirect });
     return routes.get(path)?.() ?? new Response("", { status: 404 });
   };
-  return { collect: () => collectFirstUseActions(pins, checkout, { token, fetch: fetcher }), routes, requests, repository, run, job, artifact, receipt };
+  return { collect: () => collectFirstUseActions(pins, checkout, { token, fetch: fetcher }), routes, requests, repository, run, job, artifact, receipt, log };
 }
 
 describe("authenticated first-use Actions acquisition", () => {
@@ -110,6 +144,32 @@ describe("authenticated first-use Actions acquisition", () => {
       .toEqual(test.requests.map(({ url }) => new URL(url).hostname === "api.github.com"
         ? { method: "GET", redirect: "manual", auth: `Bearer ${token}`, provider: true }
         : { method: "GET", redirect: "error", auth: null, provider: false }));
+  });
+
+  it("joins the original exact-attempt job log and artifact in one acquisition when direct delivery is unavailable", async () => {
+    const test = fixture();
+    const logMember = "7_chrome-first.txt";
+    const member = [
+      logLine(10, "Complete job name: chrome-first"),
+      logLine(11, "[command]/usr/bin/git log -1 --format=%H"), logLine(11, pins.merge),
+      logLine(12, "[command]/usr/bin/git log -1 --format=%H"), logLine(12, pins.sourceHead),
+      test.log, logLine(30, "Cleaning up orphan processes"),
+    ].join("\n");
+    const archive = attemptArchive(logMember, member);
+    test.routes.set(logBlob, () => new Response("", { status: 403 }));
+    test.routes.set(attemptLogPath, () => Response.redirect(attemptLogBlob));
+    test.routes.set(attemptLogBlob, () => new Response(new Uint8Array(archive).buffer));
+
+    expect(await test.collect()).toEqual({
+      ok: true, run: 55, attempt: 2, job: 999, artifact: 444, artifactDigest: test.artifact.digest,
+      receipt: test.receipt, logMember, logArchiveDigest: createHash("sha256").update(archive).digest("hex"),
+      logMemberDigest: createHash("sha256").update(member).digest("hex"),
+    });
+    expect(test.requests.slice(6).map(({ path, auth }) => [path, auth])).toEqual([
+      [logPath, `Bearer ${token}`], [logBlob, null],
+      [attemptLogPath, `Bearer ${token}`], [attemptLogBlob, null],
+      [artifactPath + "/zip", `Bearer ${token}`], [zipBlob, null], [runPath, `Bearer ${token}`],
+    ]);
   });
 
   it("pages both inventories at the exact pinned endpoints and matches by name", async () => {
