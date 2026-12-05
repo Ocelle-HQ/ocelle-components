@@ -1,0 +1,5 @@
+# T007 Manifest and affected inventory
+
+The exact signed private candidate `1b1e972a3a783eb6171ef1505cd8e6eab0f48bf9`, tree `9cccc2f160e12ac120e7fd8c57916a0f38183859`, follows historical `a66576dbf817fff788110dfcfda4e0436249478f`. All generated Manifest and documentation bytes match the commit. The nine Manifest documents preserve their prior parsed content once the two documented rail entries are removed. Therefore the seven preexisting negative overlay conditions and the reordered positive overlay are preserved individually.
+
+Stock Manifest verification checked 52 elements with no findings. Component preflight verified eight overlays. Seven returned exactly their expected findings and the reordered overlay returned none. The affected Plants listing selected 21 of 326 and judged none. This receipt covers Manifest and component preflight and an affected inventory. It contains no affected Plants execution, full phase acceptance or required CI result. The before/after live pins match and cleanup exited 0.
