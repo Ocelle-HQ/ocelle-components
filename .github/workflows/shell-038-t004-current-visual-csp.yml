@@ -1,0 +1,261 @@
+name: Shell 038 T004 scoped evidence
+on:
+  push:
+    branches: [ci/038-t004-current-visual-csp]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SUBJECT: 038e1c7de92566328969d9a4ebf94b1b73cf65a1
+  SUBJECT_TREE: 1e499a70b581a9a85c970d48e2100b8b314ca66e
+  BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+  ARCHIVE: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-replay-candidate
+  CARRIER_REF: refs/heads/ci/038-t004-current-visual-csp
+  CARRIER_PATH: .github/workflows/shell-038-t004-current-visual-csp.yml
+jobs:
+  visual:
+    name: Shell T004 exact two-engine evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind workflow carrier
+        run: |
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_PATH@$CARRIER_REF"
+          workflow_blob="$(git rev-parse "$GITHUB_WORKFLOW_SHA:$CARRIER_PATH")"
+          test "$(git hash-object --no-filters "$CARRIER_PATH")" = "$workflow_blob"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $SUBJECT"
+          test "$(git diff --name-status "$SUBJECT" HEAD)" = "$(printf 'A\t%s' "$CARRIER_PATH")"
+          printf 'carrier=%s\nworkflow_sha=%s\nworkflow_ref=%s\nworkflow_blob=%s\nrun=%s\nattempt=%s\n' \
+            "$GITHUB_SHA" "$GITHUB_WORKFLOW_SHA" "$GITHUB_WORKFLOW_REF" "$workflow_blob" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            > "$RUNNER_TEMP/t004-carrier.txt"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 038e1c7de92566328969d9a4ebf94b1b73cf65a1
+          persist-credentials: false
+      - name: Bind exact archived subject
+        run: |
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test -z "$(git status --porcelain)"
+          refs="$(git ls-remote --exit-code origin "$ARCHIVE" refs/heads/main)"
+          test "$(awk -v ref="$ARCHIVE" '$2==ref {print $1}' <<<"$refs")" = "$SUBJECT"
+          test "$(awk '$2=="refs/heads/main" {print $1}' <<<"$refs")" = "$BASE"
+          printf 'subject=%s\nsubject_tree=%s\nbase=%s\narchive=%s\n' "$SUBJECT" "$SUBJECT_TREE" "$BASE" "$ARCHIVE" \
+            >> "$RUNNER_TEMP/t004-carrier.txt"
+      - uses: ./.github/actions/setup
+      - name: Record Visual inputs before the stock capture
+        run: |
+          receipt="$RUNNER_TEMP/t004-visual-receipt"
+          mkdir "$receipt"
+          cp "$RUNNER_TEMP/t004-carrier.txt" "$receipt/identity.txt"
+          git rev-parse HEAD:storybook/baselines > "$receipt/baseline-tree.txt"
+          jq -e '.image == "mcr.microsoft.com/playwright" and
+            .digest == "sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0" and
+            .platform == "linux/amd64" and .tag == "v1.64.1-noble" and
+            .node == "26.13.0" and .browser == "chromium_headless_shell-1248"' storybook/visual/container.json >/dev/null
+          cp storybook/visual/container.json "$receipt/container.json"
+          { docker --version; podman --version; skopeo --version; df -h /; } | tee "$receipt/tool-versions.txt"
+          {
+            for tool in node pnpm docker podman skopeo; do
+              executable="$(realpath "$(command -v "$tool")")"
+              test -f "$executable" && test -x "$executable"
+              printf '%s\t%s\t' "$tool" "$executable"
+              sha256sum "$executable" | awk '{print $1}'
+            done
+          } > "$receipt/carrier-tools-before.tsv"
+      - name: Run stock full Storybook Visual on Docker and Podman
+        run: |
+          pnpm run gate:visual -- --engine both --remove-docker-image
+          git diff --exit-code HEAD -- storybook/baselines
+          test -z "$(git status --porcelain --untracked-files=no)"
+          printf 'stock_visual_status=0\n' > "$RUNNER_TEMP/t004-visual-receipt/result.txt"
+      - name: Record actual Visual image and executed tool metadata
+        run: |
+          receipt="$RUNNER_TEMP/t004-visual-receipt"
+          reference="$(jq -r '.image+"@"+.digest' storybook/visual/container.json)"
+          tag="$(jq -r '.image+":"+.tag' storybook/visual/container.json)"
+          digest="$(jq -er .digest "$receipt/container.json")"
+          skopeo inspect --raw "docker://$reference" > "$receipt/skopeo-manifest.json"
+          printf '%s  %s\n' "${digest#sha256:}" "$receipt/skopeo-manifest.json" | sha256sum --check
+          jq -e '.schemaVersion == 2 and (.config.digest | type == "string") and
+              (.layers | type == "array")' "$receipt/skopeo-manifest.json" >/dev/null
+          skopeo inspect --raw "docker://$tag" > "$receipt/skopeo-index.json"
+          jq -e --arg digest "$digest" '
+            [.manifests[] | select(.digest == $digest and .platform.os == "linux" and .platform.architecture == "amd64")]
+            | length == 1' "$receipt/skopeo-index.json" >/dev/null
+          podman image inspect "$reference" | jq -e --arg digest "$digest" --arg reference "$reference" '
+            select(length == 1) | .[0] |
+            select(.Os == "linux" and .Architecture == "amd64" and
+              (.Digest == $digest or ((.RepoDigests // []) | index($reference) != null))) |
+            {Id, Digest, RepoDigests, Os, Architecture}' > "$receipt/podman-image.json"
+          {
+            for tool in node pnpm docker podman skopeo; do
+              executable="$(realpath "$(command -v "$tool")")"
+              test -f "$executable" && test -x "$executable"
+              printf '%s\t%s\t' "$tool" "$executable"
+              sha256sum "$executable" | awk '{print $1}'
+            done
+          } > "$receipt/carrier-tools-after.tsv"
+          cmp "$receipt/carrier-tools-before.tsv" "$receipt/carrier-tools-after.tsv"
+          git diff --exit-code HEAD -- storybook/baselines
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(cat "$receipt/baseline-tree.txt")" = "$(git rev-parse HEAD:storybook/baselines)"
+      - name: Recheck exact subject and live refs
+        if: always()
+        run: |
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          refs="$(git ls-remote --exit-code origin "$ARCHIVE" refs/heads/main "$CARRIER_REF")"
+          test "$(awk -v ref="$ARCHIVE" '$2==ref {print $1}' <<<"$refs")" = "$SUBJECT"
+          test "$(awk '$2=="refs/heads/main" {print $1}' <<<"$refs")" = "$BASE"
+          test "$(awk -v ref="$CARRIER_REF" '$2==ref {print $1}' <<<"$refs")" = "$GITHUB_SHA"
+      - name: Seal completed Visual evidence
+        run: |
+          cd "$RUNNER_TEMP/t004-visual-receipt"
+          files=(identity.txt baseline-tree.txt container.json tool-versions.txt result.txt skopeo-manifest.json podman-image.json skopeo-index.json carrier-tools-before.tsv carrier-tools-after.tsv)
+          total=0
+          for file in "${files[@]}"; do
+            test -f "$file" && test ! -L "$file" && test -s "$file"
+            size="$(stat -c %s "$file")"
+            total=$((total + size))
+          done
+          ((total <= 1048576))
+          sha256sum -- "${files[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Retain completed Visual evidence
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-t004-visual-038e1c7d-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/t004-visual-receipt/identity.txt
+            ${{ runner.temp }}/t004-visual-receipt/baseline-tree.txt
+            ${{ runner.temp }}/t004-visual-receipt/container.json
+            ${{ runner.temp }}/t004-visual-receipt/tool-versions.txt
+            ${{ runner.temp }}/t004-visual-receipt/result.txt
+            ${{ runner.temp }}/t004-visual-receipt/skopeo-manifest.json
+            ${{ runner.temp }}/t004-visual-receipt/podman-image.json
+            ${{ runner.temp }}/t004-visual-receipt/skopeo-index.json
+            ${{ runner.temp }}/t004-visual-receipt/carrier-tools-before.tsv
+            ${{ runner.temp }}/t004-visual-receipt/carrier-tools-after.tsv
+            ${{ runner.temp }}/t004-visual-receipt/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  csp:
+    name: Shell T004 strict CSP and browser evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind workflow carrier
+        run: |
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_PATH@$CARRIER_REF"
+          workflow_blob="$(git rev-parse "$GITHUB_WORKFLOW_SHA:$CARRIER_PATH")"
+          test "$(git hash-object --no-filters "$CARRIER_PATH")" = "$workflow_blob"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $SUBJECT"
+          test "$(git diff --name-status "$SUBJECT" HEAD)" = "$(printf 'A\t%s' "$CARRIER_PATH")"
+          printf 'carrier=%s\nworkflow_sha=%s\nworkflow_ref=%s\nworkflow_blob=%s\nrun=%s\nattempt=%s\n' \
+            "$GITHUB_SHA" "$GITHUB_WORKFLOW_SHA" "$GITHUB_WORKFLOW_REF" "$workflow_blob" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            > "$RUNNER_TEMP/t004-carrier.txt"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 038e1c7de92566328969d9a4ebf94b1b73cf65a1
+          persist-credentials: false
+      - name: Bind exact archived subject
+        run: |
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test -z "$(git status --porcelain)"
+          refs="$(git ls-remote --exit-code origin "$ARCHIVE" refs/heads/main)"
+          test "$(awk -v ref="$ARCHIVE" '$2==ref {print $1}' <<<"$refs")" = "$SUBJECT"
+          test "$(awk '$2=="refs/heads/main" {print $1}' <<<"$refs")" = "$BASE"
+          printf 'subject=%s\nsubject_tree=%s\nbase=%s\narchive=%s\n' "$SUBJECT" "$SUBJECT_TREE" "$BASE" "$ARCHIVE" \
+            >> "$RUNNER_TEMP/t004-carrier.txt"
+      - uses: ./.github/actions/setup
+      - name: Run stock package build and Content security gate
+        run: |
+          receipt="$RUNNER_TEMP/t004-csp-receipt"
+          mkdir "$receipt"
+          cp "$RUNNER_TEMP/t004-carrier.txt" "$receipt/identity.txt"
+          pnpm --filter "./packages/*" -r build
+          printf 'stock_build_status=0\n' > "$receipt/build-status.txt"
+          pnpm run gate:csp
+          printf 'stock_csp_status=0\n' > "$receipt/csp-status.txt"
+          git ls-tree HEAD -- packages/elements/src packages/elements/test/browser/fixtures > "$receipt/built-inputs.txt"
+      - name: Verify the exact built shell and top-bar browser fixtures
+        run: |
+          receipt="$RUNNER_TEMP/t004-csp-receipt"
+          shell=packages/elements/test/browser/app-shell.test.ts
+          bar=packages/elements/test/top-bar.test.ts
+          export OCELLE_TEST_REPORT="$RUNNER_TEMP/t004-inventory.json"
+          pnpm run gate:unit-tests --project elements-browser --project 'elements (chromium)' --maxWorkers=1 --reporter=./gates/reporters/unit-test-inventory.ts "$shell" "$bar"
+          jq -e --arg head "$SUBJECT" --arg shell "$shell" --arg bar "$bar" '
+            .revision == $head and .index == 0 and .errors == [] and (.files | length) == 2 and
+            any(.files[]; .project == "elements-browser" and .file == $shell and any(.tests[];
+              .name | endswith("resizes the built shell, dismisses its real drawer, and transfers skip focus under strict CSP"))) and
+            any(.files[]; .project == "elements (chromium)" and .file == $bar and any(.tests[];
+              .name | endswith("requests once per native click, Enter and Space and lets the host set expansion"))) and
+            all(.files[]; .state == "passed" and .errors == [] and (.tests | length) > 0 and
+              all(.tests[]; .state == "passed" and .errors == []))
+          ' "$OCELLE_TEST_REPORT" >/dev/null
+          jq '{revision, files:[.files[]|{project,file,tests:[.tests[]|{name,state}]}]}' "$OCELLE_TEST_REPORT" > "$receipt/browser-inventory.json"
+          git ls-tree HEAD -- "$shell" "$bar" >> "$receipt/built-inputs.txt"
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - name: Recheck exact subject and live refs
+        if: always()
+        run: |
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          refs="$(git ls-remote --exit-code origin "$ARCHIVE" refs/heads/main "$CARRIER_REF")"
+          test "$(awk -v ref="$ARCHIVE" '$2==ref {print $1}' <<<"$refs")" = "$SUBJECT"
+          test "$(awk '$2=="refs/heads/main" {print $1}' <<<"$refs")" = "$BASE"
+          test "$(awk -v ref="$CARRIER_REF" '$2==ref {print $1}' <<<"$refs")" = "$GITHUB_SHA"
+      - name: Seal completed Content security evidence
+        run: |
+          cd "$RUNNER_TEMP/t004-csp-receipt"
+          files=(identity.txt build-status.txt csp-status.txt built-inputs.txt browser-inventory.json)
+          total=0
+          for file in "${files[@]}"; do
+            test -f "$file" && test ! -L "$file" && test -s "$file"
+            size="$(stat -c %s "$file")"
+            total=$((total + size))
+          done
+          ((total <= 262144))
+          sha256sum -- "${files[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Retain completed Content security evidence
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-t004-csp-038e1c7d-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/t004-csp-receipt/identity.txt
+            ${{ runner.temp }}/t004-csp-receipt/build-status.txt
+            ${{ runner.temp }}/t004-csp-receipt/csp-status.txt
+            ${{ runner.temp }}/t004-csp-receipt/built-inputs.txt
+            ${{ runner.temp }}/t004-csp-receipt/browser-inventory.json
+            ${{ runner.temp }}/t004-csp-receipt/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
