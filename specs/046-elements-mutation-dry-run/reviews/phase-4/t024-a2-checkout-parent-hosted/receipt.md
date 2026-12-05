@@ -1,0 +1,9 @@
+# Exact checkout-parent hosted Mutation census
+
+PR #148 hosted run 47494725018 attempt 1 used head `8a797c535352e23b4aff105c2ecc99073f925323`, base `bba4a28db59585c8eebb9ee4ab8c306666359428`, and checked synthetic merge `607c29f0559b5463fb1b9d0f46386e49938edbd7`. The stock plan job 145595145298 succeeded and emitted the same 22 selectors in the same order as prior run 47490717446. Seven shards passed and 15 failed. Required aggregate 145597462460 failed, with the native aggregate reporting plan success and shard failure. [Stock plan](plan.json) and [aggregate excerpt](aggregate.log)
+
+The native summaries count 1,576 mutants on changed lines and 188 findings, all explicitly typed. The findings comprise 184 Survived and four NoCoverage. There were also 11 Timeout, 460 CompileError, two zero-mutant entries, and zero emitted equivalence records. The corresponding exact prior 622d8700 run counted 187 Survived, four NoCoverage, and eight Timeout, with changed, compile, zero-entry, equivalent and shard result totals unchanged. [Per-job census and immutable digests](mutation-census.json)
+
+Cross-candidate comparison used a multiset of typed path, line, mutator, status and replacement fields. The only differential findings were three previously reported ConditionalExpression survivors in ordinal 16, exact selector `gates/lib/mutation/first-use-provenance.ts:61-90`. One replacement by true at line 83 and two replacements by true at line 84 are absent on 8a797c. No new typed findings appeared in that shard. The other 21 shard finding multisets match their prior selectors. This comparison tracks reported signatures without claiming individual mutant-ID attribution. Compilation and timeout summaries are separate outcomes.
+
+Private canonical replay and the 226-case stock supplement already passed on 8a797c. The required hosted Mutation aggregate remains failed on the exact candidate.
