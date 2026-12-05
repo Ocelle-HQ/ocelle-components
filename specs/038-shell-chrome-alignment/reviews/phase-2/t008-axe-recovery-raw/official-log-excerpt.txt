@@ -1,0 +1,5 @@
+2026-12-05T10:51:35.3474956Z Stock Accessibility exit: 1
+2026-12-05T10:51:35.3487168Z ##[error]Process completed with exit code 1.
+2026-12-05T10:51:36.2095813Z SHA256 digest of uploaded artifact is f88eba79016f098429114919ba84d252260fc1a55f3528c56b6695a7e79ce9c8
+2026-12-05T10:51:36.6674161Z Artifact shell-038-t008-recovery-diagnostic-axe-a7b3b757-run-47510918655-attempt-1 successfully finalized. Artifact ID 15929016996
+2026-12-05T10:51:36.6675323Z Artifact shell-038-t008-recovery-diagnostic-axe-a7b3b757-run-47510918655-attempt-1 has been successfully uploaded! Final size is 14542 bytes. Artifact ID is 15929016996

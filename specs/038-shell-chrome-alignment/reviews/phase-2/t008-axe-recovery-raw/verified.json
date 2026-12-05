@@ -1,0 +1,42 @@
+{
+  "arm": "axe",
+  "artifact": 15929016996,
+  "zipBytes": 14542,
+  "zipSha256": "f88eba79016f098429114919ba84d252260fc1a55f3528c56b6695a7e79ce9c8",
+  "producerChecksums": 7,
+  "logSha256": "06f0ef86fd3f9055cbc1c3f8d4fd5f179cbcda1ddb68ced8b81e2b223809ad8b",
+  "diagnosticOnly": true,
+  "retained": {
+    "stock.exit": {
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "stored": "stock.exit",
+      "truncated": false
+    },
+    "stock.stdout": {
+      "bytes": 273,
+      "sha256": "d8284d3bd7a787aae063264e97c025fa55070b6f647bf501dfe3bb0ccef50c49",
+      "stored": "stock.stdout",
+      "truncated": false
+    },
+    "stock.stderr": {
+      "bytes": 226175,
+      "sha256": "39b4f9c150b77b16a811c6c54f0a3eedc96d67efeb520614046241428cd1d7a7",
+      "stored": "stock.stderr",
+      "truncated": false
+    },
+    "writes.txt": {
+      "available": false
+    },
+    "browser-path.txt": {
+      "available": false
+    },
+    "browser.sha256": {
+      "available": false
+    },
+    "live-after.tsv": {
+      "available": false
+    }
+  },
+  "stockExit": 1
+}
