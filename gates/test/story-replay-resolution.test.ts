@@ -246,17 +246,27 @@ describe("committed replay record validation", () => {
 
   it("admits only a nonnegative safe size at or below the supplied inclusive limit", () => {
     const limit = 128 * 1024;
-    expect(() => requireCommittedReplayBlobSize("0\n", limit)).not.toThrow();
-    expect(() => requireCommittedReplayBlobSize(` ${String(limit)}\n`, limit)).not.toThrow();
+    expect(() => {
+      requireCommittedReplayBlobSize("0\n", limit);
+    }).not.toThrow();
+    expect(() => {
+      requireCommittedReplayBlobSize(` ${String(limit)}\n`, limit);
+    }).not.toThrow();
     for (const size of ["-1", "1.5", "not a size", String(Number.MAX_SAFE_INTEGER + 1), String(limit + 1)]) {
-      expect(() => requireCommittedReplayBlobSize(size, limit)).toThrow("replay resolution input exceeds byte limit");
+      expect(() => {
+        requireCommittedReplayBlobSize(size, limit);
+      }).toThrow("replay resolution input exceeds byte limit");
     }
-    expect(() => requireCommittedReplayBlobSize(String(Number.MAX_SAFE_INTEGER + 1), Number.MAX_SAFE_INTEGER + 1))
+    expect(() => {
+      requireCommittedReplayBlobSize(String(Number.MAX_SAFE_INTEGER + 1), Number.MAX_SAFE_INTEGER + 1);
+    })
       .toThrow("replay resolution input exceeds byte limit");
   });
 
   it("admits the exact raw tree and ordered conflict stages for the literal path", () => {
-    expect(() => requireReplayConflictTranscript(records(rawTree, ...stageRecords), rawTree, stages)).not.toThrow();
+    expect(() => {
+      requireReplayConflictTranscript(records(rawTree, ...stageRecords), rawTree, stages);
+    }).not.toThrow();
   });
 
   it("requires the exact raw tree and every conflict stage in its declared order", () => {
@@ -269,14 +279,20 @@ describe("committed replay record validation", () => {
       records(rawTree, ...stageRecords, stageThree),
     ];
     for (const transcript of variants) {
-      expect(() => requireReplayConflictTranscript(transcript, rawTree, stages)).toThrow(conflictError);
+      expect(() => {
+        requireReplayConflictTranscript(transcript, rawTree, stages);
+      }).toThrow(conflictError);
     }
   });
 
   it("checks the conflict transcript byte limit before decoding or comparing records", () => {
     const limit = 64 * 1024;
-    expect(() => requireReplayConflictTranscript(Buffer.alloc(limit + 1, 0xff), rawTree, stages))
+    expect(() => {
+      requireReplayConflictTranscript(Buffer.alloc(limit + 1, 0xff), rawTree, stages);
+    })
       .toThrow("raw merge transcript exceeds byte limit");
-    expect(() => requireReplayConflictTranscript(records("a".repeat(limit - 1)), rawTree, stages)).toThrow(conflictError);
+    expect(() => {
+      requireReplayConflictTranscript(records("a".repeat(limit - 1)), rawTree, stages);
+    }).toThrow(conflictError);
   });
 });
