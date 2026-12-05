@@ -1,0 +1,13 @@
+2026-12-05T11:39:56.5331976Z [36;1mgrep -Fx 'storybook-build: built 420 stories' "$receipt/storybook.stdout"[0m
+2026-12-05T11:39:56.5333095Z [36;1mgrep -Fx 'axe: 840 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted)' "$receipt/axe.stdout"[0m
+2026-12-05T11:39:56.5349443Z [36;1mgrep -Fx 'csp: 93 files checked, no finding' "$receipt/csp.stdout"[0m
+2026-12-05T11:39:58.8556957Z Stock storybook exit: 0
+2026-12-05T11:39:58.8572560Z storybook-build: built 420 stories
+2026-12-05T11:48:20.4321691Z Stock axe exit: 0
+2026-12-05T11:48:20.4335799Z axe: 840 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted)
+2026-12-05T11:48:25.5360756Z Stock packages exit: 0
+2026-12-05T11:48:27.8833421Z Stock csp exit: 0
+2026-12-05T11:48:27.8848186Z csp: 93 files checked, no finding
+2026-12-05T11:48:29.6290533Z SHA256 digest of uploaded artifact is cdc01b7c175f799b022d4186aa99d76f51240d702074bc307eadc913d0f11146
+2026-12-05T11:48:30.1436642Z Artifact shell-038-t008-integrated-checks-axe-csp-48580fd-run-47515401744-attempt-1 successfully finalized. Artifact ID 15931151900
+2026-12-05T11:48:30.1440215Z Artifact shell-038-t008-integrated-checks-axe-csp-48580fd-run-47515401744-attempt-1 has been successfully uploaded! Final size is 434225 bytes. Artifact ID is 15931151900

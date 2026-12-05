@@ -1,0 +1,17 @@
+{
+  "arm": "axe-csp",
+  "artifact": 15931151900,
+  "zipBytes": 434225,
+  "zipSha256": "cdc01b7c175f799b022d4186aa99d76f51240d702074bc307eadc913d0f11146",
+  "logSha256": "ff0b87a6a6baf729e133d9b7b73a654623cddef8a2510fcd811c42b5e778b2e2",
+  "producerChecksums": 38,
+  "subject": "48580fd146fb02800acaaa6334f31d840c000940",
+  "phaseBase": "dc1028234733773ff2b9faee26164d052920407b",
+  "storyIds": 420,
+  "nativeSummaries": {
+    "storybook": "storybook-build: built 420 stories",
+    "axe": "axe: 840 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted)",
+    "csp": "csp: 93 files checked, no finding"
+  },
+  "cspPaths": 93
+}
