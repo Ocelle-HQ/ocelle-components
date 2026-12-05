@@ -1,0 +1,3 @@
+packages/elements/test/scenarios/personal-rail.ts:398: typecheck: TS7006: Parameter 'driver' implicitly has an 'any' type.
+packages/elements/test/scenarios/personal-rail.ts:488: typecheck: TS7006: Parameter 'driver' implicitly has an 'any' type.
+typecheck: 2 findings in 1 file
