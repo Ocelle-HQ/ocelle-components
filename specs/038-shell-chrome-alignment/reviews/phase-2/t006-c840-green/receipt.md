@@ -1,0 +1,5 @@
+# T006 Phase 2 stock canonical replay
+
+Reviewed launcher SHA-256 `d3ab3ce1ddd91f7a9165d5fac6004cd3af6ca03a4b777a851a2157780172dcde` exited 0 on private source candidate `c840d62166c6079b896918c2646d14f6eda7db6d`. Stock Phase 2 canonical returned pass with three cold roles and exit codes 1, 1, 0. Historical red `057f2f0a40366a8afd4231564781a06c269d3ba3` and final tests on base `dc1028234733773ff2b9faee26164d052920407b` each reproduced all 13 exact archived assertion identities. Head passed both complete selected rail files. There were no stock problems, fix roles, or head failures.
+
+The three-path test overlay and private sparse checkout were audited. The four expected generated paths match actual output, and stock stdout matches the raw report byte for byte. The previous generated red ledger and log match their exact archive copies. Live pins and package metadata matched before and after the replay; cleanup and descendant teardown completed. This receipt provides exact private canonical evidence. Phase review, later gate evidence and required hosted CI remain separate.
