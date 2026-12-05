@@ -6,7 +6,9 @@ import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { openFixReplay } from "../bin/story-evidence.ts";
 
-it("admits, projects and disposes an exact fix-parent conflict with real Git", () => {
+type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main";
+
+function exerciseAdmission(admissionCase: AdmissionCase): void {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
   const source = join(temp, "source");
   const origin = join(temp, "origin.git");
@@ -86,10 +88,25 @@ it("admits, projects and disposes an exact fix-parent conflict with real Git", (
         path: progress, file: material,
       }],
     };
+    const declaration = admissionCase === "stale stage"
+      ? { ...fix, stages: stages.map((stage) => stage.stage === 2 ? { ...stage, blob: replacementBlob } : stage) }
+      : fix;
     write(material, replacement);
     write(`${phase}/replay-upstream.sha`, `${upstream}\n`);
-    write(`${phase}/replay-resolutions.json`, `${JSON.stringify({ version: 1, upstream, fixes: [fix] })}\n`);
+    write(`${phase}/replay-resolutions.json`, `${JSON.stringify({ version: 1, upstream, fixes: [declaration] })}\n`);
     const head = commit("declare the reviewed replay resolution");
+
+    if (admissionCase === "moved live main") {
+      gitAt(origin, "update-ref", "refs/heads/main", base, upstream);
+      expect(() => {
+        openFixReplay(source, join(source, phase), head)?.dispose();
+      }).toThrow("replay resolutions must match the live origin main and exact source HEAD");
+      expect(gitAt(origin, "rev-parse", "refs/heads/main")).toBe(base);
+      expect(git("rev-parse", "refs/remotes/origin/main")).toBe(upstream);
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      expect(git("status", "--porcelain")).toBe("");
+      return;
+    }
 
     const replay = openFixReplay(source, join(source, phase), head);
     if (replay === undefined) throw new Error("Expected committed replay resolution admission");
@@ -99,19 +116,32 @@ it("admits, projects and disposes an exact fix-parent conflict with real Git", (
       expect(privateGit).not.toBe(join(source, ".git"));
       expect(replay.provenance.origin).toBe(origin);
       expect(replay.upstream).toBe(upstream);
-      expect(replay.fixes).toEqual([fix]);
+      expect(replay.fixes).toEqual([declaration]);
 
       const [entry] = replay.fixes;
       if (entry === undefined) throw new Error("Expected admitted fix declaration");
-      const projected = replay.project(entry);
-      expect(projected).toMatchObject({
-        ...fix, upstream, status: "admitted",
-        conflict: { exit: 1, sha256: createHash("sha256").update(conflict.stdout).digest("hex") },
-      });
-      expect(replay.git(["show", "-s", "--format=%T %P", projected.snapshot]).trim()).toBe(
-        `${resolvedTree} ${original} ${upstream}`,
-      );
-      expect(replay.git(["show", `${projected.snapshot}:${progress}`])).toBe(replacement);
+      if (admissionCase === "stale stage") {
+        expect(() => replay.project(entry)).toThrow("declared raw merge tree or exact conflict stages disagree");
+      } else if (admissionCase === "changed material") {
+        const edited = "unlisted resolution\n";
+        expect(Buffer.byteLength(edited)).toBe(Buffer.byteLength(replacement));
+        write(material, edited);
+        try {
+          expect(() => replay.project(entry)).toThrow("working replay resolution input differs from committed HEAD");
+        } finally {
+          write(material, replacement);
+        }
+      } else {
+        const projected = replay.project(entry);
+        expect(projected).toMatchObject({
+          ...fix, upstream, status: "admitted",
+          conflict: { exit: 1, sha256: createHash("sha256").update(conflict.stdout).digest("hex") },
+        });
+        expect(replay.git(["show", "-s", "--format=%T %P", projected.snapshot]).trim()).toBe(
+          `${resolvedTree} ${original} ${upstream}`,
+        );
+        expect(replay.git(["show", `${projected.snapshot}:${progress}`])).toBe(replacement);
+      }
       replay.assertLive();
       expect(git("rev-parse", "HEAD")).toBe(head);
       expect(git("status", "--porcelain")).toBe("");
@@ -127,4 +157,20 @@ it("admits, projects and disposes an exact fix-parent conflict with real Git", (
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
+}
+
+it("admits, projects and disposes an exact fix-parent conflict with real Git", () => {
+  exerciseAdmission("admit");
+}, 15_000);
+
+it("rejects a stale declared conflict stage before projecting the fix", () => {
+  exerciseAdmission("stale stage");
+}, 15_000);
+
+it("rejects an equal-length working edit to the reviewed replacement", () => {
+  exerciseAdmission("changed material");
+}, 15_000);
+
+it("rejects a moved live bare main while source pins still match", () => {
+  exerciseAdmission("moved live main");
 }, 15_000);
