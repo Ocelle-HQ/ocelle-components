@@ -775,7 +775,8 @@ it.each([
 });
 
 type DecodedPhaseReplay = NonNullable<ReturnType<NonNullable<PhaseTools["openFixReplay"]>>>;
-type FixRoleFixture = "eligible" | "protected scaffold" | "different sign-off" | "different upstream" | "missing producer red";
+type FixRoleFixture = "eligible" | "protected scaffold" | "fix parent outside scaffold"
+  | "different sign-off" | "different upstream" | "missing producer red";
 
 function declaredFixFixture(change: FixRoleFixture) {
   const test = pinnedFixture();
@@ -790,6 +791,10 @@ function declaredFixFixture(change: FixRoleFixture) {
   };
   test.files.set(join(dir, "red-commits"), `phase ${initial}\nfix-1 ${fix}\n`);
   if (change === "protected scaffold") test.files.set(join(dir, "scaffold.sha"), fixParent + "\n");
+  if (change === "fix parent outside scaffold") {
+    test.files.set(join(dir, "scaffold.sha"), scaffold + "\n");
+    test.stale.add(`${scaffold}:${fixParent}`);
+  }
   if (change === "missing producer red") test.statuses.set(`red:${fix}`, result("green"));
 
   const events: string[] = [];
@@ -893,6 +898,7 @@ describe("phase checks with decoded ordinary fix resolutions", () => {
 
   it.each([
     { change: "protected scaffold", reason: "declared replay resolution does not target an eligible exact fix parent" },
+    { change: "fix parent outside scaffold", reason: "declared replay resolution does not target an eligible exact fix parent" },
     { change: "different sign-off", reason: "declared replay resolution producer is missing its exact author sign-off" },
     { change: "different upstream", reason: "replay resolutions require a committed main pin and red ledger" },
   ] as const)("refuses $change before running any lane and disposes admission", async ({ change, reason }) => {

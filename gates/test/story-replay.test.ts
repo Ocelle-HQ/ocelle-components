@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -443,6 +443,9 @@ describe("material used by a projected fix", () => {
   const cases = [
     { change: "none", point: "accepted", expectedSetup: 1, expectedWorker: 1 },
     { change: "overlay bytes", point: "before setup", expectedSetup: 0, expectedWorker: 0 },
+    { change: "aliased parent", point: "before setup", expectedSetup: 0, expectedWorker: 0 },
+    { change: "executable file", point: "before setup", expectedSetup: 0, expectedWorker: 0 },
+    { change: "missing file", point: "before setup", expectedSetup: 0, expectedWorker: 0 },
     { change: "setup bytes", point: "after setup", expectedSetup: 1, expectedWorker: 0 },
     { change: "setup HEAD", point: "after setup", expectedSetup: 1, expectedWorker: 0 },
     { change: "worker bytes", point: "after worker", expectedSetup: 1, expectedWorker: 1 },
@@ -478,8 +481,14 @@ describe("material used by a projected fix", () => {
       git: (args) => {
         if (args[0] !== "worktree") throw new Error("expected a replay worktree operation");
         if (args[1] === "add") {
-          mkdirSync(dirname(destination), { recursive: true });
-          writeFileSync(destination, original, { mode: 0o600 });
+          if (change === "aliased parent") {
+            mkdirSync(join(worktree, "resolved"), { recursive: true });
+            symlinkSync("resolved", dirname(destination), "dir");
+          } else {
+            mkdirSync(dirname(destination), { recursive: true });
+          }
+          if (change !== "missing file") writeFileSync(destination, original, { mode: 0o600 });
+          if (change === "executable file") chmodSync(destination, 0o700);
         } else if (args[1] === "remove") {
           rmSync(worktree, { recursive: true });
         } else {
