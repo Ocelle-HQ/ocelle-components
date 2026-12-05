@@ -1,0 +1,7 @@
+{"mode":"head","revision":"014d500b81d4882197b0b88ae11515397af704d0","input":"83ac891aa3c828389ca7bf31fc6d6e9d67f2272ffd8d77139e233357141723b5","selected":[{"project":"gates-integration","file":"gates/test/integration/story-fix-parent-resolution.test.ts"},{"project":"gates-integration","file":"gates/test/integration/story-redaction.test.ts"},{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay-resolution.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"}],"evidence":{"status":"invalid","assertions":[],"problem":"non-assertion error in gates/test/integration/story-redaction.test.ts: the story scripts of .specify/extensions/story > red.sh writes red-phase.log with <pnpm store> and <repo>, and no line that matches the rule"},"seconds":98.783}
+Switched to a new branch 'feature'
+Switched to a new branch 'upstream'
+Switched to branch 'feature'
+Switched to a new branch 'future-main'
+HEAD is now at 0724f86 advance the shared main history
+HEAD is now at 5b3fe9e local criss-cross merge
