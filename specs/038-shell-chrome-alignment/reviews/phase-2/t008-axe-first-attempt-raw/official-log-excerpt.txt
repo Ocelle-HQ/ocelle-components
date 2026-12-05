@@ -1,0 +1,35 @@
+2026-12-05T10:29:17.0633135Z [36;1mDEBUG=pw:browser pnpm run gate:axe >"$receipt/stock.stdout" 2>"$receipt/stock.stderr" || status=$?[0m
+2026-12-05T10:29:17.0633556Z [36;1mprintf '%s\n' "$status" >"$receipt/stock.exit"[0m
+2026-12-05T10:29:17.0633840Z [36;1mtest "$status" = 0[0m
+2026-12-05T10:29:17.0634141Z [36;1mpython3 - "$receipt/stock.stderr" >"$receipt/browser-path.txt" <<'PY'[0m
+2026-12-05T10:29:17.0634373Z [36;1mfrom pathlib import Path[0m
+2026-12-05T10:29:17.0634524Z [36;1mimport re, sys[0m
+2026-12-05T10:29:17.0634671Z [36;1mlog = Path(sys.argv[1]).read_text()[0m
+2026-12-05T10:29:17.0635086Z [36;1mlaunches = re.findall(r"<launching>\s+(\S+)", log)[0m
+2026-12-05T10:29:17.0635388Z [36;1massert len(launches) == 1, launches[0m
+2026-12-05T10:29:17.0635708Z [36;1mrunner = Path(launches[0])[0m
+2026-12-05T10:29:17.0636070Z [36;1massert runner.is_absolute() and "chromium_headless_shell-1248" in runner.parts[0m
+2026-12-05T10:29:17.0636411Z [36;1massert runner.name == "chrome-headless-shell"[0m
+2026-12-05T10:29:17.0636588Z [36;1mprint(runner)[0m
+2026-12-05T10:29:17.0636755Z [36;1mPY[0m
+2026-12-05T10:29:17.0636966Z [36;1mbrowser=$(cat "$receipt/browser-path.txt")[0m
+2026-12-05T10:29:17.0637239Z [36;1mtest -x "$browser"[0m
+2026-12-05T10:29:17.0637480Z [36;1msha256sum "$browser" >"$receipt/browser.sha256"[0m
+2026-12-05T10:29:17.0637668Z [36;1mgit diff --exit-code HEAD[0m
+2026-12-05T10:29:17.0637877Z [36;1mgit ls-files --others --exclude-standard >"$receipt/writes.txt"[0m
+2026-12-05T10:29:17.0638095Z [36;1mtest ! -s "$receipt/writes.txt"[0m
+2026-12-05T10:29:17.0673537Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-05T10:29:17.0673830Z env:
+2026-12-05T10:29:17.0674188Z   SUBJECT: a7b3b757e825742dfc8e8e1aca6fbeeb4c56e2b2
+2026-12-05T10:29:17.0674403Z   SUBJECT_TREE: 2d9e99658d4a6d875b9d14f208d7f52d0892e624
+2026-12-05T10:29:17.0674608Z   MISSION_HEAD: dc1028234733773ff2b9faee26164d052920407b
+2026-12-05T10:29:17.0674945Z   ARCHIVE_HEAD: ba0a883e544b0128c652afae53a15e21dbe3e6da
+2026-12-05T10:29:17.0675227Z   ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-current-main
+2026-12-05T10:29:17.0675499Z   PEER_HEAD: 4cbe4a622ac2d9def7cab710bbf29ab28028b206
+2026-12-05T10:29:17.0675699Z   MAIN_HEAD: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T10:29:17.0675896Z   CARRIER_REF: refs/heads/ci/038-t008-story-capture
+2026-12-05T10:29:17.0676119Z   CARRIER_PATH: .github/workflows/shell-038-t008-story-capture.yml
+2026-12-05T10:29:17.0676364Z   STORY_ID: elements-ocelle-personal-rail--divider-at-end
+2026-12-05T10:29:17.0676579Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-05T10:29:17.0676752Z ##[endgroup]
+2026-12-05T10:35:55.4477488Z ##[error]Process completed with exit code 1.
