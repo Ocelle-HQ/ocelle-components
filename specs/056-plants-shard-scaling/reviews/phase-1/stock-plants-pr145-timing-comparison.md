@@ -17,7 +17,14 @@ The official job and step timestamps yield the following elapsed whole seconds. 
 | Post-setup plus post-checkout, steps 19–20 | 0 | 1 |
 | Standard upload completion to job completion | 2 | 2 |
 
-The current shard was 14 seconds over the proposed 570-second bound. Its gate grew by 34 seconds while unconditional deletion shrank by 17 seconds and shared setup shrank by five. That cleanup interval still exceeded 45 seconds. The provider lists original artifact `15910415242` for current shard 77. This comparison checks the stock job timings; the current receipt contents and exact workload assignment were not independently read for this record.
+The current shard was 14 seconds over the proposed 570-second bound. Its gate grew by 34 seconds while unconditional deletion shrank by 17 seconds and shared setup shrank by five. That cleanup interval still exceeded 45 seconds. Both original shard 77 archives independently matched the GitHub artifact API's run, exact PR head, byte count and SHA-256. Each ZIP contains only `77.json`. Both report shard 77 of 77, with only `axe/pass-second-render`, `asExpected: true`, empty output lines, and no skipped or unrun cases.
+
+| PR | Artifact ID | ZIP bytes | ZIP SHA-256 | Case elapsed |
+| --- | ---: | ---: | --- | ---: |
+| #132 | 15891690534 | 260 | `5ea83e38d93ec524a3d0f280e58bfb0167a6502c7f323bf17d742c575603f875` | 415.3 s |
+| #145 | 15910415242 | 260 | `c2b7834063d4c68e4ae8a7887c3ab79fc1ffd6ac9be4cc3430ef19a5ba34aea5` | 450.1 s |
+
+The named case took 34.8 seconds longer on #145. The receipts establish the same named workload and outcome across two hosted job samples on different candidate trees. Timing attribution, input byte equivalence and terminal reserve remain unverified.
 
 | Matrix and aggregate timing | #132 | #145 |
 | --- | ---: | ---: |
