@@ -142,6 +142,9 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
       const relativeMarker = admissionCase === "uncontrolled source objects" ? "objects/info/alternates" : "info/attributes";
       const marker = git("rev-parse", "--path-format=absolute", "--git-path", relativeMarker);
       expect(marker).toBe(join(source, ".git", relativeMarker));
+      const markerParent = dirname(marker);
+      mkdirSync(markerParent, { recursive: true });
+      expect(realpathSync(markerParent)).toBe(markerParent);
       writeFileSync(marker, "", { flag: "wx" });
       try {
         expect(git("rev-parse", "HEAD")).toBe(head);
