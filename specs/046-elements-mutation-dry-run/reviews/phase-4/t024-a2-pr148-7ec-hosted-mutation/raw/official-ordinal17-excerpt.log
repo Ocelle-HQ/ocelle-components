@@ -1,0 +1,38 @@
+940	2026-12-05T10:26:41.0826247Z HEAD is now at 7240e34ce Merge 7ec870c5077359a3c9bded7d3aa9ac16de3a2525 into bba4a28db59585c8eebb9ee4ab8c306666359428
+1142	2026-12-05T10:26:56.7408573Z $ node gates/bin/mutation.ts -- --base bba4a28db59585c8eebb9ee4ab8c306666359428 --files gates/lib/mutation/first-use-provenance.ts:91-120
+1144	2026-12-05T10:31:58.1482793Z gates/lib/mutation/first-use-provenance.ts:97: mutation: compile-error: BlockStatement: replaced by {}
+1145	2026-12-05T10:31:58.1484576Z gates/lib/mutation/first-use-provenance.ts:99: mutation: compile-error: ConditionalExpression: replaced by true
+1146	2026-12-05T10:31:58.1486296Z gates/lib/mutation/first-use-provenance.ts:99: mutation: compile-error: ConditionalExpression: replaced by false
+1147	2026-12-05T10:31:58.1489587Z gates/lib/mutation/first-use-provenance.ts:99: mutation: compile-error: LogicalOperator: replaced by (job === undefined || !isId(job.id)) && !hasFields(job, { run_id: pins.run, run_attempt: pins.attempt, name: pins.jobName, head_sha: pins.prHead, status: "completed", conclusion: "success" })
+1148	2026-12-05T10:31:58.1492358Z gates/lib/mutation/first-use-provenance.ts:99: mutation: compile-error: ConditionalExpression: replaced by false
+1149	2026-12-05T10:31:58.1494204Z gates/lib/mutation/first-use-provenance.ts:99: mutation: compile-error: LogicalOperator: replaced by job === undefined && !isId(job.id)
+1150	2026-12-05T10:31:58.1496073Z gates/lib/mutation/first-use-provenance.ts:99: mutation: compile-error: ConditionalExpression: replaced by false
+1151	2026-12-05T10:31:58.1498084Z gates/lib/mutation/first-use-provenance.ts:99: mutation: compile-error: EqualityOperator: replaced by job !== undefined
+1152	2026-12-05T10:31:58.1499951Z gates/lib/mutation/first-use-provenance.ts:99: mutation: compile-error: BooleanLiteral: replaced by isId(job.id)
+1153	2026-12-05T10:31:58.1500960Z gates/lib/mutation/first-use-provenance.ts:104: mutation: compile-error: ConditionalExpression: replaced by false
+1154	2026-12-05T10:31:58.1501886Z gates/lib/mutation/first-use-provenance.ts:105: mutation: compile-error: ObjectLiteral: replaced by {}
+1155	2026-12-05T10:31:58.1502761Z gates/lib/mutation/first-use-provenance.ts:108: mutation: compile-error: BlockStatement: replaced by {}
+1156	2026-12-05T10:31:58.1503698Z gates/lib/mutation/first-use-provenance.ts:109: mutation: compile-error: BooleanLiteral: replaced by Array.isArray(job.steps)
+1157	2026-12-05T10:31:58.1504658Z gates/lib/mutation/first-use-provenance.ts:109: mutation: compile-error: ConditionalExpression: replaced by true
+1158	2026-12-05T10:31:58.1505599Z gates/lib/mutation/first-use-provenance.ts:109: mutation: compile-error: ConditionalExpression: replaced by false
+1159	2026-12-05T10:31:58.1506518Z gates/lib/mutation/first-use-provenance.ts:111: mutation: compile-error: OptionalChaining: replaced by step.number
+1160	2026-12-05T10:31:58.1507700Z gates/lib/mutation/first-use-provenance.ts:111: mutation: compile-error: OptionalChaining: replaced by step.name
+1161	2026-12-05T10:31:58.1508617Z gates/lib/mutation/first-use-provenance.ts:113: mutation: compile-error: ConditionalExpression: replaced by true
+1162	2026-12-05T10:31:58.1509516Z gates/lib/mutation/first-use-provenance.ts:113: mutation: compile-error: ConditionalExpression: replaced by false
+1163	2026-12-05T10:31:58.1511127Z gates/lib/mutation/first-use-provenance.ts:113: mutation: compile-error: LogicalOperator: replaced by (matches.length !== 1 || step === undefined) && !hasFields(step, { number: pins.uploadStep, name: `Run ${pins.uploadAction}`, status: "completed", conclusion: "success" })
+1164	2026-12-05T10:31:58.1513174Z gates/lib/mutation/first-use-provenance.ts:113: mutation: compile-error: ConditionalExpression: replaced by false
+1165	2026-12-05T10:31:58.1514260Z gates/lib/mutation/first-use-provenance.ts:113: mutation: compile-error: LogicalOperator: replaced by matches.length !== 1 && step === undefined
+1166	2026-12-05T10:31:58.1517755Z gates/lib/mutation/first-use-provenance.ts:113: mutation: compile-error: ConditionalExpression: replaced by false
+1167	2026-12-05T10:31:58.1519864Z gates/lib/mutation/first-use-provenance.ts:113: mutation: compile-error: EqualityOperator: replaced by step !== undefined
+1168	2026-12-05T10:31:58.1521557Z gates/lib/mutation/first-use-provenance.ts:117: mutation: compile-error: ObjectLiteral: replaced by {}
+1169	2026-12-05T10:31:58.1523238Z gates/lib/mutation/first-use-provenance.ts:104: mutation: ConditionalExpression: Survived: replaced by true
+1170	2026-12-05T10:31:58.1526019Z gates/lib/mutation/first-use-provenance.ts:104: mutation: LogicalOperator: Survived: replaced by timestamp(run.created_at) <= queued && queued <= start || timestamp(run.run_started_at) <= start
+1171	2026-12-05T10:31:58.1529155Z gates/lib/mutation/first-use-provenance.ts:104: mutation: LogicalOperator: Survived: replaced by timestamp(run.created_at) <= queued || queued <= start
+1172	2026-12-05T10:31:58.1531322Z gates/lib/mutation/first-use-provenance.ts:104: mutation: ConditionalExpression: Survived: replaced by true
+1173	2026-12-05T10:31:58.1533146Z gates/lib/mutation/first-use-provenance.ts:104: mutation: ConditionalExpression: Survived: replaced by true
+1174	2026-12-05T10:31:58.1534954Z gates/lib/mutation/first-use-provenance.ts:104: mutation: ConditionalExpression: Survived: replaced by true
+1175	2026-12-05T10:31:58.1536891Z gates/lib/mutation/first-use-provenance.ts:117: mutation: EqualityOperator: Survived: replaced by job.start < start
+1176	2026-12-05T10:31:58.1538919Z gates/lib/mutation/first-use-provenance.ts:117: mutation: ConditionalExpression: Survived: replaced by true
+1177	2026-12-05T10:31:58.1540635Z gates/lib/mutation/first-use-provenance.ts:117: mutation: EqualityOperator: Survived: replaced by start < end
+1178	2026-12-05T10:31:58.1542320Z gates/lib/mutation/first-use-provenance.ts:117: mutation: EqualityOperator: Survived: replaced by end < job.end
+1179	2026-12-05T10:31:58.1544106Z mutation: 10 findings in 1 changed file (78 mutants on changed lines; 0 timeouts, 25 compile errors, 0 zero-mutant entries)
