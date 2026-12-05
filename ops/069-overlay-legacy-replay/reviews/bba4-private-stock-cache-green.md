@@ -1,0 +1,7 @@
+# Exact private Op 069 cache validation
+
+Independent review verified `2d448bff8772856c321d2c887945f93a6a60f2a9`, tree `a895ad0f`, and the reviewed parent `bf0be939`. The unfiltered stock Gates run passed all 53 cases in the cache test file. The ordered case identities match the earlier tests-only run, including both reached reds. The parser-only fingerprint change separates legacy cache keys while ordinary and helper controls stay equal. The effective support change separates the legacy cache key from both its stock and ordinary controls. No case was skipped and no runner errors were reported. The retained result SHA-256 is `360919ece3f611148f7e331aa9eb3fab5133ce628495bbf9781b3627aee620fc`.
+
+The earlier full checkout declined before setup at 2,458,177,536 bytes free. The reviewed sparse checkout omitted exactly the 3,665 tracked paths under `specs/` from worktree material while validating all 7,819 indexed paths against the candidate tree. The omitted-path manifest SHA-256 is `1dd41a005e20c428e12ff756edad938c6ce1c404cd9e4f0a2edfb1cb55d04101`. The sparse run had 2,549,116,928 bytes free before setup and 2,223,439,872 before the stock test. It preserved the established floors, completed stock frozen offline setup, and removed the private checkout after verified teardown. Main and PR #139 pins remained unchanged across the run.
+
+This confirms the private cache-only prerequisite. The integrated legacy runner, scope and required CI remain open.
