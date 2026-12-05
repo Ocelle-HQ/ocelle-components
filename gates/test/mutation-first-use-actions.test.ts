@@ -184,6 +184,25 @@ describe("authenticated first-use Actions acquisition", () => {
     ]);
   });
 
+  it.each([404, 410])("recovers the job log after HTTP %i", async (status) => {
+    const test = fixture();
+    const { logMember, member, archive } = provideAttemptFallback(test);
+    test.routes.set(logBlob, () => new Response("", { status }));
+
+    expect(await test.collect()).toEqual({
+      ok: true, run: 55, attempt: 2, job: 999, artifact: 444, artifactDigest: test.artifact.digest,
+      receipt: test.receipt, logMember, logArchiveDigest: createHash("sha256").update(archive).digest("hex"),
+      logMemberDigest: createHash("sha256").update(member).digest("hex"),
+    });
+    expect(test.requests.map(({ path, auth }) => [path, auth])).toEqual([
+      [root, `Bearer ${token}`], [runPath, `Bearer ${token}`], [attempt, `Bearer ${token}`],
+      [jobsPath + "1", `Bearer ${token}`], [artifactsPath + "1", `Bearer ${token}`], [artifactPath, `Bearer ${token}`],
+      [logPath, `Bearer ${token}`], [logBlob, null],
+      [attemptLogPath, `Bearer ${token}`], [attemptLogBlob, null],
+      [artifactPath + "/zip", `Bearer ${token}`], [zipBlob, null], [runPath, `Bearer ${token}`],
+    ]);
+  });
+
   it("refuses an attempt archive whose complete job checked out a different source", async () => {
     const test = fixture();
     provideAttemptFallback(test, "8".repeat(40));
