@@ -84,3 +84,27 @@ export function decodeGitNulRecords(output: Buffer): string[] {
   if (!Buffer.from(text).equals(output) || !text.endsWith("\0")) throw new Error("invalid Git NUL record");
   return text.slice(0, -1).split("\0");
 }
+
+export function requireCommittedReplayBlob(output: Buffer, path: string, expectedBlob?: string): string {
+  const [entry, surplus] = decodeGitNulRecords(output);
+  const match = /^(100644) blob ([a-f0-9]+)\t(.+)$/.exec(entry ?? "");
+  const blob = match?.[2];
+  if (surplus !== undefined || match?.[3] !== path || blob === undefined || (expectedBlob !== undefined && blob !== expectedBlob)) {
+    throw new Error("replay resolution input must be an exact committed regular file");
+  }
+  return blob;
+}
+
+export function requireCommittedReplayBlobSize(output: string, limit: number): void {
+  const size = Number(output.trim());
+  if (!Number.isSafeInteger(size) || size < 0 || size > limit) throw new Error("replay resolution input exceeds byte limit");
+}
+
+export function requireReplayConflictTranscript(transcript: Buffer, rawTree: string, stages: readonly FixStage[]): void {
+  if (transcript.length > 64 * 1024) throw new Error("raw merge transcript exceeds byte limit");
+  const [observedTree, ...observedStages] = decodeGitNulRecords(transcript);
+  if (rawTree !== observedTree || stages.length !== observedStages.length
+    || !stages.every(({ mode, blob, stage, path }, index) => observedStages[index] === `${mode} ${blob} ${String(stage)}\t${path}`)) {
+    throw new Error("declared raw merge tree or exact conflict stages disagree");
+  }
+}

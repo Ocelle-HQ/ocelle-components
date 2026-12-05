@@ -9,7 +9,12 @@ import type { Vitest } from "vitest/node";
 import { runTool } from "../lib/spawn.ts";
 import type { ToolRun } from "../lib/spawn.ts";
 import { browserIdentity, checkKey as phaseCacheKey, testHelperIdentities } from "../lib/story-cache.ts";
-import { decodeGitNulRecords, decodeReplayDeclaration } from "../lib/story-replay-resolution.ts";
+import {
+  decodeReplayDeclaration,
+  requireCommittedReplayBlob,
+  requireCommittedReplayBlobSize,
+  requireReplayConflictTranscript,
+} from "../lib/story-replay-resolution.ts";
 import type { FixReplacement, FixResolution } from "../lib/story-replay-resolution.ts";
 import { collateralTestIdentity, exactStoryCases, plannedStoryResults, selectStoryTests } from "../lib/story-selection.ts";
 import type { StoryMode } from "../lib/story-selection.ts";
@@ -628,14 +633,10 @@ function projectionGit(executable: string, cwd: string, env: NodeJS.ProcessEnv):
 }
 
 function committedReplayBytes(tools: ProjectionGit, revision: string, path: string, limit: number, expectedBlob?: string): Buffer {
-  const [entry, surplus] = decodeGitNulRecords(tools.bytes(["ls-tree", "--full-tree", "-z", revision, "--", `:(literal)${path}`]));
-  const match = /^(100644) blob ([a-f0-9]+)\t(.+)$/.exec(entry ?? "");
-  const blob = match?.[2];
-  if (surplus !== undefined || match?.[3] !== path || blob === undefined || (expectedBlob !== undefined && blob !== expectedBlob)) {
-    throw new Error("replay resolution input must be an exact committed regular file");
-  }
-  const size = Number(tools.git(["cat-file", "-s", blob]).trim());
-  if (!Number.isSafeInteger(size) || size < 0 || size > limit) throw new Error("replay resolution input exceeds byte limit");
+  const blob = requireCommittedReplayBlob(
+    tools.bytes(["ls-tree", "--full-tree", "-z", revision, "--", `:(literal)${path}`]), path, expectedBlob,
+  );
+  requireCommittedReplayBlobSize(tools.git(["cat-file", "-s", blob]), limit);
   return tools.bytes(["cat-file", "blob", blob]);
 }
 
@@ -659,12 +660,7 @@ function verifyReplayTree(
     }
   }
   const transcript = tools.execute(["merge-tree", "--write-tree", "--no-messages", "-z", original, upstream], 1);
-  if (transcript.length > 64 * 1024) throw new Error("raw merge transcript exceeds byte limit");
-  const [observedTree, ...observedStages] = decodeGitNulRecords(transcript);
-  if (rawTree !== observedTree || stages.length !== observedStages.length
-    || !stages.every(({ mode, blob, stage, path }, index) => observedStages[index] === `${mode} ${blob} ${String(stage)}\t${path}`)) {
-    throw new Error("declared raw merge tree or exact conflict stages disagree");
-  }
+  requireReplayConflictTranscript(transcript, rawTree, stages);
   const index = join(dir, "index");
   tools.execute(["read-tree", rawTree], 0, undefined, index);
   for (const { path, file, mode, blob, sha256 } of replacements) {
