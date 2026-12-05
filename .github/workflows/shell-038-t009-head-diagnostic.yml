@@ -1,0 +1,385 @@
+name: Shell 038 T009 head diagnostic
+on:
+  push:
+    branches: [ci/038-t009-head-diagnostic]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SUBJECT: 48580fd146fb02800acaaa6334f31d840c000940
+  SUBJECT_TREE: f92de991595c0ca5f12ba29f2569fd53d7323415
+  PHASE_BASE: dc1028234733773ff2b9faee26164d052920407b
+  MISSION_REF: refs/heads/038-shell-chrome-alignment
+  MAIN_HEAD: bba4a28db59585c8eebb9ee4ab8c306666359428
+  ARCHIVE_HEAD: 29272bc2b5bd4c08a7f275490be1f8274244ecf4
+  ARCHIVE_TREE: dfc53e8b1c7fb6f5c797f2ded20a2684dea73670
+  RECOVERY_HEAD: 081d85e73344c37a1a858aadd6d21f96eca3d3a6
+  RECOVERY_REF: refs/heads/ci/038-t009-canonical-recovery
+  FIRST_CARRIER: e9e4b7ed3c4cbdaaaeab095adfa050556f6485ab
+  FIRST_REF: refs/heads/ci/038-t009-canonical-phase2
+  CHECKS_HEAD: a9d9ae2274c008d90ca64a37eb3c282881a85658
+  CHECKS_REF: refs/heads/ci/038-t008-integrated-checks
+  AFFECTED_HEAD: 887b7a5428a500cb862f20a56f6c5bebdb7ac20e
+  AFFECTED_REF: refs/heads/ci/038-t008-integrated-phase2
+  PHASE_RED: 057f2f0a40366a8afd4231564781a06c269d3ba3
+  ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-current-main
+  PEER_HEAD: c5f593a19315c7c0b4d35412d5c5fd09670ad8b5
+  CORRECTION_HEAD: 880f8d05cacba79c5a56794122ee97897f92cd98
+  CORRECTION_REF: refs/heads/ci/038-t008-settings-correction
+  CARRIER_REF: refs/heads/ci/038-t009-head-diagnostic
+  CARRIER_PATH: .github/workflows/shell-038-t009-head-diagnostic.yml
+jobs:
+  head-diagnostic:
+    name: Shell T009 exact head diagnostic
+    runs-on: ubuntu-24.04
+    timeout-minutes: 125
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind workflow carrier
+        run: |
+          set -euo pipefail
+          [[ "$ARCHIVE_HEAD" =~ ^[0-9a-f]{40}$ && "$ARCHIVE_TREE" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_PATH@$CARRIER_REF"
+          workflow_blob=$(git rev-parse "$GITHUB_SHA:$CARRIER_PATH") || exit 1
+          observed=$(git hash-object --no-filters "$CARRIER_PATH") || exit 1
+          test "$observed" = "$workflow_blob"
+          observed=$(git rev-parse HEAD) || exit 1
+          test "$observed" = "$GITHUB_SHA"
+          observed=$(git rev-list --parents -1 HEAD) || exit 1
+          test "$observed" = "$GITHUB_SHA $SUBJECT"
+          observed=$(git diff --name-status "$SUBJECT" HEAD) || exit 1
+          test "$observed" = "$(printf 'A\t%s' "$CARRIER_PATH")"
+          receipt="$RUNNER_TEMP/t009-head-receipt"
+          mkdir "$receipt"
+          printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$workflow_blob" "$CARRIER_PATH" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$GITHUB_JOB" "$SUBJECT" "$SUBJECT_TREE" "$PHASE_BASE" "$MISSION_REF" >"$receipt/identity.txt"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 48580fd146fb02800acaaa6334f31d840c000940
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind combined subject and Phase 2 base
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-head-receipt"
+          observed=$(git rev-parse HEAD) || exit 1
+          test "$observed" = "$SUBJECT"
+          observed=$(git rev-parse HEAD^{tree}) || exit 1
+          test "$observed" = "$SUBJECT_TREE"
+          observed=$(git rev-parse --is-shallow-repository) || exit 1
+          test "$observed" = false
+          test "$(cat specs/038-shell-chrome-alignment/reviews/phase-2/base.sha)" = "$PHASE_BASE"
+          git merge-base --is-ancestor "$PHASE_BASE" "$SUBJECT"
+          observed=$(git rev-list --count "$PHASE_BASE..$SUBJECT") || exit 1
+          test "$observed" = 9
+          git rev-list --merges "$PHASE_BASE..$SUBJECT" >"$receipt/phase-merges.txt" || exit 1
+          test ! -s "$receipt/phase-merges.txt"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-initial.z" || exit 1
+          test ! -s "$receipt/status-initial.z"
+          pins="$RUNNER_TEMP/t009-head-pins"
+          cat >"$pins" <<'PINS'
+          set -euo pipefail
+          expected=$(printf '%s\t%s\n' \
+            "$MAIN_HEAD" refs/heads/main "$PHASE_BASE" "$MISSION_REF" "$ARCHIVE_HEAD" "$ARCHIVE_REF" \
+            "$PEER_HEAD" refs/pull/142/head "$CORRECTION_HEAD" "$CORRECTION_REF" "$CHECKS_HEAD" "$CHECKS_REF" \
+            "$AFFECTED_HEAD" "$AFFECTED_REF" "$FIRST_CARRIER" "$FIRST_REF" "$RECOVERY_HEAD" "$RECOVERY_REF" "$GITHUB_SHA" "$CARRIER_REF" \
+            | LC_ALL=C sort -k2,2)
+          actual=$(git ls-remote origin refs/heads/main "$MISSION_REF" "$ARCHIVE_REF" refs/pull/142/head "$CORRECTION_REF" "$CHECKS_REF" "$AFFECTED_REF" "$FIRST_REF" "$RECOVERY_REF" "$CARRIER_REF" | LC_ALL=C sort -k2,2) || exit 1
+          test "$actual" = "$expected"
+          printf '%s\n' "$actual"
+          PINS
+          bash "$pins" >"$receipt/live-refs-before.tsv"
+          git diff --name-only --no-renames --no-ext-diff --relative -z "$PHASE_BASE" -- >"$receipt/changed-paths.z" || exit 1
+          git diff-tree --no-commit-id --name-only --no-renames -r -z "$PHASE_BASE" "$SUBJECT" >"$receipt/committed-changed-paths.z"
+          cmp -- "$receipt/changed-paths.z" "$receipt/committed-changed-paths.z"
+          printf '%s  %s\n' 62ee411f25daf62904642b88d474760676f84ac184301da9671eedc78c5d8133 "$receipt/committed-changed-paths.z" | sha256sum --check --status
+          observed=$(git rev-parse HEAD:storybook/baselines) || exit 1
+          test "$observed" = 7567c803ea014548496f71a37b7747b9340090c8
+          git ls-tree -r --name-only HEAD storybook/baselines >"$receipt/baseline-paths.txt" || exit 1
+          test "$(wc -l <"$receipt/baseline-paths.txt")" -eq 840
+          git ls-tree HEAD -- storybook/stories/personal-rail.stories.ts storybook/.storybook/stories-layout.css \
+            storybook/baselines gates/test/integration >"$receipt/phase2-story-inputs.tsv"
+          git ls-tree HEAD -- .node-version pnpm-lock.yaml .github/actions/setup/action.yml .github/workflows/ci.yml \
+            gates/bin/plants.ts gates/gates.json storybook/visual/container.json >"$receipt/tracked-inputs.tsv"
+          observed=$(git rev-parse HEAD:pnpm-lock.yaml) || exit 1
+          test "$observed" = 023d382918ffc7c3f093db424bafc986574d3243
+          observed=$(git rev-parse HEAD:.github/actions/setup/action.yml) || exit 1
+          test "$observed" = 3c8211a282364e46895d9bdc0d173f85402fddbf
+          observed=$(git rev-parse HEAD:gates/bin/plants.ts) || exit 1
+          test "$observed" = aa6b4bd96feaf6f310191c35c62ea3f8be223ca1
+          observed=$(git rev-parse HEAD:storybook/visual/container.json) || exit 1
+          test "$observed" = 4a0bfa4163abe3246b66b5c4bd2bb1631ca94854
+
+      - name: Allocate hosted disk as in the historical Plants shard
+        run: |
+          df -PB1 / /tmp >"$RUNNER_TEMP/t009-head-receipt/disk-before.txt"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -PB1 / /tmp >"$RUNNER_TEMP/t009-head-receipt/disk-after-cleanup.txt"
+
+      - uses: ./.github/actions/setup
+        id: setup
+
+      - name: Verify the exact recovery diagnostic prerequisite
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-head-receipt"
+          observed=$(git rev-parse "$ARCHIVE_HEAD^{tree}") || exit 1
+          test "$observed" = "$ARCHIVE_TREE"
+          raw=specs/038-shell-chrome-alignment/reviews/phase-2/t009-canonical-recovery-failure-raw/verified.json
+          git show "$ARCHIVE_HEAD:$raw" >"$receipt/archived-recovery-failure.json" || exit 1
+          jq -e --arg subject "$SUBJECT" --arg base "$PHASE_BASE" '
+            .subject == $subject and .phaseBase == $base and .artifact == 15936358492
+            and .nativePhaseStatus == "fail" and .nativeHeadExit == 2 and .typedProducerAndBase == 13
+            and .headLinkage == {status:"verified",content:"complete"} and .underlyingExceptionRetained == false
+            and (.nativeHeadEvidence.problem | startswith("non-assertion error in gates/test/integration/axe.test.ts:"))
+          ' "$receipt/archived-recovery-failure.json" >/dev/null
+
+      - name: Run stock exact eight-file head with a detailed JSON reporter
+        id: diagnose
+        timeout-minutes: 108
+        env:
+          REPORTED_STORE_PATH: ${{ steps.setup.outputs.store-path }}
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-head-receipt"
+          raw="$RUNNER_TEMP/t009-head-raw"
+          mkdir "$raw"
+          test "$(node --version)" = v26.13.0
+          test "$(pnpm --version)" = 12.16.1
+          found=$(pnpm store path --silent)
+          test "$found" = "$REPORTED_STORE_PATH"
+          test -d "$found"
+          printf '%s\n' "$found" >"$receipt/pnpm-store-path.txt"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-outer-before.z" || exit 1
+          git ls-files --stage -z >"$receipt/index-outer-before.z" || exit 1
+          test ! -s "$receipt/status-outer-before.z"
+          for variable in DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH \
+            CONTAINER_HOST CONTAINER_CONNECTION CONTAINERS_CONF CONTAINERS_CONF_OVERRIDE PODMAN_CONNECTIONS_CONF \
+            OCELLE_CHROMIUM_PATH OCELLE_VISUAL_ENGINE NODE_OPTIONS NODE_PATH; do
+            test -z "${!variable-}"
+          done
+          test "$(docker context show)" = default
+          test "$(docker context inspect default --format '{{(index .Endpoints "docker").Host}}')" = unix:///var/run/docker.sock
+          docker version --format '{{.Client.Version}} {{.Server.Version}}' >"$receipt/docker-tools.txt"
+          { nproc; cat /sys/fs/cgroup/memory.max; df -PB1 / /tmp; } >"$receipt/native-resources.txt"
+          stock() {
+            env -u SPECIFY_FEATURE_DIRECTORY -u SPECIFY_FEATURE_NO_PERSIST -u SPECIFY_FEATURE -u SPECIFY_INIT_DIR \
+              -u OCELLE_TEST_REPORT -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN \
+              -u NODE_AUTH_TOKEN -u NPM_TOKEN -u GIT_ASKPASS -u SSH_ASKPASS -u SSH_AUTH_SOCK -u BASH_ENV "$@"
+          }
+          files=(
+            gates/test/integration/axe.test.ts
+            gates/test/integration/plant-repo.test.ts
+            gates/test/integration/storybook-build.test.ts
+            gates/test/integration/visual-capture.test.ts
+            gates/test/integration/visual-findings.test.ts
+            gates/test/integration/visual.test.ts
+            packages/elements/test/browser/personal-rail.test.ts
+            packages/elements/test/personal-rail.test.ts
+          )
+          printf '%s\n' "${files[@]}" >"$receipt/test-files.txt"
+          tmp=$(mktemp -d /tmp/t009diag.XXXXXXXX)
+          checkout="$tmp/checkout"
+          mkdir "$tmp/tmp"
+          export TMPDIR="$tmp/tmp"
+          git worktree add --quiet --detach "$checkout" "$SUBJECT"
+          outer="$PWD"
+          cd "$checkout"
+          found=$(git rev-parse HEAD HEAD^{tree}) || exit 1
+          test "$found" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          found=$(git rev-parse HEAD:pnpm-lock.yaml) || exit 1
+          test "$found" = 023d382918ffc7c3f093db424bafc986574d3243
+          git ls-files --stage -z >"$receipt/index-worktree-before.z" || exit 1
+          test ! -e reports/story-evidence
+          test ! -L reports/story-evidence
+          test ! -e .specify/feature.json
+          test ! -L .specify/feature.json
+          setup=0
+          stock pnpm run setup:offline >"$raw/setup.stdout" 2>"$raw/setup.stderr" || setup=$?
+          printf '%s\n' "$setup" >"$receipt/setup.exit"
+          test "$setup" = 0
+          absolute=$(realpath -- "$checkout") || exit 1
+          test "$absolute" = "$checkout"
+          test "$absolute" = "$PWD"
+          printf '%s\n' "$absolute" >"$receipt/native-checkout.txt"
+          stock node --input-type=module - "${files[@]}" >"$receipt/test-specifications.json" <<'JS'
+          import assert from "node:assert/strict";
+          import { testFile, withVitest } from "./gates/lib/vitest-run.ts";
+          const root = process.cwd();
+          const requested = process.argv.slice(2);
+          const expected = requested.map((file) => ({
+            file,
+            project: file.startsWith("gates/") ? "gates-integration"
+              : file.includes("/test/browser/") ? "elements-browser" : "elements (chromium)",
+          })).sort((a, b) => a.file.localeCompare(b.file));
+          const selected = await withVitest(root, async (context) => {
+            const specs = await context.globTestSpecifications();
+            return specs.map((spec) => testFile(root, spec)).filter(({ file }) => requested.includes(file));
+          }, true);
+          assert.deepEqual(selected.sort((a, b) => a.file.localeCompare(b.file)), expected);
+          console.log(JSON.stringify(expected.map((entry) => ({
+            ...entry, absolutePath: root + "/" + entry.file,
+          })), null, 2));
+          JS
+          stock node --input-type=module - >"$receipt/native-browser-paths.txt" <<'JS'
+          import assert from "node:assert/strict";
+          import { chromium } from "playwright";
+          const bundled = chromium.executablePath();
+          const headless = bundled.replace(/chromium-1248\/chrome-linux64\/chrome$/,
+            "chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell");
+          assert.notEqual(bundled, headless);
+          console.log(bundled);
+          console.log(headless);
+          JS
+          mapfile -t browsers <"$receipt/native-browser-paths.txt"
+          test "${#browsers[@]}" = 2
+          for binary in "${browsers[@]}"; do test -f "$binary"; test -x "$binary"; done
+          sha256sum -- "${browsers[@]}" >"$receipt/native-browsers.sha256"
+          status=0
+          date -u +%FT%TZ >"$receipt/native-started.txt"
+          stock pnpm exec vitest run "${files[@]}" --reporter=json --outputFile="$raw/head-native.json" </dev/null \
+            >"$raw/head.stdout" 2>"$raw/head.stderr" || status=$?
+          date -u +%FT%TZ >"$receipt/native-ended.txt"
+          printf '%s\n' "$status" >"$receipt/native.exit"
+          sha256sum --check --status "$receipt/native-browsers.sha256"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-worktree-after.z" || exit 1
+          git ls-files --stage -z >"$receipt/index-worktree-after.z" || exit 1
+          cmp "$receipt/index-worktree-before.z" "$receipt/index-worktree-after.z"
+          test ! -s "$receipt/status-worktree-after.z"
+          common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1
+          test "$common" = "$outer/.git"
+          cd "$outer"
+          # The CLI exit does not prove orphaned browser or container work stopped. Leave private runtime
+          # files to provider disposal, and record only the exact Git worktree metadata below.
+
+      - name: Seal bounded exact diagnostic streams and final pins
+        if: success() || (failure() && steps.diagnose.outcome == 'failure')
+        id: seal
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-head-receipt"
+          raw="$RUNNER_TEMP/t009-head-raw"
+          test -d "$raw"
+          test ! -L "$raw"
+          observed=$(git rev-parse HEAD HEAD^{tree}) || exit 1
+          test "$observed" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-outer-after.z" || exit 1
+          git ls-files --stage -z >"$receipt/index-outer-after.z" || exit 1
+          test ! -s "$receipt/status-outer-after.z"
+          cmp "$receipt/index-outer-before.z" "$receipt/index-outer-after.z"
+          bash "$RUNNER_TEMP/t009-head-pins" >"$receipt/live-refs-after.tsv"
+          cmp "$receipt/live-refs-before.tsv" "$receipt/live-refs-after.tsv"
+          git worktree list --porcelain -z >"$receipt/worktrees-sealed.z" || exit 1
+          tr '\0' '\n' <"$receipt/worktrees-sealed.z" | sed -n 's/^worktree //p' >"$receipt/worktree-paths-sealed.txt"
+          printf '%s\n' unverified >"$receipt/private-worktree-metadata.txt"
+          if [[ -s "$receipt/native-checkout.txt" ]]; then
+            test_checkout=$(cat "$receipt/native-checkout.txt")
+            if [[ "$test_checkout" =~ ^/tmp/t009diag\.[a-zA-Z0-9]{8}/checkout$ ]] &&
+               [[ -d "$test_checkout" && ! -L "$test_checkout" ]] &&
+               observed=$(git -C "$test_checkout" rev-parse --path-format=absolute --git-common-dir HEAD HEAD^{tree}) &&
+               [[ "$observed" = "$(printf '%s\n%s\n%s' "$PWD/.git" "$SUBJECT" "$SUBJECT_TREE")" ]] &&
+               cmp -s "$receipt/worktree-paths-sealed.txt" <(printf '%s\n%s\n' "$PWD" "$test_checkout"); then
+              printf '%s\n' verified-retained-private >"$receipt/private-worktree-metadata.txt"
+            fi
+          fi
+          python3 - "$raw" "$receipt" <<'PY'
+          from hashlib import file_digest
+          from pathlib import Path
+          import hashlib, json, os, sys
+
+          raw, root = map(Path, sys.argv[1:])
+          native = root / "bounded"
+          native.mkdir()
+          records = {}
+          for name, limit in (
+              ("setup.stdout", 1_048_576), ("setup.stderr", 1_048_576),
+              ("head.stdout", 1_048_576), ("head.stderr", 1_048_576), ("head-native.json", 8_388_608),
+          ):
+              source = raw / name
+              if not source.is_file() or source.is_symlink() or source.resolve() != raw.resolve() / name:
+                  records[name] = {"available": False}
+                  continue
+              try:
+                  with source.open("rb") as stream:
+                      before = os.fstat(stream.fileno())
+                      size = before.st_size
+                      digest = file_digest(stream, "sha256").hexdigest()
+                      stream.seek(0)
+                      if size <= limit:
+                          contents = stream.read(limit)
+                      else:
+                          first = stream.read(limit // 2)
+                          stream.seek(size - limit // 2)
+                          contents = first + stream.read(limit // 2)
+                      after = os.fstat(stream.fileno())
+              except OSError:
+                  records[name] = {"available": False, "reason": "read-error"}
+                  continue
+              retained_digest = hashlib.sha256(contents).hexdigest()
+              truncated = size > limit
+              stable = (before.st_size, before.st_mtime_ns, before.st_ctime_ns) == (
+                  after.st_size, after.st_mtime_ns, after.st_ctime_ns
+              ) and len(contents) == min(size, limit) and (truncated or retained_digest == digest)
+              stored = name + (".head-tail" if truncated else "") + (".unstable" if not stable else "")
+              (native / stored).write_bytes(contents)
+              records[name] = {"available": True, "bytes": size, "sha256": digest if stable else None,
+                               "retainedSha256": retained_digest, "stableAtCapture": stable,
+                               "stored": "bounded/" + stored, "truncated": truncated}
+          state = {"diagnosticOnly": True, "files": records,
+                   "worktreeMetadata": (root / "private-worktree-metadata.txt").read_text().strip(),
+                   "privateProcesses": "unverified", "runtimeCleanup": "deferred-to-provider"}
+          result = records["head-native.json"]
+          if result["available"] and result["stableAtCapture"] and not result["truncated"]:
+              try:
+                  report = json.loads((root / result["stored"]).read_bytes())
+                  expected = json.loads((root / "test-specifications.json").read_text())
+                  checkout = (root / "native-checkout.txt").read_text().strip()
+                  names = [suite["name"] for suite in report["testResults"]]
+                  planned = [entry["absolutePath"] for entry in expected]
+                  if (len(planned) == len(set(planned)) == 8 and
+                      all(entry["absolutePath"] == checkout + "/" + entry["file"] for entry in expected) and
+                      sorted(names) == sorted(planned)):
+                      state["nativeRoster"] = "verified"
+                  else:
+                      state["nativeRoster"] = "incomplete-or-mismatched"
+                  state["observedSuites"] = names
+              except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                  state["nativeRoster"] = "invalid"
+          else:
+              state["nativeRoster"] = "unavailable-or-truncated"
+          (root / "diagnostic.json").write_text(json.dumps(state, indent=2) + "\n")
+          PY
+          cd "$receipt"
+          find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >"$RUNNER_TEMP/t009-diagnostic-sums"
+          mv "$RUNNER_TEMP/t009-diagnostic-sums" SHA256SUMS
+          sha256sum --check --status SHA256SUMS
+
+      - name: Upload stock head diagnostic evidence
+        if: always() && steps.seal.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-t009-head-diagnostic-48580fd-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/t009-head-receipt/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Report the diagnostic native result
+        if: always() && steps.seal.outcome == 'success'
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-head-receipt"
+          test -s "$receipt/native.exit"
+          jq -e '.diagnosticOnly and .nativeRoster == "verified" and .worktreeMetadata == "verified-retained-private"' "$receipt/diagnostic.json" >/dev/null
+          printf '%s\n' 'Diagnostic run only. The stock canonical phase remains a separate gate.'
+          test "$(cat "$receipt/native.exit")" = 0
