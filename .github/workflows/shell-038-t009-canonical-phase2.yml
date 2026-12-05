@@ -1,0 +1,382 @@
+name: Shell 038 T009 Phase 2 exact cold canonical
+on:
+  push:
+    branches: [ci/038-t009-canonical-phase2]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SUBJECT: 48580fd146fb02800acaaa6334f31d840c000940
+  SUBJECT_TREE: f92de991595c0ca5f12ba29f2569fd53d7323415
+  PHASE_BASE: dc1028234733773ff2b9faee26164d052920407b
+  MISSION_REF: refs/heads/038-shell-chrome-alignment
+  MAIN_HEAD: bba4a28db59585c8eebb9ee4ab8c306666359428
+  ARCHIVE_HEAD: b750517f1810108d3db6b4be8341efd6a408aba5
+  ARCHIVE_TREE: 3159164dd8d2f61d1fe4452024eed8adb4189862
+  CHECKS_HEAD: a9d9ae2274c008d90ca64a37eb3c282881a85658
+  CHECKS_REF: refs/heads/ci/038-t008-integrated-checks
+  AFFECTED_HEAD: 887b7a5428a500cb862f20a56f6c5bebdb7ac20e
+  AFFECTED_REF: refs/heads/ci/038-t008-integrated-phase2
+  PHASE_RED: 057f2f0a40366a8afd4231564781a06c269d3ba3
+  ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-current-main
+  PEER_HEAD: 4cbe4a622ac2d9def7cab710bbf29ab28028b206
+  CORRECTION_HEAD: 880f8d05cacba79c5a56794122ee97897f92cd98
+  CORRECTION_REF: refs/heads/ci/038-t008-settings-correction
+  CARRIER_REF: refs/heads/ci/038-t009-canonical-phase2
+  CARRIER_PATH: .github/workflows/shell-038-t009-canonical-phase2.yml
+jobs:
+  canonical:
+    name: Shell T009 exact cold canonical
+    runs-on: ubuntu-24.04
+    timeout-minutes: 165
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind workflow carrier
+        run: |
+          set -euo pipefail
+          [[ "$ARCHIVE_HEAD" =~ ^[0-9a-f]{40}$ && "$ARCHIVE_TREE" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_PATH@$CARRIER_REF"
+          workflow_blob=$(git rev-parse "$GITHUB_SHA:$CARRIER_PATH") || exit 1
+          observed=$(git hash-object --no-filters "$CARRIER_PATH") || exit 1
+          test "$observed" = "$workflow_blob"
+          observed=$(git rev-parse HEAD) || exit 1
+          test "$observed" = "$GITHUB_SHA"
+          observed=$(git rev-list --parents -1 HEAD) || exit 1
+          test "$observed" = "$GITHUB_SHA $SUBJECT"
+          observed=$(git diff --name-status "$SUBJECT" HEAD) || exit 1
+          test "$observed" = "$(printf 'A\t%s' "$CARRIER_PATH")"
+          receipt="$RUNNER_TEMP/t009-canonical-receipt"
+          mkdir "$receipt"
+          printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$workflow_blob" "$CARRIER_PATH" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$GITHUB_JOB" "$SUBJECT" "$SUBJECT_TREE" "$PHASE_BASE" "$MISSION_REF" >"$receipt/identity.txt"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 48580fd146fb02800acaaa6334f31d840c000940
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind combined subject and Phase 2 base
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-canonical-receipt"
+          observed=$(git rev-parse HEAD) || exit 1
+          test "$observed" = "$SUBJECT"
+          observed=$(git rev-parse HEAD^{tree}) || exit 1
+          test "$observed" = "$SUBJECT_TREE"
+          observed=$(git rev-parse --is-shallow-repository) || exit 1
+          test "$observed" = false
+          test "$(cat specs/038-shell-chrome-alignment/reviews/phase-2/base.sha)" = "$PHASE_BASE"
+          git merge-base --is-ancestor "$PHASE_BASE" "$SUBJECT"
+          observed=$(git rev-list --count "$PHASE_BASE..$SUBJECT") || exit 1
+          test "$observed" = 9
+          git rev-list --merges "$PHASE_BASE..$SUBJECT" >"$receipt/phase-merges.txt" || exit 1
+          test ! -s "$receipt/phase-merges.txt"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-initial.z" || exit 1
+          test ! -s "$receipt/status-initial.z"
+          pins="$RUNNER_TEMP/t009-canonical-pins"
+          cat >"$pins" <<'PINS'
+          set -euo pipefail
+          expected=$(printf '%s\t%s\n' \
+            "$MAIN_HEAD" refs/heads/main "$PHASE_BASE" "$MISSION_REF" "$ARCHIVE_HEAD" "$ARCHIVE_REF" \
+            "$PEER_HEAD" refs/pull/142/head "$CORRECTION_HEAD" "$CORRECTION_REF" "$CHECKS_HEAD" "$CHECKS_REF" \
+            "$AFFECTED_HEAD" "$AFFECTED_REF" "$GITHUB_SHA" "$CARRIER_REF" \
+            | LC_ALL=C sort -k2,2)
+          actual=$(git ls-remote origin refs/heads/main "$MISSION_REF" "$ARCHIVE_REF" refs/pull/142/head "$CORRECTION_REF" "$CHECKS_REF" "$AFFECTED_REF" "$CARRIER_REF" | LC_ALL=C sort -k2,2) || exit 1
+          test "$actual" = "$expected"
+          printf '%s\n' "$actual"
+          PINS
+          bash "$pins" >"$receipt/live-refs-before.tsv"
+          git diff --name-only --no-renames --no-ext-diff --relative -z "$PHASE_BASE" -- >"$receipt/changed-paths.z" || exit 1
+          git diff-tree --no-commit-id --name-only --no-renames -r -z "$PHASE_BASE" "$SUBJECT" >"$receipt/committed-changed-paths.z"
+          cmp -- "$receipt/changed-paths.z" "$receipt/committed-changed-paths.z"
+          printf '%s  %s\n' 62ee411f25daf62904642b88d474760676f84ac184301da9671eedc78c5d8133 "$receipt/committed-changed-paths.z" | sha256sum --check --status
+          observed=$(git rev-parse HEAD:storybook/baselines) || exit 1
+          test "$observed" = 7567c803ea014548496f71a37b7747b9340090c8
+          git ls-tree -r --name-only HEAD storybook/baselines >"$receipt/baseline-paths.txt" || exit 1
+          test "$(wc -l <"$receipt/baseline-paths.txt")" -eq 840
+          git ls-tree HEAD -- storybook/stories/personal-rail.stories.ts storybook/.storybook/stories-layout.css \
+            storybook/baselines gates/test/integration >"$receipt/phase2-story-inputs.tsv"
+          git ls-tree HEAD -- .node-version pnpm-lock.yaml .github/actions/setup/action.yml .github/workflows/ci.yml \
+            gates/bin/plants.ts gates/gates.json storybook/visual/container.json >"$receipt/tracked-inputs.tsv"
+          observed=$(git rev-parse HEAD:pnpm-lock.yaml) || exit 1
+          test "$observed" = 023d382918ffc7c3f093db424bafc986574d3243
+          observed=$(git rev-parse HEAD:.github/actions/setup/action.yml) || exit 1
+          test "$observed" = 3c8211a282364e46895d9bdc0d173f85402fddbf
+          observed=$(git rev-parse HEAD:gates/bin/plants.ts) || exit 1
+          test "$observed" = aa6b4bd96feaf6f310191c35c62ea3f8be223ca1
+          observed=$(git rev-parse HEAD:storybook/visual/container.json) || exit 1
+          test "$observed" = 4a0bfa4163abe3246b66b5c4bd2bb1631ca94854
+
+      - name: Allocate hosted disk as in the historical Plants shard
+        run: |
+          df -PB1 / /tmp >"$RUNNER_TEMP/t009-canonical-receipt/disk-before.txt"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -PB1 / /tmp >"$RUNNER_TEMP/t009-canonical-receipt/disk-after-cleanup.txt"
+
+      - uses: ./.github/actions/setup
+        id: setup
+
+      - name: Bind exact completed Phase 2 receipts
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-canonical-receipt"
+          observed=$(git rev-parse "$ARCHIVE_HEAD^{tree}") || exit 1
+          test "$observed" = "$ARCHIVE_TREE"
+          phase=specs/038-shell-chrome-alignment/reviews/phase-2
+          git show "$ARCHIVE_HEAD:$phase/t005-057f-red/canonical.stdout" >"$receipt/archived-red.json" || exit 1
+          git show "$ARCHIVE_HEAD:$phase/t005-057f-red/runtime-phase/red-commits" >"$receipt/archived-red-commits" || exit 1
+          git show "$ARCHIVE_HEAD:$phase/t005-057f-red/runtime-phase/red-phase.log" >"$receipt/archived-red-phase.log" || exit 1
+          cmp "$receipt/archived-red-commits" "$phase/red-commits"
+          cmp "$receipt/archived-red-phase.log" "$phase/red-phase.log"
+          cmp "$phase/red-commits" <(printf 'phase %s\n' "$PHASE_RED")
+          git diff --exit-code "$PHASE_RED" "$SUBJECT" -- packages/elements/test/personal-rail.test.ts \
+            packages/elements/test/browser/personal-rail.test.ts packages/elements/test/scenarios/personal-rail.ts
+          cmp "$phase/test-scope.txt" <(printf '%s\n' packages/elements/test/personal-rail.test.ts \
+            packages/elements/test/browser/personal-rail.test.ts \
+            'implementation-story storybook/stories/personal-rail.stories.ts')
+          jq -e --arg red "$PHASE_RED" '.sha == $red and .tests_only and .red and .recorded
+            and .exit_code == 1 and .evidence.status == "red" and (.evidence.assertions | length) == 13' \
+            "$receipt/archived-red.json" >/dev/null
+          git show "$ARCHIVE_HEAD:specs/038-shell-chrome-alignment/reviews/phase-2/t008-integrated-affected-raw/verified.json" >"$receipt/archived-affected.json" || exit 1
+          jq -e --arg subject "$SUBJECT" --arg base "$PHASE_BASE" '.subject == $subject and .phaseBase == $base
+            and (.timedCases | length) == 21 and .nativeSummary ==
+              ("plants: affected since "+$base+": 21 of 326 plants judged, every plant as expected; not the Plants check")' \
+            "$receipt/archived-affected.json" >/dev/null
+          for arm in axe-csp visual inventory; do
+            git show "$ARCHIVE_HEAD:$phase/t008-integrated-$arm-raw/verified.json" >"$receipt/archived-$arm.json" || exit 1
+            jq -e --arg subject "$SUBJECT" --arg base "$PHASE_BASE" \
+              '.subject == $subject and .phaseBase == $base' "$receipt/archived-$arm.json" >/dev/null
+          done
+          jq -e '.storyIds == 420 and .cspPaths == 93
+            and .nativeSummaries.axe == "axe: 840 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted)"' \
+            "$receipt/archived-axe-csp.json" >/dev/null
+          jq -e '.storyIds == 420 and .nativeSummary == "visual: 840 captures match their baselines (docker+podman)"' \
+            "$receipt/archived-visual.json" >/dev/null
+          jq -e '.nativeInventory.total == 51 and (.nativeInventory.perFile | length) == 6' \
+            "$receipt/archived-inventory.json" >/dev/null
+
+      - name: Prepare exact local phase context and pinned runtime
+        env:
+          REPORTED_STORE_PATH: ${{ steps.setup.outputs.store-path }}
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-canonical-receipt"
+          test "$(node --version)" = v26.13.0
+          test "$(pnpm --version)" = 12.16.1
+          found=$(pnpm store path --silent)
+          test "$found" = "$REPORTED_STORE_PATH"
+          test -d "$found"
+          printf '%s\n' "$found" >"$receipt/pnpm-store-path.txt"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-before.z" || exit 1
+          git ls-files --stage -z >"$receipt/index-before.z" || exit 1
+          git ls-files --others --exclude-standard -z >"$receipt/untracked-before.z" || exit 1
+          test ! -s "$receipt/status-before.z"
+          test ! -s "$receipt/untracked-before.z"
+          test ! -e reports/story-evidence
+          test ! -L reports/story-evidence
+          git check-ignore -q -- .specify/feature.json || exit 1
+          test ! -e .specify/feature.json
+          test ! -L .specify/feature.json
+          printf '%s\n' '{"feature_directory":"specs/038-shell-chrome-alignment"}' >.specify/feature.json
+          cp .specify/feature.json "$receipt/feature.json"
+          unset SPECIFY_FEATURE_DIRECTORY SPECIFY_FEATURE_NO_PERSIST SPECIFY_FEATURE SPECIFY_INIT_DIR
+          .specify/scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks --include-tasks >"$receipt/prerequisites.json"
+          jq -e --arg path "$PWD/specs/038-shell-chrome-alignment" \
+            '.FEATURE_DIR == $path and (.AVAILABLE_DOCS | index("tasks.md")) != null' "$receipt/prerequisites.json" >/dev/null
+          cmp .specify/feature.json "$receipt/feature.json"
+          for variable in DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH \
+            CONTAINER_HOST CONTAINER_CONNECTION CONTAINERS_CONF CONTAINERS_CONF_OVERRIDE PODMAN_CONNECTIONS_CONF \
+            OCELLE_CHROMIUM_PATH OCELLE_VISUAL_ENGINE NODE_OPTIONS NODE_PATH; do
+            test -z "${!variable-}"
+          done
+          test "$(docker context show)" = default
+          test "$(docker context inspect default --format '{{(index .Endpoints "docker").Host}}')" = unix:///var/run/docker.sock
+          docker version --format '{{.Client.Version}} {{.Server.Version}}' >"$receipt/docker-tools.txt"
+          df -PB1 / /tmp >"$receipt/disk-before-native.txt"
+          phase=specs/038-shell-chrome-alignment/reviews/phase-2
+          mkdir "$receipt/previous"
+          for file in tdd-check.json check-red-phase.log check-final-tests-on-base.log check-head.log; do
+            test -s "$phase/$file"
+            test ! -L "$phase/$file"
+            cp "$phase/$file" "$receipt/previous/$file"
+          done
+          for revision in "$PHASE_BASE" "$PHASE_RED" "$SUBJECT"; do
+            observed=$(git rev-parse "$revision:pnpm-lock.yaml") || exit 1
+            test "$observed" = 023d382918ffc7c3f093db424bafc986574d3243
+          done
+          node --input-type=module - >"$receipt/native-browser-paths.txt" <<'JS'
+          import assert from "node:assert/strict";
+          import { chromium } from "playwright";
+          const bundled = chromium.executablePath();
+          const headless = bundled.replace(/chromium-1248\/chrome-linux64\/chrome$/,
+            "chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell");
+          assert.notEqual(bundled, headless);
+          console.log(bundled);
+          console.log(headless);
+          JS
+          mapfile -t browsers <"$receipt/native-browser-paths.txt"
+          test "${#browsers[@]}" = 2
+          for binary in "${browsers[@]}"; do test -f "$binary"; test -x "$binary"; done
+          sha256sum -- "${browsers[@]}" >"$receipt/native-browsers.sha256"
+
+      - name: Run stock T009 cold canonical replay
+        timeout-minutes: 150
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-canonical-receipt"
+          phase=specs/038-shell-chrome-alignment/reviews/phase-2
+          test ! -e reports/story-evidence
+          test ! -L reports/story-evidence
+          cmp .specify/feature.json "$receipt/feature.json"
+          sha256sum --check --status "$receipt/native-browsers.sha256"
+          tmp=$(mktemp -d /tmp/t009.XXXXXXXX)
+          export TMPDIR="$tmp"
+          : >"$receipt/invocation-start"
+          status=0
+          env -u SPECIFY_FEATURE_DIRECTORY -u SPECIFY_FEATURE_NO_PERSIST -u SPECIFY_FEATURE -u SPECIFY_INIT_DIR \
+            -u OCELLE_TEST_REPORT -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN \
+            -u NODE_AUTH_TOKEN -u NPM_TOKEN -u GIT_ASKPASS -u SSH_ASKPASS -u SSH_AUTH_SOCK -u BASH_ENV \
+            bash .specify/extensions/story/scripts/tdd-check.sh 2 </dev/null \
+              >"$receipt/canonical.stdout" 2>"$receipt/canonical.stderr" || status=$?
+          printf '%s\n' "$status" >"$receipt/canonical.exit"
+          mkdir "$receipt/native-phase"
+          for file in tdd-check.json check-red-phase.log check-final-tests-on-base.log check-head.log; do
+            if [[ -f "$phase/$file" && ! -L "$phase/$file" && "$phase/$file" -nt "$receipt/invocation-start" ]]; then
+              cp "$phase/$file" "$receipt/native-phase/$file"
+            fi
+          done
+          test "$status" = 0
+          for file in tdd-check.json check-red-phase.log check-final-tests-on-base.log check-head.log; do
+            test -s "$receipt/native-phase/$file"
+          done
+          cmp "$receipt/canonical.stdout" "$receipt/native-phase/tdd-check.json"
+          sha256sum --check --status "$receipt/native-browsers.sha256"
+          git worktree list --porcelain -z >"$receipt/worktrees-after.z" || exit 1
+          tr '\0' '\n' <"$receipt/worktrees-after.z" | sed -n 's/^worktree //p' >"$receipt/worktree-paths-after.txt"
+          cmp "$receipt/worktree-paths-after.txt" <(printf '%s\n' "$PWD")
+          common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1
+          test "$common" = "$PWD/.git"
+          registered="$common/worktrees"
+          if [[ -e "$registered" || -L "$registered" ]]; then
+            test -d "$registered"
+            test ! -L "$registered"
+            find "$registered" -mindepth 1 -maxdepth 1 -print -quit >"$receipt/worktree-metadata-after.txt" || exit 1
+            test ! -s "$receipt/worktree-metadata-after.txt"
+          fi
+          find "$tmp" -mindepth 1 -maxdepth 1 -type d -name 'ocelle-story-*' -print >"$receipt/worktree-temp-after.txt" || exit 1
+          test ! -s "$receipt/worktree-temp-after.txt"
+          git ls-files --stage -z >"$receipt/index-after.z" || exit 1
+          git ls-files --others --exclude-standard -z >"$receipt/untracked-after.z" || exit 1
+          git diff --name-only --no-renames -z HEAD >"$receipt/changed-final.z" || exit 1
+          cmp "$receipt/index-before.z" "$receipt/index-after.z"
+          cmp "$receipt/untracked-before.z" "$receipt/untracked-after.z"
+          python3 - "$receipt" "$SUBJECT" "$PHASE_BASE" "$PHASE_RED" <<'PY' >"$receipt/verified-native.json"
+          from collections import Counter
+          from pathlib import Path
+          import json, sys
+
+          p = Path(sys.argv[1])
+          subject, base, red = sys.argv[2:]
+          phase = p / "native-phase"
+          report = json.loads((phase/"tdd-check.json").read_text())
+          archived = json.loads((p/"archived-red.json").read_text())
+          assert report["phase"] == "2" and report["status"] == "pass"
+          assert report["base"] == base and report["head"] == subject and report["problems"] == []
+          assert "deferred_ci" not in report and "replay_upstream" not in report
+          assert report["final_tests_on_base_exit"] == 1 and report["final_tests_on_scaffold_exit"] is None
+          assert report["head_exit"] == 0
+          (producer,) = report["red_commits"]
+          focused = report["focused"]
+          assert focused["scaffold"] is None and focused["fixes"] == []
+          assert producer["sha"] == red and producer["label"] == "phase" and producer["exit_code"] == 1
+          assert producer["evidence"]["status"] == focused["base"]["evidence"]["status"] == "red"
+          assert focused["head"]["evidence"]["status"] == "green"
+          assert all(lane["resumed"] is False for lane in (producer, focused["base"], focused["head"]))
+
+          def assertions(lane):
+              return Counter(json.dumps({key: row.get(key) for key in ("project","file","test","source","helper")},
+                                         sort_keys=True) for row in lane["evidence"]["assertions"])
+
+          original = assertions(archived)
+          assert sum(original.values()) == 13 and len(original) == 13
+          assert assertions(producer) == assertions(focused["base"]) == original
+          rail = {
+              ("elements (chromium)", "packages/elements/test/personal-rail.test.ts"),
+              ("elements-browser", "packages/elements/test/browser/personal-rail.test.ts"),
+          }
+          integration = {("gates-integration", f"gates/test/integration/{name}.test.ts") for name in
+                         ("axe", "plant-repo", "storybook-build", "visual-capture", "visual-findings", "visual")}
+
+          def selected(lane):
+              rows = [(row["project"], row["file"]) for row in lane["selected"]]
+              assert len(rows) == len(set(rows))
+              return set(rows)
+
+          assert selected(producer) == selected(focused["base"]) == rail
+          assert selected(focused["head"]) == rail | integration
+          for name, lane, mode, revision, overlay in (
+              ("check-red-phase.log", producer, "red", red, None),
+              ("check-final-tests-on-base.log", focused["base"], "base", base, subject),
+              ("check-head.log", focused["head"], "head", subject, None),
+          ):
+              with (phase/name).open() as source:
+                  header = json.loads(source.readline())
+              assert (header["mode"], header["revision"], header.get("overlay")) == (mode, revision, overlay)
+              assert header["selected"] == lane["selected"] and header["input"] == lane["input"]
+              assert header["evidence"] == lane["evidence"]
+
+          outputs = {("specs/038-shell-chrome-alignment/reviews/phase-2/" + name).encode()
+                     for name in ("tdd-check.json", "check-red-phase.log", "check-final-tests-on-base.log", "check-head.log")}
+          changed = (p/"changed-final.z").read_bytes()
+          actual = set(changed.rstrip(b"\0").split(b"\0")) if changed else set()
+          assert actual <= outputs
+          print(json.dumps({"subject": subject, "base": base, "producer": red, "assertions": 13,
+                            "producerBaseAndHeadCold": True,
+                            "headSelected": sorted(rail | integration),
+                            "trackedOutputs": sorted(path.decode() for path in actual)}, indent=2))
+          PY
+
+      - name: Seal completed canonical custody
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-canonical-receipt"
+          observed=$(git rev-parse HEAD HEAD^{tree}) || exit 1
+          test "$observed" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          cmp .specify/feature.json "$receipt/feature.json"
+          bash "$RUNNER_TEMP/t009-canonical-pins" >"$receipt/live-refs-after.tsv"
+          cmp "$receipt/live-refs-before.tsv" "$receipt/live-refs-after.tsv"
+          cd "$receipt"
+          find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >"$RUNNER_TEMP/t009-canonical-sums"
+          mv "$RUNNER_TEMP/t009-canonical-sums" SHA256SUMS
+          sha256sum --check --status SHA256SUMS
+
+      - name: Retain completed cold replay
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-t009-canonical-48580fd-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/t009-canonical-receipt/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Retain incomplete cold replay diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-t009-canonical-incomplete-48580fd-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/t009-canonical-receipt/identity.txt
+            ${{ runner.temp }}/t009-canonical-receipt/canonical.exit
+            ${{ runner.temp }}/t009-canonical-receipt/canonical.stderr
+            ${{ runner.temp }}/t009-canonical-receipt/native-phase/tdd-check.json
+          if-no-files-found: ignore
+          retention-days: 7
