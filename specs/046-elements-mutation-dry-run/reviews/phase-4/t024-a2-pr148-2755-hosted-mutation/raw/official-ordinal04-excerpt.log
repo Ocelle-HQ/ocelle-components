@@ -1,0 +1,25 @@
+945	2026-12-05T12:29:14.6837223Z HEAD is now at 09822b536 Merge 2755a2a2c239354b1df5b4934a4a2a77a39b75f2 into bba4a28db59585c8eebb9ee4ab8c306666359428
+1147	2026-12-05T12:29:34.0676732Z $ node gates/bin/mutation.ts -- --base bba4a28db59585c8eebb9ee4ab8c306666359428 --files gates/lib/mutation/first-use-actions.ts:91-120
+1149	2026-12-05T12:33:21.3271230Z gates/lib/mutation/first-use-actions.ts:92: mutation: compile-error: StringLiteral: replaced by ""
+1150	2026-12-05T12:33:21.3272924Z gates/lib/mutation/first-use-actions.ts:92: mutation: compile-error: ArrayDeclaration: replaced by []
+1151	2026-12-05T12:33:21.3274840Z gates/lib/mutation/first-use-actions.ts:100: mutation: compile-error: ArithmeticOperator: replaced by apiOrigin - path
+1152	2026-12-05T12:33:21.3276479Z gates/lib/mutation/first-use-actions.ts:100: mutation: compile-error: StringLiteral: replaced by ""
+1153	2026-12-05T12:33:21.3277941Z gates/lib/mutation/first-use-actions.ts:100: mutation: compile-error: StringLiteral: replaced by ""
+1154	2026-12-05T12:33:21.3278941Z gates/lib/mutation/first-use-actions.ts:100: mutation: compile-error: StringLiteral: replaced by ""
+1155	2026-12-05T12:33:21.3279939Z gates/lib/mutation/first-use-actions.ts:101: mutation: compile-error: ConditionalExpression: replaced by true
+1156	2026-12-05T12:33:21.3280914Z gates/lib/mutation/first-use-actions.ts:101: mutation: compile-error: StringLiteral: replaced by ""
+1157	2026-12-05T12:33:21.3281965Z gates/lib/mutation/first-use-actions.ts:104: mutation: compile-error: ConditionalExpression: replaced by true
+1158	2026-12-05T12:33:21.3282890Z gates/lib/mutation/first-use-actions.ts:104: mutation: compile-error: ConditionalExpression: replaced by false
+1159	2026-12-05T12:33:21.3284202Z gates/lib/mutation/first-use-actions.ts:104: mutation: compile-error: EqualityOperator: replaced by destination !== undefined
+1160	2026-12-05T12:33:21.3285240Z gates/lib/mutation/first-use-actions.ts:106: mutation: compile-error: StringLiteral: replaced by ""
+1161	2026-12-05T12:33:21.3286109Z gates/lib/mutation/first-use-actions.ts:106: mutation: compile-error: StringLiteral: replaced by ""
+1162	2026-12-05T12:33:21.3287052Z gates/lib/mutation/first-use-actions.ts:115: mutation: compile-error: ArrowFunction: replaced by () => undefined
+1163	2026-12-05T12:33:21.3287897Z gates/lib/mutation/first-use-actions.ts:115: mutation: compile-error: StringLiteral: replaced by ""
+1164	2026-12-05T12:33:21.3288709Z gates/lib/mutation/first-use-actions.ts:116: mutation: compile-error: BlockStatement: replaced by {}
+1165	2026-12-05T12:33:21.3289496Z gates/lib/mutation/first-use-actions.ts:117: mutation: compile-error: StringLiteral: replaced by ""
+1166	2026-12-05T12:33:21.3290356Z gates/lib/mutation/first-use-actions.ts:92: mutation: ConditionalExpression: Survived: replaced by true
+1167	2026-12-05T12:33:21.3291632Z gates/lib/mutation/first-use-actions.ts:101: mutation: ConditionalExpression: Survived: replaced by false
+1168	2026-12-05T12:33:21.3292566Z gates/lib/mutation/first-use-actions.ts:101: mutation: EqualityOperator: Survived: replaced by response.status <= 300
+1169	2026-12-05T12:33:21.3293500Z gates/lib/mutation/first-use-actions.ts:101: mutation: ConditionalExpression: Survived: replaced by false
+1170	2026-12-05T12:33:21.3294660Z gates/lib/mutation/first-use-actions.ts:101: mutation: EqualityOperator: Survived: replaced by response.status > 400
+1171	2026-12-05T12:33:21.3297873Z mutation: 5 findings in 1 changed file (41 mutants on changed lines; 0 timeouts, 17 compile errors, 0 zero-mutant entries)
