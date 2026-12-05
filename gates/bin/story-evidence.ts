@@ -1,7 +1,7 @@
 // Focused red/green evidence for the repository's installed and source Spec Kit story extension.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { accessSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -32,6 +32,7 @@ interface Check {
   readonly testHelperDescriptor?: string;
   readonly testHelperParserVersion?: string;
   readonly exactProducerRevision?: boolean;
+  readonly resolvedFixPaths?: readonly FixReplacement[];
   readonly replay?: {
     readonly identity: string;
     readonly git: PhaseTools["git"];
@@ -323,6 +324,48 @@ function canReuse(check: Check, evidence: StoryEvidence): boolean {
     : evidence.status === "red" || (check.mode === "base" && check.testHelperOverlays === undefined && evidence.status === "missing-module");
 }
 
+function matchesResolvedFixFile(filename: string, replacement: FixReplacement): boolean {
+  const working = lstatSync(filename);
+  if (!working.isFile() || replacement.mode !== "100644" || realpathSync(filename) !== filename) return false;
+
+  const descriptor = openSync(filename, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const opened = fstatSync(descriptor);
+    if (!opened.isFile() || opened.dev !== working.dev || opened.ino !== working.ino
+      || (opened.mode & 0o111) !== 0 || opened.size > replacementLimit) return false;
+    const bytes = Buffer.alloc(opened.size + 1);
+    let used = 0;
+    while (used < bytes.length) {
+      const count = readSync(descriptor, bytes, used, bytes.length - used, used);
+      if (count === 0) break;
+      used += count;
+    }
+    const current = lstatSync(filename);
+    return current.isFile() && current.dev === opened.dev && current.ino === opened.ino
+      && current.size === opened.size && current.mtimeMs === opened.mtimeMs
+      && (current.mode & 0o111) === 0 && realpathSync(filename) === filename
+      && used === opened.size && digest(bytes.subarray(0, used)) === replacement.sha256;
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+function verifyResolvedFix(check: Check, tested: string, boundary: "before setup" | "after setup" | "after worker"): void {
+  if (check.resolvedFixPaths === undefined) return;
+  if (check.replay?.workerGit(["rev-parse", "--verify", "HEAD"], tested).trim() !== check.revision) {
+    throw new Error(`declared resolved fix snapshot changed ${boundary}`);
+  }
+  for (const replacement of check.resolvedFixPaths) {
+    let matches: boolean;
+    try {
+      matches = matchesResolvedFixFile(join(tested, replacement.path), replacement);
+    } catch {
+      matches = false;
+    }
+    if (!matches) throw new Error(`declared resolved file ${replacement.path} changed ${boundary}`);
+  }
+}
+
 export async function runCheck(check: Check, setup: string, tools: CheckTools): Promise<CheckResult> {
   const { root, git, readJson, writeJson } = tools;
   const started = tools.now();
@@ -379,12 +422,14 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
       for (const deleted of check.selection.deleted) tools.remove(join(tested, deleted));
     }
     if (helperReplay !== undefined) helperReplay.files.materializeTestHelpers(tested, helperReplay.overlays);
+    verifyResolvedFix(check, tested, "before setup");
     const workerEnvironment = check.replay?.workerEnvironment;
     const setupRun = workerEnvironment === undefined ? await tools.setup(setup, tested) : await tools.setup(setup, tested, workerEnvironment);
     if (setupRun.exitCode !== 0) {
       evidence = invalid("worktree setup failed");
       log = setupRun.stdout + setupRun.stderr;
     } else {
+      verifyResolvedFix(check, tested, "after setup");
       if (helperReplay !== undefined) helperReplay.files.verifyMaterializedTestHelpers(tested, helperReplay.overlays);
       const pending = join(temporary, "selection.json");
       const report = join(temporary, "result.json");
@@ -392,6 +437,7 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
       const ran = workerEnvironment === undefined
         ? await tools.worker(tested, pending, report) : await tools.worker(tested, pending, report, workerEnvironment);
       log = ran.stdout + ran.stderr;
+      verifyResolvedFix(check, tested, "after worker");
       if (helperReplay !== undefined) helperReplay.files.verifyMaterializedTestHelpers(tested, helperReplay.overlays);
       if (ran.exitCode !== 0 || !tools.exists(report)) {
         evidence = invalid(`focused Vitest worker failed (exit ${String(ran.exitCode)})`);
@@ -1077,11 +1123,15 @@ async function checkReplayPhase(
   const headSelection = ciOnly.length === 0 ? finalSelection : { ...finalSelection, ciOnly };
   const expected = [...discovered.values()];
   const missingModules = replayScaffold === undefined ? [] : trackedDiff(git, replayBase, replayScaffold, "A");
-  const settled = async (kind: Check["mode"], tested: string, name: string, assertions: readonly Assertion[], redLabel?: string): Promise<CheckResult> => {
+  const settled = async (
+    kind: Check["mode"], tested: string, name: string, assertions: readonly Assertion[], redLabel?: string,
+    resolvedFixPaths?: readonly FixReplacement[],
+  ): Promise<CheckResult> => {
     let check: Check = {
       mode: kind, revision: tested, overlay: kind === "head" ? undefined : current,
       selection: kind === "head" ? headSelection : finalSelection, expected: assertions,
       missingModules, ...cold, log: join(dir, name),
+      ...(resolvedFixPaths === undefined ? {} : { resolvedFixPaths }),
     };
     if (helpers !== undefined && redLabel !== undefined) {
       try {
@@ -1104,8 +1154,9 @@ async function checkReplayPhase(
   const onScaffold = replayScaffold === undefined ? undefined : await settled("scaffold", replayScaffold, "check-final-tests-on-scaffold.log", initialAssertions);
   const fixes = [];
   for (const proof of fixProofs) {
-    const tested = replayResolutions?.find(({ label }) => label === proof.label)?.snapshot ?? replayRevision(git, proof.base, upstream);
-    const result = await settled("fix", tested, `check-final-tests-on-${proof.label}-base.log`, proof.expected, proof.label);
+    const resolved = replayResolutions?.find(({ label }) => label === proof.label);
+    const tested = resolved?.snapshot ?? replayRevision(git, proof.base, upstream);
+    const result = await settled("fix", tested, `check-final-tests-on-${proof.label}-base.log`, proof.expected, proof.label, resolved?.replacements);
     if (expectedStatus(result) !== 1) problems.push(`final tests on ${proof.label} base: ${result.evidence.problem ?? "no failing assertion"}`);
     fixes.push({ label: proof.label, base: proof.base, ...result });
   }
