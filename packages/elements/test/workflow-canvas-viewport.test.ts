@@ -1009,3 +1009,51 @@ it.each([{ rx: 0, ry: 24 }, { rx: 48, ry: 0 }])(
     expect(inert()).toEqual([false, false, false]);
   },
 );
+
+it.each([{ radiusAxis: "rx", autoAxis: "ry" }, { radiusAxis: "ry", autoAxis: "rx" }] as const)(
+  "uses the specified SVG rectangle $radiusAxis for the automatic $autoAxis",
+  async ({ radiusAxis, autoAxis }) => {
+    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const fixture = await customPaneFixture();
+    const { canvas, root, pane, map, outline, inert } = fixture;
+    const actionIds = ["target", "peer", "lower"];
+    const screenOutlines = actionIds.map(outline);
+    const [target, peer, lower] = screenOutlines.map((box) => localOutline(pane, box));
+    if (target === undefined || peer === undefined || lower === undefined) throw new Error("Missing the three native outlines");
+
+    const radius = 32;
+    const right = peer.right + 4;
+    const top = peer.top - 4;
+    const left = Math.min(target.left - radius - 8, lower.left - radius - 8, right - 2 * radius - 8);
+    const bottom = Math.max(target.bottom, peer.bottom, lower.bottom, top + radius) + radius + 8;
+    const samples = [target, peer, lower].flatMap(corners);
+    expect(paintedPoints(fixture, samples), "the pane owns all samples before clipping")
+      .toEqual([true, true, true, true, true, true, true, true, true, true, true, true]);
+
+    const rect = document.createElementNS(svg, "rect");
+    for (const [attribute, value] of Object.entries({ x: left, y: top, width: right - left, height: bottom - top })) {
+      rect.setAttribute(attribute, String(value));
+    }
+    rect.setAttribute(radiusAxis, String(radius));
+    await applyLocalSvg(fixture, "userSpaceOnUse", []);
+    const clip = root.getElementById("viewport-local-clip");
+    if (!(clip instanceof SVGClipPathElement)) throw new Error("Missing the local SVG clip definition");
+    clip.append(rect);
+    await refreshGeometry(canvas);
+
+    expect(rect.getAttribute(autoAxis)).toBeNull();
+    const computed = getComputedStyle(rect);
+    expect([computed.getPropertyValue(radiusAxis), computed.getPropertyValue(autoAxis)])
+      .toEqual(["32px", "auto"]);
+    expect(paintedPoints(fixture, samples), "native clipping cuts just the peer's near corner")
+      .toEqual([true, true, true, true, true, false, true, true, true, true, true, true]);
+
+    const measured = canvasClipping(map);
+    expect(actionIds.map(outline)).toEqual(screenOutlines);
+    expect(measured.customClipInputs).toContain(rect);
+    expect(screenOutlines.map((box) => measured.containsCustomOutline(box)),
+      "the measured clip uses the native automatic radius and rejects only the crossing outline")
+      .toEqual([true, false, true]);
+    expect(inert()).toEqual([false, true, false]);
+  },
+);
