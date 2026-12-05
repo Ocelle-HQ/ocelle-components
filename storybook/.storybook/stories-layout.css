@@ -89,6 +89,11 @@
   max-inline-size: 320px;
 }
 
+/* Leave spare block size between the two populated groups in the Divider at end story. */
+[data-story="rail-tall"] {
+  block-size: calc(8 * var(--ocelle-space-10));
+}
+
 /*
  * The ocelle-facts stories' wrappers (013 research.md R-08): a wide, a 600 px and a 300 px block, a strip as wide as
  * the four-column grid wants, and a shrink-to-fit host, each capped at the viewport so no story scrolls sideways.
