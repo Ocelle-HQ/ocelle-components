@@ -51,7 +51,8 @@ const systemName = new RegExp(`^(${jobName})/system\\.txt$`);
 
 function supportedName(name: string): boolean {
   const part = completeName.exec(name)?.[1] ?? systemName.exec(name)?.[1];
-  return part !== undefined && part === part.trim() && part !== "." && part !== "..";
+  if (part === undefined) return false;
+  return part === part.trim() && part !== "." && part !== "..";
 }
 
 /** This private parser admits only the retained classic, single-disk Actions archive shape. */
