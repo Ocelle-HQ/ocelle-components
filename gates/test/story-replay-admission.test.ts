@@ -122,11 +122,11 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
       const scope = `${phase}/test-scope.txt`;
       write(scope, "test/fix.test.ts\n");
       try {
-        expect(git("ls-tree", "--full-tree", "HEAD", "--", `:(literal)${scope}`)).toBe("");
+        expect(git("ls-tree", "--full-tree", "-z", "HEAD", "--", `:(literal)${scope}`)).toBe("");
         expect(git("status", "--porcelain")).toBe(`?? ${scope}`);
         expect(() => {
           openFixReplay(source, join(source, phase), head)?.dispose();
-        }).toThrow("replay resolution input must be an exact committed regular file");
+        }).toThrow("invalid Git NUL record");
       } finally {
         rmSync(join(source, scope));
       }
