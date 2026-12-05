@@ -1,0 +1,28 @@
+{
+  "archiveBytes": 125797539,
+  "archiveEndpoint": "https://storage.googleapis.com/chrome-for-testing-public/156.0.8078.4/linux64/chrome-headless-shell-linux64.zip",
+  "archiveSha256Observed": "c3e50596aef52c58f8fda3c6b3411c33d34c88b177b3ed1c2243359fd3b8ba20",
+  "asset": "chromium-headless-shell",
+  "authentication": "HTTPS endpoint and prior length; reference fingerprint, not a publisher checksum",
+  "bodyRedirects": [
+    "https://storage.googleapis.com/chrome-for-testing-public/156.0.8078.4/linux64/chrome-headless-shell-linux64.zip"
+  ],
+  "expectedLengthFromPriorOfficialObservation": 125797539,
+  "freeBeforeBody": 3516854272,
+  "freeWithBody": 3389190144,
+  "officialStart": "https://cdn.playwright.dev/builds/cft/156.0.8078.4/linux64/chrome-headless-shell-linux64.zip",
+  "selectedMember": {
+    "archiveMember": "chrome-headless-shell-linux64/chrome-headless-shell",
+    "archiveTotalUncompressed": 285084594,
+    "bytes": 207474000,
+    "crc32FromVerifiedZip": "d2e2935e",
+    "sha256": "4fa61f0ba0b4f89b7bec242c32ca16d3bccf69dbfef0651924a9ba8fede5f9d6",
+    "unixMode": "100755",
+    "zipEntries": 287
+  },
+  "suffixRedirects": [
+    "https://storage.googleapis.com/chrome-for-testing-public/156.0.8078.4/linux64/chrome-headless-shell-linux64.zip"
+  ],
+  "tailBytes": 65557,
+  "tailSha256": "c9b65cd84dc219129f4939cf224dbb3e9488b1cd3f9ffdadeadad4816c0bc912"
+}

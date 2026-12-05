@@ -1,0 +1,9 @@
+{
+  "asset": "ffmpeg",
+  "completedReferences": [
+    "chromium",
+    "chromium-headless-shell"
+  ],
+  "reason": "HTTPError",
+  "status": "incomplete; no retry authorized"
+}
