@@ -1,0 +1,35 @@
+2026-12-05T10:44:11.5555607Z [36;1mfor path in Path(sys.argv[1]).read_text().splitlines():[0m
+2026-12-05T10:44:11.5556081Z [36;1m    item = re.fullmatch(r"storybook/baselines/(.+)\.(dark|light)\.png", path)[0m
+2026-12-05T10:44:11.5556529Z [36;1m    assert item, path[0m
+2026-12-05T10:44:11.5556842Z [36;1m    story, theme = item.groups()[0m
+2026-12-05T10:44:11.5557193Z [36;1m    pairs.setdefault(story, []).append(theme)[0m
+2026-12-05T10:44:11.5557660Z [36;1massert len(pairs) == 419 and all(sorted(p) == ["dark", "light"] for p in pairs.values())[0m
+2026-12-05T10:44:11.5558103Z [36;1massert sys.argv[2] not in pairs[0m
+2026-12-05T10:44:11.5558473Z [36;1mprint(*sorted([*pairs, sys.argv[2]]), sep="\n")[0m
+2026-12-05T10:44:11.5558827Z [36;1mPY[0m
+2026-12-05T10:44:11.5559178Z [36;1m  cmp "$receipt/story-ids.txt" "$receipt/expected-story-ids.txt"[0m
+2026-12-05T10:44:11.5559578Z [36;1mfi[0m
+2026-12-05T10:44:11.5559866Z [36;1mfound=$(git rev-parse HEAD HEAD^{tree})[0m
+2026-12-05T10:44:11.5560270Z [36;1mtest "$found" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"[0m
+2026-12-05T10:44:11.5560704Z [36;1mbash "$RUNNER_TEMP/t008-pins" >"$receipt/live-after.tsv"[0m
+2026-12-05T10:44:11.5561133Z [36;1mcmp "$receipt/live-before.tsv" "$receipt/live-after.tsv"[0m
+2026-12-05T10:44:11.5561517Z [36;1mcd "$receipt"[0m
+2026-12-05T10:44:11.5561943Z [36;1mfind . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >"$RUNNER_TEMP/t008-checksums"[0m
+2026-12-05T10:44:11.5562588Z [36;1mmv "$RUNNER_TEMP/t008-checksums" SHA256SUMS[0m
+2026-12-05T10:44:11.5562959Z [36;1msha256sum --check --status SHA256SUMS[0m
+2026-12-05T10:44:11.5600921Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-05T10:44:11.5601300Z env:
+2026-12-05T10:44:11.5601604Z   SUBJECT: a7b3b757e825742dfc8e8e1aca6fbeeb4c56e2b2
+2026-12-05T10:44:11.5602007Z   SUBJECT_TREE: 2d9e99658d4a6d875b9d14f208d7f52d0892e624
+2026-12-05T10:44:11.5602491Z   MISSION_HEAD: dc1028234733773ff2b9faee26164d052920407b
+2026-12-05T10:44:11.5602874Z   ARCHIVE_HEAD: ba0a883e544b0128c652afae53a15e21dbe3e6da
+2026-12-05T10:44:11.5603335Z   ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-current-main
+2026-12-05T10:44:11.5603812Z   PEER_HEAD: 4cbe4a622ac2d9def7cab710bbf29ab28028b206
+2026-12-05T10:44:11.5604183Z   MAIN_HEAD: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T10:44:11.5604559Z   CARRIER_REF: refs/heads/ci/038-t008-story-capture
+2026-12-05T10:44:11.5604960Z   CARRIER_PATH: .github/workflows/shell-038-t008-story-capture.yml
+2026-12-05T10:44:11.5605394Z   STORY_ID: elements-ocelle-personal-rail--divider-at-end
+2026-12-05T10:44:11.5605802Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-05T10:44:11.5606149Z   T008_GATE: visual
+2026-12-05T10:44:11.5606426Z ##[endgroup]
+2026-12-05T10:44:11.8745054Z ##[error]Process completed with exit code 1.
