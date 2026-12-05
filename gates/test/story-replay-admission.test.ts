@@ -123,7 +123,6 @@ it("admits, projects and disposes an exact fix-parent conflict with real Git", (
       replay.dispose();
     }
     expect(privateGit).toBeDefined();
-    if (privateGit === undefined) throw new Error("Expected private Git directory");
     expect(existsSync(privateGit)).toBe(false);
   } finally {
     rmSync(temp, { recursive: true, force: true });
