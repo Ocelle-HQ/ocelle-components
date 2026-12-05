@@ -1,0 +1,9 @@
+# Phase 2 exact full replay outcome
+
+Independent review verified the exact private candidate `20986f737b2ee0ae14130434f7678dce5ba0c841`, tree `7173f264`, with unchanged current main and PR #140 refs before and after the run. The warm offline setup reached all three native lanes. The original signed red and projected base each reproduced the same 17 historical assertion identities and their source lines. The head selected all 428 expected project/file pairs, comprising the 413 historical selections plus 15 current Gates additions. The report records all three lanes as fresh.
+
+The stock report has status `fail`, head exit 2, and the sole overall problem `run error: Failed to run the test packages/elements/test/list-detail.test.ts.` The head lane lasted 4,593.124 seconds, returned invalid evidence and no assertion failures, and did not establish completion of all 428 selections. The raw head log has three unresolved Lit directive optimization warnings. Their involvement remains unverified. The affected file is also tracked by #97.
+
+The stock subprocess returned 0 while emitting its structured failure report. The external receipt classifier separately failed because it required a `focused.scaffold` property that the stock no-scaffold report omits. The top-level scaffold exit is null and there are no fixes. Independent review read the original report and lane headers directly. The full stdout equals `tdd-check.json` byte for byte with SHA-256 `072ca15077a3e49abd7224093823586b4c1e0bbf9cf380379f2994ec7d94e873`. The lane log SHA-256 values are `58e2086156d7ce588edc3d8cc1f35374708f6a49c1a6d8d2c9ec1c8d9edf2cdf` for red, `ba8d5ce26c6fd7ebd472e2852adcdb045d919395559b58fc2af330ebed153b88` for base, and `a1ac748e3c716f765d995c1ed8cb3a623b537f19a8cad51d6db4d9a475a14e43` for head. Private cleanup completed.
+
+Phase 2 canonical approval and current hosted CI remain open. No source change or PR update follows from this report.
