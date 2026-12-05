@@ -1,0 +1,50 @@
+2026-12-05T09:09:08.6396479Z plants: affected since 1451b45ba68a5780693d69935e8a87f9c7419fc6: 21 of 326 plants judged, every plant as expected; not the Plants check
+2026-12-05T09:09:08.6403486Z $ node gates/bin/plants.ts -- --affected 1451b45ba68a5780693d69935e8a87f9c7419fc6
+2026-12-05T09:09:08.6404726Z note: affected: contrast/repository-values, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6405672Z note: affected: brand-rules/repository-values, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6406406Z note: affected: manifest/break-missing, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6407091Z note: affected: manifest/break-not-json, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6407862Z note: affected: manifest/fail-lost-attribute, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6408661Z note: affected: manifest/fail-stale-property, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6409384Z note: affected: manifest/fail-undescribed-attribute, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6410067Z note: affected: manifest/fail-undescribed-css-part, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6410742Z note: affected: manifest/fail-undescribed-css-property, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6411394Z note: affected: manifest/fail-undescribed-event, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6412031Z note: affected: manifest/fail-undescribed-property, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6412662Z note: affected: manifest/fail-undescribed-slot, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6413246Z note: affected: manifest/pass-reordered, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6413825Z note: affected: manifest/pass-repository, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6414623Z note: affected: storybook-build/pass-repository, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6415405Z note: affected: visual/fail-missing-baseline, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6416628Z note: affected: visual/fail-one-pixel, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6417509Z note: affected: visual/fail-same-pixels-other-bytes, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6418698Z note: affected: visual/fail-token-changed, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6419626Z note: affected: visual/pass-repository, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6420580Z note: affected: axe/pass-repository, by packages/elements/src/ocelle-top-bar.ts
+2026-12-05T09:09:08.6421298Z note: plant time: contrast/repository-values: 0.3 s
+2026-12-05T09:09:08.6421827Z note: plant time: brand-rules/repository-values: 0.3 s
+2026-12-05T09:09:08.6422429Z note: plant time: manifest/break-missing: 0.7 s
+2026-12-05T09:09:08.6422971Z note: plant time: manifest/fail-stale-property: 1.1 s
+2026-12-05T09:09:08.6423521Z note: plant time: manifest/fail-lost-attribute: 1.6 s
+2026-12-05T09:09:08.6424478Z note: plant time: manifest/break-not-json: 1.6 s
+2026-12-05T09:09:08.6425164Z note: plant time: manifest/fail-undescribed-css-part: 2.5 s
+2026-12-05T09:09:08.6425921Z note: plant time: manifest/fail-undescribed-attribute: 2.5 s
+2026-12-05T09:09:08.6426616Z note: plant time: manifest/fail-undescribed-event: 3.4 s
+2026-12-05T09:09:08.6427374Z note: plant time: manifest/fail-undescribed-css-property: 3.4 s
+2026-12-05T09:09:08.6428008Z note: plant time: manifest/fail-undescribed-slot: 4.3 s
+2026-12-05T09:09:08.6428598Z note: plant time: manifest/fail-undescribed-property: 4.4 s
+2026-12-05T09:09:08.6429205Z note: plant time: manifest/pass-reordered: 5.3 s
+2026-12-05T09:09:08.6429768Z note: plant time: manifest/pass-repository: 5.3 s
+2026-12-05T09:09:08.6430668Z note: plant time: storybook-build/pass-repository: 2.5 s
+2026-12-05T09:09:08.6431268Z note: plant time: visual/fail-missing-baseline: 954.8 s
+2026-12-05T09:09:08.6431866Z note: plant time: visual/fail-one-pixel: 879.0 s
+2026-12-05T09:09:08.6432532Z note: plant time: visual/fail-same-pixels-other-bytes: 888.9 s
+2026-12-05T09:09:08.6433192Z note: plant time: visual/fail-token-changed: 1156.5 s
+2026-12-05T09:09:08.6433786Z note: plant time: visual/pass-repository: 874.3 s
+2026-12-05T09:09:08.6434546Z note: plant time: axe/pass-repository: 471.5 s
+2026-12-05T09:09:08.6435676Z plants: affected since 1451b45ba68a5780693d69935e8a87f9c7419fc6: 21 of 326 plants judged, every plant as expected; not the Plants check
+2026-12-05T09:09:10.8942698Z SHA256 digest of uploaded artifact is 494ccdcb583c24c01c16d55ec5407f0b9516c2ec0910a777283d7f351e659cf8
+2026-12-05T09:09:10.8943746Z Finalizing artifact upload
+2026-12-05T09:09:11.3123438Z Artifact shell-038-t004-linear-affected-r3-be87fedd-run-47495173124-attempt-1 successfully finalized. Artifact ID 15925910319
+2026-12-05T09:09:11.3124829Z Artifact shell-038-t004-linear-affected-r3-be87fedd-run-47495173124-attempt-1 has been successfully uploaded! Final size is 399090 bytes. Artifact ID is 15925910319
+2026-12-05T09:09:11.3127039Z Artifact download URL: https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47495173124/artifacts/15925910319
