@@ -1,0 +1,9 @@
+# Stock Chromium check for rounded SVG rectangle corners
+
+On exact private candidate `1b696ddffbde555af0882f540d58a95536a51202` and tree `c2197a5f17803d579663a853c3398eec9cd70ee2`, the single focused case “matches native rounded SVG rectangle paint across three corner outlines” passed in the `elements (chromium)` project with 116 other cases skipped. Vitest 5.0.5 reported 2.08 seconds with one worker, Node 26.13.0 and pinned Chromium. The dedicated checkout returned to its prior clean detached revision. GitHub main `bba4a28d` and PR #140 head `e1c30560` matched before and after the run. [Earlier physical radius-cap control](t029-bba4-radius-clamp-physical.md)
+
+The rect measured 200 by 140 pixels with radii of 32 and 24 pixels. All sampled pane points hit before applying the clip. Chromium then excluded all four corners of each negative outline and kept all four corners of the center outline. The canvas measured the complete outlines as outside, outside, outside and inside in the same order.
+
+The initial attempt launched Chromium with a temporary path that exceeded its Unix socket limit and executed zero tests. Its JSON SHA-256 is `71168e684b3e35eaa59c4a147113cc8f928b3497cc16d2d6a9ae46069cb92dd3`. The corrected attempt used a short private runtime directory and the same exact candidate, test selection and exact-reference checks. Its launcher SHA-256 is `51bcf4eed256505b207e552e435b5469b751ca999da7e9c76c0ca3ff6a2c0b37`, raw JSON SHA-256 is `d1e0e013c864c2426f48c6299b30d68f50ac422d31e0944bbc656bdd59d2f2d8`, stdout SHA-256 is `fbd8effac1a861771a623bb1c4d74ead59890bb4024fab84c0c6a14fc72e8c08`, and stderr was empty.
+
+The result establishes the stock browser behavior. Physical substitutions for IDs 64, 66, 68, 70, 72 and 74, ordinary Mutation, canonical evidence and required CI remain outstanding.
