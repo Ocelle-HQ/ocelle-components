@@ -1,0 +1,5 @@
+gates/test/mutation-first-use-provenance.test.ts	3a8b1a81e275c4e8e6952e63f6ea22323c8f4aad
+gates/lib/mutation/first-use-provenance.ts	2ee900f08f32b1431874db2ca925d0dd92dfaffb
+pnpm-lock.yaml	7b883ac9dbdd3866f907a7102f401575bb1f1a69
+vitest.config.ts	17893af3f8df99853603ce595573c5b5a46fe60d
+gates/bin/setup-offline.ts	f50618504abce3a06cdc77aa63d4a1898fa4009b
