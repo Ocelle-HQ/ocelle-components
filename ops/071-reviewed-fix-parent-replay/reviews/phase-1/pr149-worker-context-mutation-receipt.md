@@ -1,0 +1,11 @@
+# T004 hosted Mutation after the projected worker context assertions
+
+GitHub Actions run 47516819856 attempt 1 tested PR #149 head c03938aefcf64b0c86029f169a158c3056472377 at synthetic checkout fb38628c2eee778a5b86dd9746f2f1b1f0244e15 and tree bb84e52b359f466dab3d0e5dca59bafea5a2d140. Ordered parents are bba4a28db59585c8eebb9ee4ab8c306666359428 and the PR head. The stock plan succeeded. Of 16 shards, 6 passed, 10 failed, and 0 were cancelled. The required aggregate reported a successful plan and failed shards, then exited 1. [Mutation aggregate](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47516819856/job/145666480108)
+
+The 16 native summaries report 1,040 changed mutation entries and 114 findings, comprising 87 Survived and 27 NoCoverage. They separately report 115 timeouts, 164 compile errors and 3 equivalence records. The [exact census](pr149-worker-context-mutation-census.json) retains selectors, official job IDs, typed comparisons and decoded-log SHA-256 digests. The private raw custody manifest SHA-256 is `e4c15dfb756193ac2b1e6ae7095599c860a483fbdcc649957eb662ed85d8c0e3`.
+
+The 16 comparable native selectors match the preceding exact 318c run, and the synthetic diff only changes the story replay admission test. Findings changed from 104 to 114, Survived from 77 to 87, NoCoverage from 27 to 27, and timeouts from 147 to 115. One removed finding record matches new timeout text and 21 new finding records match former timeout text, by printed path, line, mutator and replacement. These comparisons do not distinguish individual mutation IDs or establish kills. [Prior exact run](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47515141233)
+
+Row 9 on L726–755 changed from 12 to 7 findings, with 1 and 1 timeouts respectively. At the worker context lines L746, L748 and L751 the prior run printed 7 finding records and the current run prints 2. The L748 empty identity and L751 empty environment records disappeared together with three L746 records. L746 still reports the unfiltered entries and suffix-check replacements. Neither run printed a timeout on these lines. [Exact shard](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47516819856/job/145664213964)
+
+This receipt covers hosted Mutation. The required Mutation gate remains red. Phase, fold and landing approval remain pending.
