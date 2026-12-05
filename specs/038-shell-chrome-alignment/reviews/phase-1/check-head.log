@@ -1,0 +1,4 @@
+{"mode":"head","revision":"c94ed4c2a86d6695df055d13bf26dd2e20517362","input":"3567dd52a6672e6939a270db06ade7d350ac1f96c54cc98180628632acc73484","selected":[{"project":"elements-browser","file":"packages/elements/test/browser/app-shell.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/top-bar.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":18.482}
+Failed to resolve dependency: lit/directives/class-map.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/if-defined.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/live.js, present in client 'optimizeDeps.include'
