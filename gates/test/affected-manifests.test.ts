@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { manifestImpact } from "../lib/affected-manifests.ts";
+import { isAffectedManifest, manifestImpact } from "../lib/affected-manifests.ts";
 
 describe("op 059 hosted manifest boundaries", () => {
   const path = "packages/elements/package.json";
@@ -263,5 +263,44 @@ describe("affected manifest field families", () => {
       compare(elements, base, removed),
       compare(elements, removed, base),
     ]).toEqual(["description", "full", "full", "full"]);
+  });
+});
+
+describe("Storybook manifest registration", () => {
+  const path = "storybook/package.json";
+  const stock = { name: "@ocelle/storybook", type: "module", version: "1.0.0" };
+  const formatted = (at: string, value: Record<string, unknown>) => manifestImpact(at, {
+    base: JSON.stringify(value),
+    current: JSON.stringify(value, null, 2),
+  });
+
+  it("recognizes the exact Storybook manifest path", () => {
+    expect(isAffectedManifest("packages/styles/package.json")).toBe(true);
+    expect(isAffectedManifest("storybook/other.json")).toBe(false);
+    expect(formatted("storybook/other.json", stock)).toBe("full");
+    expect(isAffectedManifest(path), "the canonical Storybook path is registered").toBe(true);
+    expect(isAffectedManifest("")).toBe(false);
+    expect(formatted(path, stock)).toBe("formatting");
+    expect(formatted("", stock)).toBe("full");
+  });
+
+  it("matches the registered Storybook package name", () => {
+    expect(isAffectedManifest(path)).toBe(true);
+    expect(formatted(path, stock), "the canonical Storybook name admits formatting").toBe("formatting");
+    expect(formatted(path, { ...stock, name: "" })).toBe("full");
+  });
+
+  it("admits a valid required Storybook version", () => {
+    expect(isAffectedManifest(path)).toBe(true);
+    expect(formatted(path, stock), "a valid Storybook version admits formatting").toBe("formatting");
+    expect(formatted(path, { ...stock, version: 1 })).toBe("full");
+    expect(formatted(path, { name: stock.name, type: stock.type })).toBe("full");
+  });
+
+  it("admits Storybook development dependencies independently of the root occurrence", () => {
+    const devDependencies = { tool: "1.0.0" };
+    expect(formatted(path, stock)).toBe("formatting");
+    expect(formatted("package.json", { name: "ocelle-components", type: "module", devDependencies })).toBe("formatting");
+    expect(formatted(path, { ...stock, devDependencies }), "Storybook development dependencies admit formatting").toBe("formatting");
   });
 });
