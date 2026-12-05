@@ -1,0 +1,21 @@
+{
+  "arm": "inventory",
+  "artifact": 15932831760,
+  "zipBytes": 402064,
+  "zipSha256": "562b0e5dcd24c88b80ee0b7723816c98bba121bd01807767628b28cb5dbd2ad3",
+  "logSha256": "4d2c0dc40029984246e2cf5d5ed611e99a3b81f5f49d1df4b3995deb098033ab",
+  "producerChecksums": 25,
+  "subject": "48580fd146fb02800acaaa6334f31d840c000940",
+  "phaseBase": "dc1028234733773ff2b9faee26164d052920407b",
+  "nativeInventory": {
+    "perFile": {
+      "gates/test/integration/axe.test.ts": 4,
+      "gates/test/integration/plant-repo.test.ts": 36,
+      "gates/test/integration/storybook-build.test.ts": 5,
+      "gates/test/integration/visual-capture.test.ts": 4,
+      "gates/test/integration/visual-findings.test.ts": 1,
+      "gates/test/integration/visual.test.ts": 1
+    },
+    "total": 51
+  }
+}
