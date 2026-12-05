@@ -1,0 +1,106 @@
+name: Phase 4 first-use Mutation evidence
+on:
+  push:
+    branches:
+      - evidence/046-phase4-full-mutation-ff85
+permissions:
+  contents: read
+concurrency:
+  group: 046-phase4-full-mutation-ff85
+  cancel-in-progress: false
+
+jobs:
+  first-use-phase-mutation:
+    if: >-
+      github.repository == 'Ocelle-HQ/ocelle-components' &&
+      github.run_attempt == 1 &&
+      github.actor == 'MOES-Media' &&
+      github.event.created == true
+    name: Phase 4 first-use Mutation observation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      SUBJECT: ff85c561dcadc90aaa6da6cfc3d3cda8c63e882e
+      SUBJECT_TREE: a18ce00ec7140a3475ead9f08a32aa87acec829b
+      PHASE_BASE: 34efb2d00d2a9ce5e9f6c6ac5081b4d3e58d8346
+      REQUIRED_RUN: '47526725546'
+      REQUIRED_MERGE: 31b668366bfc56c9176a405650c2a1e123a3d764
+      REQUIRED_RECEIPT: ba7540f54eba2f12ac7c50b93c7693e2b7387749
+      CANONICAL_RECEIPT: 7dd00939d6fe3f404466851c23ddadfe8d5d6db8
+      CARRIER_REF: refs/heads/evidence/046-phase4-full-mutation-ff85
+    steps:
+      - name: Admit the dedicated first-push event
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REPOSITORY_ID" = 1442951599
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_ACTOR" = MOES-Media
+          test "$GITHUB_ACTOR_ID" = 34285209
+          test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/046-phase4-full-mutation.yml@$CARRIER_REF"
+          jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+            .after == $sha and .ref == $ref
+            and .before == "0000000000000000000000000000000000000000"
+            and .created == true and .deleted == false and .forced == false
+            and .repository.full_name == "Ocelle-HQ/ocelle-components" and .repository.id == 1442951599
+            and .sender.login == "MOES-Media" and .sender.id == 34285209
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+      - name: Check out the workflow revision for provenance
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind the workflow revision and the single added file
+        shell: bash
+        run: |
+          set -euo pipefail
+          workflow=.github/workflows/046-phase4-full-mutation.yml
+          parents=$(git rev-list --parents -1 HEAD)
+          changed=$(git diff-tree -r --no-commit-id --name-status HEAD)
+          blob=$(git rev-parse --verify "HEAD:$workflow")
+          actual=$(git hash-object --no-filters -- "$workflow")
+          test "$parents" = "$GITHUB_WORKFLOW_SHA $SUBJECT"
+          test "$changed" = "$(printf 'A\t%s' "$workflow")"
+          test "$blob" = "$actual"
+          printf 'Phase 4 workflow carrier=%s blob=%s\n' "$GITHUB_WORKFLOW_SHA" "$blob"
+      - name: Check out the exact phase candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ff85c561dcadc90aaa6da6cfc3d3cda8c63e882e
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the exact subject before setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse --verify HEAD)
+          tree=$(git rev-parse --verify 'HEAD^{tree}')
+          test "$head" = "$SUBJECT"
+          test "$tree" = "$SUBJECT_TREE"
+      - name: Provision stock pinned tools and dependencies
+        uses: ./.github/actions/setup
+      - name: Run stock Mutation against the recorded phase base
+        timeout-minutes: 150
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse --verify HEAD)
+          tree=$(git rev-parse --verify 'HEAD^{tree}')
+          phase_base=$(cat specs/046-elements-mutation-dry-run/reviews/phase-4/base.sha)
+          checkout_status=$(git status --porcelain --untracked-files=all)
+          test "$head" = "$SUBJECT"
+          test "$tree" = "$SUBJECT_TREE"
+          test "$phase_base" = "$PHASE_BASE"
+          test -z "$checkout_status"
+          git merge-base --is-ancestor "$PHASE_BASE" HEAD
+          printf 'Phase 4 first-use Mutation head=%s tree=%s base=%s\n' "$head" "$tree" "$phase_base"
+          printf 'Required CI reference run=%s merge=%s receipt=%s canonical=%s\n' \
+            "$REQUIRED_RUN" "$REQUIRED_MERGE" "$REQUIRED_RECEIPT" "$CANONICAL_RECEIPT"
+          exec pnpm run gate:mutation -- --base "$PHASE_BASE"
