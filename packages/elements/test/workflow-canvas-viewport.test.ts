@@ -1118,3 +1118,60 @@ it.each([{ axis: "rx", dimension: "width" }, { axis: "ry", dimension: "height" }
       "the measured clip uses the native radius cap for both complete outlines").toEqual([true, false]);
   },
 );
+
+it("matches native rounded SVG rectangle paint across three corner outlines", async () => {
+  const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+  const fixture = await customPaneFixture();
+  const { canvas, root, pane, map } = fixture;
+  const x = 80;
+  const y = 70;
+  const width = 200;
+  const height = 140;
+  const rx = 32;
+  const ry = 24;
+  // Each corner outline is outside the native arc but inside the rectangle's square bounds.
+  const centers = [[196, 134], [6, 136], [4, 6], [100, 70]] as const;
+  const outlines = centers.map(([column, row]): CanvasBounds => ({
+    left: x + column - 1,
+    top: y + row - 1,
+    right: x + column + 1,
+    bottom: y + row + 1,
+  }));
+  const samples = outlines.map(({ left, top, right, bottom }) =>
+    [[left, top], [right, top], [right, bottom], [left, bottom]] as const);
+  expect(samples.map((points) => paintedPoints(fixture, points)), "the pane owns all four outlines before clipping")
+    .toEqual(outlines.map(() => [true, true, true, true]));
+
+  const rect = document.createElementNS(svg, "rect");
+  for (const [attribute, value] of Object.entries({ x, y, width, height, rx, ry })) {
+    rect.setAttribute(attribute, String(value));
+  }
+  await applyLocalSvg(fixture, "userSpaceOnUse", []);
+  const clip = root.getElementById("viewport-local-clip");
+  if (!(clip instanceof SVGClipPathElement)) throw new Error("Missing the local SVG clip definition");
+  clip.append(rect);
+  await refreshGeometry(canvas);
+
+  const computed = getComputedStyle(rect);
+  expect([computed.width, computed.height, computed.getPropertyValue("rx"), computed.getPropertyValue("ry")])
+    .toEqual([width, height, rx, ry].map((value) => `${String(value)}px`));
+  const nativeHits = samples.map((points) => paintedPoints(fixture, points));
+  const outside = [false, false, false, false];
+  expect(nativeHits, "Chromium cuts the three corner outlines and keeps the center outline")
+    .toEqual([outside, outside, outside, [true, true, true, true]]);
+
+  const frame = pane.getBoundingClientRect();
+  const scaleX = frame.width / pane.offsetWidth;
+  const scaleY = frame.height / pane.offsetHeight;
+  const measured = canvasClipping(map);
+  expect(measured.customClipInputs).toContain(rect);
+  const measuredInside = outlines.map(({ left, top, right, bottom }) => measured.containsCustomOutline({
+    left: frame.left + left * scaleX,
+    top: frame.top + top * scaleY,
+    right: frame.left + right * scaleX,
+    bottom: frame.top + bottom * scaleY,
+  }));
+  expect(measuredInside, "measured containment agrees with native paint for the complete outlines").toEqual([
+    false, false, false, true,
+  ]);
+});
