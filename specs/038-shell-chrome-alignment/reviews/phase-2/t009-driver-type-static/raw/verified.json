@@ -1,0 +1,22 @@
+{
+  "gates": {
+    "setup": 0,
+    "manifest": 0,
+    "preflight": 0,
+    "typecheck": 0,
+    "code-lint": 0,
+    "style-lint": 0,
+    "test-lint": 0
+  },
+  "manifestElements": 52,
+  "overlays": [
+    "gates/plants/manifest/fail-lost-attribute/plant.json",
+    "gates/plants/manifest/fail-undescribed-attribute/plant.json",
+    "gates/plants/manifest/fail-undescribed-css-part/plant.json",
+    "gates/plants/manifest/fail-undescribed-css-property/plant.json",
+    "gates/plants/manifest/fail-undescribed-event/plant.json",
+    "gates/plants/manifest/fail-undescribed-property/plant.json",
+    "gates/plants/manifest/fail-undescribed-slot/plant.json",
+    "gates/plants/manifest/pass-reordered/plant.json"
+  ]
+}

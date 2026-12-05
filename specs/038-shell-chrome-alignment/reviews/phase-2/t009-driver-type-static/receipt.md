@@ -1,0 +1,7 @@
+# T009 exact static gates after driver typing correction
+
+The fresh stock static checks ran on private exact subject 2e96e05befe0b29fe3b7504d89af1ae70623ed8f, tree 200684746bb045d0dc0082b472b63595fdc6ea06, direct child of 48580fd146fb02800acaaa6334f31d840c000940, with committed Phase 2 base dc1028234733773ff2b9faee26164d052920407b. The independently admitted launcher SHA-256 was 5bc18237a4ef9888fca255bbfcaa3ebf9187e5b7495dfeb3aca42891c6dbae5f.
+
+The wrapper and all six static gates exited zero. Manifest passed 52 elements. Manifest preflight returned all eight historical overlay records with no missing snapshot or unexpected finding. Typecheck reported no type error. Code lint passed 759 files, Style lint passed 88 files and Test lint passed 577 files. The saved verifier result was independently reproduced byte for byte from the retained native outputs.
+
+The exact subject tree and index matched, before and after head, live pins and package metadata matched, and tracked status stayed clean. The only registered worktree was the private detached subject, and the supervisor confirmed process drain and private cleanup. The public archive stayed pinned to 29272bc2 throughout the allocation. This private receipt follows the unpublished sequential archive of the earlier static and Mutation observations. Canonical and Mutation have no transferred credit from this run. Phase 2 approval, fold, required CI and landing remain separate.
