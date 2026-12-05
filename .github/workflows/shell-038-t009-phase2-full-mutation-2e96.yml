@@ -1,0 +1,191 @@
+name: Shell 038 Phase 2 full Mutation evidence
+on:
+  push:
+    branches:
+      - ci/038-t009-phase2-full-mutation-2e96
+permissions:
+  contents: read
+concurrency:
+  group: 038-t009-phase2-full-mutation-2e96
+  cancel-in-progress: false
+
+jobs:
+  shell-phase2-mutation:
+    if: >-
+      github.repository == 'Ocelle-HQ/ocelle-components' &&
+      github.run_attempt == 1 &&
+      github.actor == 'MOES-Media' &&
+      github.event.created == true
+    name: Shell 038 Phase 2 Mutation observation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 165
+    env:
+      SUBJECT: 2e96e05befe0b29fe3b7504d89af1ae70623ed8f
+      SUBJECT_TREE: 200684746bb045d0dc0082b472b63595fdc6ea06
+      PREVIOUS_SUBJECT: 48580fd146fb02800acaaa6334f31d840c000940
+      STATIC_ARCHIVE: 6df368b55412bc62105f63fc1a6c6de713c43f8a
+      STATIC_ARCHIVE_PARENT: cbc03193486621355f7778d99a955959f69e95ae
+      STATIC_ARCHIVE_TREE: 9714ed0ec998011c23f3c8a5df2893b6f6c252d5
+      STATIC_RECEIPT_PATH: specs/038-shell-chrome-alignment/reviews/phase-2/t009-driver-type-static/receipt.md
+      STATIC_RECEIPT_SHA256: a7c8f309fab625e7cc340fca67d81c3c75412394d74ff9c29c312e7298bca37f
+      PHASE_BASE: dc1028234733773ff2b9faee26164d052920407b
+      MAIN_HEAD: bba4a28db59585c8eebb9ee4ab8c306666359428
+      MISSION_REF: refs/heads/038-shell-chrome-alignment
+      QUALIFIED_ARCHIVE: 29272bc2b5bd4c08a7f275490be1f8274244ecf4
+      QUALIFIED_TREE: dfc53e8b1c7fb6f5c797f2ded20a2684dea73670
+      ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-current-main
+      CARRIER_REF: refs/heads/ci/038-t009-phase2-full-mutation-2e96
+    steps:
+      - name: Admit the dedicated first-push event
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REPOSITORY_ID" = 1442951599
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_ACTOR" = MOES-Media
+          test "$GITHUB_ACTOR_ID" = 34285209
+          test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/shell-038-t009-phase2-full-mutation-2e96.yml@$CARRIER_REF"
+          jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+            .after == $sha and .ref == $ref
+            and .before == "0000000000000000000000000000000000000000"
+            and .created == true and .deleted == false and .forced == false
+            and .repository.full_name == "Ocelle-HQ/ocelle-components" and .repository.id == 1442951599
+            and .sender.login == "MOES-Media" and .sender.id == 34285209
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+      - name: Check out the workflow revision for provenance
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind the workflow revision and the single added file
+        shell: bash
+        run: |
+          set -euo pipefail
+          workflow=.github/workflows/shell-038-t009-phase2-full-mutation-2e96.yml
+          parents=$(git rev-list --parents -1 HEAD)
+          changed=$(git diff-tree -r --no-commit-id --name-status HEAD)
+          blob=$(git rev-parse --verify "HEAD:$workflow")
+          actual=$(git hash-object --no-filters -- "$workflow")
+          test "$parents" = "$GITHUB_WORKFLOW_SHA $SUBJECT"
+          test "$changed" = "$(printf 'A\t%s' "$workflow")"
+          test "$blob" = "$actual"
+          printf 'Shell 038 Phase 2 workflow carrier=%s blob=%s\n' "$GITHUB_WORKFLOW_SHA" "$blob"
+      - name: Check out the exact phase candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 2e96e05befe0b29fe3b7504d89af1ae70623ed8f
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the exact subject before setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse --verify HEAD)
+          tree=$(git rev-parse --verify 'HEAD^{tree}')
+          test "$head" = "$SUBJECT"
+          test "$tree" = "$SUBJECT_TREE"
+          shallow=$(git rev-parse --is-shallow-repository)
+          test "$shallow" = false
+          git merge-base --is-ancestor "$PHASE_BASE" HEAD
+          count=$(git rev-list --count "$PHASE_BASE..HEAD")
+          merges=$(git rev-list --merges "$PHASE_BASE..HEAD")
+          test "$count" = 10
+          test -z "$merges"
+          status=$(git status --porcelain --untracked-files=all)
+          test -z "$status"
+          while read -r expected path; do
+            actual=$(git rev-parse --verify "HEAD:$path")
+            test "$actual" = "$expected"
+          done <<'PINS'
+          3c8211a282364e46895d9bdc0d173f85402fddbf .github/actions/setup/action.yml
+          023d382918ffc7c3f093db424bafc986574d3243 pnpm-lock.yaml
+          1dda03ddb06ad1c7da5b913539290187eb7fc5aa .node-version
+          52a8c80dd778f714f3978a49ec9cd070882d513b package.json
+          8047c8188361adbc258e8831ed02f419be64e618 gates/bin/mutation.ts
+          f1a52542503f80fbe36da9271db6b1ebb7846957 stryker.elements.config.json
+          1f258ed297a5a7e8e932e8f54b016d75cae4ef48 vitest.mutation.elements.config.ts
+          45cf0a1457dfb708caf898e25614c0c70e4cd86c packages/elements/src/ocelle-personal-rail.ts
+          PINS
+          test "$(git rev-parse --verify HEAD^)" = "$PREVIOUS_SUBJECT"
+          changed=$(git diff --name-status "$PREVIOUS_SUBJECT" HEAD)
+          test "$changed" = "$(printf 'M\tpackages/elements/test/scenarios/personal-rail.ts')"
+          [[ "$STATIC_ARCHIVE" =~ ^[0-9a-f]{40}$ && "$STATIC_ARCHIVE_PARENT" =~ ^[0-9a-f]{40}$ &&
+            "$STATIC_ARCHIVE_TREE" =~ ^[0-9a-f]{40}$ && "$STATIC_RECEIPT_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$STATIC_RECEIPT_PATH" == specs/038-shell-chrome-alignment/reviews/phase-2/* ]]
+          static_identity=$(git show -s --format='%H %P %T' "$STATIC_ARCHIVE")
+          test "$static_identity" = "$STATIC_ARCHIVE $STATIC_ARCHIVE_PARENT $STATIC_ARCHIVE_TREE"
+          static_signoff=$(git show -s --format='%(trailers:key=Signed-off-by,valueonly)' "$STATIC_ARCHIVE")
+          test "$static_signoff" = "Codex <codex@openai.com>"
+          git show "$STATIC_ARCHIVE:$STATIC_RECEIPT_PATH" | sha256sum |
+            awk -v expected="$STATIC_RECEIPT_SHA256" '$1 != expected { exit 1 }'
+          git merge-base --is-ancestor "$QUALIFIED_ARCHIVE" "$STATIC_ARCHIVE"
+          static_dir=${STATIC_RECEIPT_PATH%/*}
+          git show "$STATIC_ARCHIVE:$static_dir/raw/verified.json" | sha256sum |
+            awk '$1 != "c866450beacb9eeaf2c8484a0918c14427eaa88cbd9ca4b6027618584de14c95" { exit 1 }'
+          git show "$STATIC_ARCHIVE:$static_dir/raw/verified.json" |
+            jq -e '(.gates|keys)==["code-lint","manifest","preflight","setup","style-lint","test-lint","typecheck"]
+              and all(.gates[]; .==0) and .manifestElements==52 and (.overlays|length)==8' >/dev/null
+          for name in head-before head-after; do
+            git show "$STATIC_ARCHIVE:$static_dir/raw/$name" | cmp - <(printf '%s\n' "$SUBJECT" "$SUBJECT_TREE")
+          done
+          archive_tree=$(git rev-parse --verify "$QUALIFIED_ARCHIVE^{tree}")
+          test "$archive_tree" = "$QUALIFIED_TREE"
+          raw=specs/038-shell-chrome-alignment/reviews/phase-2/t009-canonical-recovery-failure-raw/verified.json
+          archive_signoff=$(git show -s --format='%(trailers:key=Signed-off-by,valueonly)' "$QUALIFIED_ARCHIVE")
+          test "$archive_signoff" = "Codex <codex@openai.com>"
+          git show "$QUALIFIED_ARCHIVE:$raw" |
+            sha256sum | awk '$1 != "f381cc3f8504d8a4e6a9db176e3b06be1fa478e926492c86e481673e3fbf93a0" { exit 1 }'
+          git show "$QUALIFIED_ARCHIVE:$raw" |
+            jq -e --arg subject "$PREVIOUS_SUBJECT" --arg base "$PHASE_BASE" '
+              .subject == $subject and .phaseBase == $base and .nativePhaseStatus == "fail"
+              and .nativeHeadExit == 2 and .typedProducerAndBase == 13
+            ' >/dev/null
+          expected_refs=$(printf '%s\t%s\n' "$MAIN_HEAD" refs/heads/main "$PHASE_BASE" "$MISSION_REF" \
+            "$STATIC_ARCHIVE" "$ARCHIVE_REF" "$GITHUB_SHA" "$CARRIER_REF" | LC_ALL=C sort -k2,2)
+          actual_refs=$(git ls-remote origin refs/heads/main "$MISSION_REF" "$ARCHIVE_REF" "$CARRIER_REF" | LC_ALL=C sort -k2,2)
+          test "$actual_refs" = "$expected_refs"
+      - name: Provision stock pinned tools and dependencies
+        uses: ./.github/actions/setup
+      - name: Run stock Mutation against the recorded phase base
+        id: stock
+        timeout-minutes: 150
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse --verify HEAD)
+          tree=$(git rev-parse --verify 'HEAD^{tree}')
+          phase_base=$(cat specs/038-shell-chrome-alignment/reviews/phase-2/base.sha)
+          checkout_status=$(git status --porcelain --untracked-files=all)
+          test "$head" = "$SUBJECT"
+          test "$tree" = "$SUBJECT_TREE"
+          test "$phase_base" = "$PHASE_BASE"
+          test -z "$checkout_status"
+          git merge-base --is-ancestor "$PHASE_BASE" HEAD
+          printf 'Shell 038 Phase 2 Mutation head=%s tree=%s base=%s\n' "$head" "$tree" "$phase_base"
+          printf 'Qualified canonical failure archive=%s (context only)\n' "$QUALIFIED_ARCHIVE"
+          printf 'Independent exact static checks archive=%s (scope only)\n' "$STATIC_ARCHIVE"
+          test ! -e reports/mutation/mutation-elements.json
+          test ! -L reports/mutation/mutation-elements.json
+          exec pnpm run gate:mutation -- --base "$PHASE_BASE"
+      - name: Verify the provider refs after the stock step
+        if: ${{ always() && steps.stock.outcome != 'skipped' && steps.stock.outcome != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected_refs=$(printf '%s\t%s\n' "$MAIN_HEAD" refs/heads/main "$PHASE_BASE" "$MISSION_REF" \
+            "$STATIC_ARCHIVE" "$ARCHIVE_REF" "$GITHUB_SHA" "$CARRIER_REF" | LC_ALL=C sort -k2,2)
+          actual_refs=$(git ls-remote origin refs/heads/main "$MISSION_REF" "$ARCHIVE_REF" "$CARRIER_REF" | LC_ALL=C sort -k2,2)
+          test "$actual_refs" = "$expected_refs"
+          head=$(git rev-parse --verify HEAD)
+          tree=$(git rev-parse --verify 'HEAD^{tree}')
+          test "$head" = "$SUBJECT"
+          test "$tree" = "$SUBJECT_TREE"
+          status=$(git status --porcelain --untracked-files=all)
+          test -z "$status"
