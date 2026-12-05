@@ -855,17 +855,20 @@ describe("phase checks with decoded ordinary fix resolutions", () => {
     } }]);
   });
 
-  it("dispatches a declared projection and an ordinary fix to their respective parents", async () => {
+  async function checkMixedFixOrder(projectedFirst: boolean): Promise<void> {
     const { tools, files, known, stale, statuses, checks, events, outputs, entry, context } = declaredFixFixture("eligible");
     const ordinary = "ab".repeat(20);
     const ordinaryParent = "cd".repeat(20);
+    const projectedLabel = projectedFirst ? "fix-1" : "fix-2";
+    const ordinaryLabel = projectedFirst ? "fix-2" : "fix-1";
+    const fixesInLedgerOrder: readonly [string, string] = projectedFirst ? [fix, ordinary] : [ordinary, fix];
     const ordinaryAssertion: Assertion = {
       ...first, test: "keeps the ordinary fix", source: { text: "expect(value).toBe(ordinary);", occurrence: 1, line: 3 },
     };
     known.add(ordinary);
     known.add(ordinaryParent);
     stale.add(`${ordinary}:${upstream}`);
-    files.set(join(dir, "red-commits"), `phase ${initial}\nfix-1 ${fix}\nfix-2 ${ordinary}\n`);
+    files.set(join(dir, "red-commits"), `phase ${initial}\nfix-1 ${fixesInLedgerOrder[0]}\nfix-2 ${fixesInLedgerOrder[1]}\n`);
     statuses.set(`red:${ordinary}`, result("red", [ordinaryAssertion]));
     statuses.set(`fix:${ordinaryParent}`, result("red", [ordinaryAssertion]));
 
@@ -876,6 +879,7 @@ describe("phase checks with decoded ordinary fix resolutions", () => {
         if (replay === undefined) throw new Error("expected the declared replay fixture");
         return {
           ...replay,
+          fixes: [{ ...entry, label: projectedLabel }],
           git: (args, input) => args.join(" ") === `rev-parse ${ordinary}^`
             ? `${ordinaryParent}\n`
             : replay.git(args, input),
@@ -884,16 +888,28 @@ describe("phase checks with decoded ordinary fix resolutions", () => {
     });
 
     expect(events).toEqual(["red", "red", "red", "project", "base", "fix", "fix", "head", "verify live", "dispose"]);
+    expect(checks.filter(({ check }) => check.mode === "red").map(({ check }) => check.revision))
+      .toEqual([initial, ...fixesInLedgerOrder]);
+    const projectedCheck = [virtualFix, head, entry.replacements, [second], context];
+    const ordinaryCheck = [ordinaryParent, head, undefined, [ordinaryAssertion], context];
     expect(checks.filter(({ check }) => check.mode === "fix").map(({ check }) =>
-      [check.revision, check.overlay, check.resolvedFixPaths, check.expected, check.replay])).toEqual([
-      [virtualFix, head, entry.replacements, [second], context],
-      [ordinaryParent, head, undefined, [ordinaryAssertion], context],
-    ]);
+      [check.revision, check.overlay, check.resolvedFixPaths, check.expected, check.replay]))
+      .toEqual(projectedFirst ? [projectedCheck, ordinaryCheck] : [ordinaryCheck, projectedCheck]);
+    const projectedReport = { label: projectedLabel, base: fixParent };
+    const ordinaryReport = { label: ordinaryLabel, base: ordinaryParent };
     expect(outputs).toMatchObject([{ filename: verdict, output: {
       status: "pass", problems: [],
-      replayResolutions: [{ label: "fix-1", snapshot: virtualFix }],
-      focused: { fixes: [{ label: "fix-1", base: fixParent }, { label: "fix-2", base: ordinaryParent }] },
+      replayResolutions: [{ label: projectedLabel, snapshot: virtualFix }],
+      focused: { fixes: projectedFirst ? [projectedReport, ordinaryReport] : [ordinaryReport, projectedReport] },
     } }]);
+  }
+
+  it("dispatches a declared projection and an ordinary fix to their respective parents", async () => {
+    await checkMixedFixOrder(true);
+  });
+
+  it("dispatches an ordinary fix before a later declared projection", async () => {
+    await checkMixedFixOrder(false);
   });
 
   it.each([
