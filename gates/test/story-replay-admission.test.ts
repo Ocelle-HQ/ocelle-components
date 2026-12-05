@@ -9,7 +9,7 @@ import { storyEvidenceKey } from "../lib/test-evidence.ts";
 
 type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main"
   | "wrong replacement digest" | "wrong resolved tree" | "untracked protected scope" | "stale live tracking ref"
-  | "uncontrolled source objects" | "uncontrolled source attributes";
+  | "uncontrolled source objects" | "uncontrolled source attributes" | "ordinary without declaration";
 
 function exerciseAdmission(admissionCase: AdmissionCase): string {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
@@ -73,6 +73,28 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
     expect(git("diff", "--name-only", "--diff-filter=U")).toBe(progress);
     write(progress, replacement);
     commit("integrate upstream into the tested head");
+
+    if (admissionCase === "ordinary without declaration") {
+      write(`${phase}/base.sha`, `${base}\n`);
+      const head = commit("start the ordinary replay phase");
+      const declarationFile = `${phase}/replay-resolutions.json`;
+      expect(git("ls-tree", "--full-tree", "-z", head, "--", `:(literal)${declarationFile}`)).toBe("");
+      expect(existsSync(join(source, declarationFile))).toBe(false);
+      expect(git("status", "--porcelain")).toBe("");
+      const worktrees = git("worktree", "list", "--porcelain");
+
+      const replay = openFixReplay(source, join(source, phase), head);
+      try {
+        expect(replay).toBeUndefined();
+      } finally {
+        replay?.dispose();
+      }
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      expect(git("status", "--porcelain")).toBe("");
+      expect(git("worktree", "list", "--porcelain")).toBe(worktrees);
+      expect(existsSync(join(source, "reports", "story-evidence"))).toBe(false);
+      return temp;
+    }
 
     const conflict = spawnSync("git", ["merge-tree", "--write-tree", "--no-messages", "-z", original, upstream], {
       cwd: source, env, timeout: 5000, maxBuffer: 64 * 1024,
@@ -288,4 +310,8 @@ it("rejects an empty source alternate-object marker before replay projection", (
 
 it("rejects an empty source Git attributes file before replay projection", () => {
   expect(existsSync(exerciseAdmission("uncontrolled source attributes"))).toBe(false);
+}, 15_000);
+
+it("keeps an ordinary clean phase without a replay declaration unchanged", () => {
+  expect(existsSync(exerciseAdmission("ordinary without declaration"))).toBe(false);
 }, 15_000);
