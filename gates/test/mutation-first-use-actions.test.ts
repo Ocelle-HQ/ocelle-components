@@ -90,11 +90,13 @@ function attemptArchive(name: string, log: string): Buffer {
   return Buffer.concat([local, filename, packed, descriptor, central, filename, end]);
 }
 
-function fixture(overrides: Partial<FirstUseProducerPins> = {}, credential = token) {
+function fixture(
+  overrides: Partial<FirstUseProducerPins> = {}, credential = token, archiveReceipt = fixtureArchive,
+) {
   const receipt = { arm: pins.arm, pins: { repository: pins.repository, workflow: pins.workflow, runId: "55", attempt: pins.attempt,
     prNumber: pins.pr, prHead: pins.prHead, prBase: pins.prBase, merge: pins.merge, sourceHead: pins.sourceHead,
     sourceBase: pins.sourceBase, sourceTree: pins.sourceTree, runtime: pins.runtime } };
-  const archive = fixtureArchive(Buffer.from(JSON.stringify(receipt)));
+  const archive = archiveReceipt(Buffer.from(JSON.stringify(receipt)));
   const digest = createHash("sha256").update(archive).digest("hex");
   const repository = { id: pins.repositoryId, full_name: pins.repository };
   const run = { id: pins.run, workflow_id: pins.workflowId, path: pins.workflow, run_attempt: pins.attempt,
@@ -617,4 +619,26 @@ describe("Actions jobs metadata", () => {
     expect(await truncated.collect()).toEqual({ ok: false, reason: "jobs" });
     expect(truncated.requests.map(({ path }) => path)).toEqual(requestsThroughJobs);
   });
+});
+
+it("collects a valid receipt ZIP at the inclusive archive size limit", async () => {
+  const limit = 2 * 1024 * 1024;
+  const test = fixture({}, token, (receipt) => {
+    const padding = limit - fixtureArchive(receipt).length;
+    return fixtureArchive(Buffer.concat([receipt, Buffer.alloc(padding, " ")]));
+  });
+  const result = await test.routes.get(zipBlob)?.();
+  if (result === undefined) throw new Error("expected the in-memory receipt ZIP");
+  const archive = await result.arrayBuffer();
+  expect(archive.byteLength).toBe(limit);
+  expect(test.artifact.size_in_bytes).toBe(limit);
+  test.routes.set(zipBlob, () => new Response(archive, { headers: { "content-length": String(limit) } }));
+
+  expect(await test.collect()).toEqual({
+    ok: true, run: 55, attempt: 2, job: 999, artifact: 444,
+    artifactDigest: test.artifact.digest, receipt: test.receipt,
+  });
+  expect(test.requests.slice(-4).map(({ path }) => path)).toEqual([
+    logBlob, artifactPath + "/zip", zipBlob, runPath,
+  ]);
 });
