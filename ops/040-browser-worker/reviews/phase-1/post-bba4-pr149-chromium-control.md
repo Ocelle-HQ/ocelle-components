@@ -1,0 +1,7 @@
+# PR #149 exact Chromium control
+
+GitHub Actions run 47483080195 attempt 1 tested PR head `8a3263884b4e3d054c306b743f5e74dadddf5101` at synthetic checkout `b5f4e38bbaad90ef6f958070adcba9c3f62b1a6b`, tree `d233dbff61a2d47f986da073cbde8dfe991b358f`, ordered parents `bba4a28d` and the PR head. Unit plan artifact 15916614487 is a 5,118-byte ZIP with SHA-256 `1bc8274bc6ff59eac529aac84973b250e5cf605310a86ed32f570fede82269be`. Its shard 1 entry at index 17 selects the same list-detail file and Chromium project as the historical failure.
+
+Independent review bound the [exact shard job](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47483080195/job/145558461780) to artifact 15917484104. The 40,464-byte ZIP SHA-256 is `e1208f01b48d3a4102c3b7a10c3776666614fe2d7513613f7b883287a1eef5cf`. Member `result.json` is 270,926 bytes with SHA-256 `f578be532655e48953b2409bb933449ac7efb6a928ee1407e1c1bc4aad2e24e8`. The decoded job log SHA-256 is `8fd1b19a621d00ea3b2f3c0643b68ee8960c7e6cae4a200fb7398e74aa8d817a`.
+
+All 66 planned files were present with no extra or duplicate identities. The exact list-detail case passed all 55 original test names in 28.235 seconds with no pending tests or runner errors. The shard failed in `gates-integration / gates/test/integration/test-workflow-evidence.test.ts`, with 32 failures and 13 passes. The result confirms one more observation without the original list-detail symptom. The historical shard shared only 17 project/file assignments with this shard. Causal attribution and a same-workload recurrence remain open.
