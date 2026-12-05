@@ -1,0 +1,9 @@
+# PR #149 Mutation on the real Git admission rejection candidate
+
+GitHub Actions run 47497243551 attempt 1 tested PR head `f028ea7b0f7a6a611c472484d88a615b4d9a7164` at synthetic checkout `bf40df23617f499f9831eb51ebf23bae172f0951`, tree `54c5976bce4bf42a224771181a6710f01fcf591b`, from main `bba4a28db59585c8eebb9ee4ab8c306666359428`. All 16 stock Mutation jobs returned terminal results. Five passed and 11 failed. The [aggregate](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47497243551/job/145605407299) failed after the stock plan succeeded. Its decoded log SHA-256 is `5d01284dc2ce8f9818bfc406bf3f2be28d38af953074b160f4c215fd09e9ac81`.
+
+The exact logs report 1,040 changed-line mutants and 194 findings, including 164 Survived and 30 NoCoverage. They also report 52 timeouts, 164 compile errors and three equivalence records, with no zero-mutant entries or unclassified findings. The [census](pr149-admission-negative-mutation-census.json) records the exact selectors, per-job totals, typed diagnostic differences and raw log hashes.
+
+Compared with exact previous head `d7247ff2b5a51897422a7829a145edcd9d105508` in run 47494616958 attempt 1, both production targets and all ordered selectors are byte-identical. Findings fell from 212 to 194. No new typed finding appeared in those selectors. Of the 18 previously printed finding diagnostics absent from the new finding rows, five match newly reported timeouts by path, line, operator and replacement text. The other 13 are absent from the new findings and did not match a newly printed timeout. Stock output supplies no individual kill proof or cross-run mutant identity for these comparisons. Timeouts increased from 10 to 52, including increases in green shards.
+
+This is failed required Mutation evidence for exact `f028ea7b`. The focused and cold canonical local results apply to the separately recorded local gates. Any later candidate still needs its own required hosted checks and landing review.

@@ -1,0 +1,731 @@
+{
+  "run": 47497243551,
+  "attempt": 1,
+  "pr": 149,
+  "head": "f028ea7b0f7a6a611c472484d88a615b4d9a7164",
+  "synthetic": "bf40df23617f499f9831eb51ebf23bae172f0951",
+  "tree": "54c5976bce4bf42a224771181a6710f01fcf591b",
+  "base": "bba4a28db59585c8eebb9ee4ab8c306666359428",
+  "previousRun": 47494616958,
+  "previousHead": "d7247ff2b5a51897422a7829a145edcd9d105508",
+  "orderedPlanIdentical": true,
+  "sourceBytesIdentical": true,
+  "planJob": 145602996700,
+  "planLogSha256": "533cfd744e80d38186a97b75e0fd859db0bd45175212a6120539c5b0e5420dcc",
+  "aggregateJob": 145605407299,
+  "aggregateConclusion": "failure",
+  "aggregateLogSha256": "5d01284dc2ce8f9818bfc406bf3f2be28d38af953074b160f4c215fd09e9ac81",
+  "shardConclusions": {
+    "failure": 11,
+    "success": 5
+  },
+  "totals": {
+    "changed": 1040,
+    "survived": 164,
+    "noCoverage": 30,
+    "findings": 194,
+    "timeout": 52,
+    "compileErrors": 164,
+    "equivalents": 3,
+    "zeroEntries": 0,
+    "unclassified": 0
+  },
+  "previousTotals": {
+    "changed": 1040,
+    "survived": 179,
+    "noCoverage": 33,
+    "findings": 212,
+    "timeout": 10,
+    "compileErrors": 164,
+    "equivalents": 3,
+    "zeroEntries": 0,
+    "unclassified": 0
+  },
+  "matchesNewTimeoutDiagnostic": 5,
+  "otherAbsentDiagnostics": 13,
+  "rows": [
+    {
+      "ordinal": 1,
+      "selector": "gates/bin/story-evidence.ts:2-341",
+      "changedPlanLines": 30,
+      "job": 145603095455,
+      "previousJob": 145594960184,
+      "conclusion": "failure",
+      "logSha256": "63042e5b05db61d2be952fcf18159a9b7aaf0dbb74d0efe0f940ee367ba33efb",
+      "previousLogSha256": "5c12c5b413c2ab1b67330f62f36fff66447ed01f6a17e095b17d8d9d5ce6fdfe",
+      "counts": {
+        "changed": 19,
+        "survived": 6,
+        "noCoverage": 0,
+        "findings": 6,
+        "timeout": 0,
+        "compileErrors": 0,
+        "equivalents": 1,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 19,
+        "survived": 6,
+        "noCoverage": 0,
+        "findings": 6,
+        "timeout": 0,
+        "compileErrors": 0,
+        "equivalents": 1,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [],
+      "otherAbsentDiagnostics": []
+    },
+    {
+      "ordinal": 2,
+      "selector": "gates/bin/story-evidence.ts:342-371",
+      "changedPlanLines": 30,
+      "job": 145603095411,
+      "previousJob": 145594960099,
+      "conclusion": "failure",
+      "logSha256": "8465d703ab52a615ee34c47fe6410343368a2f488c81e687313a1a9cdd035058",
+      "previousLogSha256": "6f97cf84b87b0167c4f0f9725c56f23c582e969854e2e6edc614524160875225",
+      "counts": {
+        "changed": 80,
+        "survived": 37,
+        "noCoverage": 0,
+        "findings": 37,
+        "timeout": 2,
+        "compileErrors": 6,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 80,
+        "survived": 37,
+        "noCoverage": 0,
+        "findings": 37,
+        "timeout": 2,
+        "compileErrors": 6,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [],
+      "otherAbsentDiagnostics": []
+    },
+    {
+      "ordinal": 3,
+      "selector": "gates/bin/story-evidence.ts:372-575",
+      "changedPlanLines": 30,
+      "job": 145603095460,
+      "previousJob": 145594960084,
+      "conclusion": "failure",
+      "logSha256": "f997c2bbacd6df796c77c7b5f445ad3bc3befcb0eacd81972657144921419b35",
+      "previousLogSha256": "0678c0d4b0e64382fe07fcb4037f5ba14935540eca6835bd1fd434d8a768ad3a",
+      "counts": {
+        "changed": 50,
+        "survived": 6,
+        "noCoverage": 0,
+        "findings": 6,
+        "timeout": 0,
+        "compileErrors": 11,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 50,
+        "survived": 6,
+        "noCoverage": 0,
+        "findings": 6,
+        "timeout": 0,
+        "compileErrors": 11,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [],
+      "otherAbsentDiagnostics": []
+    },
+    {
+      "ordinal": 4,
+      "selector": "gates/bin/story-evidence.ts:576-605",
+      "changedPlanLines": 30,
+      "job": 145603095442,
+      "previousJob": 145594960179,
+      "conclusion": "failure",
+      "logSha256": "924982557ce0c95bacd5de7e62df4e77dffb1d8a2158d4921bfc6f5cb581a87f",
+      "previousLogSha256": "8ff8a23c22a4c767c8dfeed796d46db1255080aa348019b27e8683dfd7dc77b6",
+      "counts": {
+        "changed": 14,
+        "survived": 3,
+        "noCoverage": 3,
+        "findings": 6,
+        "timeout": 0,
+        "compileErrors": 2,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 14,
+        "survived": 3,
+        "noCoverage": 3,
+        "findings": 6,
+        "timeout": 0,
+        "compileErrors": 2,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [],
+      "otherAbsentDiagnostics": []
+    },
+    {
+      "ordinal": 5,
+      "selector": "gates/bin/story-evidence.ts:606-635",
+      "changedPlanLines": 30,
+      "job": 145603095492,
+      "previousJob": 145594960082,
+      "conclusion": "failure",
+      "logSha256": "38f93921a16b0142ae622e4d6a76ae22853f2827e9e3ae6d90bde0da8ef43d37",
+      "previousLogSha256": "4180fe15eed6cf2f8762de437f91fa48ce282146aa9b67dd43892c2d58c087e6",
+      "counts": {
+        "changed": 60,
+        "survived": 22,
+        "noCoverage": 9,
+        "findings": 31,
+        "timeout": 1,
+        "compileErrors": 8,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 60,
+        "survived": 23,
+        "noCoverage": 9,
+        "findings": 32,
+        "timeout": 0,
+        "compileErrors": 8,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 606,
+          "operator": "StringLiteral",
+          "previousStatus": "Survived",
+          "observedStatus": "timeout",
+          "replacement": "\"\""
+        }
+      ],
+      "otherAbsentDiagnostics": []
+    },
+    {
+      "ordinal": 6,
+      "selector": "gates/bin/story-evidence.ts:636-665",
+      "changedPlanLines": 30,
+      "job": 145603095403,
+      "previousJob": 145594960083,
+      "conclusion": "failure",
+      "logSha256": "e25cac960d2e9fe7881a8a442cdd86c23ccdaf93124478c596968d8191302a43",
+      "previousLogSha256": "2f1fdedf1465b5a3e0ec2a1d34f411501033189bf24eb6bae093e4997138a556",
+      "counts": {
+        "changed": 58,
+        "survived": 12,
+        "noCoverage": 3,
+        "findings": 15,
+        "timeout": 1,
+        "compileErrors": 6,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 58,
+        "survived": 17,
+        "noCoverage": 4,
+        "findings": 21,
+        "timeout": 0,
+        "compileErrors": 6,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 648,
+          "operator": "LogicalOperator",
+          "previousStatus": "Survived",
+          "observedStatus": "timeout",
+          "replacement": "(stats === undefined || !stats.isFile() || stats.size !== committed.length) && realpathSync(filename) !== filename"
+        }
+      ],
+      "otherAbsentDiagnostics": [
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 645,
+          "operator": "BlockStatement",
+          "previousStatus": "Survived",
+          "replacement": "{}"
+        },
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 648,
+          "operator": "ConditionalExpression",
+          "previousStatus": "Survived",
+          "replacement": "false"
+        },
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 648,
+          "operator": "LogicalOperator",
+          "previousStatus": "Survived",
+          "replacement": "(stats === undefined || !stats.isFile() || stats.size !== committed.length || realpathSync(filename) !== filename) && !readFileSync(filename).equals(committed)"
+        },
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 649,
+          "operator": "StringLiteral",
+          "previousStatus": "NoCoverage",
+          "replacement": "\"\""
+        },
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 665,
+          "operator": "CallExpression",
+          "previousStatus": "Survived",
+          "replacement": ";"
+        }
+      ]
+    },
+    {
+      "ordinal": 7,
+      "selector": "gates/bin/story-evidence.ts:666-695",
+      "changedPlanLines": 30,
+      "job": 145603095443,
+      "previousJob": 145594960108,
+      "conclusion": "failure",
+      "logSha256": "2ccf785dec4ff086b0f35743beee5ad3972dd860823396817bbe3bec874402f5",
+      "previousLogSha256": "550aafbc0132c248ce87330e0c24031f87f3b8cc9d61e63ef267b649895f1ba3",
+      "counts": {
+        "changed": 79,
+        "survived": 22,
+        "noCoverage": 6,
+        "findings": 28,
+        "timeout": 1,
+        "compileErrors": 14,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 79,
+        "survived": 24,
+        "noCoverage": 6,
+        "findings": 30,
+        "timeout": 0,
+        "compileErrors": 14,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 685,
+          "operator": "ObjectLiteral",
+          "previousStatus": "Survived",
+          "observedStatus": "timeout",
+          "replacement": "{}"
+        }
+      ],
+      "otherAbsentDiagnostics": [
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 670,
+          "operator": "CallExpression",
+          "previousStatus": "Survived",
+          "replacement": ";"
+        }
+      ]
+    },
+    {
+      "ordinal": 8,
+      "selector": "gates/bin/story-evidence.ts:696-725",
+      "changedPlanLines": 30,
+      "job": 145603095444,
+      "previousJob": 145594960127,
+      "conclusion": "failure",
+      "logSha256": "37e2efb3164fdfb68368b03011097a1f0c9468ddc86c4b30e14e2e9aa629a53c",
+      "previousLogSha256": "0a3ae825eb4bdc4863488e6ab702d331b167820e8fcee72a20a10c6d0ab3b3ac",
+      "counts": {
+        "changed": 103,
+        "survived": 32,
+        "noCoverage": 7,
+        "findings": 39,
+        "timeout": 1,
+        "compileErrors": 0,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 103,
+        "survived": 33,
+        "noCoverage": 7,
+        "findings": 40,
+        "timeout": 0,
+        "compileErrors": 0,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 696,
+          "operator": "ConditionalExpression",
+          "previousStatus": "Survived",
+          "observedStatus": "timeout",
+          "replacement": "false"
+        }
+      ],
+      "otherAbsentDiagnostics": []
+    },
+    {
+      "ordinal": 9,
+      "selector": "gates/bin/story-evidence.ts:726-755",
+      "changedPlanLines": 30,
+      "job": 145603095414,
+      "previousJob": 145594960106,
+      "conclusion": "failure",
+      "logSha256": "97add7439144dcef8d7b02bd8a8e3b92d87bb32b1f2fbb55f86fbb6010c63572",
+      "previousLogSha256": "cb1524fec971097f873ed99e76692e8e483de0250d5099140bb9584b08836a5d",
+      "counts": {
+        "changed": 75,
+        "survived": 16,
+        "noCoverage": 0,
+        "findings": 16,
+        "timeout": 1,
+        "compileErrors": 3,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 75,
+        "survived": 22,
+        "noCoverage": 2,
+        "findings": 24,
+        "timeout": 0,
+        "compileErrors": 3,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 729,
+          "operator": "LogicalOperator",
+          "previousStatus": "Survived",
+          "observedStatus": "timeout",
+          "replacement": "!matchesReplayLiveMainRecord(ref, upstream) && head(source.git) !== current"
+        }
+      ],
+      "otherAbsentDiagnostics": [
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 726,
+          "operator": "BlockStatement",
+          "previousStatus": "Survived",
+          "replacement": "{}"
+        },
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 729,
+          "operator": "ConditionalExpression",
+          "previousStatus": "Survived",
+          "replacement": "false"
+        },
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 729,
+          "operator": "ConditionalExpression",
+          "previousStatus": "Survived",
+          "replacement": "false"
+        },
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 729,
+          "operator": "LogicalOperator",
+          "previousStatus": "Survived",
+          "replacement": "(!matchesReplayLiveMainRecord(ref, upstream) || head(source.git) !== current) && source.git([\"rev-parse\", \"refs/remotes/origin/main\"]).trim() !== upstream"
+        },
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 730,
+          "operator": "BlockStatement",
+          "previousStatus": "NoCoverage",
+          "replacement": "{}"
+        },
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 731,
+          "operator": "StringLiteral",
+          "previousStatus": "NoCoverage",
+          "replacement": "\"\""
+        },
+        {
+          "file": "gates/bin/story-evidence.ts",
+          "line": 734,
+          "operator": "CallExpression",
+          "previousStatus": "Survived",
+          "replacement": ";"
+        }
+      ]
+    },
+    {
+      "ordinal": 10,
+      "selector": "gates/bin/story-evidence.ts:756-934",
+      "changedPlanLines": 30,
+      "job": 145603095448,
+      "previousJob": 145594960143,
+      "conclusion": "failure",
+      "logSha256": "3bd6f6535c49ae1f447dd75b65338cad9fed563d5f40746760dec314d2d9509d",
+      "previousLogSha256": "88d09c7c28ba4d54739de9ae6082ea8c02f85eeff9de09fa6a6c0ebe8cec9b6b",
+      "counts": {
+        "changed": 44,
+        "survived": 2,
+        "noCoverage": 2,
+        "findings": 4,
+        "timeout": 0,
+        "compileErrors": 14,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 44,
+        "survived": 2,
+        "noCoverage": 2,
+        "findings": 4,
+        "timeout": 0,
+        "compileErrors": 14,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [],
+      "otherAbsentDiagnostics": []
+    },
+    {
+      "ordinal": 11,
+      "selector": "gates/bin/story-evidence.ts:935-1050",
+      "changedPlanLines": 30,
+      "job": 145603095429,
+      "previousJob": 145594960144,
+      "conclusion": "failure",
+      "logSha256": "f5267d8979f41339558c41c6ba2e0d05a41d4819e6fa6ccab3ae43d82f23a28e",
+      "previousLogSha256": "ec1c089cf713bd737e8e85e55236a6081d4bccdfd00dfb43c07802cac97d2fb9",
+      "counts": {
+        "changed": 80,
+        "survived": 6,
+        "noCoverage": 0,
+        "findings": 6,
+        "timeout": 0,
+        "compileErrors": 28,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 80,
+        "survived": 6,
+        "noCoverage": 0,
+        "findings": 6,
+        "timeout": 0,
+        "compileErrors": 28,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [],
+      "otherAbsentDiagnostics": []
+    },
+    {
+      "ordinal": 12,
+      "selector": "gates/bin/story-evidence.ts:1054-1151,gates/lib/story-replay-resolution.ts:1-30",
+      "changedPlanLines": 40,
+      "job": 145603095440,
+      "previousJob": 145594960124,
+      "conclusion": "success",
+      "logSha256": "bf6e5f9939f75f2433086c17c83020c88510ff7a7029a570c6f9e9a6f4d28cbd",
+      "previousLogSha256": "adf08056dea7d18373faa8bf29d0a0f38f21f630f4d506a56fb30f19b8813701",
+      "counts": {
+        "changed": 110,
+        "survived": 0,
+        "noCoverage": 0,
+        "findings": 0,
+        "timeout": 18,
+        "compileErrors": 35,
+        "equivalents": 2,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 110,
+        "survived": 0,
+        "noCoverage": 0,
+        "findings": 0,
+        "timeout": 8,
+        "compileErrors": 35,
+        "equivalents": 2,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [],
+      "otherAbsentDiagnostics": []
+    },
+    {
+      "ordinal": 13,
+      "selector": "gates/lib/story-replay-resolution.ts:31-60",
+      "changedPlanLines": 30,
+      "job": 145603095483,
+      "previousJob": 145594960104,
+      "conclusion": "success",
+      "logSha256": "3e799db3aa34a9b5ac3680a55b1fef0c7f825fa87386942e95ffc5a76d49c96a",
+      "previousLogSha256": "9a9351f733f0c09534ebfa3f82f74eb46576048df8219bad6d5e3d190afc6269",
+      "counts": {
+        "changed": 96,
+        "survived": 0,
+        "noCoverage": 0,
+        "findings": 0,
+        "timeout": 3,
+        "compileErrors": 16,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 96,
+        "survived": 0,
+        "noCoverage": 0,
+        "findings": 0,
+        "timeout": 0,
+        "compileErrors": 16,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [],
+      "otherAbsentDiagnostics": []
+    },
+    {
+      "ordinal": 14,
+      "selector": "gates/lib/story-replay-resolution.ts:61-90",
+      "changedPlanLines": 30,
+      "job": 145603095457,
+      "previousJob": 145594960152,
+      "conclusion": "success",
+      "logSha256": "3e119de6e384aa1f8efebdae7bcda24c2a34ccda9d098c686ec755ba55257a96",
+      "previousLogSha256": "91b62702776723381b01ecf5c45e078847cf2dda2f2e4875b2875d0c9f40f003",
+      "counts": {
+        "changed": 74,
+        "survived": 0,
+        "noCoverage": 0,
+        "findings": 0,
+        "timeout": 23,
+        "compileErrors": 11,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 74,
+        "survived": 0,
+        "noCoverage": 0,
+        "findings": 0,
+        "timeout": 0,
+        "compileErrors": 11,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [],
+      "otherAbsentDiagnostics": []
+    },
+    {
+      "ordinal": 15,
+      "selector": "gates/lib/story-replay-resolution.ts:91-120",
+      "changedPlanLines": 30,
+      "job": 145603095518,
+      "previousJob": 145594960137,
+      "conclusion": "success",
+      "logSha256": "f815fe89e48bad75a6397689958326e027c8d369fd5319bdb41796f73bc7de27",
+      "previousLogSha256": "7808755de34f0d40979ee03e865059fb2e3f7332cf3d3dd0db2aa893b3d6efde",
+      "counts": {
+        "changed": 94,
+        "survived": 0,
+        "noCoverage": 0,
+        "findings": 0,
+        "timeout": 1,
+        "compileErrors": 10,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 94,
+        "survived": 0,
+        "noCoverage": 0,
+        "findings": 0,
+        "timeout": 0,
+        "compileErrors": 10,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [],
+      "otherAbsentDiagnostics": []
+    },
+    {
+      "ordinal": 16,
+      "selector": "gates/lib/story-replay-resolution.ts:121-122",
+      "changedPlanLines": 2,
+      "job": 145603095435,
+      "previousJob": 145594960110,
+      "conclusion": "success",
+      "logSha256": "812cfcc4d7f4c9f5e294013f9ec2dba5fee947f2af1edd62a80a2adbca1f862c",
+      "previousLogSha256": "ca50d4320fa2aef7043c81d471716beaa0ddda9921b7e9cdea48f3333a68ea56",
+      "counts": {
+        "changed": 4,
+        "survived": 0,
+        "noCoverage": 0,
+        "findings": 0,
+        "timeout": 0,
+        "compileErrors": 0,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "previousCounts": {
+        "changed": 4,
+        "survived": 0,
+        "noCoverage": 0,
+        "findings": 0,
+        "timeout": 0,
+        "compileErrors": 0,
+        "equivalents": 0,
+        "zeroEntries": 0,
+        "unclassified": 0
+      },
+      "matchesNewTimeoutDiagnostic": [],
+      "otherAbsentDiagnostics": []
+    }
+  ]
+}
