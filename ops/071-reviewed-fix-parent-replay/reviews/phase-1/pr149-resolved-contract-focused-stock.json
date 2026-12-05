@@ -1,0 +1,123 @@
+{
+  "head": "00eff2a8fb3776cd62d7101d3221dc53d96c55b2",
+  "tree": "8d1a1ce90f8f69e330334ed8a7fe982b491d6d88",
+  "launcherSha256": "7214ec8e1e13e35ae9aa2bf5770a82ac9d71a79c6708dcd13d25a802c9ee34a5",
+  "exit": 0,
+  "stockUnit": {
+    "revision": "00eff2a8fb3776cd62d7101d3221dc53d96c55b2",
+    "index": 0,
+    "errors": [],
+    "files": [
+      {
+        "project": "gates",
+        "file": "gates/test/story-replay-admission.test.ts",
+        "state": "passed",
+        "errors": [],
+        "durationMs": 2752.323146,
+        "tests": [
+          {
+            "name": "admits, projects and disposes an exact fix-parent conflict with real Git",
+            "state": "passed",
+            "errors": []
+          },
+          {
+            "name": "rejects a stale declared conflict stage before projecting the fix",
+            "state": "passed",
+            "errors": []
+          },
+          {
+            "name": "rejects an equal-length working edit to the reviewed replacement",
+            "state": "passed",
+            "errors": []
+          },
+          {
+            "name": "rejects a moved live bare main while source pins still match",
+            "state": "passed",
+            "errors": []
+          },
+          {
+            "name": "rejects a wrong digest for the exact committed replacement bytes",
+            "state": "passed",
+            "errors": []
+          },
+          {
+            "name": "rejects an incorrect resolved tree with the exact replacement paths",
+            "state": "passed",
+            "errors": []
+          }
+        ]
+      }
+    ]
+  },
+  "scopedLint": {
+    "code": {
+      "file": "gates/test/story-replay-admission.test.ts",
+      "config": "eslint.config.ts",
+      "errors": 0,
+      "warnings": 0,
+      "fatalErrors": 0
+    },
+    "test": {
+      "file": "gates/test/story-replay-admission.test.ts",
+      "config": "eslint.test.config.ts",
+      "errors": 0,
+      "warnings": 0,
+      "fatalErrors": 0
+    }
+  },
+  "inputBlobs": {
+    "gates/bin/test.ts": "73c2c578bee1c308185449f7bf26be29472493d6",
+    "gates/reporters/unit-test-inventory.ts": "1a4180796d7d8dba47aa1fc395090534be0b43f0",
+    "gates/bin/lint.ts": "31b97b524b8bef137eb515e6e9270fc1b2923edb",
+    "gates/bin/test-lint.ts": "8f8e77cab04a92645353743a3a054e758dd3dc5c",
+    "eslint.config.ts": "211811915a3b4d9cd001777fb459b5c7b1e68daf",
+    "eslint.test.config.ts": "3731a5f7884a9228b950af5a57c1dbfe4303132e",
+    "vitest.config.ts": "17893af3f8df99853603ce595573c5b5a46fe60d",
+    "package.json": "52a8c80dd778f714f3978a49ec9cd070882d513b",
+    "pnpm-lock.yaml": "7b883ac9dbdd3866f907a7102f401575bb1f1a69",
+    "pnpm-workspace.yaml": "93cd2244eca3e6ae132e347714e1fac4e7205989",
+    "gates/bin/setup-offline.ts": "f50618504abce3a06cdc77aa63d4a1898fa4009b",
+    "gates/bin/story-evidence.ts": "d2b320a6a7af08e7dce7689470b6cc92195ab8cd",
+    "gates/lib/story-replay-resolution.ts": "57b9a6b10e872767070065e3e109a7f85b19c4e1",
+    "gates/test/story-replay-admission.test.ts": "4121a605cb463ea34eb5de6d00b7bb2b3b91efbc"
+  },
+  "liveRefs": {
+    "refs/heads/archive/codex/backlog-handoff-2026-12-04/111-op071-decoder-extraction": "8a3263884b4e3d054c306b743f5e74dadddf5101",
+    "refs/heads/archive/codex/backlog-handoff-2026-12-04/111-op071-fix1-first-red": "a5c151c521ff36a1a82e7c5e2cd58f6f0533a7e5",
+    "refs/pull/149/head": "32dca810ad4e5e8fa9a0b9ec1603644568447124",
+    "refs/heads/codex/61-op069-resume": "35289e3389099623d27069a7ef06ad5ae9c49d79",
+    "refs/heads/main": "bba4a28db59585c8eebb9ee4ab8c306666359428",
+    "refs/pull/136/head": "6a47b304bb67e51dbebdc7e2847b7bbf1e2e4749",
+    "refs/pull/139/head": "1387e580b987f4c4dbfa6b0099fabd6f21cf490e",
+    "refs/pull/149/merge": "78841384a203b52a1dcfdb8f4e737a4abdbd32e3"
+  },
+  "offlineSetup": "setup: installed offline; Chromium at /usr/bin/chromium",
+  "cleanup": {
+    "processesDrained": true,
+    "privateWorktreeAndRuntimeRemoved": true,
+    "originalWorktreeRegistrationsPreserved": true
+  },
+  "rawSha256": {
+    "setup.log": "eff89b87505df836af4ab979e1523bd30e3a17f88503276bdb4a79f8c47b1df8",
+    "regression.stdout": "15c436e850a133c47a206510f47447740cace867d082754676bfc9af1c1384bd",
+    "regression.stderr": "d6ac2424d93fa1ac567771b011fbe510c523ae96ee7d6507bf7692d26b6b1df4",
+    "actual-inventory.json": "f76ddefc7a9c5671c17e8a75a6264a90bfbd64bb1bdc50409439bb871a6f8a5b",
+    "expected-titles.tsv": "6abd51b56955264a45045eb1028304dd844001c412c51a78532e2daf464cf758",
+    "actual-titles.tsv": "6abd51b56955264a45045eb1028304dd844001c412c51a78532e2daf464cf758",
+    "selected-inputs.tsv": "7b6060457cff8ac49871e2ef3dda69445fdabb230bcc13b183af0f1202934bd6",
+    "pnpm-offline-config.txt": "862aaa68855957b993916e3a03cec76d2e0b32a4ac2ba6647da6f311f891440d",
+    "live-pins-before": "5d892913c56c68fa112a0077345f61cacb7f665ff1d2daa775a124bf59c076df",
+    "live-pins-after": "5d892913c56c68fa112a0077345f61cacb7f665ff1d2daa775a124bf59c076df",
+    "scoped-lint.json": "8b608bc6fa614330a401ddc7a0352744a8c9e702c0ea0777c61ab0ea4900cdd1",
+    "scoped-lint.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "scoped-test-lint.json": "8b608bc6fa614330a401ddc7a0352744a8c9e702c0ea0777c61ab0ea4900cdd1",
+    "scoped-test-lint.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "disk-before-scoped-lint": "1f9e432d74a3707ceb1e21fb36bf738097f28f6a556c56d8a3577b970ac5809d",
+    "cleanup-complete": "e6f106f56473a13a077729a8d28ddd269fcce89d8c90b229ee408918bee93e6c",
+    "exit-status": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "supervisor-drained": "4abd528c97dad7e6c6b6dfb0288f9b755f6f76588d638ee886cb743b9cb06d8a",
+    "supervisor-probe-verified": "c61745a9e61a11ff7bbd6509bb2d1c10ef05af9477abfd6a1a1bd837e047b5c8",
+    "worktrees-before-cleanup": "031c595f3576cee6eab46c6187a992117fb2e722040f1996f94a6cdf1f7a46ad",
+    "worktrees-after-cleanup": "031c595f3576cee6eab46c6187a992117fb2e722040f1996f94a6cdf1f7a46ad"
+  }
+}
