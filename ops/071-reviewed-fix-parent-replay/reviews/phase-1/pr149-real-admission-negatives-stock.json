@@ -1,0 +1,76 @@
+{
+  "head": "f028ea7b0f7a6a611c472484d88a615b4d9a7164",
+  "tree": "54c5976bce4bf42a224771181a6710f01fcf591b",
+  "launcherSha256": "4f423e3d892a981bd565edb78e0dd3017a5fec1bd42265effa403b2efdd7d28a",
+  "stockUnit": {
+    "revision": "f028ea7b0f7a6a611c472484d88a615b4d9a7164",
+    "index": 0,
+    "errors": [],
+    "files": [
+      {
+        "project": "gates",
+        "file": "gates/test/story-replay-admission.test.ts",
+        "state": "passed",
+        "errors": [],
+        "durationMs": 1454.2128709999997,
+        "tests": [
+          {
+            "name": "admits, projects and disposes an exact fix-parent conflict with real Git",
+            "state": "passed",
+            "errors": []
+          },
+          {
+            "name": "rejects a stale declared conflict stage before projecting the fix",
+            "state": "passed",
+            "errors": []
+          },
+          {
+            "name": "rejects an equal-length working edit to the reviewed replacement",
+            "state": "passed",
+            "errors": []
+          },
+          {
+            "name": "rejects a moved live bare main while source pins still match",
+            "state": "passed",
+            "errors": []
+          }
+        ]
+      }
+    ]
+  },
+  "scopedLint": {
+    "file": "gates/test/story-replay-admission.test.ts",
+    "errors": 0,
+    "warnings": 0,
+    "fatalErrors": 0
+  },
+  "inputBlobs": {
+    "gates/bin/test.ts": "73c2c578bee1c308185449f7bf26be29472493d6",
+    "gates/reporters/unit-test-inventory.ts": "1a4180796d7d8dba47aa1fc395090534be0b43f0",
+    "gates/bin/lint.ts": "31b97b524b8bef137eb515e6e9270fc1b2923edb",
+    "eslint.config.ts": "211811915a3b4d9cd001777fb459b5c7b1e68daf",
+    "vitest.config.ts": "17893af3f8df99853603ce595573c5b5a46fe60d",
+    "package.json": "52a8c80dd778f714f3978a49ec9cd070882d513b",
+    "pnpm-lock.yaml": "7b883ac9dbdd3866f907a7102f401575bb1f1a69",
+    "pnpm-workspace.yaml": "93cd2244eca3e6ae132e347714e1fac4e7205989",
+    "gates/bin/setup-offline.ts": "f50618504abce3a06cdc77aa63d4a1898fa4009b",
+    "gates/bin/story-evidence.ts": "d2b320a6a7af08e7dce7689470b6cc92195ab8cd",
+    "gates/lib/story-replay-resolution.ts": "57b9a6b10e872767070065e3e109a7f85b19c4e1",
+    "gates/test/story-replay-admission.test.ts": "c5569809912e9780a2a0767c4f18ccc40419c96e"
+  },
+  "exit": 0,
+  "cleanupVerified": true,
+  "rawSha256": {
+    "actual-inventory.json": "ca6bd02261306946f0aced8bddae094bf1aeb333b8dd8e257765d53f3d714a10",
+    "scoped-lint.json": "6aac33416d0f8962faab2476bae691c764e35eb2a5ca8718b03a577f72069f92",
+    "regression.stdout": "8461eacd544c16555a738a540d3c65c1fcfea489099454a3577948e1c6993a05",
+    "regression.stderr": "d6ac2424d93fa1ac567771b011fbe510c523ae96ee7d6507bf7692d26b6b1df4",
+    "setup.log": "eff89b87505df836af4ab979e1523bd30e3a17f88503276bdb4a79f8c47b1df8",
+    "pnpm-offline-config.txt": "862aaa68855957b993916e3a03cec76d2e0b32a4ac2ba6647da6f311f891440d",
+    "live-pins-before": "9e891ffeff9f86d4aa8ee836bcb8aa01344a8f22a82486b3a830979f7903f17d",
+    "live-pins-after": "9e891ffeff9f86d4aa8ee836bcb8aa01344a8f22a82486b3a830979f7903f17d",
+    "exit-status": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "cleanup-complete": "e6f106f56473a13a077729a8d28ddd269fcce89d8c90b229ee408918bee93e6c",
+    "supervisor-drained": "4abd528c97dad7e6c6b6dfb0288f9b755f6f76588d638ee886cb743b9cb06d8a"
+  }
+}
