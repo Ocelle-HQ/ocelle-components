@@ -1,0 +1,35 @@
+{
+  "archiveBytes": 2302701,
+  "archiveEndpoint": "https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-linux.zip",
+  "archiveSha256Observed": "ee986434d158f74fb5d9c5ff1092026ceedb63f324fe90b5be89460926b7b679",
+  "asset": "ffmpeg",
+  "authentication": "HTTPS, pinned authority and length, same-run independent interval equality; no publisher checksum",
+  "bodyRedirects": [
+    "https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-linux.zip"
+  ],
+  "freeBeforeBody": 3510444032,
+  "freeWithBody": 3508137984,
+  "headRedirects": [
+    "https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-linux.zip"
+  ],
+  "intervalRedirects": [
+    "https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-linux.zip"
+  ],
+  "officialInterval": [
+    2237144,
+    2302700
+  ],
+  "officialStart": "https://cdn.playwright.dev/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-linux.zip",
+  "referenceOnly": true,
+  "selectedMember": {
+    "archiveMember": "ffmpeg-linux",
+    "archiveTotalUncompressed": 5296998,
+    "bytes": 5270472,
+    "crc32FromVerifiedZip": "36f42cf8",
+    "sha256": "e829f7f8c497178109f4a388247b778a86637bf075d7bba5834c797a9d61a269",
+    "unixMode": "100755",
+    "zipEntries": 2
+  },
+  "tailBytes": 65557,
+  "tailSha256Observed": "f8b483d3080fd4035147385912c7373189e973d76aa367a97a6231ccfb41f842"
+}
