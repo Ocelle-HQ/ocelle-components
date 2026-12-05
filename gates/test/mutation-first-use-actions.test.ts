@@ -123,11 +123,11 @@ function fixture() {
     [logBlob, () => new Response(log)], [zipBlob, () => new Response(new Uint8Array(archive).buffer)],
   ]);
   const requests: { url: string; path: string; method: string | undefined; auth: string | null; redirect: RequestRedirect | undefined }[] = [];
-  const fetcher: typeof globalThis.fetch = async (input, init) => {
-    const url = new URL(String(input));
+  const fetcher: typeof globalThis.fetch = (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
     const path = url.hostname === "api.github.com" ? url.pathname + url.search : url.href;
     requests.push({ url: url.href, path, method: init?.method, auth: new Headers(init?.headers).get("authorization"), redirect: init?.redirect });
-    return routes.get(path)?.() ?? new Response("", { status: 404 });
+    return Promise.resolve(routes.get(path)?.() ?? new Response("", { status: 404 }));
   };
   return { collect: () => collectFirstUseActions(pins, checkout, { token, fetch: fetcher }), routes, requests, repository, run, job, artifact, receipt, log };
 }

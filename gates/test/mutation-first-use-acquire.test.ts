@@ -27,13 +27,13 @@ function tools() {
       base_commit: { sha: sourceBase }, merge_base_commit: { sha: sourceBase }, status: "ahead",
     }],
   ]);
-  const fetcher = vi.fn<typeof globalThis.fetch>(async (url, init) => {
-    const target = new URL(String(url));
+  const fetcher = vi.fn<typeof globalThis.fetch>((url, init) => {
+    const target = new URL(url instanceof Request ? url.url : url);
     expect(target.origin).toBe("https://api.github.com");
     expect(init).toMatchObject({ method: "GET", credentials: "omit", redirect: "error" });
     expect(new Headers(init?.headers).get("authorization")).toBe("Bearer fixture-token");
     const route = target.pathname.replace(/^\/repos\/Ocelle-HQ\/ocelle-components/, "") + target.search;
-    return Response.json(routes.get(route));
+    return Promise.resolve(Response.json(routes.get(route)));
   });
   const collect = vi.fn().mockResolvedValue({
     ok: true, run: 55, attempt: 2, job: 81, artifact: 82, artifactDigest: "sha256:" + "d".repeat(64),
