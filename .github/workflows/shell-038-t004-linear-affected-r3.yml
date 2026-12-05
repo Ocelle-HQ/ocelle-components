@@ -1,0 +1,332 @@
+name: Shell 038 T004 affected Plants evidence
+on:
+  push:
+    branches: [ci/038-t004-linear-affected-r3]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SUBJECT: be87feddf8b96ba15319340ca7dce144cb9d6ad6
+  SUBJECT_TREE: b6eadb8de7aed57ec41a41d0eab0d865da069725
+  PHASE_BASE: 1451b45ba68a5780693d69935e8a87f9c7419fc6
+  HISTORICAL_REF: refs/heads/038-shell-chrome-alignment
+  CARRIER_REF: refs/heads/ci/038-t004-linear-affected-r3
+  CARRIER_PATH: .github/workflows/shell-038-t004-linear-affected-r3.yml
+  OCELLE_VISUAL_ENGINE: both
+jobs:
+  affected:
+    name: Shell T004 exact affected Plants
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind workflow carrier
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $SUBJECT"
+          test "$(git diff --name-status "$SUBJECT" HEAD)" = "$(printf 'A\t%s' "$CARRIER_PATH")"
+          receipt="$RUNNER_TEMP/t004-affected-receipt"
+          mkdir "$receipt"
+          printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$CARRIER_PATH" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$GITHUB_JOB" "$SUBJECT" "$SUBJECT_TREE" "$PHASE_BASE" "$HISTORICAL_REF" >"$receipt/identity.txt"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: be87feddf8b96ba15319340ca7dce144cb9d6ad6
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind subject and historical base
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t004-affected-receipt"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test "$(git rev-parse --is-shallow-repository)" = false
+          test "$(cat specs/038-shell-chrome-alignment/reviews/phase-1/base.sha)" = "$PHASE_BASE"
+          git merge-base --is-ancestor "$PHASE_BASE" "$SUBJECT"
+          test "$(git rev-list --count "$PHASE_BASE..$SUBJECT")" = 6
+          test -z "$(git rev-list --merges "$PHASE_BASE..$SUBJECT")"
+          test -z "$(git status --porcelain)"
+          refs="$(git ls-remote --refs --exit-code origin "$HISTORICAL_REF" "$CARRIER_REF")"
+          test "$(awk -v ref="$HISTORICAL_REF" '$2==ref {print $1}' <<<"$refs")" = "$SUBJECT"
+          test "$(awk -v ref="$CARRIER_REF" '$2==ref {print $1}' <<<"$refs")" = "$GITHUB_SHA"
+          LC_ALL=C sort -k2,2 <<<"$refs" >"$receipt/live-refs-before.tsv"
+          git diff --name-only --no-renames --no-ext-diff --relative -z "$PHASE_BASE" -- >"$receipt/changed-paths.z"
+          git diff-tree --no-commit-id --name-only --no-renames -r -z "$PHASE_BASE" "$SUBJECT" >"$receipt/committed-changed-paths.z"
+          cmp -- "$receipt/changed-paths.z" "$receipt/committed-changed-paths.z"
+          git ls-tree HEAD -- .node-version pnpm-lock.yaml .github/actions/setup/action.yml .github/workflows/ci.yml \
+            gates/bin/plants.ts gates/gates.json storybook/visual/container.json >"$receipt/tracked-inputs.tsv"
+          test "$(git rev-parse HEAD:pnpm-lock.yaml)" = 023d382918ffc7c3f093db424bafc986574d3243
+          test "$(git rev-parse HEAD:.github/actions/setup/action.yml)" = 3c8211a282364e46895d9bdc0d173f85402fddbf
+          test "$(git rev-parse HEAD:gates/bin/plants.ts)" = aa6b4bd96feaf6f310191c35c62ea3f8be223ca1
+          test "$(git rev-parse HEAD:storybook/visual/container.json)" = 4a0bfa4163abe3246b66b5c4bd2bb1631ca94854
+
+      - name: Allocate hosted disk as in the historical Plants shard
+        run: |
+          df -PB1 / /tmp >"$RUNNER_TEMP/t004-affected-receipt/disk-before.txt"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -PB1 / /tmp >"$RUNNER_TEMP/t004-affected-receipt/disk-after-cleanup.txt"
+
+      - uses: ./.github/actions/setup
+
+      - name: Capture historical tools and repeat the stock selection check
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t004-affected-receipt"
+          test "$(node --version)" = v26.13.0
+          test "$(pnpm --version)" = 12.16.1
+          test -z "$(git status --porcelain)"
+          printf '%s\n' "$OCELLE_VISUAL_ENGINE" >"$receipt/engine-mode.txt"
+          cp storybook/visual/container.json "$receipt/container.json"
+          probe="$RUNNER_TEMP/t004-carrier-tools.sh"
+          cat >"$probe" <<'TOOLS'
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          test "$GITHUB_JOB" = affected
+          test "$(git rev-parse HEAD HEAD^{tree})" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          test "$(uname -s)/$(uname -m)" = Linux/x86_64
+          test "$OCELLE_VISUAL_ENGINE" = both
+          for variable in DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH \
+            CONTAINER_HOST CONTAINER_CONNECTION CONTAINERS_CONF CONTAINERS_CONF_OVERRIDE PODMAN_CONNECTIONS_CONF; do
+            test -z "${!variable-}"
+          done
+          test "$(docker context show)" = default
+          test "$(docker context inspect default --format '{{(index .Endpoints "docker").Host}}')" = unix:///var/run/docker.sock
+          read -r remote podman_server < <(podman info --format '{{.Host.ServiceIsRemote}} {{.Version.Version}}')
+          test "$remote" = false
+          test -n "$podman_server"
+          printf '%s\n' "docker-context=default" "docker-endpoint=unix:///var/run/docker.sock" "podman-local=true"
+          printf '%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" "$SUBJECT"
+          for tool in node pnpm docker podman skopeo; do
+            executable="$(realpath "$(command -v "$tool")")"
+            test -f "$executable" && test -x "$executable"
+            printf '%s\t%s\t' "$tool" "$executable"
+            sha256sum "$executable" | awk '{print $1}'
+          done
+          node --version
+          pnpm --version
+          docker version --format '{{.Client.Version}} {{.Server.Version}}'
+          printf 'Podman server %s\n' "$podman_server"
+          skopeo --version
+          TOOLS
+          sha256sum "$probe" >"$receipt/tools-probe.sha256"
+          bash "$probe" >"$receipt/tools-before.tsv"
+          cat >"$receipt/expected-affected.txt" <<'NAMES'
+          axe/pass-repository
+          brand-rules/repository-values
+          contrast/repository-values
+          manifest/break-missing
+          manifest/break-not-json
+          manifest/fail-lost-attribute
+          manifest/fail-stale-property
+          manifest/fail-undescribed-attribute
+          manifest/fail-undescribed-css-part
+          manifest/fail-undescribed-css-property
+          manifest/fail-undescribed-event
+          manifest/fail-undescribed-property
+          manifest/fail-undescribed-slot
+          manifest/pass-reordered
+          manifest/pass-repository
+          storybook-build/pass-repository
+          visual/fail-missing-baseline
+          visual/fail-one-pixel
+          visual/fail-same-pixels-other-bytes
+          visual/fail-token-changed
+          visual/pass-repository
+          NAMES
+          printf '%s  %s\n' 84e06672ff3aa01349537b703177b50e55ff9ee1d07ac41eae7d946bf8b525aa "$receipt/expected-affected.txt" | sha256sum --check --status
+          status=0
+          pnpm --silent run gate:plants -- --affected "$PHASE_BASE" --list >"$receipt/list.stdout" 2>"$receipt/list.stderr" || status=$?
+          printf '%s\n' "$status" >"$receipt/list.exit"
+          test "$status" = 0
+          grep -Ex "plants: affected since $PHASE_BASE: 21 of [0-9]+ plants selected, none judged \(--list\)" "$receipt/list.stdout"
+          sed -nE 's|^note: affected: ([^,]+), by packages/elements/src/ocelle-top-bar\.ts$|\1|p' "$receipt/list.stderr" | LC_ALL=C sort >"$receipt/list-selected.txt"
+          test "$(wc -l <"$receipt/list.stderr")" -eq 21
+          cmp -- "$receipt/expected-affected.txt" "$receipt/list-selected.txt"
+
+      - name: Judge the stock affected Plants in one run
+        timeout-minutes: 180
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t004-affected-receipt"
+          df -PB1 / /tmp >"$receipt/disk-before-affected.txt"
+          test "$(git rev-parse HEAD HEAD^{tree})" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-immediate-before.z"
+          test ! -s "$receipt/status-immediate-before.z"
+          git ls-files --stage -z >"$receipt/index-immediate-before.z"
+          git ls-tree -r -z "$SUBJECT" >"$receipt/tree-immediate-before.z"
+          git ls-files --others --exclude-standard -z >"$receipt/untracked-immediate-before.z"
+          test ! -s "$receipt/untracked-immediate-before.z"
+          git diff --name-only --no-renames --no-ext-diff --relative -z "$PHASE_BASE" -- >"$receipt/changed-immediate-before.z"
+          cmp -- "$receipt/committed-changed-paths.z" "$receipt/changed-immediate-before.z"
+          python3 - "$receipt" <<'CUSTODY'
+          from pathlib import Path
+          import sys
+
+          p = Path(sys.argv[1])
+          def records(name):
+              entries = (p / name).read_bytes().split(b"\0")
+              if entries.pop() != b"":
+                  raise ValueError(f"{name}: missing final NUL")
+              return [entry.split(b"\t", 1) for entry in entries]
+
+          tree = records("tree-immediate-before.z")
+          index = records("index-immediate-before.z")
+          if len(tree) != len(index) or not tree:
+              raise ValueError("wrong tracked inventory size")
+          projected = {}
+          for metadata, path in tree:
+              mode, kind, oid = metadata.split()
+              if kind != b"blob" or path in projected:
+                  raise ValueError("unexpected tree entry")
+              projected[path] = (mode, oid, b"0")
+          observed = {}
+          for metadata, path in index:
+              if path in observed:
+                  raise ValueError("duplicate or unmerged index path")
+              observed[path] = tuple(metadata.split())
+          if observed != projected:
+              raise ValueError("the tracked index differs from the exact subject")
+          (p / "tracked-count.txt").write_text(f"{len(tree)}\n")
+          CUSTODY
+          date -u +%FT%TZ >"$receipt/affected-started.txt"
+          status=0
+          pnpm run gate:plants -- --affected "$PHASE_BASE" >"$receipt/affected.stdout" 2>"$receipt/affected.stderr" || status=$?
+          printf '%s\n' "$status" >"$receipt/affected.exit"
+          date -u +%FT%TZ >"$receipt/affected-ended.txt"
+          cat "$receipt/affected.stdout"
+          cat "$receipt/affected.stderr" >&2
+          test "$status" = 0
+          grep -Ex "plants: affected since $PHASE_BASE: 21 of [0-9]+ plants judged, every plant as expected; not the Plants check" "$receipt/affected.stdout"
+          sed -nE 's|^note: affected: ([^,]+), by packages/elements/src/ocelle-top-bar\.ts$|\1|p' "$receipt/affected.stderr" | LC_ALL=C sort >"$receipt/actual-selected.txt"
+          sed -nE 's|^note: plant time: ([^:]+): [0-9]+(\.[0-9]+)? s$|\1|p' "$receipt/affected.stderr" | LC_ALL=C sort >"$receipt/actual-timed.txt"
+          cmp -- "$receipt/expected-affected.txt" "$receipt/actual-selected.txt"
+          cmp -- "$receipt/expected-affected.txt" "$receipt/actual-timed.txt"
+          if grep -E '^plants: (skipped|not run|could not run)' "$receipt/affected.stderr"; then exit 1; fi
+
+      - name: Verify the two engine image records
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t004-affected-receipt"
+          image="$(jq -er '.image' storybook/visual/container.json)"
+          digest="$(jq -er '.digest | select(test("^sha256:[a-f0-9]{64}$"))' storybook/visual/container.json)"
+          reference="$image@$digest"
+          skopeo inspect --raw "docker://$reference" >"$receipt/skopeo-manifest.json"
+          printf '%s  %s\n' "${digest#sha256:}" "$receipt/skopeo-manifest.json" | sha256sum --check --status
+          docker image inspect "$reference" | jq -e 'map({Id,RepoDigests,Os,Architecture})' >"$receipt/docker-image.json"
+          podman image inspect "$reference" | jq -e 'map({Id,Digest,RepoDigests,Os,Architecture})' >"$receipt/podman-image.json"
+          python3 - "$receipt" "$reference" "$digest" <<'IMAGES'
+          import json
+          from pathlib import Path
+          import re
+          import sys
+
+          p = Path(sys.argv[1])
+          reference, digest = sys.argv[2:]
+          results = {}
+          for engine in ("docker", "podman"):
+              rows = json.loads((p / f"{engine}-image.json").read_bytes())
+              if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+                  raise ValueError(f"{engine}: expected one image record")
+              row = rows[0]
+              image_id = row.get("Id")
+              if (row.get("Os"), row.get("Architecture")) != ("linux", "amd64") or not isinstance(image_id, str) or not re.fullmatch(r"(?:sha256:)?[a-f0-9]{64}", image_id):
+                  raise ValueError(f"{engine}: wrong image platform or ID")
+              verified = []
+              absent = []
+              if engine == "podman":
+                  direct = row.get("Digest")
+                  if direct is None or direct == "":
+                      absent.append("Digest")
+                  elif direct == digest:
+                      verified.append("Digest")
+                  else:
+                      raise ValueError("podman: wrong direct manifest digest")
+              named = row.get("RepoDigests")
+              if named is None or named == []:
+                  absent.append("RepoDigests")
+              elif (isinstance(named, list) and all(isinstance(item, str) for item in named)
+                    and reference in named and len(named) == len(set(named))):
+                  verified.append("RepoDigests")
+              else:
+                  raise ValueError(f"{engine}: nonempty RepoDigests did not bind the exact named pin")
+              results[engine] = {"imageId": image_id, "platform": "linux/amd64",
+                                 "digestState": "verified" if verified else "not-reported-by-engine",
+                                 "verifiedFields": verified, "absentFields": absent}
+          (p / "engine-digest-observations.json").write_text(json.dumps({
+              "expectedReference": reference, "rawManifestDigestVerified": digest, "engines": results,
+          }, indent=2) + "\n")
+          IMAGES
+          probe="$RUNNER_TEMP/t004-carrier-tools.sh"
+          sha256sum --check --status "$receipt/tools-probe.sha256"
+          bash "$probe" >"$receipt/tools-after.tsv"
+          cmp -- "$receipt/tools-before.tsv" "$receipt/tools-after.tsv"
+
+      - name: Recheck subject, live references and disk
+        if: always()
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t004-affected-receipt"
+          df -PB1 / /tmp >"$receipt/disk-after.txt"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          refs="$(git ls-remote --refs --exit-code origin "$HISTORICAL_REF" "$CARRIER_REF")"
+          LC_ALL=C sort -k2,2 <<<"$refs" >"$receipt/live-refs-after.tsv"
+          cmp -- "$receipt/live-refs-before.tsv" "$receipt/live-refs-after.tsv"
+
+      - name: Seal successful stock evidence after the final pins
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t004-affected-receipt"
+          cmp -- "$receipt/live-refs-before.tsv" "$receipt/live-refs-after.tsv"
+          test "$(cat "$receipt/affected.exit")" = 0
+          test -s "$receipt/engine-digest-observations.json" && test -s "$receipt/tools-after.tsv"
+          printf '%s\n' "all 21 stock affected Plants judged as expected" >"$receipt/terminal-success.txt"
+          (cd "$receipt" && sha256sum -- *.exit *.json *.sha256 *.stderr *.stdout *.tsv *.txt *.z > SHA256SUMS)
+
+      - name: Retain bounded affected evidence
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-t004-linear-affected-r3-be87fedd-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/t004-affected-receipt/*.txt
+            ${{ runner.temp }}/t004-affected-receipt/*.tsv
+            ${{ runner.temp }}/t004-affected-receipt/*.z
+            ${{ runner.temp }}/t004-affected-receipt/*.json
+            ${{ runner.temp }}/t004-affected-receipt/*.stdout
+            ${{ runner.temp }}/t004-affected-receipt/*.stderr
+            ${{ runner.temp }}/t004-affected-receipt/*.exit
+            ${{ runner.temp }}/t004-affected-receipt/tools-probe.sha256
+            ${{ runner.temp }}/t004-affected-receipt/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Retain partial diagnostics when the job did not pass
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-t004-linear-affected-r3-incomplete-be87fedd-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/t004-affected-receipt/identity.txt
+            ${{ runner.temp }}/t004-affected-receipt/disk-*.txt
+            ${{ runner.temp }}/t004-affected-receipt/live-refs-*.tsv
+            ${{ runner.temp }}/t004-affected-receipt/tools-before.tsv
+            ${{ runner.temp }}/t004-affected-receipt/list.*
+            ${{ runner.temp }}/t004-affected-receipt/affected.*
+            ${{ runner.temp }}/t004-affected-receipt/affected-started.txt
+            ${{ runner.temp }}/t004-affected-receipt/affected-ended.txt
+          if-no-files-found: warn
+          retention-days: 7
