@@ -1,0 +1,14 @@
+diff --git a/gates/lib/mutation/first-use-actions.ts b/gates/lib/mutation/first-use-actions.ts
+index 2d4bc145a..6a0fd802f 100644
+--- a/gates/lib/mutation/first-use-actions.ts
++++ b/gates/lib/mutation/first-use-actions.ts
+@@ -109 +109 @@ function makeReader(options: FirstUseActionsOptions) {
+-      return undefined;
++      // A failed request or body read yields no response bytes.
+@@ -110,0 +111 @@ function makeReader(options: FirstUseActionsOptions) {
++    return undefined;
+@@ -125 +126 @@ function makeReader(options: FirstUseActionsOptions) {
+-        return undefined;
++        // Invalid UTF-8 or JSON yields no metadata.
+@@ -126,0 +128 @@ function makeReader(options: FirstUseActionsOptions) {
++      return undefined;

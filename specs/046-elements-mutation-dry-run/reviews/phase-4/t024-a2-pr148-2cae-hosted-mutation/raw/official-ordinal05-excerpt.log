@@ -1,0 +1,39 @@
+945	2026-12-05T12:03:51.2488758Z HEAD is now at 01e3afe5a Merge 2cae72a1e5fccbbffe92a47dbbef757cec2ec58c into bba4a28db59585c8eebb9ee4ab8c306666359428
+1147	2026-12-05T12:04:09.2803607Z $ node gates/bin/mutation.ts -- --base bba4a28db59585c8eebb9ee4ab8c306666359428 --files gates/lib/mutation/first-use-actions.ts:121-150
+1149	2026-12-05T12:08:19.7211146Z gates/lib/mutation/first-use-actions.ts:121: mutation: compile-error: StringLiteral: replaced by ""
+1150	2026-12-05T12:08:19.7212390Z gates/lib/mutation/first-use-actions.ts:122: mutation: compile-error: BooleanLiteral: replaced by Buffer.isBuffer(body)
+1151	2026-12-05T12:08:19.7215009Z gates/lib/mutation/first-use-actions.ts:122: mutation: compile-error: ConditionalExpression: replaced by true
+1152	2026-12-05T12:08:19.7216717Z gates/lib/mutation/first-use-actions.ts:122: mutation: compile-error: ConditionalExpression: replaced by false
+1153	2026-12-05T12:08:19.7218450Z gates/lib/mutation/first-use-actions.ts:136: mutation: compile-error: ArrayDeclaration: replaced by ["Stryker was here"]
+1154	2026-12-05T12:08:19.7220112Z gates/lib/mutation/first-use-actions.ts:139: mutation: compile-error: ConditionalExpression: replaced by false
+1155	2026-12-05T12:08:19.7221276Z gates/lib/mutation/first-use-actions.ts:142: mutation: compile-error: OptionalChaining: replaced by response.total_count
+1156	2026-12-05T12:08:19.7222211Z gates/lib/mutation/first-use-actions.ts:143: mutation: compile-error: OptionalChaining: replaced by response[key]
+1157	2026-12-05T12:08:19.7223699Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: ConditionalExpression: replaced by true
+1158	2026-12-05T12:08:19.7224773Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: ConditionalExpression: replaced by false
+1159	2026-12-05T12:08:19.7226520Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: LogicalOperator: replaced by (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0 || count > pageLimit * pageSize || total !== undefined && count !== total || !Array.isArray(items)) && items.length > pageSize
+1160	2026-12-05T12:08:19.7228223Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: ConditionalExpression: replaced by false
+1161	2026-12-05T12:08:19.7229919Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: LogicalOperator: replaced by (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0 || count > pageLimit * pageSize || total !== undefined && count !== total) && !Array.isArray(items)
+1162	2026-12-05T12:08:19.7231379Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: ConditionalExpression: replaced by false
+1163	2026-12-05T12:08:19.7232822Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: LogicalOperator: replaced by (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0 || count > pageLimit * pageSize) && total !== undefined && count !== total
+1164	2026-12-05T12:08:19.7234971Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: ConditionalExpression: replaced by false
+1165	2026-12-05T12:08:19.7236323Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: LogicalOperator: replaced by (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) && count > pageLimit * pageSize
+1166	2026-12-05T12:08:19.7237573Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: ConditionalExpression: replaced by false
+1167	2026-12-05T12:08:19.7239025Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: LogicalOperator: replaced by (typeof count !== "number" || !Number.isSafeInteger(count)) && count < 0
+1168	2026-12-05T12:08:19.7240170Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: ConditionalExpression: replaced by false
+1169	2026-12-05T12:08:19.7241306Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: LogicalOperator: replaced by typeof count !== "number" && !Number.isSafeInteger(count)
+1170	2026-12-05T12:08:19.7242343Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: ConditionalExpression: replaced by false
+1171	2026-12-05T12:08:19.7245470Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: EqualityOperator: replaced by typeof count === "number"
+1172	2026-12-05T12:08:19.7247102Z gates/lib/mutation/first-use-actions.ts:144: mutation: compile-error: StringLiteral: replaced by ""
+1173	2026-12-05T12:08:19.7248724Z gates/lib/mutation/first-use-actions.ts:145: mutation: compile-error: BooleanLiteral: replaced by Array.isArray(items)
+1174	2026-12-05T12:08:19.7250802Z gates/lib/mutation/first-use-actions.ts:149: mutation: compile-error: ConditionalExpression: replaced by true
+1175	2026-12-05T12:08:19.7252607Z gates/lib/mutation/first-use-actions.ts:149: mutation: compile-error: ConditionalExpression: replaced by false
+1176	2026-12-05T12:08:19.7254912Z gates/lib/mutation/first-use-actions.ts:149: mutation: compile-error: LogicalOperator: replaced by (seen === undefined || !isId(seen.id)) && ids.has(seen.id)
+1177	2026-12-05T12:08:19.7257072Z gates/lib/mutation/first-use-actions.ts:149: mutation: compile-error: ConditionalExpression: replaced by false
+1178	2026-12-05T12:08:19.7259092Z gates/lib/mutation/first-use-actions.ts:149: mutation: compile-error: LogicalOperator: replaced by seen === undefined && !isId(seen.id)
+1179	2026-12-05T12:08:19.7261104Z gates/lib/mutation/first-use-actions.ts:149: mutation: compile-error: ConditionalExpression: replaced by false
+1180	2026-12-05T12:08:19.7263176Z gates/lib/mutation/first-use-actions.ts:149: mutation: compile-error: EqualityOperator: replaced by seen !== undefined
+1181	2026-12-05T12:08:19.7265073Z gates/lib/mutation/first-use-actions.ts:149: mutation: compile-error: BooleanLiteral: replaced by isId(seen.id)
+1182	2026-12-05T12:08:19.7266883Z gates/lib/mutation/first-use-actions.ts:144: mutation: ConditionalExpression: Survived: replaced by false
+1183	2026-12-05T12:08:19.7268667Z gates/lib/mutation/first-use-actions.ts:144: mutation: ConditionalExpression: Survived: replaced by false
+1184	2026-12-05T12:08:19.7270465Z gates/lib/mutation/first-use-actions.ts:145: mutation: ConditionalExpression: Survived: replaced by false
+1185	2026-12-05T12:08:19.7272335Z mutation: 3 findings in 1 changed file (56 mutants on changed lines; 0 timeouts, 33 compile errors, 0 zero-mutant entries)
