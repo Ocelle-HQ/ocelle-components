@@ -5259,6 +5259,15 @@
               "type": {
                 "text": "\"vertical\" | \"horizontal\" | undefined"
               }
+            },
+            {
+              "default": "false",
+              "description": "Places the divider one item gap before the bottom group when both groups are present in a vertical rail.\nReflected as `divider-at-end`.",
+              "fieldName": "dividerAtEnd",
+              "name": "divider-at-end",
+              "type": {
+                "text": "boolean"
+              }
             }
           ],
           "cssParts": [],
@@ -5289,6 +5298,18 @@
               "reflects": true,
               "type": {
                 "text": "\"vertical\" | \"horizontal\" | undefined"
+              }
+            },
+            {
+              "attribute": "divider-at-end",
+              "default": "false",
+              "description": "Places the divider one item gap before the bottom group when both groups are present in a vertical rail.\nReflected as `divider-at-end`.",
+              "kind": "field",
+              "name": "dividerAtEnd",
+              "privacy": "public",
+              "reflects": true,
+              "type": {
+                "text": "boolean"
               }
             }
           ],

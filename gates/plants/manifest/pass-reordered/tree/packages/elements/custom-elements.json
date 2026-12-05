@@ -5303,6 +5303,18 @@
               "description": "The layout direction, set by the page or a shell: `vertical` (a column) or `horizontal` (a row that wraps). Not\nset, or any other value, is vertical; the element never changes it itself. Reflected.",
               "default": "undefined",
               "attribute": "orientation"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "reflects": true,
+              "privacy": "public",
+              "name": "dividerAtEnd",
+              "kind": "field",
+              "description": "Places the divider one item gap before the bottom group when both groups are present in a vertical rail.\nReflected as `divider-at-end`.",
+              "default": "false",
+              "attribute": "divider-at-end"
             }
           ],
           "kind": "class",
@@ -5329,6 +5341,15 @@
               "fieldName": "orientation",
               "description": "The layout direction, set by the page or a shell: `vertical` (a column) or `horizontal` (a row that wraps). Not\nset, or any other value, is vertical; the element never changes it itself. Reflected.",
               "default": "undefined"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "name": "divider-at-end",
+              "fieldName": "dividerAtEnd",
+              "description": "Places the divider one item gap before the bottom group when both groups are present in a vertical rail.\nReflected as `divider-at-end`.",
+              "default": "false"
             }
           ]
         }
