@@ -1,0 +1,48 @@
+{
+  "head": "2cae72a1e5fccbbffe92a47dbbef757cec2ec58c",
+  "stockStatus": "pass",
+  "supervisorExit": 0,
+  "wrapperExit": 1,
+  "successSeal": false,
+  "preciseFailure": "outer verifier equality on an ordered downstream cache key",
+  "rawPath": "/workspace/scratch/pr40-reader-catch-fallthrough-canonical-run.C3pUEx5K",
+  "parentPath": "/workspace/scratch/pr40-broken-job-json-canonical-run.QjYFlhlg",
+  "records": {
+    "red": {
+      "priorInput": "9932668d24290ab352d98cdda23880d20997f26d0eb44a7ae968253b1a1e5c97",
+      "currentInput": "9932668d24290ab352d98cdda23880d20997f26d0eb44a7ae968253b1a1e5c97",
+      "assertionCount": 140,
+      "sameAssertionOrder": false,
+      "sameAssertionMultiset": true,
+      "sameSelected": true,
+      "resumed": false
+    },
+    "base": {
+      "priorInput": "95f0d7bfe46e2eb1f4fa6f837d298614aded41116369244f2215e7eed0ffcc8e",
+      "currentInput": "76d7ef046524642073dfb8501ce4cda0a5f775e764e233e0aa4d8eba22e6392d",
+      "assertionCount": 0,
+      "sameAssertionOrder": true,
+      "sameAssertionMultiset": true,
+      "sameSelected": true,
+      "resumed": false
+    },
+    "scaffold": {
+      "priorInput": "3173095e2f1586bda174ca348565d75ebbe9e9ce72f4435f6b33610eac234afd",
+      "currentInput": "a729933c3b53a1e916e4eef79ecb343f4fba1dc60a1c11e1fd091f636376e7c8",
+      "assertionCount": 140,
+      "sameAssertionOrder": false,
+      "sameAssertionMultiset": true,
+      "sameSelected": true,
+      "resumed": false
+    },
+    "head": {
+      "priorInput": "7bb7e65f6f199c91be39040c6fc5236060e0beee222ee2ee17f6f3cb9c61d679",
+      "currentInput": "7439525b042f4aea07244848342d38aa58798e7fc5eaaf2ab238f4bd2cd7239a",
+      "assertionCount": 0,
+      "sameAssertionOrder": true,
+      "sameAssertionMultiset": true,
+      "sameSelected": true,
+      "resumed": false
+    }
+  }
+}

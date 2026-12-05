@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/pr40-reader-catch-fallthrough-canonical.h6108F3y/verify.py", line 36, in <module>
+    assert focused[mode]["input"] == source_parent["focused"][mode]["input"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
