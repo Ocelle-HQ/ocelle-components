@@ -1,0 +1,630 @@
+{
+  "run": 47477834407,
+  "attempt": 1,
+  "head": "3d5cb2edf03a760dd177d7b56967af18cc13562d",
+  "merge": "09dd69701fceecfce656c2dfb39c93ad50b09748",
+  "limitSeconds": 570,
+  "aboveLimit": {
+    "whole": 62,
+    "gate": 43,
+    "wholeMinusCleanup": 43
+  },
+  "shards": [
+    {
+      "shard": 1,
+      "job": 145541569908,
+      "whole": 185,
+      "cleanup": 56,
+      "gate": 97,
+      "wholeMinusCleanup": 129
+    },
+    {
+      "shard": 2,
+      "job": 145541569926,
+      "whole": 202,
+      "cleanup": 55,
+      "gate": 119,
+      "wholeMinusCleanup": 147
+    },
+    {
+      "shard": 3,
+      "job": 145541569961,
+      "whole": 252,
+      "cleanup": 123,
+      "gate": 107,
+      "wholeMinusCleanup": 129
+    },
+    {
+      "shard": 4,
+      "job": 145541569987,
+      "whole": 266,
+      "cleanup": 109,
+      "gate": 128,
+      "wholeMinusCleanup": 157
+    },
+    {
+      "shard": 5,
+      "job": 145541569985,
+      "whole": 206,
+      "cleanup": 126,
+      "gate": 52,
+      "wholeMinusCleanup": 80
+    },
+    {
+      "shard": 6,
+      "job": 145541570045,
+      "whole": 193,
+      "cleanup": 165,
+      "gate": 4,
+      "wholeMinusCleanup": 28
+    },
+    {
+      "shard": 7,
+      "job": 145541570088,
+      "whole": 125,
+      "cleanup": 101,
+      "gate": 2,
+      "wholeMinusCleanup": 24
+    },
+    {
+      "shard": 8,
+      "job": 145541569930,
+      "whole": 146,
+      "cleanup": 119,
+      "gate": 1,
+      "wholeMinusCleanup": 27
+    },
+    {
+      "shard": 9,
+      "job": 145541569947,
+      "whole": 103,
+      "cleanup": 75,
+      "gate": 1,
+      "wholeMinusCleanup": 28
+    },
+    {
+      "shard": 10,
+      "job": 145541569948,
+      "whole": 1177,
+      "cleanup": 115,
+      "gate": 1034,
+      "wholeMinusCleanup": 1062
+    },
+    {
+      "shard": 11,
+      "job": 145541569982,
+      "whole": 1200,
+      "cleanup": 99,
+      "gate": 1079,
+      "wholeMinusCleanup": 1101
+    },
+    {
+      "shard": 12,
+      "job": 145541570001,
+      "whole": 1123,
+      "cleanup": 49,
+      "gate": 1053,
+      "wholeMinusCleanup": 1074
+    },
+    {
+      "shard": 13,
+      "job": 145541569957,
+      "whole": 1071,
+      "cleanup": 112,
+      "gate": 936,
+      "wholeMinusCleanup": 959
+    },
+    {
+      "shard": 14,
+      "job": 145541569984,
+      "whole": 928,
+      "cleanup": 66,
+      "gate": 838,
+      "wholeMinusCleanup": 862
+    },
+    {
+      "shard": 15,
+      "job": 145541570011,
+      "whole": 1024,
+      "cleanup": 63,
+      "gate": 936,
+      "wholeMinusCleanup": 961
+    },
+    {
+      "shard": 16,
+      "job": 145541570051,
+      "whole": 1183,
+      "cleanup": 113,
+      "gate": 1046,
+      "wholeMinusCleanup": 1070
+    },
+    {
+      "shard": 17,
+      "job": 145541570056,
+      "whole": 1163,
+      "cleanup": 101,
+      "gate": 1039,
+      "wholeMinusCleanup": 1062
+    },
+    {
+      "shard": 18,
+      "job": 145541569956,
+      "whole": 1125,
+      "cleanup": 44,
+      "gate": 1056,
+      "wholeMinusCleanup": 1081
+    },
+    {
+      "shard": 19,
+      "job": 145541570020,
+      "whole": 1175,
+      "cleanup": 99,
+      "gate": 1048,
+      "wholeMinusCleanup": 1076
+    },
+    {
+      "shard": 20,
+      "job": 145541570067,
+      "whole": 907,
+      "cleanup": 59,
+      "gate": 825,
+      "wholeMinusCleanup": 848
+    },
+    {
+      "shard": 21,
+      "job": 145541570033,
+      "whole": 1167,
+      "cleanup": 63,
+      "gate": 1081,
+      "wholeMinusCleanup": 1104
+    },
+    {
+      "shard": 22,
+      "job": 145541570032,
+      "whole": 1168,
+      "cleanup": 107,
+      "gate": 1038,
+      "wholeMinusCleanup": 1061
+    },
+    {
+      "shard": 23,
+      "job": 145541569996,
+      "whole": 1064,
+      "cleanup": 126,
+      "gate": 913,
+      "wholeMinusCleanup": 938
+    },
+    {
+      "shard": 24,
+      "job": 145541570128,
+      "whole": 1044,
+      "cleanup": 63,
+      "gate": 950,
+      "wholeMinusCleanup": 981
+    },
+    {
+      "shard": 25,
+      "job": 145541569994,
+      "whole": 1144,
+      "cleanup": 67,
+      "gate": 1047,
+      "wholeMinusCleanup": 1077
+    },
+    {
+      "shard": 26,
+      "job": 145541570173,
+      "whole": 1244,
+      "cleanup": 115,
+      "gate": 1095,
+      "wholeMinusCleanup": 1129
+    },
+    {
+      "shard": 27,
+      "job": 145541570154,
+      "whole": 1084,
+      "cleanup": 36,
+      "gate": 1027,
+      "wholeMinusCleanup": 1048
+    },
+    {
+      "shard": 28,
+      "job": 145541570117,
+      "whole": 1149,
+      "cleanup": 54,
+      "gate": 1064,
+      "wholeMinusCleanup": 1095
+    },
+    {
+      "shard": 29,
+      "job": 145541570143,
+      "whole": 1021,
+      "cleanup": 67,
+      "gate": 928,
+      "wholeMinusCleanup": 954
+    },
+    {
+      "shard": 30,
+      "job": 145541570152,
+      "whole": 1176,
+      "cleanup": 102,
+      "gate": 1049,
+      "wholeMinusCleanup": 1074
+    },
+    {
+      "shard": 31,
+      "job": 145541570145,
+      "whole": 1109,
+      "cleanup": 145,
+      "gate": 934,
+      "wholeMinusCleanup": 964
+    },
+    {
+      "shard": 32,
+      "job": 145541570070,
+      "whole": 1139,
+      "cleanup": 86,
+      "gate": 1030,
+      "wholeMinusCleanup": 1053
+    },
+    {
+      "shard": 33,
+      "job": 145541570196,
+      "whole": 1182,
+      "cleanup": 104,
+      "gate": 1048,
+      "wholeMinusCleanup": 1078
+    },
+    {
+      "shard": 34,
+      "job": 145541570115,
+      "whole": 1160,
+      "cleanup": 187,
+      "gate": 949,
+      "wholeMinusCleanup": 973
+    },
+    {
+      "shard": 35,
+      "job": 145541570183,
+      "whole": 1262,
+      "cleanup": 144,
+      "gate": 1088,
+      "wholeMinusCleanup": 1118
+    },
+    {
+      "shard": 36,
+      "job": 145541570165,
+      "whole": 1109,
+      "cleanup": 44,
+      "gate": 1040,
+      "wholeMinusCleanup": 1065
+    },
+    {
+      "shard": 37,
+      "job": 145541570252,
+      "whole": 1097,
+      "cleanup": 36,
+      "gate": 1038,
+      "wholeMinusCleanup": 1061
+    },
+    {
+      "shard": 38,
+      "job": 145541570239,
+      "whole": 1127,
+      "cleanup": 53,
+      "gate": 1053,
+      "wholeMinusCleanup": 1074
+    },
+    {
+      "shard": 39,
+      "job": 145541570276,
+      "whole": 1169,
+      "cleanup": 96,
+      "gate": 1049,
+      "wholeMinusCleanup": 1073
+    },
+    {
+      "shard": 40,
+      "job": 145541570364,
+      "whole": 991,
+      "cleanup": 124,
+      "gate": 844,
+      "wholeMinusCleanup": 867
+    },
+    {
+      "shard": 41,
+      "job": 145541570215,
+      "whole": 1440,
+      "cleanup": 55,
+      "gate": 1361,
+      "wholeMinusCleanup": 1385
+    },
+    {
+      "shard": 42,
+      "job": 145541570218,
+      "whole": 947,
+      "cleanup": 114,
+      "gate": 808,
+      "wholeMinusCleanup": 833
+    },
+    {
+      "shard": 43,
+      "job": 145541570160,
+      "whole": 1191,
+      "cleanup": 109,
+      "gate": 1055,
+      "wholeMinusCleanup": 1082
+    },
+    {
+      "shard": 44,
+      "job": 145541570257,
+      "whole": 1128,
+      "cleanup": 52,
+      "gate": 1054,
+      "wholeMinusCleanup": 1076
+    },
+    {
+      "shard": 45,
+      "job": 145541570258,
+      "whole": 1139,
+      "cleanup": 168,
+      "gate": 936,
+      "wholeMinusCleanup": 971
+    },
+    {
+      "shard": 46,
+      "job": 145541570227,
+      "whole": 1193,
+      "cleanup": 86,
+      "gate": 1080,
+      "wholeMinusCleanup": 1107
+    },
+    {
+      "shard": 47,
+      "job": 145541570265,
+      "whole": 1239,
+      "cleanup": 130,
+      "gate": 1082,
+      "wholeMinusCleanup": 1109
+    },
+    {
+      "shard": 48,
+      "job": 145541570269,
+      "whole": 1088,
+      "cleanup": 115,
+      "gate": 948,
+      "wholeMinusCleanup": 973
+    },
+    {
+      "shard": 49,
+      "job": 145541570201,
+      "whole": 1047,
+      "cleanup": 76,
+      "gate": 943,
+      "wholeMinusCleanup": 971
+    },
+    {
+      "shard": 50,
+      "job": 145541570185,
+      "whole": 1070,
+      "cleanup": 112,
+      "gate": 933,
+      "wholeMinusCleanup": 958
+    },
+    {
+      "shard": 51,
+      "job": 145541570315,
+      "whole": 1185,
+      "cleanup": 105,
+      "gate": 1054,
+      "wholeMinusCleanup": 1080
+    },
+    {
+      "shard": 52,
+      "job": 145541570459,
+      "whole": 1193,
+      "cleanup": 88,
+      "gate": 1077,
+      "wholeMinusCleanup": 1105
+    },
+    {
+      "shard": 53,
+      "job": 145541570333,
+      "whole": 86,
+      "cleanup": 60,
+      "gate": 0,
+      "wholeMinusCleanup": 26
+    },
+    {
+      "shard": 54,
+      "job": 145541570390,
+      "whole": 87,
+      "cleanup": 55,
+      "gate": 2,
+      "wholeMinusCleanup": 32
+    },
+    {
+      "shard": 55,
+      "job": 145541570300,
+      "whole": 155,
+      "cleanup": 118,
+      "gate": 1,
+      "wholeMinusCleanup": 37
+    },
+    {
+      "shard": 56,
+      "job": 145541570298,
+      "whole": 609,
+      "cleanup": 139,
+      "gate": 448,
+      "wholeMinusCleanup": 470
+    },
+    {
+      "shard": 57,
+      "job": 145541570387,
+      "whole": 536,
+      "cleanup": 67,
+      "gate": 446,
+      "wholeMinusCleanup": 469
+    },
+    {
+      "shard": 58,
+      "job": 145541570353,
+      "whole": 659,
+      "cleanup": 104,
+      "gate": 525,
+      "wholeMinusCleanup": 555
+    },
+    {
+      "shard": 59,
+      "job": 145541570309,
+      "whole": 599,
+      "cleanup": 54,
+      "gate": 521,
+      "wholeMinusCleanup": 545
+    },
+    {
+      "shard": 60,
+      "job": 145541570440,
+      "whole": 668,
+      "cleanup": 129,
+      "gate": 517,
+      "wholeMinusCleanup": 539
+    },
+    {
+      "shard": 61,
+      "job": 145541570293,
+      "whole": 624,
+      "cleanup": 138,
+      "gate": 458,
+      "wholeMinusCleanup": 486
+    },
+    {
+      "shard": 62,
+      "job": 145541570367,
+      "whole": 600,
+      "cleanup": 49,
+      "gate": 522,
+      "wholeMinusCleanup": 551
+    },
+    {
+      "shard": 63,
+      "job": 145541570395,
+      "whole": 612,
+      "cleanup": 72,
+      "gate": 516,
+      "wholeMinusCleanup": 540
+    },
+    {
+      "shard": 64,
+      "job": 145541570359,
+      "whole": 596,
+      "cleanup": 73,
+      "gate": 498,
+      "wholeMinusCleanup": 523
+    },
+    {
+      "shard": 65,
+      "job": 145541573533,
+      "whole": 554,
+      "cleanup": 72,
+      "gate": 457,
+      "wholeMinusCleanup": 482
+    },
+    {
+      "shard": 66,
+      "job": 145541573014,
+      "whole": 615,
+      "cleanup": 54,
+      "gate": 530,
+      "wholeMinusCleanup": 561
+    },
+    {
+      "shard": 67,
+      "job": 145541573015,
+      "whole": 602,
+      "cleanup": 112,
+      "gate": 461,
+      "wholeMinusCleanup": 490
+    },
+    {
+      "shard": 68,
+      "job": 145541572965,
+      "whole": 609,
+      "cleanup": 53,
+      "gate": 534,
+      "wholeMinusCleanup": 556
+    },
+    {
+      "shard": 69,
+      "job": 145541572967,
+      "whole": 582,
+      "cleanup": 69,
+      "gate": 489,
+      "wholeMinusCleanup": 513
+    },
+    {
+      "shard": 70,
+      "job": 145541573035,
+      "whole": 576,
+      "cleanup": 42,
+      "gate": 507,
+      "wholeMinusCleanup": 534
+    },
+    {
+      "shard": 71,
+      "job": 145541572964,
+      "whole": 610,
+      "cleanup": 56,
+      "gate": 523,
+      "wholeMinusCleanup": 554
+    },
+    {
+      "shard": 72,
+      "job": 145541573121,
+      "whole": 610,
+      "cleanup": 81,
+      "gate": 502,
+      "wholeMinusCleanup": 529
+    },
+    {
+      "shard": 73,
+      "job": 145541573131,
+      "whole": 654,
+      "cleanup": 106,
+      "gate": 521,
+      "wholeMinusCleanup": 548
+    },
+    {
+      "shard": 74,
+      "job": 145541573028,
+      "whole": 698,
+      "cleanup": 171,
+      "gate": 496,
+      "wholeMinusCleanup": 527
+    },
+    {
+      "shard": 75,
+      "job": 145541572973,
+      "whole": 608,
+      "cleanup": 56,
+      "gate": 527,
+      "wholeMinusCleanup": 552
+    },
+    {
+      "shard": 76,
+      "job": 145541573077,
+      "whole": 563,
+      "cleanup": 76,
+      "gate": 463,
+      "wholeMinusCleanup": 487
+    },
+    {
+      "shard": 77,
+      "job": 145541573005,
+      "whole": 670,
+      "cleanup": 108,
+      "gate": 532,
+      "wholeMinusCleanup": 562
+    }
+  ]
+}
