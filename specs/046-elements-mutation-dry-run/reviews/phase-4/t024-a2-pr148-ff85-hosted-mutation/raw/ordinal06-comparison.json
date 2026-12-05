@@ -1,0 +1,33 @@
+{
+  "prior": {
+    "job": 145686922259,
+    "decodedSHA256": "b2ac6c885987b765bfca74b1d6f63d370e3eb17c62a8d0dd8d5205ccc8619648",
+    "findings": 8,
+    "changedRows": 88,
+    "Timeout": 0,
+    "CompileError": 21,
+    "zeroEntries": 0,
+    "Survived": 8,
+    "NoCoverage": 0
+  },
+  "current": {
+    "job": 145694936804,
+    "decodedSHA256": "258424c2bea70aff378e6101b17d150f8e740a01f92f0f6419f6ff4ef084c6bb",
+    "findings": 7,
+    "changedRows": 88,
+    "Timeout": 0,
+    "CompileError": 21,
+    "zeroEntries": 0,
+    "Survived": 7,
+    "NoCoverage": 0
+  },
+  "removed": [
+    [
+      170,
+      "EqualityOperator",
+      "Survived",
+      "replaced by artifact.size_in_bytes < zipLimit"
+    ]
+  ],
+  "added": []
+}
