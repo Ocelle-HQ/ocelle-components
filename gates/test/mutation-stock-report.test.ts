@@ -12,6 +12,7 @@ vi.mock(import("../lib/spawn.ts"), () => ({ runTool: vi.fn() }));
 
 const element = "packages/elements/src/owned.ts";
 const gate = "gates/lib/owned.ts";
+const secondGate = "gates/lib/secondary.ts";
 const source = "export const owned = true;\n";
 
 describe("mutation report ownership by mode", () => {
@@ -52,10 +53,11 @@ describe("stock report file lifecycle through the ordinary entry point", () => {
     const root = await mkdtemp(join(tmpdir(), "ocelle-stock-report-"));
     const alias = join(root, reportPath);
     const report = strykerReport({ [gate]: [mutant("owned", 1, "Survived")] });
-    const fake = fakeGit(newFilesDiff({ [gate]: 1 }));
+    const fake = fakeGit(newFilesDiff({ [gate]: 1, [secondGate]: 1 }));
     try {
       await mkdir(join(root, "gates", "lib"), { recursive: true });
       await writeFile(join(root, gate), source);
+      await writeFile(join(root, secondGate), source);
       vi.mocked(runTool).mockImplementation(async (command, args, cwd) => {
         if (command === "git") return fake(args);
         const [driver, binary, owned, ...rest] = args;
@@ -63,7 +65,7 @@ describe("stock report file lifecycle through the ordinary entry point", () => {
           command: process.execPath,
           cwd: root,
           binary: join(root, "node_modules", "@stryker-mutator", "core", "bin", "stryker.js"),
-          rest: ["run", "stryker.config.json", "--mutate", `${gate}:1-1`],
+          rest: ["run", "stryker.config.json", "--mutate", `${gate}:1-1,${secondGate}:1-1`],
         });
         if (driver === undefined || owned === undefined) throw new Error("Missing private stock arguments");
         const directory = dirname(owned);
