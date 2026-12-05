@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { dirname, join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import { runCheck } from "../bin/story-evidence.ts";
 import type { CheckTools } from "../bin/story-evidence.ts";
 import type { ToolRun } from "../lib/spawn.ts";
-import type { StoryEvidence } from "../lib/test-evidence.ts";
+import { storyEvidenceKey, type StoryEvidence } from "../lib/test-evidence.ts";
 
 const root = "/workspace/story-replay";
 const temp = "/tmp/ocelle-story-sample";
@@ -184,7 +184,12 @@ describe("cold replay boundaries", () => {
       workerReport: { evidence: red, selected },
       workerRun: outcome(0, `using ${tested}/test\n`, `from ${root}/gates\n`),
     });
-    expect(await runCheck(request, setup, tools)).toEqual({ evidence: red, selected, input: key, seconds: 0.75, resumed: false });
+    const install = vi.fn<CheckTools["setup"]>(tools.setup);
+    const worker = vi.fn<CheckTools["worker"]>(tools.worker);
+    expect(await runCheck(request, setup, { ...tools, setup: install, worker }))
+      .toEqual({ evidence: red, selected, input: key, seconds: 0.75, resumed: false });
+    expect(install.mock.calls).toStrictEqual([[setup, tested]]);
+    expect(worker.mock.calls).toStrictEqual([[tested, inputFile, outputFile]]);
     expect(events.slice(0, 8)).toEqual([
       { operation: "key", args: [request, setup] },
       { operation: "readJson", args: [cache] },
@@ -437,4 +442,116 @@ it("refuses a replay destination with two local inode links", async () => {
   } finally {
     rmSync(worktree, { force: true, recursive: true });
   }
+});
+
+describe("material used by a projected fix", () => {
+  const cases = [
+    { change: "none", point: "accepted", expectedSetup: 1, expectedWorker: 1 },
+    { change: "overlay bytes", point: "before setup", expectedSetup: 0, expectedWorker: 0 },
+    { change: "aliased parent", point: "before setup", expectedSetup: 0, expectedWorker: 0 },
+    { change: "executable file", point: "before setup", expectedSetup: 0, expectedWorker: 0 },
+    { change: "missing file", point: "before setup", expectedSetup: 0, expectedWorker: 0 },
+    { change: "setup bytes", point: "after setup", expectedSetup: 1, expectedWorker: 0 },
+    { change: "setup HEAD", point: "after setup", expectedSetup: 1, expectedWorker: 0 },
+    { change: "worker bytes", point: "after worker", expectedSetup: 1, expectedWorker: 1 },
+    { change: "replacement at the size limit", point: "accepted", expectedSetup: 1, expectedWorker: 1, bytes: 512 * 1024 },
+    { change: "replacement one byte over the size limit", point: "before setup", expectedSetup: 0, expectedWorker: 0, bytes: 512 * 1024 + 1 },
+  ] as const;
+
+  it.each(cases)("$change yields $point", async (testCase) => {
+    const { change, point, expectedSetup, expectedWorker } = testCase;
+    const { createHash } = await import("node:crypto");
+    const scratch = realpathSync(mkdtempSync(join(tmpdir(), "story-fix-material-")));
+    const worktreeParent = join(scratch, "replay");
+    const worktree = join(worktreeParent, "checkout");
+    const path = change === "overlay bytes" ? changed : "src/progress.ts";
+    const destination = join(worktree, path);
+    const original = "bytes" in testCase ? `${"x".repeat(testCase.bytes - 1)}\n` : "reviewed\n";
+    const different = "modified\n";
+    const sha256 = createHash("sha256").update(original).digest("hex");
+    const blob = createHash("sha1").update(`blob ${String(Buffer.byteLength(original))}\0`).update(original).digest("hex");
+    const overlay = "b".repeat(40);
+    let worktreeHead = revision;
+    const { tools, records, logText, events } = fixture({ reusable: true });
+    const install = vi.fn<CheckTools["setup"]>(() => {
+      if (change === "setup bytes") writeFileSync(destination, different);
+      if (change === "setup HEAD") worktreeHead = overlay;
+      return Promise.resolve(outcome());
+    });
+    const worker = vi.fn<CheckTools["worker"]>((_cwd, _input, output) => {
+      records.set(output, { evidence: red, selected });
+      if (change === "worker bytes") writeFileSync(destination, different);
+      return Promise.resolve(outcome(0, "observed worker output\n"));
+    });
+    const workerEnvironment = { CI: "true" };
+    const replay: NonNullable<Check["replay"]> = {
+      identity: "exact projected fix manifest",
+      workerEnvironment,
+      git: (args) => {
+        if (args[0] !== "worktree") throw new Error("expected a replay worktree operation");
+        if (args[1] === "add") {
+          if (change === "aliased parent") {
+            mkdirSync(join(worktree, "resolved"), { recursive: true });
+            symlinkSync("resolved", dirname(destination), "dir");
+          } else {
+            mkdirSync(dirname(destination), { recursive: true });
+          }
+          if (change !== "missing file") writeFileSync(destination, original, { mode: 0o600 });
+          if (change === "executable file") chmodSync(destination, 0o700);
+        } else if (args[1] === "remove") {
+          rmSync(worktree, { recursive: true });
+        } else {
+          throw new Error("unexpected replay worktree operation");
+        }
+        return "";
+      },
+      workerGit: (args, cwd) => {
+        if (cwd !== worktree) throw new Error("expected the projected worktree");
+        if (args[0] === "restore" && change === "overlay bytes") {
+          writeFileSync(destination, different);
+          return "";
+        }
+        if (args.join(" ") !== "rev-parse --verify HEAD") throw new Error("expected an exact HEAD query");
+        return `${worktreeHead}\n`;
+      },
+    };
+    const request: Check = {
+      ...check, mode: "fix", expected: red.assertions, replay,
+      ...(change === "overlay bytes" ? { overlay } : {}),
+      resolvedFixPaths: [{ path, file: "reviewed-progress.txt", mode: "100644", blob, sha256 }],
+    };
+    const input = storyEvidenceKey({ coldReplay: replay.identity, key });
+    const cachedPath = join(scratch, "reports", "story-evidence", `${input}.json`);
+    const seeded = cacheRecord(red, "fix", input);
+    records.set(cachedPath, seeded);
+
+    try {
+      const result = await runCheck(request, setup, {
+        ...tools, root: scratch, tempDir: () => worktreeParent,
+        exists: (file) => file === worktree ? existsSync(file) : records.has(file),
+        remove: (file, recursive) => { rmSync(file, { force: true, ...(recursive === undefined ? {} : { recursive }) }); },
+        setup: install, worker,
+      });
+      const logLine = logText.get(log)?.split("\n", 1)[0] ?? "{}";
+      const receipt = JSON.parse(logLine) as unknown;
+      const failure = change === "setup HEAD" ? "declared resolved fix snapshot" : `declared resolved file ${path}`;
+      const expected = point === "accepted" ? { evidence: red, selected } : {
+        evidence: { status: "invalid", assertions: [], problem: `replay worktree failed: ${failure} changed ${point}` },
+        selected: [],
+      };
+      expect(result).toMatchObject({ ...expected, input, resumed: false });
+      expect(receipt).toMatchObject({ ...expected, mode: "fix", revision, input });
+      expect(install.mock.calls).toStrictEqual(expectedSetup === 0 ? [] : [[setup, worktree, workerEnvironment]]);
+      expect(worker.mock.calls).toStrictEqual(expectedWorker === 0 ? [] : [
+        [worktree, join(worktreeParent, "selection.json"), join(worktreeParent, "result.json"), workerEnvironment],
+      ]);
+      expect(logText.get(log)?.includes("observed worker output")).toBe(expectedWorker === 1);
+      expect(events).not.toContainEqual({ operation: "readJson", args: [cachedPath] });
+      expect(events.some(({ operation }) => operation === "rename")).toBe(false);
+      expect(records.get(cachedPath)).toBe(seeded);
+      expect(existsSync(worktree)).toBe(false);
+    } finally {
+      rmSync(scratch, { force: true, recursive: true });
+    }
+  });
 });
