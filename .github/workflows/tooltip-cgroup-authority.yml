@@ -1,0 +1,119 @@
+name: Tooltip hosted cgroup authority advisory
+on:
+  push:
+    branches: [advisory/56-tooltip-cgroup-authority-09dd697]
+permissions:
+  contents: read
+jobs:
+  authority:
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.event_name == 'push' && github.run_attempt == 1 && github.event.created && !github.event.deleted && github.event.before == '0000000000000000000000000000000000000000' && github.event.after == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify carrier and prove guest cgroup ancestry
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          repo=Ocelle-HQ/ocelle-components
+          branch=refs/heads/advisory/56-tooltip-cgroup-authority-09dd697
+          workflow=.github/workflows/tooltip-cgroup-authority.yml
+          remote=https://github.com/Ocelle-HQ/ocelle-components.git
+          subject=09dd69701fceecfce656c2dfb39c93ad50b09748
+          base=bba4a28db59585c8eebb9ee4ab8c306666359428
+          preview=3d5cb2edf03a760dd177d7b56967af18cc13562d
+          tree=7f328c90868237a11392a23257eb1ef4cfc43f38
+          test "$GITHUB_REPOSITORY" = "$repo"
+          test "$GITHUB_REF" = "$branch"
+          test "$GITHUB_WORKFLOW_REF" = "$repo/$workflow@$branch"
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_ACTOR" = MOES-Media
+          test "$GITHUB_ACTOR_ID" = 34285209
+          test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test -f "$GITHUB_EVENT_PATH"
+          test "$(stat -c '%s' "$GITHUB_EVENT_PATH")" -le 1048576
+          jq -e --arg sha "$GITHUB_SHA" --arg ref "$branch" --arg repo "$repo" '
+            .after == $sha and .ref == $ref and .repository.full_name == $repo
+            and .before == "0000000000000000000000000000000000000000"
+            and .created == true and .deleted == false and .forced == false
+            and .sender.login == "MOES-Media" and .sender.id == 34285209
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+          test "$(realpath "$RUNNER_TEMP")" = "$RUNNER_TEMP"
+          pending="$RUNNER_TEMP/tooltip-cgroup-authority-pending"
+          complete="$RUNNER_TEMP/tooltip-cgroup-authority-complete"
+          test ! -e "$complete"
+          test ! -L "$complete"
+          mkdir -m 700 "$pending"
+          allocation="$(mktemp -d "$RUNNER_TEMP/tooltip-cgroup-authority.XXXXXXXX")"
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0
+          git_safe() { timeout 35s /usr/bin/git -C "$allocation" -c credential.helper= -c http.followRedirects=false "$@"; }
+          pins() {
+            git_safe ls-remote "$remote" refs/heads/main refs/pull/145/head refs/pull/145/merge "$branch" | LC_ALL=C sort
+          }
+          expected="$(printf '%s\t%s\n' "$base" refs/heads/main "$preview" refs/pull/145/head \
+            "$subject" refs/pull/145/merge "$GITHUB_SHA" "$branch" | LC_ALL=C sort)"
+          git_safe init -q
+          test "$(pins)" = "$expected"
+          git_safe fetch -q --depth=2 --no-tags --filter=blob:none "$remote" "$GITHUB_SHA"
+          test "$(git_safe rev-list --parents -n1 FETCH_HEAD)" = "$GITHUB_SHA $subject"
+          test "$(git_safe diff-tree --no-commit-id --name-status -r FETCH_HEAD)" = "$(printf 'A\t%s' "$workflow")"
+          test "$(git_safe rev-parse "$subject^{tree}")" = "$tree"
+          test "$(git_safe cat-file -p "$subject" | sed -n '1,/^$/s/^parent //p')" = "$(printf '%s\n%s' "$base" "$preview")"
+          export RECEIPT_WORKFLOW_BLOB
+          RECEIPT_WORKFLOW_BLOB="$(git_safe rev-parse "FETCH_HEAD:$workflow")"
+          [[ "$RECEIPT_WORKFLOW_BLOB" =~ ^[a-f0-9]{40}$ ]]
+          probe="$allocation/authority.py"
+          base64 --decode >"$probe" <<'PROBE'
+          IiIiUmVhZC1vbmx5IGNncm91cCBhbmNlc3RyeSBwcm9vZi4gTm8gcmVzb3VyY2UgdmFsdWVzLCBzZXR1cCwgb3IgbGF1bmNoLiIiIgppbXBvcnQgYXJncGFyc2UKaW1wb3J0IGN0eXBlcwppbXBvcnQgZmNudGwKaW1wb3J0IGpzb24KaW1wb3J0IG9zCmZyb20gcGF0aGxpYiBpbXBvcnQgUHVyZVBvc2l4UGF0aAppbXBvcnQgcGxhdGZvcm0KaW1wb3J0IHJlCmltcG9ydCBzdGF0CmltcG9ydCBzdHJ1Y3QKaW1wb3J0IHN5cwpmcm9tIGNvbnRleHRsaWIgaW1wb3J0IEV4aXRTdGFjawoKCkNHUk9VUF9JTklUX0lOT0RFID0gMHhFRkZGRkZGQgpDTE9ORV9ORVdDR1JPVVAgPSAweDAyMDAwMDAwCk5TX0dFVF9OU1RZUEUgPSAweEI3MDMKUFJPQ19TVVBFUl9NQUdJQyA9IDB4OUZBMApTWVNGU19NQUdJQyA9IDB4NjI2NTY1NzIKTlNGU19NQUdJQyA9IDB4NkU3MzY2NzMKQ0dST1VQMl9TVVBFUl9NQUdJQyA9IDB4NjM2NzcyNzAKQVRfRU1QVFlfUEFUSCA9IDB4MTAwMApBVF9OT19BVVRPTU9VTlQgPSAweDA4MDAKU1RBVFhfTU5UX0lEID0gMHgxMDAwCkNHUk9VUF9NT1VOVCA9ICgic3lzIiwgImZzIiwgImNncm91cCIpCkRJUiA9IG9zLk9fUEFUSCB8IG9zLk9fRElSRUNUT1JZIHwgb3MuT19OT0ZPTExPVyB8IG9zLk9fQ0xPRVhFQwpSRUFEID0gb3MuT19SRE9OTFkgfCBvcy5PX05PTkJMT0NLIHwgb3MuT19OT0ZPTExPVyB8IG9zLk9fQ0xPRVhFQwpzdGF0dXMgPSAiaW52b2NhdGlvbiIKbGliYyA9IGN0eXBlcy5DRExMKE5vbmUsIHVzZV9lcnJubz1UcnVlKQpsaWJjLmZzdGF0ZnMuYXJndHlwZXMgPSAoY3R5cGVzLmNfaW50LCBjdHlwZXMuY192b2lkX3ApCmxpYmMuZnN0YXRmcy5yZXN0eXBlID0gY3R5cGVzLmNfaW50CiMgSWYgbGliYyBoYXMgbm8gc3RhdHggZW50cnkgcG9pbnQsIHRoaXMgZHJhZnQgZGVjbGluZXMgd2l0aG91dCBmYWxsYmFjay4Kc3RhdHggPSBnZXRhdHRyKGxpYmMsICJzdGF0eCIsIE5vbmUpCmlmIHN0YXR4IGlzIG5vdCBOb25lOgogICAgc3RhdHguYXJndHlwZXMgPSAoY3R5cGVzLmNfaW50LCBjdHlwZXMuY19jaGFyX3AsIGN0eXBlcy5jX2ludCwgY3R5cGVzLmNfdWludCwgY3R5cGVzLmNfdm9pZF9wKQogICAgc3RhdHgucmVzdHlwZSA9IGN0eXBlcy5jX2ludAoKCmRlZiBjaGVjayhsYWJlbCwgYWNjZXB0ZWQpOgogICAgZ2xvYmFsIHN0YXR1cwogICAgc3RhdHVzID0gbGFiZWwKICAgIGlmIG5vdCBhY2NlcHRlZDoKICAgICAgICByYWlzZSBWYWx1ZUVycm9yKCJkZWNsaW5lZCIpCgoKZGVmIG9wZW5fb3duZWQoc3RhY2ssIHBhdGgsIGZsYWdzPURJUiwgYXQ9Tm9uZSk6CiAgICBmZCA9IG9zLm9wZW4ocGF0aCwgZmxhZ3MsIGRpcl9mZD1hdCkKICAgIHN0YWNrLmNhbGxiYWNrKG9zLmNsb3NlLCBmZCkKICAgIHJldHVybiBmZAoKCmRlZiBmaWxlc3lzdGVtKGZkKToKICAgICMgTGludXggeDg2LTY0IHN0cnVjdCBzdGF0ZnMgYmVnaW5zIHdpdGggc2lnbmVkIGxvbmcgZl90eXBlLgogICAgZGF0YSA9IGN0eXBlcy5jcmVhdGVfc3RyaW5nX2J1ZmZlcigyNTYpCiAgICBpZiBsaWJjLmZzdGF0ZnMoZmQsIGN0eXBlcy5ieXJlZihkYXRhKSk6CiAgICAgICAgcmFpc2UgT1NFcnJvcigiZmlsZXN5c3RlbSBpZGVudGl0eSB1bnJlYWRhYmxlIikKICAgIHJldHVybiBzdHJ1Y3QudW5wYWNrX2Zyb20oIkBsIiwgZGF0YSlbMF0KCgpkZWYgZGVzY3JpcHRvcl9tb3VudF9pZChmZCk6CiAgICAjIExpbnV4IHN0YXR4IFVBUEkgaXMgYSAyNTYtYnl0ZSByZWNvcmQuIHN0eF9tYXNrIGlzIGF0IDB4MDAgYW5kIHRoZQogICAgIyBjb252ZW50aW9uYWwgdmZzIG1vdW50IElEIG1hdGNoaW5nIG1vdW50aW5mbyBpcyBhdCAweDkwLgogICAgZGF0YSA9IGN0eXBlcy5jcmVhdGVfc3RyaW5nX2J1ZmZlcigyNTYpCiAgICBpZiBzdGF0eCBpcyBOb25lIG9yIHN0YXR4KGZkLCBiIiIsIEFUX0VNUFRZX1BBVEggfCBBVF9OT19BVVRPTU9VTlQsIFNUQVRYX01OVF9JRCwgY3R5cGVzLmJ5cmVmKGRhdGEpKToKICAgICAgICByYWlzZSBPU0Vycm9yKCJkZXNjcmlwdG9yIG1vdW50IGlkZW50aXR5IHVucmVhZGFibGUiKQogICAgbWFzayA9IHN0cnVjdC51bnBhY2tfZnJvbSgiPEkiLCBkYXRhLCAweDAwKVswXQogICAgbW91bnRfaWQgPSBzdHJ1Y3QudW5wYWNrX2Zyb20oIjxRIiwgZGF0YSwgMHg5MClbMF0KICAgIGlmIG5vdCBtYXNrICYgU1RBVFhfTU5UX0lEIG9yIG5vdCBtb3VudF9pZDoKICAgICAgICByYWlzZSBWYWx1ZUVycm9yKCJkZXNjcmlwdG9yIG1vdW50IGlkZW50aXR5IHVuYXZhaWxhYmxlIikKICAgIHJldHVybiBtb3VudF9pZAoKCmRlZiBzYW1lX21vdW50KGZkLCBwYXJlbnQsIG1hZ2ljKToKICAgIHJldHVybiBmaWxlc3lzdGVtKGZkKSA9PSBtYWdpYyBhbmQgZGVzY3JpcHRvcl9tb3VudF9pZChmZCkgPT0gZGVzY3JpcHRvcl9tb3VudF9pZChwYXJlbnQpCgoKZGVmIGJvdW5kZWQoZmQsIGNhcCk6CiAgICByZXN1bHQgPSBieXRlYXJyYXkoKQogICAgd2hpbGUgbGVuKHJlc3VsdCkgPD0gY2FwOgogICAgICAgIGNodW5rID0gb3MucmVhZChmZCwgbWluKDgxOTIsIGNhcCArIDEgLSBsZW4ocmVzdWx0KSkpCiAgICAgICAgaWYgbm90IGNodW5rOgogICAgICAgICAgICByZXR1cm4gYnl0ZXMocmVzdWx0KQogICAgICAgIHJlc3VsdC5leHRlbmQoY2h1bmspCiAgICByYWlzZSBWYWx1ZUVycm9yKCJpbnB1dCBjYXAiKQoKCmRlZiByZWFkX2F0KGZkLCBuYW1lLCBjYXAsIG1hZ2ljKToKICAgIHdpdGggRXhpdFN0YWNrKCkgYXMgc3RhY2s6CiAgICAgICAgaXRlbSA9IG9wZW5fb3duZWQoc3RhY2ssIG5hbWUsIFJFQUQsIGZkKQogICAgICAgIGlmIG5vdCBzdGF0LlNfSVNSRUcob3MuZnN0YXQoaXRlbSkuc3RfbW9kZSkgb3Igbm90IHNhbWVfbW91bnQoaXRlbSwgZmQsIG1hZ2ljKToKICAgICAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigidW5leHBlY3RlZCByZWNvcmQgdHlwZSBvciBtb3VudCIpCiAgICAgICAgcmV0dXJuIGJvdW5kZWQoaXRlbSwgY2FwKQoKCmRlZiBidWlsZF9pZChzeXNmZCk6CiAgICB3aXRoIEV4aXRTdGFjaygpIGFzIHN0YWNrOgogICAgICAgIGtlcm5lbCA9IG9wZW5fb3duZWQoc3RhY2ssICJrZXJuZWwiLCBESVIsIHN5c2ZkKQogICAgICAgIGlmIG5vdCBzYW1lX21vdW50KGtlcm5lbCwgc3lzZmQsIFNZU0ZTX01BR0lDKToKICAgICAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigia2VybmVsIG5vdGVzIHBhcmVudCBtb3VudCBkcmlmdCIpCiAgICAgICAgbm90ZXMgPSByZWFkX2F0KGtlcm5lbCwgIm5vdGVzIiwgMTI4ICogMTAyNCwgU1lTRlNfTUFHSUMpCiAgICBvZmZzZXQgPSAwCiAgICB2YWx1ZXMgPSBbXQogICAgd2hpbGUgb2Zmc2V0IDwgbGVuKG5vdGVzKToKICAgICAgICBpZiBsZW4obm90ZXMpIC0gb2Zmc2V0IDwgMTI6CiAgICAgICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoInNob3J0IEVMRiBub3RlIGhlYWRlciIpCiAgICAgICAgbmFtZXN6LCBkZXNjc3osIGtpbmQgPSBzdHJ1Y3QudW5wYWNrX2Zyb20oIjxJSUkiLCBub3Rlcywgb2Zmc2V0KQogICAgICAgIHN0YXJ0ID0gb2Zmc2V0ICsgMTIKICAgICAgICBkZXNjcmlwdG9yID0gc3RhcnQgKyAoKG5hbWVzeiArIDMpICYgfjMpCiAgICAgICAgZW5kID0gZGVzY3JpcHRvciArICgoZGVzY3N6ICsgMykgJiB+MykKICAgICAgICBpZiBlbmQgPiBsZW4obm90ZXMpIG9yIGVuZCA8PSBvZmZzZXQ6CiAgICAgICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoImludmFsaWQgRUxGIG5vdGUgbGVuZ3RocyIpCiAgICAgICAgaWYga2luZCA9PSAzIGFuZCBub3Rlc1tzdGFydDpzdGFydCArIG5hbWVzel0gPT0gYiJHTlVceDAwIjoKICAgICAgICAgICAgdmFsdWVzLmFwcGVuZChub3Rlc1tkZXNjcmlwdG9yOmRlc2NyaXB0b3IgKyBkZXNjc3pdLmhleCgpKQogICAgICAgIG9mZnNldCA9IGVuZAogICAgaWYgbGVuKHZhbHVlcykgIT0gMToKICAgICAgICByYWlzZSBWYWx1ZUVycm9yKCJtaXNzaW5nIG9yIGFtYmlndW91cyBHTlUgYnVpbGQtaWQiKQogICAgcmV0dXJuIHZhbHVlc1swXQoKCmRlZiBhYnNvbHV0ZV9wYXJ0cyh2YWx1ZSk6CiAgICBpZiB2YWx1ZSA9PSAiLyI6CiAgICAgICAgcmV0dXJuICgpCiAgICBpZiBsZW4odmFsdWUpID4gNDA5NiBvciBub3QgdmFsdWUuc3RhcnRzd2l0aCgiLyIpIG9yIHZhbHVlLnN0YXJ0c3dpdGgoIi8vIik6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigibm90IGEgY2Fub25pY2FsIGFic29sdXRlIHBhdGgiKQogICAgcGF0aCA9IFB1cmVQb3NpeFBhdGgodmFsdWUpCiAgICBwYXJ0cyA9IHR1cGxlKHZhbHVlWzE6XS5zcGxpdCgiLyIpKQogICAgaWYgYW55KGxlbihwYXJ0KSA+IDI1NSBvciBwYXJ0IGluIHsiIiwgIi4iLCAiLi4ifSBmb3IgcGFydCBpbiBwYXJ0cykgb3Igc3RyKHBhdGgpICE9IHZhbHVlOgogICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoIm5vdCBhIGNhbm9uaWNhbCBhYnNvbHV0ZSBwYXRoIikKICAgIHJldHVybiBwYXJ0cwoKCmRlZiBtb3VudF9wYXRoKHRva2VuKToKICAgICMgbW91bnRpbmZvIHVzZXMgb2N0YWwgZXNjYXBpbmcgZm9yIHNwYWNlcywgdGFicywgbmV3bGluZXMgYW5kIGJhY2tzbGFzaGVzLgogICAgc3Vic3RpdHV0aW9ucyA9IHsiMDQwIjogIiAiLCAiMDExIjogIlx0IiwgIjAxMiI6ICJcbiIsICIxMzQiOiAiXFwifQogICAgaWYgcmUuc2VhcmNoKHIiXFwoPyEwNDB8MDExfDAxMnwxMzQpIiwgdG9rZW4pOgogICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoInVucmVjb2duaXplZCBtb3VudCBlc2NhcGUiKQogICAgcmV0dXJuIGFic29sdXRlX3BhcnRzKHJlLnN1YihyIlxcKDA0MHwwMTF8MDEyfDEzNCkiLCBsYW1iZGEgZm91bmQ6IHN1YnN0aXR1dGlvbnNbZm91bmRbMV1dLCB0b2tlbikpCgoKZGVmIG5hbWVzcGFjZV9wcm9vZihwaWRmZCk6CiAgICB3aXRoIEV4aXRTdGFjaygpIGFzIHN0YWNrOgogICAgICAgIHByb2NfbnMgPSBvcGVuX293bmVkKHN0YWNrLCAibnMiLCBESVIsIHBpZGZkKQogICAgICAgIGlmIG5vdCBzYW1lX21vdW50KHByb2NfbnMsIHBpZGZkLCBQUk9DX1NVUEVSX01BR0lDKToKICAgICAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigibmFtZXNwYWNlIHBhcmVudCBtb3VudCBkcmlmdCIpCiAgICAgICAgZXhwZWN0ZWQgPSBmImNncm91cDpbe0NHUk9VUF9JTklUX0lOT0RFfV0iCiAgICAgICAgIyBWZXJpZnkgdGhlIGxpbmsgaXRzZWxmIGJlbG9uZ3MgdG8gdGhlIGhlbGQgcHJvY2ZzIG1vdW50IGJlZm9yZQogICAgICAgICMgaW50ZW50aW9uYWxseSBmb2xsb3dpbmcgdGhlIG9uZSBrbm93biBuYW1lc3BhY2UgbWFnaWMgbGluay4KICAgICAgICBsaW5rID0gb3Blbl9vd25lZChzdGFjaywgImNncm91cCIsIG9zLk9fUEFUSCB8IG9zLk9fTk9GT0xMT1cgfCBvcy5PX0NMT0VYRUMsIHByb2NfbnMpCiAgICAgICAgaWYgKG5vdCBzdGF0LlNfSVNMTksob3MuZnN0YXQobGluaykuc3RfbW9kZSkKICAgICAgICAgICAgICAgIG9yIG5vdCBzYW1lX21vdW50KGxpbmssIHByb2NfbnMsIFBST0NfU1VQRVJfTUFHSUMpCiAgICAgICAgICAgICAgICBvciBvcy5yZWFkbGluaygiY2dyb3VwIiwgZGlyX2ZkPXByb2NfbnMpICE9IGV4cGVjdGVkKToKICAgICAgICAgICAgcmV0dXJuIEZhbHNlCiAgICAgICAgbnNmZCA9IG9wZW5fb3duZWQoc3RhY2ssICJjZ3JvdXAiLCBvcy5PX1JET05MWSB8IG9zLk9fQ0xPRVhFQywgcHJvY19ucykKICAgICAgICByZXR1cm4gKG9zLnJlYWRsaW5rKCJjZ3JvdXAiLCBkaXJfZmQ9cHJvY19ucykgPT0gZXhwZWN0ZWQKICAgICAgICAgICAgICAgIGFuZCBmaWxlc3lzdGVtKG5zZmQpID09IE5TRlNfTUFHSUMKICAgICAgICAgICAgICAgIGFuZCBmY250bC5pb2N0bChuc2ZkLCBOU19HRVRfTlNUWVBFKSA9PSBDTE9ORV9ORVdDR1JPVVAKICAgICAgICAgICAgICAgIGFuZCBvcy5mc3RhdChuc2ZkKS5zdF9pbm8gPT0gQ0dST1VQX0lOSVRfSU5PREUpCgoKZGVmIHVuaWZpZWRfbWVtYmVyc2hpcChwaWRmZCk6CiAgICBkYXRhID0gcmVhZF9hdChwaWRmZCwgImNncm91cCIsIDE2ICogMTAyNCwgUFJPQ19TVVBFUl9NQUdJQykuZGVjb2RlKCJhc2NpaSIpLnNwbGl0bGluZXMoKQogICAgaWYgbGVuKGRhdGEpICE9IDEgb3Igbm90IGRhdGFbMF0uc3RhcnRzd2l0aCgiMDo6Iik6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigidW5zdXBwb3J0ZWQgY2dyb3VwIG1lbWJlcnNoaXAiKQogICAgcGFydHMgPSBhYnNvbHV0ZV9wYXJ0cyhkYXRhWzBdWzM6XSkKICAgIGlmIG5vdCBwYXJ0cyBvciBsZW4ocGFydHMpID4gNjQgb3IgYW55KHJlLmZ1bGxtYXRjaChyIltBLVphLXowLTkuXzpAKy1dezEsMjU1fSIsIHgpIGlzIE5vbmUgZm9yIHggaW4gcGFydHMpOgogICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoInVuc3VwcG9ydGVkIGNoaWxkIG1lbWJlcnNoaXAiKQogICAgcmV0dXJuIHBhcnRzCgoKZGVmIG1vdW50X2lkZW50aXR5KHBpZGZkLCBtZW1iZXIpOgogICAgcGFyc2VkID0gW10KICAgIGZvciBsaW5lIGluIHJlYWRfYXQocGlkZmQsICJtb3VudGluZm8iLCAxMjggKiAxMDI0LCBQUk9DX1NVUEVSX01BR0lDKS5kZWNvZGUoImFzY2lpIikuc3BsaXRsaW5lcygpOgogICAgICAgIGxlZnQsIHNlcCwgcmlnaHQgPSBsaW5lLnBhcnRpdGlvbigiIC0gIikKICAgICAgICBmaWVsZHMsIGZzID0gbGVmdC5zcGxpdCgpLCByaWdodC5zcGxpdCgpCiAgICAgICAgaWYgbm90IHNlcCBvciBsZW4oZnMpICE9IDMgb3IgbGVuKGZpZWxkcykgPCA2IG9yIG5vdCBmaWVsZHNbMF0uaXNkZWNpbWFsKCk6CiAgICAgICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoImludmFsaWQga2VybmVsIG1vdW50aW5mbyByZWNvcmQiKQogICAgICAgIHBhcnNlZC5hcHBlbmQoKGludChmaWVsZHNbMF0pLCBtb3VudF9wYXRoKGZpZWxkc1szXSksIG1vdW50X3BhdGgoZmllbGRzWzRdKSwgZnNbMF0pKQogICAgbW91bnRlZCA9IHtpdGVtIGZvciBpdGVtIGluIHBhcnNlZCBpZiBpdGVtWzJdID09IENHUk9VUF9NT1VOVH0KICAgIGlmIGxlbihtb3VudGVkKSAhPSAxOgogICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoImFtYmlndW91cyBzdGFuZGFyZCBjZ3JvdXAgbW91bnQiKQogICAgbW91bnRfaWQsIHJvb3QsIHBvaW50LCBraW5kID0gbmV4dChpdGVyKG1vdW50ZWQpKQogICAgaWYgcm9vdCBvciBraW5kICE9ICJjZ3JvdXAyIjoKICAgICAgICByYWlzZSBWYWx1ZUVycm9yKCJpbmNvbXBsZXRlIGNncm91cCBtb3VudCByb290IikKICAgIGxlYWYgPSBwb2ludCArIG1lbWJlcgogICAgaWYgYW55KHBvaW50ICE9IGF0IGFuZCBhdFs6bGVuKHBvaW50KV0gPT0gcG9pbnQgYW5kIGxlYWZbOmxlbihhdCldID09IGF0IGZvciBfLCBfLCBhdCwgXyBpbiBwYXJzZWQpOgogICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoImNncm91cCBhbmNlc3RvciB0cmF2ZXJzYWwgaXMgc2hhZG93ZWQiKQogICAgcmV0dXJuIG1vdW50X2lkCgoKZGVmIHZlcmlmeV9jb250cm9scyhzdGFjaywgc3lzZmQsIG1lbWJlcnNoaXAsIG1vdW50X2lkKToKICAgIGZzZGlyID0gb3Blbl9vd25lZChzdGFjaywgImZzIiwgRElSLCBzeXNmZCkKICAgIGlmIG5vdCBzYW1lX21vdW50KGZzZGlyLCBzeXNmZCwgU1lTRlNfTUFHSUMpOgogICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoImNncm91cCBwYXJlbnQgbW91bnQgZHJpZnQiKQogICAgY3VycmVudCA9IG9wZW5fb3duZWQoc3RhY2ssICJjZ3JvdXAiLCBESVIsIGZzZGlyKQogICAgaWYgZmlsZXN5c3RlbShjdXJyZW50KSAhPSBDR1JPVVAyX1NVUEVSX01BR0lDIG9yIGRlc2NyaXB0b3JfbW91bnRfaWQoY3VycmVudCkgIT0gbW91bnRfaWQ6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigiY2dyb3VwIHJvb3QgZmQgaWRlbnRpdHkgZHJpZnQiKQogICAgdHJ5OgogICAgICAgIG9zLnN0YXQoIm1lbW9yeS5tYXgiLCBkaXJfZmQ9Y3VycmVudCwgZm9sbG93X3N5bWxpbmtzPUZhbHNlKQogICAgZXhjZXB0IEZpbGVOb3RGb3VuZEVycm9yOgogICAgICAgIHBhc3MKICAgIGVsc2U6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigidW5leHBlY3RlZCBtZW1vcnkubWF4IGF0IGluaXRpYWwgcm9vdCIpCiAgICBmb3Igc3RlcCBpbiBtZW1iZXJzaGlwOgogICAgICAgIGN1cnJlbnQgPSBvcGVuX293bmVkKHN0YWNrLCBzdGVwLCBESVIsIGN1cnJlbnQpCiAgICAgICAgaWYgZmlsZXN5c3RlbShjdXJyZW50KSAhPSBDR1JPVVAyX1NVUEVSX01BR0lDIG9yIGRlc2NyaXB0b3JfbW91bnRfaWQoY3VycmVudCkgIT0gbW91bnRfaWQ6CiAgICAgICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoImFuY2VzdG9yIGZkIGlkZW50aXR5IGRyaWZ0IikKICAgICAgICBmb3IgY29udHJvbCBpbiAoIm1lbW9yeS5tYXgiLCAibWVtb3J5LmN1cnJlbnQiKToKICAgICAgICAgICAgd2l0aCBFeGl0U3RhY2soKSBhcyBsZWFmOgogICAgICAgICAgICAgICAgY29udHJvbF9mZCA9IG9wZW5fb3duZWQobGVhZiwgY29udHJvbCwgb3MuT19QQVRIIHwgb3MuT19OT0ZPTExPVyB8IG9zLk9fQ0xPRVhFQywgY3VycmVudCkKICAgICAgICAgICAgICAgIGlmIChub3Qgc3RhdC5TX0lTUkVHKG9zLmZzdGF0KGNvbnRyb2xfZmQpLnN0X21vZGUpCiAgICAgICAgICAgICAgICAgICAgICAgIG9yIGZpbGVzeXN0ZW0oY29udHJvbF9mZCkgIT0gQ0dST1VQMl9TVVBFUl9NQUdJQwogICAgICAgICAgICAgICAgICAgICAgICBvciBkZXNjcmlwdG9yX21vdW50X2lkKGNvbnRyb2xfZmQpICE9IG1vdW50X2lkKToKICAgICAgICAgICAgICAgICAgICByYWlzZSBWYWx1ZUVycm9yKCJ1bnJlYWRhYmxlIGFuY2VzdG9yIGNvbnRyb2wgbWV0YWRhdGEiKQogICAgY2hlY2soImxlYWYtbWVtYmVyc2hpcCIsIFRydWUpCiAgICBwcm9jcyA9IG9wZW5fb3duZWQoc3RhY2ssICJjZ3JvdXAucHJvY3MiLCBSRUFELCBjdXJyZW50KQogICAgaWYgKG5vdCBzdGF0LlNfSVNSRUcob3MuZnN0YXQocHJvY3MpLnN0X21vZGUpIG9yIGZpbGVzeXN0ZW0ocHJvY3MpICE9IENHUk9VUDJfU1VQRVJfTUFHSUMKICAgICAgICAgICAgb3IgZGVzY3JpcHRvcl9tb3VudF9pZChwcm9jcykgIT0gbW91bnRfaWQpOgogICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoInVucmVhZGFibGUgbGVhZiBwcm9jZXNzIGNvbnRyb2wiKQogICAgcGlkcyA9IGJvdW5kZWQocHJvY3MsIDY0ICogMTAyNCkuc3BsaXRsaW5lcygpCiAgICByZXR1cm4gYWxsKHBpZC5pc2RpZ2l0KCkgZm9yIHBpZCBpbiBwaWRzKSBhbmQgc3RyKG9zLmdldHBpZCgpKS5lbmNvZGUoKSBpbiBwaWRzCgoKZGVmIG9ic2VydmUoZXhwZWN0ZWRfcmVsZWFzZSwgZXhwZWN0ZWRfYnVpbGRfaWQpOgogICAgY2hlY2soInJ1bm5pbmcta2VybmVsIiwgcGxhdGZvcm0ubWFjaGluZSgpID09ICJ4ODZfNjQiIGFuZCBvcy51bmFtZSgpLnJlbGVhc2UgPT0gZXhwZWN0ZWRfcmVsZWFzZSkKICAgIHdpdGggRXhpdFN0YWNrKCkgYXMgc3RhY2s6CiAgICAgICAgcm9vdCA9IG9wZW5fb3duZWQoc3RhY2ssICIvIikKICAgICAgICBwcm9jZmQgPSBvcGVuX293bmVkKHN0YWNrLCAicHJvYyIsIERJUiwgcm9vdCkKICAgICAgICBzeXNmZCA9IG9wZW5fb3duZWQoc3RhY2ssICJzeXMiLCBESVIsIHJvb3QpCiAgICAgICAgY2hlY2soInN5c3RlbS1maWxlc3lzdGVtcyIsIGZpbGVzeXN0ZW0ocHJvY2ZkKSA9PSBQUk9DX1NVUEVSX01BR0lDIGFuZCBmaWxlc3lzdGVtKHN5c2ZkKSA9PSBTWVNGU19NQUdJQykKICAgICAgICBjaGVjaygia2VybmVsLWJ1aWxkLWlkIiwgVHJ1ZSkKICAgICAgICBjaGVjaygia2VybmVsLWJ1aWxkLWlkIiwgYnVpbGRfaWQoc3lzZmQpID09IGV4cGVjdGVkX2J1aWxkX2lkKQogICAgICAgIGNoZWNrKCJwcm9jLXByb2Nlc3MtdmlldyIsIFRydWUpCiAgICAgICAgcGlkID0gc3RyKG9zLmdldHBpZCgpKQogICAgICAgIGNoZWNrKCJwcm9jLXByb2Nlc3MtdmlldyIsIG9zLnJlYWRsaW5rKCJzZWxmIiwgZGlyX2ZkPXByb2NmZCkgPT0gcGlkKQogICAgICAgIHBpZGZkID0gb3Blbl9vd25lZChzdGFjaywgcGlkLCBESVIsIHByb2NmZCkKICAgICAgICBjaGVjaygicHJvYy1wcm9jZXNzLXZpZXciLCBzYW1lX21vdW50KHBpZGZkLCBwcm9jZmQsIFBST0NfU1VQRVJfTUFHSUMpKQogICAgICAgIGNoZWNrKCJpbml0aWFsLWNncm91cC1uYW1lc3BhY2UiLCBUcnVlKQogICAgICAgIGNoZWNrKCJpbml0aWFsLWNncm91cC1uYW1lc3BhY2UiLCBuYW1lc3BhY2VfcHJvb2YocGlkZmQpKQogICAgICAgIGNoZWNrKCJ1bmlmaWVkLW1lbWJlcnNoaXAiLCBUcnVlKQogICAgICAgIG1lbWJlciA9IHVuaWZpZWRfbWVtYmVyc2hpcChwaWRmZCkKICAgICAgICBjaGVjaygiZnVsbC1jZ3JvdXAtbW91bnQiLCBUcnVlKQogICAgICAgIG1vdW50X2lkID0gbW91bnRfaWRlbnRpdHkocGlkZmQsIG1lbWJlcikKICAgICAgICBjaGVjaygiYW5jZXN0b3ItY29udHJvbC1tZXRhZGF0YSIsIFRydWUpCiAgICAgICAgY2hlY2soImxlYWYtbWVtYmVyc2hpcCIsIHZlcmlmeV9jb250cm9scyhzdGFjaywgc3lzZmQsIG1lbWJlciwgbW91bnRfaWQpKQogICAgICAgIGNoZWNrKCJzdGFibGUtYXV0aG9yaXR5IiwgVHJ1ZSkKICAgICAgICBjaGVjaygic3RhYmxlLWF1dGhvcml0eSIsIG5hbWVzcGFjZV9wcm9vZihwaWRmZCkgYW5kIHVuaWZpZWRfbWVtYmVyc2hpcChwaWRmZCkgPT0gbWVtYmVyCiAgICAgICAgICAgICAgYW5kIG1vdW50X2lkZW50aXR5KHBpZGZkLCBtZW1iZXIpID09IG1vdW50X2lkKQogICAgcmV0dXJuIHsic2NvcGUiOiAiZ3Vlc3QtY2dyb3VwLXYyLWFuY2VzdHJ5LW9ubHkiLCAiYXV0aG9yaXR5IjogImZ1bGwtdmlzaWJsZSIsCiAgICAgICAgICAgICJhbmNlc3RvckxldmVscyI6IGxlbihtZW1iZXIpLCAicmVzb3VyY2VGbG9vckV2YWx1YXRlZCI6IEZhbHNlfQoKCmRlZiBtYWluKCk6CiAgICBwYXJzZXIgPSBhcmdwYXJzZS5Bcmd1bWVudFBhcnNlcigpCiAgICBwYXJzZXIuYWRkX2FyZ3VtZW50KCItLXJldmlld2VkLWtlcm5lbC1yZWxlYXNlIiwgcmVxdWlyZWQ9VHJ1ZSkKICAgIHBhcnNlci5hZGRfYXJndW1lbnQoIi0tcmV2aWV3ZWQta2VybmVsLWJ1aWxkLWlkIiwgcmVxdWlyZWQ9VHJ1ZSkKICAgIGFyZ3MgPSBwYXJzZXIucGFyc2VfYXJncygpCiAgICBjaGVjaygicmV2aWV3ZWQta2VybmVsLXBpbiIsIHJlLmZ1bGxtYXRjaChyIltBLVphLXowLTkuXystXXsxLDk2fSIsIGFyZ3MucmV2aWV3ZWRfa2VybmVsX3JlbGVhc2UpCiAgICAgICAgICBhbmQgcmUuZnVsbG1hdGNoKHIiW2EtZjAtOV17NDAsNjR9IiwgYXJncy5yZXZpZXdlZF9rZXJuZWxfYnVpbGRfaWQpKQogICAgcmVjZWlwdCA9IG9ic2VydmUoYXJncy5yZXZpZXdlZF9rZXJuZWxfcmVsZWFzZSwgYXJncy5yZXZpZXdlZF9rZXJuZWxfYnVpbGRfaWQpCiAgICBwcmludChqc29uLmR1bXBzKHJlY2VpcHQsIHNvcnRfa2V5cz1UcnVlKSkKCgppZiBfX25hbWVfXyA9PSAiX19tYWluX18iOgogICAgdHJ5OgogICAgICAgIG1haW4oKQogICAgZXhjZXB0IChPU0Vycm9yLCBVbmljb2RlRXJyb3IsIFZhbHVlRXJyb3IsIHN0cnVjdC5lcnJvcik6CiAgICAgICAgcHJpbnQoanNvbi5kdW1wcyh7InNjb3BlIjogImd1ZXN0LWNncm91cC12Mi1hbmNlc3RyeS1vbmx5IiwgImF1dGhvcml0eSI6ICJ1bnJlc29sdmVkIiwgImNoZWNrIjogc3RhdHVzfSwKICAgICAgICAgICAgICAgICAgICAgICAgIHNvcnRfa2V5cz1UcnVlKSwgZmlsZT1zeXMuc3RkZXJyKQogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoMSkgZnJvbSBOb25lCg==
+          PROBE
+          printf '%s  %s\n' 353e6d53f1dc7fdc23c0042f8e3a5414ed244d1e6e92efc0f9154858906c7178 "$probe" | sha256sum --check --status
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_OS" = Linux
+          test "$RUNNER_ARCH" = X64
+          test "$GITHUB_JOB" = authority
+          test "$ImageVersion" = 20261129.29.1
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]{0,20}$ ]]
+          kernel_release=7.0.0-1020-azure
+          kernel_build=b530e15eb61dde5acc8a282f36d9a3359b802742
+          timeout 20s /usr/bin/python3 -I -B "$probe" --reviewed-kernel-release "$kernel_release" \
+            --reviewed-kernel-build-id "$kernel_build" >"$pending/authority.json"
+          test "$(stat -c '%s' "$pending/authority.json")" -le 1024
+          jq -e 'keys == ["ancestorLevels","authority","resourceFloorEvaluated","scope"]
+            and .scope == "guest-cgroup-v2-ancestry-only" and .authority == "full-visible"
+            and .resourceFloorEvaluated == false and (.ancestorLevels | type == "number" and . >= 1 and . <= 64 and floor == .)
+          ' "$pending/authority.json" >/dev/null
+          test "$(pins)" = "$expected"
+          jq -n --arg repo "$repo" --arg ref "$branch" --arg workflow "$workflow" --arg carrier "$GITHUB_SHA" \
+            --arg blob "$RECEIPT_WORKFLOW_BLOB" --arg subject "$subject" --arg tree "$tree" --arg base "$base" \
+            --arg preview "$preview" --arg release "$kernel_release" --arg build "$kernel_build" \
+            --arg image "$ImageVersion" --argjson run "$GITHUB_RUN_ID" --arg probe 353e6d53f1dc7fdc23c0042f8e3a5414ed244d1e6e92efc0f9154858906c7178 '
+            {scope:"guest-cgroup-v2-ancestry-only",repository:$repo,ref:$ref,workflowPath:$workflow,
+            carrier:$carrier,workflowBlob:$blob,probeSha256:$probe,subject:$subject,tree:$tree,parents:[$base,$preview],
+            run:$run,attempt:1,logicalJob:"authority",actorId:34285209,imageVersion:$image,machine:"x86_64",
+            kernelRelease:$release,kernelGnuBuildId:$build,sourcePackage:"linux-azure-7.0",
+            sourceVersion:"7.0.0-1020.21~24.04.2",canonicalBuildReceipt:"5e43858edecf7066705916d957bfb06d36b925e2",
+            canonicalSourceReceipt:"56c5003e694e68d659be2c5c5b518ef6504e60bb"}
+          ' >"$pending/provenance.json"
+          test "$(stat -c '%s' "$pending/provenance.json")" -le 8192
+          (cd "$pending" && sha256sum authority.json provenance.json >SHA256SUMS)
+          test "$(find "$pending" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort)" = "$(printf 'SHA256SUMS\nauthority.json\nprovenance.json')"
+          test -z "$(find "$pending" -mindepth 1 -maxdepth 1 ! -type f -print)"
+          (cd "$pending" && sha256sum --check --status SHA256SUMS)
+          mv -T --no-clobber "$pending" "$complete"
+          test ! -e "$pending"
+          test -f "$complete/authority.json"
+      - name: Retain final cgroup authority receipt
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tooltip-cgroup-authority-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/tooltip-cgroup-authority-complete/authority.json
+            ${{ runner.temp }}/tooltip-cgroup-authority-complete/provenance.json
+            ${{ runner.temp }}/tooltip-cgroup-authority-complete/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: false
