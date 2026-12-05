@@ -340,3 +340,47 @@ describe("first-use producer run chronology", () => {
     });
   });
 });
+
+describe("first-use upload log grammar", () => {
+  const digestPrefix = "SHA256 digest of uploaded artifact is ";
+  const finalSizePrefix = "Final size is ";
+
+  it.each([
+    {
+      label: "extra text before the final byte count",
+      change: (log: string) => log.replace(finalSizePrefix, `${finalSizePrefix}unexpected `),
+    },
+    {
+      label: "extra text after the final artifact ID",
+      change: (log: string) => `${log} unexpected`,
+    },
+    {
+      label: "a repeated digest prefix inside the digest record",
+      change: (log: string) => log.replace(digestPrefix, `${digestPrefix}unexpected ${digestPrefix}`),
+    },
+    {
+      label: "extra text after the digest",
+      change: (log: string) => log.replace(`\n${stamp(23)} `, ` unexpected\n${stamp(23)} `),
+    },
+    {
+      label: "digest and completion records belonging to the next action",
+      change: (log: string) => log.replace(
+        `\n${stamp(22)} `,
+        `\n${logLine(22, "##[group]Run another action")}\n${stamp(22)} `,
+      ),
+    },
+  ])("rejects $label", ({ change }) => {
+    const evidence = fixture();
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog: change(evidence.uploadLog) }))
+      .toEqual({ ok: false, reason: "upload" });
+  });
+
+  it("authenticates the upload when the digest and following completion share a timestamp", () => {
+    const evidence = fixture();
+    const uploadLog = evidence.uploadLog.replace(stamp(22), stamp(23));
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toEqual({
+      ok: true, run: pins.run, attempt: pins.attempt, job: jobId, artifact: artifactId,
+      artifactDigest: evidence.artifact.digest, receipt: { arm: pins.arm, pins: receiptPins },
+    });
+  });
+});
