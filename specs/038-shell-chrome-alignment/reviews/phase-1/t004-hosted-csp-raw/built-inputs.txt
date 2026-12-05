@@ -1,0 +1,4 @@
+040000 tree 3a73e527d530eace7dbf8f5b8aea22bfe93a1831	packages/elements/src
+040000 tree 2cfc2ff836c68535b4f907c1edfc4379a032efa5	packages/elements/test/browser/fixtures
+100644 blob 512df3a20466d2d15910ae704a619cb5c3ad41aa	packages/elements/test/browser/app-shell.test.ts
+100644 blob e1648cae0e03e5e1750805e5a6887ba6b3dce934	packages/elements/test/top-bar.test.ts

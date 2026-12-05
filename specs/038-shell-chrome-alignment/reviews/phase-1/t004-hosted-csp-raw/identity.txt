@@ -1,0 +1,10 @@
+carrier=4c83aec60aaad9d3289b75b90fad9407b8baff62
+workflow_sha=4c83aec60aaad9d3289b75b90fad9407b8baff62
+workflow_ref=Ocelle-HQ/ocelle-components/.github/workflows/shell-038-t004-current-visual-csp.yml@refs/heads/ci/038-t004-current-visual-csp
+workflow_blob=dd58eef4725a0738d42d89ac5cf37c48a6cf1a96
+run=47492975389
+attempt=1
+subject=038e1c7de92566328969d9a4ebf94b1b73cf65a1
+subject_tree=1e499a70b581a9a85c970d48e2100b8b314ca66e
+base=bba4a28db59585c8eebb9ee4ab8c306666359428
+archive=refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-replay-candidate

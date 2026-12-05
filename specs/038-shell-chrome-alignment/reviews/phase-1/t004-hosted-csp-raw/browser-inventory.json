@@ -1,0 +1,65 @@
+{
+  "revision": "038e1c7de92566328969d9a4ebf94b1b73cf65a1",
+  "files": [
+    {
+      "project": "elements-browser",
+      "file": "packages/elements/test/browser/app-shell.test.ts",
+      "tests": [
+        {
+          "name": "resizes the built shell, dismisses its real drawer, and transfers skip focus under strict CSP",
+          "state": "passed"
+        },
+        {
+          "name": "preserves the app pane separator without a lower top-bar divider in light",
+          "state": "passed"
+        },
+        {
+          "name": "preserves the app pane separator without a lower top-bar divider in dark",
+          "state": "passed"
+        },
+        {
+          "name": "preserves the app pane separator without a lower top-bar divider in forced colours",
+          "state": "passed"
+        }
+      ]
+    },
+    {
+      "project": "elements (chromium)",
+      "file": "packages/elements/test/top-bar.test.ts",
+      "tests": [
+        {
+          "name": "ocelle-top-bar > shows a decorative chrome brand mark, product name and supplied actions",
+          "state": "passed"
+        },
+        {
+          "name": "ocelle-top-bar > paints no lower divider pixels in light",
+          "state": "passed"
+        },
+        {
+          "name": "ocelle-top-bar > paints no lower divider pixels in dark",
+          "state": "passed"
+        },
+        {
+          "name": "ocelle-top-bar > paints no lower divider pixels in forced colours",
+          "state": "passed"
+        },
+        {
+          "name": "ocelle-top-bar > leaves no menu button or action gap when omitted and reveals actions appended later",
+          "state": "passed"
+        },
+        {
+          "name": "ocelle-top-bar > requests once per native click, Enter and Space and lets the host set expansion",
+          "state": "passed"
+        },
+        {
+          "name": "ocelle-top-bar > reads initial menu expansion from markup and keeps an accessible fallback name",
+          "state": "passed"
+        },
+        {
+          "name": "ocelle-top-bar > keeps a named, focused menu at the minimum target size in a 320 px frame",
+          "state": "passed"
+        }
+      ]
+    }
+  ]
+}
