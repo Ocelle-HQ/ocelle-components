@@ -149,6 +149,30 @@ describe("first-use producer provenance", () => {
     expect(checkFirstUseProducer(pins, { ...evidence, job: { ...evidence.job, steps } })).toEqual({ ok: false, reason: "upload" });
   });
 
+  it("authenticates the exact upload step after an unrelated completed step", () => {
+    const evidence = fixture();
+    const [upload] = evidence.job.steps;
+    if (upload === undefined) throw new Error("Missing fixture upload step");
+    const steps = [{ ...upload, number: pins.uploadStep - 1, name: "Run prepare receipt",
+      started_at: stamp(19), completed_at: stamp(20) }, upload];
+    expect(checkFirstUseProducer(pins, { ...evidence, job: { ...evidence.job, steps } })).toEqual({
+      ok: true, run: pins.run, attempt: pins.attempt, job: jobId, artifact: artifactId,
+      artifactDigest: evidence.artifact.digest, receipt: { arm: pins.arm, pins: receiptPins },
+    });
+  });
+
+  it.each([
+    { label: "number", number: pins.uploadStep, name: "Run prepare receipt" },
+    { label: "name", number: pins.uploadStep + 1, name: `Run ${pins.uploadAction}` },
+  ])("rejects a second upload-step match by $label", ({ number, name }) => {
+    const evidence = fixture();
+    const [upload] = evidence.job.steps;
+    if (upload === undefined) throw new Error("Missing fixture upload step");
+    const steps = [upload, { ...upload, number, name, started_at: stamp(24), completed_at: stamp(25) }];
+    expect(checkFirstUseProducer(pins, { ...evidence, job: { ...evidence.job, steps } }))
+      .toEqual({ ok: false, reason: "upload" });
+  });
+
   it.each([
     { change: (log: string) => log.replace(marker, "ordinary shell message"), label: "missing action boundary" },
     { change: (log: string) => `${logLine(20, marker)}\n${log}`, label: "duplicate action boundary" },
