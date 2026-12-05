@@ -1,0 +1,386 @@
+{
+  "missing": [],
+  "retained": [
+    {
+      "compileErrors": 3,
+      "id": 145535905857,
+      "lines": {
+        "first-use-actions.ts:30": 6
+      },
+      "mutants": 19,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:1-30, 30)",
+      "noCoverage": 0,
+      "sha256": "3b9076a57f6665abf754d01b9ace065c3e74c2b17faebc7ce36624e571acf7a5",
+      "survived": 6,
+      "timeout": 7,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 21,
+      "id": 145535905884,
+      "lines": {},
+      "mutants": 53,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:61-90, 30)",
+      "noCoverage": 0,
+      "sha256": "663d28474de367d82ea72a567292433754caf019547b210feb2cb6c1d374274d",
+      "survived": 0,
+      "timeout": 1,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 26,
+      "id": 145535905889,
+      "lines": {
+        "first-use-actions.ts:47": 1,
+        "first-use-actions.ts:53": 1,
+        "first-use-actions.ts:54": 2
+      },
+      "mutants": 77,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:31-60, 30)",
+      "noCoverage": 0,
+      "sha256": "54b156aaafbfc637df7c34ccd0db42ba11549f1d9eb6b5bdd357fde841eb02d6",
+      "survived": 4,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 24,
+      "id": 145535905904,
+      "lines": {
+        "first-use-attempt.ts:153": 1
+      },
+      "mutants": 25,
+      "name": "Mutation shard (gates/lib/mutation/first-use-attempt.ts:151-173,gates/lib/mutation/first-use-prov...",
+      "noCoverage": 0,
+      "sha256": "d1c8282b4f928c0b3fd9812e792fb7c6b5b041c03cb52ccfd8b923d0e75d3d31",
+      "survived": 1,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 1
+    },
+    {
+      "compileErrors": 9,
+      "id": 145535905917,
+      "lines": {},
+      "mutants": 36,
+      "name": "Mutation shard (gates/lib/mutation/first-use-attempt.ts:31-60, 30)",
+      "noCoverage": 0,
+      "sha256": "dd8cfa4aa97c9b90451787685f2e4012616fee2fe435438918d0b8dbbc3eec7c",
+      "survived": 0,
+      "timeout": 5,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 32,
+      "id": 145535905922,
+      "lines": {
+        "first-use-actions.ts:124": 1,
+        "first-use-actions.ts:137": 1,
+        "first-use-actions.ts:142": 4,
+        "first-use-actions.ts:143": 2
+      },
+      "mutants": 58,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:121-150, 30)",
+      "noCoverage": 1,
+      "sha256": "ac8b452066b4c6ca42b1c719d024cb165b1481dcc7fb8c7ce168486d2cd98807",
+      "survived": 7,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 23,
+      "id": 145535905926,
+      "lines": {},
+      "mutants": 58,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:181-210, 30)",
+      "noCoverage": 0,
+      "sha256": "d958bd5417740ceebda6cda8399c65472db5246b2290685249b225df56333ac7",
+      "survived": 0,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 36,
+      "id": 145535905949,
+      "lines": {
+        "first-use-provenance.ts:152": 2,
+        "first-use-provenance.ts:154": 4,
+        "first-use-provenance.ts:155": 2,
+        "first-use-provenance.ts:156": 4,
+        "first-use-provenance.ts:157": 3,
+        "first-use-provenance.ts:160": 2,
+        "first-use-provenance.ts:164": 1,
+        "first-use-provenance.ts:165": 4,
+        "first-use-provenance.ts:166": 2,
+        "first-use-provenance.ts:167": 2,
+        "first-use-provenance.ts:170": 9,
+        "first-use-provenance.ts:177": 1,
+        "first-use-provenance.ts:178": 1
+      },
+      "mutants": 165,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:151-180, 30)",
+      "noCoverage": 0,
+      "sha256": "fe48b7e65ce3729a57f1865ae50239ef1aa7afa77739ba31ee9506e1ec8059d9",
+      "survived": 37,
+      "timeout": 0,
+      "unclassifiedFinding": 1,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 24,
+      "id": 145535905952,
+      "lines": {
+        "first-use-attempt.ts:122": 1,
+        "first-use-attempt.ts:127": 1,
+        "first-use-attempt.ts:130": 1,
+        "first-use-attempt.ts:142": 2
+      },
+      "mutants": 127,
+      "name": "Mutation shard (gates/lib/mutation/first-use-attempt.ts:121-150, 30)",
+      "noCoverage": 2,
+      "sha256": "378451662ec450171427b480f7eed34593f60bf910e44a43d5643e1782d39af9",
+      "survived": 3,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 9,
+      "id": 145535905955,
+      "lines": {},
+      "mutants": 16,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:241-251,gates/lib/mutation/first-use-atte...",
+      "noCoverage": 0,
+      "sha256": "47bd0fe32ba71e18e8c1a58d6fbcd3fb4f8089f87b68241e84980cb01a0fc635",
+      "survived": 0,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 1
+    },
+    {
+      "compileErrors": 32,
+      "id": 145535905968,
+      "lines": {
+        "first-use-actions.ts:152": 5,
+        "first-use-actions.ts:167": 3,
+        "first-use-actions.ts:168": 2,
+        "first-use-actions.ts:169": 2,
+        "first-use-actions.ts:170": 1,
+        "first-use-actions.ts:171": 1
+      },
+      "mutants": 101,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:151-180, 30)",
+      "noCoverage": 0,
+      "sha256": "66a47ce8ebe81fed33f7d13dcfc21cb4fdde137728397f3bca92c9030b7d3dad",
+      "survived": 14,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 42,
+      "id": 145535905975,
+      "lines": {
+        "first-use-attempt.ts:110": 1,
+        "first-use-attempt.ts:99": 2
+      },
+      "mutants": 128,
+      "name": "Mutation shard (gates/lib/mutation/first-use-attempt.ts:91-120, 30)",
+      "noCoverage": 0,
+      "sha256": "02271349c02fd8e99b813f5b7395bdd5f2676d72f619865e4d51cd7c8a60b5fd",
+      "survived": 3,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 2,
+      "id": 145535905981,
+      "lines": {
+        "first-use-attempt.ts:61": 2,
+        "first-use-attempt.ts:65": 1,
+        "first-use-attempt.ts:72": 3,
+        "first-use-attempt.ts:78": 2,
+        "first-use-attempt.ts:82": 1,
+        "first-use-attempt.ts:83": 1
+      },
+      "mutants": 118,
+      "name": "Mutation shard (gates/lib/mutation/first-use-attempt.ts:61-90, 30)",
+      "noCoverage": 0,
+      "sha256": "438b7af128c84e1b52ed493206b43b5e0c337eddea10b993db0414120005e445",
+      "survived": 10,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 18,
+      "id": 145535905983,
+      "lines": {
+        "first-use-actions.ts:101": 6,
+        "first-use-actions.ts:108": 1,
+        "first-use-actions.ts:92": 1
+      },
+      "mutants": 43,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:91-120, 30)",
+      "noCoverage": 1,
+      "sha256": "553a46e2b12dbfc0e7cd3ea39f263ba1c59895f1a45f75ae3a513c67bce9cfce",
+      "survived": 7,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 5,
+      "id": 145535905991,
+      "lines": {
+        "first-use-provenance.ts:190": 15,
+        "first-use-provenance.ts:191": 3,
+        "first-use-provenance.ts:194": 20,
+        "first-use-provenance.ts:195": 4,
+        "first-use-provenance.ts:196": 1,
+        "first-use-provenance.ts:197": 1,
+        "first-use-provenance.ts:203": 21,
+        "first-use-provenance.ts:204": 4,
+        "first-use-provenance.ts:210": 10
+      },
+      "mutants": 154,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:181-210, 30)",
+      "noCoverage": 0,
+      "sha256": "42f761c0b5a212f79408bbb6d00ab664c0753fbd84d8db9f953c1f8451d24c88",
+      "survived": 79,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 8,
+      "id": 145535905997,
+      "lines": {
+        "first-use-provenance.ts:215": 1,
+        "first-use-provenance.ts:225": 1
+      },
+      "mutants": 63,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:211-240, 30)",
+      "noCoverage": 0,
+      "sha256": "ad8b9bfb04ff551b615bff997ca6baf2fc7a4d5715f3309f79d2fa2b0bb936a8",
+      "survived": 2,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 25,
+      "id": 145535905999,
+      "lines": {
+        "first-use-provenance.ts:104": 9,
+        "first-use-provenance.ts:111": 8,
+        "first-use-provenance.ts:113": 1,
+        "first-use-provenance.ts:117": 4
+      },
+      "mutants": 78,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:91-120, 30)",
+      "noCoverage": 0,
+      "sha256": "fdb58d741302afb6beb125b2cd0a6f3b158986dd89adc9b0f257704116be85b1",
+      "survived": 22,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 7,
+      "id": 145535906001,
+      "lines": {},
+      "mutants": 42,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:121-150, 30)",
+      "noCoverage": 0,
+      "sha256": "ffc0a0d71ef125fac085c7cd48fae3dc5b95650604013b9b49902bb81d69836e",
+      "survived": 0,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 40,
+      "id": 145535906004,
+      "lines": {
+        "first-use-actions.ts:237": 2
+      },
+      "mutants": 57,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:211-240, 30)",
+      "noCoverage": 0,
+      "sha256": "67eb14ced1818bde111d24eb5c694b77a3bb8f1112434e640c749f477271ebb1",
+      "survived": 2,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 24,
+      "id": 145535906005,
+      "lines": {
+        "first-use-provenance.ts:64": 3,
+        "first-use-provenance.ts:66": 3,
+        "first-use-provenance.ts:75": 1,
+        "first-use-provenance.ts:83": 1,
+        "first-use-provenance.ts:84": 2
+      },
+      "mutants": 76,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:61-90, 30)",
+      "noCoverage": 0,
+      "sha256": "5dbb2d85a7d95f620a8da39351a956f3d8ee5be148377f5da3dea02b60145b09",
+      "survived": 10,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 14,
+      "id": 145535906012,
+      "lines": {
+        "first-use-provenance.ts:51": 6,
+        "first-use-provenance.ts:60": 1
+      },
+      "mutants": 41,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:31-60, 30)",
+      "noCoverage": 0,
+      "sha256": "9bb71eaa031a61dcd1cf2d2684ca2657b2db36301f5cef58e9568cac6b1f3e49",
+      "survived": 7,
+      "timeout": 4,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    },
+    {
+      "compileErrors": 36,
+      "id": 145535906023,
+      "lines": {},
+      "mutants": 41,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:241-263, 23)",
+      "noCoverage": 0,
+      "sha256": "f16ee653fce340c2107bc84ee9aa2392036dbb55096a5973681d276cf32ba781",
+      "survived": 0,
+      "timeout": 0,
+      "unclassifiedFinding": 0,
+      "zeroEntries": 0
+    }
+  ],
+  "shardConclusions": {
+    "failure": 16,
+    "success": 6
+  },
+  "totals": {
+    "CompileError": 460,
+    "NoCoverage": 4,
+    "Survived": 214,
+    "Timeout": 17,
+    "changedRows": 1576,
+    "unclassifiedFinding": 1,
+    "zeroEntries": 2
+  }
+}
