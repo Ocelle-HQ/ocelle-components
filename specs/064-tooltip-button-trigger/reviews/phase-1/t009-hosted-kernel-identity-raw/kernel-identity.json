@@ -1,0 +1,22 @@
+{
+  "actorId": 34285209,
+  "attempt": 1,
+  "carrier": "b0215c2e6fb368a23bcd8f43968b67e54711108f",
+  "imageVersion": "20261129.29.1",
+  "kernelGnuBuildId": "b530e15eb61dde5acc8a282f36d9a3359b802742",
+  "kernelRelease": "7.0.0-1020-azure",
+  "logicalJob": "identity",
+  "machine": "x86_64",
+  "parents": [
+    "bba4a28db59585c8eebb9ee4ab8c306666359428",
+    "3d5cb2edf03a760dd177d7b56967af18cc13562d"
+  ],
+  "ref": "refs/heads/advisory/56-tooltip-kernel-identity-09dd697",
+  "repository": "Ocelle-HQ/ocelle-components",
+  "run": 47502211719,
+  "scope": "guest-kernel-identity-only",
+  "subject": "09dd69701fceecfce656c2dfb39c93ad50b09748",
+  "tree": "7f328c90868237a11392a23257eb1ef4cfc43f38",
+  "workflowBlob": "72a49dac2ca8882e55afce98ac322aeebc9c6b4e",
+  "workflowPath": ".github/workflows/tooltip-kernel-identity.yml"
+}
