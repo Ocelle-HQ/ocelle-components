@@ -452,3 +452,55 @@ describe("direct Actions job-log encoding", () => {
     ]);
   });
 });
+
+describe("Actions job inventory pagination bounds", () => {
+  it("accepts an empty job inventory and reports the missing producer", async () => {
+    const test = fixture();
+    test.routes.set(jobsPath + "1", () => Response.json({ total_count: 0, jobs: [] }));
+
+    expect(await test.collect()).toEqual({ ok: false, reason: "job" });
+    expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1"]);
+  });
+
+  it("finds the producer on the last page of a full job inventory", async () => {
+    const test = fixture();
+    const pages = Array.from({ length: 20 }, (_, page) => {
+      const jobs = Array.from({ length: 100 }, (_, index) => {
+        const id = 1000 + page * 100 + index;
+        return { ...test.job, id, name: `job-${String(id)}` };
+      });
+      if (page === 19) jobs[99] = test.job;
+      const path = jobsPath + String(page + 1);
+      test.routes.set(path, () => Response.json({ total_count: 2000, jobs }));
+      return path;
+    });
+
+    expect(await test.collect()).toMatchObject({ ok: true, job: 999, artifact: 444 });
+    expect(test.requests.map(({ path }) => path)).toEqual([
+      root, runPath, attempt, ...pages, artifactsPath + "1", artifactPath, logPath, logBlob,
+      artifactPath + "/zip", zipBlob, runPath,
+    ]);
+  });
+
+  it("stops at an empty job page before completing the declared inventory", async () => {
+    const test = fixture();
+    test.routes.set(jobsPath + "1", () => Response.json({ total_count: 2, jobs: [test.job] }));
+    test.routes.set(jobsPath + "2", () => Response.json({ total_count: 2, jobs: [] }));
+    test.routes.set(jobsPath + "3", () => Response.json({
+      total_count: 2, jobs: [{ ...test.job, id: 888, name: "unrelated job" }],
+    }));
+
+    expect(await test.collect()).toEqual({ ok: false, reason: "jobs" });
+    expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1", jobsPath + "2"]);
+  });
+
+  it("stops when a job page exceeds the declared total", async () => {
+    const test = fixture();
+    test.routes.set(jobsPath + "1", () => Response.json({
+      total_count: 1, jobs: [test.job, { ...test.job, id: 888, name: "unrelated job" }],
+    }));
+
+    expect(await test.collect()).toEqual({ ok: false, reason: "jobs" });
+    expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1"]);
+  });
+});
