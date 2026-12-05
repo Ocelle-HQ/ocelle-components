@@ -1,0 +1,11 @@
+# Current-main integration preview for #66
+
+GitHub main `a67dcbe9ee18c51379820acb6bb32490f14ae07c` includes the shipped Manifest changes from #142. The public PR #135 head was `523e7566bb899828056b1479cb8d2b9bc43f33ac`. The newer custody branch head was `5be2b089e083bc36ccdff970413fc01eab3c2b32`.
+
+Each ordered merge preview has one conflict, in `gates/test/plant-runner.test.ts`. The common expected count is 258 other Plants. Main adds three Manifest Plants and #66 adds one Unit Tests Plant, so the reconciled test expects 262 other, 48 Visual, and 25 Axe Plants. The resulting Plants test file has SHA-256 `2073c7d155c75b69a8b083837a9e31f3089baea9abc835e81d8564898e9a6bbe`. The README merges cleanly with SHA-256 `81214e44092c8ba68858e585cf05eb9d0bd37ef29afa29635554cf5f8217018f`.
+
+The public-head preview tree is `7561602271fc84468e28c26d99f04d9d28fb1bc2`. The newer custody-based preview tree is `0f89ca3d9cd5305e427020e98f01f0a942f02ff1`. They are private integration previews for a future exact candidate. Neither candidate branch was updated.
+
+The stock planner reported 77 shards on current main and on both previews. The tracked fixture manifest inventory is 334 on main and 335 on each preview. The only added fixture is `gates/plants/unit-tests/pass-affected-selector-consumers/plant.json`. The planner output SHA-256 is `a3b92d455b56c12e82cb51cb354159d9641928c11b7706f4ae9122ae829b11ae`. All 103 cases in `gates/test/plant-runner.test.ts` passed on the newer preview using Node 26.13.0 and Vitest 5.0.5 with dependencies from an installed checkout with identical lockfile blob `7b883ac9dbdd3866f907a7102f401575bb1f1a69`.
+
+For that same preview, stock `node gates/bin/plants.ts --affected a67dcbe9ee18c51379820acb6bb32490f14ae07c --list` exited 0 and selected all 335 Plants because `gates/bin/plants.ts` changed. No Plants were judged. The stdout/stderr SHA-256 hashes are `29407a3d74fcd84efce21d05c7523963301db1fac20c8e969f64f8b827eeeb4f` and `6ad3cfa4d05dd5358aa8a1feaceeed4706ffca96b11c092a770a1bbcbf1b9d03`. The list uses the landing preview base. The signed phase evidence, protected admission and same-allocation runner requirements still apply to the phase run. No protected workflow was launched.
