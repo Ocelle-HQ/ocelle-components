@@ -1,0 +1,7 @@
+# T004 affected Plants selection on the original phase branch
+
+The stock affected-list command selected 21 of 326 Plants on exact linear head `be87feddf8b96ba15319340ca7dce144cb9d6ad6`, tree `b6eadb8de7aed57ec41a41d0eab0d865da069725`, and historical Phase 1 base `1451b45ba68a5780693d69935e8a87f9c7419fc6`. The process and cleanup exited zero. The working and committed Git path lists matched byte for byte, the untracked path list was empty, and live mission ref observations agreed before and after the command. [Raw output and digests](t004-linear-affected-list-raw/SHA256SUMS)
+
+All 21 stock selection notes cite `packages/elements/src/ocelle-top-bar.ts` as the first affected path. Independent review matched the exact names against the historical rule's repository-content and manifest entries. The selection includes 12 Manifest, five Visual, one Storybook build, one Accessibility, one Contrast and one Brand rules Plant. [Expected names](t004-linear-affected-list-raw/expected-affected.txt)
+
+The stock command judged zero Plants in list mode. The proposed affected validation must use the same head, full-history base, exact selection and original stock affected command, with the historical Visual engine mode `both`. Actual judgment, independent phase review and required hosted Plants are pending. The separate current-main Visual carrier addresses baseline evidence for a different candidate.
