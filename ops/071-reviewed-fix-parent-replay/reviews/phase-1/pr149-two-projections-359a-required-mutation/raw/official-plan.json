@@ -1,0 +1,74 @@
+[
+  {
+    "files": "gates/bin/manifest.ts,gates/bin/story-evidence.ts:2-341",
+    "lines": 38
+  },
+  {
+    "files": "gates/bin/story-evidence.ts:342-371",
+    "lines": 30
+  },
+  {
+    "files": "gates/bin/story-evidence.ts:372-575",
+    "lines": 30
+  },
+  {
+    "files": "gates/bin/story-evidence.ts:576-605",
+    "lines": 30
+  },
+  {
+    "files": "gates/bin/story-evidence.ts:606-635",
+    "lines": 30
+  },
+  {
+    "files": "gates/bin/story-evidence.ts:636-665",
+    "lines": 30
+  },
+  {
+    "files": "gates/bin/story-evidence.ts:666-695",
+    "lines": 30
+  },
+  {
+    "files": "gates/bin/story-evidence.ts:696-725",
+    "lines": 30
+  },
+  {
+    "files": "gates/bin/story-evidence.ts:726-755",
+    "lines": 30
+  },
+  {
+    "files": "gates/bin/story-evidence.ts:756-934",
+    "lines": 30
+  },
+  {
+    "files": "gates/bin/story-evidence.ts:935-1050",
+    "lines": 30
+  },
+  {
+    "files": "gates/bin/story-evidence.ts:1054-1151,gates/lib/story-replay-resolution.ts:1-30",
+    "lines": 40
+  },
+  {
+    "files": "gates/lib/story-replay-resolution.ts:31-60",
+    "lines": 30
+  },
+  {
+    "files": "gates/lib/story-replay-resolution.ts:61-90",
+    "lines": 30
+  },
+  {
+    "files": "gates/lib/story-replay-resolution.ts:91-120",
+    "lines": 30
+  },
+  {
+    "files": "gates/lib/story-replay-resolution.ts:121-122,packages/elements/scripts/manifest.ts:14-131",
+    "lines": 32
+  },
+  {
+    "files": "packages/elements/scripts/manifest.ts:132-161",
+    "lines": 30
+  },
+  {
+    "files": "packages/elements/scripts/manifest.ts:162-402",
+    "lines": 24
+  }
+]

@@ -1,0 +1,164 @@
+[plan, job 145724235806]
+2026-12-05T15:26:58.2499015Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:26:58.2631528Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:16.4105851Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:16.5606117Z mutation: plan: 18 shards, 17 cuts within files (a mutant spanning a cut is mutated in no shard, see gates/README.md)
+
+[ordinal 1, job 145724375913]
+2026-12-05T15:27:24.7055268Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:24.7168862Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:40.1917881Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:40.1918087Z   FILES: gates/bin/manifest.ts,gates/bin/story-evidence.ts:2-341
+2026-12-05T15:29:44.3614687Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 71637.30440200059 ms
+2026-12-05T15:29:44.3739286Z mutation: 6 findings in 2 changed files (30 mutants on changed lines; 1 timeout, 3 compile errors, 0 zero-mutant entries)
+2026-12-05T15:29:44.3871351Z ##[error]Process completed with exit code 1.
+
+[ordinal 2, job 145724375981]
+2026-12-05T15:27:26.4553089Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:26.4652027Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:45.0628575Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:45.0628894Z   FILES: gates/bin/story-evidence.ts:342-371
+2026-12-05T15:32:24.9093560Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 83421 ms
+2026-12-05T15:32:24.9358479Z mutation: 33 findings in 1 changed file (80 mutants on changed lines; 2 timeouts, 6 compile errors, 0 zero-mutant entries)
+2026-12-05T15:32:24.9461620Z ##[error]Process completed with exit code 1.
+
+[ordinal 3, job 145724375889]
+2026-12-05T15:27:29.6153858Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:29.6289942Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:53.2670214Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:53.2670546Z   FILES: gates/bin/story-evidence.ts:372-575
+2026-12-05T15:33:19.8248952Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 103444 ms
+2026-12-05T15:33:19.8474423Z mutation: 50 mutants on the changed lines of 1 file, none survived; 0 timeouts, 11 compile errors, 0 zero-mutant entries; 0 equivalent records
+
+[ordinal 4, job 145724375884]
+2026-12-05T15:27:26.4994873Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:26.5113674Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:53.2718220Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:53.2718592Z   FILES: gates/bin/story-evidence.ts:576-605
+2026-12-05T15:30:46.8722765Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 90423.21462000019 ms
+2026-12-05T15:30:46.8923491Z mutation: 6 findings in 1 changed file (14 mutants on changed lines; 0 timeouts, 2 compile errors, 0 zero-mutant entries)
+2026-12-05T15:30:46.9027606Z ##[error]Process completed with exit code 1.
+
+[ordinal 5, job 145724375920]
+2026-12-05T15:27:25.5901140Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:25.6033668Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:42.0666485Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:42.0666821Z   FILES: gates/bin/story-evidence.ts:606-635
+2026-12-05T15:33:06.3111014Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 95428 ms
+2026-12-05T15:33:06.3344002Z mutation: 14 findings in 1 changed file (60 mutants on changed lines; 11 timeouts, 8 compile errors, 0 zero-mutant entries)
+2026-12-05T15:33:06.3448044Z ##[error]Process completed with exit code 1.
+
+[ordinal 6, job 145724375877]
+2026-12-05T15:27:25.0226199Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:25.0342869Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:42.4803519Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:42.4803788Z   FILES: gates/bin/story-evidence.ts:636-665
+2026-12-05T15:32:04.1568362Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 86792.45789399993 ms
+2026-12-05T15:32:04.1773186Z mutation: 14 findings in 1 changed file (58 mutants on changed lines; 2 timeouts, 6 compile errors, 0 zero-mutant entries)
+2026-12-05T15:32:04.1857504Z ##[error]Process completed with exit code 1.
+
+[ordinal 7, job 145724375930]
+2026-12-05T15:27:26.0649521Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:26.0801593Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:43.1901834Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:43.1902163Z   FILES: gates/bin/story-evidence.ts:666-695
+2026-12-05T15:34:00.9602796Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 95894 ms
+2026-12-05T15:34:00.9836680Z mutation: 9 findings in 1 changed file (79 mutants on changed lines; 11 timeouts, 14 compile errors, 0 zero-mutant entries)
+2026-12-05T15:34:00.9936428Z ##[error]Process completed with exit code 1.
+
+[ordinal 8, job 145724375933]
+2026-12-05T15:27:24.7338942Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:24.7452106Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:40.2266801Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:40.2266978Z   FILES: gates/bin/story-evidence.ts:696-725
+2026-12-05T15:32:55.4031616Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 77946.5155730003 ms
+2026-12-05T15:32:55.4172658Z mutation: 19 findings in 1 changed file (103 mutants on changed lines; 9 timeouts, 0 compile errors, 0 zero-mutant entries)
+2026-12-05T15:32:55.4266984Z ##[error]Process completed with exit code 1.
+
+[ordinal 9, job 145724375911]
+2026-12-05T15:27:24.5801138Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:24.5910951Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:40.6386205Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:40.6386389Z   FILES: gates/bin/story-evidence.ts:726-755
+2026-12-05T15:31:19.3946680Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 72463.95057800041 ms
+2026-12-05T15:31:19.4086011Z mutation: 7 findings in 1 changed file (75 mutants on changed lines; 1 timeout, 3 compile errors, 0 zero-mutant entries)
+2026-12-05T15:31:19.4189209Z ##[error]Process completed with exit code 1.
+
+[ordinal 10, job 145724375960]
+2026-12-05T15:27:26.3833118Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:26.3969858Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:45.0105628Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:45.0105969Z   FILES: gates/bin/story-evidence.ts:756-934
+2026-12-05T15:31:51.6323237Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 94348 ms
+2026-12-05T15:31:51.6581271Z mutation: 4 findings in 1 changed file (44 mutants on changed lines; 0 timeouts, 14 compile errors, 0 zero-mutant entries)
+2026-12-05T15:31:51.6694029Z ##[error]Process completed with exit code 1.
+
+[ordinal 11, job 145724375937]
+2026-12-05T15:27:26.2610616Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:26.2721858Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:49.7041287Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:49.7041552Z   FILES: gates/bin/story-evidence.ts:935-1050
+2026-12-05T15:32:03.7165973Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 81843.68667399998 ms
+2026-12-05T15:32:03.7395147Z mutation: 5 findings in 1 changed file (80 mutants on changed lines; 0 timeouts, 28 compile errors, 0 zero-mutant entries)
+2026-12-05T15:32:03.7466660Z ##[error]Process completed with exit code 1.
+
+[ordinal 12, job 145724375984]
+2026-12-05T15:27:25.7517048Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:25.7653995Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:46.1731973Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:46.1732471Z   FILES: gates/bin/story-evidence.ts:1054-1151,gates/lib/story-replay-resolution.ts:1-30
+2026-12-05T15:37:33.4866400Z ##[error]The operation was canceled.
+
+[ordinal 13, job 145724376021]
+2026-12-05T15:27:25.8673696Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:25.8815206Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:42.9976984Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:42.9977348Z   FILES: gates/lib/story-replay-resolution.ts:31-60
+2026-12-05T15:35:27.9584742Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 95239 ms
+2026-12-05T15:35:27.9882793Z mutation: 96 mutants on the changed lines of 1 file, none survived; 39 timeouts, 16 compile errors, 0 zero-mutant entries; 0 equivalent records
+
+[ordinal 14, job 145724375958]
+2026-12-05T15:27:25.9572612Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:25.9834641Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:43.7200442Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:43.7200820Z   FILES: gates/lib/story-replay-resolution.ts:61-90
+2026-12-05T15:31:58.9581210Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 78708 ms
+2026-12-05T15:31:58.9819860Z mutation: 74 mutants on the changed lines of 1 file, none survived; 1 timeout, 11 compile errors, 0 zero-mutant entries; 0 equivalent records
+
+[ordinal 15, job 145724375956]
+2026-12-05T15:27:25.6533103Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:25.6656541Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:42.7708881Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:42.7709179Z   FILES: gates/lib/story-replay-resolution.ts:91-120
+2026-12-05T15:32:07.7721408Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 79535.9619140003 ms
+2026-12-05T15:32:07.7918522Z mutation: 94 mutants on the changed lines of 1 file, none survived; 1 timeout, 10 compile errors, 0 zero-mutant entries; 0 equivalent records
+
+[ordinal 16, job 145724375926]
+2026-12-05T15:27:27.0754376Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:27.0901044Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:47.4802165Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:47.4802742Z   FILES: gates/lib/story-replay-resolution.ts:121-122,packages/elements/scripts/manifest.ts:14-131
+2026-12-05T15:34:06.6083428Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 95183 ms
+2026-12-05T15:34:06.6291307Z mutation: 53 mutants on the changed lines of 2 files, none survived; 12 timeouts, 6 compile errors, 0 zero-mutant entries; 0 equivalent records
+
+[ordinal 17, job 145724376255]
+2026-12-05T15:27:27.2145488Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:27.2226073Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:48.6448105Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:48.6448477Z   FILES: packages/elements/scripts/manifest.ts:132-161
+2026-12-05T15:32:59.6907554Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 94188 ms
+2026-12-05T15:32:59.7154292Z mutation: 51 mutants on the changed lines of 1 file, none survived; 7 timeouts, 36 compile errors, 0 zero-mutant entries; 0 equivalent records
+
+[ordinal 18, job 145724376011]
+2026-12-05T15:27:26.9965627Z HEAD is now at 2588b7923 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:27:27.0119355Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:27:47.8801597Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T15:27:47.8801963Z   FILES: packages/elements/scripts/manifest.ts:162-402
+2026-12-05T15:34:14.3668613Z mutation: initial test run (stryker.config.json): passed; 6173 tests; 93778 ms
+2026-12-05T15:34:14.3886720Z mutation: 64 mutants on the changed lines of 1 file, none survived; 12 timeouts, 17 compile errors, 0 zero-mutant entries; 0 equivalent records
+
+[aggregate, job 145727443594]
+2026-12-05T15:37:43.7671783Z HEAD is now at 2588b79 Merge 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01 into a67dcbe9ee18c51379820acb6bb32490f14ae07c
+2026-12-05T15:37:43.7793064Z 2588b792366561443b328532a7d2e5fb1fe02480
+2026-12-05T15:37:59.4253162Z mutation-plan: success; mutation-shard: failure; shards: [{"files":"gates/bin/manifest.ts,gates/bin/story-evidence.ts:2-341","lines":38},{"files":"gates/bin/story-evidence.ts:342-371","lines":30},{"files":"gates/bin/story-evidence.ts:372-575","lines":30},{"files":"gates/bin/story-evidence.ts:576-605","lines":30},{"files":"gates/bin/story-evidence.ts:606-635","lines":30},{"files":"gates/bin/story-evidence.ts:636-665","lines":30},{"files":"gates/bin/story-evidence.ts:666-695","lines":30},{"files":"gates/bin/story-evidence.ts:696-725","lines":30},{"files":"gates/bin/story-evidence.ts:726-755","lines":30},{"files":"gates/bin/story-evidence.ts:756-934","lines":30},{"files":"gates/bin/story-evidence.ts:935-1050","lines":30},{"files":"gates/bin/story-evidence.ts:1054-1151,gates/lib/story-replay-resolution.ts:1-30","lines":40},{"files":"gates/lib/story-replay-resolution.ts:31-60","lines":30},{"files":"gates/lib/story-replay-resolution.ts:61-90","lines":30},{"files":"gates/lib/story-replay-resolution.ts:91-120","lines":30},{"files":"gates/lib/story-replay-resolution.ts:121-122,packages/elements/scripts/manifest.ts:14-131","lines":32},{"files":"packages/elements/scripts/manifest.ts:132-161","lines":30},{"files":"packages/elements/scripts/manifest.ts:162-402","lines":24}]
+2026-12-05T15:37:59.4266756Z ##[error]Process completed with exit code 1.
