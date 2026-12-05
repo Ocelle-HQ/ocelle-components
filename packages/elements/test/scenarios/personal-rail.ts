@@ -395,7 +395,7 @@ const settingsRailItems = (id: string): string => primaries(id) + `<a id="${id}-
 export const dividerAtEndScenarios: Scenario[] = [
   ...([null, "vertical", "", "sideways"] as const).map((orientation) => ({
     name: `038 US2: places the divider beside Settings at two heights with orientation ${JSON.stringify(orientation)}`,
-    run: async (driver) => {
+    run: async (driver: Driver) => {
       const attributes = orientation === null ? "" : ` orientation="${orientation}"`;
       await mount(driver, box("plain", rail("plain", settingsRailItems("plain"), attributes))
         + box("opted", rail("opted", settingsRailItems("opted"), `${attributes} divider-at-end`)));
@@ -485,7 +485,7 @@ export const dividerAtEndScenarios: Scenario[] = [
   },
   ...themes.map((palette) => ({
     name: `038 US2: moves the system-colour divider without moving destinations in forced colours with the ${palette} palette`,
-    run: async (driver) => {
+    run: async (driver: Driver) => {
       await mount(driver, box("plain", rail("plain", settingsRailItems("plain")))
         + box("opted", rail("opted", settingsRailItems("opted"), " divider-at-end")));
       for (const id of ["plain", "opted"]) await driver.size(`${id}-box`, 320, 600);
