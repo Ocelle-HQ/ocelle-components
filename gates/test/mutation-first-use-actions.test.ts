@@ -431,6 +431,22 @@ describe("authenticated first-use Actions acquisition", () => {
     },
   );
 
+  it("accepts matching explicit artifact annotations", async () => {
+    const test = fixture();
+    const artifact = { ...test.artifact, run_attempt: pins.attempt, uploader_job_id: test.job.id };
+    test.routes.set(artifactsPath + "1", () => Response.json({ total_count: 1, artifacts: [artifact] }));
+    test.routes.set(artifactPath, () => Response.json(artifact));
+
+    expect(await test.collect()).toEqual({
+      ok: true, run: 55, attempt: 2, job: 999, artifact: 444,
+      artifactDigest: test.artifact.digest, receipt: test.receipt,
+    });
+    expect(test.requests.map(({ path }) => path)).toEqual([
+      root, runPath, attempt, jobsPath + "1", artifactsPath + "1", artifactPath, logPath, logBlob,
+      artifactPath + "/zip", zipBlob, runPath,
+    ]);
+  });
+
   it("retains a failed producer verdict without refreshing the run", async () => {
     const test = fixture();
     test.routes.set(logBlob, () => new Response(test.log.replace("Artifact ID is 444", "Artifact ID is 443")));
