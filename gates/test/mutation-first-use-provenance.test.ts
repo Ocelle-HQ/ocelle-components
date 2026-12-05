@@ -265,6 +265,32 @@ describe("first-use producer ZIP integrity", () => {
 
   it.each([
     { field: "signature", offset: 0 },
+    { field: "disk number", offset: 4 },
+    { field: "entry count on this disk", offset: 8 },
+    { field: "total entry count", offset: 10 },
+    { field: "comment length", offset: 20 },
+  ])("rejects a rehashed ZIP with a wrong end-of-directory $field", ({ offset }) => {
+    const archive = zip(receipt);
+    const field = archive.length - 22 + offset;
+    archive.writeUInt8(archive.readUInt8(field) + 1, field);
+    expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
+  });
+
+  it.each([
+    { field: "signature", offset: 0 },
+    { field: "filename length", offset: 28 },
+    { field: "extra-field length", offset: 30 },
+    { field: "starting disk number", offset: 34 },
+    { field: "local header offset", offset: 42 },
+  ])("rejects a rehashed ZIP with a wrong central-directory $field", ({ offset }) => {
+    const archive = zip(receipt);
+    const field = centralOffset(archive) + offset;
+    archive.writeUInt8(archive.readUInt8(field) + 1, field);
+    expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
+  });
+
+  it.each([
+    { field: "signature", offset: 0 },
     { field: "CRC", offset: 4 },
     { field: "compressed size", offset: 8 },
     { field: "expanded size", offset: 12 },
