@@ -1,0 +1,14 @@
+# T004 exact full phase Mutation result
+
+GitHub Actions run 47528948425, attempt 1, job 145701639645 reached the ordinary no-selector Mutation verdict on historical Op071 subject `24c45a96faf28400a5589772d3ce84fa8b9ccaaa`, tree `152177742716e416709afe8b9db0a9e8a42bea0c`, against its recorded phase base `83cc294991d90013517966ae59a42c777e1c53dc`. Repository `Ocelle-HQ/ocelle-components` and actor MOES-Media match the event admission. The dedicated branch was `evidence/071-full-mutation-24c`, exact carrier `7482a715f9292a318335be4baad73be14fb7450c`, tree `062bdd722b6b6ccb1af03e417df10397130a37d3`, single parent 24c45a96, workflow blob `ec724f9f7d9cb5c599c53bfd7a0e4806e385403a`. The workflow byte SHA-256 is `dfbe85ba17f56871e4eace02185d6546d36227997167db488bd54e1d789d604e`. Official checkout, provenance and pinned setup succeeded. Stock step 8 invoked `pnpm run gate:mutation -- --base` with that phase base and no selection options. It began at 14:10:24 UTC and completed at 15:04:34 UTC on December 5, 2026.
+
+The Stryker initial run passed 6,095 tests in 94,392 ms. Stock Mutation then returned exit 1 during normal classification. Its complete terminal summary records 83 findings in two changed files, 1,068 changed-line mutants, 218 timeouts, 178 compile errors and zero zero-mutant entries. The console records three equivalence records.
+
+| Source file | Survived | NoCoverage | Timeouts | Compile errors | Equivalence records |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `gates/bin/story-evidence.ts` | 57 | 26 | 86 | 115 | 3 |
+| `gates/lib/story-replay-resolution.ts` | 0 | 0 | 132 | 63 | 0 |
+
+Counts by file describe console diagnostics only. The command emitted an aggregate changed-mutant total, and the log-only carrier had no Stryker artifact, individual killed-mutant roster or per-file total. The archived normalized rows retain file, actual source line, category and mutator for all printed diagnostics, in console order. The selected official terminal excerpt omits unrelated runner output and mutation replacement text. The complete decoded provider log retained in private scratch has 245,189 bytes and SHA-256 `074053b17ce445856a023472cd2b178bfba8295bee40342ee3c0978165c26bf2`. Console stdout and stderr were merged by the provider, so its pnpm exit line occurs before the last drained diagnostic records. The terminal summary and final provider exit corroborate their reconciliation. [Exact official job](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47528948425/job/145701639645)
+
+Main was observed at `a67dcbe9ee18c51379820acb6bb32490f14ae07c` when this evidence was collected. The dedicated job ran the pinned historical subject and base, so the main move leaves this Phase 1 failure bound to 24c/83cc. It cannot supply any required check for an integrated or landing candidate. The earlier exact PR #149 Mutation attempt is separate. This receipt adds no phase approval, fold, or issue closure.

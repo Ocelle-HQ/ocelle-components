@@ -1,0 +1,8 @@
+2026-12-05T14:09:59.8899944Z Op071 workflow carrier=7482a715f9292a318335be4baad73be14fb7450c blob=ec724f9f7d9cb5c599c53bfd7a0e4806e385403a
+2026-12-05T14:10:25.0339989Z Op071 phase Mutation head=24c45a96faf28400a5589772d3ce84fa8b9ccaaa tree=152177742716e416709afe8b9db0a9e8a42bea0c base=83cc294991d90013517966ae59a42c777e1c53dc
+2026-12-05T14:10:25.0342458Z Required CI reference run=47520842738 merge=9dfba0a8d96a5c61fa9d078751d016a0677e0e6b receipt=9c707336d5fddb35e1f8b7e14f58212d0906ae4d canonical=abb0c19db03f1d9bec205d426f6ea2bd47d015eb
+2026-12-05T14:10:25.0510546Z $ node gates/bin/mutation.ts -- --base 83cc294991d90013517966ae59a42c777e1c53dc
+2026-12-05T15:04:34.2673558Z mutation: initial test run (stryker.config.json): passed; 6095 tests; 94392 ms
+2026-12-05T15:04:34.3123457Z [ELIFECYCLE] Command failed with exit code 1.
+2026-12-05T15:04:34.3430792Z mutation: 83 findings in 2 changed files (1068 mutants on changed lines; 218 timeouts, 178 compile errors, 0 zero-mutant entries)
+2026-12-05T15:04:34.3459315Z ##[error]Process completed with exit code 1.

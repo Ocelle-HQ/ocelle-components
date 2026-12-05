@@ -1,0 +1,2894 @@
+[
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 322,
+    "category": "record",
+    "mutator": "all"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1140,
+    "category": "record",
+    "mutator": "all"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1142,
+    "category": "record",
+    "mutator": "all"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 347,
+    "category": "timeout",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 349,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 592,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 595,
+    "category": "timeout",
+    "mutator": "CallExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 597,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 607,
+    "category": "timeout",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 608,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 608,
+    "category": "timeout",
+    "mutator": "MethodExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 627,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 627,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 627,
+    "category": "timeout",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 627,
+    "category": "timeout",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 628,
+    "category": "timeout",
+    "mutator": "BooleanLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 629,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 629,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 629,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 629,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 629,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 630,
+    "category": "timeout",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 630,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 630,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 647,
+    "category": "timeout",
+    "mutator": "BooleanLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 648,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 648,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 648,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 648,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 648,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 658,
+    "category": "timeout",
+    "mutator": "ArrayDeclaration"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 658,
+    "category": "timeout",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 659,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 685,
+    "category": "timeout",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 685,
+    "category": "timeout",
+    "mutator": "BooleanLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 686,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 686,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 686,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 686,
+    "category": "timeout",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 690,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 696,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 697,
+    "category": "timeout",
+    "mutator": "MethodExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 697,
+    "category": "timeout",
+    "mutator": "ArrayDeclaration"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 697,
+    "category": "timeout",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 698,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 699,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 699,
+    "category": "timeout",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 699,
+    "category": "timeout",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 700,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 700,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 704,
+    "category": "timeout",
+    "mutator": "CallExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 706,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 706,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 706,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 710,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 710,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 710,
+    "category": "timeout",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 711,
+    "category": "timeout",
+    "mutator": "CallExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 715,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 715,
+    "category": "timeout",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 716,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 716,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 716,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 720,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 720,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 720,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 720,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 720,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 720,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 720,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 729,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 743,
+    "category": "timeout",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 743,
+    "category": "timeout",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 746,
+    "category": "timeout",
+    "mutator": "MethodExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 917,
+    "category": "timeout",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 4,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 4,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 19,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 19,
+    "category": "timeout",
+    "mutator": "MethodExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 28,
+    "category": "timeout",
+    "mutator": "MethodExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 28,
+    "category": "timeout",
+    "mutator": "ArrayDeclaration"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 28,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 28,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 28,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 29,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 29,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 29,
+    "category": "timeout",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 30,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 39,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 40,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 40,
+    "category": "timeout",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 44,
+    "category": "timeout",
+    "mutator": "CallExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 47,
+    "category": "timeout",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 52,
+    "category": "timeout",
+    "mutator": "CallExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 59,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 66,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 66,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 66,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 68,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 72,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 72,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 72,
+    "category": "timeout",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 76,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 76,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 76,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 76,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 76,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 76,
+    "category": "timeout",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 77,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 77,
+    "category": "timeout",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 78,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 78,
+    "category": "timeout",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 84,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 84,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 84,
+    "category": "timeout",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 91,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 91,
+    "category": "timeout",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 99,
+    "category": "timeout",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 101,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 101,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 101,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 101,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 101,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 101,
+    "category": "timeout",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 101,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 101,
+    "category": "timeout",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 105,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 105,
+    "category": "timeout",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 107,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 107,
+    "category": "timeout",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 107,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 107,
+    "category": "timeout",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 336,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 341,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 363,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 363,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 363,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 364,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 364,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 369,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 371,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 387,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 387,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 387,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 389,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 389,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 428,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 428,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 434,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 435,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 441,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 449,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 590,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 591,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 605,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 615,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 616,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 625,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 626,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 634,
+    "category": "compile-error",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 634,
+    "category": "compile-error",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 634,
+    "category": "compile-error",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 634,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 637,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 648,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 648,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 648,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 648,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 648,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 654,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 674,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 678,
+    "category": "compile-error",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 678,
+    "category": "compile-error",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 681,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 686,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 686,
+    "category": "compile-error",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 690,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 692,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 692,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 692,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 692,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 692,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 692,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 692,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 693,
+    "category": "compile-error",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 695,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 735,
+    "category": "compile-error",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 747,
+    "category": "compile-error",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 750,
+    "category": "compile-error",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 753,
+    "category": "compile-error",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 755,
+    "category": "compile-error",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 755,
+    "category": "compile-error",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 756,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 914,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 916,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 916,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 916,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 916,
+    "category": "compile-error",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 918,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 926,
+    "category": "compile-error",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 926,
+    "category": "compile-error",
+    "mutator": "ArrayDeclaration"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 927,
+    "category": "compile-error",
+    "mutator": "ArrayDeclaration"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 929,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 930,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 930,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 930,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 936,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 936,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 936,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 936,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 936,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 936,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 946,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 946,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 946,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 966,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 966,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 966,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 966,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 977,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 977,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 977,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 977,
+    "category": "compile-error",
+    "mutator": "CallExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 983,
+    "category": "compile-error",
+    "mutator": "ArrayDeclaration"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1029,
+    "category": "compile-error",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1034,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1034,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1036,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1036,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1036,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1036,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1036,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1036,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1036,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1055,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1055,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1055,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1078,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1079,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1079,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1080,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1080,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1091,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1095,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1095,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1095,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1151,
+    "category": "compile-error",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 17,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 18,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 25,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 26,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 26,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 26,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 26,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 26,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 26,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 26,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 27,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 28,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 36,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 36,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 36,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 36,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 36,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 38,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 39,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 40,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 40,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 48,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 48,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 48,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 48,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 50,
+    "category": "compile-error",
+    "mutator": "ArrayDeclaration"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 57,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 65,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 66,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 67,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 69,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 69,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 69,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 71,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 75,
+    "category": "compile-error",
+    "mutator": "ArrowFunction"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 79,
+    "category": "compile-error",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 82,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 83,
+    "category": "compile-error",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 89,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 92,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "compile-error",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "compile-error",
+    "mutator": "OptionalChaining"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "compile-error",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "compile-error",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 93,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/lib/story-replay-resolution.ts",
+    "line": 120,
+    "category": "compile-error",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 338,
+    "category": "Survived",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 338,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 338,
+    "category": "Survived",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 338,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 338,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 338,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 343,
+    "category": "Survived",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 343,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 343,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 343,
+    "category": "Survived",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 343,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 343,
+    "category": "Survived",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 343,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 343,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 344,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 347,
+    "category": "Survived",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "LogicalOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 353,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 354,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 354,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 355,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 355,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 356,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 357,
+    "category": "Survived",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 358,
+    "category": "Survived",
+    "mutator": "CallExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 591,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 592,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 602,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 608,
+    "category": "NoCoverage",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 608,
+    "category": "NoCoverage",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 608,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 608,
+    "category": "NoCoverage",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 608,
+    "category": "NoCoverage",
+    "mutator": "EqualityOperator"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 608,
+    "category": "NoCoverage",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 609,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 630,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 630,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 647,
+    "category": "Survived",
+    "mutator": "ObjectLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 656,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 656,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 657,
+    "category": "Survived",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 659,
+    "category": "NoCoverage",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 660,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 659,
+    "category": "Survived",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 675,
+    "category": "Survived",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 676,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 677,
+    "category": "Survived",
+    "mutator": "MethodExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 690,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 692,
+    "category": "NoCoverage",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 692,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 707,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 716,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 720,
+    "category": "NoCoverage",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 723,
+    "category": "NoCoverage",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 721,
+    "category": "NoCoverage",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 724,
+    "category": "NoCoverage",
+    "mutator": "CallExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 738,
+    "category": "Survived",
+    "mutator": "BooleanLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 741,
+    "category": "Survived",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 742,
+    "category": "Survived",
+    "mutator": "StringLiteral"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 746,
+    "category": "Survived",
+    "mutator": "MethodExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 759,
+    "category": "NoCoverage",
+    "mutator": "BlockStatement"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 760,
+    "category": "NoCoverage",
+    "mutator": "CallExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 929,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 932,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 936,
+    "category": "Survived",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 936,
+    "category": "Survived",
+    "mutator": "Regex"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 966,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1036,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  },
+  {
+    "file": "gates/bin/story-evidence.ts",
+    "line": 1036,
+    "category": "Survived",
+    "mutator": "ConditionalExpression"
+  }
+]

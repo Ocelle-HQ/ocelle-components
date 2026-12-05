@@ -1,0 +1,43 @@
+{
+  "run": 47528948425,
+  "attempt": 1,
+  "job": 145701639645,
+  "stockStep": 8,
+  "subject": "24c45a96faf28400a5589772d3ce84fa8b9ccaaa",
+  "tree": "152177742716e416709afe8b9db0a9e8a42bea0c",
+  "phaseBase": "83cc294991d90013517966ae59a42c777e1c53dc",
+  "carrier": "7482a715f9292a318335be4baad73be14fb7450c",
+  "workflowBlob": "ec724f9f7d9cb5c599c53bfd7a0e4806e385403a",
+  "officialDecodedLogBytes": 245189,
+  "officialDecodedLogSHA256": "074053b17ce445856a023472cd2b178bfba8295bee40342ee3c0978165c26bf2",
+  "classification": "native-failure",
+  "nativeExit": 1,
+  "totalChangedLineMutants": 1068,
+  "perFileChangedLineMutants": null,
+  "initial": {
+    "configuration": "stryker.config.json",
+    "status": "passed",
+    "tests": 6095,
+    "milliseconds": 94392
+  },
+  "printedStatusCounts": {
+    "record": 3,
+    "timeout": 218,
+    "compile-error": 178,
+    "Survived": 57,
+    "NoCoverage": 26
+  },
+  "byFilePrintedStatusCounts": {
+    "gates/bin/story-evidence.ts": {
+      "record": 3,
+      "timeout": 86,
+      "compile-error": 115,
+      "Survived": 57,
+      "NoCoverage": 26
+    },
+    "gates/lib/story-replay-resolution.ts": {
+      "timeout": 132,
+      "compile-error": 63
+    }
+  }
+}

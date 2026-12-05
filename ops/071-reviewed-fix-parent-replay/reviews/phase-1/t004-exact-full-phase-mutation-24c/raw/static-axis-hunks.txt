@@ -1,0 +1,36 @@
+diff --git a/gates/bin/story-evidence.ts b/gates/bin/story-evidence.ts
+@@ -2,2 +2,3 @@
+@@ -6 +7 @@ import { tmpdir } from "node:os";
+@@ -10,0 +12,9 @@ import { browserIdentity, checkKey as phaseCacheKey, testHelperIdentities } from
+@@ -33,0 +44,7 @@ interface Check {
+@@ -75,0 +93 @@ export interface PhaseTools {
+@@ -96,2 +114,2 @@ export interface CheckTools {
+@@ -305 +323 @@ function checkKey(check: Check, setup: string): { key: string; reusable: boolean
+@@ -317,0 +336,42 @@ function canReuse(check: Check, evidence: StoryEvidence): boolean {
+@@ -326 +386,4 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools):
+@@ -361 +424 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools):
+@@ -364 +427,4 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools):
+@@ -368 +434,3 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools):
+@@ -372,0 +441 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools):
+@@ -377 +446,2 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools):
+@@ -378,0 +449 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools):
+@@ -393 +464 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools):
+@@ -455,0 +527,4 @@ function replayRevision(git: PhaseTools["git"], original: string, upstream: stri
+@@ -497,0 +573,192 @@ const redLedgerName = "red-commits";
+@@ -646,0 +914,33 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
+@@ -665,0 +966,3 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
+@@ -673,0 +977 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
+@@ -679 +983 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
+@@ -718 +1022 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
+@@ -725 +1029 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
+@@ -729,0 +1034,7 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
+@@ -736 +1047,4 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
+@@ -740 +1054,2 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
+@@ -763 +1078,3 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
+@@ -773,0 +1091 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
+@@ -776,0 +1095 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
+@@ -822 +1141 @@ if (import.meta.main) {
+@@ -824 +1143 @@ if (import.meta.main) {
+@@ -832 +1151 @@ if (import.meta.main) {
+diff --git a/gates/lib/story-replay-resolution.ts b/gates/lib/story-replay-resolution.ts
+@@ -0,0 +1,122 @@
