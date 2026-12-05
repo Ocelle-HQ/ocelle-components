@@ -8,7 +8,7 @@ import { openFixReplay } from "../bin/story-evidence.ts";
 
 type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main"
   | "wrong replacement digest" | "wrong resolved tree" | "untracked protected scope" | "stale live tracking ref"
-  | "uncontrolled source objects";
+  | "uncontrolled source objects" | "uncontrolled source attributes";
 
 function exerciseAdmission(admissionCase: AdmissionCase): string {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
@@ -138,10 +138,11 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
       return temp;
     }
 
-    if (admissionCase === "uncontrolled source objects") {
-      const alternates = git("rev-parse", "--path-format=absolute", "--git-path", "objects/info/alternates");
-      expect(alternates).toBe(join(source, ".git", "objects", "info", "alternates"));
-      writeFileSync(alternates, "", { flag: "wx" });
+    if (admissionCase === "uncontrolled source objects" || admissionCase === "uncontrolled source attributes") {
+      const relativeMarker = admissionCase === "uncontrolled source objects" ? "objects/info/alternates" : "info/attributes";
+      const marker = git("rev-parse", "--path-format=absolute", "--git-path", relativeMarker);
+      expect(marker).toBe(join(source, ".git", relativeMarker));
+      writeFileSync(marker, "", { flag: "wx" });
       try {
         expect(git("rev-parse", "HEAD")).toBe(head);
         expect(git("rev-parse", "refs/remotes/origin/main")).toBe(upstream);
@@ -151,9 +152,9 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
           openFixReplay(source, join(source, phase), head)?.dispose();
         }).toThrow("uncontrolled source Git object or merge configuration");
       } finally {
-        rmSync(alternates);
+        rmSync(marker);
       }
-      expect(existsSync(alternates)).toBe(false);
+      expect(existsSync(marker)).toBe(false);
       expect(git("rev-parse", "HEAD")).toBe(head);
       expect(git("status", "--porcelain")).toBe("");
       return temp;
@@ -260,4 +261,8 @@ it("rejects tracking ref drift after admission while source HEAD and live bare m
 
 it("rejects an empty source alternate-object marker before replay projection", () => {
   expect(existsSync(exerciseAdmission("uncontrolled source objects"))).toBe(false);
+}, 15_000);
+
+it("rejects an empty source Git attributes file before replay projection", () => {
+  expect(existsSync(exerciseAdmission("uncontrolled source attributes"))).toBe(false);
 }, 15_000);
