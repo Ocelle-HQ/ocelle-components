@@ -6,7 +6,8 @@ import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { openFixReplay } from "../bin/story-evidence.ts";
 
-type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main";
+type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main"
+  | "wrong replacement digest" | "wrong resolved tree";
 
 function exerciseAdmission(admissionCase: AdmissionCase): string {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
@@ -88,9 +89,18 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
         path: progress, file: material,
       }],
     };
-    const declaration = admissionCase === "stale stage"
-      ? { ...fix, stages: stages.map((stage) => stage.stage === 2 ? { ...stage, blob: replacementBlob } : stage) }
-      : fix;
+    let declaration = fix;
+    if (admissionCase === "stale stage") {
+      declaration = { ...fix, stages: stages.map((stage) => stage.stage === 2 ? { ...stage, blob: replacementBlob } : stage) };
+    } else if (admissionCase === "wrong replacement digest") {
+      const wrongDigest = createHash("sha256").update("different reviewed bytes\n").digest("hex");
+      expect(wrongDigest).not.toBe(fix.replacements[0]?.sha256);
+      declaration = { ...fix, replacements: fix.replacements.map((item) => ({ ...item, sha256: wrongDigest })) };
+    } else if (admissionCase === "wrong resolved tree") {
+      const originalTree = git("rev-parse", `${original}^{tree}`);
+      expect(originalTree).not.toBe(resolvedTree);
+      declaration = { ...fix, resolvedTree: originalTree };
+    }
     write(material, replacement);
     write(`${phase}/replay-upstream.sha`, `${upstream}\n`);
     write(`${phase}/replay-resolutions.json`, `${JSON.stringify({ version: 1, upstream, fixes: [declaration] })}\n`);
@@ -131,6 +141,10 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
         } finally {
           write(material, replacement);
         }
+      } else if (admissionCase === "wrong replacement digest") {
+        expect(() => replay.project(entry)).toThrow("committed replacement byte digest disagrees");
+      } else if (admissionCase === "wrong resolved tree") {
+        expect(() => replay.project(entry)).toThrow("resolved tree or changed paths disagree");
       } else {
         const projected = replay.project(entry);
         expect(projected).toMatchObject({
@@ -174,4 +188,12 @@ it("rejects an equal-length working edit to the reviewed replacement", () => {
 
 it("rejects a moved live bare main while source pins still match", () => {
   expect(existsSync(exerciseAdmission("moved live main"))).toBe(false);
+}, 15_000);
+
+it("rejects a wrong digest for the exact committed replacement bytes", () => {
+  expect(existsSync(exerciseAdmission("wrong replacement digest"))).toBe(false);
+}, 15_000);
+
+it("rejects an incorrect resolved tree with the exact replacement paths", () => {
+  expect(existsSync(exerciseAdmission("wrong resolved tree"))).toBe(false);
 }, 15_000);
