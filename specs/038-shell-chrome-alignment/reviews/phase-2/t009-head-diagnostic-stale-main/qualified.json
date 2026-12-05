@@ -1,0 +1,120 @@
+{
+  "runId": 47532357317,
+  "jobId": 145712147676,
+  "carrier": "835368acc8f9e82d1ea2b7d0a742bc2e1798a850",
+  "expectedMain": "bba4a28db59585c8eebb9ee4ab8c306666359428",
+  "observedLiveMain": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "archive": "6df368b55412bc62105f63fc1a6c6de713c43f8a",
+  "nativeStatus": "unavailable",
+  "note": "Step 9 shell succeeded, but the native command exit and streams were retained privately. The final seal failed and the artifact/upload and native result steps were skipped. Exact-main drift is independently observed and sufficient to invalidate custody. GitHub public log does not print which final seal assertion failed.",
+  "canonicalCredit": false,
+  "officialJob": {
+    "id": 145712147676,
+    "name": "Shell T009 exact head diagnostic recovery",
+    "status": "completed",
+    "conclusion": "failure",
+    "run_id": 47532357317,
+    "logs_url": null,
+    "steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 1
+      },
+      {
+        "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 2
+      },
+      {
+        "name": "Bind workflow carrier",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 3
+      },
+      {
+        "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 4
+      },
+      {
+        "name": "Bind combined subject and Phase 2 base",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 5
+      },
+      {
+        "name": "Allocate hosted disk as in the historical Plants shard",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 6
+      },
+      {
+        "name": "Run ./.github/actions/setup",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 7
+      },
+      {
+        "name": "Verify the exact recovery diagnostic prerequisite",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 8
+      },
+      {
+        "name": "Run stock exact eight-file head with a detailed JSON reporter",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 9
+      },
+      {
+        "name": "Seal bounded exact diagnostic streams and final pins",
+        "status": "completed",
+        "conclusion": "failure",
+        "number": 10
+      },
+      {
+        "name": "Upload stock head diagnostic evidence",
+        "status": "completed",
+        "conclusion": "skipped",
+        "number": 11
+      },
+      {
+        "name": "Report the diagnostic native result",
+        "status": "completed",
+        "conclusion": "skipped",
+        "number": 12
+      },
+      {
+        "name": "Post Run ./.github/actions/setup",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 22
+      },
+      {
+        "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 23
+      },
+      {
+        "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 24
+      },
+      {
+        "name": "Complete job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 25
+      }
+    ]
+  },
+  "officialArtifacts": {
+    "artifacts": []
+  }
+}
