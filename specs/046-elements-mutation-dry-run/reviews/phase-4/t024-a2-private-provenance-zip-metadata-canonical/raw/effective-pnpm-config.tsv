@@ -1,0 +1,4 @@
+cache-dir	/workspace/scratch/ocelle-cache/pnpm
+store-dir	/workspace/scratch/ocelle-pnpm-store
+offline	true
+verify-deps-before-run	false
