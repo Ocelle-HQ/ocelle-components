@@ -940,3 +940,81 @@ describe("phase checks with decoded ordinary fix resolutions", () => {
     expect(events).toEqual(["red", "red", "dispose"]);
   });
 });
+
+it("binds two declared projections to their own fix proofs in ledger order", async () => {
+  const { tools, files, known, stale, statuses, checks, events, outputs, entry, context } = declaredFixFixture("eligible");
+  const otherProducer = "ab".repeat(20);
+  const otherParent = "cd".repeat(20);
+  const otherSnapshot = "ef".repeat(20);
+  const otherPath = "src/settings.ts";
+  const otherEntry: DecodedPhaseReplay["fixes"][number] = {
+    label: "fix-2", producer: otherProducer, original: otherParent,
+    rawTree: "12".repeat(20), resolvedTree: "23".repeat(20),
+    stages: [1, 2, 3].map((stage) => ({ mode: "100644", blob: "34".repeat(20), stage, path: otherPath })),
+    replacements: [{ mode: "100644", blob: "45".repeat(20), sha256: "56".repeat(32), path: otherPath,
+      file: `${feature}/reviews/phase-1/replay-resolution-files/1.txt` }],
+  };
+  const otherAssertion: Assertion = {
+    ...first, test: "retains the edited settings", source: { text: "expect(value).toBe(settings);", occurrence: 1, line: 9 },
+  };
+  const firstEvidence = { ...result("red", [second]), input: "first projected evidence" };
+  const otherEvidence = { ...result("red", [otherAssertion]), input: "second projected evidence" };
+  const projectedLabels: string[] = [];
+  known.add(otherProducer);
+  known.add(otherParent);
+  stale.add(`${otherProducer}:${upstream}`);
+  files.set(join(dir, "red-commits"), `phase ${initial}\nfix-1 ${fix}\nfix-2 ${otherProducer}\n`);
+  statuses.set(`red:${otherProducer}`, result("red", [otherAssertion]));
+  statuses.set(`fix:${virtualFix}`, firstEvidence);
+  statuses.set(`fix:${otherSnapshot}`, otherEvidence);
+
+  await checkPhase(request, {
+    ...tools,
+    openFixReplay: (cwd, phaseDir, current) => {
+      const replay = tools.openFixReplay?.(cwd, phaseDir, current);
+      if (replay === undefined) throw new Error("expected the declared replay fixture");
+      const git: PhaseTools["git"] = (args, input) => {
+        if (args.join(" ") === `rev-list --parents -1 ${otherProducer}`) return `${otherProducer} ${otherParent}\n`;
+        if (args.join(" ") === `show -s --format=%an <%ae>%x00%(trailers:key=Signed-off-by,valueonly,unfold) ${otherProducer}`) {
+          return replay.git([...args.slice(0, -1), fix], input);
+        }
+        if (args.join(" ") === `rev-parse ${otherProducer}^`) return `${otherParent}\n`;
+        return replay.git(args, input);
+      };
+      return {
+        ...replay,
+        git,
+        fixes: [otherEntry, entry],
+        project: (declared) => {
+          projectedLabels.push(declared.label);
+          const projection = replay.project(declared);
+          return declared.label === otherEntry.label
+            ? { ...projection, snapshot: otherSnapshot, conflict: { exit: 1, sha256: "78".repeat(32) } }
+            : projection;
+        },
+      };
+    },
+  });
+
+  expect(projectedLabels).toEqual(["fix-2", "fix-1"]);
+  expect(events).toEqual(["red", "red", "red", "project", "project", "base", "fix", "fix", "head", "verify live", "dispose"]);
+  expect(checks.filter(({ check }) => check.mode === "red").map(({ check }) => check.revision))
+    .toEqual([initial, fix, otherProducer]);
+  expect(checks.filter(({ check }) => check.mode === "fix").map(({ check }) =>
+    [check.revision, check.overlay, check.log, check.resolvedFixPaths, check.expected, check.replay]))
+    .toEqual([
+      [virtualFix, head, join(dir, "check-final-tests-on-fix-1-base.log"), entry.replacements, [second], context],
+      [otherSnapshot, head, join(dir, "check-final-tests-on-fix-2-base.log"), otherEntry.replacements, [otherAssertion], context],
+    ]);
+  expect(outputs).toMatchObject([{ filename: verdict, output: {
+    status: "pass", problems: [],
+    replayResolutions: [
+      { ...otherEntry, status: "admitted", snapshot: otherSnapshot, conflict: { exit: 1, sha256: "78".repeat(32) } },
+      { ...entry, status: "admitted", snapshot: virtualFix, conflict: { exit: 1, sha256: "c".repeat(64) } },
+    ],
+    focused: { fixes: [
+      { label: "fix-1", base: fixParent, ...firstEvidence },
+      { label: "fix-2", base: otherParent, ...otherEvidence },
+    ] },
+  } }]);
+});
