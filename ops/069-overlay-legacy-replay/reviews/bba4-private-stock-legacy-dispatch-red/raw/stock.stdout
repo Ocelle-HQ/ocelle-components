@@ -1,0 +1,2 @@
+gates/test/story-legacy-inputs.test.ts:85: unit-tests: dispatches the two committed producer witnesses and keeps the independent six-file head: AssertionError: expected { mode: 'red', …(3) } to deeply equal { mode: 'red', …(3) }
+unit-tests: 1 of 1 test failed

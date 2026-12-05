@@ -1,0 +1,2 @@
+$ node gates/bin/test.ts --project gates --maxWorkers=1 --reporter=./gates/reporters/unit-test-inventory.ts --reporter=/workspace/scratch/pr61-legacy-dispatch-launcher.0oLB8Hf9/assertion-observer.mjs gates/test/story-legacy-inputs.test.ts
+[ELIFECYCLE] Command failed with exit code 1.
