@@ -212,7 +212,7 @@ describe("Actions attempt ZIP structure", () => {
   });
 
   it("accepts 4,096 entries and rejects one additional entry", () => {
-    const systems = Array.from({ length: 4_095 }, (_, index) => [`job-${index}/system.txt`, "system"] as const);
+    const systems = Array.from({ length: 4_095 }, (_, index) => [`job-${String(index)}/system.txt`, "system"] as const);
     expect(read(zip([complete, ...systems]))?.log).toBe(jobLog);
     expect(read(zip([complete, ...systems, system]))).toBeUndefined();
   });
