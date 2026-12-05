@@ -855,12 +855,11 @@ describe("phase checks with decoded ordinary fix resolutions", () => {
     } }]);
   });
 
-  async function checkMixedFixOrder(projectedFirst: boolean): Promise<void> {
+  async function checkMixedFixOrder(projectedFirst: boolean) {
     const { tools, files, known, stale, statuses, checks, events, outputs, entry, context } = declaredFixFixture("eligible");
     const ordinary = "ab".repeat(20);
     const ordinaryParent = "cd".repeat(20);
     const projectedLabel = projectedFirst ? "fix-1" : "fix-2";
-    const ordinaryLabel = projectedFirst ? "fix-2" : "fix-1";
     const fixesInLedgerOrder: readonly [string, string] = projectedFirst ? [fix, ordinary] : [ordinary, fix];
     const ordinaryAssertion: Assertion = {
       ...first, test: "keeps the ordinary fix", source: { text: "expect(value).toBe(ordinary);", occurrence: 1, line: 3 },
@@ -895,21 +894,25 @@ describe("phase checks with decoded ordinary fix resolutions", () => {
     expect(checks.filter(({ check }) => check.mode === "fix").map(({ check }) =>
       [check.revision, check.overlay, check.resolvedFixPaths, check.expected, check.replay]))
       .toEqual(projectedFirst ? [projectedCheck, ordinaryCheck] : [ordinaryCheck, projectedCheck]);
-    const projectedReport = { label: projectedLabel, base: fixParent };
-    const ordinaryReport = { label: ordinaryLabel, base: ordinaryParent };
-    expect(outputs).toMatchObject([{ filename: verdict, output: {
-      status: "pass", problems: [],
-      replayResolutions: [{ label: projectedLabel, snapshot: virtualFix }],
-      focused: { fixes: projectedFirst ? [projectedReport, ordinaryReport] : [ordinaryReport, projectedReport] },
-    } }]);
+    return { outputs, ordinaryParent };
   }
 
   it("dispatches a declared projection and an ordinary fix to their respective parents", async () => {
-    await checkMixedFixOrder(true);
+    const { outputs, ordinaryParent } = await checkMixedFixOrder(true);
+    expect(outputs).toMatchObject([{ filename: verdict, output: {
+      status: "pass", problems: [],
+      replayResolutions: [{ label: "fix-1", snapshot: virtualFix }],
+      focused: { fixes: [{ label: "fix-1", base: fixParent }, { label: "fix-2", base: ordinaryParent }] },
+    } }]);
   });
 
   it("dispatches an ordinary fix before a later declared projection", async () => {
-    await checkMixedFixOrder(false);
+    const { outputs, ordinaryParent } = await checkMixedFixOrder(false);
+    expect(outputs).toMatchObject([{ filename: verdict, output: {
+      status: "pass", problems: [],
+      replayResolutions: [{ label: "fix-2", snapshot: virtualFix }],
+      focused: { fixes: [{ label: "fix-1", base: ordinaryParent }, { label: "fix-2", base: fixParent }] },
+    } }]);
   });
 
   it.each([
