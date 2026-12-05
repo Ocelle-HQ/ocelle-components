@@ -1,0 +1,8 @@
+gates/test/story-replay-admission.test.ts	admits, projects and disposes an exact fix-parent conflict with real Git
+gates/test/story-replay-admission.test.ts	rejects a moved live bare main while source pins still match
+gates/test/story-replay-admission.test.ts	rejects a stale declared conflict stage before projecting the fix
+gates/test/story-replay-admission.test.ts	rejects a wrong digest for the exact committed replacement bytes
+gates/test/story-replay-admission.test.ts	rejects an equal-length working edit to the reviewed replacement
+gates/test/story-replay-admission.test.ts	rejects an incorrect resolved tree with the exact replacement paths
+gates/test/story-replay-admission.test.ts	rejects tracking ref drift after admission while source HEAD and live bare main still match
+gates/test/story-replay-admission.test.ts	rejects untracked protected test scope alongside the committed resolution

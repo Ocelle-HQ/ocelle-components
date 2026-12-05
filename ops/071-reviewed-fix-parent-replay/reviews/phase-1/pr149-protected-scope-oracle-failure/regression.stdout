@@ -1,0 +1,2 @@
+gates/test/story-replay-admission.test.ts:231: unit-tests: rejects untracked protected test scope alongside the committed resolution: AssertionError: expected [Function] to throw error including 'replay resolution input must be an ex…' but got 'invalid Git NUL record'
+unit-tests: 1 of 8 tests failed
