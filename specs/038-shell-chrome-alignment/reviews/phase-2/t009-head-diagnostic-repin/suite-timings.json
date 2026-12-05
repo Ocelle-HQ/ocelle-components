@@ -1,0 +1,86 @@
+[
+  {
+    "project": "gates-integration",
+    "file": "gates/test/integration/axe.test.ts",
+    "cases": {
+      "passed": 4
+    },
+    "wallMs": 1153580.9689941406,
+    "fullCensusCases": [
+      {
+        "title": "axe gate (gates/bin/axe.ts) audits the repository's 840 story-themes and exits 0, the Prose document's ten, the overflowing code-block stories' thirty-six, the scrolling listbox story's twelve and the data table stories' seventy-four color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029; 014 FR-051)",
+        "durationMs": 571814.777428,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "project": "gates-integration",
+    "file": "gates/test/integration/plant-repo.test.ts",
+    "cases": {
+      "passed": 36
+    },
+    "wallMs": 7899.68994140625,
+    "fullCensusCases": []
+  },
+  {
+    "project": "gates-integration",
+    "file": "gates/test/integration/storybook-build.test.ts",
+    "cases": {
+      "passed": 5
+    },
+    "wallMs": 13356.30908203125,
+    "fullCensusCases": []
+  },
+  {
+    "project": "gates-integration",
+    "file": "gates/test/integration/visual-capture.test.ts",
+    "cases": {
+      "passed": 4
+    },
+    "wallMs": 1639799.3627929688,
+    "fullCensusCases": []
+  },
+  {
+    "project": "gates-integration",
+    "file": "gates/test/integration/visual-findings.test.ts",
+    "cases": {
+      "passed": 1
+    },
+    "wallMs": 1080519.8820800781,
+    "fullCensusCases": []
+  },
+  {
+    "project": "gates-integration",
+    "file": "gates/test/integration/visual.test.ts",
+    "cases": {
+      "passed": 1
+    },
+    "wallMs": 865132.0307617188,
+    "fullCensusCases": [
+      {
+        "title": "visual gate (gates/bin/visual.ts) captures the repository's 840 story-themes twice under docker and exits 0 naming them and the engine (US2 scenario 1)",
+        "durationMs": 865132.030755,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "project": "elements-browser",
+    "file": "packages/elements/test/browser/personal-rail.test.ts",
+    "cases": {
+      "passed": 36
+    },
+    "wallMs": 44008.019775390625,
+    "fullCensusCases": []
+  },
+  {
+    "project": "elements (chromium)",
+    "file": "packages/elements/test/personal-rail.test.ts",
+    "cases": {
+      "passed": 37
+    },
+    "wallMs": 41377.300048828125,
+    "fullCensusCases": []
+  }
+]

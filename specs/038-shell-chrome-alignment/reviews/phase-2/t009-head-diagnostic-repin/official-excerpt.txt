@@ -1,0 +1,3 @@
+2026-12-05T15:29:01.1063762Z SHA256 digest of uploaded artifact is 95488756d136a0594f37b43cc3880c3cbe123733ff2238ea95716bce5d03dfd8
+2026-12-05T15:29:01.4625468Z Artifact shell-038-t009-head-diagnostic-recovery-48580fd-run-47532925166-attempt-1 has been successfully uploaded! Final size is 798369 bytes. Artifact ID is 15939596756
+2026-12-05T15:29:01.4931010Z Diagnostic run only. The stock canonical phase remains a separate gate.

@@ -1,0 +1,28 @@
+{
+  "artifact": 15939596756,
+  "zipBytes": 798369,
+  "zipSha256": "95488756d136a0594f37b43cc3880c3cbe123733ff2238ea95716bce5d03dfd8",
+  "logSha256": "2a3b71406f95dcb53d88388b9d5dc31cdc0d5aca74f2c1c2dbd79088f2c739ae",
+  "producerChecksums": 42,
+  "subject": "48580fd146fb02800acaaa6334f31d840c000940",
+  "phaseBase": "dc1028234733773ff2b9faee26164d052920407b",
+  "diagnosticOnly": true,
+  "nativeRoster": "verified",
+  "worktreeMetadata": "verified-retained-private",
+  "privateProcesses": "unverified",
+  "runtimeCleanup": "deferred-to-provider",
+  "nativeExit": 0,
+  "totals": {
+    "passed": 124
+  },
+  "failures": [],
+  "carrier": "aae91e992ecda553e961b1dccd70bb2ea6fbc0c9",
+  "runId": 47532925166,
+  "jobId": 145713903821,
+  "rawProviderArtifactRetainedPrivately": true,
+  "nativeSuites": 8,
+  "nativeJson": {
+    "bytes": 53536,
+    "sha256": "83a13d6a393770cbfea0f23ec39a3042f076b8ecabf6192afb4399e7009cc00d"
+  }
+}
