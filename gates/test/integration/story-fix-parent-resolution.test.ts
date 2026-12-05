@@ -209,7 +209,7 @@ it("replays one exact reviewed fix-parent conflict without altering the ordinary
           base: { resumed: false, evidence: { status: "red" }, selected: [{ project, file: phaseTest }] },
           fixes: [{ label: "fix-1", base: fixParent, resumed: false,
             evidence: { status: "red", assertions: [fixAssertion] }, selected: [{ project, file: fixTest }] }],
-          head: { resumed: false, evidence: { status: "green" }, selected: expect.arrayContaining([phaseTest, fixTest, headTest].map((file) => ({ project, file }))) },
+          head: { resumed: false, evidence: { status: "green" }, selected: expect.arrayContaining([phaseTest, fixTest, headTest].map((file) => ({ project, file }))) as unknown },
         },
       },
       checkedFix: { mode: "fix", revision: snapshot, overlay: head, evidence: { status: "red", assertions: [fixAssertion] } },
@@ -355,7 +355,7 @@ function verifySetupCannotReplaceResolvedBytes(
       report: {
         status: "fail",
         focused: { fixes: [{ label: "fix-1", base: entry.original, resumed: false, selected: [],
-          evidence: { status: "invalid", assertions: [], problem: expect.stringMatching(/resolved.*src\/progress\.ts/i) } }],
+          evidence: { status: "invalid", assertions: [], problem: expect.stringMatching(/resolved.*src\/progress\.ts/i) as unknown } }],
           head: { resumed: false, evidence: { status: "green" } } },
       },
       fixLog: { mode: "fix", revision: snapshot, evidence: { status: "invalid", assertions: [] } },
