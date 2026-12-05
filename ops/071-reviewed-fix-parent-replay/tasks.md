@@ -1,0 +1,8 @@
+# Tasks — Reviewed fix-parent replay
+
+## Phase 1: Reviewed fix-parent replay
+
+- [ ] T001 [US1] Record independent approval of the concrete plan and shared runner write window with #61 and #111 T014. Verify live main and owner heads, then record the actual signed op phase base and exact dedicated scope. Writes phase setup evidence only. Prerequisite op plan approval and owner handoff.
+- [ ] T002 [US1] Write the dedicated generic real Git ordinary conflict witness and named structured failure in `gates/test/integration/story-fix-parent-resolution.test.ts`. Capture exact tested executable, baseline no-manifest conflict and genuine signed producer/base/fix/head observations through the normal entry. Sign the tests-only commit, run stock `red.sh 1 phase`, and verify it reached the intended assertion. Prerequisite T001. No runner source writes.
+- [ ] T003 [US1] Add exact committed manifest admission and replay reconstruction under the focused stock route, including fail-closed negatives and all-lane cache controls. Own only `gates/bin/story-evidence.ts`, the proposed narrow verifier module and the dedicated integration test. Prerequisite T002's reached signed red and the active owner window.
+- [ ] T004 [US1] Run full cold authoritative op evidence, retained ordinary/helper controls, required local gates and independent phase review. Fold the op-owned linear range using its own exact base/remap, reverify exact receipts and preserve archive lineage. Record current exact landing review and required CI. Prepare a PR that references #111 and preserves Mission 050 open. Prerequisites T001–T003.
