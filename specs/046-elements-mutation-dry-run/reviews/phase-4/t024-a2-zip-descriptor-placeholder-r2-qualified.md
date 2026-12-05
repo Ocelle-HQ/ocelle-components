@@ -1,0 +1,7 @@
+# T024 descriptor-mode placeholder stock observation
+
+R2 ran stock Gates on private candidate `d4d2b4287046559e420dfdecde300150094efd8d`. The actual report matched all 107 expected test titles and passed every case without skips, failures or runtime errors. Offline setup, the stock command and supervisor each returned zero. Before and after input blobs, live refs, sparse selection and package metadata matched. The supervisor drained its descendants, and the private checkout and runtime were removed.
+
+R2's synthetic-merge preflight had an object-visibility defect. Its unscoped Git query could not resolve the public merge tree through the required private object roots. The enclosing comparison and subsequent checks let the wrapper proceed despite that query error. Independent read-only verification using all approved alternate object directories then confirmed that `c0d011f533a2fe0f2197620f5f8a77e600a4767f` has ordered parents `bba4a28db59585c8eebb9ee4ab8c306666359428` and `7fde5c0bae658a4e336372487b5ca2fc911f4eba`, and that its tree `d9403f9c04ccab472e5c15304474889d48b990e6` equals the public PR head tree. The qualified stock observation does not demonstrate a clean R2 preflight. A corrected bounded run is separate.
+
+[Machine receipt and hashes](t024-a2-zip-descriptor-placeholder-r2-qualified.json) · [Raw test inventory](t024-a2-zip-descriptor-placeholder-r2-qualified/result.json) · [Preflight diagnostic reproduced by independent static verification](t024-a2-zip-descriptor-placeholder-r2-qualified/independent-unscoped-git.stderr)
