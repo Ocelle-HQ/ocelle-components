@@ -167,6 +167,11 @@ to fix that type error (an explicit type often does). Such an exit 2 wins over o
 outside such a failure (a mutant the checker rejects for its own change) stays invalid and passes, as before. A
 changed file that Stryker read but its report does not list has no mutant on its changed lines and passes.
 
+Each ordinary Mutation run classifies the report from its own child process. After the child exits, the gate publishes
+the complete report at the existing diagnostic path, `reports/mutation/mutation.json` or
+`reports/mutation/mutation-elements.json`. Concurrent runs can replace the same diagnostic file as they finish.
+A child that produces no report still causes its own run to exit 2.
+
 Since mission 007 (2026-11-10, `specs/007-mutation-gate-strictness/contracts/mutation-output.md`), the gate also prints
 what no test was seen killing on changed lines, after the equivalent records and before the findings: one
 `<path>:<line>: mutation: timeout: <mutator>: replaced by <replacement>` line per Timeout mutant, one
