@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import { baseEnv, cleanUp, repo, runGate, tempDir } from "./workspace.ts";
+import type { Ran } from "./workspace.ts";
 
 // `gates/bin/mutation.ts --root <tmp> --base <first commit>` on a temporary git repository built from
 // gates/test/fixtures/mutation-repo/ (a first commit with base/ and the repository's stryker.config.json and
@@ -169,7 +171,8 @@ describe("mutation gate (gates/bin/mutation.ts)", () => {
       const { root, base } = mutationRepo();
       const reportDir = join(root, "reports", "mutation");
       mkdirSync(reportDir, { recursive: true });
-      writeFileSync(join(reportDir, "mutation.json"), JSON.stringify({ schemaVersion: "1.0", files: {} }));
+      const report = join(reportDir, "mutation.json");
+      writeFileSync(report, JSON.stringify({ schemaVersion: "1.0", files: {} }));
       const config = JSON.parse(readFileSync(join(root, "stryker.config.json"), "utf8")) as Record<string, unknown>;
       writeFileSync(join(root, "stryker.config.json"), JSON.stringify({ ...config, testRunner: "nonexistent" }));
       const ran = await runGate("gates/bin/mutation.ts", ["--root", root, "--base", base, "--files", "gates/lib/other.ts"], {
@@ -178,6 +181,7 @@ describe("mutation gate (gates/bin/mutation.ts)", () => {
       });
       expect({ code: ran.code, stdout: ran.stdout, stderr: ran.stderr.length }).toEqual({ code: 2, stdout: [], stderr: 1 });
       expect(ran.stderr[0]).toMatch(/^mutation: could not run: Stryker wrote no report \(.*"nonexistent".*\); /);
+      expect(existsSync(report)).toBe(false);
     },
     timeout,
   );
@@ -260,6 +264,50 @@ describe("full mutation compaction with a bounded real Stryker fixture", () => {
     const combined = readReceipt(paired.stderr);
     expect(combined.mutants).toEqual([...left.mutants, ...right.mutants]);
     expect(combined.zeroEntries).toEqual([...left.zeroEntries, ...right.zeroEntries]);
+
+    // Reuse the same seeded selector, but observe the ordinary writer before the child closes.
+    const elementConfig = join(root, "stryker.elements.config.json");
+    const config = JSON.parse(readFileSync(elementConfig, "utf8")) as {
+      readonly plugins: readonly string[];
+      readonly reporters: readonly string[];
+    };
+    writeFileSync(join(root, "report-barrier.mjs"), reportBarrierReporter);
+    writeFileSync(elementConfig, JSON.stringify({
+      ...config,
+      reporters: [...config.reporters, "fixture-report-barrier"],
+      plugins: [...config.plugins, "./report-barrier.mjs"],
+    }));
+    const barrier = tempDir("ordinary-elements-report");
+    const reportDir = join(root, "reports", "mutation");
+    const alias = join(reportDir, "mutation-elements.json");
+    const privateReports = () => readdirSync(reportDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name.startsWith(".gate-"))
+      .map((entry) => join(reportDir, entry.name, "report.json"));
+    const ordinary = runGate("gates/bin/mutation.ts", ["--root", root, "--base", fixtureBase, "--files", `${a}:1-30`], {
+      cwd: root,
+      env: { ...baseEnv(), OCELLE_REPORT_BARRIER: barrier },
+    });
+    try {
+      const report = await waitForReport(barrier, ordinary);
+      expect(report.files[a]?.mutants).toContainEqual(expect.objectContaining({
+        status: "Survived", mutatorName: "StringLiteral", replacement: '""',
+      }) as unknown);
+      const captured = readFileSync(join(barrier, "ready.json"));
+      expect(existsSync(alias), "ordinary Elements has no public alias before child close").toBe(false);
+      expect(privateReports().map((file) => readFileSync(file)), "the held child wrote one private complete report")
+        .toEqual([captured]);
+
+      writeFileSync(join(barrier, "release"), "");
+      const result = await ordinary;
+      expect(result.code).toBe(1);
+      expect(result.stdout).toContain(`${a}:1: mutation: StringLiteral: Survived: replaced by ""`);
+      expect(result.stderr.join("\n")).toMatch(/^mutation: initial test run \(stryker\.elements\.config\.json\): passed; \d+ tests?; [\d.]+ ms$/);
+      expect(readFileSync(alias)).toEqual(captured);
+      expect(privateReports()).toEqual([]);
+    } finally {
+      writeFileSync(join(barrier, "release"), "");
+      await Promise.allSettled([ordinary]);
+    }
   }, timeout);
 });
 
@@ -313,3 +361,159 @@ describe("mutation gate with the pinned real DryRunExecutor", () => {
     expect(existsSync(join(root, "reports/mutation/mutation.json"))).toBe(false);
   }, timeout);
 });
+
+const raceSource = "gates/lib/report-race.ts";
+const reportBarrierMs = 60_000;
+
+// The test reporter waits in the pinned runner's wrap-up. The stock JSON reporter still writes the real report.
+// Compare the actual writer's bytes before announcing readiness, using its configured destination even after it
+// becomes private to the invocation. The driver only releases reporters. It never edits a report or status.
+const reportBarrierReporter = `
+import { readFile, rename, writeFile, access } from "node:fs/promises";
+import { join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
+
+async function until(observe) {
+  const signal = AbortSignal.timeout(${String(reportBarrierMs)});
+  while (!(await observe())) await wait(25, undefined, { signal });
+}
+
+class ReportBarrier {
+  static inject = ["options"];
+  constructor(options) { this.reportPath = options.jsonReporter.fileName; }
+  onMutationTestReportReady(report) { this.report = JSON.stringify(report); }
+  async wrapUp() {
+    const { OCELLE_REPORT_BARRIER: barrier } = process.env;
+    const report = this.report;
+    if (report === undefined) throw new Error("No completed mutation report reached the fixture reporter");
+    await until(async () => (await readFile(this.reportPath, "utf8").catch(() => undefined)) === report);
+    const pending = join(barrier, "ready.tmp");
+    await writeFile(pending, report);
+    await rename(pending, join(barrier, "ready.json"));
+    await until(() => access(join(barrier, "release")).then(() => true, () => false));
+  }
+}
+
+export const strykerPlugins = [{ kind: "Reporter", name: "fixture-report-barrier", injectableClass: ReportBarrier }];
+`;
+
+function reportRaceRepo(): { readonly root: string; readonly base: string } {
+  const { root, base } = mutationRepo();
+  writeFileSync(join(root, raceSource), [
+    'export const firstLabel = "first";',
+    'export const secondLabel = "second";',
+    'export function double(value: number): number { return value * 2; }',
+    "",
+  ].join("\n"));
+  writeFileSync(join(root, "gates/test/report-race.test.ts"), `
+import { expect, it } from "vitest";
+import { double, firstLabel, secondLabel } from "../lib/report-race.ts";
+
+it("checks the ordinary fixture while leaving one of two labels alive", () => {
+  expect(double(3)).toBe(6);
+  if (process.env.OCELLE_REPORT_SIDE === "first") expect(secondLabel).toBe("second");
+  else expect(firstLabel).toBe("first");
+});
+`);
+  writeFileSync(join(root, "report-barrier.mjs"), reportBarrierReporter);
+  const configPath = join(root, "stryker.config.json");
+  const config = JSON.parse(readFileSync(configPath, "utf8")) as {
+    readonly plugins: readonly string[];
+    readonly reporters: readonly string[];
+  };
+  writeFileSync(configPath, JSON.stringify({
+    ...config,
+    concurrency: 1,
+    dryRunTimeoutMinutes: 0.5,
+    reporters: [...config.reporters, "fixture-report-barrier"],
+    plugins: [...config.plugins, "./report-barrier.mjs"],
+  }));
+  git(root, ["add", "-A"]);
+  git(root, ["commit", "-q", "-m", "report writer fixture"]);
+  return { root, base };
+}
+
+interface RaceReport {
+  readonly files: Readonly<Record<string, { readonly mutants: readonly {
+    readonly status: string;
+    readonly mutatorName: string;
+    readonly replacement?: string;
+    readonly location: { readonly start: { readonly line: number } };
+  }[] } | undefined>>;
+}
+
+async function waitForReport(barrier: string, ran: Promise<Ran>): Promise<RaceReport> {
+  const cancel = new AbortController();
+  const signal = AbortSignal.any([AbortSignal.timeout(reportBarrierMs), cancel.signal]);
+  const ready = join(barrier, "ready.json");
+  const readReady = async (): Promise<RaceReport> => {
+    while (!existsSync(ready)) await wait(25, undefined, { signal });
+    return JSON.parse(readFileSync(ready, "utf8")) as RaceReport;
+  };
+  const finished = ran.then(({ code, stdout, stderr }) => {
+    throw new Error(`Mutation exited before its report barrier (${String(code)})\n${[...stdout, ...stderr].join("\n")}`);
+  });
+  try {
+    return await Promise.race([readReady(), finished]);
+  } finally {
+    cancel.abort();
+  }
+}
+
+function raceReportSummary(report: RaceReport): { labels: unknown[]; checkerRejectedBody: boolean } {
+  const mutants = report.files[raceSource]?.mutants ?? [];
+  const labels = mutants.filter(({ mutatorName }) => mutatorName === "StringLiteral").map(({ status, replacement, location }) => ({
+    status, replacement, line: location.start.line,
+  })).sort((left, right) => left.line - right.line);
+  const checkerRejectedBody = mutants.some(({ status, mutatorName }) => status === "CompileError" && mutatorName === "BlockStatement");
+  return { labels, checkerRejectedBody };
+}
+
+it("owns both complete original reports when identical selections finish in reverse launch order", async () => {
+  const { root, base } = reportRaceRepo();
+  const firstBarrier = tempDir("report-first");
+  const secondBarrier = tempDir("report-second");
+  const completed: string[] = [];
+  const start = (side: string, barrier: string): Promise<Ran> =>
+    runGate("gates/bin/mutation.ts", ["--root", root, "--base", base, "--files", raceSource], {
+      cwd: tempDir("report-race-cwd"),
+      env: { ...baseEnv(), OCELLE_REPORT_SIDE: side, OCELLE_REPORT_BARRIER: barrier },
+    }).then((result) => {
+      completed.push(side);
+      return result;
+    });
+  const first = start("first", firstBarrier);
+  let second: Promise<Ran> | undefined;
+  try {
+    expect(raceReportSummary(await waitForReport(firstBarrier, first))).toEqual({
+      labels: [{ status: "Survived", replacement: '""', line: 1 }, { status: "Killed", replacement: '""', line: 2 }],
+      checkerRejectedBody: true,
+    });
+    second = start("second", secondBarrier);
+    expect(raceReportSummary(await waitForReport(secondBarrier, second))).toEqual({
+      labels: [{ status: "Killed", replacement: '""', line: 1 }, { status: "Survived", replacement: '""', line: 2 }],
+      checkerRejectedBody: true,
+    });
+    expect(completed).toEqual([]);
+
+    writeFileSync(join(secondBarrier, "release"), "");
+    const secondResult = await second;
+    expect(completed).toEqual(["second"]);
+    writeFileSync(join(firstBarrier, "release"), "");
+    const firstResult = await first;
+    expect(completed).toEqual(["second", "first"]);
+
+    expect([firstResult.code, secondResult.code]).toEqual([1, 1]);
+    expect(firstResult.stderr.join("\n")).toMatch(passedBaseline);
+    expect(secondResult.stderr.join("\n")).toMatch(passedBaseline);
+    const blockers = [firstResult, secondResult].map(({ stdout }) => stdout.filter((line) => line.includes(": Survived: ")));
+    expect(blockers).toEqual([
+      [`${raceSource}:1: mutation: StringLiteral: Survived: replaced by ""`],
+      [`${raceSource}:2: mutation: StringLiteral: Survived: replaced by ""`],
+    ]);
+  } finally {
+    writeFileSync(join(firstBarrier, "release"), "");
+    writeFileSync(join(secondBarrier, "release"), "");
+    await Promise.allSettled([first, second]);
+  }
+}, timeout);
