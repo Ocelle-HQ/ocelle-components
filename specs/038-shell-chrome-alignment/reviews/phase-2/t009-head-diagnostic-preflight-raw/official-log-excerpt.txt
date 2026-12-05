@@ -1,0 +1,6 @@
+2026-12-05T14:35:21.2915366Z cat: /sys/fs/cgroup/memory.max: No such file or directory
+2026-12-05T14:35:21.2927086Z ##[error]Process completed with exit code 1.
+2026-12-05T14:35:23.1328843Z SHA256 digest of uploaded artifact is 8277ee4a5d48d0e9de0bbdeabc186b2cf9c8e37ac09f2ad3fb5188407d38f6ed
+2026-12-05T14:35:23.6314521Z Artifact shell-038-t009-head-diagnostic-48580fd-run-47531150269-attempt-1 successfully finalized. Artifact ID 15937004375
+2026-12-05T14:35:23.6316055Z Artifact shell-038-t009-head-diagnostic-48580fd-run-47531150269-attempt-1 has been successfully uploaded! Final size is 399807 bytes. Artifact ID is 15937004375
+2026-12-05T14:35:23.6566925Z ##[error]Process completed with exit code 1.

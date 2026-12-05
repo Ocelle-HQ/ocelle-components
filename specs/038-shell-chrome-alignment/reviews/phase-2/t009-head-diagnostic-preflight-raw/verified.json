@@ -1,0 +1,36 @@
+{
+  "artifact": 15937004375,
+  "zipBytes": 399807,
+  "zipSha256": "8277ee4a5d48d0e9de0bbdeabc186b2cf9c8e37ac09f2ad3fb5188407d38f6ed",
+  "logSha256": "9a2790885f29f7c3b7d90ed280064ced431ff90312f5fa6c80bce02f467b9499",
+  "producerChecksums": 24,
+  "subject": "48580fd146fb02800acaaa6334f31d840c000940",
+  "phaseBase": "dc1028234733773ff2b9faee26164d052920407b",
+  "diagnosticOnly": true,
+  "nativeRoster": "unavailable-or-truncated",
+  "worktreeMetadata": "unverified",
+  "privateProcesses": "unverified",
+  "runtimeCleanup": "deferred-to-provider",
+  "nativeExit": null,
+  "retained": {
+    "setup.stdout": {
+      "available": false
+    },
+    "setup.stderr": {
+      "available": false
+    },
+    "head.stdout": {
+      "available": false
+    },
+    "head.stderr": {
+      "available": false
+    },
+    "head-native.json": {
+      "available": false
+    }
+  },
+  "stoppedBeforeColdWorktree": true,
+  "cause": "cat: /sys/fs/cgroup/memory.max: No such file or directory",
+  "observedCPUCount": 4,
+  "memoryLimitObserved": false
+}
