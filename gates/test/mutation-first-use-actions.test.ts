@@ -429,3 +429,26 @@ describe("authenticated first-use Actions acquisition", () => {
     expect(body.locked).toBe(false);
   });
 });
+
+describe("direct Actions job-log encoding", () => {
+  const priorStep = logLine(20, "Finished prior step: ");
+
+  it("accepts an encoded replacement character in unrelated job-log text", async () => {
+    const test = fixture();
+    test.routes.set(logBlob, () => new Response(`${priorStep}\uFFFD\n${test.log}`));
+    expect(await test.collect()).toMatchObject({ ok: true, job: 999, artifact: 444 });
+    expect(test.requests.slice(-4).map(({ path }) => path)).toEqual([
+      logBlob, artifactPath + "/zip", zipBlob, runPath,
+    ]);
+  });
+
+  it("refuses malformed direct job-log bytes before requesting the artifact archive", async () => {
+    const test = fixture();
+    const invalid = Buffer.concat([Buffer.from(priorStep), Buffer.from([0xff]), Buffer.from(`\n${test.log}`)]);
+    test.routes.set(logBlob, () => new Response(new Uint8Array(invalid).buffer));
+    expect(await test.collect()).toEqual({ ok: false, reason: "log" });
+    expect(test.requests.map(({ path }) => path)).toEqual([
+      root, runPath, attempt, jobsPath + "1", artifactsPath + "1", artifactPath, logPath, logBlob,
+    ]);
+  });
+});
