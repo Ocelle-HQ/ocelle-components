@@ -1,6 +1,12 @@
 import { Buffer } from "node:buffer";
 import { describe, expect, it } from "vitest";
-import { decodeGitNulRecords, decodeReplayDeclaration } from "../lib/story-replay-resolution.ts";
+import {
+  decodeGitNulRecords,
+  decodeReplayDeclaration,
+  requireCommittedReplayBlob,
+  requireCommittedReplayBlobSize,
+  requireReplayConflictTranscript,
+} from "../lib/story-replay-resolution.ts";
 
 const phaseDir = "ops/071-reviewed-fix-parent-replay/reviews/phase-1";
 const replacementDir = `${phaseDir}/replay-resolution-files`;
@@ -202,5 +208,75 @@ describe("exact text boundaries in replay declarations", () => {
   it("preserves an exact positive multi-digit fix label", () => {
     const fixes = [{ ...ordinary, label: "fix-12" }];
     expect(decode({ ...manifest, fixes })).toEqual({ upstream, fixes });
+  });
+});
+
+describe("committed replay record validation", () => {
+  const blob = id("b");
+  const rawTree = id("a");
+  const literalPath = "src/nested-path/literal.name.ts";
+  const stages = [1, 2, 3].map((stage) => ({ mode: "100644", blob: id(String(stage)), stage, path: literalPath }));
+  const records = (...values: string[]) => Buffer.from(`${values.join("\0")}\0`);
+  const stageRecords = stages.map(({ mode, blob: objectId, stage, path: filename }) =>
+    `${mode} ${objectId} ${String(stage)}\t${filename}`);
+  const blobRecord = `100644 blob ${blob}\t${literalPath}`;
+  const exactFileError = "replay resolution input must be an exact committed regular file";
+  const conflictError = "declared raw merge tree or exact conflict stages disagree";
+
+  it("returns the exact committed regular blob with or without a declared identity", () => {
+    expect(requireCommittedReplayBlob(records(blobRecord), literalPath, blob)).toBe(blob);
+    expect(requireCommittedReplayBlob(records(blobRecord), literalPath)).toBe(blob);
+  });
+
+  it("requires the literal path, declared blob identity, regular mode and blob type", () => {
+    expect(() => requireCommittedReplayBlob(records(blobRecord), "src/other.ts", blob)).toThrow(exactFileError);
+    expect(() => requireCommittedReplayBlob(records(blobRecord), literalPath, id("c"))).toThrow(exactFileError);
+    expect(() => requireCommittedReplayBlob(records(`100755 blob ${blob}\t${literalPath}`), literalPath)).toThrow(exactFileError);
+    expect(() => requireCommittedReplayBlob(records(`040000 tree ${blob}\t${literalPath}`), literalPath)).toThrow(exactFileError);
+  });
+
+  it("requires one well-framed committed blob record", () => {
+    for (const output of [records(""), records(blobRecord, blobRecord), records(blobRecord, "")]) {
+      expect(() => requireCommittedReplayBlob(output, literalPath)).toThrow(exactFileError);
+    }
+    for (const output of [Buffer.from(blobRecord), Buffer.from([0xff, 0])]) {
+      expect(() => requireCommittedReplayBlob(output, literalPath)).toThrow("invalid Git NUL record");
+    }
+  });
+
+  it("admits only a nonnegative safe size at or below the supplied inclusive limit", () => {
+    const limit = 128 * 1024;
+    expect(() => requireCommittedReplayBlobSize("0\n", limit)).not.toThrow();
+    expect(() => requireCommittedReplayBlobSize(` ${String(limit)}\n`, limit)).not.toThrow();
+    for (const size of ["-1", "1.5", "not a size", String(Number.MAX_SAFE_INTEGER + 1), String(limit + 1)]) {
+      expect(() => requireCommittedReplayBlobSize(size, limit)).toThrow("replay resolution input exceeds byte limit");
+    }
+    expect(() => requireCommittedReplayBlobSize(String(Number.MAX_SAFE_INTEGER + 1), Number.MAX_SAFE_INTEGER + 1))
+      .toThrow("replay resolution input exceeds byte limit");
+  });
+
+  it("admits the exact raw tree and ordered conflict stages for the literal path", () => {
+    expect(() => requireReplayConflictTranscript(records(rawTree, ...stageRecords), rawTree, stages)).not.toThrow();
+  });
+
+  it("requires the exact raw tree and every conflict stage in its declared order", () => {
+    const [stageOne = "", stageTwo = "", stageThree = ""] = stageRecords;
+    const variants = [
+      records(id("e"), ...stageRecords),
+      records(rawTree, stageOne, `100644 ${id("d")} 2\t${literalPath}`, stageThree),
+      records(rawTree, stageTwo, stageOne, stageThree),
+      records(rawTree, stageOne, stageTwo),
+      records(rawTree, ...stageRecords, stageThree),
+    ];
+    for (const transcript of variants) {
+      expect(() => requireReplayConflictTranscript(transcript, rawTree, stages)).toThrow(conflictError);
+    }
+  });
+
+  it("checks the conflict transcript byte limit before decoding or comparing records", () => {
+    const limit = 64 * 1024;
+    expect(() => requireReplayConflictTranscript(Buffer.alloc(limit + 1, 0xff), rawTree, stages))
+      .toThrow("raw merge transcript exceeds byte limit");
+    expect(() => requireReplayConflictTranscript(records("a".repeat(limit - 1)), rawTree, stages)).toThrow(conflictError);
   });
 });
