@@ -106,8 +106,9 @@ function makeReader(options: FirstUseActionsOptions) {
       const transfer = await fetcher(destination, { method: "GET", redirect: "error", credentials: "omit", signal });
       return await read(transfer);
     } catch {
-      return undefined;
+      // A failed request or body read yields no response bytes.
     }
+    return undefined;
   }
 
   return {
@@ -122,8 +123,9 @@ function makeReader(options: FirstUseActionsOptions) {
       try {
         return row(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body)) as unknown);
       } catch {
-        return undefined;
+        // Invalid UTF-8 or JSON yields no metadata.
       }
+      return undefined;
     },
   };
 }
