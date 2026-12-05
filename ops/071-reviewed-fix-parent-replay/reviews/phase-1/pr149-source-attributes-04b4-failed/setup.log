@@ -1,0 +1,2 @@
+$ node gates/bin/setup-offline.ts
+setup: installed offline; Chromium at /usr/bin/chromium

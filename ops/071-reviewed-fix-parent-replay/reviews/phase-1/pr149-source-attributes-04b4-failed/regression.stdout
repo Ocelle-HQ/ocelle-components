@@ -1,0 +1,2 @@
+gates/test/story-replay-admission.test.ts:266: unit-tests: rejects an empty source Git attributes file before replay projection: Error: ENOENT: no such file or directory, open '/tmp/o71.FXgDXM/story-admission-KopFTJ/source/.git/info/attributes'
+unit-tests: 1 of 10 tests failed
