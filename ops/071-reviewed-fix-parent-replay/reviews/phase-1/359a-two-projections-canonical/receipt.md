@@ -1,0 +1,7 @@
+# Two-projection cold canonical replay
+
+The independently reviewed launcher `99335b41814340eed3b5bc2da4418b7ffa44fecf4c1c324b2efdbcdc52194c2c` ran stock Phase 1 on commit `359a509ad9058bc8dc4a40b54c2df3a7c36f6d01`, tree `c9b3316970c0474a4ac9d6160d43cf72b0d81698`, against its recorded phase base `83cc294991d90013517966ae59a42c777e1c53dc`. The two signed historical red producers `4222073b95bc54cbb382c05586d8a14402767dee` and `f8e9f7c64a76577640ffdb0a7ba6f1b79571e761` reproduced their exact assertion identities in both the red and paired base lanes. The assertions were at lines 200 and 354, occurrence 1, respectively. All five roles were cold. The seven-file head inventory was verified and passed with no problems.
+
+The native report and stdout are byte-identical with SHA-256 `ce11bd46565b5ad0c3f74580ccdfb750f3aaef0af8d81aa8b5b971d576d1a1d2`. The final recorded exit is 0. Expected and actual tracked writes and dependency metadata matched. Live pins stayed stable through the replay. The supervisor verified no running or waitable descendants, and cleanup removed the private checkout and runtime. A second reviewer verified the exact report, lane logs, signed producer source and cleanup evidence.
+
+This replay preserves the historical phase context. Current live main `a67dcbe9ee18c51379820acb6bb32490f14ae07c` was checked separately. Required PR CI and an independent integrated landing review remain outstanding.
