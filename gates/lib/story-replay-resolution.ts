@@ -96,7 +96,7 @@ export function requireCommittedReplayBlob(output: Buffer, path: string, expecte
 }
 
 export function requireCommittedReplayBlobSize(output: string, limit: number): void {
-  const size = Number(output.trim());
+  const size = Number(output);
   if (!Number.isSafeInteger(size) || size < 0 || size > limit) throw new Error("replay resolution input exceeds byte limit");
 }
 
