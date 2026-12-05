@@ -850,6 +850,47 @@ describe("phase checks with decoded ordinary fix resolutions", () => {
     } }]);
   });
 
+  it("dispatches a declared projection and an ordinary fix to their respective parents", async () => {
+    const { tools, files, known, stale, statuses, checks, events, outputs, entry, context } = declaredFixFixture("eligible");
+    const ordinary = "ab".repeat(20);
+    const ordinaryParent = "cd".repeat(20);
+    const ordinaryAssertion: Assertion = {
+      ...first, test: "keeps the ordinary fix", source: { text: "expect(value).toBe(ordinary);", occurrence: 1, line: 3 },
+    };
+    known.add(ordinary);
+    known.add(ordinaryParent);
+    stale.add(`${ordinary}:${upstream}`);
+    files.set(join(dir, "red-commits"), `phase ${initial}\nfix-1 ${fix}\nfix-2 ${ordinary}\n`);
+    statuses.set(`red:${ordinary}`, result("red", [ordinaryAssertion]));
+    statuses.set(`fix:${ordinaryParent}`, result("red", [ordinaryAssertion]));
+
+    await checkPhase(request, {
+      ...tools,
+      openFixReplay: (cwd, phaseDir, current) => {
+        const replay = tools.openFixReplay?.(cwd, phaseDir, current);
+        if (replay === undefined) throw new Error("expected the declared replay fixture");
+        return {
+          ...replay,
+          git: (args, input) => args.join(" ") === `rev-parse ${ordinary}^`
+            ? `${ordinaryParent}\n`
+            : replay.git(args, input),
+        };
+      },
+    });
+
+    expect(events).toEqual(["red", "red", "red", "project", "base", "fix", "fix", "head", "verify live", "dispose"]);
+    expect(checks.filter(({ check }) => check.mode === "fix").map(({ check }) =>
+      [check.revision, check.overlay, check.resolvedFixPaths, check.expected, check.replay])).toEqual([
+      [virtualFix, head, entry.replacements, [second], context],
+      [ordinaryParent, head, undefined, [ordinaryAssertion], context],
+    ]);
+    expect(outputs).toMatchObject([{ filename: verdict, output: {
+      status: "pass", problems: [],
+      replayResolutions: [{ label: "fix-1", snapshot: virtualFix }],
+      focused: { fixes: [{ label: "fix-1", base: fixParent }, { label: "fix-2", base: ordinaryParent }] },
+    } }]);
+  });
+
   it.each([
     { change: "protected scaffold", reason: "declared replay resolution does not target an eligible exact fix parent" },
     { change: "different sign-off", reason: "declared replay resolution producer is missing its exact author sign-off" },
