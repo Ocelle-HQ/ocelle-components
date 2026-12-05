@@ -1,0 +1,9 @@
+# T004 original affected Plants carrier R2 terminal result
+
+GitHub run `47494585484`, attempt 1, job `145594701686` failed before the stock list or affected command started. The job checked out workflow carrier `2b469080d71ab2ab59b1795cd0007fc1879a2e16` and subject `be87feddf8b96ba15319340ca7dce144cb9d6ad6`, tree `b6eadb8de7aed57ec41a41d0eab0d865da069725`, with full-history phase base `1451b45ba68a5780693d69935e8a87f9c7419fc6`. The bound subject checks and historical setup passed. [GitHub job](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47494585484/job/145594701686) · [Failure excerpt](t004-linear-affected-r2-raw/official-log-excerpt.txt)
+
+The tool observation stopped with `expected the standard GitHub Visual pull request job`. The historical helper requires a pull-request Visual job and equality between the tested merge and checkout. This workflow was a supplemental push carrier. The selection step exited 1 before invoking the stock list. The affected step was skipped, so zero Plants were listed or judged by this run. The separate local list still records the original exact 21 affected cases. [Local selection receipt](t004-linear-affected-list.md)
+
+The 1,580-byte incomplete diagnostic ZIP matches GitHub's SHA-256 `68e6a072418434435ccbc1e05fab341987e54274bc8041df7b04809293eb4642`. Its six entries contain carrier identity, disk samples and matching live reference pins around the job. The decoded official job log has SHA-256 `830ff1622d6d52e283c353030153da252ca85bde61b8205af885db562b6e4e80`. [GitHub artifact](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47494585484/artifacts/15921259434) · [Archived ZIP](t004-linear-affected-r2-raw/official-incomplete.zip)
+
+The proposed R3 observation uses the true carrier context and leaves the historical stock command unchanged. This receipt records the R2 outcome only. The affected judgment and independent phase approval remain pending.
