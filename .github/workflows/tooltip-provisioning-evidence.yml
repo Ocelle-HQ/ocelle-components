@@ -1,0 +1,82 @@
+name: Tooltip provisioning evidence advisory
+on:
+  push:
+    branches: [advisory/56-tooltip-provisioning-live-resources-09dd697]
+permissions:
+  contents: read
+jobs:
+  provisioning-evidence:
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.event_name == 'push' && github.run_attempt == 1 && github.event.created && !github.event.deleted && github.event.before == '0000000000000000000000000000000000000000' && github.event.after == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Fetch exact workflow and subject objects
+        shell: bash
+        env:
+          PROBE_SHA256: afd442f4b9532423b9dea2060f3763de675cc68e0cb5dcaac87a1468bafeacdd
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REF" = refs/heads/advisory/56-tooltip-provisioning-live-resources-09dd697
+          test "$GITHUB_WORKFLOW_REF" = "Ocelle-HQ/ocelle-components/.github/workflows/tooltip-provisioning-evidence.yml@$GITHUB_REF"
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$PROBE_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          umask 077
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0
+          remote=https://github.com/Ocelle-HQ/ocelle-components.git
+          carrier="$GITHUB_WORKSPACE/carrier"
+          subject="$GITHUB_WORKSPACE/subject"
+          subject_sha=09dd69701fceecfce656c2dfb39c93ad50b09748
+          base=bba4a28db59585c8eebb9ee4ab8c306666359428
+          preview=3d5cb2edf03a760dd177d7b56967af18cc13562d
+          for checkout in "$carrier" "$subject"; do
+            mkdir "$checkout"
+            git -C "$checkout" init -q
+          done
+          git -C "$carrier" -c credential.helper= -c http.followRedirects=false fetch -q --depth=2 --no-tags "$remote" "$GITHUB_SHA"
+          test "$(git -C "$carrier" rev-list --parents -n1 FETCH_HEAD)" = "$GITHUB_SHA $subject_sha"
+          test "$(git -C "$carrier" diff-tree --no-commit-id --name-status -r "$GITHUB_SHA")" = "$(printf 'A\t.github/probes/tooltip-provisioning-evidence.py\nA\t.github/probes/tooltip-provisioning-resources.py\nA\t.github/workflows/tooltip-provisioning-evidence.yml')"
+          git -C "$carrier" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$carrier" hash-object --no-filters .github/workflows/tooltip-provisioning-evidence.yml)" = "$(git -C "$carrier" rev-parse "HEAD:.github/workflows/tooltip-provisioning-evidence.yml")"
+          test "$(sha256sum "$carrier/.github/probes/tooltip-provisioning-evidence.py" | cut -d' ' -f1)" = "$PROBE_SHA256"
+          git -C "$subject" -c credential.helper= -c http.followRedirects=false fetch -q --depth=2 --no-tags "$remote" "$subject_sha"
+          test "$(git -C "$subject" rev-parse FETCH_HEAD)" = "$subject_sha"
+          test "$(git -C "$subject" rev-list --parents -n1 FETCH_HEAD)" = "$subject_sha $base $preview"
+          test "$(git -C "$subject" rev-parse FETCH_HEAD^{tree})" = 7f328c90868237a11392a23257eb1ef4cfc43f38
+          git -C "$subject" checkout -q --detach FETCH_HEAD
+          /usr/bin/python3 -I -B "$carrier/.github/probes/tooltip-provisioning-evidence.py" precheck
+      - name: Provision stock pinned pnpm
+        id: pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with:
+          package_json_file: subject/package.json
+          run_install: false
+      - name: Provision stock pinned Node without cache
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: subject/.node-version
+          package-manager-cache: false
+      - name: Measure exact fresh provisioning
+        shell: bash
+        env:
+          PROBE_SHA256: afd442f4b9532423b9dea2060f3763de675cc68e0cb5dcaac87a1468bafeacdd
+          PROVISION_PNPM_BIN_DEST: ${{ steps.pnpm.outputs.bin_dest }}
+        run: |
+          set -euo pipefail
+          probe="$GITHUB_WORKSPACE/carrier/.github/probes/tooltip-provisioning-evidence.py"
+          test "$(sha256sum "$probe" | cut -d' ' -f1)" = "$PROBE_SHA256"
+          /usr/bin/python3 -I -B "$probe" inspect
+      - name: Upload final sanitized provisioning manifest
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tooltip-provisioning-live-resources-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/tooltip-provisioning-complete/manifest.json
+            ${{ runner.temp }}/tooltip-provisioning-complete/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: false
