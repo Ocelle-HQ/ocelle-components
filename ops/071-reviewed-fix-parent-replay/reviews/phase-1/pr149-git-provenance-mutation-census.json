@@ -1,0 +1,1012 @@
+{
+  "run": 47515141233,
+  "attempt": 1,
+  "head": "318c6742eb057228f2bc3027fc5a64eee273c22a",
+  "checkout": "ab75bff0940d43500b19c41d144e0ed2f96e5f8b",
+  "tree": "475ad29886bc864f08324dcad49eb3dbe28a8ada",
+  "orderedParents": [
+    "bba4a28db59585c8eebb9ee4ab8c306666359428",
+    "318c6742eb057228f2bc3027fc5a64eee273c22a"
+  ],
+  "plan": {
+    "job": 145658889670,
+    "decodedLogSha256": "f0a619193d2a539bee004edbddb19409d8463880b7d407ad7021c23c95489961"
+  },
+  "rows": [
+    {
+      "ordinal": 1,
+      "selector": "gates/bin/story-evidence.ts:2-341",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003398,
+        "sha256": "0f71653275491c0bcd4fd11e37e65e5d5c18ddf55f9d7b27239d2f97f3090cc6",
+        "initialTests": [
+          6093
+        ],
+        "findings": 6,
+        "changedRows": 19,
+        "timeouts": 0,
+        "compileErrors": 0,
+        "zeroRows": 0,
+        "NoCoverage": 0,
+        "Survived": 6,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 1,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492613,
+            "sha256": "3d91c31e01a310fc735774eb09ab2514efa591fc6ddc814c667ef270fe875fa2",
+            "initialTests": [
+              6093
+            ],
+            "findings": 6,
+            "changedRows": 19,
+            "timeouts": 0,
+            "compileErrors": 0,
+            "zeroRows": 0,
+            "NoCoverage": 0,
+            "Survived": 6,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 1,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {},
+          "addedLines": {}
+        }
+      ]
+    },
+    {
+      "ordinal": 2,
+      "selector": "gates/bin/story-evidence.ts:342-371",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003394,
+        "sha256": "6ee34396ad973dd44b236cb32c7a7efe7e98a4ed37d59fbbb326610de2a7e563",
+        "initialTests": [
+          6093
+        ],
+        "findings": 33,
+        "changedRows": 80,
+        "timeouts": 2,
+        "compileErrors": 6,
+        "zeroRows": 0,
+        "NoCoverage": 0,
+        "Survived": 33,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492548,
+            "sha256": "31551a1975dd2bacbea4deac4a6673081a2b6c393a185780ca8cf2ab760730de",
+            "initialTests": [
+              6093
+            ],
+            "findings": 33,
+            "changedRows": 80,
+            "timeouts": 2,
+            "compileErrors": 6,
+            "zeroRows": 0,
+            "NoCoverage": 0,
+            "Survived": 33,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {},
+          "addedLines": {}
+        }
+      ]
+    },
+    {
+      "ordinal": 3,
+      "selector": "gates/bin/story-evidence.ts:372-575",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003409,
+        "sha256": "693682a59d257024d236420c0c05352426f960539c60329abb6def9dc874717e",
+        "initialTests": [
+          6093
+        ],
+        "findings": 0,
+        "changedRows": 50,
+        "timeouts": 0,
+        "compileErrors": 11,
+        "zeroRows": 0,
+        "NoCoverage": 0,
+        "Survived": 0,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492520,
+            "sha256": "75b58d7e3408a0a2bbe6822b2d9eadba6f517fa812d52fe3f24cb28891b5cfaa",
+            "initialTests": [
+              6093
+            ],
+            "findings": 0,
+            "changedRows": 50,
+            "timeouts": 0,
+            "compileErrors": 11,
+            "zeroRows": 0,
+            "NoCoverage": 0,
+            "Survived": 0,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {},
+          "addedLines": {}
+        }
+      ]
+    },
+    {
+      "ordinal": 4,
+      "selector": "gates/bin/story-evidence.ts:576-605",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003361,
+        "sha256": "1d3b5859263adb5fc26d63908456b4c7b63c0500f85c9f7a89466dab890e90eb",
+        "initialTests": [
+          6093
+        ],
+        "findings": 6,
+        "changedRows": 14,
+        "timeouts": 0,
+        "compileErrors": 2,
+        "zeroRows": 0,
+        "NoCoverage": 3,
+        "Survived": 3,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492530,
+            "sha256": "0deb52341fd8982be677b6cfacd66ab1adf846ca4a1ca2c32ddb010055b67d33",
+            "initialTests": [
+              6093
+            ],
+            "findings": 5,
+            "changedRows": 14,
+            "timeouts": 1,
+            "compileErrors": 2,
+            "zeroRows": 0,
+            "NoCoverage": 3,
+            "Survived": 2,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 1,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 1,
+          "removedLines": {},
+          "addedLines": {
+            "592": 1
+          }
+        }
+      ]
+    },
+    {
+      "ordinal": 5,
+      "selector": "gates/bin/story-evidence.ts:606-635",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003371,
+        "sha256": "87384820ca1c062888da2e1eb222974e1a8cad56b54ed0dc471a849c28b36bc9",
+        "initialTests": [
+          6093
+        ],
+        "findings": 17,
+        "changedRows": 60,
+        "timeouts": 15,
+        "compileErrors": 8,
+        "zeroRows": 0,
+        "NoCoverage": 9,
+        "Survived": 8,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492518,
+            "sha256": "35b92420216239967568953fd6af7fce78f46a0e545186664e5db2462c0bb2dd",
+            "initialTests": [
+              6093
+            ],
+            "findings": 16,
+            "changedRows": 60,
+            "timeouts": 16,
+            "compileErrors": 8,
+            "zeroRows": 0,
+            "NoCoverage": 9,
+            "Survived": 7,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 1,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 1,
+          "removedLines": {},
+          "addedLines": {
+            "606": 1
+          }
+        }
+      ]
+    },
+    {
+      "ordinal": 6,
+      "selector": "gates/bin/story-evidence.ts:636-665",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003400,
+        "sha256": "d70c1a855a29d9245f3d07f8b79971b22349b6794a279b744f712155c37298d2",
+        "initialTests": [
+          6093
+        ],
+        "findings": 4,
+        "changedRows": 58,
+        "timeouts": 12,
+        "compileErrors": 6,
+        "zeroRows": 0,
+        "NoCoverage": 3,
+        "Survived": 1,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492579,
+            "sha256": "3a17e8f3c7f6c9416e73453b2f4e8de05e44b5b34c562ed38ebae6a323e95134",
+            "initialTests": [
+              6093
+            ],
+            "findings": 15,
+            "changedRows": 58,
+            "timeouts": 1,
+            "compileErrors": 6,
+            "zeroRows": 0,
+            "NoCoverage": 3,
+            "Survived": 12,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 11,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 11,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {
+            "647": 2,
+            "648": 5,
+            "656": 1,
+            "657": 1,
+            "658": 1,
+            "659": 1
+          },
+          "addedLines": {}
+        }
+      ]
+    },
+    {
+      "ordinal": 7,
+      "selector": "gates/bin/story-evidence.ts:666-695",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003353,
+        "sha256": "567bcb07f2c897c77e73a326971d422728c89587b93e8bd4d8dabcbcf4cd561f",
+        "initialTests": [
+          6093
+        ],
+        "findings": 10,
+        "changedRows": 79,
+        "timeouts": 11,
+        "compileErrors": 14,
+        "zeroRows": 0,
+        "NoCoverage": 4,
+        "Survived": 6,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492552,
+            "sha256": "8ee65317fb9cb717d289408c328e4cbd012e6c595a0f762c9d3e37914970bd8d",
+            "initialTests": [
+              6093
+            ],
+            "findings": 10,
+            "changedRows": 79,
+            "timeouts": 11,
+            "compileErrors": 14,
+            "zeroRows": 0,
+            "NoCoverage": 4,
+            "Survived": 6,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {},
+          "addedLines": {}
+        }
+      ]
+    },
+    {
+      "ordinal": 8,
+      "selector": "gates/bin/story-evidence.ts:696-725",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003380,
+        "sha256": "2eb85f5eba88f7bce2cf810b4c1d08dfadd871f75b0f789f91e114db75cf9a88",
+        "initialTests": [
+          6093
+        ],
+        "findings": 6,
+        "changedRows": 103,
+        "timeouts": 31,
+        "compileErrors": 0,
+        "zeroRows": 0,
+        "NoCoverage": 6,
+        "Survived": 0,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492558,
+            "sha256": "1dc2b6bb2ed358182f6bec9b73bb9b2056f633fdea57e7b02cb962e9ab288905",
+            "initialTests": [
+              6093
+            ],
+            "findings": 10,
+            "changedRows": 103,
+            "timeouts": 18,
+            "compileErrors": 0,
+            "zeroRows": 0,
+            "NoCoverage": 6,
+            "Survived": 4,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 4,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 4,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {
+            "699": 1,
+            "706": 2,
+            "715": 1
+          },
+          "addedLines": {}
+        }
+      ]
+    },
+    {
+      "ordinal": 9,
+      "selector": "gates/bin/story-evidence.ts:726-755",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003419,
+        "sha256": "cae4c5aa8c0493626b6ddcc6c0bde846138164ec280eb7781f13d1d4924fb913",
+        "initialTests": [
+          6093
+        ],
+        "findings": 12,
+        "changedRows": 75,
+        "timeouts": 1,
+        "compileErrors": 3,
+        "zeroRows": 0,
+        "NoCoverage": 0,
+        "Survived": 12,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492543,
+            "sha256": "fc10c3f4440c88e9b824277612f12634d46d7075c45f75e8fc86e38cc5dd52b3",
+            "initialTests": [
+              6093
+            ],
+            "findings": 14,
+            "changedRows": 75,
+            "timeouts": 1,
+            "compileErrors": 3,
+            "zeroRows": 0,
+            "NoCoverage": 0,
+            "Survived": 14,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 3,
+          "addedPrintedFindings": 1,
+          "sameTextNewTimeouts": 1,
+          "sameTextFormerTimeouts": 1,
+          "removedLines": {
+            "735": 2,
+            "741": 1
+          },
+          "addedLines": {
+            "743": 1
+          }
+        }
+      ],
+      "provenanceObservations": {
+        "priorFindings": [
+          [
+            "735",
+            "MethodExpression",
+            "Survived",
+            "source.git([\"version\", \"--build-options\"])"
+          ],
+          [
+            "735",
+            "StringLiteral",
+            "Survived",
+            "\"\""
+          ],
+          [
+            "746",
+            "MethodExpression",
+            "Survived",
+            "Object.entries(environment)"
+          ],
+          [
+            "746",
+            "ArrowFunction",
+            "Survived",
+            "() => undefined"
+          ],
+          [
+            "746",
+            "BooleanLiteral",
+            "Survived",
+            "key.startsWith(\"GIT_\")"
+          ],
+          [
+            "746",
+            "StringLiteral",
+            "Survived",
+            "\"\""
+          ],
+          [
+            "746",
+            "MethodExpression",
+            "Survived",
+            "key.endsWith(\"GIT_\")"
+          ],
+          [
+            "748",
+            "ObjectLiteral",
+            "Survived",
+            "{}"
+          ],
+          [
+            "751",
+            "ObjectLiteral",
+            "Survived",
+            "{}"
+          ]
+        ],
+        "priorTimeouts": [],
+        "currentFindings": [
+          [
+            "746",
+            "MethodExpression",
+            "Survived",
+            "Object.entries(environment)"
+          ],
+          [
+            "746",
+            "ArrowFunction",
+            "Survived",
+            "() => undefined"
+          ],
+          [
+            "746",
+            "MethodExpression",
+            "Survived",
+            "key.endsWith(\"GIT_\")"
+          ],
+          [
+            "746",
+            "BooleanLiteral",
+            "Survived",
+            "key.startsWith(\"GIT_\")"
+          ],
+          [
+            "746",
+            "StringLiteral",
+            "Survived",
+            "\"\""
+          ],
+          [
+            "748",
+            "ObjectLiteral",
+            "Survived",
+            "{}"
+          ],
+          [
+            "751",
+            "ObjectLiteral",
+            "Survived",
+            "{}"
+          ]
+        ],
+        "currentTimeouts": []
+      }
+    },
+    {
+      "ordinal": 10,
+      "selector": "gates/bin/story-evidence.ts:756-934",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003401,
+        "sha256": "27b3413311e23d9e116bf9502c477a34e27493aab0e3a31d8fe2ba0a4a994bd9",
+        "initialTests": [
+          6093
+        ],
+        "findings": 4,
+        "changedRows": 44,
+        "timeouts": 0,
+        "compileErrors": 14,
+        "zeroRows": 0,
+        "NoCoverage": 2,
+        "Survived": 2,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492525,
+            "sha256": "6219089c1240afcc13bc42f615a23befe1b1e6d84adc1703efca4f8918726a48",
+            "initialTests": [
+              6093
+            ],
+            "findings": 4,
+            "changedRows": 44,
+            "timeouts": 0,
+            "compileErrors": 14,
+            "zeroRows": 0,
+            "NoCoverage": 2,
+            "Survived": 2,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {},
+          "addedLines": {}
+        }
+      ]
+    },
+    {
+      "ordinal": 11,
+      "selector": "gates/bin/story-evidence.ts:935-1050",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003405,
+        "sha256": "300281d6eb9596fbc19f254c19797e071fc7ee6ce25ef4742b715d8f81a25893",
+        "initialTests": [
+          6093
+        ],
+        "findings": 6,
+        "changedRows": 80,
+        "timeouts": 0,
+        "compileErrors": 28,
+        "zeroRows": 0,
+        "NoCoverage": 0,
+        "Survived": 6,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492493,
+            "sha256": "38175300817036911450580af7eab2288b3de6bbee047ecedb0793b60cc9bd1f",
+            "initialTests": [
+              6093
+            ],
+            "findings": 6,
+            "changedRows": 80,
+            "timeouts": 0,
+            "compileErrors": 28,
+            "zeroRows": 0,
+            "NoCoverage": 0,
+            "Survived": 6,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {},
+          "addedLines": {}
+        }
+      ]
+    },
+    {
+      "ordinal": 12,
+      "selector": "gates/bin/story-evidence.ts:1054-1151,gates/lib/story-replay-resolution.ts:1-30",
+      "planChangedLines": 40,
+      "current": {
+        "job": 145659003404,
+        "sha256": "681bd1313fc53eb6fd2ab676f0d5012458cbf0b368ea1ba598562533f9e82b86",
+        "initialTests": [
+          6093
+        ],
+        "findings": 0,
+        "changedRows": 110,
+        "timeouts": 35,
+        "compileErrors": 35,
+        "zeroRows": 0,
+        "NoCoverage": 0,
+        "Survived": 0,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 2,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492512,
+            "sha256": "04cd614d7bd7fc75fa6d1ec35a2b0bb128c69b5a091c76e9720d8daeb2be485e",
+            "initialTests": [
+              6093
+            ],
+            "findings": 0,
+            "changedRows": 110,
+            "timeouts": 23,
+            "compileErrors": 35,
+            "zeroRows": 0,
+            "NoCoverage": 0,
+            "Survived": 0,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 2,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {},
+          "addedLines": {}
+        }
+      ]
+    },
+    {
+      "ordinal": 13,
+      "selector": "gates/lib/story-replay-resolution.ts:31-60",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003375,
+        "sha256": "ff1096394e1f6eda5ac59c62e88a1b8ef7125898a534d224f15ef22b9786974c",
+        "initialTests": [
+          6093
+        ],
+        "findings": 0,
+        "changedRows": 96,
+        "timeouts": 39,
+        "compileErrors": 16,
+        "zeroRows": 0,
+        "NoCoverage": 0,
+        "Survived": 0,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492560,
+            "sha256": "25290a7fff700e5b1354405b491b7ed33649961c86cbcaa10d575b1f4c2dad40",
+            "initialTests": [
+              6093
+            ],
+            "findings": 0,
+            "changedRows": 96,
+            "timeouts": 37,
+            "compileErrors": 16,
+            "zeroRows": 0,
+            "NoCoverage": 0,
+            "Survived": 0,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {},
+          "addedLines": {}
+        }
+      ]
+    },
+    {
+      "ordinal": 14,
+      "selector": "gates/lib/story-replay-resolution.ts:61-90",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003407,
+        "sha256": "c28b8368ae23c9642cabbc850dbb2abc5637f849e74a5065f15c10a88f2c4b91",
+        "initialTests": [
+          6093
+        ],
+        "findings": 0,
+        "changedRows": 74,
+        "timeouts": 1,
+        "compileErrors": 11,
+        "zeroRows": 0,
+        "NoCoverage": 0,
+        "Survived": 0,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492556,
+            "sha256": "6254c52160c660739e31bdbd37d0c904506a12b0f468c53b117c5c377464855b",
+            "initialTests": [
+              6093
+            ],
+            "findings": 0,
+            "changedRows": 74,
+            "timeouts": 1,
+            "compileErrors": 11,
+            "zeroRows": 0,
+            "NoCoverage": 0,
+            "Survived": 0,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {},
+          "addedLines": {}
+        }
+      ]
+    },
+    {
+      "ordinal": 15,
+      "selector": "gates/lib/story-replay-resolution.ts:91-120",
+      "planChangedLines": 30,
+      "current": {
+        "job": 145659003414,
+        "sha256": "ce2b2ccba9ccb46153d86dc32318c3fe19d23674d46b0451c6d51b68bd294e2b",
+        "initialTests": [
+          6093
+        ],
+        "findings": 0,
+        "changedRows": 94,
+        "timeouts": 0,
+        "compileErrors": 10,
+        "zeroRows": 0,
+        "NoCoverage": 0,
+        "Survived": 0,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492549,
+            "sha256": "6218b18d9e0d0ea6a9eddfef1e58d6235ed66bf2828e36cd44666280448add5b",
+            "initialTests": [
+              6093
+            ],
+            "findings": 0,
+            "changedRows": 94,
+            "timeouts": 1,
+            "compileErrors": 10,
+            "zeroRows": 0,
+            "NoCoverage": 0,
+            "Survived": 0,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {},
+          "addedLines": {}
+        }
+      ]
+    },
+    {
+      "ordinal": 16,
+      "selector": "gates/lib/story-replay-resolution.ts:121-122",
+      "planChangedLines": 2,
+      "current": {
+        "job": 145659003411,
+        "sha256": "6eecb715ef6004d2361c8866d66fc735e468613617834f62a52faf8ef8067bf1",
+        "initialTests": [
+          6093
+        ],
+        "findings": 0,
+        "changedRows": 4,
+        "timeouts": 0,
+        "compileErrors": 0,
+        "zeroRows": 0,
+        "NoCoverage": 0,
+        "Survived": 0,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 0,
+        "unmatchedTimeouts": 0
+      },
+      "comparisons": [
+        {
+          "priorRun": 47512698663,
+          "prior": {
+            "job": 145651492564,
+            "sha256": "972c50c6f06d10bd7f2776e3f2d5144b94a16c41cf555be6530d657a9b6d6826",
+            "initialTests": [
+              6093
+            ],
+            "findings": 0,
+            "changedRows": 4,
+            "timeouts": 0,
+            "compileErrors": 0,
+            "zeroRows": 0,
+            "NoCoverage": 0,
+            "Survived": 0,
+            "unmatchedFindings": 0,
+            "equivalenceRecords": 0,
+            "unmatchedTimeouts": 0
+          },
+          "removedPrintedFindings": 0,
+          "addedPrintedFindings": 0,
+          "sameTextNewTimeouts": 0,
+          "sameTextFormerTimeouts": 0,
+          "removedLines": {},
+          "addedLines": {}
+        }
+      ]
+    }
+  ],
+  "cancelled": [],
+  "missingOrdinals": [],
+  "newTotals": {
+    "findings": 104,
+    "changedRows": 1040,
+    "timeouts": 147,
+    "compileErrors": 164,
+    "zeroRows": 0,
+    "NoCoverage": 27,
+    "Survived": 77,
+    "unmatchedFindings": 0,
+    "equivalenceRecords": 3,
+    "unmatchedTimeouts": 0
+  },
+  "comparisons": [
+    {
+      "priorRun": 47512698663,
+      "priorHead": "81b3e6b825ae7e2902db1a9f4ab9ddb339ceb3ef",
+      "ordinals": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16
+      ],
+      "priorTotals": {
+        "findings": 119,
+        "changedRows": 1040,
+        "timeouts": 112,
+        "compileErrors": 164,
+        "zeroRows": 0,
+        "NoCoverage": 27,
+        "Survived": 92,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 3,
+        "unmatchedTimeouts": 0
+      },
+      "currentTotals": {
+        "findings": 104,
+        "changedRows": 1040,
+        "timeouts": 147,
+        "compileErrors": 164,
+        "zeroRows": 0,
+        "NoCoverage": 27,
+        "Survived": 77,
+        "unmatchedFindings": 0,
+        "equivalenceRecords": 3,
+        "unmatchedTimeouts": 0
+      },
+      "newTimeoutTextMatches": 16
+    }
+  ],
+  "aggregate": {
+    "job": 145661512436,
+    "exit": 1,
+    "conclusion": "failure",
+    "planResult": "success",
+    "shardResult": "failure",
+    "decodedLogSha256": "9bd8daac14ca0404acc07d9dd64d5ddd3dc86578a33fea7c2f45c84ec9f8e924"
+  }
+}
