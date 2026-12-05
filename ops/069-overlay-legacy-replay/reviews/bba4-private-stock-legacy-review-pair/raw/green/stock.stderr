@@ -1,0 +1,1 @@
+$ node gates/bin/test.ts --project gates --maxWorkers=1 --reporter=./gates/reporters/unit-test-inventory.ts --reporter=/workspace/scratch/pr61-legacy-review-proof.hVv0KCQK/assertion-observer.mjs gates/test/story-legacy-inputs.test.ts

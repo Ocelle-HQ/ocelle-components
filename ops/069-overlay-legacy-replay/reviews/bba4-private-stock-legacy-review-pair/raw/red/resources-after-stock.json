@@ -1,0 +1,23 @@
+{
+  "stage": "after-stock",
+  "disk": {
+    "/workspace": {
+      "device": 27,
+      "freeBytes": 2409390080
+    },
+    "/tmp": {
+      "device": 27,
+      "freeBytes": 2409390080
+    }
+  },
+  "floorBytes": null,
+  "usedWorkingMemoryBytes": 3505119232,
+  "memoryLimitBytes": 17179869184,
+  "netUsedBytesSince": {
+    "stage": "before-stock",
+    "byMount": {
+      "/workspace": 499712,
+      "/tmp": 499712
+    }
+  }
+}

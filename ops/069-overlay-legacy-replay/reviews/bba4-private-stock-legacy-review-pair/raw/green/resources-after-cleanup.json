@@ -1,0 +1,23 @@
+{
+  "stage": "after-cleanup",
+  "disk": {
+    "/workspace": {
+      "device": 27,
+      "freeBytes": 2808778752
+    },
+    "/tmp": {
+      "device": 27,
+      "freeBytes": 2808778752
+    }
+  },
+  "floorBytes": null,
+  "usedWorkingMemoryBytes": 3425964032,
+  "memoryLimitBytes": 17179869184,
+  "netUsedBytesSince": {
+    "stage": "before-staging",
+    "byMount": {
+      "/workspace": 286720,
+      "/tmp": 286720
+    }
+  }
+}

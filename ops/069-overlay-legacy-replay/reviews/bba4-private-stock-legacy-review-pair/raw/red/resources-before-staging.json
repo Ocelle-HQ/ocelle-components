@@ -1,0 +1,16 @@
+{
+  "stage": "before-staging",
+  "disk": {
+    "/workspace": {
+      "device": 27,
+      "freeBytes": 2809430016
+    },
+    "/tmp": {
+      "device": 27,
+      "freeBytes": 2809430016
+    }
+  },
+  "floorBytes": 2500000000,
+  "usedWorkingMemoryBytes": 3406426112,
+  "memoryLimitBytes": 17179869184
+}

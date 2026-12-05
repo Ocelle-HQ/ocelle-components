@@ -1,0 +1,5 @@
+gates/test/story-legacy-inputs.test.ts:165: unit-tests: rejects a legacy declaration with unsigned before running historical lanes: AssertionError: expected [ { mode: 'red', …(3) }, …(2) ] to match object [ { mode: 'head' } ]
+gates/test/story-legacy-inputs.test.ts:165: unit-tests: rejects a legacy declaration with wrong signer before running historical lanes: AssertionError: expected [ { mode: 'red', …(3) }, …(2) ] to match object [ { mode: 'head' } ]
+gates/test/story-legacy-inputs.test.ts:165: unit-tests: rejects a legacy declaration with merge producer before running historical lanes: AssertionError: expected [ { mode: 'red', …(3) }, …(2) ] to match object [ { mode: 'head' } ]
+gates/test/story-legacy-inputs.test.ts:165: unit-tests: rejects a legacy declaration with duplicate scope before running historical lanes: AssertionError: expected [ { mode: 'red', …(3) }, …(2) ] to match object [ { mode: 'head' } ]
+unit-tests: 4 of 5 tests failed

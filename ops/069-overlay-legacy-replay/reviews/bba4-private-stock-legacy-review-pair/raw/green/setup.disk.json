@@ -1,0 +1,15 @@
+{
+  "samples": 6,
+  "initialFreeBytes": {
+    "/workspace": 2735247360,
+    "/tmp": 2735247360
+  },
+  "minSampledFreeBytes": {
+    "/workspace": 2409582592,
+    "/tmp": 2409582592
+  },
+  "maxSampledNetGrowthBytes": {
+    "/workspace": 325664768,
+    "/tmp": 325664768
+  }
+}

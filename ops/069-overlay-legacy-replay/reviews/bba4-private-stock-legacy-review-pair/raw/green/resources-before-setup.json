@@ -1,0 +1,23 @@
+{
+  "stage": "before-setup",
+  "disk": {
+    "/workspace": {
+      "device": 27,
+      "freeBytes": 2735251456
+    },
+    "/tmp": {
+      "device": 27,
+      "freeBytes": 2735251456
+    }
+  },
+  "floorBytes": 2500000000,
+  "usedWorkingMemoryBytes": 3441278976,
+  "memoryLimitBytes": 17179869184,
+  "netUsedBytesSince": {
+    "stage": "before-staging",
+    "byMount": {
+      "/workspace": 73814016,
+      "/tmp": 73814016
+    }
+  }
+}
