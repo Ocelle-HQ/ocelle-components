@@ -1,0 +1,9 @@
+# Cold canonical replay for the private run timestamp candidate
+
+The exact tests-only candidate `f05f073d89c92e193c8ce46d46da98ea54bc66fa` with tree `748d1e450836978f637f125a2ed738dd469f9631` extends PR #148 head `8a797c535352e23b4aff105c2ecc99073f925323`. Before and after the private run, the official refs identified main `bba4a28db59585c8eebb9ee4ab8c306666359428`, synthetic merge `607c29f0559b5463fb1b9d0f46386e49938edbd7`, and the focused-proof archive `eb1f2adc6d048ada4bce1f13cb8c5da04fc25b06`.
+
+The stock phase 4 replay passed with four fresh lanes. The signed producer reached the same 140 historical assertion identities. The final tests on the original base reported the expected missing module. The scaffold reached the same 140 assertion identities, and the five-file head passed independently. All four raw lane headers match the report for mode, exact revision and overlay, input digest, selected files and evidence. The supplemental stock head run passed 229 cases across the exact five files: 5 acquisition, 62 Actions, 60 attempt, 90 provenance, and 12 integration cases.
+
+The four canonical lanes reported 45.638 seconds combined. Both paths remained above the supplemental test entry floor, with 3,330,560,000 bytes available under `/workspace` and 3,330,555,904 bytes under `/tmp` at that check. The launcher used the previously reviewed 360-second supervisor bound. The archive verifies the exact five tracked outputs, no staged or unrelated tracked changes, unchanged pin records and warm metadata, supervisor drain and private cleanup.
+
+The canonical JSON SHA-256 is `c8005d27d219824119e147f91bd000b798f7db3f5d1dc72130c506b702fbc374`. The R2 launcher SHA-256 is `a91a6e7cc10345d8198d024004e6a5b2f9fcbb6142e74edbe6a6de9e38915601`. This remains exact local evidence. PR #148's prior hosted Mutation is scoped to `8a797c53`; required hosted CI needs a fresh result for the timestamp candidate.
