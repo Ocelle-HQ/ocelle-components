@@ -3,7 +3,7 @@ import { commands } from "vitest/browser";
 import { OcelleButton } from "../src/ocelle-button.ts";
 import "../src/ocelle-dialog.ts";
 import "../src/ocelle-drawer.ts";
-import "../src/ocelle-tooltip.ts";
+import { OcelleTooltip } from "../src/ocelle-tooltip.ts";
 import type { TooltipButton } from "../src/tooltip-button.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { eventually } from "./scenarios/dialog.ts";
@@ -638,5 +638,86 @@ describe("button-owned tooltip description capability in process", () => {
     expect(button.isUpdatePending, "releasing the exact pair must schedule a native update").toBe(true);
     await button.updateComplete;
     expectDescriptionReferences(native, authorElements);
+  });
+});
+
+
+describe("ocelle-tooltip managed description refresh and release", () => {
+  async function mountManagedDescription() {
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup())));
+    const before = await read();
+    const button = document.getElementById(buttonId);
+    const owner = document.getElementById(tooltipId);
+    const span = owner?.querySelector<HTMLSpanElement>('span[slot="description"]');
+    if (!(button instanceof OcelleButton) || !(owner instanceof OcelleTooltip) || span == null) {
+      throw new Error("Missing the live button and exact managed description");
+    }
+    expect(span.parentElement).toBe(owner);
+    expect(span.getRootNode()).toBe(button.getRootNode());
+    expect(span.hidden).toBe(true);
+    expect(axDescription(before)).toEqual(customButton(`${authored} ${tooltipText}`));
+    return { before, button, owner, span };
+  }
+
+  it("refreshes the mounted description without moving its exact node past author content", async () => {
+    const { before, owner, span } = await mountManagedDescription();
+    const author = document.createElement("span");
+    author.slot = "description";
+    author.hidden = true;
+    author.textContent = "An unrelated authored slot child";
+    owner.append(author);
+    expect(span.nextElementSibling).toBe(author);
+
+    const childChanges: MutationRecord[] = [];
+    const observation = new MutationObserver((records) => childChanges.push(...records));
+    observation.observe(owner, { childList: true });
+    try {
+      const updatedText = "Changes affect only this project";
+      owner.text = updatedText;
+      await owner.updateComplete;
+      const after = await read();
+      childChanges.push(...observation.takeRecords());
+
+      expect(span.nextElementSibling, "refresh keeps the existing description position").toBe(author);
+      expect(childChanges.some(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes].includes(span))).toBe(false);
+      expect(owner.querySelector('span[slot="description"]')).toBe(span);
+      expect(span.textContent).toBe(updatedText);
+      expect(after.native?.identity).toBe(before.native?.identity);
+      expect(after.tooltip?.assigned).toEqual([assignedNode(before)]);
+      expect(relation(after)).toEqual(relation(before));
+      expect(axDescription(after)).toEqual(customButton(`${authored} ${updatedText}`));
+      expect(authorState(after)).toEqual({ raw: null, mirror: authoredIds });
+    } finally {
+      observation.disconnect();
+    }
+  });
+
+  it("keeps a released description unlinked when its exact node becomes eligible again", async () => {
+    const { before, button, owner, span } = await mountManagedDescription();
+    owner.describes = false;
+    await owner.updateComplete;
+    await button.updateComplete;
+    expect(span.isConnected).toBe(false);
+    const released = await read();
+    expect(relation(released)).toEqual(authoredObjects(before));
+    expect(axDescription(released)).toEqual(customButton(authored));
+
+    // The host can keep the removed object. Put it back in the same authored tree without enabling describes.
+    owner.append(span);
+    button.setAttribute("aria-pressed", "true");
+    await button.updateComplete;
+    const updated = await read();
+
+    expect(owner.describes).toBe(false);
+    expect(span.parentElement).toBe(owner);
+    expect(span.getRootNode()).toBe(button.getRootNode());
+    expect(span.textContent).toBe(tooltipText);
+    expect(button.shadowRoot?.querySelector('[part="control"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(updated.native?.identity).toBe(before.native?.identity);
+    expect(updated.tooltip?.assigned).toEqual([assignedNode(before)]);
+    expect(relation(updated), "a released node is not offered again on the same live control").toEqual(authoredObjects(before));
+    expect(axDescription(updated)).toEqual(customButton(authored));
+    expect(authorState(updated)).toEqual({ raw: null, mirror: authoredIds });
+    expect(descriptionIds(updated)).not.toContain(span.id);
   });
 });
