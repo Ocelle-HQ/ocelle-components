@@ -1,0 +1,32 @@
+946	2026-12-05T13:17:43.5472268Z HEAD is now at 46f6eb24e Merge 0591b9907fe95f6bbc775ced512cf463ec62bdc2 into bba4a28db59585c8eebb9ee4ab8c306666359428
+1148	2026-12-05T13:18:07.2733816Z $ node gates/bin/mutation.ts -- --base bba4a28db59585c8eebb9ee4ab8c306666359428 --files gates/lib/mutation/first-use-actions.ts:151-180
+1150	2026-12-05T13:22:36.0736660Z gates/lib/mutation/first-use-actions.ts:153: mutation: compile-error: ConditionalExpression: replaced by true
+1151	2026-12-05T13:22:36.0738522Z gates/lib/mutation/first-use-actions.ts:159: mutation: compile-error: BlockStatement: replaced by {}
+1152	2026-12-05T13:22:36.0739807Z gates/lib/mutation/first-use-actions.ts:162: mutation: compile-error: ConditionalExpression: replaced by true
+1153	2026-12-05T13:22:36.0741475Z gates/lib/mutation/first-use-actions.ts:162: mutation: compile-error: ConditionalExpression: replaced by false
+1154	2026-12-05T13:22:36.0743816Z gates/lib/mutation/first-use-actions.ts:162: mutation: compile-error: LogicalOperator: replaced by (matches.length !== 1 || job === undefined || !isId(job.id)) && !fields(job, { run_id: pins.run, run_attempt: pins.attempt, head_sha: pins.prHead, status: "completed", conclusion: "success" })
+1155	2026-12-05T13:22:36.0745981Z gates/lib/mutation/first-use-actions.ts:162: mutation: compile-error: ConditionalExpression: replaced by false
+1156	2026-12-05T13:22:36.0747783Z gates/lib/mutation/first-use-actions.ts:162: mutation: compile-error: LogicalOperator: replaced by (matches.length !== 1 || job === undefined) && !isId(job.id)
+1157	2026-12-05T13:22:36.0749404Z gates/lib/mutation/first-use-actions.ts:162: mutation: compile-error: ConditionalExpression: replaced by false
+1158	2026-12-05T13:22:36.0751175Z gates/lib/mutation/first-use-actions.ts:162: mutation: compile-error: LogicalOperator: replaced by matches.length !== 1 && job === undefined
+1159	2026-12-05T13:22:36.0752757Z gates/lib/mutation/first-use-actions.ts:162: mutation: compile-error: ConditionalExpression: replaced by false
+1160	2026-12-05T13:22:36.0754356Z gates/lib/mutation/first-use-actions.ts:162: mutation: compile-error: EqualityOperator: replaced by job !== undefined
+1161	2026-12-05T13:22:36.0755820Z gates/lib/mutation/first-use-actions.ts:162: mutation: compile-error: BooleanLiteral: replaced by isId(job.id)
+1162	2026-12-05T13:22:36.0757246Z gates/lib/mutation/first-use-actions.ts:165: mutation: compile-error: ObjectLiteral: replaced by {}
+1163	2026-12-05T13:22:36.0758539Z gates/lib/mutation/first-use-actions.ts:168: mutation: compile-error: BlockStatement: replaced by {}
+1164	2026-12-05T13:22:36.0761397Z gates/lib/mutation/first-use-actions.ts:169: mutation: compile-error: LogicalOperator: replaced by isId(artifact.id) && artifact.name === pins.artifactName && artifact.expired === false && isId(artifact.size_in_bytes) && artifact.size_in_bytes <= zipLimit && typeof artifact.digest === "string" || /^sha256:[0-9a-f]{64}$/.test(artifact.digest)
+1165	2026-12-05T13:22:36.0764330Z gates/lib/mutation/first-use-actions.ts:169: mutation: compile-error: ConditionalExpression: replaced by true
+1166	2026-12-05T13:22:36.0766558Z gates/lib/mutation/first-use-actions.ts:169: mutation: compile-error: LogicalOperator: replaced by isId(artifact.id) && artifact.name === pins.artifactName && artifact.expired === false && isId(artifact.size_in_bytes) || artifact.size_in_bytes <= zipLimit
+1167	2026-12-05T13:22:36.0768584Z gates/lib/mutation/first-use-actions.ts:169: mutation: compile-error: ConditionalExpression: replaced by true
+1168	2026-12-05T13:22:36.0770177Z gates/lib/mutation/first-use-actions.ts:171: mutation: compile-error: ConditionalExpression: replaced by true
+1169	2026-12-05T13:22:36.0772064Z gates/lib/mutation/first-use-actions.ts:171: mutation: compile-error: EqualityOperator: replaced by typeof artifact.digest !== "string"
+1170	2026-12-05T13:22:36.0773952Z gates/lib/mutation/first-use-actions.ts:171: mutation: compile-error: StringLiteral: replaced by ""
+1171	2026-12-05T13:22:36.0775357Z gates/lib/mutation/first-use-actions.ts:154: mutation: EqualityOperator: Survived: replaced by all.length >= total
+1172	2026-12-05T13:22:36.0779042Z gates/lib/mutation/first-use-actions.ts:169: mutation: ConditionalExpression: Survived: replaced by true
+1173	2026-12-05T13:22:36.0780745Z gates/lib/mutation/first-use-actions.ts:169: mutation: LogicalOperator: Survived: replaced by isId(artifact.id) || artifact.name === pins.artifactName
+1174	2026-12-05T13:22:36.0782334Z gates/lib/mutation/first-use-actions.ts:169: mutation: ConditionalExpression: Survived: replaced by true
+1175	2026-12-05T13:22:36.0783694Z gates/lib/mutation/first-use-actions.ts:170: mutation: ConditionalExpression: Survived: replaced by true
+1176	2026-12-05T13:22:36.0785191Z gates/lib/mutation/first-use-actions.ts:170: mutation: EqualityOperator: Survived: replaced by artifact.size_in_bytes < zipLimit
+1177	2026-12-05T13:22:36.0786572Z gates/lib/mutation/first-use-actions.ts:171: mutation: Regex: Survived: replaced by /sha256:[0-9a-f]{64}$/
+1178	2026-12-05T13:22:36.0788042Z gates/lib/mutation/first-use-actions.ts:171: mutation: Regex: Survived: replaced by /^sha256:[0-9a-f]{64}/
+1179	2026-12-05T13:22:36.0789398Z mutation: 8 findings in 1 changed file (88 mutants on changed lines; 0 timeouts, 21 compile errors, 0 zero-mutant entries)

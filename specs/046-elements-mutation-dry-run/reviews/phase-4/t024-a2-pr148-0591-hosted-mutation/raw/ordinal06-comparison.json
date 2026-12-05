@@ -1,0 +1,39 @@
+{
+  "prior": {
+    "job": 145679813894,
+    "decodedSHA256": "23704b2c2469b3bc035badf475f10e145f354e0a440149905a4cf08782694ab1",
+    "findings": 10,
+    "changedRows": 88,
+    "Timeout": 0,
+    "CompileError": 21,
+    "zeroEntries": 0,
+    "Survived": 10,
+    "NoCoverage": 0
+  },
+  "current": {
+    "job": 145686922259,
+    "decodedSHA256": "b2ac6c885987b765bfca74b1d6f63d370e3eb17c62a8d0dd8d5205ccc8619648",
+    "findings": 8,
+    "changedRows": 88,
+    "Timeout": 0,
+    "CompileError": 21,
+    "zeroEntries": 0,
+    "Survived": 8,
+    "NoCoverage": 0
+  },
+  "removed": [
+    [
+      172,
+      "ConditionalExpression",
+      "Survived",
+      "replaced by false"
+    ],
+    [
+      173,
+      "ConditionalExpression",
+      "Survived",
+      "replaced by false"
+    ]
+  ],
+  "added": []
+}
