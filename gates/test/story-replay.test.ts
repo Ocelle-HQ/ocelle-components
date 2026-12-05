@@ -184,7 +184,12 @@ describe("cold replay boundaries", () => {
       workerReport: { evidence: red, selected },
       workerRun: outcome(0, `using ${tested}/test\n`, `from ${root}/gates\n`),
     });
-    expect(await runCheck(request, setup, tools)).toEqual({ evidence: red, selected, input: key, seconds: 0.75, resumed: false });
+    const install = vi.fn<CheckTools["setup"]>(tools.setup);
+    const worker = vi.fn<CheckTools["worker"]>(tools.worker);
+    expect(await runCheck(request, setup, { ...tools, setup: install, worker }))
+      .toEqual({ evidence: red, selected, input: key, seconds: 0.75, resumed: false });
+    expect(install.mock.calls).toStrictEqual([[setup, tested]]);
+    expect(worker.mock.calls).toStrictEqual([[tested, inputFile, outputFile]]);
     expect(events.slice(0, 8)).toEqual([
       { operation: "key", args: [request, setup] },
       { operation: "readJson", args: [cache] },
@@ -478,9 +483,10 @@ describe("material used by a projected fix", () => {
       if (change === "worker bytes") writeFileSync(destination, different);
       return Promise.resolve(outcome(0, "observed worker output\n"));
     });
+    const workerEnvironment = { CI: "true" };
     const replay: NonNullable<Check["replay"]> = {
       identity: "exact projected fix manifest",
-      workerEnvironment: { CI: "true" },
+      workerEnvironment,
       git: (args) => {
         if (args[0] !== "worktree") throw new Error("expected a replay worktree operation");
         if (args[1] === "add") {
@@ -535,8 +541,10 @@ describe("material used by a projected fix", () => {
       };
       expect(result).toMatchObject({ ...expected, input, resumed: false });
       expect(receipt).toMatchObject({ ...expected, mode: "fix", revision, input });
-      expect(install).toHaveBeenCalledTimes(expectedSetup);
-      expect(worker).toHaveBeenCalledTimes(expectedWorker);
+      expect(install.mock.calls).toStrictEqual(expectedSetup === 0 ? [] : [[setup, worktree, workerEnvironment]]);
+      expect(worker.mock.calls).toStrictEqual(expectedWorker === 0 ? [] : [
+        [worktree, join(worktreeParent, "selection.json"), join(worktreeParent, "result.json"), workerEnvironment],
+      ]);
       expect(logText.get(log)?.includes("observed worker output")).toBe(expectedWorker === 1);
       expect(events).not.toContainEqual({ operation: "readJson", args: [cachedPath] });
       expect(events.some(({ operation }) => operation === "rename")).toBe(false);
