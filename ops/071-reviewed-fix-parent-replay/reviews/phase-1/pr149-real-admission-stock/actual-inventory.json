@@ -1,0 +1,1 @@
+{"revision":"d7247ff2b5a51897422a7829a145edcd9d105508","index":0,"errors":[],"files":[{"project":"gates","file":"gates/test/story-replay-admission.test.ts","state":"passed","errors":[],"durationMs":595.988971,"tests":[{"name":"admits, projects and disposes an exact fix-parent conflict with real Git","state":"passed","errors":[]}]}]}
