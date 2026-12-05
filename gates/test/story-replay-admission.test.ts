@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
@@ -170,6 +170,16 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
       privateGit = replay.git(["rev-parse", "--absolute-git-dir"]).trim();
       expect(privateGit).not.toBe(join(source, ".git"));
       expect(replay.provenance.origin).toBe(origin);
+      if (admissionCase === "admit") {
+        const executable = replay.provenance.executable;
+        expect(realpathSync(executable)).toBe(executable);
+        expect(replay.provenance).toEqual({
+          executable,
+          origin,
+          sha256: createHash("sha256").update(readFileSync(executable)).digest("hex"),
+          version: git("version", "--build-options"),
+        });
+      }
       expect(replay.upstream).toBe(upstream);
       expect(replay.fixes).toEqual([declaration]);
 
