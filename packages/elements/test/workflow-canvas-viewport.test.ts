@@ -1057,3 +1057,64 @@ it.each([{ radiusAxis: "rx", autoAxis: "ry" }, { radiusAxis: "ry", autoAxis: "rx
     expect(inert()).toEqual([false, true, false]);
   },
 );
+
+it.each([{ axis: "rx", dimension: "width" }, { axis: "ry", dimension: "height" }] as const)(
+  "clamps an oversized $axis to half the SVG rectangle $dimension",
+  async ({ axis }) => {
+    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const fixture = await customPaneFixture();
+    const { canvas, root, pane, map } = fixture;
+    const transpose = axis === "ry";
+    const point = (x: number, y: number): readonly [number, number] => transpose ? [80 + y, 70 + x] : [80 + x, 70 + y];
+    const box = (left: number, top: number, right: number, bottom: number): CanvasBounds => {
+      const [x0, y0] = point(left, top);
+      const [x1, y1] = point(right, bottom);
+      return { left: x0, top: y0, right: x1, bottom: y1 };
+    };
+
+    // The oversized 180px radius is used as 120px on the 240px axis. The other radius stays 32px.
+    // The first outline is inside that curve, near where letting the radius exceed 120px moves the edge.
+    const inside = box(49, 8, 55, 12);
+    const crossing = box(22, 8, 46, 12);
+    const samples = [
+      point(49, 8), point(55, 8), point(55, 12), point(49, 12),
+      point(22, 8), point(46, 8), point(46, 12), point(22, 12),
+    ];
+    expect(paintedPoints(fixture, samples), "the pane owns both outlines before clipping")
+      .toEqual([true, true, true, true, true, true, true, true]);
+
+    const rect = document.createElementNS(svg, "rect");
+    const width = transpose ? 160 : 240;
+    const height = transpose ? 240 : 160;
+    const rx = transpose ? 32 : 180;
+    const ry = transpose ? 180 : 32;
+    for (const [attribute, value] of Object.entries({ x: 80, y: 70, width, height, rx, ry })) {
+      rect.setAttribute(attribute, String(value));
+    }
+    await applyLocalSvg(fixture, "userSpaceOnUse", []);
+    const clip = root.getElementById("viewport-local-clip");
+    if (!(clip instanceof SVGClipPathElement)) throw new Error("Missing the local SVG clip definition");
+    clip.append(rect);
+    await refreshGeometry(canvas);
+
+    const computed = getComputedStyle(rect);
+    expect([computed.width, computed.height, computed.getPropertyValue("rx"), computed.getPropertyValue("ry")])
+      .toEqual([width, height, rx, ry].map((value) => `${String(value)}px`));
+    expect(paintedPoints(fixture, samples), "the native radius clamp keeps the full inside outline and cuts the crossing one")
+      .toEqual([true, true, true, true, false, true, true, false]);
+
+    const frame = pane.getBoundingClientRect();
+    const scaleX = frame.width / pane.offsetWidth;
+    const scaleY = frame.height / pane.offsetHeight;
+    const screen = (value: CanvasBounds): CanvasBounds => ({
+      left: frame.left + value.left * scaleX,
+      top: frame.top + value.top * scaleY,
+      right: frame.left + value.right * scaleX,
+      bottom: frame.top + value.bottom * scaleY,
+    });
+    const measured = canvasClipping(map);
+    expect(measured.customClipInputs).toContain(rect);
+    expect([inside, crossing].map((value) => measured.containsCustomOutline(screen(value))),
+      "the measured clip uses the native radius cap for both complete outlines").toEqual([true, false]);
+  },
+);
