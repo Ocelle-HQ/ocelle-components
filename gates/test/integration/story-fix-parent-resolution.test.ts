@@ -1,0 +1,222 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { expect, it } from "vitest";
+
+const repository = resolve(import.meta.dirname, "../../..");
+const feature = "specs/001-fix-parent";
+const reviews = `${feature}/reviews/phase-1`;
+const progress = "src/progress.ts";
+const project = "fixture";
+const config = ".specify/extensions/story/story-config.yml";
+const phaseTest = "test/phase.test.ts";
+const fixTest = "test/fix.test.ts";
+const headTest = "test/head.test.ts";
+
+function fixtureEnvironment(): NodeJS.ProcessEnv {
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+  return { ...clean, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_ATTR_NOSYSTEM: "1", GIT_NO_REPLACE_OBJECTS: "1" };
+}
+
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync("git", args, { cwd, env: fixtureEnvironment(), encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }).trim();
+}
+
+function write(root: string, path: string, bytes: string | Buffer): void {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), bytes);
+}
+
+function commit(root: string, title: string): string {
+  git(root, "add", "--all");
+  git(root, "commit", "-s", "--quiet", "-m", title);
+  return git(root, "rev-parse", "HEAD");
+}
+
+function copyStockTools(root: string): void {
+  const sources = git(repository, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--",
+    "gates/bin/story-evidence.ts", "gates/lib", ".specify/scripts/bash", ".specify/extensions/story/scripts",
+    config, "tooling/speckit/bin/redact-sandbox-paths.sh").split("\0").filter(Boolean);
+  for (const path of sources) {
+    const source = join(repository, path);
+    const metadata = lstatSync(source);
+    expect(metadata.isFile()).toBe(true);
+    expect(git(repository, "hash-object", "--no-filters", "--", path)).toBe(git(repository, "rev-parse", `HEAD:${path}`));
+    write(root, path, readFileSync(source));
+    chmodSync(join(root, path), metadata.mode & 0o777);
+  }
+  // Fixture-only dependency linking leaves the copied stock command and native worker untouched.
+  write(root, config, readFileSync(join(root, config), "utf8").replace(/^setup_command:.*$/m,
+    'setup_command: "ln -s "$OCELLE_EVIDENCE_MODULES" node_modules"'));
+}
+
+function story(root: string, name: "base" | "red" | "tdd-check", ...args: string[]): unknown {
+  const result = spawnSync("bash", [`.specify/extensions/story/scripts/${name}.sh`, "1", ...args], {
+    cwd: root, encoding: "utf8", timeout: 60_000, maxBuffer: 8 * 1024 * 1024,
+    env: { ...fixtureEnvironment(), SPECIFY_FEATURE_DIRECTORY: feature, SPECIFY_FEATURE_NO_PERSIST: "1",
+      OCELLE_EVIDENCE_MODULES: join(repository, "node_modules") },
+  });
+  expect({ status: result.status, signal: result.signal, error: result.error }).toEqual({ status: 0, signal: null, error: undefined });
+  return JSON.parse(result.stdout) as unknown;
+}
+
+function source(upstream: string, fix: string): string {
+  return `export const progress = { upstream: "${upstream}", fix: "${fix}" };\n`;
+}
+
+function testContent(imported: string, test: string, expression: string): string {
+  return `import { expect, it } from "vitest";\n${imported}\nit("${test}", () => ${expression});\n`;
+}
+
+function fixTestContent(expectedUpstream: "before" | "after"): string {
+  return [
+    'import { expect, it } from "vitest";',
+    'import { progress } from "../src/progress.ts";',
+    'it("proves the signed fix behavior", () => {',
+    `  if (progress.upstream !== "${expectedUpstream}") throw new Error("worker did not receive required upstream progress");`,
+    '  expect(progress.fix).toBe("fixed");',
+    '});',
+    "",
+  ].join("\n");
+}
+
+function snapshotId(root: string, tree: string, original: string, upstream: string): string {
+  const identity = "Ocelle Spec Kit <spec-kit@ocelle.invalid> 0 +0000";
+  const bytes = `tree ${tree}\nparent ${original}\nparent ${upstream}\nauthor ${identity}\ncommitter ${identity}\n\nSpec Kit replay snapshot\n`;
+  return execFileSync("git", ["hash-object", "-t", "commit", "--stdin"], { cwd: root, env: fixtureEnvironment(),
+    encoding: "utf8", input: bytes }).trim();
+}
+
+function resolutionEntry(root: string, base: string, original: string, upstream: string, producer: string) {
+  const raw = spawnSync("git", ["merge-tree", "--write-tree", "--no-messages", "-z", original, upstream], {
+    cwd: root, env: fixtureEnvironment(), maxBuffer: 64 * 1024,
+  });
+  expect({ status: raw.status, signal: raw.signal, error: raw.error }).toEqual({ status: 1, signal: null, error: undefined });
+  const [rawTree, ...records] = raw.stdout.toString("utf8").split("\0");
+  if (rawTree === undefined || !/^[a-f0-9]{40}$/.test(rawTree)) throw new Error("Missing raw fixture merge tree");
+  expect(records.pop()).toBe("");
+  const stages = records.map((record) => {
+    const fields = /^(100644) ([a-f0-9]{40}) ([123])\t(src\/progress\.ts)$/.exec(record);
+    if (fields === null) throw new Error("Unexpected fixture conflict stage");
+    const [, mode, blob, stage, path] = fields;
+    return { mode, blob, stage: Number(stage), path };
+  });
+  expect(stages).toEqual([base, original, upstream].map((revision, index) => ({
+    mode: "100644", stage: index + 1, path: progress, blob: git(root, "rev-parse", `${revision}:${progress}`),
+  })));
+  expect(git(root, "show", `${original}:${progress}`)).toBe(source("before", "pending").trimEnd());
+  expect(git(root, "show", `${upstream}:${progress}`)).toBe(source("after", "before").trimEnd());
+
+  const replacement = source("after", "pending");
+  const file = `${reviews}/replay-resolution-files/0.txt`;
+  write(root, file, replacement);
+  const blob = git(root, "hash-object", "-w", "--no-filters", "--", file);
+  const scratch = mkdtempSync(join(root, ".git", "projection-"));
+  try {
+    const indexGit = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8",
+      env: { ...fixtureEnvironment(), GIT_INDEX_FILE: join(scratch, "index") } }).trim();
+    indexGit("read-tree", rawTree);
+    indexGit("update-index", "--add", "--cacheinfo", `100644,${blob},${progress}`);
+    const resolvedTree = indexGit("write-tree");
+    expect(git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", rawTree, resolvedTree)).toBe(progress);
+    expect(git(root, "show", `${resolvedTree}:${progress}`)).toBe(replacement.trimEnd());
+    return { label: "fix-1", producer, original, rawTree, stages, resolvedTree, replacements: [
+      { path: progress, file, mode: "100644", blob, sha256: createHash("sha256").update(replacement).digest("hex") },
+    ] };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+it("replays one exact reviewed fix-parent conflict without altering the ordinary stock refusal", () => {
+  const root = mkdtempSync(join(tmpdir(), "ocelle-fix-parent-"));
+  try {
+    git(root, "init", "--quiet", "--initial-branch=feature");
+    git(root, "config", "user.name", "Replay Fixture");
+    git(root, "config", "user.email", "replay-fixture@example.com");
+    git(root, "config", "commit.gpgsign", "false");
+    symlinkSync(join(repository, "node_modules"), join(root, "node_modules"), "dir");
+    write(root, ".gitignore", "node_modules\n/reports/\n");
+    write(root, "package.json", '{"type":"module"}\n');
+    write(root, "vitest.config.mjs", 'export default {test:{name:"fixture",include:["test/**/*.test.ts"]}};\n');
+    write(root, `${feature}/plan.md`, "# Exact fix-parent fixture\n");
+    write(root, `${feature}/tasks.md`, "## Phase 1: Compare historical snapshots\n");
+    copyStockTools(root);
+    write(root, "src/phase.ts", 'export const phase = "before";\n');
+    write(root, progress, source("before", "before"));
+    const base = commit(root, "prepare fixture and exact stock tools");
+    expect(story(root, "base")).toMatchObject({ base });
+
+    write(root, phaseTest, testContent('import { phase } from "../src/phase.ts";', "proves the original phase behavior", 'expect(phase).toBe("ready")'));
+    const phaseRed = commit(root, "add signed phase red");
+    expect(story(root, "red", "phase")).toMatchObject({ sha: phaseRed, red: true, recorded: true });
+    write(root, "src/phase.ts", 'export const phase = "ready";\n');
+    write(root, progress, source("before", "pending"));
+    const fixParent = commit(root, "implement phase and retain pre-fix state");
+    write(root, fixTest, fixTestContent("before"));
+    const fixRed = commit(root, "add signed fix red");
+    expect(story(root, "red", "fix-1")).toMatchObject({ sha: fixRed, red: true, recorded: true });
+    write(root, progress, source("before", "fixed"));
+    commit(root, "implement the fix");
+
+    git(root, "switch", "--quiet", "-c", "upstream", base);
+    write(root, progress, source("after", "before"));
+    const upstream = commit(root, "independent upstream change");
+    git(root, "update-ref", "refs/remotes/origin/main", upstream);
+    git(root, "switch", "--quiet", "feature");
+    const merged = spawnSync("git", ["merge", "--no-commit", "--no-ff", upstream], { cwd: root, env: fixtureEnvironment() });
+    expect(merged.status).toBe(1);
+    expect(git(root, "diff", "--name-only", "--diff-filter=U")).toBe(progress);
+    write(root, progress, source("after", "fixed"));
+    commit(root, "integrate pinned main for the complete head");
+    expect(story(root, "base", "--with-main", upstream)).toMatchObject({ replay_upstream: upstream });
+    // The final overlay demands the incoming state before the original signed assertion can run.
+    write(root, fixTest, fixTestContent("after"));
+    write(root, headTest, testContent('import { progress } from "../src/progress.ts";', "runs the independent head case",
+      'expect(progress.upstream).toBe("after")'));
+    commit(root, "bind the upstream pin and independent head case");
+    const ordinary = story(root, "tdd-check");
+    expect(ordinary).toMatchObject({ status: "fail", problems: [
+      `cannot integrate pinned main ${upstream} into replay revision ${fixParent}; resolve the replay conflict before proceeding`,
+    ] });
+
+    const entry = resolutionEntry(root, base, fixParent, upstream, fixRed);
+    const snapshot = snapshotId(root, entry.resolvedTree, fixParent, upstream);
+    write(root, `${reviews}/replay-resolutions.json`, `${JSON.stringify({ version: 1, upstream, fixes: [entry] })}\n`);
+    git(root, "add", "--", `${reviews}/replay-resolutions.json`, `${reviews}/replay-resolution-files/0.txt`);
+    git(root, "commit", "-s", "--quiet", "-m", "declare precise fixture replay resolution");
+    const head = git(root, "rev-parse", "HEAD");
+    rmSync(join(root, "reports", "story-evidence"), { recursive: true, force: true });
+
+    const admitted = story(root, "tdd-check");
+    const fixLogFile = join(root, reviews, "check-final-tests-on-fix-1-base.log");
+    const checkedFix = existsSync(fixLogFile) ? JSON.parse(readFileSync(fixLogFile, "utf8").split("\n", 1)[0] ?? "") as unknown : null;
+    const fixAssertion = {
+      project, file: fixTest, test: "proves the signed fix behavior",
+      source: { text: 'expect(progress.fix).toBe("fixed");', occurrence: 1, line: 5 },
+    };
+    expect({ admitted, checkedFix }).toMatchObject({
+      admitted: {
+        status: "pass", base, head, replay_upstream: upstream, problems: [],
+        replayResolutions: [{ ...entry, upstream, snapshot, status: "admitted" }],
+        red_commits: [
+          { sha: phaseRed, resumed: false, evidence: { status: "red", assertions: [{ file: phaseTest, test: "proves the original phase behavior" }] } },
+          { sha: fixRed, resumed: false, evidence: { status: "red", assertions: [fixAssertion] } },
+        ],
+        focused: {
+          base: { resumed: false, evidence: { status: "red" }, selected: [{ project, file: phaseTest }] },
+          fixes: [{ label: "fix-1", base: fixParent, resumed: false,
+            evidence: { status: "red", assertions: [fixAssertion] }, selected: [{ project, file: fixTest }] }],
+          head: { resumed: false, evidence: { status: "green" }, selected: expect.arrayContaining([phaseTest, fixTest, headTest].map((file) => ({ project, file }))) },
+        },
+      },
+      checkedFix: { mode: "fix", revision: snapshot, overlay: head, evidence: { status: "red", assertions: [fixAssertion] } },
+    });
+    const final = admitted as { focused: { head: { selected: { project: string; file: string }[] } } };
+    expect(final.focused.head.selected.map(({ file }) => file).sort()).toEqual([phaseTest, fixTest, headTest].sort());
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 180_000);
