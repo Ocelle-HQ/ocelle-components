@@ -1,0 +1,242 @@
+name: Shell 038 T008 historical story evidence
+on:
+  push:
+    branches: [ci/038-t008-story-capture]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SUBJECT: a7b3b757e825742dfc8e8e1aca6fbeeb4c56e2b2
+  SUBJECT_TREE: 2d9e99658d4a6d875b9d14f208d7f52d0892e624
+  MISSION_HEAD: dc1028234733773ff2b9faee26164d052920407b
+  ARCHIVE_HEAD: ba0a883e544b0128c652afae53a15e21dbe3e6da
+  ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-current-main
+  PEER_HEAD: 4cbe4a622ac2d9def7cab710bbf29ab28028b206
+  MAIN_HEAD: bba4a28db59585c8eebb9ee4ab8c306666359428
+  CARRIER_REF: refs/heads/ci/038-t008-story-capture
+  CARRIER_PATH: .github/workflows/shell-038-t008-story-capture.yml
+  STORY_ID: elements-ocelle-personal-rail--divider-at-end
+jobs:
+  story:
+    name: Shell T008 stock story evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: [visual, axe, empty-index]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind workflow carrier
+        run: |
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_PATH@$CARRIER_REF"
+          branch_parent=$(git rev-list --parents -1 HEAD)
+          test "$branch_parent" = "$GITHUB_SHA $SUBJECT"
+          delta=$(git diff --name-status "$SUBJECT" HEAD)
+          test "$delta" = "$(printf 'A\t%s' "$CARRIER_PATH")"
+          workflow_blob=$(git rev-parse "$GITHUB_WORKFLOW_SHA:$CARRIER_PATH")
+          checked_blob=$(git hash-object --no-filters "$CARRIER_PATH")
+          test "$checked_blob" = "$workflow_blob"
+          printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$workflow_blob" "$GITHUB_RUN_ID" \
+            "$GITHUB_RUN_ATTEMPT" "$SUBJECT" "$SUBJECT_TREE" "$CARRIER_REF" >"$RUNNER_TEMP/t008-identity"
+          cat >"$RUNNER_TEMP/t008-pins" <<'PINS'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          expected=$(printf '%s\t%s\n' "$MAIN_HEAD" refs/heads/main "$MISSION_HEAD" refs/heads/038-shell-chrome-alignment \
+            "$ARCHIVE_HEAD" "$ARCHIVE_REF" "$PEER_HEAD" refs/pull/142/head "$GITHUB_SHA" "$CARRIER_REF" | LC_ALL=C sort -k2)
+          actual=$(git ls-remote origin refs/heads/main refs/heads/038-shell-chrome-alignment "$ARCHIVE_REF" refs/pull/142/head "$CARRIER_REF" | LC_ALL=C sort -k2)
+          test "$actual" = "$expected"
+          printf '%s\n' "$actual"
+          PINS
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: a7b3b757e825742dfc8e8e1aca6fbeeb4c56e2b2
+          persist-credentials: false
+      - name: Bind exact historical story input
+        run: |
+          receipt="$RUNNER_TEMP/t008-receipt"
+          mkdir "$receipt"
+          cp "$RUNNER_TEMP/t008-identity" "$receipt/identity.txt"
+          subject=$(git rev-parse HEAD)
+          tree=$(git rev-parse HEAD^{tree})
+          checkout_status=$(git status --porcelain --untracked-files=all)
+          test "$subject" = "$SUBJECT"
+          test "$tree" = "$SUBJECT_TREE"
+          test -z "$checkout_status"
+          bash "$RUNNER_TEMP/t008-pins" >"$receipt/live-before.tsv"
+          git ls-tree HEAD -- pnpm-lock.yaml storybook/visual/container.json storybook/baselines \
+            storybook/.storybook/stories-layout.css storybook/stories/personal-rail.stories.ts \
+            gates/plants/storybook-build/fail-empty-index/tree/storybook/stories/personal-rail.stories.ts >"$receipt/source-tree.tsv"
+          blank=gates/plants/storybook-build/fail-empty-index/tree/storybook/stories/personal-rail.stories.ts
+          test -f "$blank"
+          test ! -L "$blank"
+          committed_blank=$(git rev-parse "HEAD:$blank")
+          working_blank=$(git hash-object --no-filters "$blank")
+          test "$committed_blank" = 40b3960df2528d48b9bee4f21929e015627a6758
+          test "$working_blank" = "$committed_blank"
+      - uses: ./.github/actions/setup
+      - name: Generate the two stock cross-engine baselines
+        if: matrix.gate == 'visual'
+        run: |
+          receipt="$RUNNER_TEMP/t008-receipt"
+          cp storybook/visual/container.json "$receipt/container.json"
+          reference=$(jq -er '.image+"@"+.digest' "$receipt/container.json")
+          test "$reference" = 'mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0'
+          test "$(jq -er .platform "$receipt/container.json")" = linux/amd64
+          { docker --version; docker version --format '{{.Server.Version}}'; podman --version; skopeo --version; } >"$receipt/engines.txt"
+          status=0
+          pnpm run visual:update -- --engine both >"$receipt/stock.stdout" 2>"$receipt/stock.stderr" || status=$?
+          printf '%s\n' "$status" >"$receipt/stock.exit"
+          test "$status" = 0
+          git diff --exit-code HEAD
+          git ls-files --others --exclude-standard | LC_ALL=C sort >"$receipt/writes.txt"
+          printf '%s\n' "storybook/baselines/$STORY_ID.dark.png" "storybook/baselines/$STORY_ID.light.png" | cmp - "$receipt/writes.txt"
+          mkdir "$receipt/baselines"
+          for theme in dark light; do
+            file="storybook/baselines/$STORY_ID.$theme.png"
+            test -f "$file" && test ! -L "$file"
+            cp "$file" "$receipt/baselines/"
+          done
+          skopeo inspect --raw "docker://$reference" >"$receipt/pin-manifest.json"
+          printf '%s  %s\n' "${reference##*@sha256:}" "$receipt/pin-manifest.json" | sha256sum --check
+          docker image inspect "$reference" >"$receipt/docker-image.json"
+          podman image inspect "$reference" >"$receipt/podman-image.json"
+          config=$(jq -er '.config.digest' "$receipt/pin-manifest.json")
+          /usr/bin/python3 - "$receipt" "$reference" "$config" <<'PY'
+          import json, struct, sys
+          from pathlib import Path
+          root, reference, config = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          for engine in ("docker", "podman"):
+              image, = json.loads((root / f"{engine}-image.json").read_bytes())
+              assert (image["Os"], image["Architecture"]) == ("linux", "amd64")
+              assert image["Id"].removeprefix("sha256:") == config.removeprefix("sha256:")
+              assert reference in image["RepoDigests"]
+          for png in (root / "baselines").glob("*.png"):
+              header = png.read_bytes()[:24]
+              assert header[:8] == b"\x89PNG\r\n\x1a\n" and header[12:16] == b"IHDR"
+              assert struct.unpack(">II", header[16:24]) == (1280, 800)
+          PY
+      - name: Run stock Accessibility
+        if: matrix.gate == 'axe'
+        run: |
+          receipt="$RUNNER_TEMP/t008-receipt"
+          status=0
+          DEBUG=pw:browser pnpm run gate:axe >"$receipt/stock.stdout" 2>"$receipt/stock.stderr" || status=$?
+          printf '%s\n' "$status" >"$receipt/stock.exit"
+          test "$status" = 0
+          python3 - "$receipt/stock.stderr" >"$receipt/browser-path.txt" <<'PY'
+          from pathlib import Path
+          import re, sys
+          log = Path(sys.argv[1]).read_text()
+          launches = re.findall(r"<launching>\s+(\S+)", log)
+          assert len(launches) == 1, launches
+          runner = Path(launches[0])
+          assert runner.is_absolute() and "chromium_headless_shell-1248" in runner.parts
+          assert runner.name == "chrome-headless-shell"
+          print(runner)
+          PY
+          browser=$(cat "$receipt/browser-path.txt")
+          test -x "$browser"
+          sha256sum "$browser" >"$receipt/browser.sha256"
+          git diff --exit-code HEAD
+          git ls-files --others --exclude-standard >"$receipt/writes.txt"
+          test ! -s "$receipt/writes.txt"
+      - name: Verify the distinct empty-index negative Plant
+        if: matrix.gate == 'empty-index'
+        run: |
+          receipt="$RUNNER_TEMP/t008-receipt"
+          node --input-type=module - "$receipt" <<'JS'
+          import assert from "node:assert/strict";
+          import { spawnSync } from "node:child_process";
+          import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+          import { tmpdir } from "node:os";
+          import { join } from "node:path";
+          import { judgePlant, parsePlant } from "./gates/lib/plant-judge.ts";
+          import { buildRepoTree } from "./gates/lib/plant-repo.ts";
+
+          const receipt = process.argv[2];
+          const root = process.cwd();
+          const name = "gates/plants/storybook-build/fail-empty-index";
+          const descriptor = await readFile(join(root, name, "plant.json"), "utf8");
+          const plant = parsePlant(descriptor);
+          assert.equal(typeof plant, "object");
+          assert.equal(plant.expect, "fail");
+          const caseRoot = await mkdtemp(join(tmpdir(), "ocelle-t008-empty-index-"));
+          const lines = (text) => text.trimEnd().split(/\r?\n/).filter(Boolean);
+          try {
+            await writeFile(join(receipt, "negative-plant.json"), descriptor);
+            await buildRepoTree(root, join(root, name), caseRoot, plant);
+            const override = "storybook/stories/personal-rail.stories.ts";
+            assert.deepEqual(await readFile(join(caseRoot, override)), await readFile(join(root, name, "tree", override)));
+            const stock = spawnSync(process.execPath, ["gates/bin/storybook-build.ts", "--root", caseRoot],
+              { cwd: root, encoding: "utf8", timeout: 480_000 });
+            if (stock.error) throw stock.error;
+            await writeFile(join(receipt, "stock.stdout"), stock.stdout);
+            await writeFile(join(receipt, "stock.stderr"), stock.stderr);
+            await writeFile(join(receipt, "stock.exit"), `${stock.status}\n`);
+            assert.equal(stock.status, 1);
+            const finding = "storybook/dist/index.json: storybook-build: empty-index: the built index holds no story";
+            assert.equal(lines(stock.stdout).filter((line) => line === finding).length, 1);
+            const problem = judgePlant("storybook-build", plant,
+              { exit: stock.status, stdout: lines(stock.stdout), stderr: lines(stock.stderr) });
+            assert.equal(problem, undefined);
+            await copyFile(join(caseRoot, "storybook/dist/index.json"), join(receipt, "negative-index.json"));
+            const index = JSON.parse(await readFile(join(receipt, "negative-index.json"), "utf8"));
+            assert.equal(Object.values(index.entries).filter((entry) => entry.type === "story").length, 0);
+            await writeFile(join(receipt, "negative-verdict.txt"), "Declared empty-index finding reproduced by the stock gate.\n");
+          } finally {
+            await rm(caseRoot, { recursive: true, force: true });
+          }
+          JS
+          git diff --exit-code HEAD
+          git ls-files --others --exclude-standard >"$receipt/writes.txt"
+          test ! -s "$receipt/writes.txt"
+      - name: Retain observed index and recheck exact refs
+        env:
+          T008_GATE: ${{ matrix.gate }}
+        run: |
+          receipt="$RUNNER_TEMP/t008-receipt"
+          if [[ "$T008_GATE" != empty-index ]]; then
+            cp storybook/dist/index.json "$receipt/index.json"
+            jq -e --arg story "$STORY_ID" '.entries[$story] | .type == "story" and .importPath == "./stories/personal-rail.stories.ts"' "$receipt/index.json" >/dev/null
+            jq -r '.entries[] | select(.type == "story") | .id' "$receipt/index.json" | LC_ALL=C sort >"$receipt/story-ids.txt"
+            git ls-tree -r --name-only HEAD storybook/baselines >"$receipt/historical-baseline-paths.txt"
+            python3 - "$receipt/historical-baseline-paths.txt" "$STORY_ID" >"$receipt/expected-story-ids.txt" <<'PY'
+          from pathlib import Path
+          import re, sys
+          pairs = {}
+          for path in Path(sys.argv[1]).read_text().splitlines():
+              item = re.fullmatch(r"storybook/baselines/(.+)\.(dark|light)\.png", path)
+              assert item, path
+              story, theme = item.groups()
+              pairs.setdefault(story, []).append(theme)
+          assert len(pairs) == 419 and all(sorted(p) == ["dark", "light"] for p in pairs.values())
+          assert sys.argv[2] not in pairs
+          print(*sorted([*pairs, sys.argv[2]]), sep="\n")
+          PY
+            cmp "$receipt/story-ids.txt" "$receipt/expected-story-ids.txt"
+          fi
+          found=$(git rev-parse HEAD HEAD^{tree})
+          test "$found" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          bash "$RUNNER_TEMP/t008-pins" >"$receipt/live-after.tsv"
+          cmp "$receipt/live-before.tsv" "$receipt/live-after.tsv"
+          cd "$receipt"
+          find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >"$RUNNER_TEMP/t008-checksums"
+          mv "$RUNNER_TEMP/t008-checksums" SHA256SUMS
+          sha256sum --check --status SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-t008-${{ matrix.gate }}-a7b3b757-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/t008-receipt/
+          if-no-files-found: error
+          retention-days: 7
