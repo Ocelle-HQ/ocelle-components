@@ -1,0 +1,17 @@
+2026-12-05T04:17:24.7865547Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +09dd69701fceecfce656c2dfb39c93ad50b09748:refs/remotes/pull/145/merge
+2026-12-05T04:17:26.1996350Z  * [new ref]         09dd69701fceecfce656c2dfb39c93ad50b09748 -> pull/145/merge
+2026-12-05T04:17:26.7347975Z HEAD is now at 09dd697 Merge 3d5cb2edf03a760dd177d7b56967af18cc13562d into bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T04:17:26.7431672Z 09dd69701fceecfce656c2dfb39c93ad50b09748
+2026-12-05T04:17:31.8977129Z Successfully updated pnpm to v12.16.1
+2026-12-05T04:17:31.9114282Z ##[end-action id=__self.__pnpm_action-setup;outcome=success;conclusion=success;duration_ms=3889]
+2026-12-05T04:17:37.2367651Z ##[end-action id=__self.__actions_setup-node;outcome=success;conclusion=success;duration_ms=5324]
+2026-12-05T04:17:37.4022246Z ##[end-action id=__self.keys;outcome=success;conclusion=success;duration_ms=108]
+2026-12-05T04:17:42.2351207Z Cache restored successfully
+2026-12-05T04:17:42.2631389Z ##[end-action id=__self.__actions_cache;outcome=success;conclusion=success;duration_ms=4860]
+2026-12-05T04:17:47.6060243Z Cache restored successfully
+2026-12-05T04:17:47.6457148Z ##[end-action id=__self.__actions_cache_2;outcome=success;conclusion=success;duration_ms=5382]
+2026-12-05T04:17:50.4127715Z ##[end-action id=__self.__run;outcome=success;conclusion=success;duration_ms=2766]
+2026-12-05T04:17:50.4180278Z ##[group]Run shards="$(pnpm --silent run gate:plants -- --plan)"
+2026-12-05T04:17:50.4180695Z [36;1mshards="$(pnpm --silent run gate:plants -- --plan)"[0m
+2026-12-05T04:17:50.6773383Z ##[end-action id=__733063bb-2022-415b-9423-2649f4e3e797.__actions_setup-node;outcome=success;conclusion=success;duration_ms=112]
+2026-12-05T04:17:50.8145071Z ##[end-action id=__733063bb-2022-415b-9423-2649f4e3e797.__pnpm_action-setup;outcome=success;conclusion=success;duration_ms=136]

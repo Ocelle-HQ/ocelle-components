@@ -1,0 +1,97 @@
+2026-12-05T04:42:00.7009862Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +09dd69701fceecfce656c2dfb39c93ad50b09748:refs/remotes/pull/145/merge
+2026-12-05T04:42:02.7839519Z  * [new ref]         09dd69701fceecfce656c2dfb39c93ad50b09748 -> pull/145/merge
+2026-12-05T04:42:03.3536176Z HEAD is now at 09dd697 Merge 3d5cb2edf03a760dd177d7b56967af18cc13562d into bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T04:42:03.3676016Z 09dd69701fceecfce656c2dfb39c93ad50b09748
+2026-12-05T04:42:08.6206168Z Successfully updated pnpm to v12.16.1
+2026-12-05T04:42:08.6419671Z ##[end-action id=__self.__pnpm_action-setup;outcome=success;conclusion=success;duration_ms=4238]
+2026-12-05T04:42:15.2232358Z ##[end-action id=__self.__actions_setup-node;outcome=success;conclusion=success;duration_ms=6580]
+2026-12-05T04:42:15.4609046Z ##[end-action id=__self.keys;outcome=success;conclusion=success;duration_ms=127]
+2026-12-05T04:42:18.0090338Z Cache restored successfully
+2026-12-05T04:42:18.0503496Z ##[end-action id=__self.__actions_cache;outcome=success;conclusion=success;duration_ms=2588]
+2026-12-05T04:42:22.5589038Z Cache restored successfully
+2026-12-05T04:42:22.6118901Z ##[end-action id=__self.__actions_cache_2;outcome=success;conclusion=success;duration_ms=4561]
+2026-12-05T04:42:25.4885646Z ##[end-action id=__self.__run;outcome=success;conclusion=success;duration_ms=2876]
+2026-12-05T04:42:25.8447930Z Found 84 artifact(s)
+2026-12-05T04:42:26.6695154Z Artifact download completed successfully.
+2026-12-05T04:42:26.6914639Z Artifact download completed successfully.
+2026-12-05T04:42:26.6916501Z Artifact download completed successfully.
+2026-12-05T04:42:26.6918920Z Artifact download completed successfully.
+2026-12-05T04:42:26.7194909Z Artifact download completed successfully.
+2026-12-05T04:42:26.7197352Z Artifact download completed successfully.
+2026-12-05T04:42:26.7199694Z Artifact download completed successfully.
+2026-12-05T04:42:26.7201557Z Artifact download completed successfully.
+2026-12-05T04:42:26.7203156Z Artifact download completed successfully.
+2026-12-05T04:42:26.7205316Z Artifact download completed successfully.
+2026-12-05T04:42:26.7207475Z Artifact download completed successfully.
+2026-12-05T04:42:26.7417558Z Artifact download completed successfully.
+2026-12-05T04:42:26.7419065Z Artifact download completed successfully.
+2026-12-05T04:42:26.7427562Z Artifact download completed successfully.
+2026-12-05T04:42:26.7624373Z Artifact download completed successfully.
+2026-12-05T04:42:26.7634695Z Artifact download completed successfully.
+2026-12-05T04:42:26.7641756Z Artifact download completed successfully.
+2026-12-05T04:42:26.7848782Z Artifact download completed successfully.
+2026-12-05T04:42:26.7851104Z Artifact download completed successfully.
+2026-12-05T04:42:26.8197994Z Artifact download completed successfully.
+2026-12-05T04:42:26.8200130Z Artifact download completed successfully.
+2026-12-05T04:42:26.8201946Z Artifact download completed successfully.
+2026-12-05T04:42:26.8203647Z Artifact download completed successfully.
+2026-12-05T04:42:26.8205370Z Artifact download completed successfully.
+2026-12-05T04:42:26.8207165Z Artifact download completed successfully.
+2026-12-05T04:42:26.8464725Z Artifact download completed successfully.
+2026-12-05T04:42:26.8466597Z Artifact download completed successfully.
+2026-12-05T04:42:26.8468556Z Artifact download completed successfully.
+2026-12-05T04:42:26.8634974Z Artifact download completed successfully.
+2026-12-05T04:42:26.8636218Z Artifact download completed successfully.
+2026-12-05T04:42:26.8637435Z Artifact download completed successfully.
+2026-12-05T04:42:26.8662792Z Artifact download completed successfully.
+2026-12-05T04:42:26.8664800Z Artifact download completed successfully.
+2026-12-05T04:42:26.8667350Z Artifact download completed successfully.
+2026-12-05T04:42:26.8668846Z Artifact download completed successfully.
+2026-12-05T04:42:26.8670920Z Artifact download completed successfully.
+2026-12-05T04:42:26.8672486Z Artifact download completed successfully.
+2026-12-05T04:42:26.8685503Z Artifact download completed successfully.
+2026-12-05T04:42:26.8687818Z Artifact download completed successfully.
+2026-12-05T04:42:26.8690192Z Artifact download completed successfully.
+2026-12-05T04:42:26.8692308Z Artifact download completed successfully.
+2026-12-05T04:42:26.8694259Z Artifact download completed successfully.
+2026-12-05T04:42:26.8696417Z Artifact download completed successfully.
+2026-12-05T04:42:26.8699259Z Artifact download completed successfully.
+2026-12-05T04:42:26.8701701Z Artifact download completed successfully.
+2026-12-05T04:42:26.8703762Z Artifact download completed successfully.
+2026-12-05T04:42:26.8705834Z Artifact download completed successfully.
+2026-12-05T04:42:26.8707406Z Artifact download completed successfully.
+2026-12-05T04:42:26.8708660Z Artifact download completed successfully.
+2026-12-05T04:42:26.8710583Z Artifact download completed successfully.
+2026-12-05T04:42:26.8711820Z Artifact download completed successfully.
+2026-12-05T04:42:26.8713071Z Artifact download completed successfully.
+2026-12-05T04:42:26.8714293Z Artifact download completed successfully.
+2026-12-05T04:42:26.8716339Z Artifact download completed successfully.
+2026-12-05T04:42:26.8717846Z Artifact download completed successfully.
+2026-12-05T04:42:26.8719746Z Artifact download completed successfully.
+2026-12-05T04:42:26.8720978Z Artifact download completed successfully.
+2026-12-05T04:42:26.8722198Z Artifact download completed successfully.
+2026-12-05T04:42:26.8723448Z Artifact download completed successfully.
+2026-12-05T04:42:26.8724690Z Artifact download completed successfully.
+2026-12-05T04:42:26.8725915Z Artifact download completed successfully.
+2026-12-05T04:42:26.8727155Z Artifact download completed successfully.
+2026-12-05T04:42:26.8728379Z Artifact download completed successfully.
+2026-12-05T04:42:26.8730144Z Artifact download completed successfully.
+2026-12-05T04:42:26.8731529Z Artifact download completed successfully.
+2026-12-05T04:42:26.8732896Z Artifact download completed successfully.
+2026-12-05T04:42:26.8734125Z Artifact download completed successfully.
+2026-12-05T04:42:26.8735364Z Artifact download completed successfully.
+2026-12-05T04:42:26.8736607Z Artifact download completed successfully.
+2026-12-05T04:42:26.8737834Z Artifact download completed successfully.
+2026-12-05T04:42:26.8739941Z Artifact download completed successfully.
+2026-12-05T04:42:26.8741177Z Artifact download completed successfully.
+2026-12-05T04:42:26.8742399Z Artifact download completed successfully.
+2026-12-05T04:42:26.8814448Z Artifact download completed successfully.
+2026-12-05T04:42:26.8815744Z Artifact download completed successfully.
+2026-12-05T04:42:26.8836362Z Artifact download completed successfully.
+2026-12-05T04:42:26.8838993Z Artifact download completed successfully.
+2026-12-05T04:42:26.8846906Z Download artifact has finished successfully
+2026-12-05T04:42:26.9123373Z ##[group]Run pnpm run gate:plants -- --verdict storybook/.visual/plant-shards
+2026-12-05T04:42:26.9124495Z [36;1mpnpm run gate:plants -- --verdict storybook/.visual/plant-shards[0m
+2026-12-05T04:42:27.1855903Z plants: 331 plants of 18 gates and the registry judged, every plant as expected
+2026-12-05T04:42:27.3497968Z ##[end-action id=__9a9456c1-064f-4436-93e8-3ac7f69ebb70.__actions_setup-node;outcome=success;conclusion=success;duration_ms=134]
+2026-12-05T04:42:27.5128166Z ##[end-action id=__9a9456c1-064f-4436-93e8-3ac7f69ebb70.__pnpm_action-setup;outcome=success;conclusion=success;duration_ms=161]

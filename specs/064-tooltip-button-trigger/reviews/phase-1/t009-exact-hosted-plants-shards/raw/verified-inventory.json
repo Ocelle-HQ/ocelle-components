@@ -1,0 +1,2650 @@
+[
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "typecheck/error-missing-reference",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 6.1
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "typecheck/pass-fixture-excluded",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 6.3
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "lint/pass-fixture-excluded",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 20.2
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/fail-aspect-calc",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 8.7
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/fail-element-stylesheet",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 11.2
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/fail-font-weight",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 13.2
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/fail-hex-colour",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 15.2
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/fail-lh-multiple",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 21.2
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/fail-ms-time",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 17.3
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/fail-rgb-colour",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 19.4
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/fail-styles-calc-line-height",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 25
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/fail-styles-other-token-line-height",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 22.1
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/fail-translate-length",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 23.1
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/pass-anchor-name",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 24
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/pass-empty-string",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 25.9
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/pass-known-token",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 26.9
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/pass-one-line-calc",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 27.8
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/pass-styles-line-height-token",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 28.8
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "style-lint/pass-translate-percentage",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 30
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "unit-tests/fail-elements-chromium",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 31.7
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "unit-tests/fail-tokens-test",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 31.5
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "unit-tests/pass-styles-only",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 32.8
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "test-lint/error-unparsable",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 33.3
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "test-lint/fail-focused",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 34.5
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "test-lint/fail-skipped",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 35
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "mutation/error-unresolvable-base",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 35.6
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "mutation/fail-element-source-survivor",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 93
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "mutation/fail-record-without-reason",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 65.2
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "mutation/pass-fully-checked",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 69.7
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "csp/fail-eval",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 66
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "csp/fail-inline-script",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 66.9
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "csp/fail-style-attribute",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 70.3
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "csp/pass-external-script",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 70.9
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "csp/pass-storybook-out-of-scope",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 71.7
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "prefix/fail-element-name-upper-case",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 72
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "prefix/fail-storybook-html-multiline-monospace",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 72.4
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "config-copies/pass-equal-copies",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 72.7
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "pins/error-invalid-json",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 72.9
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "pins/fail-allow-builds-unpinned-approval",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 73.1
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "pins/fail-lockfile-outdated",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 73.4
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "pins/fail-package-manager-missing",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 73.6
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "pins/fail-release-age-missing",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 73.9
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "pins/fail-shamefully-hoist",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 74.2
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "pins/fail-workspace-tilde",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 79.7
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "signoff/error-empty-range",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 74.3
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "signoff/pass-unsigned-merge",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 75
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "contrast/exempt-not-disabled-ink",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 74.8
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "contrast/not-opaque",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 75.3
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "contrast/text-below-threshold",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 75.7
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "brand-rules/a-monospace",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 76.7
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "brand-rules/c-wrong-value",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 76.3
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "brand-rules/f-motion-not-ms",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 77.2
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "brand-rules/g-system-colour-mapping",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 77.6
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "brand-rules/source-throws",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 78
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "manifest/fail-lost-attribute",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 79.4
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "manifest/fail-undescribed-css-property",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 81.4
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "manifest/pass-reordered",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 83.3
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "storybook-build/fail-empty-index",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 2.4
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "storybook-build/pass-repository",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 2.1
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "sandbox-paths/error-no-tracked-file",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 83.5
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "sandbox-paths/fail-store-and-repo-root",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 83.7
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "plants/fail-affected-in-plant-check",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "plants/fail-contract-missing-check",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "plants/fail-shard-in-plant-check",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15915036949,
+    "shard": 1,
+    "plant": "plants/pass-split-plant-jobs",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "typecheck/fail-gate-source",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 5.8
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "typecheck/pass-strict-file",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 6
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "lint/error-unparsable",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 21.1
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "lint/pass-voided-promise",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 21.3
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/fail-aspect-ratio-other",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 23.2
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/fail-element-template",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 23.4
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/fail-gradient-angle",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 25.1
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/fail-iteration-count-fraction",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 25.4
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/fail-lh-multiple-calc",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 31.2
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/fail-named-colour",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 27
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/fail-scale-calc",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 27.3
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/fail-styles-font-without-line-height",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 28.9
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/fail-styles-outside-src",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 29.2
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/fail-unitless-number",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 31.2
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/pass-aspect-square",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 33.5
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/pass-fr",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 33.5
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/pass-line-height",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 35.4
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/pass-percentage",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 35.4
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/pass-system-colour",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 37.4
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "style-lint/pass-var-keyword-fallback",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 37.3
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "unit-tests/fail-gates-test",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 39
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "unit-tests/pass-elements-only",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 39.9
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "unit-tests/pass-tokens-only",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 40.4
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "test-lint/fail-assertion-outside-test",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 41.6
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "test-lint/fail-gate-test",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 42.2
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "test-lint/fail-snapshot-only",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 43.2
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "mutation/error-zero-mutant-failing-test",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 73.1
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "mutation/fail-gate-source-survivor",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 77.3
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "mutation/fail-unchecked-line",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 108.7
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "mutation/pass-reasoned-record",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 109.1
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "csp/fail-event-handler",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 109.4
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "csp/fail-new-function",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 109.7
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "csp/fail-style-attribute-after-newline",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 109.9
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "csp/pass-function-timer",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 110.2
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "prefix/error-invalid-utf8",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 110.2
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "prefix/fail-event-name-built-output",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 110.4
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "prefix/fail-storybook-monospace",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 110.5
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "config-copies/error-copy-missing",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 110.6
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "pins/fail-allow-builds-entry",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 110.8
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "pins/fail-allow-builds-unpinned-fsevents",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 111.1
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "pins/fail-node-linker-hoisted",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 110.8
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "pins/fail-package-manager-not-exact",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 110.9
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "pins/fail-release-age-short",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 110.9
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "pins/fail-tilde-range",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 111.1
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "pins/fail-workspace-version-differs",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 111.2
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "signoff/fail-no-trailer",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 110.6
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "contrast/empty-list",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 111.3
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "contrast/figure-mismatch",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 112.2
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "contrast/repository-values",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 112.1
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "contrast/unknown-token",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 111.5
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "brand-rules/b-link-equals-accent",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 111.6
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "brand-rules/d-rule-as-boundary",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 111.8
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "brand-rules/f-motion-not-zero",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 111.9
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "brand-rules/generator-throws",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 112.4
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "manifest/fail-stale-property",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 113.2
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "manifest/fail-undescribed-event",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 113.6
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "manifest/pass-repository",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 114.4
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "storybook-build/error-config-unreadable",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1.6
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "storybook-build/fail-not-csf",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1.4
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "storybook-build/pass-type-error-only",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 2.1
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "sandbox-paths/fail-allowed-name-elsewhere",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 113.4
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "sandbox-paths/pass-allowed-files",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 113.5
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "plants/fail-contract-check-name",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "plants/fail-contract-stale-count",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15915037018,
+    "shard": 2,
+    "plant": "plants/fail-skip-container-in-ci",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "typecheck/fail-implicit-any",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 4.7
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "lint/fail-floating-promise",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 11.8
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/element-property-clash",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 10.3
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/fail-calc-operand",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 11.9
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/fail-fit-content-length",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 13.3
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/fail-gradient-hex",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 13.4
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/fail-lh-calc-factor",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 14.8
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/fail-lh-paren-factor",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 14.9
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/fail-radial-gradient",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 16.4
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/fail-scale-factor",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 16.5
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/fail-styles-literal-line-height",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 17.8
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/fail-styles-percent-line-height",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 18
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/fail-unknown-token",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 19.4
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/pass-calc-tokens",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 19.5
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/pass-grid-fit-content",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 20.9
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/pass-linear-gradient-tokens",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 21
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/pass-scale-mirror",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 22.4
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/pass-test-code",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 22.5
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "style-lint/pass-var-token",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 24
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "unit-tests/error-no-test-file",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 5.8
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "unit-tests/fail-styles-test",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 7.2
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "unit-tests/pass-fixture-not-run",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 8.5
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "test-lint/fail-colocated-element-test",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 23.9
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "test-lint/fail-no-assertion",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 25.1
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "test-lint/pass-fixture-excluded",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 26.4
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "mutation/error-checker-failure",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 60.5
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "mutation/fail-disable-all",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 53.7
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "mutation/fail-mixed-survivors",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 104.6
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "mutation/pass-compile-error",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 81.3
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "mutation/pass-test-only-change",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 82.4
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "csp/fail-function-call",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 85.7
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "csp/fail-set-interval-string",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 82.9
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "csp/fail-style-element",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 83.4
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "csp/pass-inline-script-in-source",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 84.1
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "prefix/fail-custom-property-test-code",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 84.7
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "prefix/fail-generic-monospace",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 85
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "prefix/pass-name-boundaries",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 85.2
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "config-copies/fail-one-setting-differs",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 84.3
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "pins/fail-allow-builds-missing",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 85.9
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "pins/fail-caret-range",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 86.5
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "pins/fail-node-version-missing",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 86
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "pins/fail-public-hoist-pattern",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 86.2
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "pins/fail-release-age-strict-false",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 86.3
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "pins/fail-workspace-caret",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 86.6
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "pins/pass-approved-build",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 92.3
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "signoff/fail-trailer-mismatch",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 86.9
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "contrast/excluded-without-reason",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 86.8
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "contrast/missing-required-pair",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 87.1
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "contrast/required-pair-excluded",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 87.3
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "contrast/unparsable-list",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 87.5
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "brand-rules/b-ochre-pair-not-excluded",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 87.7
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "brand-rules/e-light-chrome",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 88
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "brand-rules/f-motion-spin-missing",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 88.3
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "brand-rules/repository-values",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 88.6
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "manifest/break-missing",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 89.2
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "manifest/fail-undescribed-attribute",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 90.5
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "manifest/fail-undescribed-property",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 92
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "storybook-build/error-missing-dependencies",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0.1
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "storybook-build/fail-syntax-error",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1.8
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "sandbox-paths/fail-file-url-in-json",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 92.5
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "sandbox-paths/pass-binary-file",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 92.1
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "plants/fail-contract-helper",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "plants/fail-gate-without-entry",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15914866248,
+    "shard": 3,
+    "plant": "plants/fail-skip-container-in-shard",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "typecheck/fail-test-code",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 6
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "lint/fail-gate-source",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 15.7
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/error-unparsable",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 8.1
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/fail-element-property-misspelt",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 10.2
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/fail-font-family",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 12.8
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/fail-gradient-length",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 15.3
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/fail-lh-calc-twice",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 17.5
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/fail-minmax-auto",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 17.7
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/fail-rem-length",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 19.5
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/fail-scale-length",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 21.5
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/fail-styles-normal-line-height",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 19.6
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/fail-styles-stylesheet",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 21.6
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/fail-var-fallback",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 23.5
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/pass-element-property",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 23.6
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/pass-iteration-count",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 25.4
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/pass-one-line",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 117.4
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/pass-story",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 25.5
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/pass-token-definitions",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 27.4
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "style-lint/pass-zero",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 27.5
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "unit-tests/error-throws-while-loading",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 28.7
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "unit-tests/fail-tokens-colocated",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 28.8
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "unit-tests/pass-gates-only",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 30.1
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "test-lint/fail-conditional-assertion",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 30.4
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "test-lint/fail-not-awaited",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 31.7
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "test-lint/pass-real-assertion",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 99
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "mutation/error-dry-run-fails",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 61.7
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "mutation/fail-element-source-no-coverage",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 69.1
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "mutation/fail-no-test-runs",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 97.1
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "mutation/pass-element-source",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 107.2
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "mutation/pass-zero-mutant",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 124.6
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "csp/error-unparsable",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 108
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "csp/fail-indirect-eval",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 108.8
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "csp/fail-set-timeout-string",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 109.7
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "csp/fail-svg-slash-onload",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 110.5
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "csp/pass-look-alike-names",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 111.3
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "prefix/fail-element-name",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 111.8
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "prefix/fail-named-monospace",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 112.2
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "prefix/pass-outside-packages",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 112.6
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "config-copies/fail-test-pathspec-narrowed",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 112.9
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "pins/fail-allow-builds-other-version",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 113.1
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "pins/fail-dangerously-allow-all-builds",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 113.3
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "pins/fail-node-version-not-exact",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 113.5
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "pins/fail-release-age-exclude",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 113.7
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "pins/fail-release-age-strict-missing",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 114
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "pins/fail-workspace-star",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 114.3
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "pins/pass-matching",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 124.7
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "signoff/pass-agent-self-signoff",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 117.6
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "contrast/exempt-disabled-ink",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 118.7
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "contrast/non-text-below-threshold",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 118
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "contrast/source-throws",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 118.3
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "brand-rules/c-extra-radius",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 119.8
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "brand-rules/f-delay-marker-misplaced",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 119.3
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "brand-rules/g-forced-colours-override",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 120.3
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "brand-rules/source-invalid",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 120.7
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "manifest/break-not-json",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 121.4
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "manifest/fail-undescribed-css-part",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 122.8
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "manifest/fail-undescribed-slot",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 124.3
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "storybook-build/error-no-build-script",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0.2
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "storybook-build/fail-unresolved-import",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 2.7
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "sandbox-paths/fail-gitattributes-diff",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 124.4
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "sandbox-paths/pass-near-misses",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 124.6
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "plants/fail-contract-job-id",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "plants/fail-gate-without-job",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15914772399,
+    "shard": 4,
+    "plant": "plants/pass-matching",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0
+  },
+  {
+    "artifact": 15915261142,
+    "shard": 5,
+    "plant": "visual/error-build-fails",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 51.8
+  },
+  {
+    "artifact": 15914916903,
+    "shard": 6,
+    "plant": "visual/error-host",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 3.1
+  },
+  {
+    "artifact": 15915301308,
+    "shard": 7,
+    "plant": "visual/error-index-pin",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1.6
+  },
+  {
+    "artifact": 15915011876,
+    "shard": 8,
+    "plant": "visual/error-no-engine",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0.3
+  },
+  {
+    "artifact": 15915016584,
+    "shard": 9,
+    "plant": "visual/error-tag-pin",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0.2
+  },
+  {
+    "artifact": 15915413280,
+    "shard": 10,
+    "plant": "visual/fail-beacon",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1034
+  },
+  {
+    "artifact": 15914599000,
+    "shard": 11,
+    "plant": "visual/fail-below-fold",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1078.3
+  },
+  {
+    "artifact": 15915109865,
+    "shard": 12,
+    "plant": "visual/fail-cache-api",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1052.7
+  },
+  {
+    "artifact": 15914964338,
+    "shard": 13,
+    "plant": "visual/fail-clipboard-write",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 935.9
+  },
+  {
+    "artifact": 15914648088,
+    "shard": 14,
+    "plant": "visual/fail-closed-shadow-root",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 838.3
+  },
+  {
+    "artifact": 15915109546,
+    "shard": 15,
+    "plant": "visual/fail-cookie",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 936.2
+  },
+  {
+    "artifact": 15915169373,
+    "shard": 16,
+    "plant": "visual/fail-exec-copy",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1046
+  },
+  {
+    "artifact": 15914683556,
+    "shard": 17,
+    "plant": "visual/fail-font-file-missing",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1039.6
+  },
+  {
+    "artifact": 15914969898,
+    "shard": 18,
+    "plant": "visual/fail-font-not-loaded",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1056
+  },
+  {
+    "artifact": 15915629033,
+    "shard": 19,
+    "plant": "visual/fail-hover-style-changed",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1048.8
+  },
+  {
+    "artifact": 15915119062,
+    "shard": 20,
+    "plant": "visual/fail-indexeddb",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 824.8
+  },
+  {
+    "artifact": 15915189319,
+    "shard": 21,
+    "plant": "visual/fail-input-system-font",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1080.6
+  },
+  {
+    "artifact": 15915662700,
+    "shard": 22,
+    "plant": "visual/fail-local-storage",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1037.7
+  },
+  {
+    "artifact": 15915760135,
+    "shard": 23,
+    "plant": "visual/fail-missing-baseline",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 912.8
+  },
+  {
+    "artifact": 15914959191,
+    "shard": 24,
+    "plant": "visual/fail-network",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 950.4
+  },
+  {
+    "artifact": 15915875007,
+    "shard": 25,
+    "plant": "visual/fail-one-pixel",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1046.6
+  },
+  {
+    "artifact": 15915775661,
+    "shard": 26,
+    "plant": "visual/fail-other-font",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1095.1
+  },
+  {
+    "artifact": 15915127671,
+    "shard": 27,
+    "plant": "visual/fail-overflow-changed",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1026.6
+  },
+  {
+    "artifact": 15915074256,
+    "shard": 28,
+    "plant": "visual/fail-pointer-target-below-fold",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1063.4
+  },
+  {
+    "artifact": 15915349166,
+    "shard": 29,
+    "plant": "visual/fail-pointer-target-missing",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 927.8
+  },
+  {
+    "artifact": 15915344484,
+    "shard": 30,
+    "plant": "visual/fail-popover-changed",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1048.7
+  },
+  {
+    "artifact": 15914534127,
+    "shard": 31,
+    "plant": "visual/fail-press-style-changed",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 934.4
+  },
+  {
+    "artifact": 15914678529,
+    "shard": 32,
+    "plant": "visual/fail-random",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1030.5
+  },
+  {
+    "artifact": 15914539175,
+    "shard": 33,
+    "plant": "visual/fail-render-throws",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1047.6
+  },
+  {
+    "artifact": 15915701044,
+    "shard": 34,
+    "plant": "visual/fail-same-origin-fetch",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 949.4
+  },
+  {
+    "artifact": 15915970176,
+    "shard": 35,
+    "plant": "visual/fail-same-pixels-other-bytes",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1087.6
+  },
+  {
+    "artifact": 15915408874,
+    "shard": 36,
+    "plant": "visual/fail-session-storage",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1040.6
+  },
+  {
+    "artifact": 15915287719,
+    "shard": 37,
+    "plant": "visual/fail-storage-left-by-worker",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1037
+  },
+  {
+    "artifact": 15914648507,
+    "shard": 38,
+    "plant": "visual/fail-storage-property",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1052.3
+  },
+  {
+    "artifact": 15915473100,
+    "shard": 39,
+    "plant": "visual/fail-stray-baseline",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1048.8
+  },
+  {
+    "artifact": 15915098840,
+    "shard": 40,
+    "plant": "visual/fail-throws-on-load",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 843.6
+  },
+  {
+    "artifact": 15915736379,
+    "shard": 41,
+    "plant": "visual/fail-token-changed",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1360.4
+  },
+  {
+    "artifact": 15915298032,
+    "shard": 42,
+    "plant": "visual/fail-websocket",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 807.9
+  },
+  {
+    "artifact": 15914579041,
+    "shard": 43,
+    "plant": "visual/fail-xhr",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1055.5
+  },
+  {
+    "artifact": 15915835001,
+    "shard": 44,
+    "plant": "visual/pass-animation-and-caret",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1054.1
+  },
+  {
+    "artifact": 15914964555,
+    "shard": 45,
+    "plant": "visual/pass-below-fold",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 936.5
+  },
+  {
+    "artifact": 15915304687,
+    "shard": 46,
+    "plant": "visual/pass-focus-below-fold",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1079.7
+  },
+  {
+    "artifact": 15915449634,
+    "shard": 47,
+    "plant": "visual/pass-hover-and-press",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1081.4
+  },
+  {
+    "artifact": 15915433132,
+    "shard": 48,
+    "plant": "visual/pass-input-font",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 948.1
+  },
+  {
+    "artifact": 15915079696,
+    "shard": 49,
+    "plant": "visual/pass-overflow-and-popover",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 943.2
+  },
+  {
+    "artifact": 15915069820,
+    "shard": 50,
+    "plant": "visual/pass-repository",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 933.1
+  },
+  {
+    "artifact": 15914783510,
+    "shard": 51,
+    "plant": "visual/pass-second-render",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1053.5
+  },
+  {
+    "artifact": 15915720826,
+    "shard": 52,
+    "plant": "visual/pass-unused-face",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 1077.2
+  },
+  {
+    "artifact": 15914636472,
+    "shard": 53,
+    "plant": "axe/error-bad-exceptions",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0.5
+  },
+  {
+    "artifact": 15915086482,
+    "shard": 54,
+    "plant": "axe/error-build-fails",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 2.5
+  },
+  {
+    "artifact": 15915600429,
+    "shard": 55,
+    "plant": "axe/error-exception-plan-not-a-plan",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 0.5
+  },
+  {
+    "artifact": 15915238022,
+    "shard": 56,
+    "plant": "axe/fail-closed-shadow-root",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 448.6
+  },
+  {
+    "artifact": 15915347684,
+    "shard": 57,
+    "plant": "axe/fail-empty",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 445.9
+  },
+  {
+    "artifact": 15915307248,
+    "shard": 58,
+    "plant": "axe/fail-excepted-second-node",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 524.4
+  },
+  {
+    "artifact": 15915211676,
+    "shard": 59,
+    "plant": "axe/fail-hover-near-fold",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 520.5
+  },
+  {
+    "artifact": 15915238200,
+    "shard": 60,
+    "plant": "axe/fail-hover-reveals-unlabelled",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 516.8
+  },
+  {
+    "artifact": 15915501300,
+    "shard": 61,
+    "plant": "axe/fail-incomplete",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 457.7
+  },
+  {
+    "artifact": 15915317018,
+    "shard": 62,
+    "plant": "axe/fail-no-box",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 522
+  },
+  {
+    "artifact": 15914637502,
+    "shard": 63,
+    "plant": "axe/fail-open-shadow-unlabelled",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 515.7
+  },
+  {
+    "artifact": 15914632630,
+    "shard": 64,
+    "plant": "axe/fail-outside-root",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 497
+  },
+  {
+    "artifact": 15915182489,
+    "shard": 65,
+    "plant": "axe/fail-pointer-target-below-fold",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 456.5
+  },
+  {
+    "artifact": 15914858634,
+    "shard": 66,
+    "plant": "axe/fail-render-throws",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 529.4
+  },
+  {
+    "artifact": 15915681207,
+    "shard": 67,
+    "plant": "axe/fail-stale-exception",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 461.1
+  },
+  {
+    "artifact": 15915452674,
+    "shard": 68,
+    "plant": "axe/fail-throws-on-load",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 533.4
+  },
+  {
+    "artifact": 15914933267,
+    "shard": 69,
+    "plant": "axe/fail-two-low-contrast",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 489.1
+  },
+  {
+    "artifact": 15915377289,
+    "shard": 70,
+    "plant": "axe/fail-unlabelled-button",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 507.7
+  },
+  {
+    "artifact": 15915072792,
+    "shard": 71,
+    "plant": "axe/fail-unrecorded-exception",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 522.1
+  },
+  {
+    "artifact": 15914438496,
+    "shard": 72,
+    "plant": "axe/pass-excepted",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 501.9
+  },
+  {
+    "artifact": 15914737388,
+    "shard": 73,
+    "plant": "axe/pass-excepted-incomplete",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 520.3
+  },
+  {
+    "artifact": 15915631363,
+    "shard": 74,
+    "plant": "axe/pass-excepted-shadow",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 496.5
+  },
+  {
+    "artifact": 15914753698,
+    "shard": 75,
+    "plant": "axe/pass-minor-only",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 526.2
+  },
+  {
+    "artifact": 15914883403,
+    "shard": 76,
+    "plant": "axe/pass-repository",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 463.3
+  },
+  {
+    "artifact": 15914927145,
+    "shard": 77,
+    "plant": "axe/pass-second-render",
+    "asExpected": true,
+    "lines": [],
+    "seconds": 531.4
+  }
+]
