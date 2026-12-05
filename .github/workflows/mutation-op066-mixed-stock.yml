@@ -1,0 +1,61 @@
+name: OP066 mixed stock mutation receipt
+on:
+  push:
+    branches: [ci/066-mixed-stock-baseline-29061b87-r2]
+permissions:
+  contents: read
+jobs:
+  mixed-stock-receipt:
+    name: OP066 advisory mixed stock receipt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 29061b87556fe48f3c8783a2485f933370459144
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Materialize reviewed receipt tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/ci/066-mixed-stock-baseline-29061b87-r2
+          test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
+          test "$(git show -s --format=%P "$GITHUB_SHA")" = 29061b87556fe48f3c8783a2485f933370459144
+          test "$(git rev-parse HEAD)" = 29061b87556fe48f3c8783a2485f933370459144
+          git diff --name-status --no-renames --no-ext-diff "$GITHUB_SHA^" "$GITHUB_SHA" |
+            LC_ALL=C sort |
+            diff -u <(printf '%s\n' \
+            $'A\t.github/ci/op066-mixed/adapter/graph.expected.json' \
+            $'A\t.github/ci/op066-mixed/adapter/graph.source.json' \
+            $'A\t.github/ci/op066-mixed/adapter/mixed_report.py' \
+            $'A\t.github/ci/op066-mixed/adapter/observe.mjs' \
+            $'A\t.github/ci/op066-mixed/adapter/pins.json' \
+            $'A\t.github/ci/op066-mixed/adapter/receipt-t017.py' \
+            $'A\t.github/ci/op066-mixed/adapter/receipt.py' \
+            $'A\t.github/ci/op066-mixed/adapter/run-hosted.sh' \
+            $'A\t.github/ci/op066-mixed/adapter/selection-verified.json' \
+            $'A\t.github/ci/op066-mixed/adapter/selection.mjs' \
+            $'A\t.github/ci/op066-mixed/pin.mjs' \
+            $'A\t.github/ci/op066-mixed/transport.sha256' \
+            $'A\t.github/workflows/mutation-op066-mixed-stock.yml' \
+            ) -
+          bundle="$RUNNER_TEMP/op066-mixed-observer"
+          mkdir "$bundle"
+          git archive "$GITHUB_SHA" .github/ci/op066-mixed/ |
+            tar -xf - -C "$bundle" --strip-components=3
+          (cd "$bundle" && sha256sum --quiet -c transport.sha256)
+          test "$(git rev-parse HEAD)" = "$(jq -er .control.head "$bundle/adapter/pins.json")"
+      - uses: ./.github/actions/setup
+      - name: Observe the unchanged normal Mutation gate
+        shell: bash
+        run: bash "$RUNNER_TEMP/op066-mixed-observer/adapter/run-hosted.sh"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: op066-mixed-stock-receipt-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/op066-mixed-proof/
+          if-no-files-found: warn
+          retention-days: 7
