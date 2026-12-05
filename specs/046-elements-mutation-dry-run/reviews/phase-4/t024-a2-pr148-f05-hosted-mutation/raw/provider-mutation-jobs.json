@@ -1,0 +1,222 @@
+{
+  "run": 47497445782,
+  "attempt": 1,
+  "jobs": [
+    {
+      "id": 145603628500,
+      "name": "Mutation plan",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:11Z",
+      "completed_at": "2026-12-05T08:07:35Z"
+    },
+    {
+      "id": 145603743242,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:61-90, 30)",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:11:41Z"
+    },
+    {
+      "id": 145603743277,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:181-210, 30)",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:11:21Z"
+    },
+    {
+      "id": 145603743279,
+      "name": "Mutation shard (gates/lib/mutation/first-use-attempt.ts:31-60, 30)",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:15:13Z"
+    },
+    {
+      "id": 145603743282,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:151-180, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:14:00Z"
+    },
+    {
+      "id": 145603743285,
+      "name": "Mutation shard (gates/lib/mutation/first-use-attempt.ts:61-90, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:14:37Z"
+    },
+    {
+      "id": 145603743288,
+      "name": "Mutation shard (gates/lib/mutation/first-use-attempt.ts:121-150, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:13:44Z"
+    },
+    {
+      "id": 145603743290,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:1-30, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:13:02Z"
+    },
+    {
+      "id": 145603743293,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:151-180, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:16:03Z"
+    },
+    {
+      "id": 145603743302,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:121-150, 30)",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:11:48Z"
+    },
+    {
+      "id": 145603743307,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:91-120, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:11:39Z"
+    },
+    {
+      "id": 145603743314,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:31-60, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:38Z",
+      "completed_at": "2026-12-05T08:12:32Z"
+    },
+    {
+      "id": 145603743315,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:121-150, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:12:19Z"
+    },
+    {
+      "id": 145603743316,
+      "name": "Mutation shard (gates/lib/mutation/first-use-attempt.ts:91-120, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:14:58Z"
+    },
+    {
+      "id": 145603743317,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:241-263, 23)",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:10:32Z"
+    },
+    {
+      "id": 145603743319,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:61-90, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:13:04Z"
+    },
+    {
+      "id": 145603743322,
+      "name": "Mutation shard (gates/lib/mutation/first-use-attempt.ts:151-173,gates/lib/mutation/first-use-prov...",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:10:03Z"
+    },
+    {
+      "id": 145603743329,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:181-210, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:15:53Z"
+    },
+    {
+      "id": 145603743348,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:31-60, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:11:56Z"
+    },
+    {
+      "id": 145603743349,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:211-240, 30)",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:12:26Z"
+    },
+    {
+      "id": 145603743351,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:211-240, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:12:23Z"
+    },
+    {
+      "id": 145603743372,
+      "name": "Mutation shard (gates/lib/mutation/first-use-provenance.ts:91-120, 30)",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:12:57Z"
+    },
+    {
+      "id": 145603743386,
+      "name": "Mutation shard (gates/lib/mutation/first-use-actions.ts:241-251,gates/lib/mutation/first-use-atte...",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:07:37Z",
+      "completed_at": "2026-12-05T08:10:53Z"
+    },
+    {
+      "id": 145606020928,
+      "name": "Mutation testing",
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "f05f073d89c92e193c8ce46d46da98ea54bc66fa",
+      "started_at": "2026-12-05T08:16:05Z",
+      "completed_at": "2026-12-05T08:16:33Z"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+2026-12-05T08:07:43.3795491Z HEAD is now at 658197c3b Merge f05f073d89c92e193c8ce46d46da98ea54bc66fa into bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T08:07:43.3901544Z [command]/usr/bin/git log -1 --format=%H
+2026-12-05T08:07:43.3927723Z 658197c3b31ae18c647f44474dd39a56eb0ee1d7
+2026-12-05T08:08:10.3342853Z   BASE: bba4a28db59585c8eebb9ee4ab8c306666359428
+2026-12-05T08:08:10.3343223Z   FILES: gates/lib/mutation/first-use-provenance.ts:61-90
+2026-12-05T08:13:00.5494675Z gates/lib/mutation/first-use-provenance.ts:64: mutation: Regex: Survived: replaced by /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/
+2026-12-05T08:13:00.5497097Z gates/lib/mutation/first-use-provenance.ts:64: mutation: Regex: Survived: replaced by /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z/
+2026-12-05T08:13:00.5498916Z mutation: 2 findings in 1 changed file (76 mutants on changed lines; 0 timeouts, 24 compile errors, 0 zero-mutant entries)
