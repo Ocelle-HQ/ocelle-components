@@ -1,0 +1,1 @@
+$ node gates/bin/test.ts --project gates --maxWorkers=1 --reporter=./gates/reporters/unit-test-inventory.ts gates/test/story-replay.test.ts gates/test/story-phase.test.ts

@@ -1,0 +1,11 @@
+# Op071 focused stock regression passed
+
+Both stock runs tested private head `5a7916b4b91109e275018ece2fac8ae1ab9317cc`, tree `8c316f02ce7931bd37c30f6b9531939c61b0c555`, with direct parent `43c2570d03d4bdb8a6103c14df86197ce3b75c57`. The latter carries the decoder's nonempty return type. The live PR #149 head remained `014d500b81d4882197b0b88ae11515397af704d0` with merge `65a8fbfb9ad89f88c921184be460b99751c5e78b` and main `bba4a28db59585c8eebb9ee4ab8c306666359428`. Pin captures agree before and after each run.
+
+The two in-process Gates files ran in full with one worker. Both native invocations exited 0 with 179 passes, 110 in `story-phase.test.ts` and 69 in `story-replay.test.ts`. Both inventories had no skips, failures or errors. The test names match exactly across the runs, with all 175 older names retained and the four additional cases covering aliased parents, executable files, missing files and fix parents outside the scaffold.
+
+The first launcher, SHA-256 `561e63e534a50b27c1f0cf46f8ba11b98e5cc764da479f5480285e1a3e5a4ca8`, ended with wrapper exit 127. Its strict PATH lacked `rg`, so the ambient Git-name check was skipped and the post-run stock-summary command stopped before checking the final sparse checkout. Its `exit-status` file is the native child exit, and its typed inventory SHA-256 is `645e0fd9d37fd3358b7ef77936d51eab4fb27ccbbe93fb16aa96f62874722eda`. The first run supplies focused native evidence with those custody limitations.
+
+The corrected launcher, SHA-256 `10584d3c02d1f3c00bbf2bc006f111cbb785bcf7a6a8da6ccd7d862ccde77a59`, checked exported Git variable names using Bash and used an absolute grep for the stock summary. The wrapper exited 0. Its typed inventory SHA-256 is `06662941740c124ed87e9454b3f27a75bb098979ce654a5daaf36730d19cbcce`. Both sparse checks verified 7,850 tracked paths with only `specs/` paths omitted. The supervisor verified its process census, drained descendants and removed the private checkout and runtime. The [raw receipt](pr149-material-role-stock-regression/MANIFEST.sha256) binds both captures and identifies the additional custody records from the corrected run.
+
+This evidence covers the focused stock regression on this private candidate. Canonical and hosted results are recorded independently on their tested revisions.
