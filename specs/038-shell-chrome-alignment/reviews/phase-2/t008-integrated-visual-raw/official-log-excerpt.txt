@@ -1,0 +1,7 @@
+2026-12-05T11:39:24.0928750Z [36;1mgrep -Fx 'visual: 840 captures match their baselines (docker+podman)' "$receipt/visual.stdout"[0m
+2026-12-05T11:55:48.3516283Z visual: 840 captures match their baselines (docker+podman)
+2026-12-05T11:55:48.3543019Z visual: 840 captures match their baselines (docker+podman)
+2026-12-05T11:55:48.4977782Z /home/runner/work/_temp/t008-checks-receipt/pin-manifest.json: OK
+2026-12-05T11:55:49.9178289Z SHA256 digest of uploaded artifact is 508ebde6c2bc8c473fd53d77829a9dc13025d9ae1d2f7aa2f907d0ed5fa5a4fd
+2026-12-05T11:55:50.3199213Z Artifact shell-038-t008-integrated-checks-visual-48580fd-run-47515401744-attempt-1 successfully finalized. Artifact ID 15931780549
+2026-12-05T11:55:50.3201628Z Artifact shell-038-t008-integrated-checks-visual-48580fd-run-47515401744-attempt-1 has been successfully uploaded! Final size is 420239 bytes. Artifact ID is 15931780549

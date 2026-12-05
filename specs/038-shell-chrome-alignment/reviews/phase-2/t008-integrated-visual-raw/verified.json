@@ -1,0 +1,13 @@
+{
+  "arm": "visual",
+  "artifact": 15931780549,
+  "zipBytes": 420239,
+  "zipSha256": "508ebde6c2bc8c473fd53d77829a9dc13025d9ae1d2f7aa2f907d0ed5fa5a4fd",
+  "logSha256": "49662ebae7e7fda23fa62835151fa9d7e294489dd404f297812d67b9ddddf4c0",
+  "producerChecksums": 30,
+  "subject": "48580fd146fb02800acaaa6334f31d840c000940",
+  "phaseBase": "dc1028234733773ff2b9faee26164d052920407b",
+  "storyIds": 420,
+  "nativeSummary": "visual: 840 captures match their baselines (docker+podman)",
+  "ociConfigDigest": "sha256:a0d7b2b49ffa0e99787a00b7ec2af46eca58020082713f002ca9f0f1cfd1a017"
+}
