@@ -476,3 +476,31 @@ describe("first-use upload log grammar", () => {
     });
   });
 });
+
+describe("first-use producer upload chronology", () => {
+  it.each([
+    {
+      label: "the upload shares both job boundaries",
+      jobStart: stamp(21),
+      jobEnd: stamp(23),
+      uploadStart: stamp(21),
+      digestTime: stamp(22),
+    },
+    {
+      label: "the upload has no recorded duration",
+      jobStart: stamp(10),
+      jobEnd: stamp(30),
+      uploadStart: stamp(23),
+      digestTime: stamp(23),
+    },
+  ])("authenticates a pinned receipt when $label", ({ jobStart, jobEnd, uploadStart, digestTime }) => {
+    const evidence = fixture();
+    const steps = evidence.job.steps.map((step) => ({ ...step, started_at: uploadStart }));
+    const job = { ...evidence.job, started_at: jobStart, completed_at: jobEnd, steps };
+    const uploadLog = evidence.uploadLog.replaceAll(stamp(21), uploadStart).replace(stamp(22), digestTime);
+    expect(checkFirstUseProducer(pins, { ...evidence, job, uploadLog })).toEqual({
+      ok: true, run: pins.run, attempt: pins.attempt, job: jobId, artifact: artifactId,
+      artifactDigest: evidence.artifact.digest, receipt: { arm: pins.arm, pins: receiptPins },
+    });
+  });
+});
