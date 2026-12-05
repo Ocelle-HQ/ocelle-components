@@ -132,6 +132,21 @@ function fixture() {
   return { collect: () => collectFirstUseActions(pins, checkout, { token, fetch: fetcher }), routes, requests, repository, run, job, artifact, receipt, log };
 }
 
+function provideAttemptFallback(test: ReturnType<typeof fixture>, source = pins.sourceHead) {
+  const logMember = "7_chrome-first.txt";
+  const member = [
+    logLine(10, "Complete job name: chrome-first"),
+    logLine(11, "[command]/usr/bin/git log -1 --format=%H"), logLine(11, pins.merge),
+    logLine(12, "[command]/usr/bin/git log -1 --format=%H"), logLine(12, source),
+    test.log, logLine(30, "Cleaning up orphan processes"),
+  ].join("\n");
+  const archive = attemptArchive(logMember, member);
+  test.routes.set(logBlob, () => new Response("", { status: 403 }));
+  test.routes.set(attemptLogPath, () => Response.redirect(attemptLogBlob));
+  test.routes.set(attemptLogBlob, () => new Response(new Uint8Array(archive).buffer));
+  return { logMember, member, archive };
+}
+
 describe("authenticated first-use Actions acquisition", () => {
   it("verifies the exact attempt and returns one checked producer through read-only requests", async () => {
     const test = fixture();
@@ -148,17 +163,7 @@ describe("authenticated first-use Actions acquisition", () => {
 
   it("joins the original exact-attempt job log and artifact in one acquisition when direct delivery is unavailable", async () => {
     const test = fixture();
-    const logMember = "7_chrome-first.txt";
-    const member = [
-      logLine(10, "Complete job name: chrome-first"),
-      logLine(11, "[command]/usr/bin/git log -1 --format=%H"), logLine(11, pins.merge),
-      logLine(12, "[command]/usr/bin/git log -1 --format=%H"), logLine(12, pins.sourceHead),
-      test.log, logLine(30, "Cleaning up orphan processes"),
-    ].join("\n");
-    const archive = attemptArchive(logMember, member);
-    test.routes.set(logBlob, () => new Response("", { status: 403 }));
-    test.routes.set(attemptLogPath, () => Response.redirect(attemptLogBlob));
-    test.routes.set(attemptLogBlob, () => new Response(new Uint8Array(archive).buffer));
+    const { logMember, member, archive } = provideAttemptFallback(test);
 
     expect(await test.collect()).toEqual({
       ok: true, run: 55, attempt: 2, job: 999, artifact: 444, artifactDigest: test.artifact.digest,
@@ -170,6 +175,24 @@ describe("authenticated first-use Actions acquisition", () => {
       [attemptLogPath, `Bearer ${token}`], [attemptLogBlob, null],
       [artifactPath + "/zip", `Bearer ${token}`], [zipBlob, null], [runPath, `Bearer ${token}`],
     ]);
+  });
+
+  it("refuses an attempt archive whose complete job checked out a different source", async () => {
+    const test = fixture();
+    provideAttemptFallback(test, "8".repeat(40));
+    expect(await test.collect()).toEqual({ ok: false, reason: "attempt-archive" });
+  });
+
+  it("rechecks the current attempt after taking the original archive fallback", async () => {
+    const test = fixture();
+    provideAttemptFallback(test);
+    let reads = 0;
+    test.routes.set(runPath, () => {
+      reads += 1;
+      return Response.json({ ...test.run, run_attempt: reads === 1 ? 2 : 3 });
+    });
+    expect(await test.collect()).toEqual({ ok: false, reason: "run" });
+    expect(test.requests.at(-1)?.path).toBe(runPath);
   });
 
   it("pages both inventories at the exact pinned endpoints and matches by name", async () => {
