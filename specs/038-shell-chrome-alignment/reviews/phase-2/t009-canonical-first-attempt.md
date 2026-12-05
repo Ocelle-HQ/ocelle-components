@@ -1,0 +1,9 @@
+# T009 first hosted cold replay failed at head
+
+GitHub Actions run 47521667545 attempt 1 job 145679180094 failed on the exact Phase 2 combined subject `48580fd146fb02800acaaa6334f31d840c000940` and tree `f92de991595c0ca5f12ba29f2569fd53d7323415` with Phase 2 base `dc1028234733773ff2b9faee26164d052920407b`. The bound carrier was `e9e4b7ed3c4cbdaaaeab095adfa050556f6485ab` and workflow blob `7cede95c91d94fb525d82b44a55eec041fc29423`. The exact carrier, subject, runtime and archived Phase 2 receipts bound successfully before the stock invocation. Final successful-custody steps were skipped on failure.
+
+The native cold producer and base both matched all 13 original typed behavior assertions, including source occurrences and helper identities where present. The native head selected exactly the two personal-rail files and all six Storybook inventory integration files, with no deferred scope. It took 2265.015 seconds and classified an invalid non-assertion error in the stock Axe repository integration's 840 story-theme case. The stock process returned zero because it emitted a phase result. The result says phase fail and head exit 2. There is no passing canonical credit.
+
+The provider's incomplete artifact 15934178252 has 2,330 bytes, SHA-256 `0e808a85570546844cc3d4eab696f5412fef0253fa66aefd88776d7e32aa5b53`. It retains the exact identity, native phase JSON, a zero process exit and empty native stderr. It lacks the detailed native head log and provides no producer success manifest. The underlying error cannot be identified from these retained fields. The original decoded official job log SHA-256 is `a8c5d422ed9688b97628eabedf1c20644746f759f55462a31e9ee49d5635e3e4` and the retained exact phase JSON SHA-256 is `e874007d147045f25887c426b695ea1b24d1c0c290d5bc215f12a0b4629bd144`.
+
+[Official job](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47521667545/job/145679180094)

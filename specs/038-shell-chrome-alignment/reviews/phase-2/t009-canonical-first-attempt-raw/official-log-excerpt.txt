@@ -1,0 +1,6 @@
+2026-12-05T13:30:47.7837305Z Traceback (most recent call last):
+2026-12-05T13:30:47.7838187Z AssertionError
+2026-12-05T13:30:47.7991862Z ##[error]Process completed with exit code 1.
+2026-12-05T13:30:48.4630075Z SHA256 digest of uploaded artifact is 0e808a85570546844cc3d4eab696f5412fef0253fa66aefd88776d7e32aa5b53
+2026-12-05T13:30:48.8242228Z Artifact shell-038-t009-canonical-incomplete-48580fd-run-47521667545-attempt-1 successfully finalized. Artifact ID 15934178252
+2026-12-05T13:30:48.8245652Z Artifact shell-038-t009-canonical-incomplete-48580fd-run-47521667545-attempt-1 has been successfully uploaded! Final size is 2330 bytes. Artifact ID is 15934178252

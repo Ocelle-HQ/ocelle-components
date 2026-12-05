@@ -1,0 +1,58 @@
+{
+  "artifact": 15934178252,
+  "zipBytes": 2330,
+  "zipSha256": "0e808a85570546844cc3d4eab696f5412fef0253fa66aefd88776d7e32aa5b53",
+  "logSha256": "a8c5d422ed9688b97628eabedf1c20644746f759f55462a31e9ee49d5635e3e4",
+  "nativeResultSha256": "e874007d147045f25887c426b695ea1b24d1c0c290d5bc215f12a0b4629bd144",
+  "subject": "48580fd146fb02800acaaa6334f31d840c000940",
+  "base": "dc1028234733773ff2b9faee26164d052920407b",
+  "producer": "057f2f0a40366a8afd4231564781a06c269d3ba3",
+  "typedProducerAndBase": 13,
+  "headProjectFiles": [
+    [
+      "elements (chromium)",
+      "packages/elements/test/personal-rail.test.ts"
+    ],
+    [
+      "elements-browser",
+      "packages/elements/test/browser/personal-rail.test.ts"
+    ],
+    [
+      "gates-integration",
+      "gates/test/integration/axe.test.ts"
+    ],
+    [
+      "gates-integration",
+      "gates/test/integration/plant-repo.test.ts"
+    ],
+    [
+      "gates-integration",
+      "gates/test/integration/storybook-build.test.ts"
+    ],
+    [
+      "gates-integration",
+      "gates/test/integration/visual-capture.test.ts"
+    ],
+    [
+      "gates-integration",
+      "gates/test/integration/visual-findings.test.ts"
+    ],
+    [
+      "gates-integration",
+      "gates/test/integration/visual.test.ts"
+    ]
+  ],
+  "cold": true,
+  "nativeProcessExit": 0,
+  "phaseStatus": "fail",
+  "nativeHeadExit": 2,
+  "headSeconds": 2265.015,
+  "failure": "non-assertion error in gates/test/integration/axe.test.ts: axe gate (gates/bin/axe.ts) > audits the repository's 840 story-themes and exits 0, the Prose document's ten, the overflowing code-block stories' thirty-six, the scrolling listbox story's twelve and the data table stories' seventy-four color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029; 014 FR-051)",
+  "retainedMembers": [
+    "identity.txt",
+    "canonical.exit",
+    "canonical.stderr",
+    "native-phase/tdd-check.json"
+  ],
+  "headLogRetained": false
+}
