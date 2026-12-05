@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "scope": "local stock Unit diagnostic, zero-based shard 1 of 6",
+  "candidate": "20986f737b2ee0ae14130434f7678dce5ba0c841",
+  "tree": "7173f264a42fa406be36e84bee3aa0d319ce3179",
+  "unchangedLivePins": {
+    "refs/heads/main": "bba4a28db59585c8eebb9ee4ab8c306666359428",
+    "refs/pull/140/head": "e1c305608eec0e970f947f1315d7629bd6557df3"
+  },
+  "inventorySize": 428,
+  "shardSizes": [
+    65,
+    65,
+    70,
+    79,
+    76,
+    73
+  ],
+  "selectedFiles": 65,
+  "reportedFiles": 65,
+  "missing": [],
+  "unexpected": [],
+  "duplicates": 0,
+  "fileStates": {
+    "failed": 1,
+    "passed": 64
+  },
+  "testStates": {
+    "failed": 1,
+    "passed": 1594
+  },
+  "nativeExit": 1,
+  "elapsedSeconds": 376.0191458069967,
+  "topLevelErrors": [],
+  "target": {
+    "project": "elements (chromium)",
+    "file": "packages/elements/test/list-detail.test.ts",
+    "offset": 17,
+    "state": "passed",
+    "fileErrors": [],
+    "testStates": {
+      "passed": 55
+    },
+    "distinctDisplayNames": 49,
+    "durationMs": 28422.5,
+    "genericWrappers": 0,
+    "causeMarkers": 0,
+    "debugCompletionExcerpt": "stock.stderr lines 368-375 report the named browser test finished running"
+  },
+  "failures": [
+    {
+      "project": "gates-integration",
+      "file": "gates/test/integration/visual.test.ts",
+      "state": "failed",
+      "errors": [],
+      "durationMs": 1064.300784,
+      "tests": [
+        {
+          "name": "visual gate (gates/bin/visual.ts) > captures the repository's 890 story-themes twice under docker and exits 0 naming them and the engine (US2 scenario 1)",
+          "state": "failed",
+          "errors": [
+            {
+              "name": "AssertionError",
+              "message": "expected { code: 2, stdout: [], …(1) } to deeply equal { code: +0, …(2) }"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "terminalExcerpt": {
+    "line": 460,
+    "text": "Unit tests: gates/test/integration/visual.test.ts (gates-integration) reported failed, errors, or no tests"
+  },
+  "rawSha256": {
+    "stock.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stock.stderr": "ed489d6a5bec99aec19b723b52c5b0ff659153814694f28df599bc51daf75155",
+    "shard-result.json": "1837e171d5cc90da4dbee018c302b485c5856466067362eead4ae4a46744daa7",
+    "fresh-plan.json": "5d594bf1a26333d17dc5c98e1b30db428ee1f63e0fd777769b4f5d2e05257875"
+  },
+  "priorComparisonSha256": {
+    "launcher-and-receipt.md": "45a18c38b059128d66219572ab5c429151e99ae64e7faef001ef529069e906b0",
+    "expected-head-inventory.json": "c03f714f5166141962d6c9fc74640bad5c76d85678fc4cacd1a3f3c41de651d6",
+    "canonical.stdout": "072ca15077a3e49abd7224093823586b4c1e0bbf9cf380379f2994ec7d94e873",
+    "check-head.log": "a1ac748e3c716f765d995c1ed8cb3a623b537f19a8cad51d6db4d9a475a14e43",
+    "plan.json": "e8604b823444635d8700e557992663fee2266d2c355e2ddebba42bca7e8c9e08",
+    "shard4.json": "97f5a51e2d41984c1f2f8a77a4b08e0d3587fb3b2525fe75dc882844778198c7",
+    "preview-roster.json": "e744ca27c17b0b092472acb63e1bc71a622cbf40303d3249d12371e5e4aa8e88"
+  }
+}
