@@ -123,7 +123,7 @@ async function readManifest(): Promise<unknown> {
   if (stdin.isTTY) return undefined;
   const abort = new AbortController();
   const deadline = performance.now() + manifestReadMs;
-  const timeout = setTimeout(() => abort.abort(), manifestReadMs);
+  const timeout = setTimeout(() => { abort.abort(); }, manifestReadMs);
   const bytes = Buffer.alloc(manifestLimit);
   let size = 0;
   try {
