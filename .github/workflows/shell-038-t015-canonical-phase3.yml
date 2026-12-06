@@ -1,0 +1,581 @@
+name: Shell 038 T015 exact Phase 3 cold canonical
+on:
+  push:
+    branches: [ci/038-t015-canonical-phase3]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  ACTIVATION_MODE: token-receipt-bound
+  TOKEN_CARRIER: 660504db306d7364497624de82920af5ebc43e5b
+  TOKEN_CARRIER_REF: refs/heads/ci/038-t014-token-plant-r2
+  TOKEN_RUN: '47695353355'
+  TOKEN_JOB: '146226962319'
+  TOKEN_SUBJECT: e816fea6e46fca3851e7020484a0b128842326be
+  TOKEN_RECEIPT_PATH: specs/038-shell-chrome-alignment/reviews/phase-3/t014-token-plant-evidence/verified.json
+  TOKEN_RECEIPT_SHA256: ed2f940193ba165c6d4870c0d6ee41d5440d3b0bfb590a5789c01d277280de1c
+  TOKEN_RECEIPT_COMMIT: bccac66e07ac044322b5ea26df0d874cd82a914e
+  TOKEN_DESCRIPTOR_PATH: gates/plants/visual/fail-token-changed/plant.json
+  TOKEN_DESCRIPTOR_BLOB: 9577a919318a2f4ccfa3bc3a38835ae1410467d4
+  SUBJECT: 66c079e7365a6a64a9ff1c583fdda377c67e17b8
+  SUBJECT_TREE: 540b8fff349605b51d680d4b6504cbc5e2cac235
+  PHASE_BASE: 63a175e470887ef2de4bd5c54182853967d54e98
+  RED_PRODUCER: ffcf9bd6461748cf7beb887c9a798b44ff78f5c5
+  MISSION_HEAD: 959c961aaa64da19d3e9317d1df6aa69325d9711
+  MISSION_REF: refs/heads/038-shell-chrome-alignment
+  MAIN_HEAD: a67dcbe9ee18c51379820acb6bb32490f14ae07c
+  ARCHIVE_HEAD: bccac66e07ac044322b5ea26df0d874cd82a914e
+  ARCHIVE_TREE: a2c7797bc2682f87714b443e97692e5ec47ffc21
+  ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-current-main
+  CARRIER_REF: refs/heads/ci/038-t015-canonical-phase3
+  CARRIER_PATH: .github/workflows/shell-038-t015-canonical-phase3.yml
+  PHASE_DIR: specs/038-shell-chrome-alignment/reviews/phase-3
+  FEATURE_DIR: specs/038-shell-chrome-alignment
+  SCOPE_SHA256: 7728018ccc68f055cb6393a6923a6ec778f9b52b0e62674383ad8356c180875e
+  RECORDED_RED_SHA256: 7c9802ae7dd4e7794774227d201c62f07fee2d644e357a0e6b4d0afc2281fb77
+  DIFF_PATHS_SHA256: 9968d12fd7eed871e7a464b8da517d173c065db8d0ea0dd867ac768487805192
+  STORY_BASELINES_TREE: 9d6763d2709a4c80bc4eb17de9e6284150ba9ed4
+  LOCK_BLOB: 023d382918ffc7c3f093db424bafc986574d3243
+  SETUP_BLOB: 3c8211a282364e46895d9bdc0d173f85402fddbf
+jobs:
+  canonical:
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.actor == 'MOES-Media' && github.run_attempt == 1 && github.event.created == true
+    name: Shell T015 exact cold canonical
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind exact first-push carrier
+        run: |
+          set -euo pipefail
+          test "$ACTIVATION_MODE" = token-receipt-bound
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REPOSITORY_ID" = 1442951599
+          test "$GITHUB_ACTOR" = MOES-Media
+          test "$GITHUB_ACTOR_ID" = 34285209
+          test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_PATH@$CARRIER_REF"
+          jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+            .after==$sha and .ref==$ref and .before=="0000000000000000000000000000000000000000"
+            and .created==true and .deleted==false and .forced==false
+            and .repository.full_name=="Ocelle-HQ/ocelle-components" and .repository.id==1442951599
+            and .sender.login=="MOES-Media" and .sender.id==34285209
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $SUBJECT"
+          test "$(git diff --name-status "$SUBJECT" HEAD)" = "$(printf 'A\t%s' "$CARRIER_PATH")"
+          workflow_blob=$(git rev-parse "$GITHUB_SHA:$CARRIER_PATH")
+          test "$(git hash-object --no-filters "$CARRIER_PATH")" = "$workflow_blob"
+          private="$RUNNER_TEMP/t015-private"
+          mkdir -m 700 "$private"
+          printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$workflow_blob" "$CARRIER_PATH" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$GITHUB_JOB" "$SUBJECT" "$SUBJECT_TREE" "$PHASE_BASE" "$RED_PRODUCER" "$MISSION_REF" "$ARCHIVE_TREE" >"$private/identity.txt"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 66c079e7365a6a64a9ff1c583fdda377c67e17b8
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind exact source and immutable replay pins
+        run: |
+          set -euo pipefail
+          private="$RUNNER_TEMP/t015-private"
+          test "$(git rev-parse HEAD HEAD^{tree})" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git merge-base --is-ancestor "$MISSION_HEAD" "$SUBJECT"
+          git merge-base --is-ancestor "$PHASE_BASE" "$RED_PRODUCER"
+          git merge-base --is-ancestor "$RED_PRODUCER" "$SUBJECT"
+          test -z "$(git rev-list --merges "$PHASE_BASE..$SUBJECT")"
+          test "$(git rev-parse "$ARCHIVE_HEAD^{tree}")" = "$ARCHIVE_TREE"
+          test "$(cat "$PHASE_DIR/base.sha")" = "$PHASE_BASE"
+          cmp "$PHASE_DIR/red-commits" <(printf 'phase %s\n' "$RED_PRODUCER")
+          for file in scaffold.sha replay-upstream.sha tdd-exempt.md; do
+            test ! -e "$PHASE_DIR/$file"
+            test ! -L "$PHASE_DIR/$file"
+          done
+          test "$(git rev-parse HEAD:storybook/baselines)" = "$STORY_BASELINES_TREE"
+          test "$(git rev-parse HEAD:.github/actions/setup/action.yml)" = "$SETUP_BLOB"
+          for revision in "$PHASE_BASE" "$RED_PRODUCER" "$SUBJECT"; do
+            test "$(git rev-parse "$revision:pnpm-lock.yaml")" = "$LOCK_BLOB"
+          done
+          printf '%s  %s\n' "$SCOPE_SHA256" "$PHASE_DIR/test-scope.txt" "$RECORDED_RED_SHA256" "$PHASE_DIR/red-phase.log" | sha256sum --check --status
+          git diff-tree --no-commit-id --name-only --no-renames -r -z "$PHASE_BASE" "$SUBJECT" >"$private/diff-paths.z"
+          printf '%s  %s\n' "$DIFF_PATHS_SHA256" "$private/diff-paths.z" | sha256sum --check --status
+          git status --porcelain=v1 -z --untracked-files=all >"$private/status-before.z"
+          test ! -s "$private/status-before.z"
+          git ls-files --stage -z >"$private/index-before.z"
+          git ls-files --others --exclude-standard -z >"$private/untracked-before.z"
+          test ! -s "$private/untracked-before.z"
+          cat >"$private/pins" <<'PINS'
+          set -euo pipefail
+          expected=$(printf '%s\t%s\n' "$MAIN_HEAD" refs/heads/main "$MISSION_HEAD" "$MISSION_REF" \
+            "$ARCHIVE_HEAD" "$ARCHIVE_REF" "$TOKEN_CARRIER" "$TOKEN_CARRIER_REF" "$GITHUB_SHA" "$CARRIER_REF" | LC_ALL=C sort -k2,2)
+          actual=$(git ls-remote origin refs/heads/main "$MISSION_REF" "$ARCHIVE_REF" "$TOKEN_CARRIER_REF" "$CARRIER_REF" | LC_ALL=C sort -k2,2) || exit 1
+          test "$actual" = "$expected"
+          printf '%s\n' "$actual"
+          PINS
+          bash "$private/pins" >"$private/live-refs-before.tsv"
+
+      - name: Bind exact archived token observation and final descriptor
+        run: |
+          set -euo pipefail
+          private="$RUNNER_TEMP/t015-private"
+          git merge-base --is-ancestor 81fac9d45e8a743bf236f57b3a4a6f710c64badf "$ARCHIVE_HEAD"
+          test "$ARCHIVE_HEAD" != 81fac9d45e8a743bf236f57b3a4a6f710c64badf
+          test "$(git log -1 --format=%H "$ARCHIVE_HEAD" -- "$TOKEN_RECEIPT_PATH")" = "$TOKEN_RECEIPT_COMMIT"
+          git merge-base --is-ancestor 81fac9d45e8a743bf236f57b3a4a6f710c64badf "$TOKEN_RECEIPT_COMMIT"
+          test "$TOKEN_RECEIPT_COMMIT" != 81fac9d45e8a743bf236f57b3a4a6f710c64badf
+          git show -s --format='%(trailers:key=Signed-off-by,valueonly)' "$TOKEN_RECEIPT_COMMIT" |
+            grep -Fxq -- "$(git show -s --format='%an <%ae>' "$TOKEN_RECEIPT_COMMIT")"
+          git show "$ARCHIVE_HEAD:$TOKEN_RECEIPT_PATH" >"$private/token-receipt.json"
+          printf '%s  %s\n' "$TOKEN_RECEIPT_SHA256" "$private/token-receipt.json" | sha256sum --check --status
+          test "$(git rev-parse "$SUBJECT:$TOKEN_DESCRIPTOR_PATH")" = "$TOKEN_DESCRIPTOR_BLOB"
+          git show "$TOKEN_SUBJECT:$TOKEN_DESCRIPTOR_PATH" >"$private/token-prior-descriptor.json"
+          git show "$SUBJECT:$TOKEN_DESCRIPTOR_PATH" >"$private/token-final-descriptor.json"
+          python3 -I - "$private/token-prior-descriptor.json" "$private/token-final-descriptor.json" "$private/token-receipt.json" "$TOKEN_CARRIER" "$TOKEN_RUN" "$TOKEN_JOB" <<'PY'
+          """Verify the independently classified token Plant outcome and descriptor relation."""
+          import json,re,sys
+          from hashlib import sha256
+          from pathlib import Path
+
+          assert len(sys.argv)==7
+          prior_path, final_path, receipt_path = map(Path, sys.argv[1:4])
+          carrier, run, job = sys.argv[4:7]
+          assert re.fullmatch(r"[a-f0-9]{40}",carrier)
+          assert re.fullmatch(r"[1-9][0-9]*",run) and re.fullmatch(r"[1-9][0-9]*",job)
+          assert carrier!="fa7f20baa83a0a32d7a5609ed5be06e53fe34d4c"
+          assert run!="47692695904" and job!="146218571363"
+
+          def parse(path):
+              def unique(rows):
+                  result = dict(rows)
+                  if len(result) != len(rows):
+                      raise ValueError("duplicate key")
+                  return result
+              return json.loads(path.read_bytes(),object_pairs_hook=unique)
+
+          receipt = parse(receipt_path)
+          assert receipt["run"]==int(run) and receipt["job"]==int(job) and receipt["attempt"]==1
+          assert receipt["carrier"]==carrier
+          assert receipt["subject"]=="e816fea6e46fca3851e7020484a0b128842326be"
+          assert type(receipt["artifact"]) is int and receipt["artifact"]>0
+          assert type(receipt["zipBytes"]) is int and 0<receipt["zipBytes"]<=65536
+          assert re.fullmatch(r"[a-f0-9]{64}",receipt["zipSha256"])
+          assert receipt["priorDescriptorFindings"]==349 and receipt["missing"]==[]
+          assert receipt["nativeBytesReconstructed"] is True
+          assert type(receipt["seconds"]) in (int,float) and 0<receipt["seconds"]<=3000
+          status=receipt["stockExit"]
+          assert type(status) is int and status in (0,1)
+          added=receipt["added"]
+          assert type(added) is list and (not added if status==0 else 1<=len(added)<=2)
+          for row in added:
+              assert type(row) is dict and set(row)=={"location","rule"} and row["rule"]=="differs"
+              assert re.fullmatch(r"elements-ocelle-(?:app-shell|top-bar)--brand-accessory/light",row["location"])
+          assert len({r["location"] for r in added})==len(added)
+
+          prior,final=map(parse,(prior_path,final_path))
+          assert type(prior) is dict and type(final) is dict and set(prior)==set(final)
+          assert prior["expect"]==final["expect"]=="fail"
+          assert len(prior["findings"])==349 and len({(r["location"],r["rule"]) for r in prior["findings"]})==349
+          assert {(r["location"],r["rule"]) for r in prior["findings"]}.isdisjoint((r["location"],r["rule"]) for r in added)
+          assert final["findings"]==prior["findings"]+added
+          assert all(final[k]==v for k,v in prior.items() if k not in {"findings","why"})
+          if status==0:
+              assert prior_path.read_bytes()==final_path.read_bytes()
+          else:
+              assert type(prior["why"]) is str and type(final["why"]) is str
+              expected_why=prior["why"]
+              if len(added)==1:
+                  assert sha256(prior_path.read_bytes()).hexdigest()=="cf0bebe106264c7b55ef18fc4e3878e6f9703e74e9f84156c7bb3ed7a24a9af0"
+                  prefix="A changed token value (color-ink, light) changes every story-theme that shows it: differs on the "
+                  old_count="three hundred and forty-nine"
+                  assert expected_why.startswith(prefix+old_count+" light story-themes")
+                  expected_why=prefix+"three hundred and fifty"+expected_why[len(prefix+old_count):]
+              allowed=[expected_why]
+              if added==[{"location":"elements-ocelle-app-shell--brand-accessory/light","rule":"differs"}]:
+                  closing="A story added later that shows color-ink in light adds its line here (research.md R-07)."
+                  measured="Mission 038 Phase 3 adds the light app-shell brand accessory story, measured with the exact token delta in the pinned Docker capture. "
+                  assert expected_why.endswith(closing) and expected_why.count(closing)==1
+                  allowed.append(expected_why[:-len(closing)]+measured+closing)
+              assert final["why"] in allowed or (final["why"].startswith(expected_why) and len(final["why"])-len(expected_why)<=1024)
+          PY
+
+      - name: Allocate hosted disk as in the verified Phase 2 replay
+        run: |
+          set -euo pipefail
+          df -PB1 / /tmp >"$RUNNER_TEMP/t015-private/disk-before.txt"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -PB1 / /tmp >"$RUNNER_TEMP/t015-private/disk-after-cleanup.txt"
+
+      - uses: ./.github/actions/setup
+        id: setup
+
+      - name: Prepare exact local phase context and pinned runtime
+        env:
+          REPORTED_STORE_PATH: ${{ steps.setup.outputs.store-path }}
+        run: |
+          set -euo pipefail
+          private="$RUNNER_TEMP/t015-private"
+          test "$(node --version)" = v26.13.0
+          test "$(pnpm --version)" = 12.16.1
+          found=$(pnpm store path --silent)
+          test "$found" = "$REPORTED_STORE_PATH"
+          test -d "$found"
+          test ! -e reports/story-evidence
+          test ! -L reports/story-evidence
+          git check-ignore -q -- .specify/feature.json
+          test ! -e .specify/feature.json
+          test ! -L .specify/feature.json
+          printf '%s\n' '{"feature_directory":"specs/038-shell-chrome-alignment"}' >.specify/feature.json
+          cp .specify/feature.json "$private/feature.json"
+          unset SPECIFY_FEATURE_DIRECTORY SPECIFY_FEATURE_NO_PERSIST SPECIFY_FEATURE SPECIFY_INIT_DIR
+          .specify/scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks --include-tasks >"$private/prerequisites.json"
+          jq -e --arg path "$PWD/$FEATURE_DIR" '.FEATURE_DIR == $path and (.AVAILABLE_DOCS | index("tasks.md")) != null' "$private/prerequisites.json" >/dev/null
+          cmp .specify/feature.json "$private/feature.json"
+          for variable in DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH \
+            CONTAINER_HOST CONTAINER_CONNECTION CONTAINERS_CONF CONTAINERS_CONF_OVERRIDE PODMAN_CONNECTIONS_CONF \
+            OCELLE_CHROMIUM_PATH OCELLE_VISUAL_ENGINE NODE_OPTIONS NODE_PATH; do
+            test -z "${!variable-}"
+          done
+          test "$(docker context show)" = default
+          test "$(docker context inspect default --format '{{(index .Endpoints "docker").Host}}')" = unix:///var/run/docker.sock
+          docker version --format '{{.Client.Version}} {{.Server.Version}}' >"$private/docker-tools.txt"
+          node --input-type=module - >"$private/browser-paths.txt" <<'JS'
+          import assert from "node:assert/strict";
+          import { chromium } from "playwright";
+          const bundled = chromium.executablePath();
+          const headless = bundled.replace(/chromium-1248\/chrome-linux64\/chrome$/,
+            "chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell");
+          assert.notEqual(bundled, headless);
+          console.log(bundled);
+          console.log(headless);
+          JS
+          mapfile -t browsers <"$private/browser-paths.txt"
+          test "${#browsers[@]}" = 2
+          for binary in "${browsers[@]}"; do test -f "$binary"; test -x "$binary"; done
+          sha256sum -- "${browsers[@]}" >"$private/native-browsers.sha256"
+          git status --porcelain=v1 -z --untracked-files=all >"$private/status-before-native.z"
+          test ! -s "$private/status-before-native.z"
+
+      - name: Run stock T015 cold canonical replay
+        id: stock
+        timeout-minutes: 150
+        run: |
+          set -euo pipefail
+          umask 077
+          private="$RUNNER_TEMP/t015-private"
+          test ! -e reports/story-evidence
+          test ! -L reports/story-evidence
+          cmp .specify/feature.json "$private/feature.json"
+          sha256sum --check --status "$private/native-browsers.sha256"
+          tmp=$(mktemp -d /tmp/t015.XXXXXXXX)
+          export TMPDIR="$tmp"
+          printf '%s\n' "$tmp" >"$private/replay-tmp.txt"
+          : >"$private/invocation-start"
+          date -u +%FT%TZ >"$private/native-started.txt"
+          status=0
+          env -u SPECIFY_FEATURE_DIRECTORY -u SPECIFY_FEATURE_NO_PERSIST -u SPECIFY_FEATURE -u SPECIFY_INIT_DIR \
+            -u OCELLE_TEST_REPORT -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN \
+            -u NODE_AUTH_TOKEN -u NPM_TOKEN -u GIT_ASKPASS -u SSH_ASKPASS -u SSH_AUTH_SOCK -u BASH_ENV \
+            bash .specify/extensions/story/scripts/tdd-check.sh 3 </dev/null \
+              >"$private/canonical.stdout" 2>"$private/canonical.stderr" || status=$?
+          date -u +%FT%TZ >"$private/native-ended.txt"
+          printf '%s\n' "$status" >"$private/canonical.exit"
+          mkdir "$private/native-phase"
+          for file in tdd-check.json check-red-phase.log check-final-tests-on-base.log check-head.log; do
+            if [[ -f "$PHASE_DIR/$file" && ! -L "$PHASE_DIR/$file" && "$PHASE_DIR/$file" -nt "$private/invocation-start" ]]; then
+              cp "$PHASE_DIR/$file" "$private/native-phase/$file"
+            fi
+          done
+
+      - name: Verify typed canonical evidence and final pins
+        id: seal
+        if: always() && (steps.stock.outcome == 'success' || steps.stock.outcome == 'failure' || steps.stock.outcome == 'cancelled')
+        run: |
+          set -euo pipefail
+          umask 077
+          private="$RUNNER_TEMP/t015-private"
+          export T015_PRIVATE="$private" T015_SEALED="$RUNNER_TEMP/t015-sealed"
+          test "$(git rev-parse HEAD HEAD^{tree})" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          cmp .specify/feature.json "$private/feature.json"
+          bash "$private/pins" >"$private/live-refs-after.tsv"
+          cmp "$private/live-refs-before.tsv" "$private/live-refs-after.tsv"
+          sha256sum --check --status "$private/native-browsers.sha256"
+          git ls-files --stage -z >"$private/index-after.z"
+          cmp "$private/index-before.z" "$private/index-after.z"
+          git diff --name-only --no-renames -z HEAD >"$private/changed-final.z"
+          git ls-files --others --exclude-standard -z >"$private/untracked-final.z"
+          git worktree list --porcelain -z >"$private/worktrees-final.z"
+          common=$(git rev-parse --path-format=absolute --git-common-dir)
+          test "$common" = "$PWD/.git"
+          if ! [[ -e "$common/worktrees" || -L "$common/worktrees" ]] ||
+             [[ -d "$common/worktrees" && ! -L "$common/worktrees" && -z "$(find "$common/worktrees" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+            printf '%s\n' no-registered-worktrees >"$private/worktree-registry.txt"
+          fi
+          if [[ -f "$private/replay-tmp.txt" ]]; then
+            tmp=$(cat "$private/replay-tmp.txt")
+            if [[ "$tmp" =~ ^/tmp/t015\.[a-zA-Z0-9]{8}$ && -d "$tmp" && ! -L "$tmp" ]] &&
+               [[ -z "$(find "$tmp" -mindepth 1 -maxdepth 1 -type d -name 'ocelle-story-*' -print -quit)" ]]; then
+              printf '%s\n' no-replay-checkouts >"$private/worktree-temp.txt"
+            fi
+          fi
+          python3 -I - <<'PY'
+          from collections import Counter
+          import hashlib
+          import json
+          import math
+          import os
+          from pathlib import Path
+          import re
+          import shutil
+          import stat
+
+          private = Path(os.environ["T015_PRIVATE"])
+          sealed = Path(os.environ["T015_SEALED"])
+          phase_dir = Path(os.environ["PHASE_DIR"])
+          subject, base, red = (os.environ[key] for key in ("SUBJECT", "PHASE_BASE", "RED_PRODUCER"))
+          native = private / "native-phase"
+          names = ("tdd-check.json", "check-red-phase.log", "check-final-tests-on-base.log", "check-head.log")
+          known_paths = {str(phase_dir / name) for name in names}
+          product_roster = {
+              ("elements-browser", "packages/elements/test/browser/app-shell.test.ts"),
+              *(("elements (chromium)", f"packages/elements/test/{name}.test.ts")
+                for name in ("app-shell-actions", "app-shell-reflow", "top-bar")),
+          }
+          inventory_roster = {
+              ("gates-integration", f"gates/test/integration/{name}.test.ts")
+              for name in ("axe", "plant-repo", "storybook-build", "visual-capture", "visual-findings", "visual")
+          }
+          full_roster = product_roster | inventory_roster
+          digest = re.compile(r"[a-f0-9]{64}")
+          path_pattern = re.compile(rb"(?<![A-Za-z0-9._~-])/(?:home|root|tmp|workspace|__w|Users|mnt|var/tmp)/")
+          credential_pattern = re.compile(rb"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|(?:https?|ssh)://[^/\s]+@)")
+          private_path_markers = tuple(os.fsencode(value) for value in (os.getcwd(), os.environ.get("HOME", ""),
+              os.environ.get("RUNNER_TEMP", "")) if len(value) > 2)
+
+
+          class Reject(ValueError):
+              """Fixed public rejection identifier."""
+
+
+          def need(condition, reason):
+              if not condition:
+                  raise Reject(reason)
+
+
+          def read(path, limit=524288):
+              try:
+                  info = path.lstat()
+                  if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+                      return None
+                  return path.read_bytes()
+              except OSError:
+                  return None
+
+
+          def as_json(data):
+              try:
+                  return json.loads(data)
+              except (ValueError, TypeError, RecursionError):
+                  return None
+
+
+          def first_json(data):
+              return as_json(data.split(b"\n", 1)[0]) if data else None
+
+
+          def paths(path):
+              data = read(path)
+              if data is None or (data and not data.endswith(b"\0")):
+                  raise Reject("invalid-git-path-list")
+              return set(data[:-1].decode("utf-8").split("\0")) if data else set()
+
+
+          def sha(data):
+              return hashlib.sha256(data).hexdigest()
+
+
+          def identities(lane):
+              return Counter(json.dumps({key: row.get(key) for key in ("project", "file", "test", "source", "helper")},
+                  sort_keys=True) for row in lane["evidence"]["assertions"])
+
+
+          def roster(lane):
+              pairs = [(row["project"], row["file"]) for row in lane["selected"]]
+              need(len(pairs) == len(set(pairs)), "duplicate-selected-test")
+              return set(pairs)
+
+
+          def safe_output(data):
+              return (not path_pattern.search(data) and not credential_pattern.search(data)
+                      and not any(marker in data for marker in private_path_markers))
+
+
+          def elapsed(value):
+              return type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 9000
+
+
+          def lanes(report):
+              if not isinstance(report, dict):
+                  return {}
+              reds, focused = report.get("red_commits"), report.get("focused")
+              return {
+                  "red": reds[0] if isinstance(reds, list) and len(reds) == 1 else None,
+                  "base": focused.get("base") if isinstance(focused, dict) else None,
+                  "head": focused.get("head") if isinstance(focused, dict) else None,
+              }
+
+
+          def typed_lane(lane):
+              if not isinstance(lane, dict) or not isinstance(lane.get("evidence"), dict):
+                  return {"available": False}
+              evidence = lane["evidence"]
+              status = evidence.get("status")
+              assertion_rows = evidence.get("assertions")
+              result = {
+                  "available": True,
+                  "status": status if status in ("red", "green", "invalid", "missing-module") else "unknown",
+                  "resumed": lane.get("resumed") is True,
+                  "assertions": len(assertion_rows) if isinstance(assertion_rows, list) and len(assertion_rows) <= 128 else None,
+                  "seconds": lane.get("seconds") if elapsed(lane.get("seconds")) else None,
+              }
+              selected = lane.get("selected")
+              if isinstance(selected, list) and len(selected) <= len(full_roster) and all(
+                      isinstance(row, dict) and isinstance(row.get("project"), str) and isinstance(row.get("file"), str)
+                      and (row["project"], row["file"]) in full_roster for row in selected):
+                  result["selected"] = [{"project": row["project"], "file": row["file"]} for row in selected]
+              input_hash = lane.get("input")
+              if isinstance(input_hash, str) and digest.fullmatch(input_hash):
+                  result["input"] = input_hash
+              problem = evidence.get("problem")
+              if isinstance(problem, str):
+                  result["problem"] = "unclassified"
+                  for label, prefix in (
+                      ("non-assertion-error", "non-assertion error in "),
+                      ("worktree-setup-failed", "worktree setup failed"),
+                      ("worktree-failed", "replay worktree failed:"),
+                      ("vitest-worker-failed", "focused Vitest worker failed"),
+                      ("vitest-worker-incomplete", "focused Vitest worker returned incomplete evidence"),
+                  ):
+                      if problem.startswith(prefix):
+                          result["problem"] = label
+                          matched = [file for _, file in full_roster if problem.startswith(prefix + file + ":")]
+                          if len(matched) == 1:
+                              result["file"] = matched[0]
+                          break
+              return result
+
+
+          def success(report, results, originals, command_status):
+              need(command_status == 0, "native-process-did-not-complete")
+              need(all(originals.values()), "native-output-incomplete")
+              need(read(private / "canonical.stdout") == originals["tdd-check.json"], "stdout-and-report-differ")
+              need(isinstance(report, dict) and report.get("phase") == "3" and report.get("head") == subject
+                  and report.get("base") == base, "report-identity-differs")
+              need(report.get("status") == "pass" and report.get("problems") == [], "canonical-phase-failed")
+              need("deferred_ci" not in report and "replay_upstream" not in report, "nonhistorical-replay-scope")
+              need(report.get("final_tests_on_base_exit") == 1 and report.get("head_exit") == 0
+                  and report.get("final_tests_on_scaffold_exit") is None, "canonical-exits-differ")
+              need(report["focused"].get("scaffold") is None and report["focused"]["fixes"] == [], "unexpected-fix-or-scaffold")
+              producer, on_base, head = (results[name] for name in ("red", "base", "head"))
+              need(producer["label"] == "phase" and producer["sha"] == red and producer["exit_code"] == 1, "wrong-red-producer")
+              need(all(lane["resumed"] is False and elapsed(lane["seconds"]) for lane in results.values()), "noncold-or-unmeasured-replay")
+              need(producer["evidence"]["status"] == on_base["evidence"]["status"] == "red"
+                  and head["evidence"] == {"status": "green", "assertions": []}, "unexpected-evidence-status")
+              recorded = first_json(read(phase_dir / "red-phase.log"))
+              need(isinstance(recorded, dict) and recorded.get("mode") == "red", "invalid-original-red-record")
+              expected = identities(recorded)
+              need(sum(expected.values()) == len(expected) == 7 and identities(producer) == identities(on_base) == expected,
+                   "typed-red-assertions-differ")
+              need(roster(recorded) == roster(on_base) == product_roster, "product-roster-differs")
+              need(roster(producer) == roster(head) == full_roster, "complete-roster-differs")
+              for file, lane, mode, revision, overlay in (
+                  ("check-red-phase.log", producer, "red", red, None),
+                  ("check-final-tests-on-base.log", on_base, "base", base, subject),
+                  ("check-head.log", head, "head", subject, None),
+              ):
+                  header = first_json(originals[file])
+                  need(isinstance(header, dict) and (header.get("mode"), header.get("revision"), header.get("overlay")) == (mode, revision, overlay)
+                      and all(header.get(key) == lane[key] for key in ("selected", "input", "evidence", "seconds")),
+                      "native-log-header-differs")
+              changed = paths(private / "changed-final.z") | paths(private / "untracked-final.z")
+              need(changed == known_paths, "unexpected-evidence-writes")
+              worktrees = read(private / "worktrees-final.z")
+              expected_main = b"worktree " + os.fsencode(os.getcwd())
+              need(worktrees is not None and [row for row in worktrees.split(b"\0") if row.startswith(b"worktree ")] == [expected_main]
+                  and read(private / "worktree-registry.txt") == b"no-registered-worktrees\n"
+                  and read(private / "worktree-temp.txt") == b"no-replay-checkouts\n", "remaining-replay-checkouts")
+              need(all(safe_output(data) for data in originals.values()), "native-output-withheld-for-safety")
+
+
+          sealed.mkdir(mode=0o700)
+          originals = {name: read(native / name) for name in names}
+          report = as_json(originals["tdd-check.json"])
+          result_lanes = lanes(report)
+          raw_exit = read(private / "canonical.exit", 16)
+          command_status = int(raw_exit) if raw_exit is not None and re.fullmatch(rb"[0-9]{1,3}\n", raw_exit) else None
+          result = {
+              "subject": subject,
+              "base": base,
+              "producer": red,
+              "phase": 3,
+              "canonical": True,
+              "accepted": False,
+              "nativeExit": command_status,
+              "lanes": {name: typed_lane(lane) for name, lane in result_lanes.items()},
+              "nativeOutput": {name: {"bytes": len(data), "sha256": sha(data)} if data is not None else None
+                               for name, data in originals.items()},
+          }
+          try:
+              success(report, result_lanes, originals, command_status)
+          except Reject as error:
+              result["reason"] = str(error)
+          except (AttributeError, KeyError, TypeError, ValueError, UnicodeError, RecursionError):
+              result["reason"] = "invalid-native-schema"
+          else:
+              result["accepted"] = True
+              result["assertions"] = 7
+              result["trackedOutputs"] = sorted(known_paths)
+              native_output = sealed / "native-phase"
+              native_output.mkdir(mode=0o700)
+              for name, data in originals.items():
+                  (native_output / name).write_bytes(data)
+
+          for name in ("identity.txt", "live-refs-before.tsv", "live-refs-after.tsv", "native-started.txt", "native-ended.txt"):
+              data = read(private / name, 16384)
+              if data is not None:
+                  (sealed / name).write_bytes(data)
+          browser_hashes = (private / "native-browsers.sha256").read_text().splitlines()
+          browser_hashes = [line.split(maxsplit=1)[0] for line in browser_hashes]
+          need(len(browser_hashes) == 2 and all(digest.fullmatch(line) for line in browser_hashes), "invalid-browser-hashes")
+          (sealed / "browser-binaries.sha256").write_text("\n".join(browser_hashes) + "\n")
+          (sealed / "verified-native.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+          PY
+          cd "$T015_SEALED"
+          find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >"$private/artifact-sums"
+          mv "$private/artifact-sums" SHA256SUMS
+          sha256sum --check --status SHA256SUMS
+
+      - name: Upload sealed comparable evidence
+        if: always() && steps.seal.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-t015-canonical-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/t015-sealed/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require semantic canonical pass
+        if: always() && steps.seal.outcome == 'success'
+        run: |
+          set -euo pipefail
+          jq -e '.accepted==true and .canonical==true' "$RUNNER_TEMP/t015-sealed/verified-native.json" >/dev/null
