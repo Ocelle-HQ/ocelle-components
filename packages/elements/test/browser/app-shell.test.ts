@@ -103,3 +103,66 @@ it.each(["light", "dark", "forced colours"] as const)("preserves the app pane se
     await Promise.all([browser.close(), server.close()]);
   }
 }, 120_000);
+
+it("projects one accessible brand badge and operates the built narrow shell under strict CSP", async () => {
+  const server = await serve(built);
+  const browser = await launch();
+  try {
+    const fixture = await visit(browser, server.origin, "app-shell.html", ["ocelle-elements.js", "app-shell.css", "app-shell.js"]);
+    const { page } = fixture;
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.getByRole("button", { name: "Show accessory specimen" }).click();
+    const shell = page.locator("#accessory-shell");
+    await expect.poll(() => page.evaluate(() => document.querySelector("ocelle-app-shell")?.tier)).toBe("narrow");
+    expect(await page.evaluate(() => window.innerWidth)).toBe(320);
+
+    const menu = shell.getByRole("button", { name: "Show navigation", exact: true });
+    const settings = shell.getByRole("button", { name: "Settings", exact: true });
+    const settingsHost = shell.locator("#settings");
+    const drawer = shell.getByRole("dialog", { name: "Projects navigation", exact: true });
+    const beforeShell = page.getByRole("button", { name: "Before shell", exact: true });
+    expect(await beforeShell.evaluate((element) => element.matches(":focus"))).toBe(true);
+    await page.keyboard.press("Tab");
+    expect(await menu.evaluate((element) => element.matches(":focus"))).toBe(true);
+    await page.keyboard.press("Enter");
+    await drawer.waitFor({ state: "visible" });
+    const plan = page.getByRole("link", { name: "Project plan", exact: true });
+    await plan.waitFor({ state: "visible" });
+    expect(await plan.evaluate((element) => element.matches(":focus"))).toBe(true);
+    await page.keyboard.press("Escape");
+    await drawer.waitFor({ state: "hidden" });
+    await expect.poll(() => menu.evaluate((element) => element.matches(":focus"))).toBe(true);
+    expect(await settingsHost.getAttribute("data-activations")).toBe("[]");
+    expect(await settingsHost.getAttribute("data-host-activations")).toBe("0");
+    await page.keyboard.press("Tab");
+    expect(await settings.evaluate((element) => element.matches(":focus"))).toBe(true);
+    await page.keyboard.press("Enter");
+    expect(await settingsHost.getAttribute("data-activations")).toBe('[{"trusted":true,"detail":0}]');
+    expect(await settingsHost.getAttribute("data-host-activations")).toBe("1");
+
+    const badge = await shell.evaluate((host) => {
+      const ownedBadge = host.querySelector("#brand-badge");
+      const bar = host.shadowRoot?.querySelector("ocelle-top-bar");
+      const slot = bar?.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="brand-accessory"]');
+      const assigned = slot?.assignedElements({ flatten: true });
+      const bounds = ownedBadge?.getBoundingClientRect();
+      return {
+        projectedOnce: assigned?.length === 1 && assigned[0] === ownedBadge,
+        rendered: bounds !== undefined && bounds.width > 0 && bounds.height > 0 && bounds.left >= 0 && bounds.right <= innerWidth,
+      };
+    });
+    const accessible = (await shell.ariaSnapshot()).split("\n").map((line) => line.trim());
+    expect(accessible.filter((line) => line === "- text: International Infrastructure Project Management Console")).toHaveLength(1);
+    expect(await fixture.finish()).toEqual(clean);
+    expect({
+      ...badge,
+      accessibleCount: accessible.filter((line) => line === "- text: Beta").length,
+    }, "the built narrow shell renders and exposes one projected brand badge").toEqual({
+      projectedOnce: true,
+      rendered: true,
+      accessibleCount: 1,
+    });
+  } finally {
+    await Promise.all([browser.close(), server.close()]);
+  }
+}, 120_000);
