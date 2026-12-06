@@ -73,6 +73,6 @@ export const PersonalDrawerOpen: StoryObj = { render: () => narrow("personal", p
 
 export const BrandAccessory: StoryObj = {
   render: () => `<div data-story="app-shell-narrow">${frame('layout="project"',
-    '<ocelle-pill-tag slot="brand-accessory" variant="badge" density="compact">Beta</ocelle-pill-tag>' + action + sidebar,
+    '<ocelle-pill-tag slot="brand-accessory" density="compact">Beta</ocelle-pill-tag>' + action + sidebar,
     overview, "Eine sehr lange Übersetzung des Produktnamens")}</div>`,
 };
