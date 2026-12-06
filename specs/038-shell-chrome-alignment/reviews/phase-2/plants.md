@@ -1,6 +1,6 @@
 # Phase 2 Plants
 
-- base: dc1028234733773ff2b9faee26164d052920407b
+- base: 2a8f34d132687511c2d0b85cb75810c58f160ba8
 - judged subject: `48580fd146fb02800acaaa6334f31d840c000940`
 - command: `pnpm run gate:plants -- --affected dc1028234733773ff2b9faee26164d052920407b`
 - exit: 0
