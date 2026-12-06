@@ -151,12 +151,12 @@ it("projects one accessible brand badge and operates the built narrow shell unde
         rendered: bounds !== undefined && bounds.width > 0 && bounds.height > 0 && bounds.left >= 0 && bounds.right <= innerWidth,
       };
     });
-    const accessible = (await shell.ariaSnapshot()).split("\n").map((line) => line.trim());
-    expect(accessible.filter((line) => line === "- text: International Infrastructure Project Management Console")).toHaveLength(1);
+    const accessible = (await fixtureDriver(page, fixture.log).axSubtree("accessory-shell")).filter((node) => node.role === "StaticText").map((node) => node.name);
+    expect(accessible.filter((line) => line === "International Infrastructure Project Management Console")).toHaveLength(1);
     expect(await fixture.finish()).toEqual(clean);
     expect({
       ...badge,
-      accessibleCount: accessible.filter((line) => line === "- text: Beta").length,
+      accessibleCount: accessible.filter((line) => line === "Beta").length,
     }, "the built narrow shell renders and exposes one projected brand badge").toEqual({
       projectedOnce: true,
       rendered: true,

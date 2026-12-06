@@ -9,6 +9,7 @@ import "./ocelle-icon.ts";
  * The application's brand, product name, host actions and optional navigation menu trigger.
  *
  * @tagname ocelle-top-bar
+ * @slot brand-accessory - Optional content shown beside the product name.
  * @slot actions - Host-owned controls, shown after the product name.
  * @csspart bar - The chrome container.
  * @csspart brand - The decorative rosette and product name.
@@ -31,7 +32,8 @@ export class OcelleTopBar extends LitElement {
     }
 
     :host([hidden]),
-    [part="actions"][hidden] {
+    [part="actions"][hidden],
+    .brand-accessory[hidden] {
       display: none;
     }
 
@@ -58,9 +60,14 @@ export class OcelleTopBar extends LitElement {
     }
 
     .product {
+      min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .brand-accessory {
+      flex: none;
     }
 
     [part="actions"] {
@@ -151,6 +158,7 @@ export class OcelleTopBar extends LitElement {
         <div part="brand">
           <ocelle-brand-mark ground="chrome"></ocelle-brand-mark>
           <span class="product">${this.productName}</span>
+          <span class="brand-accessory" ?hidden=${this.#slots.empty("brand-accessory")}><slot name="brand-accessory"></slot></span>
         </div>
         <div part="actions" ?hidden=${this.#slots.empty("actions")}><slot name="actions"></slot></div>
       </div>

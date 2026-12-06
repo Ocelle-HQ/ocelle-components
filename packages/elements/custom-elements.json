@@ -656,6 +656,10 @@
               "name": "skip-link"
             },
             {
+              "description": "Optional content shown beside the top bar's product name.",
+              "name": "brand-accessory"
+            },
+            {
               "description": "The top bar's host-owned actions.",
               "name": "actions"
             },
@@ -7021,6 +7025,10 @@
           ],
           "name": "OcelleTopBar",
           "slots": [
+            {
+              "description": "Optional content shown beside the product name.",
+              "name": "brand-accessory"
+            },
             {
               "description": "Host-owned controls, shown after the product name.",
               "name": "actions"

@@ -96,4 +96,16 @@ describe("app shell projected brand accessory", () => {
       await driver.viewport(1280, 800);
     }
   });
+
+  it("shows a populated badge beside the product when another assigned accessory is empty", async () => {
+    await driver.mount(`<ocelle-app-shell id="shell" product-name="Kitty Dashboard">
+      <span slot="brand-accessory"></span><span id="badge" slot="brand-accessory">Beta</span>
+    </ocelle-app-shell>`);
+
+    const badge = required(document.getElementById("badge"));
+    expect(badge.getBoundingClientRect().width, "the populated accessory is visible beside an empty assignment").toBeGreaterThan(0);
+    const tree = await driver.ariaSnapshot("shell", "ocelle-top-bar");
+    expect(tree).toContain("Kitty Dashboard");
+    expect(tree.match(/\bBeta\b/g)).toHaveLength(1);
+  });
 });
