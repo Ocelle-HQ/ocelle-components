@@ -1,0 +1,524 @@
+name: Shell 038 T014 exact filled brand accessory evidence
+on:
+  push:
+    branches: [ci/038-t014-brand-accessory-evidence-r2]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SUBJECT: 9f1fac53a4d4ee168feb7bbcce02f8549c74b0a2
+  SUBJECT_TREE: 448c560a0b90dd55dd5eb907b9cc270e5b238920
+  PREVIOUS_STORY: fa993d3562ae2beed54f3dc2b8f9bf23fbf1b13d
+  MISSION_HEAD: 959c961aaa64da19d3e9317d1df6aa69325d9711
+  PHASE_BASE: 63a175e470887ef2de4bd5c54182853967d54e98
+  ARCHIVE_HEAD: 549d641568744387968d12af04f77bbb4a25ef05
+  ARCHIVE_TREE: 358d651e5739db1d51a8fc4770cfc4e5e801c7f2
+  ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-current-main
+  MAIN_HEAD: a67dcbe9ee18c51379820acb6bb32490f14ae07c
+  CARRIER_REF: refs/heads/ci/038-t014-brand-accessory-evidence-r2
+  CARRIER_PATH: .github/workflows/shell-038-t014-brand-accessory-evidence-r2.yml
+  CAPTURE_IMAGE: mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0
+jobs:
+  evidence:
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.actor == 'MOES-Media' && github.run_attempt == 1 && github.event.created == true
+    name: Shell T014 exact ${{ matrix.arm }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [capture, axe-index]
+    env:
+      ARM: ${{ matrix.arm }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind exact first-push carrier
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REPOSITORY_ID" = 1442951599
+          test "$GITHUB_ACTOR" = MOES-Media
+          test "$GITHUB_ACTOR_ID" = 34285209
+          test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+          jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+            .after==$sha and .ref==$ref and .before=="0000000000000000000000000000000000000000"
+            and .created==true and .deleted==false and .forced==false
+            and .repository.full_name=="Ocelle-HQ/ocelle-components" and .repository.id==1442951599
+            and .sender.login=="MOES-Media" and .sender.id==34285209
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_PATH@$CARRIER_REF"
+          parents=$(git rev-list --parents -1 HEAD) || exit 1
+          test "$parents" = "$GITHUB_SHA $SUBJECT"
+          delta=$(git diff --name-status "$SUBJECT" HEAD) || exit 1
+          test "$delta" = "$(printf 'A\t%s' "$CARRIER_PATH")"
+          workflow_blob=$(git rev-parse "$GITHUB_SHA:$CARRIER_PATH") || exit 1
+          checked_blob=$(git hash-object --no-filters "$CARRIER_PATH") || exit 1
+          test "$checked_blob" = "$workflow_blob"
+          receipt="$RUNNER_TEMP/t014-receipt"
+          mkdir -m 700 "$receipt" "$RUNNER_TEMP/t014-private"
+          printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$workflow_blob" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$ARM" "$SUBJECT" "$SUBJECT_TREE" "$CARRIER_REF" "$MISSION_HEAD" "$PHASE_BASE" >"$receipt/identity.txt"
+          cat >"$RUNNER_TEMP/t014-pins" <<'PINS'
+          set -euo pipefail
+          expected=$(printf '%s\t%s\n' "$MAIN_HEAD" refs/heads/main "$MISSION_HEAD" refs/heads/038-shell-chrome-alignment \
+            "$ARCHIVE_HEAD" "$ARCHIVE_REF" "$GITHUB_SHA" "$CARRIER_REF" | LC_ALL=C sort -k2,2)
+          actual=$(git ls-remote origin refs/heads/main refs/heads/038-shell-chrome-alignment "$ARCHIVE_REF" "$CARRIER_REF" | LC_ALL=C sort -k2,2) || exit 1
+          test "$actual" = "$expected"
+          printf '%s\n' "$actual"
+          PINS
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 9f1fac53a4d4ee168feb7bbcce02f8549c74b0a2
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind exact story-only subject and previous census
+        id: bind
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t014-receipt"
+          found=$(git rev-parse HEAD HEAD^{tree}) || exit 1
+          test "$found" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          found=$(git rev-list --parents -1 HEAD) || exit 1
+          test "$found" = "$SUBJECT $PREVIOUS_STORY"
+          found=$(git rev-list --parents -1 "$PREVIOUS_STORY") || exit 1
+          test "$found" = "$PREVIOUS_STORY $MISSION_HEAD"
+          git diff --name-status "$PREVIOUS_STORY" HEAD >"$receipt/filled-variant-delta.tsv" || exit 1
+          printf 'M\t%s\n' storybook/stories/app-shell.stories.ts storybook/stories/top-bar.stories.ts | cmp - "$receipt/filled-variant-delta.tsv"
+          python3 - "$PREVIOUS_STORY" "$SUBJECT" <<'PY_VARIANT'
+          import subprocess,sys
+          before,after=sys.argv[1:]
+          for name in ("storybook/stories/app-shell.stories.ts","storybook/stories/top-bar.stories.ts"):
+              prior=subprocess.check_output(["git","show",f"{before}:{name}"])
+              actual=subprocess.check_output(["git","show",f"{after}:{name}"])
+              badge=b'<ocelle-pill-tag slot="brand-accessory" variant="badge" density="compact">Beta</ocelle-pill-tag>'
+              assert prior.count(badge)==1
+              assert actual==prior.replace(badge,badge.replace(b' variant="badge"',b'',1))
+          PY_VARIANT
+          found=$(git rev-parse "$ARCHIVE_HEAD^{tree}") || exit 1
+          test "$found" = "$ARCHIVE_TREE"
+          git merge-base --is-ancestor "$PHASE_BASE" "$MISSION_HEAD"
+          test "$(cat specs/038-shell-chrome-alignment/reviews/phase-3/base.sha)" = "$PHASE_BASE"
+          author=$(git show -s --format='%an <%ae>' HEAD) || exit 1
+          signoff=$(git show -s --format='%(trailers:key=Signed-off-by,valueonly)' HEAD) || exit 1
+          test -n "$author"
+          test "$author" = "$signoff"
+          git diff --name-status "$MISSION_HEAD" HEAD >"$receipt/story-delta.tsv" || exit 1
+          printf 'M\t%s\n' storybook/stories/app-shell.stories.ts storybook/stories/top-bar.stories.ts | cmp - "$receipt/story-delta.tsv"
+          git ls-tree HEAD -- pnpm-lock.yaml .node-version .github/actions/setup/action.yml storybook/visual/container.json storybook/baselines \
+            storybook/stories/top-bar.stories.ts storybook/stories/app-shell.stories.ts >"$receipt/source-tree.tsv"
+          for input in pnpm-lock.yaml .node-version .github/actions/setup/action.yml storybook/visual/container.json storybook/baselines; do
+            found=$(git rev-parse "HEAD:$input") || exit 1
+            inherited=$(git rev-parse "$MISSION_HEAD:$input") || exit 1
+            test "$found" = "$inherited"
+          done
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-before.z" || exit 1
+          test ! -s "$receipt/status-before.z"
+          git ls-files --stage -z >"$RUNNER_TEMP/t014-private/index-before.z" || exit 1
+          bash "$RUNNER_TEMP/t014-pins" >"$receipt/live-before.tsv"
+          git ls-tree -r --name-only HEAD storybook/baselines >"$receipt/previous-baselines.txt" || exit 1
+      - name: Allocate hosted disk for the historical capture tools
+        if: matrix.arm == 'capture'
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+      - uses: ./.github/actions/setup
+      - name: Run stock two-engine generation
+        if: matrix.arm == 'capture'
+        timeout-minutes: 70
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t014-receipt"
+          private="$RUNNER_TEMP/t014-private"
+          for variable in DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH \
+            CONTAINER_HOST CONTAINER_CONNECTION CONTAINERS_CONF CONTAINERS_CONF_OVERRIDE PODMAN_CONNECTIONS_CONF; do
+            test -z "${!variable-}"
+          done
+          test "$(docker context show)" = default
+          test "$(docker context inspect default --format '{{(index .Endpoints "docker").Host}}')" = unix:///var/run/docker.sock
+          read -r remote podman_server < <(podman info --format '{{.Host.ServiceIsRemote}} {{.Version.Version}}')
+          test "$remote" = false
+          test -n "$podman_server"
+          disk=$(df -PB1 /tmp | awk 'NR==2 {print $4}') || exit 1
+          [[ "$disk" =~ ^[0-9]+$ ]]
+          test "$disk" -ge 12000000000
+          cp storybook/visual/container.json "$receipt/container.json"
+          test "$(jq -er '.image+"@"+.digest' "$receipt/container.json")" = "$CAPTURE_IMAGE"
+          test "$(jq -er '.platform' "$receipt/container.json")" = linux/amd64
+          { docker --version; docker version --format '{{.Server.Version}}'; podman --version; skopeo --version; } >"$receipt/engines.txt"
+          status=0
+          pnpm run visual:update -- --engine both >"$private/capture.stdout" 2>"$private/capture.stderr" || status=$?
+          printf '%s\n' "$status" >"$receipt/capture.exit"
+          test "$status" = 0
+          git diff --quiet --exit-code HEAD
+          git ls-files --others --exclude-standard | LC_ALL=C sort >"$receipt/writes.txt"
+          printf 'storybook/baselines/elements-ocelle-%s--brand-accessory.%s.png\n' app-shell dark app-shell light top-bar dark top-bar light |
+            cmp - "$receipt/writes.txt"
+          mkdir "$receipt/baselines"
+          while IFS= read -r file; do
+            test -f "$file" && test ! -L "$file"
+            cp -- "$file" "$receipt/baselines/"
+          done <"$receipt/writes.txt"
+          skopeo inspect --raw "docker://$CAPTURE_IMAGE" >"$receipt/pin-manifest.json"
+          printf '%s  %s\n' "${CAPTURE_IMAGE##*@sha256:}" "$receipt/pin-manifest.json" | sha256sum --check
+          docker image inspect "$CAPTURE_IMAGE" >"$private/docker-image.json"
+          podman image inspect "$CAPTURE_IMAGE" >"$private/podman-image.json"
+          python3 - "$receipt" "$private" "$CAPTURE_IMAGE" <<'PY'
+          import hashlib, json, re, struct, sys
+          from pathlib import Path
+          out, private = map(Path, sys.argv[1:3])
+          reference = sys.argv[3]
+          config = json.loads((out/"pin-manifest.json").read_bytes())["config"]["digest"]
+          engines = {}
+          for engine in ("docker", "podman"):
+              image, = json.loads((private/f"{engine}-image.json").read_bytes())
+              assert (image["Os"], image["Architecture"]) == ("linux", "amd64")
+              assert image["Id"].removeprefix("sha256:") == config.removeprefix("sha256:")
+              assert reference in image["RepoDigests"]
+              engines[engine] = {"os":"linux","arch":"amd64","config":config,"reference":reference}
+          entries = []
+          for file in sorted((out/"baselines").glob("*.png")):
+              data = file.read_bytes()
+              assert 24 < len(data) <= 8_388_608
+              assert data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR"
+              assert struct.unpack(">II", data[16:24]) == (1280,800)
+              entries.append({"file":file.name,"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),
+                              "width":1280,"height":800})
+          assert len(entries)==4
+          summary=[line for line in (private/"capture.stdout").read_text().splitlines() if line.startswith("baselines: wrote ")]
+          assert len(summary)==1
+          totals=re.fullmatch(r"baselines: wrote 4 files \(4 added, 0 changed, 0 removed\), ([0-9]+) bytes in total",summary[0])
+          assert totals is not None
+          assert int(totals[1])==sum(p["bytes"] for p in entries)
+          (out/"capture.json").write_text(json.dumps({"engines":engines,"pngs":entries,
+              "nativeSummary":summary[0]},indent=2)+"\n")
+          PY
+      - name: Run stock build and Axe
+        if: matrix.arm == 'axe-index'
+        timeout-minutes: 60
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t014-receipt"
+          private="$RUNNER_TEMP/t014-private"
+          test -z "${OCELLE_CHROMIUM_PATH-}"
+          test -z "${NODE_OPTIONS-}"
+          status=0
+          pnpm run gate:storybook-build >"$private/build.stdout" 2>"$private/build.stderr" || status=$?
+          printf '%s\n' "$status" >"$receipt/build.exit"
+          test "$status" = 0
+          test -s storybook/dist/index.json
+          cp storybook/dist/index.json "$private/build-index.json"
+          status=0
+          DEBUG=pw:browser pnpm run gate:axe >"$private/axe.stdout" 2>"$private/axe.stderr" || status=$?
+          printf '%s\n' "$status" >"$receipt/axe.exit"
+          test "$status" = 0
+          python3 - "$receipt" "$private" <<'PY'
+          from pathlib import Path
+          import json,re,sys
+          receipt, private=map(Path,sys.argv[1:])
+          launches=re.findall(r"<launching>\s+(\S+)",(private/"axe.stderr").read_text())
+          assert len(launches)==1
+          browser=Path(launches[0])
+          assert browser.is_absolute() and "chromium_headless_shell-1248" in browser.parts and browser.name=="chrome-headless-shell"
+          (private/"browser-path.txt").write_text(str(browser)+"\n")
+          for mode, pattern in (("build",r"storybook-build: built ([1-9][0-9]*) stories"),
+             ("axe",r"axe: ([1-9][0-9]*) story-theme runs, 0 serious or critical; (?:[0-9]+ notes \([0-9]+ incomplete, [0-9]+ excepted\)|no other finding)")):
+              summaries=[line for line in (private/f"{mode}.stdout").read_text().splitlines() if re.fullmatch(pattern,line)]
+              assert len(summaries)==1
+              (receipt/f"{mode}-summary.txt").write_text(summaries[0]+"\n")
+          PY
+          browser=$(cat "$private/browser-path.txt")
+          test -x "$browser"
+          sha256sum "$browser" | cut -d ' ' -f 1 >"$receipt/browser.sha256"
+      - name: Compare stock render with accessory-free controls
+        if: matrix.arm == 'axe-index'
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t014-receipt"
+          private="$RUNNER_TEMP/t014-private"
+          browser=$(cat "$private/browser-path.txt")
+          printf '%s  %s\n' "$(cat "$receipt/browser.sha256")" "$browser" | sha256sum --check --status
+          status=0
+          node --input-type=module - "$browser" >"$private/geometry.stdout" 2>"$private/geometry.stderr" <<'JS' || status=$?
+          import assert from "node:assert/strict";
+          import { resolve } from "node:path";
+          import { chromium } from "playwright";
+          import { contextOptions } from "./gates/lib/capture-plan.ts";
+          import { openStory, settle, waitForRender } from "./gates/lib/story-page.ts";
+          import { serve } from "./gates/lib/storybook-serve.ts";
+          import { themes } from "./gates/lib/visual-verdict.ts";
+          const executablePath = process.argv[2];
+          const dist = resolve("storybook/dist");
+          const server = await serve(dist);
+          const targets = [
+            ["top-bar","brand-accessory",true], ["top-bar","narrow",false],
+            ["app-shell","brand-accessory",true], ["app-shell","project-narrow",false],
+          ];
+          const records = [];
+          try {
+            const browser = await chromium.launch({ executablePath });
+            try {
+              for (const [component, variant, required] of targets) for (const theme of themes) {
+                const context = await browser.newContext(contextOptions(theme));
+                try {
+                  const story = `elements-ocelle-${component}--${variant}`;
+                  const { page } = await openStory(context, server.origin, dist, story, theme);
+                  const render = await waitForRender(page);
+                  assert.equal(render.ready, true);
+                  await page.evaluate(async () => { await document.fonts.ready; });
+                  await settle(page);
+                  const settings = page.getByRole("button", { name: "Settings", exact: true });
+                  assert.equal(await settings.count(), 1);
+                  assert.equal(await settings.isVisible(), true);
+                  const measured = await page.evaluate((component) => {
+                    const hosts = [...document.querySelectorAll(`ocelle-${component}`)];
+                    const host = hosts[0];
+                    const slots = host ? [...host.querySelectorAll(":scope > [slot='brand-accessory']")] : [];
+                    const box = (el) => {
+                      const { x, y, width, height } = el.getBoundingClientRect();
+                      return { x, y, width, height };
+                    };
+                    const badge = slots[0];
+                    const bar = component === "top-bar" ? host : host?.shadowRoot?.querySelector("ocelle-top-bar");
+                    const product = bar?.shadowRoot?.querySelector(".product");
+                    const menu = bar?.shadowRoot?.querySelector("button");
+                    const wrapper = host?.parentElement;
+                    const accessoryWrapper = bar?.shadowRoot?.querySelector(".brand-accessory");
+                    const flatAssigned = [...(bar?.shadowRoot?.querySelector("slot[name='brand-accessory']")?.assignedElements({flatten:true}) ?? [])];
+                    return {
+                      viewport: { width: innerWidth, height: innerHeight },
+                      hosts: hosts.length, accessories: slots.length,
+                      host: host ? box(host) : null,
+                      badge: badge ? box(badge) : null,
+                      wrapper: wrapper ? box(wrapper) : null,
+                      overflow: wrapper ? Math.max(0, wrapper.scrollWidth - wrapper.clientWidth) : null,
+                      product: product ? { text:product.textContent, ...box(product) } : null,
+                      menu: menu ? box(menu) : null,
+                      accessoryWrapperHidden: accessoryWrapper?.hidden ?? null,
+                      forwarded: badge?.assignedSlot?.assignedSlot?.name ?? null,
+                      flattenedAccessoryMatches: badge ? flatAssigned.length === 1 && flatAssigned[0] === badge : flatAssigned.length === 0,
+                      renderedText: badge ? badge.innerText.trim() : null,
+                      assigned: badge ? badge.assignedSlot?.name ?? null : null,
+                    };
+                  }, component);
+                  assert.deepEqual(measured.viewport, { width:1280, height:800 });
+                  assert.equal(measured.hosts,1);
+                  assert.equal(measured.accessories,Number(required));
+                  assert.ok(Math.abs(measured.wrapper.width - 320) <= 0.5);
+                  assert.ok(Math.abs(measured.host.width - 288) <= 0.5);
+                  assert.ok(Math.abs(measured.host.x - measured.wrapper.x - 16) <= 0.5);
+                  assert.ok(Math.abs(measured.wrapper.x + measured.wrapper.width - measured.host.x - measured.host.width - 16) <= 0.5);
+                  assert.ok(measured.flattenedAccessoryMatches);
+                  assert.ok(measured.overflow <= 1);
+                  assert.ok(measured.menu.width > 0 && measured.menu.height > 0);
+                  assert.equal(measured.accessoryWrapperHidden,!required);
+                  if (required) {
+                    const {host,badge,renderedText,assigned}=measured;
+                    assert.ok(badge.width > 0 && badge.height > 0);
+                    assert.equal(renderedText,"Beta");
+                    assert.equal(assigned,"brand-accessory");
+                    assert.equal(measured.forwarded,component==="app-shell"?"brand-accessory":null);
+                    assert.equal(measured.product.text,"Eine sehr lange Übersetzung des Produktnamens");
+                    assert.ok(measured.product.x+measured.product.width <= badge.x+0.5);
+                    assert.ok(badge.x >= host.x - 0.5 && badge.y >= host.y - 0.5 &&
+                      badge.x+badge.width <= host.x+host.width+0.5 && badge.y+badge.height <= host.y+host.height+0.5);
+                  }
+                  const {product,...geometry}=measured;
+                  records.push({story,theme,required,...geometry,product:{
+                    x:product.x,y:product.y,width:product.width,height:product.height,
+                    longNameRetained:product.text==="Eine sehr lange Übersetzung des Produktnamens",
+                  }});
+                } finally { await context.close(); }
+              }
+            } finally { await browser.close(); }
+          } finally { await server.close(); }
+          assert.equal(records.length,8);
+          console.log(JSON.stringify(records,null,2));
+          JS
+          printf '%s\n' "$status" >"$receipt/geometry.exit"
+          test "$status" = 0
+          test -s "$private/geometry.stdout"
+          test "$(wc -c <"$private/geometry.stdout")" -le 16384
+          cp "$private/geometry.stdout" "$receipt/geometry.json"
+      - name: Check stock built-package CSP with positive selected output
+        if: matrix.arm == 'axe-index'
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t014-receipt"
+          private="$RUNNER_TEMP/t014-private"
+          status=0
+          pnpm --filter "./packages/*" -r build >"$private/packages.stdout" 2>"$private/packages.stderr" || status=$?
+          printf '%s\n' "$status" >"$receipt/packages.exit"
+          test "$status" = 0
+          node --input-type=module - >"$receipt/csp-output.sha256" <<'JS'
+          import assert from "node:assert/strict";
+          import { createHash } from "node:crypto";
+          import { readdir, readFile } from "node:fs/promises";
+          import { join } from "node:path";
+          import { filePaths } from "./gates/lib/entries.ts";
+          import { selectOutput } from "./gates/bin/csp.ts";
+          const cwd = process.cwd();
+          const entries = await readdir(join(cwd, "packages"), { recursive: true, withFileTypes: true });
+          const outputs = selectOutput(filePaths(entries, cwd));
+          assert.ok(outputs.length > 0 && outputs.length <= 200);
+          assert.deepEqual([...new Set(outputs.map((path) => path.split("/")[1]))].sort(),["elements","styles","tokens"]);
+          for (const path of outputs) {
+            assert.match(path,/^packages\/(elements|styles|tokens)\/dist\/[a-zA-Z0-9._/-]+$/u);
+            const digest = createHash("sha256").update(await readFile(path)).digest("hex");
+            console.log(digest + "  " + path);
+          }
+          JS
+          status=0
+          pnpm run gate:csp >"$private/csp.stdout" 2>"$private/csp.stderr" || status=$?
+          printf '%s\n' "$status" >"$receipt/csp.exit"
+          test "$status" = 0
+          count=$(wc -l <"$receipt/csp-output.sha256") || exit 1
+          grep -Fx "csp: $count files checked, no finding" "$private/csp.stdout" >"$receipt/csp-summary.txt"
+          sha256sum --check --status "$receipt/csp-output.sha256"
+      - name: Bind built census and exact final custody
+        id: seal
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t014-receipt"
+          private="$RUNNER_TEMP/t014-private"
+          test -s storybook/dist/index.json
+          python3 - "$receipt" "$private" "$ARM" <<'PY'
+          from pathlib import Path
+          import json,re,sys
+          out, private=map(Path,sys.argv[1:3])
+          arm=sys.argv[3]
+          expected={f"elements-ocelle-{c}--brand-accessory":f"./stories/{c}.stories.ts" for c in ("top-bar","app-shell")}
+          pairs={}
+          for line in (out/"previous-baselines.txt").read_text().splitlines():
+              m=re.fullmatch(r"storybook/baselines/(.+)\.(dark|light)\.png",line)
+              assert m is not None
+              pairs.setdefault(m[1],[]).append(m[2])
+          assert len(pairs)==420 and all(sorted(p)==["dark","light"] for p in pairs.values())
+          assert not (pairs.keys() & expected.keys())
+          def projections(path):
+              entries=json.loads(path.read_bytes())["entries"]
+              stories={}
+              for key, entry in entries.items():
+                  if entry["type"]!="story":
+                      continue
+                  assert key==entry["id"] and re.fullmatch(r"[a-z0-9-]+",key)
+                  assert re.fullmatch(r"\./[a-zA-Z0-9_.\-/]+",entry["importPath"])
+                  assert ".." not in Path(entry["importPath"]).parts
+                  stories[key]=entry["importPath"]
+              return stories
+          actual=projections(Path("storybook/dist/index.json"))
+          assert actual.keys()==pairs.keys()|expected.keys()
+          assert all(actual[k]==p for k,p in expected.items())
+          if arm=="axe-index":
+              assert actual==projections(private/"build-index.json")
+              assert (out/"build-summary.txt").read_text().strip()==f"storybook-build: built {len(actual)} stories"
+              assert (out/"axe-summary.txt").read_text().startswith(f"axe: {2*len(actual)} story-theme runs, 0 serious or critical; ")
+          payload={"historicalStories":len(pairs),"stories":len(actual),"storyThemes":2*len(actual),
+                   "newStories":expected,"storyIds":sorted(actual)}
+          (out/"index-census.json").write_text(json.dumps(payload,indent=2)+"\n")
+          PY
+          found=$(git rev-parse HEAD HEAD^{tree}) || exit 1
+          test "$found" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          git diff --quiet --exit-code HEAD
+          git ls-files --stage -z >"$private/index-after.z" || exit 1
+          cmp "$private/index-before.z" "$private/index-after.z"
+          git ls-files --others --exclude-standard | LC_ALL=C sort >"$receipt/final-writes.txt"
+          if [[ "$ARM" = capture ]]; then
+            cmp "$receipt/writes.txt" "$receipt/final-writes.txt"
+          else
+            test ! -s "$receipt/final-writes.txt"
+          fi
+          bash "$RUNNER_TEMP/t014-pins" >"$receipt/live-after.tsv"
+          cmp "$receipt/live-before.tsv" "$receipt/live-after.tsv"
+          python3 - "$receipt" "$private" "$ARM" <<'PY'
+          from hashlib import file_digest
+          from pathlib import Path
+          import json,sys
+          root,private=map(Path,sys.argv[1:3])
+          arm=sys.argv[3]
+          common={"identity.txt","story-delta.tsv","filled-variant-delta.tsv","source-tree.tsv","status-before.z","live-before.tsv",
+                  "live-after.tsv","previous-baselines.txt","index-census.json","final-writes.txt"}
+          expected_png={f"baselines/elements-ocelle-{c}--brand-accessory.{t}.png" for c in ("app-shell","top-bar") for t in ("dark","light")}
+          extra=({"capture.exit","container.json","engines.txt","pin-manifest.json","writes.txt","capture.json"}|expected_png
+                 if arm=="capture" else {"build.exit","axe.exit","build-summary.txt","axe-summary.txt","browser.sha256",
+                      "geometry.json","geometry.exit","packages.exit","csp.exit","csp-output.sha256","csp-summary.txt"})
+          actual=set()
+          for p in root.rglob("*"):
+              assert not p.is_symlink()
+              if p.is_file():
+                  name=str(p.relative_to(root))
+                  actual.add(name)
+                  assert p.stat().st_size <= (8_388_608 if name in expected_png else 131_072)
+              else:
+                  assert p.is_dir() and p==root/"baselines" and arm=="capture"
+          assert actual==common|extra,(actual-(common|extra),(common|extra)-actual)
+          records={}
+          for stage in (("capture",) if arm=="capture" else ("build","axe","geometry","packages","csp")):
+              records[stage]={}
+              for stream in ("stdout","stderr"):
+                  p=private/f"{stage}.{stream}"
+                  assert p.is_file() and not p.is_symlink()
+                  with p.open("rb") as source:
+                      records[stage][stream]={"bytes":p.stat().st_size,"sha256":file_digest(source,"sha256").hexdigest()}
+          (root/"raw-stream-digests.json").write_text(json.dumps(records,indent=2)+"\n")
+          PY
+          cd "$receipt"
+          find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >"$private/SHA256SUMS"
+          mv "$private/SHA256SUMS" SHA256SUMS
+          sha256sum --check --status SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: success() && steps.seal.outcome == 'success'
+        with:
+          name: shell-038-t014-brand-accessory-r2-${{ matrix.arm }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/t014-receipt/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain qualified failure metadata
+        if: failure() && steps.bind.outcome == 'success'
+        id: diagnostics
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t014-receipt"
+          private="$RUNNER_TEMP/t014-private"
+          failed="$RUNNER_TEMP/t014-diagnostic"
+          mkdir -m 700 "$failed"
+          cp "$receipt/identity.txt" "$receipt/live-before.tsv" "$failed/"
+          python3 - "$receipt" "$private" "$failed" <<'PY'
+          from hashlib import file_digest
+          from pathlib import Path
+          import json,sys
+          receipt,private,failed=map(Path,sys.argv[1:])
+          files={}
+          for stage in ("capture","build","axe","geometry","packages","csp"):
+              exit_path=receipt/f"{stage}.exit"
+              status=exit_path.read_text().strip() if exit_path.is_file() else None
+              assert status is None or status.isdecimal()
+              records={}
+              for stream in ("stdout","stderr"):
+                  path=private/f"{stage}.{stream}"
+                  if not path.is_file() or path.is_symlink(): continue
+                  with path.open("rb") as source:
+                      records[stream]={"bytes":path.stat().st_size,"sha256":file_digest(source,"sha256").hexdigest()}
+              files[stage]={"status":status,"streams":records}
+          (failed/"diagnostic.json").write_text(json.dumps({"diagnosticOnly":True,"rawStreamsUploaded":False,"stages":files},indent=2)+"\n")
+          PY
+          cd "$failed"
+          sha256sum -- diagnostic.json identity.txt live-before.tsv >SHA256SUMS
+          sha256sum --check --status SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: failure() && steps.diagnostics.outcome == 'success'
+        with:
+          name: shell-038-t014-brand-accessory-r2-${{ matrix.arm }}-diagnostic-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/t014-diagnostic/
+          if-no-files-found: error
+          retention-days: 7
