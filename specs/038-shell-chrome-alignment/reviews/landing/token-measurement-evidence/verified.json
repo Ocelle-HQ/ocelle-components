@@ -1,0 +1,54 @@
+{
+  "artifact": 16016453386,
+  "measurement": {
+    "carrier": "eba5644ffb5c00bc83e3bc98eab52c001ee4800d",
+    "job": 146294648285,
+    "members": {
+      "catalogue": 334,
+      "members": [
+        "visual/fail-token-changed"
+      ],
+      "of": 77,
+      "shard": 41
+    },
+    "missing": [],
+    "nativeBytesReconstructed": true,
+    "observed": 367,
+    "prior": 366,
+    "provisionalMeasurementOnly": true,
+    "roster": {
+      "indexSha256": "841c176e0f98488c61bf4dd4b5d575903347a47921e6f9bd6b467db73ec3da85",
+      "stories": 448,
+      "storyIdsSha256": "0ff2dac03c0cbc10187385e9c121039335f19f1dc6ad15eab8df90c7d688e89d",
+      "storyThemes": 896,
+      "trackedPngTreeListingSha256": "b7b97a3c042c932570d9da3c902a132ab129e2301b48022d939393b577422938"
+    },
+    "run": 47716733400,
+    "seconds": 1382.8,
+    "stockExit": 1,
+    "subject": "85f68337533649b10c7ab5416916115dc0ff3204",
+    "unexpected": [
+      {
+        "location": "elements-ocelle-app-shell--brand-accessory/light",
+        "rule": "differs"
+      }
+    ],
+    "zipSha256": "b6e657f274b0455614a1f186f8f98409094bfc4065faf5e8170ca67290020e1e"
+  },
+  "memberSha256": {
+    "engines.tsv": "6db0fc4929265629ac0e7702c5bfab5826615f35d6fc688f640c79271205c283",
+    "identity.txt": "26c2ad281d68a79769d53a9b4a3a9d12b129ccfe2cc1475db083e2f01fe040be",
+    "live-after.tsv": "9c07f36b451c7a578b6cf65df599b7eb976786ae9ec895ec284cec9807775df8",
+    "live-before.tsv": "9c07f36b451c7a578b6cf65df599b7eb976786ae9ec895ec284cec9807775df8",
+    "membership.json": "09046ccf4a2575c60e46f79e89dda4260b7273303f2956a7d79e5c0491fcf67e",
+    "observation.json": "b5ab64e1c134b989404d69d83bc737a7dbf8d73795a7b24d270b9a2971262c68",
+    "roster.json": "e5698f2212fc3f866079b3a5029c6b50e30cf31bc64d4ce5b29a3e76b20deb0a",
+    "tracked-inputs.tsv": "b914c46f3da01bcf42e2517015701b2fe59fd6838c6a175a5b432de2196ca44c"
+  },
+  "oldSha256": "a43842b8b4658dbd0bd7614db9cade16adfc9893ba4e725b0ab8d7389d78ea87",
+  "path": "gates/plants/visual/fail-token-changed/plant.json",
+  "pinnedMain": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "provisionalSubject": "85f68337533649b10c7ab5416916115dc0ff3204",
+  "updatedSha256": "f32d6257a08f15933754f41dba48a0c1899d33e8d7f272a303a04728a929f8fc",
+  "zipBytes": 3743
+}
