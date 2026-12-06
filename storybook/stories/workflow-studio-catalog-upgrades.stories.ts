@@ -1,0 +1,19 @@
+import type { Meta, StoryObj } from "@storybook/html-vite";
+import "../../packages/elements/src/ocelle-action-row.ts";
+import "../../packages/elements/src/ocelle-button.ts";
+import "../../packages/elements/src/ocelle-code-block.ts";
+import "../../packages/elements/src/ocelle-dialog.ts";
+import "../../packages/elements/src/ocelle-fact.ts";
+import "../../packages/elements/src/ocelle-facts.ts";
+import "../../packages/elements/src/ocelle-form-select.ts";
+import "../../packages/elements/src/ocelle-list-detail.ts";
+import "../../packages/elements/src/ocelle-notice.ts";
+import { renderWorkflowStudioCatalogUpgrades } from "./workflow-studio-catalog-upgrades.ts";
+import "./workflow-studio.css";
+
+const meta: Meta = { title: "Workflow Studio/Catalog upgrades" };
+export default meta;
+
+export const Journey: StoryObj = {
+  render: () => renderWorkflowStudioCatalogUpgrades().root,
+};

@@ -1,5 +1,7 @@
 # Run summaries
 
+Browse the [run summaries directory](./) on GitHub or open this directory in a local checkout to find all runs. Each publication adds or updates its own Markdown file. The links below preserve the catalog from before this change.
+
 * [001-repository-foundation](001-repository-foundation.md) - Review rounds, findings and TDD checks per phase of 001-repository-foundation, generated from its review files
 * [002-design-tokens](002-design-tokens.md) - Review rounds, findings and TDD checks per phase of 002-design-tokens, generated from its review files
 * [003-base-styles](003-base-styles.md) - Review rounds, findings and TDD checks per phase of 003-base-styles, generated from its review files
@@ -22,6 +24,13 @@
 * [029-workflow-canvas](029-workflow-canvas.md) - Review rounds, findings and TDD checks per phase of 029-workflow-canvas, generated from its review files
 * [031-change-list-discovery](031-change-list-discovery.md) - Review rounds, findings and TDD checks per phase of 031-change-list-discovery, generated from its review files
 * [033-pane-step-indicator](033-pane-step-indicator.md) - Review rounds, findings and TDD checks per phase of 033-pane-step-indicator, generated from its review files
+* [039-workflow-studio-compositions](039-workflow-studio-compositions.md) - Review rounds, findings and TDD checks per phase of 039-workflow-studio-compositions, generated from its review files
+* [040-chrome-glyphs-initials](040-chrome-glyphs-initials.md) - Review rounds, findings and TDD checks per phase of 040-chrome-glyphs-initials, generated from its review files
+* [043-single-link-action-row](043-single-link-action-row.md) - Review rounds, findings and TDD checks per phase of 043-single-link-action-row, generated from its review files
+* [044-workflow-node-presentation](044-workflow-node-presentation.md) - Review rounds, findings and TDD checks per phase of 044-workflow-node-presentation, generated from its review files
+* [045-manifest-dist-paths](045-manifest-dist-paths.md) - Review rounds, findings and TDD checks per phase of 045-manifest-dist-paths, generated from its review files
+* [045-workflow-canvas-presentation](045-workflow-canvas-presentation.md) - Review rounds, findings and TDD checks per phase of 045-workflow-canvas-presentation, generated from its review files
+* [046-elements-mutation-dry-run](046-elements-mutation-dry-run.md) - Review rounds, findings and TDD checks per phase of 046-elements-mutation-dry-run, generated from its review files
 * [op-004-token-source-mutation](op-004-token-source-mutation.md) - Review rounds, findings and TDD checks per phase of op-004-token-source-mutation, generated from its review files
 * [op-015-mutation-shard-timeout](op-015-mutation-shard-timeout.md) - Review rounds, findings and TDD checks per phase of op-015-mutation-shard-timeout, generated from its review files
 * [op-016-plants-affected](op-016-plants-affected.md) - Review rounds, findings and TDD checks per phase of op-016-plants-affected, generated from its review files
@@ -29,3 +38,15 @@
 * [op-022-focus-trap-details-icon-name](op-022-focus-trap-details-icon-name.md) - Review rounds, findings and TDD checks per phase of op-022-focus-trap-details-icon-name, generated from its review files
 * [op-023-public-repo-hygiene](op-023-public-repo-hygiene.md) - Review rounds, findings and TDD checks per phase of op-023-public-repo-hygiene, generated from its review files
 * [op-032-workflow-hardening](op-032-workflow-hardening.md) - Review rounds, findings and TDD checks per phase of op-032-workflow-hardening, generated from its review files
+* [op-038-release-dependabot-alerts](op-038-release-dependabot-alerts.md) - Review rounds, findings and TDD checks per phase of op-038-release-dependabot-alerts, generated from its review files
+* [op-039-visual-evidence-workflow-pin](op-039-visual-evidence-workflow-pin.md) - Review rounds, findings and TDD checks per phase of op-039-visual-evidence-workflow-pin, generated from its review files
+* [op-042-form-select-initial-value](op-042-form-select-initial-value.md) - Review rounds, findings and TDD checks per phase of op-042-form-select-initial-value, generated from its review files
+* [op-043-slotted-selection-icon-names](op-043-slotted-selection-icon-names.md) - Review rounds, findings and TDD checks per phase of op-043-slotted-selection-icon-names, generated from its review files
+* [op-044-webkit-closed-details](op-044-webkit-closed-details.md) - Review rounds, findings and TDD checks per phase of op-044-webkit-closed-details, generated from its review files
+* [op-055-ci-checks-contract](op-055-ci-checks-contract.md) - Review rounds, findings and TDD checks per phase of op-055-ci-checks-contract, generated from its review files
+* [op-058-story-fallback-red-evidence](op-058-story-fallback-red-evidence.md) - Review rounds, findings and TDD checks per phase of op-058-story-fallback-red-evidence, generated from its review files
+* [op-060-pixel-text-rendering](op-060-pixel-text-rendering.md) - Review rounds, findings and TDD checks per phase of op-060-pixel-text-rendering, generated from its review files
+* [op-063-manifest-base-chain](op-063-manifest-base-chain.md) - Review rounds, findings and TDD checks per phase of op-063-manifest-base-chain, generated from its review files
+* [op-065-test-driver-ownership](op-065-test-driver-ownership.md) - Review rounds, findings and TDD checks per phase of op-065-test-driver-ownership, generated from its review files
+* [op-066-storybook-gate-diagnostics](op-066-storybook-gate-diagnostics.md) - Review rounds, findings and TDD checks per phase of op-066-storybook-gate-diagnostics, generated from its review files
+* [op-067-mutation-budget-record](op-067-mutation-budget-record.md) - Review rounds, findings and TDD checks per phase of op-067-mutation-budget-record, generated from its review files

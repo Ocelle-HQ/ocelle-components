@@ -1,10 +1,12 @@
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { observePixels } from "../pixel-text-node.ts";
+import { pixelTextCase, sampleMarkup, sampleRules } from "../pixel-text-sample.ts";
 import type { InPage } from "../scenarios/driver.ts";
 import { linkScenarios } from "../scenarios/ocelle-link.ts";
 import type { Navigation } from "../scenarios/ocelle-link.ts";
 import { fixtureDriver } from "./driver.ts";
-import { clean, launch, serve, visit } from "./serve.ts";
+import { clean, launch, policy, serve, visit } from "./serve.ts";
 import type { Served } from "./serve.ts";
 
 // User Story 5's browser scenarios for `ocelle-link` on the strict-CSP fixture with the built browser build (014 spec
@@ -82,6 +84,20 @@ function navigationOf(page: Page, origin: string): Navigation {
 }
 
 describe("ocelle-link on the strict-CSP fixture with the browser build (US5)", { timeout: 90_000 }, () => {
+  it(pixelTextCase, async () => {
+    const { browser, origin } = started();
+    const visitPage = await visit(browser, origin, "link.html");
+    const { page } = visitPage;
+    const driver = fixtureDriver(page, visitPage.log);
+    const response = await page.request.get(`${origin}/link.html`);
+    await driver.mount(sampleMarkup);
+    await driver.rules(sampleRules);
+    const mode = await observePixels(page.mainFrame(), page, "fixture");
+    expect(["rgb", "bgr", "grayscale"]).toContain(mode);
+    expect({ csp: response.headers()["content-security-policy"], clipboard: await driver.clipboardCalls(), recorded: await visitPage.finish() })
+      .toEqual({ csp: policy, clipboard: [], recorded: clean });
+  });
+
   it("runs every body of the link scenarios, the fixture-only ones included", () => {
     expect({ all: linkScenarios.length > 20, fixtureOnly: linkScenarios.filter((scenario) => scenario.fixtureOnly).length }).toEqual({ all: true, fixtureOnly: 7 });
   });
