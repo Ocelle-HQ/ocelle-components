@@ -13,6 +13,8 @@ import type { Ran } from "./workspace.ts";
 // measurements; the wide tables' scrollable-region-focusable is gone with their tabindex="0" (T057). Mission 019's
 // plan.md § Complexity Tracking adds the data table's 74 rows (019 phase 1, operator decision (a) at the stop T022).
 const timeout = 600_000;
+// The full repository audit reached the 600-second limit in the hosted Phase 2 diagnostic.
+const repositoryAuditTimeout = 900_000;
 const fixtures = join(repo, "gates/test/fixtures/axe");
 
 afterEach(cleanUp);
@@ -112,7 +114,7 @@ describe("axe gate (gates/bin/axe.ts)", () => {
       const ran = await gate(at);
       expect(ran).toEqual({ code: 0, stdout: ["axe: 840 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted)"], stderr: excepted });
     },
-    timeout,
+    repositoryAuditTimeout,
   );
 
   it(
