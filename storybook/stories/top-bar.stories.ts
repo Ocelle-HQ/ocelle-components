@@ -35,6 +35,6 @@ export const Narrow: StoryObj = {
 
 export const BrandAccessory: StoryObj = {
   render: () => `<div data-story="top-bar-narrow">${bar(' show-menu menu-label="Navigation öffnen"',
-    '<ocelle-pill-tag slot="brand-accessory" variant="badge" density="compact">Beta</ocelle-pill-tag>' + settings,
+    '<ocelle-pill-tag slot="brand-accessory" density="compact">Beta</ocelle-pill-tag>' + settings,
     "Eine sehr lange Übersetzung des Produktnamens")}</div>`,
 };
