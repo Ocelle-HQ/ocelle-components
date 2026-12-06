@@ -1005,7 +1005,10 @@ text in both themes.
   (horizontal).
 
 The items are `--ocelle-space-1` apart and centred across the rail. A `--ocelle-border-width` divider in
-`--ocelle-color-chrome-muted` lies between the two groups, `--ocelle-space-1` from each, only when both are filled.
+`--ocelle-color-chrome-muted` separates the groups when both are filled. In the default vertical layout, one item
+gap follows the primary group and any spare height follows the divider. With `divider-at-end`, the spare height
+precedes the divider and one item gap separates its lower edge from the bottom group. Both groups keep their positions.
+In the horizontal layout the divider keeps its normal gap before the bottom group.
 
 - `orientation` (attribute and property, reflected): `vertical` or `horizontal`. Not set, or any other value, draws
   vertical: a column `--ocelle-shell-rail-width` (52 px) wide, padded `--ocelle-space-2` in the block direction and
@@ -1013,6 +1016,8 @@ The items are `--ocelle-space-1` apart and centred across the rail. A `--ocelle-
   padded `--ocelle-space-2` that fills its container's inline size: the primary items wrap onto further rows from its
   inline start, the bottom group sits at the inline end of the first row, at most half the content box wide, and the
   divider runs over the rail's whole block size.
+- `divider-at-end` (boolean attribute, reflected `dividerAtEnd` property): moves the divider beside the bottom group
+  when both groups are filled in a vertical rail. It defaults to false and has no effect in a horizontal rail.
 - `label` (attribute and property, not reflected): the name of the rail's navigation landmark, trimmed. Not set, empty
   or whitespace-only, the landmark has no name; the rail is drawn the same either way.
 
