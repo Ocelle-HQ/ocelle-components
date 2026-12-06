@@ -1925,7 +1925,9 @@ tokens, and on one line or on three lines axe reports nothing.
 
 Use `ocelle-app-shell` with `layout="mission"` for an optional rail and a sidebar, `layout="project"` for a project
 sidebar or `layout="personal"` for personal destinations. Supply primary content in its default slot, a skip
-control in `skip-link`, and application actions in `actions`. The shell owns its top bar and narrow navigation.
+control in `skip-link`, and application actions in `actions`. Put a short status badge such as
+`<span slot="brand-accessory">Beta</span>` in the shell to display it beside the product name in its top bar.
+The shell owns its top bar and narrow navigation.
 The `main` part marks its content region, and `navigation` marks each rendered navigation wrapper. Set
 `flush-block-end` and `flush-inline-end` independently to remove the corresponding main padding.
 
@@ -2001,7 +2003,9 @@ Read `shell.tier` for the current tier. After a transition, the bubbling, compos
 
 ### Navigation controls
 
-- `ocelle-top-bar` shows a rosette and `product-name`, plus controls in `actions`. With `show-menu`, its
+- `ocelle-top-bar` shows a rosette and `product-name`, an optional `brand-accessory` immediately after the name,
+  and host-owned controls such as Settings in `actions`. An empty accessory reserves no space. At narrow widths,
+  the product name can visibly ellipsize while its full text remains available to assistive technology. With `show-menu`, its
   native button uses `menu-label` and reports `menu-expanded`. In standalone use, set `menuExpanded` from
   the bubbling, composed `ocelle-top-bar-menu-request` event's `detail.expanded` when handling the request.
   The shell handles this request from its own top bar.

@@ -94,6 +94,10 @@ An enabled interactive `ocelle-pill-tag` truncates a text that does not fit with
 
 ### Added
 
+- **App frame brand accessory (#109).** The optional `brand-accessory` slot in `ocelle-top-bar` and
+  `ocelle-app-shell` adds a host-owned badge beside the product name. Empty accessories reserve no space,
+  and the full product name remains available to assistive technology when visually truncated.
+
 - **Personal rail divider placement (#109).** The optional `divider-at-end` attribute and reflected
   `dividerAtEnd` property place the divider one item gap above the bottom group in a populated vertical rail.
 

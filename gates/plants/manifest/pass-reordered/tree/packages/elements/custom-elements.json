@@ -405,6 +405,10 @@
               "description": "Optional keyboard shortcut to the main content."
             },
             {
+              "name": "brand-accessory",
+              "description": "Optional content shown beside the top bar's product name."
+            },
+            {
               "name": "actions",
               "description": "The top bar's host-owned actions."
             },
@@ -6924,6 +6928,10 @@
             "name": "LitElement"
           },
           "slots": [
+            {
+              "name": "brand-accessory",
+              "description": "Optional content shown beside the product name."
+            },
             {
               "name": "actions",
               "description": "Host-owned controls, shown after the product name."
