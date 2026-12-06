@@ -1,0 +1,566 @@
+name: Shell 038 T009 exact prefold all-case observation
+on:
+  push:
+    branches: [ci/038-t009-prefold-axe-all-cases]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SUBJECT: ee4c80797483eb35c887d6f991c483d5edb00726
+  SUBJECT_TREE: 0e9031ee5b28181bb00f3740ab5b625c10598e2d
+  APPROVED_PREFOLD: 1c7eac5e7cb7ca87d99ff915f7753ff84bb21883
+  PRIOR_OBSERVER_HEAD: 6d780bb5cf9b2217c8e4bbf4fb6683fe23f33871
+  PRIOR_OBSERVER_REF: refs/heads/ci/038-t009-postfold-axe-observe-r2
+  PHASE_BASE: dc1028234733773ff2b9faee26164d052920407b
+  MISSION_HEAD: dc1028234733773ff2b9faee26164d052920407b
+  MISSION_REF: refs/heads/038-shell-chrome-alignment
+  MAIN_HEAD: a67dcbe9ee18c51379820acb6bb32490f14ae07c
+  ARCHIVE_HEAD: 57f57b3cbccab478001cb62b30ea1bd14f276873
+  ARCHIVE_TREE: 8911bb1463e43dfa85c92f014f81da7a83d6cd24
+  PREFLIGHT_HEAD: 4668ee1135ad7031ed1afc6707d860e9ac1d702f
+  PREFLIGHT_REF: refs/heads/ci/038-t009-canonical-axe-budget
+  RECOVERY_HEAD: 081d85e73344c37a1a858aadd6d21f96eca3d3a6
+  RECOVERY_REF: refs/heads/ci/038-t009-canonical-recovery
+  FIRST_CARRIER: e9e4b7ed3c4cbdaaaeab095adfa050556f6485ab
+  FIRST_REF: refs/heads/ci/038-t009-canonical-phase2
+  CHECKS_HEAD: a9d9ae2274c008d90ca64a37eb3c282881a85658
+  CHECKS_REF: refs/heads/ci/038-t008-integrated-checks
+  AFFECTED_HEAD: 887b7a5428a500cb862f20a56f6c5bebdb7ac20e
+  AFFECTED_REF: refs/heads/ci/038-t008-integrated-phase2
+  PHASE_RED: 057f2f0a40366a8afd4231564781a06c269d3ba3
+  ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-current-main
+  PEER_HEAD: c5f593a19315c7c0b4d35412d5c5fd09670ad8b5
+  CORRECTION_HEAD: 880f8d05cacba79c5a56794122ee97897f92cd98
+  CORRECTION_REF: refs/heads/ci/038-t008-settings-correction
+  CARRIER_REF: refs/heads/ci/038-t009-prefold-axe-all-cases
+  CARRIER_PATH: .github/workflows/shell-038-t009-prefold-axe-all-cases.yml
+  OBSERVER_PATH: .github/workflows/shell-038-t009-prefold-axe-all-cases.mjs
+  OBSERVER_SHA256: d966ea67dc5cb7ad1af84e9a3d519825eaf779ab9acaf345aa923388c5e27093
+jobs:
+  head-diagnostic:
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.actor == 'MOES-Media' && github.run_attempt == 1 && github.event.created == true
+    name: Shell T009 exact prefold all-case observation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 125
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind workflow carrier
+        run: |
+          set -euo pipefail
+          [[ "$ARCHIVE_HEAD" =~ ^[0-9a-f]{40}$ && "$ARCHIVE_TREE" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REPOSITORY_ID" = 1442951599
+          test "$GITHUB_ACTOR" = MOES-Media
+          test "$GITHUB_ACTOR_ID" = 34285209
+          test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+          jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+            .after==$sha and .ref==$ref and .before=="0000000000000000000000000000000000000000"
+            and .created==true and .deleted==false and .forced==false
+            and .repository.full_name=="Ocelle-HQ/ocelle-components" and .repository.id==1442951599
+            and .sender.login=="MOES-Media" and .sender.id==34285209
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_PATH@$CARRIER_REF"
+          workflow_blob=$(git rev-parse "$GITHUB_SHA:$CARRIER_PATH") || exit 1
+          observed=$(git hash-object --no-filters "$CARRIER_PATH") || exit 1
+          test "$observed" = "$workflow_blob"
+          observed=$(git rev-parse HEAD) || exit 1
+          test "$observed" = "$GITHUB_SHA"
+          observed=$(git rev-list --parents -1 HEAD) || exit 1
+          test "$observed" = "$GITHUB_SHA $SUBJECT"
+          observed=$(git diff --name-status "$SUBJECT" HEAD) || exit 1
+          test "$observed" = "$(printf 'A\t%s\n' "$OBSERVER_PATH" "$CARRIER_PATH" | LC_ALL=C sort)"
+          observer_blob=$(git rev-parse "$GITHUB_SHA:$OBSERVER_PATH")
+          test "$(git hash-object --no-filters "$OBSERVER_PATH")" = "$observer_blob"
+          custody="$RUNNER_TEMP/t009-axe-observer-private"
+          mkdir -m 700 "$custody"
+          install -m 600 "$OBSERVER_PATH" "$custody/observe.mjs"
+          printf '%s  %s\n' "$OBSERVER_SHA256" "$custody/observe.mjs" | sha256sum --check --status
+          receipt="$RUNNER_TEMP/t009-head-receipt"
+          mkdir -m 700 "$receipt"
+          printf '%s\n' "$observer_blob" "$OBSERVER_SHA256" >"$receipt/observer-identity.txt"
+          printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$workflow_blob" "$CARRIER_PATH" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$GITHUB_JOB" "$SUBJECT" "$SUBJECT_TREE" "$PHASE_BASE" "$MISSION_REF" >"$receipt/identity.txt"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ee4c80797483eb35c887d6f991c483d5edb00726
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind combined subject and Phase 2 base
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-head-receipt"
+          observed=$(git rev-parse HEAD) || exit 1
+          test "$observed" = "$SUBJECT"
+          observed=$(git rev-parse HEAD^{tree}) || exit 1
+          test "$observed" = "$SUBJECT_TREE"
+          test "$(git rev-parse "$SUBJECT^")" = "$APPROVED_PREFOLD"
+          test "$(git diff --name-only --no-renames "$APPROVED_PREFOLD" "$SUBJECT")" = gates/test/integration/axe.test.ts
+          test "$(git rev-parse "$SUBJECT:gates/test/integration/axe.test.ts")" = "2afc8fd711e88fef2b2885d8fb418ecc06323e66"
+          observed=$(git rev-parse --is-shallow-repository) || exit 1
+          test "$observed" = false
+          test "$(cat specs/038-shell-chrome-alignment/reviews/phase-2/base.sha)" = "$PHASE_BASE"
+          git merge-base --is-ancestor "$PHASE_BASE" "$SUBJECT"
+          cmp specs/038-shell-chrome-alignment/reviews/phase-2/red-commits <(printf 'phase %s\n' "$PHASE_RED")
+          observed=$(git rev-list --count "$PHASE_BASE..$SUBJECT") || exit 1
+          test "$observed" = 14
+          git rev-list --merges "$PHASE_BASE..$SUBJECT" >"$receipt/phase-merges.txt" || exit 1
+          test ! -s "$receipt/phase-merges.txt"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-initial.z" || exit 1
+          test ! -s "$receipt/status-initial.z"
+          pins="$RUNNER_TEMP/t009-head-pins"
+          cat >"$pins" <<'PINS'
+          set -euo pipefail
+          expected=$(printf '%s\t%s\n' \
+            "$MAIN_HEAD" refs/heads/main "$MISSION_HEAD" "$MISSION_REF" "$ARCHIVE_HEAD" "$ARCHIVE_REF" \
+            "$PEER_HEAD" refs/pull/142/head "$CORRECTION_HEAD" "$CORRECTION_REF" "$CHECKS_HEAD" "$CHECKS_REF" \
+            "$AFFECTED_HEAD" "$AFFECTED_REF" "$FIRST_CARRIER" "$FIRST_REF" "$RECOVERY_HEAD" "$RECOVERY_REF" "$PREFLIGHT_HEAD" "$PREFLIGHT_REF" "$PRIOR_OBSERVER_HEAD" "$PRIOR_OBSERVER_REF" "$GITHUB_SHA" "$CARRIER_REF" \
+            | LC_ALL=C sort -k2,2)
+          actual=$(git ls-remote origin refs/heads/main "$MISSION_REF" "$ARCHIVE_REF" refs/pull/142/head "$CORRECTION_REF" "$CHECKS_REF" "$AFFECTED_REF" "$FIRST_REF" "$RECOVERY_REF" "$PREFLIGHT_REF" "$PRIOR_OBSERVER_REF" "$CARRIER_REF" | LC_ALL=C sort -k2,2) || exit 1
+          test "$actual" = "$expected"
+          printf '%s\n' "$actual"
+          PINS
+          bash "$pins" >"$receipt/live-refs-before.tsv"
+          git diff --name-only --no-renames --no-ext-diff --relative -z "$PHASE_BASE" -- >"$receipt/changed-paths.z" || exit 1
+          git diff-tree --no-commit-id --name-only --no-renames -r -z "$PHASE_BASE" "$SUBJECT" >"$receipt/committed-changed-paths.z"
+          cmp -- "$receipt/changed-paths.z" "$receipt/committed-changed-paths.z"
+          printf '%s  %s\n' 360aa257d619516c8880232a56835c71cab74e6a45c6b9b10776061ebfdcf3df "$receipt/committed-changed-paths.z" | sha256sum --check --status
+          observed=$(git rev-parse HEAD:storybook/baselines) || exit 1
+          test "$observed" = 7567c803ea014548496f71a37b7747b9340090c8
+          git ls-tree -r --name-only HEAD storybook/baselines >"$receipt/baseline-paths.txt" || exit 1
+          test "$(wc -l <"$receipt/baseline-paths.txt")" -eq 840
+          git ls-tree HEAD -- storybook/stories/personal-rail.stories.ts storybook/.storybook/stories-layout.css \
+            storybook/baselines gates/test/integration >"$receipt/phase2-story-inputs.tsv"
+          git ls-tree HEAD -- .node-version pnpm-lock.yaml .github/actions/setup/action.yml .github/workflows/ci.yml \
+            gates/bin/plants.ts gates/gates.json storybook/visual/container.json >"$receipt/tracked-inputs.tsv"
+          observed=$(git rev-parse HEAD:pnpm-lock.yaml) || exit 1
+          test "$observed" = 023d382918ffc7c3f093db424bafc986574d3243
+          observed=$(git rev-parse HEAD:.github/actions/setup/action.yml) || exit 1
+          test "$observed" = 3c8211a282364e46895d9bdc0d173f85402fddbf
+          observed=$(git rev-parse HEAD:gates/bin/plants.ts) || exit 1
+          test "$observed" = aa6b4bd96feaf6f310191c35c62ea3f8be223ca1
+          observed=$(git rev-parse HEAD:storybook/visual/container.json) || exit 1
+          test "$observed" = 4a0bfa4163abe3246b66b5c4bd2bb1631ca94854
+
+      - name: Allocate hosted disk as in the historical Plants shard
+        run: |
+          df -PB1 / /tmp >"$RUNNER_TEMP/t009-head-receipt/disk-before.txt"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -PB1 / /tmp >"$RUNNER_TEMP/t009-head-receipt/disk-after-cleanup.txt"
+
+      - uses: ./.github/actions/setup
+        id: setup
+
+      - name: Verify the exact archived single-budget canonical failure
+        run: |
+          set -euo pipefail
+          custody="$RUNNER_TEMP/t009-axe-observer-private"
+          test "$(git rev-parse "$ARCHIVE_HEAD^{tree}")" = "$ARCHIVE_TREE"
+          test "$(git show -s --format='%(trailers:key=Signed-off-by,valueonly)' "$ARCHIVE_HEAD")" = 'Codex <codex@openai.com>'
+          git show "$ARCHIVE_HEAD:specs/038-shell-chrome-alignment/reviews/phase-2/t009-prefold-axe-budget/verified.json" >"$custody/prior-canonical-receipt.json"
+          printf '%s  %s\n' 56f86e5aea98f807486d9a781705b0bd682883edb3a37b05ed3e896748fe6064 "$custody/prior-canonical-receipt.json" | sha256sum --check --status
+          jq -e --arg base "$PHASE_BASE" --arg producer "$PHASE_RED" --arg carrier "$PREFLIGHT_HEAD" '
+            (.runId|tostring)=="47667952334" and .subject=="db56d7acc8d7a260361947538b8e5bd633cf18ea" and .phaseBase==$base and .producer==$producer
+            and .carrier==$carrier and .diagnosticOnly==true and .nativePhaseStatus=="fail" and .nativeHeadExit==2
+            and .typedProducerAndBase==13 and .headLinkage.status=="verified"
+            and (.nativeHeadEvidence.problem|endswith("fails a story with an unlabelled button in both themes, one critical button-name finding each, naming its selector (US3 scenario 2)"))
+          ' "$custody/prior-canonical-receipt.json" >/dev/null
+
+      - name: Observe every failing case on the exact eight-file prefold head
+        id: diagnose
+        timeout-minutes: 108
+        env:
+          REPORTED_STORE_PATH: ${{ steps.setup.outputs.store-path }}
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-head-receipt"
+          raw="$RUNNER_TEMP/t009-head-raw"
+          mkdir "$raw"
+          test "$(node --version)" = v26.13.0
+          test "$(pnpm --version)" = 12.16.1
+          found=$(pnpm store path --silent)
+          test "$found" = "$REPORTED_STORE_PATH"
+          test -d "$found"
+          printf '%s\n' "$found" >"$receipt/pnpm-store-path.txt"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-outer-before.z" || exit 1
+          git ls-files --stage -z >"$receipt/index-outer-before.z" || exit 1
+          test ! -s "$receipt/status-outer-before.z"
+          for variable in DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH \
+            CONTAINER_HOST CONTAINER_CONNECTION CONTAINERS_CONF CONTAINERS_CONF_OVERRIDE PODMAN_CONNECTIONS_CONF \
+            OCELLE_CHROMIUM_PATH OCELLE_VISUAL_ENGINE NODE_OPTIONS NODE_PATH; do
+            test -z "${!variable-}"
+          done
+          test "$(docker context show)" = default
+          test "$(docker context inspect default --format '{{(index .Endpoints "docker").Host}}')" = unix:///var/run/docker.sock
+          docker version --format '{{.Client.Version}} {{.Server.Version}}' >"$receipt/docker-tools.txt"
+          {
+            cpus=$(nproc)
+            printf 'cpu-count\t%s\n' "$cpus"
+            memory_observation=unavailable
+            for path in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes; do
+              if [[ -r "$path" ]] && memory_value=$(cat -- "$path" 2>/dev/null); then
+                printf 'memory-limit-observation\t%s\t%s\n' "$path" "$memory_value"
+                memory_observation=recorded
+                break
+              fi
+            done
+            if [[ "$memory_observation" == unavailable ]]; then
+              printf '%s\n' 'Memory limit observation unavailable. No limit or capacity is inferred.'
+            fi
+            df -PB1 / /tmp
+          } >"$receipt/native-resources.txt"
+          stock() {
+            env -u SPECIFY_FEATURE_DIRECTORY -u SPECIFY_FEATURE_NO_PERSIST -u SPECIFY_FEATURE -u SPECIFY_INIT_DIR \
+              -u OCELLE_TEST_REPORT -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN \
+              -u NODE_AUTH_TOKEN -u NPM_TOKEN -u GIT_ASKPASS -u SSH_ASKPASS -u SSH_AUTH_SOCK -u BASH_ENV "$@"
+          }
+          files=(
+            gates/test/integration/axe.test.ts
+            gates/test/integration/plant-repo.test.ts
+            gates/test/integration/storybook-build.test.ts
+            gates/test/integration/visual-capture.test.ts
+            gates/test/integration/visual-findings.test.ts
+            gates/test/integration/visual.test.ts
+            packages/elements/test/browser/personal-rail.test.ts
+            packages/elements/test/personal-rail.test.ts
+          )
+          printf '%s\n' "${files[@]}" >"$receipt/test-files.txt"
+          tmp=$(mktemp -d /tmp/t009diag.XXXXXXXX)
+          checkout="$tmp/checkout"
+          mkdir "$tmp/tmp"
+          export TMPDIR="$tmp/tmp"
+          git worktree add --quiet --detach "$checkout" "$SUBJECT"
+          outer="$PWD"
+          cd "$checkout"
+          found=$(git rev-parse HEAD HEAD^{tree}) || exit 1
+          test "$found" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          found=$(git rev-parse HEAD:pnpm-lock.yaml) || exit 1
+          test "$found" = 023d382918ffc7c3f093db424bafc986574d3243
+          git ls-files --stage -z >"$receipt/index-worktree-before.z" || exit 1
+          test ! -e reports/story-evidence
+          test ! -L reports/story-evidence
+          test ! -e .specify/feature.json
+          test ! -L .specify/feature.json
+          setup=0
+          stock pnpm run setup:offline >"$raw/setup.stdout" 2>"$raw/setup.stderr" || setup=$?
+          printf '%s\n' "$setup" >"$receipt/setup.exit"
+          test "$setup" = 0
+          absolute=$(realpath -- "$checkout") || exit 1
+          test "$absolute" = "$checkout"
+          test "$absolute" = "$PWD"
+          printf '%s\n' "$absolute" >"$receipt/native-checkout.txt"
+          stock node --input-type=module - >"$receipt/native-browser-paths.txt" <<'JS'
+          import assert from "node:assert/strict";
+          import { chromium } from "playwright";
+          const bundled = chromium.executablePath();
+          const headless = bundled.replace(/chromium-1248\/chrome-linux64\/chrome$/,
+            "chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell");
+          assert.notEqual(bundled, headless);
+          console.log(bundled);
+          console.log(headless);
+          JS
+          mapfile -t browsers <"$receipt/native-browser-paths.txt"
+          test "${#browsers[@]}" = 2
+          for binary in "${browsers[@]}"; do test -f "$binary"; test -x "$binary"; done
+          sha256sum -- "${browsers[@]}" >"$receipt/native-browsers.sha256"
+          status=0
+          date -u +%FT%TZ >"$receipt/native-started.txt"
+          custody="$RUNNER_TEMP/t009-axe-observer-private"
+          printf '%s  %s\n' "$OBSERVER_SHA256" "$custody/observe.mjs" | sha256sum --check --status
+          stock node "$custody/observe.mjs" "$raw/head-observation.json" </dev/null \
+            >"$raw/head.stdout" 2>"$raw/head.stderr" || status=$?
+          date -u +%FT%TZ >"$receipt/native-ended.txt"
+          printf '%s\n' "$status" >"$receipt/native.exit"
+          sha256sum --check --status "$receipt/native-browsers.sha256"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-worktree-after.z" || exit 1
+          git ls-files --stage -z >"$receipt/index-worktree-after.z" || exit 1
+          cmp "$receipt/index-worktree-before.z" "$receipt/index-worktree-after.z"
+          test ! -s "$receipt/status-worktree-after.z"
+          common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1
+          test "$common" = "$outer/.git"
+          cd "$outer"
+          # The CLI exit does not prove orphaned browser or container work stopped. Leave private runtime
+          # files to provider disposal, and record only the exact Git worktree metadata below.
+
+      - name: Seal bounded exact diagnostic streams and final pins
+        if: success() || (failure() && steps.diagnose.outcome == 'failure')
+        id: seal
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/t009-head-receipt"
+          raw="$RUNNER_TEMP/t009-head-raw"
+          test -d "$raw"
+          test ! -L "$raw"
+          observed=$(git rev-parse HEAD HEAD^{tree}) || exit 1
+          test "$observed" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-outer-after.z" || exit 1
+          git ls-files --stage -z >"$receipt/index-outer-after.z" || exit 1
+          test ! -s "$receipt/status-outer-after.z"
+          cmp "$receipt/index-outer-before.z" "$receipt/index-outer-after.z"
+          bash "$RUNNER_TEMP/t009-head-pins" >"$receipt/live-refs-after.tsv"
+          cmp "$receipt/live-refs-before.tsv" "$receipt/live-refs-after.tsv"
+          git worktree list --porcelain -z >"$receipt/worktrees-sealed.z" || exit 1
+          tr '\0' '\n' <"$receipt/worktrees-sealed.z" | sed -n 's/^worktree //p' >"$receipt/worktree-paths-sealed.txt"
+          printf '%s\n' unverified >"$receipt/private-worktree-metadata.txt"
+          if [[ -s "$receipt/native-checkout.txt" ]]; then
+            test_checkout=$(cat "$receipt/native-checkout.txt")
+            if [[ "$test_checkout" =~ ^/tmp/t009diag\.[a-zA-Z0-9]{8}/checkout$ ]] &&
+               [[ -d "$test_checkout" && ! -L "$test_checkout" ]] &&
+               observed=$(git -C "$test_checkout" rev-parse --path-format=absolute --git-common-dir HEAD HEAD^{tree}) &&
+               [[ "$observed" = "$(printf '%s\n%s\n%s' "$PWD/.git" "$SUBJECT" "$SUBJECT_TREE")" ]] &&
+               cmp -s "$receipt/worktree-paths-sealed.txt" <(printf '%s\n%s\n' "$PWD" "$test_checkout"); then
+              printf '%s\n' verified-retained-private >"$receipt/private-worktree-metadata.txt"
+            fi
+          fi
+          sealed="$RUNNER_TEMP/t009-axe-deliverable"
+          mkdir -m 700 "$sealed"
+          for member in identity.txt observer-identity.txt live-refs-before.tsv live-refs-after.tsv tracked-inputs.tsv \
+            test-files.txt native-started.txt native-ended.txt native.exit setup.exit private-worktree-metadata.txt; do
+            if [[ -f "$receipt/$member" && ! -L "$receipt/$member" ]]; then
+              test "$(wc -c <"$receipt/$member")" -le 16384
+              cp "$receipt/$member" "$sealed/$member"
+            fi
+          done
+          if [[ -f "$receipt/native-browsers.sha256" && ! -L "$receipt/native-browsers.sha256" ]]; then
+            awk '{print $1}' "$receipt/native-browsers.sha256" >"$sealed/browser-binaries.sha256"
+          fi
+          python3 -I - "$raw" "$sealed" "$PWD" <<'PY'
+          from pathlib import Path
+          import hashlib, json, os, stat, sys
+          import hashlib
+          import math
+          import re
+
+          SUBJECT = "ee4c80797483eb35c887d6f991c483d5edb00726"
+          TREE = "0e9031ee5b28181bb00f3740ab5b625c10598e2d"
+          AXE_FILE = "gates/test/integration/axe.test.ts"
+          AXE_CASES = {
+              "axe gate (gates/bin/axe.ts) > audits the repository's 840 story-themes and exits 0, the Prose document's ten, the overflowing code-block stories' thirty-six, the scrolling listbox story's twelve and the data table stories' seventy-four color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029; 014 FR-051)": ('repository-clean', 900000),
+              'axe gate (gates/bin/axe.ts) > fails a story with an unlabelled button in both themes, one critical button-name finding each, naming its selector (US3 scenario 2)': ('repository-unlabelled-button', 900000),
+              'axe gate (gates/bin/axe.ts) > exits 2 naming the malformed exceptions file before it builds anything': ('invalid-exceptions', 600000),
+              'axe gate (gates/bin/axe.ts) > exits 2 naming the browser when OCELLE_CHROMIUM_PATH names no executable': ('invalid-browser', 600000),
+          }
+          FILES = {
+              "packages/elements/test/personal-rail.test.ts": "elements (chromium)",
+              "packages/elements/test/browser/personal-rail.test.ts": "elements-browser",
+              **{f"gates/test/integration/{name}.test.ts": "gates-integration"
+                 for name in ("axe", "plant-repo", "storybook-build", "visual-capture", "visual-findings", "visual")},
+          }
+          STATES = ("passed", "failed", "skipped", "pending", "queued", "todo")
+          ERRNOS = ("EACCES", "EAGAIN", "EBUSY", "EIO", "EMFILE", "ENOENT", "ENOMEM", "ENOSPC", "ENOTDIR", "EPERM")
+          SPAWN = ("spawn", "spawnSync", "execFile", "execFileSync")
+          FS = ("access", "chmod", "copyfile", "lstat", "mkdir", "mkdtemp", "open", "read", "realpath", "rename", "scandir", "stat", "unlink", "write")
+          MORE = ("Error", "TimeoutError", "AbortError", "TargetClosedError", "AssertionError")
+
+          def count(value):
+              if type(value) is not int or not 0 <= value <= 256:
+                  raise ValueError("invalid bounded count")
+              return value
+
+          def choose(value, known):
+              return next((constant for constant in known if value == constant), None)
+
+          def kind(error, expected_timeout=None, depth=0):
+              if not isinstance(error, dict):
+                  return {"category": "unknown-withheld"}
+              name = choose(error.get("name"), MORE)
+              message = error.get("message")
+              first = message.splitlines()[0] if isinstance(message, str) and message else ""
+              code = error.get("code")
+              syscall = error.get("syscall")
+              timeout_footer = 'If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".'
+              timeout = re.fullmatch(r"Test timed out in ([1-9][0-9]{0,6})ms(?: while waiting for [^\r\n]+)?\.", first)
+              if name == "Error" and isinstance(message, str) and message.endswith("\n" + timeout_footer) and timeout:
+                  timeout_ms = int(timeout[1])
+                  if timeout_ms <= 6_480_000 and (expected_timeout is None or expected_timeout == timeout_ms):
+                      return {"category": "vitest-test-timeout", "timeoutMs": timeout_ms}
+              if name == "AssertionError" or code == "ERR_ASSERTION":
+                  return {"category": "assertion"}
+              if name == "TimeoutError" and first == "The operation was aborted due to timeout":
+                  return {"category": "node-abort-timeout"}
+              if name == "AbortError" and code == "ABORT_ERR":
+                  return {"category": "node-abort"}
+              if code == "ETIMEDOUT" and isinstance(syscall, str) and (
+                      syscall in SPAWN or any(syscall.startswith(prefix + " ") for prefix in SPAWN)):
+                  return {"category": "node-process-timeout"}
+              errno = choose(code, ERRNOS)
+              if errno is not None and isinstance(syscall, str):
+                  if syscall in SPAWN or any(syscall.startswith(prefix + " ") for prefix in SPAWN):
+                      return {"category": "node-spawn-errno", "errno": errno}
+                  if syscall in FS:
+                      return {"category": "node-filesystem-errno", "errno": errno}
+              if name in ("Error", "TargetClosedError") and re.fullmatch(
+                      r"(?:browserType\.launch|browser\.newContext|browserContext\.newPage|page\.(?:goto|evaluate|waitForFunction)): Target page, context or browser has been closed", first):
+                  return {"category": "playwright-target-closed"}
+              if name in ("Error", "TargetClosedError") and first in ("page.goto: Page crashed", "page.evaluate: Page crashed"):
+                  return {"category": "playwright-renderer-crashed"}
+              if depth < 2 and isinstance(error.get("cause"), dict):
+                  return kind(error["cause"], expected_timeout, depth+1)
+              return {"category": "unknown-withheld"}
+
+          def error_summary(group, expected_timeout=None):
+              if not isinstance(group, dict) or set(group) != {"count", "retained"}:
+                  raise ValueError("invalid error group")
+              total = count(group["count"])
+              source = group["retained"]
+              if not isinstance(source, list) or len(source) > min(total, 4):
+                  raise ValueError("invalid retained errors")
+              return {"count": total, "classified": [kind(error, expected_timeout) for error in source]}
+
+          def identity(row):
+              if not isinstance(row, dict):
+                  raise ValueError("invalid identity")
+              file = choose(row.get("file"), FILES)
+              if file is None or row.get("project") != FILES[file]:
+                  raise ValueError("unknown project or file")
+              return {"file": file, "project": FILES[file]}
+
+          def normalize(report):
+              if not isinstance(report, dict) or report.get("revision") != SUBJECT or report.get("tree") != TREE:
+                  raise ValueError("wrong checkout identity")
+              if any(type(report.get(key)) is not bool for key in ("truncated", "incomplete")):
+                  raise ValueError("missing terminal flags")
+              complete = not report["incomplete"]
+              selected = report.get("selected", [])
+              files = report.get("files", [])
+              modules = report.get("moduleErrors", [])
+              if not all(isinstance(items, list) and len(items) <= 8 for items in (selected, files, modules)):
+                  raise ValueError("invalid module roster")
+              known_selected = [identity(row) for row in selected]
+              seen = {row["file"] for row in known_selected}
+              if len(seen) != len(known_selected) or (complete and seen != set(FILES)):
+                  raise ValueError("invalid selected file set")
+              known_files = []
+              for row in files:
+                  known = identity(row)
+                  state = choose(row.get("state"), STATES)
+                  states = row.get("states")
+                  cases = count(row.get("cases"))
+                  if state is None or not isinstance(states, dict) or set(states) - set(STATES):
+                      raise ValueError("invalid module state")
+                  normalized = {key: count(states[key]) for key in STATES if key in states}
+                  if sum(normalized.values()) != cases:
+                      raise ValueError("module counts disagree")
+                  known_files.append({**known, "state": state, "cases": cases, "states": normalized})
+              landed = {row["file"] for row in known_files}
+              if len(landed) != len(known_files) or landed - seen or (complete and landed != seen):
+                  raise ValueError("invalid completed file set")
+              cases = report.get("cases", [])
+              if not isinstance(cases, list) or len(cases) > 2048:
+                  raise ValueError("invalid case roster")
+              safe_cases = []
+              observed_failures = {}
+              seen_axe = set()
+              for case in cases:
+                  known = identity(case)
+                  file = known["file"]
+                  if file not in landed:
+                      raise ValueError("recorded case from an unfinished module")
+                  name, state = case.get("name"), choose(case.get("state"), STATES)
+                  if not isinstance(name, str) or not 1 <= len(name) <= 4096 or state is None:
+                      raise ValueError("invalid case name or state")
+                  duration = case.get("durationMs")
+                  if duration is not None and (type(duration) not in (int, float) or
+                          not math.isfinite(duration) or not 0 <= duration <= 6_480_000):
+                      raise ValueError("invalid case duration")
+                  line = case.get("sourceLine")
+                  if line is not None and (type(line) is not int or not 1 <= line <= 100_000):
+                      raise ValueError("invalid case source line")
+                  label, budget = None, None
+                  if file == AXE_FILE:
+                      if name not in AXE_CASES or name in seen_axe:
+                          raise ValueError("invalid Axe case identity")
+                      seen_axe.add(name)
+                      label, budget = AXE_CASES[name]
+                  elif state != "failed":
+                      raise ValueError("unexpected retained non-Axe success")
+                  if state == "failed":
+                      observed_failures[file] = observed_failures.get(file, 0) + 1
+                  safe_cases.append({**known, "nameSha256": hashlib.sha256(name.encode("utf-8")).hexdigest(),
+                      "sourceLine": line, "state": state, "durationMs": duration, "label": label,
+                      "errors": error_summary(case["errors"], budget)})
+              for row in known_files:
+                  file = row["file"]
+                  found, reported = observed_failures.get(file, 0), row["states"].get("failed", 0)
+                  if found > reported or (complete and found != reported):
+                      raise ValueError("retained case and module failure counts disagree")
+              if complete and seen_axe != set(AXE_CASES):
+                  raise ValueError("missing Axe case outcomes")
+              safe_modules = [{**identity(row), "errors": error_summary(row["errors"])} for row in modules]
+              if len({row["file"] for row in safe_modules}) != len(safe_modules) or any(row["file"] not in landed for row in safe_modules):
+                  raise ValueError("invalid module error roster")
+              unhandled = report.get("unhandledErrors", [])
+              if unhandled == [] and not complete:
+                  unhandled = {"count": 0, "retained": []}
+              return {"revision": SUBJECT, "tree": TREE,
+                      "selected": known_selected, "files": known_files, "cases": safe_cases,
+                      "moduleErrors": safe_modules, "unhandledErrors": error_summary(unhandled),
+                      "observerError": None if "observerError" not in report else kind(report["observerError"]),
+                      "truncated": report["truncated"], "incomplete": report["incomplete"]}
+          raw, seal, checkout = map(Path, sys.argv[1:])
+          records = {}
+          disposition = "unavailable"
+          for name, limit in (("setup.stdout", 1048576), ("setup.stderr", 1048576),
+                              ("head.stdout", 1048576), ("head.stderr", 1048576), ("head-observation.json", 524288)):
+              path = raw / name
+              if not path.exists():
+                  records[name] = {"available": False}
+                  continue
+              fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+              with os.fdopen(fd, "rb") as stream:
+                  before = os.fstat(stream.fileno())
+                  if not stat.S_ISREG(before.st_mode) or before.st_size > limit:
+                      records[name] = {"available": False, "reason": "not-regular-or-over-limit"}
+                      continue
+                  data = stream.read(limit + 1)
+                  after = os.fstat(stream.fileno())
+              if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (after.st_size, after.st_mtime_ns, after.st_ctime_ns) or len(data) != before.st_size:
+                  records[name] = {"available": False, "reason": "unstable"}
+                  continue
+              records[name] = {"available": True, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+              if name != "head-observation.json":
+                  continue
+              try:
+                  report = normalize(json.loads(data))
+              except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
+                  disposition = "withheld-invalid-schema"
+                  continue
+              (seal / name).write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+              disposition = "retained-allowlisted-observation"
+          (seal / "custody.json").write_text(json.dumps({"diagnosticOnly": True, "rawStreamsUploaded": False,
+              "observation": disposition, "processDrain": "unverified", "files": records}, indent=2) + "\n")
+          PY
+          cd "$sealed"
+          sha256sum -- * >"$raw/artifact-sums"
+          mv "$raw/artifact-sums" SHA256SUMS
+          sha256sum --check --status SHA256SUMS
+
+      - name: Upload bounded typed diagnostic
+        if: always() && steps.seal.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-prefold-axe-all-cases-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/t009-axe-deliverable/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Report the diagnostic native result
+        if: always() && steps.seal.outcome == 'success'
+        run: |
+          set -euo pipefail
+          seal="$RUNNER_TEMP/t009-axe-deliverable"
+          grep -Fxq verified-retained-private "$seal/private-worktree-metadata.txt"
+          jq -e '.diagnosticOnly and .observation == "retained-allowlisted-observation"' "$seal/custody.json" >/dev/null
+          status=$(cat "$seal/native.exit")
+          [[ "$status" =~ ^[012]$ ]]
+          printf 'Prefold head observation only, native exit %s.\n' "$status"
+          exit "$status"
