@@ -1,0 +1,59 @@
+{
+  "artifact": 15941297407,
+  "zipBytes": 420905,
+  "zipSha256": "44f4802070b09d683357f3f794497802b6e77ac38b8b8874f9a82edcae1b411b",
+  "logSha256": "b930161c395c20c557626802c15033bae0b09af88fac7fe812a4d72067e09ed2",
+  "producerChecksums": 55,
+  "subject": "2e96e05befe0b29fe3b7504d89af1ae70623ed8f",
+  "phaseBase": "dc1028234733773ff2b9faee26164d052920407b",
+  "native": {
+    "subject": "2e96e05befe0b29fe3b7504d89af1ae70623ed8f",
+    "base": "dc1028234733773ff2b9faee26164d052920407b",
+    "producer": "057f2f0a40366a8afd4231564781a06c269d3ba3",
+    "assertions": 13,
+    "producerBaseAndHeadCold": true,
+    "headSelected": [
+      [
+        "elements (chromium)",
+        "packages/elements/test/personal-rail.test.ts"
+      ],
+      [
+        "elements-browser",
+        "packages/elements/test/browser/personal-rail.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/axe.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/plant-repo.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/storybook-build.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual-capture.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual-findings.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual.test.ts"
+      ]
+    ],
+    "trackedOutputs": [
+      "specs/038-shell-chrome-alignment/reviews/phase-2/check-final-tests-on-base.log",
+      "specs/038-shell-chrome-alignment/reviews/phase-2/check-head.log",
+      "specs/038-shell-chrome-alignment/reviews/phase-2/check-red-phase.log",
+      "specs/038-shell-chrome-alignment/reviews/phase-2/tdd-check.json"
+    ]
+  },
+  "browserInstall": "Playwright Chromium 1248 full and headless",
+  "nativeStarted": "2026-12-05T15:37:04Z",
+  "nativeEnded": "2026-12-05T16:10:33Z"
+}

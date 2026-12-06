@@ -1,0 +1,2 @@
+2026-12-05T16:10:34.7647408Z SHA256 digest of uploaded artifact is 44f4802070b09d683357f3f794497802b6e77ac38b8b8874f9a82edcae1b411b
+2026-12-05T16:10:35.2152316Z Artifact shell-038-t009-canonical-2e96-run-47537087577-attempt-1 has been successfully uploaded! Final size is 420905 bytes. Artifact ID is 15941297407

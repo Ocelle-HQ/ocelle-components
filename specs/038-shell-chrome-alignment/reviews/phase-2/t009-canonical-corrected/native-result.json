@@ -1,0 +1,59 @@
+{
+  "runId": 47537087577,
+  "jobId": 145726816867,
+  "carrier": "24c4d16ad68e07c95a79a4488c1a6355171ff0b6",
+  "workflowBlob": "dc4083ce221274c5b2f93c3969f6bf15cc1c681c",
+  "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "archivePin": "6df368b55412bc62105f63fc1a6c6de713c43f8a",
+  "phase": "2",
+  "phaseStatus": "pass",
+  "phaseBase": "dc1028234733773ff2b9faee26164d052920407b",
+  "subject": "2e96e05befe0b29fe3b7504d89af1ae70623ed8f",
+  "laneExits": {
+    "red": 1,
+    "base": 1,
+    "head": 0
+  },
+  "phaseOutputs": {
+    "check-red-phase.log": {
+      "bytes": 7521,
+      "sha256": "f8568410444e1f1f317fb88bf759df7b77dc2aa603ca17c44326c95e35ab7599"
+    },
+    "check-final-tests-on-base.log": {
+      "bytes": 7574,
+      "sha256": "3185b5e615e88ea94412f6ee94231377073d756a6fd1d39764136beeb14fbe1e"
+    },
+    "check-head.log": {
+      "bytes": 1231,
+      "sha256": "2193e271336fbdb0e63448016c6db814ba31728aa1e853699c28ecd09bc541a1"
+    },
+    "tdd-check.json": {
+      "bytes": 15495,
+      "sha256": "d4c8d8fb95e5f41f5fa77d4a84fa3cb770fe07eaf0779b9feea2593e675da10e"
+    }
+  },
+  "lanes": {
+    "red": {
+      "status": "red",
+      "seconds": 90.862,
+      "resumed": false,
+      "selected": 2,
+      "assertions": 13
+    },
+    "base": {
+      "status": "red",
+      "seconds": 55.26,
+      "resumed": false,
+      "selected": 2,
+      "assertions": 13
+    },
+    "head": {
+      "status": "green",
+      "seconds": 1862.601,
+      "resumed": false,
+      "selected": 8,
+      "assertions": 0
+    }
+  },
+  "rawProviderArtifactRetainedPrivately": true
+}
