@@ -1,0 +1,88 @@
+{
+  "archivePin": "434b0311d6f057c0e28938d660cb76901c372720",
+  "artifact": 16003447073,
+  "attempt": 1,
+  "browserInstall": "Playwright Chromium 1248 full and headless",
+  "carrier": "b348d04ad3943f508be23ccaba81f7dcff78dc23",
+  "jobId": 146186630313,
+  "logSha256": "6b4e29aa4f124da2c660d7f0253bc20227e73d58da12d153736bdf0d7ff1baf8",
+  "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "mappedHistorySha256": "575cc207255085238245f380109bdd421ed58a5551cebe5e30a10fae7691d92d",
+  "mappedPairs": [
+    [
+      "dc1028234733773ff2b9faee26164d052920407b",
+      "2a8f34d132687511c2d0b85cb75810c58f160ba8"
+    ],
+    [
+      "407fcd26178a61031a4dd77d63422bfe107a26eb",
+      "5f2dce342987d115babf04179d171b5e41499ab3"
+    ],
+    [
+      "057f2f0a40366a8afd4231564781a06c269d3ba3",
+      "7b72fcc01044be0b0b26b8cc337fc241f3649f0b"
+    ],
+    [
+      "13c58cae0d1c0cb8f81d8c83130b966caeec7061",
+      "f7bafedf6d080e78e3fd1097c226deb901fa3664"
+    ]
+  ],
+  "native": {
+    "assertions": 13,
+    "base": "2a8f34d132687511c2d0b85cb75810c58f160ba8",
+    "headSelected": [
+      [
+        "elements (chromium)",
+        "packages/elements/test/personal-rail.test.ts"
+      ],
+      [
+        "elements-browser",
+        "packages/elements/test/browser/personal-rail.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/axe.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/plant-repo.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/storybook-build.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual-capture.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual-findings.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual.test.ts"
+      ]
+    ],
+    "producer": "7b72fcc01044be0b0b26b8cc337fc241f3649f0b",
+    "producerBaseAndHeadCold": true,
+    "subject": "5063e2522136f3c163857519f2d832c285ad0738",
+    "trackedOutputs": [
+      "specs/038-shell-chrome-alignment/reviews/phase-2/check-final-tests-on-base.log",
+      "specs/038-shell-chrome-alignment/reviews/phase-2/check-head.log",
+      "specs/038-shell-chrome-alignment/reviews/phase-2/check-red-phase.log",
+      "specs/038-shell-chrome-alignment/reviews/phase-2/tdd-check.json"
+    ]
+  },
+  "nativeEnded": "2026-12-06T18:45:38Z",
+  "nativeStarted": "2026-12-06T18:02:40Z",
+  "phaseBase": "2a8f34d132687511c2d0b85cb75810c58f160ba8",
+  "producer": "7b72fcc01044be0b0b26b8cc337fc241f3649f0b",
+  "producerChecksums": 61,
+  "runId": 47682520464,
+  "signedProof": "63a175e470887ef2de4bd5c54182853967d54e98",
+  "stockPhaseStatus": "pass",
+  "subject": "5063e2522136f3c163857519f2d832c285ad0738",
+  "workflowBlob": "e5e32d6ccaa930295a20d313c2673df34b23f995",
+  "zipBytes": 427226,
+  "zipSha256": "4038bae6df7edb9fc15c5695b881064b32547919e1d55a0260abcdbbe2789a80"
+}
