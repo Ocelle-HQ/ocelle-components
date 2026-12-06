@@ -1,0 +1,71 @@
+{
+  "archivePin": "3f25270114cc1cdc9609ffb4aca69e5cd1c19824",
+  "artifact": 16000279658,
+  "attempt": 1,
+  "axeTestBlobSha256": "d94612d5a1183429a64fd717c7903466b7de7f31476b66854c6bff38eb901f26",
+  "browserInstall": "Playwright Chromium 1248 full and headless",
+  "carrier": "e637ce88e33b67d23f2a47a041d0d8d549c9a4c9",
+  "jobId": 146171595240,
+  "logSha256": "fd75e4758a47394e8495bb8faa9e251adc7c31f452b5b85a30d0c4c222954a01",
+  "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "native": {
+    "assertions": 13,
+    "base": "dc1028234733773ff2b9faee26164d052920407b",
+    "headSelected": [
+      [
+        "elements (chromium)",
+        "packages/elements/test/personal-rail.test.ts"
+      ],
+      [
+        "elements-browser",
+        "packages/elements/test/browser/personal-rail.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/axe.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/plant-repo.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/storybook-build.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual-capture.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual-findings.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual.test.ts"
+      ]
+    ],
+    "producer": "057f2f0a40366a8afd4231564781a06c269d3ba3",
+    "producerBaseAndHeadCold": true,
+    "subject": "7f03e80e822da1b8fc06dd86af4e144da653d535",
+    "trackedOutputs": [
+      "specs/038-shell-chrome-alignment/reviews/phase-2/check-final-tests-on-base.log",
+      "specs/038-shell-chrome-alignment/reviews/phase-2/check-head.log",
+      "specs/038-shell-chrome-alignment/reviews/phase-2/check-red-phase.log",
+      "specs/038-shell-chrome-alignment/reviews/phase-2/tdd-check.json"
+    ]
+  },
+  "nativeEnded": "2026-12-06T17:54:38Z",
+  "nativeStarted": "2026-12-06T17:16:25Z",
+  "phaseBase": "dc1028234733773ff2b9faee26164d052920407b",
+  "producer": "057f2f0a40366a8afd4231564781a06c269d3ba3",
+  "producerChecksums": 59,
+  "runId": 47677819286,
+  "signedProof": "45213f992e167859e4831400c994246885b6110c",
+  "stockPhaseStatus": "pass",
+  "subject": "7f03e80e822da1b8fc06dd86af4e144da653d535",
+  "visualFixtureBlobSha256": "d54fb6340c00d61b793fb4284722fe6e1b2e56d11d8db2b9a7aa8b285383e76a",
+  "workflowBlob": "2e1949b3ec828c02019c3fb116d3b93ff4756140",
+  "zipBytes": 427822,
+  "zipSha256": "66f529cc7eb2a84d905a4f8059dff26392e90b1fa1aee023bc0ecdb185403ec1"
+}
