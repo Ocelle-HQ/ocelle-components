@@ -1,0 +1,21 @@
+{
+  "added": [
+    {
+      "location": "elements-ocelle-app-shell--brand-accessory/light",
+      "rule": "differs"
+    }
+  ],
+  "artifact": 16006873752,
+  "attempt": 1,
+  "carrier": "660504db306d7364497624de82920af5ebc43e5b",
+  "job": 146226962319,
+  "missing": [],
+  "nativeBytesReconstructed": true,
+  "priorDescriptorFindings": 349,
+  "run": 47695353355,
+  "seconds": 1094.6,
+  "stockExit": 1,
+  "subject": "e816fea6e46fca3851e7020484a0b128842326be",
+  "zipBytes": 3570,
+  "zipSha256": "f40e2621d0a019d094d4b7787624f00d546b999093839f76b8fce95f463c7c42"
+}
