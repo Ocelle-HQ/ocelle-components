@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-app-shell.ts";
 import "../../packages/elements/src/ocelle-button.ts";
 import "../../packages/elements/src/ocelle-personal-rail.ts";
+import "../../packages/elements/src/ocelle-pill-tag.ts";
 
 const meta: Meta = { title: "Elements/ocelle-app-shell" };
 export default meta;
@@ -29,8 +30,8 @@ const personal = `<ocelle-context-sidebar slot="sidebar" label="Personal navigat
 const overview = '<section><h1>Workspace overview</h1><p>Review current missions and recent activity.</p></section>';
 const inspector = `<div data-story="app-shell-detail">${overview}<aside aria-label="Mission inspector"><h2>Mission details</h2><p>Assigned to the Atlas team.</p></aside></div>`;
 
-function frame(attributes: string, navigation: string, content = overview): string {
-  return `<ocelle-app-shell product-name="Kitty Desktop" ${attributes}>${navigation}${content}</ocelle-app-shell>`;
+function frame(attributes: string, navigation: string, content = overview, product = "Kitty Desktop"): string {
+  return `<ocelle-app-shell product-name="${product}" ${attributes}>${navigation}${content}</ocelle-app-shell>`;
 }
 
 const collapsed = (shell: string): string => `<div data-story="app-shell-collapsed">${shell}</div>`;
@@ -69,3 +70,9 @@ export const ProjectNarrow: StoryObj = { render: () => narrow("project", sidebar
 export const ProjectDrawerOpen: StoryObj = { render: () => narrow("project", sidebar), play: openNavigation };
 export const PersonalNarrow: StoryObj = { render: () => narrow("personal", personal) };
 export const PersonalDrawerOpen: StoryObj = { render: () => narrow("personal", personal), play: openNavigation };
+
+export const BrandAccessory: StoryObj = {
+  render: () => `<div data-story="app-shell-narrow">${frame('layout="project"',
+    '<ocelle-pill-tag slot="brand-accessory" variant="badge" density="compact">Beta</ocelle-pill-tag>' + action + sidebar,
+    overview, "Eine sehr lange Übersetzung des Produktnamens")}</div>`,
+};
