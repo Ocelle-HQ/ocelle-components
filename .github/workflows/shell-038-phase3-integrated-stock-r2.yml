@@ -1,0 +1,389 @@
+name: Shell 038 Phase 3 exact integrated gates R2
+'on':
+  push:
+    branches:
+    - ci/038-phase3-integrated-stock-r2
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SUBJECT: 49c765a717064c9facbdf342a742af9a9e751e6a
+  SUBJECT_TREE: cb00e0ca877fdea3eca8c8a23badf0ecfdb035b7
+  MISSION_HEAD: 959c961aaa64da19d3e9317d1df6aa69325d9711
+  PHASE_BASE: 63a175e470887ef2de4bd5c54182853967d54e98
+  ARCHIVE_HEAD: bccac66e07ac044322b5ea26df0d874cd82a914e
+  ARCHIVE_TREE: a2c7797bc2682f87714b443e97692e5ec47ffc21
+  ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-current-main
+  MAIN_HEAD: a67dcbe9ee18c51379820acb6bb32490f14ae07c
+  CARRIER_REF: refs/heads/ci/038-phase3-integrated-stock-r2
+  CARRIER_PATH: .github/workflows/shell-038-phase3-integrated-stock-r2.yml
+  CAPTURE_IMAGE: mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0
+  T014_CARRIER: 3d9aa770b9def47af0e712d49815b0f35ecff3f3
+  T014_CARRIER_REF: refs/heads/ci/038-t014-brand-accessory-evidence-r2
+  T014_ARCHIVE: 81fac9d45e8a743bf236f57b3a4a6f710c64badf
+  AFFECTED_REASON_SHA256: e0f4bc341b1852abeb3f6da8ac448ed2b222e6f1a81c374edc4f6def7424386a
+  AFFECTED_TOTAL: '21'
+  TOKEN_CARRIER: 660504db306d7364497624de82920af5ebc43e5b
+  TOKEN_REF: refs/heads/ci/038-t014-token-plant-r2
+  TOKEN_RUN: '47695353355'
+  TOKEN_JOB: '146226962319'
+  PRIOR_MATRIX_CARRIER: 15cb8f7d067e2e45a64774e5d968d30072297820
+  PRIOR_MATRIX_REF: refs/heads/ci/038-phase3-integrated-stock
+  PRIOR_MATRIX_SUBJECT: 66c079e7365a6a64a9ff1c583fdda377c67e17b8
+  CHANGED_PATHS_SHA256: 9968d12fd7eed871e7a464b8da517d173c065db8d0ea0dd867ac768487805192
+  MISSION_DELTA_SHA256: 36c3f79194ca529ecd17c88b1ad6ae420b0da552d8a9eba96c129c1cbc92cf5d
+  CSP_PATHS_SHA256: 29af4b7c7614679e7cdc1c6407194b30c686029c07736a520a8cfbfb3e053a3a
+  CAPTURE_RECEIPT_SHA256: 4378364f513dd42f3f3e5a563794f848f6d4c73db8a8f3246fd5aa580562fb58
+  AXE_RECEIPT_SHA256: 4fff1e430ded4e50a0499dc68cd3e016ed55bb544040b981d390779647031fda
+  TOKEN_DESCRIPTOR_SHA256: 4c0bcd9ed6136d23d09c2ebc3890b1d4417ebc0e52fb09308ba06ad8bdfde01a
+  HISTORICAL_STORY_HEAD: 9f1fac53a4d4ee168feb7bbcce02f8549c74b0a2
+  TOKEN_RECEIPT_SHA256: ed2f940193ba165c6d4870c0d6ee41d5440d3b0bfb590a5789c01d277280de1c
+  TOKEN_RECEIPT_COMMIT: bccac66e07ac044322b5ea26df0d874cd82a914e
+  TOKEN_SOURCE: e816fea6e46fca3851e7020484a0b128842326be
+jobs:
+  checks:
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.actor == 'MOES-Media' && github.run_attempt == 1 && github.event.created == true
+    name: Shell Phase 3 exact ${{ matrix.arm }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        arm:
+        - visual
+        - axe-csp
+        - plants
+        - mutation
+    env:
+      ARM: ${{ matrix.arm }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: '2'
+        persist-credentials: 'false'
+    - name: Bind exact first-push carrier
+      run: |
+        set -euo pipefail
+        test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+        test "$GITHUB_REPOSITORY_ID" = 1442951599
+        test "$GITHUB_ACTOR" = MOES-Media
+        test "$GITHUB_ACTOR_ID" = 34285209
+        test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+        jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+          .after==$sha and .ref==$ref and .before=="0000000000000000000000000000000000000000"
+          and .created==true and .deleted==false and .forced==false
+          and .repository.full_name=="Ocelle-HQ/ocelle-components" and .repository.id==1442951599
+          and .sender.login=="MOES-Media" and .sender.id==34285209
+        ' "$GITHUB_EVENT_PATH" >/dev/null
+        test "$GITHUB_EVENT_NAME" = push
+        test "$GITHUB_REF" = "$CARRIER_REF"
+        test "$GITHUB_RUN_ATTEMPT" = 1
+        test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+        test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_PATH@$CARRIER_REF"
+        parents=$(git rev-list --parents -1 HEAD) || exit 1
+        test "$parents" = "$GITHUB_SHA $SUBJECT"
+        delta=$(git diff --name-status "$SUBJECT" HEAD) || exit 1
+        test "$delta" = "$(printf 'A\t%s' "$CARRIER_PATH")"
+        workflow_blob=$(git rev-parse "$GITHUB_SHA:$CARRIER_PATH") || exit 1
+        checked_blob=$(git hash-object --no-filters "$CARRIER_PATH") || exit 1
+        test "$checked_blob" = "$workflow_blob"
+        receipt="$RUNNER_TEMP/phase3-receipt"
+        mkdir -m 700 "$receipt" "$RUNNER_TEMP/phase3-private"
+        printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$workflow_blob" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+          "$ARM" "$SUBJECT" "$SUBJECT_TREE" "$CARRIER_REF" "$MISSION_HEAD" "$PHASE_BASE" >"$receipt/identity.txt"
+        cat >"$RUNNER_TEMP/phase3-pins" <<'PINS'
+        set -euo pipefail
+        expected=$(printf '%s\t%s\n' "$MAIN_HEAD" refs/heads/main "$MISSION_HEAD" refs/heads/038-shell-chrome-alignment \
+          "$ARCHIVE_HEAD" "$ARCHIVE_REF" "$T014_CARRIER" "$T014_CARRIER_REF" "$TOKEN_CARRIER" "$TOKEN_REF" "$PRIOR_MATRIX_CARRIER" "$PRIOR_MATRIX_REF" "$GITHUB_SHA" "$CARRIER_REF" | LC_ALL=C sort -k2,2)
+        actual=$(git ls-remote origin refs/heads/main refs/heads/038-shell-chrome-alignment "$ARCHIVE_REF" "$T014_CARRIER_REF" "$TOKEN_REF" "$PRIOR_MATRIX_REF" "$CARRIER_REF" | LC_ALL=C sort -k2,2) || exit 1
+        test "$actual" = "$expected"
+        printf '%s\n' "$actual"
+        PINS
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        ref: 49c765a717064c9facbdf342a742af9a9e751e6a
+        fetch-depth: '0'
+        persist-credentials: 'false'
+    - name: Bind exact phase subject and earlier T014 evidence
+      id: bind
+      run: "set -euo pipefail\nreceipt=\"$RUNNER_TEMP/phase3-receipt\"\nprivate=\"$RUNNER_TEMP/phase3-private\"\nphase=specs/038-shell-chrome-alignment/reviews/phase-3\nfound=$(git rev-parse HEAD HEAD^{tree})\ntest \"$found\" = \"$(printf '%s\\n%s' \"$SUBJECT\" \"$SUBJECT_TREE\")\"\nfound=$(git rev-parse \"$ARCHIVE_HEAD^{tree}\")\ntest \"$found\" = \"$ARCHIVE_TREE\"\ngit merge-base --is-ancestor \"$T014_ARCHIVE\" \"$ARCHIVE_HEAD\"\ngit merge-base --is-ancestor \"$PHASE_BASE\" HEAD\ngit merge-base --is-ancestor \"$MISSION_HEAD\" HEAD\nactual=$(git rev-list --parents -1 HEAD)\ntest \"$actual\" = \"$SUBJECT $PRIOR_MATRIX_SUBJECT\"\nremediation=packages/elements/test/app-shell-actions.test.ts\npaths=$(git diff --name-status \"$PRIOR_MATRIX_SUBJECT\" HEAD)\ntest \"$paths\" = \"$(printf 'M\t%s' \"$remediation\")\"\nprevious=$(git rev-parse \"$PRIOR_MATRIX_SUBJECT:$remediation\")\ncurrent=$(git rev-parse \"HEAD:$remediation\")\ntest \"$previous\" = b498397fd0261c58a533cd41da4a1d27b09e854d\ntest\
+        \ \"$current\" = 0852bde8816ed4f7721de18df95088e359621fe3\nauthor=$(git show -s --format='%an <%ae>' HEAD)\nsignoff=$(git show -s --format='%(trailers:key=Signed-off-by,valueonly)' HEAD)\ntest -n \"$author\"\ntest \"$author\" = \"$signoff\"\n\ntest \"$(cat \"$phase/base.sha\")\" = \"$PHASE_BASE\"\ngit status --porcelain=v1 -z --untracked-files=all >\"$receipt/status-before.z\"\ntest ! -s \"$receipt/status-before.z\"\ngit ls-files --stage -z >\"$private/index-before.z\"\ngit diff --name-status \"$MISSION_HEAD\" \"$SUBJECT\" >\"$receipt/mission-delta.tsv\"\ngit diff --name-only --no-renames -z \"$PHASE_BASE\" \"$SUBJECT\" >\"$receipt/phase-paths.z\"\nprintf '%s  %s\\n' \"$MISSION_DELTA_SHA256\" \"$receipt/mission-delta.tsv\" \\\n  \"$CHANGED_PATHS_SHA256\" \"$receipt/phase-paths.z\" | sha256sum --check --status\ngit ls-tree HEAD -- .node-version pnpm-lock.yaml .github/actions/setup/action.yml storybook/visual/container.json storybook/baselines \\\n  gates/bin/{axe,csp,mutation,plants,storybook-build,visual}.ts\
+        \ gates/gates.json packages/elements/custom-elements.json \\\n  storybook/stories/{app-shell,top-bar}.stories.ts vitest.mutation.elements.config.ts stryker.elements.config.json >\"$receipt/inputs.tsv\"\nbash \"$RUNNER_TEMP/phase3-pins\" >\"$receipt/live-before.tsv\"\ngit show \"$ARCHIVE_HEAD:$phase/t014-story-evidence/capture-verified.json\" >\"$receipt/t014-capture.json\"\ngit show \"$ARCHIVE_HEAD:$phase/t014-story-evidence/axe-index-verified.json\" >\"$receipt/t014-axe-index.json\"\nprintf '%s  %s\\n' \"$CAPTURE_RECEIPT_SHA256\" \"$receipt/t014-capture.json\" \\\n  \"$AXE_RECEIPT_SHA256\" \"$receipt/t014-axe-index.json\" \\\n  \"$TOKEN_DESCRIPTOR_SHA256\" gates/plants/visual/fail-token-changed/plant.json | sha256sum --check --status\njq -e --arg prior \"$HISTORICAL_STORY_HEAD\" '.subject==$prior and .artifact==16004688251 and .storyCount==422 and .storyThemes==844 and (.pngs|length)==4' \"$receipt/t014-capture.json\" >/dev/null\njq -e --arg prior \"$HISTORICAL_STORY_HEAD\" '.subject==$prior\
+        \ and .artifact==16005580576 and .storyCount==422 and .storyThemes==844 and .cspFiles==93' \"$receipt/t014-axe-index.json\" >/dev/null\njq -r '.pngs[] | .sha256+\"  storybook/baselines/\"+.file' \"$receipt/t014-capture.json\" | sha256sum --check --status\ngit show \"$ARCHIVE_HEAD:$phase/t014-token-plant-evidence/verified.json\" >\"$receipt/t014-token.json\"\nactual=$(git log -1 --format=%H \"$ARCHIVE_HEAD\" -- \"$phase/t014-token-plant-evidence/verified.json\")\ntest \"$actual\" = \"$TOKEN_RECEIPT_COMMIT\"\nauthor=$(git show -s --format='%an <%ae>' \"$TOKEN_RECEIPT_COMMIT\")\nsignoff=$(git show -s --format='%(trailers:key=Signed-off-by,valueonly)' \"$TOKEN_RECEIPT_COMMIT\")\ntest -n \"$author\"\ntest \"$author\" = \"$signoff\"\nprintf '%s  %s\\n' \"$TOKEN_RECEIPT_SHA256\" \"$receipt/t014-token.json\" | sha256sum --check --status\ngit show \"$TOKEN_SOURCE:gates/plants/visual/fail-token-changed/plant.json\" >\"$private/old-token-descriptor.json\"\npython3 - \"$private/old-token-descriptor.json\"\
+        \ gates/plants/visual/fail-token-changed/plant.json \"$receipt/t014-token.json\" \\\n  \"$TOKEN_CARRIER\" \"$TOKEN_RUN\" \"$TOKEN_JOB\" <<'TOKEN_RECEIPT'\n\"\"\"Verify the independently classified token Plant outcome and descriptor relation.\"\"\"\nimport json,re,sys\nfrom hashlib import sha256\nfrom pathlib import Path\n\nassert len(sys.argv)==7\nprior_path, final_path, receipt_path = map(Path, sys.argv[1:4])\ncarrier, run, job = sys.argv[4:7]\nassert re.fullmatch(r\"[a-f0-9]{40}\",carrier)\nassert re.fullmatch(r\"[1-9][0-9]*\",run) and re.fullmatch(r\"[1-9][0-9]*\",job)\nassert carrier!=\"fa7f20baa83a0a32d7a5609ed5be06e53fe34d4c\"\nassert run!=\"47692695904\" and job!=\"146218571363\"\n\ndef parse(path):\n    def unique(rows):\n        result = dict(rows)\n        if len(result) != len(rows):\n            raise ValueError(\"duplicate key\")\n        return result\n    return json.loads(path.read_bytes(),object_pairs_hook=unique)\n\nreceipt = parse(receipt_path)\nassert receipt[\"\
+        run\"]==int(run) and receipt[\"job\"]==int(job) and receipt[\"attempt\"]==1\nassert receipt[\"carrier\"]==carrier\nassert receipt[\"subject\"]==\"e816fea6e46fca3851e7020484a0b128842326be\"\nassert type(receipt[\"artifact\"]) is int and receipt[\"artifact\"]>0\nassert type(receipt[\"zipBytes\"]) is int and 0<receipt[\"zipBytes\"]<=65536\nassert re.fullmatch(r\"[a-f0-9]{64}\",receipt[\"zipSha256\"])\nassert receipt[\"priorDescriptorFindings\"]==349 and receipt[\"missing\"]==[]\nassert receipt[\"nativeBytesReconstructed\"] is True\nassert type(receipt[\"seconds\"]) in (int,float) and 0<receipt[\"seconds\"]<=3000\nstatus=receipt[\"stockExit\"]\nassert type(status) is int and status in (0,1)\nadded=receipt[\"added\"]\nassert type(added) is list and (not added if status==0 else 1<=len(added)<=2)\nfor row in added:\n    assert type(row) is dict and set(row)=={\"location\",\"rule\"} and row[\"rule\"]==\"differs\"\n    assert re.fullmatch(r\"elements-ocelle-(?:app-shell|top-bar)--brand-accessory/light\"\
+        ,row[\"location\"])\nassert len({r[\"location\"] for r in added})==len(added)\n\nprior,final=map(parse,(prior_path,final_path))\nassert type(prior) is dict and type(final) is dict and set(prior)==set(final)\nassert prior[\"expect\"]==final[\"expect\"]==\"fail\"\nassert len(prior[\"findings\"])==349 and len({(r[\"location\"],r[\"rule\"]) for r in prior[\"findings\"]})==349\nassert {(r[\"location\"],r[\"rule\"]) for r in prior[\"findings\"]}.isdisjoint((r[\"location\"],r[\"rule\"]) for r in added)\nassert final[\"findings\"]==prior[\"findings\"]+added\nassert all(final[k]==v for k,v in prior.items() if k not in {\"findings\",\"why\"})\nif status==0:\n    assert prior_path.read_bytes()==final_path.read_bytes()\nelse:\n    assert type(prior[\"why\"]) is str and type(final[\"why\"]) is str\n    expected_why=prior[\"why\"]\n    if len(added)==1:\n        assert sha256(prior_path.read_bytes()).hexdigest()==\"cf0bebe106264c7b55ef18fc4e3878e6f9703e74e9f84156c7bb3ed7a24a9af0\"\n        prefix=\"\
+        A changed token value (color-ink, light) changes every story-theme that shows it: differs on the \"\n        old_count=\"three hundred and forty-nine\"\n        assert expected_why.startswith(prefix+old_count+\" light story-themes\")\n        expected_why=prefix+\"three hundred and fifty\"+expected_why[len(prefix+old_count):]\n    allowed=[expected_why]\n    if added==[{\"location\":\"elements-ocelle-app-shell--brand-accessory/light\",\"rule\":\"differs\"}]:\n        closing=\"A story added later that shows color-ink in light adds its line here (research.md R-07).\"\n        measured=\"Mission 038 Phase 3 adds the light app-shell brand accessory story, measured with the exact token delta in the pinned Docker capture. \"\n        assert expected_why.endswith(closing) and expected_why.count(closing)==1\n        allowed.append(expected_why[:-len(closing)]+measured+closing)\n    assert final[\"why\"] in allowed or (final[\"why\"].startswith(expected_why) and len(final[\"why\"])-len(expected_why)<=1024)\n\
+        TOKEN_RECEIPT\ngit ls-tree -r --name-only HEAD storybook/baselines >\"$receipt/baseline-paths.txt\"\ncat >\"$RUNNER_TEMP/phase3-common\" <<'COMMON'\nset -euo pipefail\nreceipt=\"$RUNNER_TEMP/phase3-receipt\"\nprivate=\"$RUNNER_TEMP/phase3-private\"\nstock() {\n  local key=$1 status=0\n  shift\n  \"$@\" >\"$private/$key.stdout\" 2>\"$private/$key.stderr\" || status=$?\n  printf '%s\\n' \"$status\" >\"$receipt/$key.exit\"\n  test \"$status\" = 0\n}\nengines() {\n  for var in DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH \\\n    CONTAINER_HOST CONTAINER_CONNECTION CONTAINERS_CONF CONTAINERS_CONF_OVERRIDE PODMAN_CONNECTIONS_CONF; do\n    test -z \"${!var-}\"\n  done\n  test \"$(docker context show)\" = default\n  test \"$(docker context inspect default --format '{{(index .Endpoints \"docker\").Host}}')\" = unix:///var/run/docker.sock\n  read -r remote server < <(podman info --format '{{.Host.ServiceIsRemote}} {{.Version.Version}}')\n  test \"$remote\" = false\n\
+        \  test -n \"$server\"\n  test \"$(jq -er '.image+\"@\"+.digest' storybook/visual/container.json)\" = \"$CAPTURE_IMAGE\"\n  test \"$(jq -er '.platform' storybook/visual/container.json)\" = linux/amd64\n}\nengine_provenance() {\n  skopeo inspect --raw \"docker://$CAPTURE_IMAGE\" >\"$private/manifest.json\"\n  printf '%s  %s\\n' \"${CAPTURE_IMAGE##*@sha256:}\" \"$private/manifest.json\" | sha256sum --check --status\n  docker image inspect \"$CAPTURE_IMAGE\" >\"$private/docker.json\"\n  podman image inspect \"$CAPTURE_IMAGE\" >\"$private/podman.json\"\n  python3 - \"$private\" \"$CAPTURE_IMAGE\" >\"$receipt/engines.json\" <<'PY'\nimport json,sys\nfrom pathlib import Path\nroot=Path(sys.argv[1])\nref=sys.argv[2]\nconfig=json.loads((root/\"manifest.json\").read_bytes())[\"config\"][\"digest\"]\nsummary={}\nfor engine in (\"docker\",\"podman\"):\n    image,=json.loads((root/f\"{engine}.json\").read_bytes())\n    assert (image[\"Os\"],image[\"Architecture\"])==(\"linux\",\"amd64\")\n  \
+        \  assert image[\"Id\"].removeprefix(\"sha256:\")==config.removeprefix(\"sha256:\")\n    assert ref in image[\"RepoDigests\"]\n    summary[engine]={\"os\":\"linux\",\"architecture\":\"amd64\",\"config\":config,\"reference\":ref}\nprint(json.dumps(summary,indent=2))\nPY\n}\ncensus() {\n  python3 - \"$receipt\" >\"$receipt/index-census.json\" <<'PY'\nfrom collections import Counter\nimport json,re,sys\nfrom pathlib import Path\nreceipt=Path(sys.argv[1])\nentries=json.loads(Path(\"storybook/dist/index.json\").read_bytes())[\"entries\"]\nstories={}\nfor key,entry in entries.items():\n    if entry[\"type\"]!=\"story\": continue\n    assert key==entry[\"id\"] and re.fullmatch(r\"[a-z0-9-]+\",key)\n    stories[key]=entry[\"importPath\"]\npairs=Counter()\nfor line in (receipt/\"baseline-paths.txt\").read_text().splitlines():\n    m=re.fullmatch(r\"storybook/baselines/(.+)\\.(dark|light)\\.png\",line)\n    assert m\n    pairs[m.groups()]+=1\nassert len(stories)==422 and pairs==Counter((story,theme)\
+        \ for story in stories for theme in (\"light\",\"dark\"))\nnew=json.loads((receipt/\"t014-capture.json\").read_bytes())[\"newStories\"]\nassert len(new)==2 and all(stories[key]==value for key,value in new.items())\nprint(json.dumps({\"stories\":len(stories),\"storyThemes\":len(pairs),\"ids\":sorted(stories),\"newStories\":new},indent=2))\nPY\n}\nCOMMON\n"
+    - name: Allocate hosted disk for the historical capture tools
+      if: matrix.arm == 'visual' || matrix.arm == 'plants'
+      run: |
+        set -euo pipefail
+        sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+    - uses: ./.github/actions/setup
+    - name: Run stock visual gate evidence
+      if: matrix.arm == 'visual'
+      timeout-minutes: 70
+      run: |
+        set -euo pipefail
+        source "$RUNNER_TEMP/phase3-common"
+        engines
+        image_state() {
+          local engine=$1 stage=$2 output="$private/$1-image-$2"
+          if "$engine" image inspect "$CAPTURE_IMAGE" >"$output.stdout" 2>"$output.stderr"; then
+            printf '%s\n' present
+          elif grep -Eiq 'no such image|image not known|no image found in image storage' "$output.stderr"; then
+            printf '%s\n' absent
+          else
+            printf '%s\n' unknown
+          fi
+        }
+        for engine in docker podman; do
+          image_state "$engine" before >"$private/$engine-image-before.state"
+        done
+        stock visual pnpm run gate:visual -- --engine both
+        grep -Fx 'visual: 844 captures match their baselines (docker+podman)' "$private/visual.stdout" >"$receipt/visual-summary.txt"
+        test "$(wc -l <"$receipt/visual-summary.txt")" = 1
+        engine_provenance
+        census
+        for engine in docker podman; do
+          status=$(cat "$private/$engine-image-before.state")
+          disposition=kept-unverified-before
+          if [[ "$status" == present ]]; then
+            disposition=kept-existing
+          elif [[ "$status" == absent ]]; then
+            "$engine" image rm "$CAPTURE_IMAGE" >"$private/$engine-release.stdout" 2>"$private/$engine-release.stderr" || :
+            after=$(image_state "$engine" after-release)
+            case "$after" in
+              absent) disposition=verified-released ;;
+              present) disposition=still-present ;;
+              unknown) disposition=release-unverified ;;
+              *) exit 1 ;;
+            esac
+          fi
+          printf '%s\t%s\t%s\n' "$engine" "$status" "$disposition"
+        done >"$receipt/image-lifecycle.tsv"
+    - name: Run stock axe-csp gate evidence
+      if: matrix.arm == 'axe-csp'
+      timeout-minutes: 60
+      run: |
+        set -euo pipefail
+        source "$RUNNER_TEMP/phase3-common"
+        test -z "${OCELLE_CHROMIUM_PATH-}"
+        test -z "${NODE_OPTIONS-}"
+        stock storybook pnpm run gate:storybook-build
+        grep -Fx 'storybook-build: built 422 stories' "$private/storybook.stdout" >"$receipt/storybook-summary.txt"
+        census
+        cp "$receipt/index-census.json" "$private/build-census.json"
+        stock axe env DEBUG=pw:browser pnpm run gate:axe
+        grep -Fx 'axe: 844 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted)' "$private/axe.stdout" >"$receipt/axe-summary.txt"
+        python3 - "$private/axe.stderr" >"$private/browser-path.txt" <<'PY'
+        from pathlib import Path
+        import re,sys
+        launches=re.findall(r"<launching>\s+(\S+)",Path(sys.argv[1]).read_text())
+        assert len(launches)==1
+        p=Path(launches[0])
+        assert p.is_absolute() and "chromium_headless_shell-1248" in p.parts and p.name=="chrome-headless-shell"
+        print(p)
+        PY
+        browser=$(cat "$private/browser-path.txt")
+        test -x "$browser"
+        sha256sum "$browser" | cut -d ' ' -f1 >"$receipt/browser.sha256"
+        census
+        cmp "$private/build-census.json" "$receipt/index-census.json"
+        stock packages pnpm --filter "./packages/*" -r build
+        node --input-type=module - >"$receipt/csp-output.sha256" <<'JS'
+        import assert from "node:assert/strict";
+        import { createHash } from "node:crypto";
+        import { readdir, readFile } from "node:fs/promises";
+        import { join } from "node:path";
+        import { filePaths } from "./gates/lib/entries.ts";
+        import { selectOutput } from "./gates/bin/csp.ts";
+        const cwd=process.cwd();
+        const entries=await readdir(join(cwd,"packages"),{recursive:true,withFileTypes:true});
+        const outputs=selectOutput(filePaths(entries,cwd));
+        assert.equal(outputs.length,93);
+        assert.deepEqual([...new Set(outputs.map((p)=>p.split("/")[1]))].sort(),["elements","styles","tokens"]);
+        for (const path of outputs) {
+          assert.match(path,/^packages\/(elements|styles|tokens)\/dist\/[a-zA-Z0-9._/-]+$/u);
+          console.log(createHash("sha256").update(await readFile(path)).digest("hex")+"  "+path);
+        }
+        JS
+        sed -E 's/^[a-f0-9]{64}  //' "$receipt/csp-output.sha256" >"$receipt/csp-output-paths.txt"
+        printf '%s  %s\n' "$CSP_PATHS_SHA256" "$receipt/csp-output-paths.txt" | sha256sum --check --status
+        stock csp pnpm run gate:csp
+        grep -Fx 'csp: 93 files checked, no finding' "$private/csp.stdout" >"$receipt/csp-summary.txt"
+        sha256sum --check --status "$receipt/csp-output.sha256"
+    - name: Run stock plants gate evidence
+      if: matrix.arm == 'plants'
+      timeout-minutes: 180
+      run: |
+        set -euo pipefail
+        source "$RUNNER_TEMP/phase3-common"
+        engines
+        stock plants-list pnpm run gate:plants -- --affected "$PHASE_BASE" --list
+        sed -nE 's/^note: affected: ([^,]+), by (.+)$/\1\t\2/p' "$private/plants-list.stderr" | LC_ALL=C sort >"$receipt/affected-before.tsv"
+        test "$(wc -l <"$receipt/affected-before.tsv")" = "$AFFECTED_TOTAL"
+        printf '%s  %s\n' "$AFFECTED_REASON_SHA256" "$receipt/affected-before.tsv" | sha256sum --check --status
+        grep -Ex "plants: affected since $PHASE_BASE: $AFFECTED_TOTAL of [1-9][0-9]* plants selected, none judged \(--list\)" \
+          "$private/plants-list.stdout" >"$receipt/affected-list-summary.txt"
+        stock plants pnpm run gate:plants -- --affected "$PHASE_BASE"
+        sed -nE 's/^note: affected: ([^,]+), by (.+)$/\1\t\2/p' "$private/plants.stderr" | LC_ALL=C sort >"$receipt/affected-after.tsv"
+        cmp "$receipt/affected-before.tsv" "$receipt/affected-after.tsv"
+        grep -Ex "plants: affected since $PHASE_BASE: $AFFECTED_TOTAL of [1-9][0-9]* plants judged, every plant as expected; not the Plants check" \
+          "$private/plants.stdout" >"$receipt/affected-summary.txt"
+        sed -nE 's|^note: plant time: ([a-z0-9-]+/[a-z0-9-]+): ([0-9]+(\.[0-9]+)?) s$|\1\t\2|p' "$private/plants.stderr" |
+          LC_ALL=C sort >"$receipt/affected-times.tsv"
+        cut -f1 "$receipt/affected-before.tsv" | cmp - <(cut -f1 "$receipt/affected-times.tsv")
+        if grep -E '^plants: (skipped|not run|could not run)' "$private/plants.stderr" >/dev/null; then exit 1; fi
+        engine_provenance
+    - name: Run stock mutation gate evidence
+      if: matrix.arm == 'mutation'
+      timeout-minutes: 150
+      run: |
+        set -euo pipefail
+        source "$RUNNER_TEMP/phase3-common"
+        test ! -e reports/mutation/mutation.json
+        test ! -L reports/mutation/mutation.json
+        test ! -e reports/mutation/mutation-elements.json
+        test ! -L reports/mutation/mutation-elements.json
+        stock mutation-plan pnpm run gate:mutation -- --plan --base "$PHASE_BASE"
+        python3 - "$private/mutation-plan.stdout" >"$receipt/mutation-plan.json" <<'PY_PLAN'
+        import json,re,sys
+        from pathlib import Path
+        data=Path(sys.argv[1]).read_text()
+        lines=data.splitlines()
+        matches=[]
+        for index,line in enumerate(lines):
+            if not line.startswith("["): continue
+            try:
+                table=json.loads("\n".join(lines[index:]))
+            except ValueError:
+                continue
+            matches.append(table)
+        assert len(matches)==1
+        table,=matches
+        assert isinstance(table,list) and table
+        paths=[]
+        for shard in table:
+            assert isinstance(shard,dict) and set(shard)=={"files","lines"}
+            assert type(shard["lines"]) is int and shard["lines"]>0
+            assert isinstance(shard["files"],str) and shard["files"]
+            for entry in shard["files"].split(","):
+                assert isinstance(entry,str)
+                assert re.fullmatch(r"packages/elements/src/ocelle-(?:app-shell|top-bar)\.ts(?::[1-9][0-9]*-[1-9][0-9]*)?",entry)
+                paths.append(entry.split(":",1)[0])
+        assert set(paths)=={"packages/elements/src/ocelle-app-shell.ts","packages/elements/src/ocelle-top-bar.ts"}
+        print(json.dumps(table,indent=2))
+        PY_PLAN
+        stock mutation pnpm run gate:mutation -- --base "$PHASE_BASE"
+        python3 - "$private" "$receipt" <<'PY'
+        import json,re,sys
+        from pathlib import Path
+        private,receipt=map(Path,sys.argv[1:])
+        log=(private/"mutation.stdout").read_text()
+        m=re.findall(r"^mutation: (4) mutants on the changed lines of (2) files, none survived; (0 timeouts?), (1 compile error), (0 zero-mutant entries|0 zero-mutant entry); ([0-9]+) equivalent records?$",log,re.M)
+        assert len(m)==1
+        mutants,files,_,_,_,records=m[0]
+        assert int(files)==2
+        rows=[line for line in log.splitlines() if ": mutation:" in line]
+        expected='packages/elements/src/ocelle-app-shell.ts:338: mutation: compile-error: StringLiteral: replaced by ""'
+        assert rows==[expected]
+        printout={"changedLineMutants":int(mutants),"changedFiles":int(files),"survived":0,"timeouts":0,"compileErrors":1,"compileErrorRows":[expected],
+                  "zeroEntries":0,"equivalenceRecords":int(records)}
+        (receipt/"mutation-result.json").write_text(json.dumps(printout,indent=2)+"\n")
+        PY
+    - name: Seal closed typed receipts and live pins
+      id: seal
+      run: |
+        set -euo pipefail
+        source "$RUNNER_TEMP/phase3-common"
+        found=$(git rev-parse HEAD HEAD^{tree})
+        test "$found" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+        git diff --quiet --exit-code HEAD
+        git ls-files --stage -z >"$private/index-after.z"
+        cmp "$private/index-before.z" "$private/index-after.z"
+        git status --porcelain=v1 -z --untracked-files=all >"$receipt/status-after.z"
+        test ! -s "$receipt/status-after.z"
+        bash "$RUNNER_TEMP/phase3-pins" >"$receipt/live-after.tsv"
+        cmp "$receipt/live-before.tsv" "$receipt/live-after.tsv"
+        python3 - "$receipt" "$private" "$ARM" <<'PY'
+        from hashlib import file_digest
+        from pathlib import Path
+        import json,sys
+        receipt,private=map(Path,sys.argv[1:3])
+        arm=sys.argv[3]
+        common={"identity.txt","status-before.z","mission-delta.tsv","phase-paths.z","inputs.tsv","live-before.tsv",
+                "t014-capture.json","t014-axe-index.json","t014-token.json","baseline-paths.txt","status-after.z","live-after.tsv"}
+        scopes={
+        "visual":{"visual.exit","visual-summary.txt","engines.json","index-census.json","image-lifecycle.tsv"},
+        "axe-csp":{"storybook.exit","storybook-summary.txt","axe.exit","axe-summary.txt","browser.sha256","index-census.json",
+                  "packages.exit","csp.exit","csp-output.sha256","csp-output-paths.txt","csp-summary.txt"},
+        "plants":{"plants-list.exit","plants.exit","affected-before.tsv","affected-after.tsv","affected-list-summary.txt",
+                  "affected-summary.txt","affected-times.tsv","engines.json"},
+        "mutation":{"mutation-plan.exit","mutation-plan.json","mutation.exit","mutation-result.json"},
+        }
+        expected=common|scopes[arm]
+        actual={p.name for p in receipt.iterdir()}
+        assert expected==actual
+        for p in receipt.iterdir():
+            assert p.is_file() and not p.is_symlink() and p.stat().st_size<=131072
+        streams={}
+        for p in private.iterdir():
+            if p.suffix not in {".stdout",".stderr"}: continue
+            assert p.is_file() and not p.is_symlink()
+            with p.open("rb") as f: streams[p.name]={"bytes":p.stat().st_size,"sha256":file_digest(f,"sha256").hexdigest()}
+        (receipt/"raw-stream-digests.json").write_text(json.dumps(streams,indent=2)+"\n")
+        PY
+        cd "$receipt"
+        sha256sum -- * >"$private/SHA256SUMS"
+        mv "$private/SHA256SUMS" SHA256SUMS
+        sha256sum --check --status SHA256SUMS
+    - if: success() && steps.seal.outcome == 'success'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: shell-038-phase3-integrated-r2-${{ matrix.arm }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/phase3-receipt/
+        if-no-files-found: error
+        retention-days: 7
+    - name: Retain qualified failure metadata
+      if: failure() && steps.bind.outcome == 'success'
+      id: diag
+      run: |
+        set -euo pipefail
+        receipt="$RUNNER_TEMP/phase3-receipt"
+        private="$RUNNER_TEMP/phase3-private"
+        failed="$RUNNER_TEMP/phase3-diagnostic"
+        mkdir -m 700 "$failed"
+        cp "$receipt/identity.txt" "$receipt/live-before.tsv" "$failed/"
+        python3 - "$receipt" "$private" "$failed" <<'PY'
+        from hashlib import file_digest
+        from pathlib import Path
+        import json,re,sys
+        receipt,private,failed=map(Path,sys.argv[1:])
+        statuses={}
+        for p in receipt.glob("*.exit"):
+            value=p.read_text().strip()
+            assert re.fullmatch(r"[0-9]{1,3}",value)
+            statuses[p.name]=int(value)
+        streams={}
+        for p in private.iterdir():
+            if p.suffix not in {".stdout",".stderr"} or not p.is_file() or p.is_symlink(): continue
+            with p.open("rb") as f: streams[p.name]={"bytes":p.stat().st_size,"sha256":file_digest(f,"sha256").hexdigest()}
+        (failed/"diagnostic.json").write_text(json.dumps({"diagnosticOnly":True,"rawStreamsUploaded":False,"statuses":statuses,"streams":streams},indent=2)+"\n")
+        PY
+        cd "$failed"
+        sha256sum -- diagnostic.json identity.txt live-before.tsv >SHA256SUMS
+        sha256sum --check --status SHA256SUMS
+    - if: failure() && steps.diag.outcome == 'success'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: shell-038-phase3-integrated-r2-${{ matrix.arm }}-diagnostic-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/phase3-diagnostic/
+        if-no-files-found: error
+        retention-days: 7
