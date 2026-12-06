@@ -1,0 +1,71 @@
+{
+  "archivePin": "549d641568744387968d12af04f77bbb4a25ef05",
+  "arm": "capture",
+  "artifact": 16004688251,
+  "attempt": 1,
+  "carrier": "3d9aa770b9def47af0e712d49815b0f35ecff3f3",
+  "diagnosticOnly": false,
+  "engines": {
+    "docker": {
+      "arch": "amd64",
+      "config": "sha256:a0d7b2b49ffa0e99787a00b7ec2af46eca58020082713f002ca9f0f1cfd1a017",
+      "os": "linux",
+      "reference": "mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0"
+    },
+    "podman": {
+      "arch": "amd64",
+      "config": "sha256:a0d7b2b49ffa0e99787a00b7ec2af46eca58020082713f002ca9f0f1cfd1a017",
+      "os": "linux",
+      "reference": "mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0"
+    }
+  },
+  "jobId": 146211049130,
+  "logSha256": "6c9173163e3cd73b188d1df9467c6b4556d65f028495b692c8b471568b3fa44b",
+  "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "missionPin": "959c961aaa64da19d3e9317d1df6aa69325d9711",
+  "nativeSummary": "baselines: wrote 4 files (4 added, 0 changed, 0 removed), 77513 bytes in total",
+  "newStories": {
+    "elements-ocelle-app-shell--brand-accessory": "./stories/app-shell.stories.ts",
+    "elements-ocelle-top-bar--brand-accessory": "./stories/top-bar.stories.ts"
+  },
+  "phaseBase": "63a175e470887ef2de4bd5c54182853967d54e98",
+  "pngs": [
+    {
+      "bytes": 27896,
+      "file": "elements-ocelle-app-shell--brand-accessory.dark.png",
+      "height": 800,
+      "sha256": "e4b9a9adeb3d58f769682d8870839ac67a640cb31d5debac7a7a10c6e252e00e",
+      "width": 1280
+    },
+    {
+      "bytes": 27556,
+      "file": "elements-ocelle-app-shell--brand-accessory.light.png",
+      "height": 800,
+      "sha256": "89c1e18404de72c5523b0826d457582cc6577d30f07e122a5f0b313e346ce9c8",
+      "width": 1280
+    },
+    {
+      "bytes": 11009,
+      "file": "elements-ocelle-top-bar--brand-accessory.dark.png",
+      "height": 800,
+      "sha256": "247ad7cdd15f0077da053a4980fb44fa524bc3f6704a2ccd37d046d2a626c4f5",
+      "width": 1280
+    },
+    {
+      "bytes": 11052,
+      "file": "elements-ocelle-top-bar--brand-accessory.light.png",
+      "height": 800,
+      "sha256": "99fbf25f3d80a1a4ee9b921b72e6faaee64173fea9a7d6ef82f32fc8a7688ef6",
+      "width": 1280
+    }
+  ],
+  "producerChecksums": 21,
+  "runId": 47690314211,
+  "storyCount": 422,
+  "storyThemes": 844,
+  "subject": "9f1fac53a4d4ee168feb7bbcce02f8549c74b0a2",
+  "subjectTree": "448c560a0b90dd55dd5eb907b9cc270e5b238920",
+  "workflowBlob": "8ad5bd81bb4c66c1c266a5f08478d082d9ed98e4",
+  "zipBytes": 68250,
+  "zipSha256": "c9433d2156d5b87b7e0d7b2ad11af41dc4f2277c48881e9a2b9345304a49a2ec"
+}
