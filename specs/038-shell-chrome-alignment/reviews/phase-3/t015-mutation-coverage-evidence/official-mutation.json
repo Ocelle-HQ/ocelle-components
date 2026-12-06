@@ -1,0 +1,81 @@
+{
+  "independentDigestMatch": {
+    "bytes": 377,
+    "sha256": "5207d33c7dcc83303016a7db9c9fc0c1b8e4ec4f847193609c7bf26998dd6f6a"
+  },
+  "provider": {
+    "archivePin": "bccac66e07ac044322b5ea26df0d874cd82a914e",
+    "arm": "mutation",
+    "artifact": 16009908568,
+    "attempt": 1,
+    "beforePinsSha256": "3a7de6afdce1aeb6ab86e0a314903fc4452c2b811b8ba26e665aa6e6e0b965cf",
+    "carrier": "15cb8f7d067e2e45a64774e5d968d30072297820",
+    "checksums": 3,
+    "diagnosticOnly": true,
+    "job": 146235057533,
+    "phaseBase": "63a175e470887ef2de4bd5c54182853967d54e98",
+    "providerLogSha256": "aee38ce9c8242f07bb4fb7411c0718afd17e6d34852fb54a623ac13a050d4601",
+    "rawStreamsUploaded": false,
+    "run": 47697913603,
+    "statuses": {
+      "mutation-plan.exit": 0,
+      "mutation.exit": 1
+    },
+    "streams": {
+      "mutation-plan.stderr": {
+        "bytes": 202,
+        "sha256": "35aa63049558c98d77a4da8d6856cb36e65d9c56115ee1c9b9ddf3e1eabc3728"
+      },
+      "mutation-plan.stdout": {
+        "bytes": 107,
+        "sha256": "0415e67b7db429822dd25fd26c62425b37694960cb88657d8446a66b82137a21"
+      },
+      "mutation.stderr": {
+        "bytes": 126,
+        "sha256": "075bab86e2254ba608f1469b38ae86432ec4fea190a2309f8a56d994cee8e64d"
+      },
+      "mutation.stdout": {
+        "bytes": 377,
+        "sha256": "5207d33c7dcc83303016a7db9c9fc0c1b8e4ec4f847193609c7bf26998dd6f6a"
+      }
+    },
+    "subject": "66c079e7365a6a64a9ff1c583fdda377c67e17b8",
+    "subjectTree": "540b8fff349605b51d680d4b6504cbc5e2cac235",
+    "workflowBlob": "186e3041823ed98dc94e48f896a7e69859418988",
+    "zipBytes": 1543,
+    "zipSha256": "118a78025131813669f020fe6fb3fcd30728f1cf83a96c3a46a67e6e5329654d"
+  },
+  "reconstructed": {
+    "artifact": 16009908568,
+    "base": "63a175e470887ef2de4bd5c54182853967d54e98",
+    "compileErrors": [
+      {
+        "line": 338,
+        "mutator": "StringLiteral",
+        "path": "packages/elements/src/ocelle-app-shell.ts",
+        "replacement": "\"\""
+      }
+    ],
+    "expected": {
+      "bytes": 377,
+      "sha256": "5207d33c7dcc83303016a7db9c9fc0c1b8e4ec4f847193609c7bf26998dd6f6a"
+    },
+    "findings": [
+      {
+        "gate": "mutation",
+        "location": {
+          "line": 338,
+          "path": "packages/elements/src/ocelle-app-shell.ts"
+        },
+        "message": "Survived: replaced by assignedRegion(this, \"brand-accessory\").every(hasContent)",
+        "rule": "MethodExpression"
+      }
+    ],
+    "job": 146235057533,
+    "mutants": 4,
+    "run": 47697913603,
+    "stdout": "packages/elements/src/ocelle-app-shell.ts:338: mutation: compile-error: StringLiteral: replaced by \"\"\npackages/elements/src/ocelle-app-shell.ts:338: mutation: MethodExpression: Survived: replaced by assignedRegion(this, \"brand-accessory\").every(hasContent)\nmutation: 1 finding in 2 changed files (4 mutants on changed lines; 0 timeouts, 1 compile error, 0 zero-mutant entries)\n",
+    "subject": "66c079e7365a6a64a9ff1c583fdda377c67e17b8",
+    "timeouts": []
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "candidate": "49c765a717064c9facbdf342a742af9a9e751e6a",
+  "line": 338,
+  "mutatedSourceSha256": "f472689e5870c4bde570e514022919d5443f6f7efecc5ef37865478f6367ae31",
+  "nativeJsonSha256": {
+    "mutant": "c6c57371f953a1ac171d0eea4859892f49fd80f5c95decb6ac621706524512b1",
+    "restored": "ab82c435c49460bd89dbefa953dd9683f06563a365db85fe05a09f170a917f2e"
+  },
+  "originalAssertionsRetainedThroughLine": 98,
+  "previousCandidate": "66c079e7365a6a64a9ff1c583fdda377c67e17b8",
+  "result": {
+    "mutant": {
+      "exit": "1",
+      "failed": 1,
+      "passed": 5,
+      "target": "failed"
+    },
+    "restored": {
+      "exit": "0",
+      "failed": 0,
+      "passed": 6,
+      "target": "passed"
+    }
+  },
+  "sourcePath": "packages/elements/src/ocelle-app-shell.ts",
+  "sourceSha256": "7dbd83a76486c4edebdd867d8f13c3b55b0ee3cf4b2f60c6d56e68e66c9cc0de",
+  "test": "shows a populated badge beside the product when another assigned accessory is empty",
+  "testPath": "packages/elements/test/app-shell-actions.test.ts",
+  "tree": "cb00e0ca877fdea3eca8c8a23badf0ecfdb035b7"
+}
