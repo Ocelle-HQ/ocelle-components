@@ -1,0 +1,53 @@
+{
+  "archivePin": "1b2f1f17f0a799ed2fbef35f543b6436629daa37",
+  "artifact": 15994898378,
+  "attempt": 1,
+  "carrier": "6d780bb5cf9b2217c8e4bbf4fb6683fe23f33871",
+  "diagnosticOnly": true,
+  "incomplete": false,
+  "jobId": 146125746758,
+  "moduleErrors": [],
+  "nativeExit": 1,
+  "nativeSeconds": 2278.0,
+  "nativeSuiteCount": 8,
+  "nativeTotals": {
+    "failed": 4,
+    "passed": 120
+  },
+  "observed": "retained-allowlisted-observation",
+  "observerBlob": "605bc6360674161b63c68b24a21c93c99b63ff09",
+  "observerError": null,
+  "phaseBase": "731cfdf40726fd6a3974e6a350f653d9ba24c8a2",
+  "priorCanonicalRun": 47657953251,
+  "processDrain": "unverified",
+  "producer": "f6399a8ac507a90ec5ea62d665d720585b273ddd",
+  "producerChecksums": 14,
+  "providerLogSha256": "b1c0403011e2aec471b400c7b74554590e4a1dececeba693d634b16b4e9b8802",
+  "run": 47663375756,
+  "selectedOrderMatchesCanonical": true,
+  "subject": "ea22ebb1f60988fd27789051fd2eb0528e90b47b",
+  "target": {
+    "durationMs": 600282.397615,
+    "errors": {
+      "classified": [
+        {
+          "category": "vitest-test-timeout",
+          "timeoutMs": 600000
+        }
+      ],
+      "count": 1
+    },
+    "file": "gates/test/integration/axe.test.ts",
+    "name": "axe gate (gates/bin/axe.ts) > audits the repository's 840 story-themes and exits 0, the Prose document's ten, the overflowing code-block stories' thirty-six, the scrolling listbox story's twelve and the data table stories' seventy-four color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029; 014 FR-051)",
+    "project": "gates-integration",
+    "state": "failed"
+  },
+  "truncated": false,
+  "unhandledErrors": {
+    "classified": [],
+    "count": 0
+  },
+  "workflowBlob": "fa91dc42e121142e6a9e921ff49888593a60d99c",
+  "zipBytes": 5626,
+  "zipSha256": "c15d51849213fd4e8bfbb27e7197cb4935d307555bad7a5b3efd99abf727cf9e"
+}
