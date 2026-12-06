@@ -1,0 +1,136 @@
+{
+  "archivePin": "57f57b3cbccab478001cb62b30ea1bd14f276873",
+  "artifact": 15999810491,
+  "attempt": 1,
+  "carrier": "e7ae3fc6922b626e9bb7f721ae6f62b192307002",
+  "diagnosticOnly": true,
+  "headLinkage": {
+    "content": "complete",
+    "status": "verified"
+  },
+  "jobId": 146155935441,
+  "logSha256": "a9661c1689c1ce1361049a2572b7e2d3b9e0122728bb760c717df55f7bc7dcec",
+  "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "nativeHeadEvidence": {
+    "assertions": [],
+    "problem": "non-assertion error in gates/test/integration/visual-capture.test.ts: baseline command (gates/bin/baselines.ts) > writes nothing on an unchanged tree and says so (FR-008, analysis G1)",
+    "status": "invalid"
+  },
+  "nativeHeadExit": 2,
+  "nativeHeadSeconds": 2300.028,
+  "nativePhaseStatus": "fail",
+  "phaseBase": "dc1028234733773ff2b9faee26164d052920407b",
+  "postPinObservation": "unavailable",
+  "producer": "057f2f0a40366a8afd4231564781a06c269d3ba3",
+  "producerChecksums": 17,
+  "retained": {
+    "canonical.exit": {
+      "available": true,
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "stored": "canonical.exit",
+      "truncated": false
+    },
+    "canonical.stderr": {
+      "available": true,
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored": "canonical.stderr",
+      "truncated": false
+    },
+    "canonical.stdout": {
+      "available": true,
+      "bytes": 15900,
+      "sha256": "5d5458540ed927d06e24c956acae1cb74d0a94a349cd2d0c8c69b6ad1a700c44",
+      "stored": "canonical.stdout",
+      "truncated": false
+    },
+    "live-refs-after.tsv": {
+      "available": false,
+      "reason": "missing-or-unsafe-path"
+    },
+    "native-browsers.sha256": {
+      "available": true,
+      "bytes": 317,
+      "sha256": "25b17256f8135a7709f45b76e37e3a3e3c369366ed8bb331aee643ff43e9a057",
+      "stored": "native-browsers.sha256",
+      "truncated": false
+    },
+    "native-ended.txt": {
+      "available": true,
+      "bytes": 21,
+      "sha256": "09cb8b24dc50fff380e166b67f3a4cac1b5678b6935b991104b08315b0963bc2",
+      "stored": "native-ended.txt",
+      "truncated": false
+    },
+    "native-phase/check-final-tests-on-base.log": {
+      "available": true,
+      "bytes": 7575,
+      "sha256": "3792537044d2dabe30bccb77c3beb8e7ee05763356d9428a7ff1a69d1f70d709",
+      "stored": "native-phase/check-final-tests-on-base.log",
+      "truncated": false
+    },
+    "native-phase/check-head.log": {
+      "available": true,
+      "bytes": 1429,
+      "sha256": "3d5ced79030f559fac15bae28e384092ba60ce71d65022929c410e621ec882db",
+      "stored": "native-phase/check-head.log",
+      "truncated": false
+    },
+    "native-phase/check-red-phase.log": {
+      "available": true,
+      "bytes": 7521,
+      "sha256": "5e9a42e2b0b7855dcf3fc25e4a115c629bff0511aaddbd241a7cb564222ebc25",
+      "stored": "native-phase/check-red-phase.log",
+      "truncated": false
+    },
+    "native-phase/tdd-check.json": {
+      "available": true,
+      "bytes": 15900,
+      "sha256": "5d5458540ed927d06e24c956acae1cb74d0a94a349cd2d0c8c69b6ad1a700c44",
+      "stored": "native-phase/tdd-check.json",
+      "truncated": false
+    },
+    "native-resources.txt": {
+      "available": true,
+      "bytes": 285,
+      "sha256": "664ed0493b84bb722060a3c41ebe59a334523c2e309738722eb610182fb236f5",
+      "stored": "native-resources.txt",
+      "truncated": false
+    },
+    "native-started.txt": {
+      "available": true,
+      "bytes": 21,
+      "sha256": "a3baa01de994cab159f67ff0d2dcbb9d3fec3bb8be43bca8394a4e894a20f603",
+      "stored": "native-started.txt",
+      "truncated": false
+    },
+    "prerequisites.json": {
+      "available": true,
+      "bytes": 194,
+      "sha256": "c3278fbc6741c9440eee9394eee941785b999a77c9a3c35865f03299df885728",
+      "stored": "prerequisites.json",
+      "truncated": false
+    },
+    "worktree-paths-after.txt": {
+      "available": true,
+      "bytes": 54,
+      "sha256": "13fb8aa82fad181edba0cb58e07087def276d50dfd642b94715cf28065eaef5a",
+      "stored": "worktree-paths-after.txt",
+      "truncated": false
+    },
+    "worktree-temp-after.txt": {
+      "available": true,
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored": "worktree-temp-after.txt",
+      "truncated": false
+    }
+  },
+  "runId": 47672901818,
+  "subject": "ee4c80797483eb35c887d6f991c483d5edb00726",
+  "typedProducerAndBase": 13,
+  "workflowBlob": "51fe70af9e95eda5ecdb0900ebb012d14404d869",
+  "zipBytes": 10858,
+  "zipSha256": "34bade49d3b95f5b5e197ccdf150d9996a52823cf2babcbce8a304806185eaa7"
+}

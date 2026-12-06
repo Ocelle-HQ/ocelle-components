@@ -1,0 +1,128 @@
+{
+  "archivePin": "57f57b3cbccab478001cb62b30ea1bd14f276873",
+  "artifact": 15999605406,
+  "attempt": 1,
+  "carrier": "f121ad443c8104d444b1b530cbb1a8d7bd8e3077",
+  "cases": [
+    {
+      "durationMs": 708454.1037910001,
+      "errors": {
+        "classified": [],
+        "count": 0
+      },
+      "file": "gates/test/integration/axe.test.ts",
+      "label": "repository-clean",
+      "nameSha256": "e379051fa010ce65ac90699a021142b8776239d65918186638fc3c90ea86d5f8",
+      "project": "gates-integration",
+      "sourceLine": 111,
+      "state": "passed"
+    },
+    {
+      "durationMs": 712269.846962,
+      "errors": {
+        "classified": [],
+        "count": 0
+      },
+      "file": "gates/test/integration/axe.test.ts",
+      "label": "repository-unlabelled-button",
+      "nameSha256": "7a33ebb2dc1690b72c295ddb670c235149cd7a3004229f8197a2e2846c87630d",
+      "project": "gates-integration",
+      "sourceLine": 121,
+      "state": "passed"
+    },
+    {
+      "durationMs": 857.4586290000007,
+      "errors": {
+        "classified": [],
+        "count": 0
+      },
+      "file": "gates/test/integration/axe.test.ts",
+      "label": "invalid-exceptions",
+      "nameSha256": "d02cf290284dcca11590c7f8666dba0679e04979901aa0d99a3b0605acde094d",
+      "project": "gates-integration",
+      "sourceLine": 135,
+      "state": "passed"
+    },
+    {
+      "durationMs": 4031.3775570001453,
+      "errors": {
+        "classified": [],
+        "count": 0
+      },
+      "file": "gates/test/integration/axe.test.ts",
+      "label": "invalid-browser",
+      "nameSha256": "f08119f5e1749c74eccf43a1ffe09ab014bf7ca745c89a187ea0555fda3d772e",
+      "project": "gates-integration",
+      "sourceLine": 146,
+      "state": "passed"
+    },
+    {
+      "durationMs": 1200635.472297,
+      "errors": {
+        "classified": [
+          {
+            "category": "vitest-test-timeout",
+            "timeoutMs": 1200000
+          }
+        ],
+        "count": 1
+      },
+      "file": "gates/test/integration/visual-capture.test.ts",
+      "label": null,
+      "nameSha256": "00c0e29f7596f642d10fc4b2597d1ecdf0b6c49d2e98c5096857dc0bb7b7b786",
+      "project": "gates-integration",
+      "sourceLine": 47,
+      "state": "failed"
+    },
+    {
+      "durationMs": 1200491.46328,
+      "errors": {
+        "classified": [
+          {
+            "category": "vitest-test-timeout",
+            "timeoutMs": 1200000
+          }
+        ],
+        "count": 1
+      },
+      "file": "gates/test/integration/visual-findings.test.ts",
+      "label": null,
+      "nameSha256": "70abbc76adfa979fef869c8429bad78bc1ece93485f82e44f4b9e4260bd08474",
+      "project": "gates-integration",
+      "sourceLine": 18,
+      "state": "failed"
+    }
+  ],
+  "diagnosticOnly": true,
+  "incomplete": false,
+  "jobId": 146156624426,
+  "moduleErrors": [],
+  "nativeExit": 1,
+  "nativeSeconds": 2347.0,
+  "nativeSuiteCount": 8,
+  "nativeTotals": {
+    "failed": 2,
+    "passed": 122
+  },
+  "observed": "retained-allowlisted-observation",
+  "observerBlob": "627df87154644a9d4b37207b75158d0a708d8ce7",
+  "observerError": null,
+  "parallelCanonicalRun": 47672901818,
+  "phaseBase": "dc1028234733773ff2b9faee26164d052920407b",
+  "processDrain": "unverified",
+  "producer": "057f2f0a40366a8afd4231564781a06c269d3ba3",
+  "producerChecksums": 14,
+  "providerLogSha256": "ee2903b1a3141464c55cee5968fc84cc64931110f286135ddc0904c346835630",
+  "run": 47673114304,
+  "runId": 47673114304,
+  "selectedOrderMatchesCanonical": true,
+  "subject": "ee4c80797483eb35c887d6f991c483d5edb00726",
+  "truncated": false,
+  "unhandledErrors": {
+    "classified": [],
+    "count": 0
+  },
+  "workflowBlob": "c589e87f217ab97ec956250e3ddf9c466835826e",
+  "zipBytes": 5922,
+  "zipSha256": "2757f0e1df2f3574cf04be2be30cb3af098cd078e97f15e6be8404688cadde0b"
+}
