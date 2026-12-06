@@ -1,0 +1,137 @@
+{
+  "gates/test/integration/axe.test.ts": {
+    "blobs": [
+      "324beb99b592277dda920b852b4cc9c60c461fd5",
+      "2afc8fd711e88fef2b2885d8fb418ecc06323e66",
+      "a98b726b4a70f148b4a06668e43a4b6e84a35e43"
+    ],
+    "inputSha256": [
+      "404032386e7da395400271fc97d8decb623145d3079f8fbf0a5de2c8b47c10dc",
+      "d94612d5a1183429a64fd717c7903466b7de7f31476b66854c6bff38eb901f26",
+      "b66a530c6ad393183cc67a1141d7fdcd22868c0e203e76f294cef24f1a9bd25b"
+    ],
+    "resolution": "resolutions/gates/test/integration/axe.test.ts",
+    "resolutionBlobSha1": "f10edcab853534c158223b90e201dc5c7bd2e34c",
+    "resolutionSha256": "2b5349ad0de4f9ebf5478138d69c04a7a0562356bb47075b7c08b1f1b977c7e4"
+  },
+  "gates/test/integration/plant-repo.test.ts": {
+    "blobs": [
+      "df3ff1eed9d3f0a436301da31a237e31f8d0a0f9",
+      "f74a5a2fcf8849ddf1f76762ff75f6329291e497",
+      "38b8d44cc3026d9b98d92aa4b626f0f3a54267c7"
+    ],
+    "inputSha256": [
+      "d2af891b494e18000c1f034fca7f1433264e77f6a5e28a2a369d2a34cbc6515f",
+      "d49083d3dd7e9e6a72575c82f5e3118a0c1cb17d4fff2920387ed6e6f145e485",
+      "70165907ea272968dc6c0c08b44a47ce6ddb74d8429f6b9eaede3868cc6d9643"
+    ],
+    "resolution": "resolutions/gates/test/integration/plant-repo.test.ts",
+    "resolutionBlobSha1": "5e07ba57ded6cda30bd78dd2d41a5678e1ca8c36",
+    "resolutionSha256": "228f2f15112534140ba795eae9f53284a54e74500d1a07b9d53adc491cdbf363"
+  },
+  "gates/test/integration/storybook-build.test.ts": {
+    "blobs": [
+      "8fe901dc7d48aa5b2392f760b904b429ae460b8b",
+      "559ced3c330d36e5c85eac7eb075da569a6fc106",
+      "6cd63d943301dce84e9ac2e10aa496931402cfe6"
+    ],
+    "inputSha256": [
+      "98e3ca8e5fa15913bb4106c35b9c7bb82ec66adf5127f21116273c340e542e43",
+      "8ab11c72ce06dab65674358a20d464bc664467c77bc4370b8bbc32392c9dac4c",
+      "82dc60d3994b69bef1f4bc7090882a614a95fbba31fa687c95cb312f92e8c426"
+    ],
+    "resolution": "resolutions/gates/test/integration/storybook-build.test.ts",
+    "resolutionBlobSha1": "faf8856ba59b5e360ca874dafe7180d3889a2313",
+    "resolutionSha256": "c8bd28cea85f882c658751cae3406e5c1b629a7765a7e09e6e46c974b94a5909"
+  },
+  "gates/test/integration/visual-capture.test.ts": {
+    "blobs": [
+      "5f7c9cdc591605d899cb632c3ea53321e5d06228",
+      "188000fd6f8637df9e5b3a98ff4293ad41a1b4a0",
+      "7b7694f31bc00919ea6003e2d984aad5fd3c39b2"
+    ],
+    "inputSha256": [
+      "836078dc14b69d47d229ed63201b0612000efeb59430702e3f5d440f90ed9343",
+      "9fc618d0afb88087f5f4ed7bb371ba842efca905bbbf8dbe45d214a7f41d2817",
+      "8aca4818b388cd950433bba0137dddf48de7ceaa92b20aa2cf1b0106dd279bd4"
+    ],
+    "resolution": "resolutions/gates/test/integration/visual-capture.test.ts",
+    "resolutionBlobSha1": "b64bd8cc112014bf327c9aeff1797198fdef6544",
+    "resolutionSha256": "873b62be73b2363937fc22eda4fcb2935ee20b85e8dfb9fe50686ddbc33a342e"
+  },
+  "gates/test/integration/visual-findings.test.ts": {
+    "blobs": [
+      "422852c7e19c099e744bac385d3a1f4c7e0cf19d",
+      "da0ca1e75ea6e8bf8037c17f8f96d29c7692a83e",
+      "33c52fb882b8b1cc9db7e78db302e4b0a10bb17e"
+    ],
+    "inputSha256": [
+      "1f154b7b712373af14933c8f58271c21486835ff3559b85a5350487edb227062",
+      "0e55a0cfdf5b361c4e8f7567f31bb787c034fdfae6bca1d5451d2b8178f998b6",
+      "2e42b4ac80e0714deadc1aca8043f8d064dde3369848dc741a94b7702d904b8c"
+    ],
+    "resolution": "resolutions/gates/test/integration/visual-findings.test.ts",
+    "resolutionBlobSha1": "a9749552859a353555b48eb4e782427c8704dfea",
+    "resolutionSha256": "86bfbec8739f4f944f2e9fdfbb84485608f15612b2e64df16e54df21f4af8d88"
+  },
+  "gates/test/integration/visual.test.ts": {
+    "blobs": [
+      "6fa559d4eeafddc7b900fd06b171a98b13b40532",
+      "2598ddaf6386d96db6725e686482f671ce5deda9",
+      "2e38a30d26ea4c8b60ec377fa3c4d47c0e9337c9"
+    ],
+    "inputSha256": [
+      "bba84a71b9a7a73a67f62a843b2069613fc3c9674c6a0354fbf9ebed12e413c4",
+      "f0c496789e6dc619ded8b5f0bec91cc28b73612c2ef174852fcac5d4689b477e",
+      "a1c777b431f2aadcfadae5a873d484f5544a98196f3db98e404bf77c8d5bf726"
+    ],
+    "resolution": "resolutions/gates/test/integration/visual.test.ts",
+    "resolutionBlobSha1": "e50d90d485c3a5a1ab599b14278373361f96c819",
+    "resolutionSha256": "6f1c8cc8cf4fa815a94585fa32e24a9e222898b6b398e35f05e69756b145e190"
+  },
+  "packages/elements/CHANGELOG.md": {
+    "blobs": [
+      "aff395b8ef8f4553884bfbdc2ef8ad57f1a3ae59",
+      "658f08bd4b5c2401120b4c0cef3a5f5ea9b0cea0",
+      "1f0378064bbbaf14d66a6def01361e1e1f920059"
+    ],
+    "inputSha256": [
+      "95c68ccc0c978b0aa358eafc70388139e3542970235552b5b01c94133ccb7b54",
+      "bbd75267d4332ca9929bfca10ba9971a619b80c421e39632665f0f2ed32aa334",
+      "f584889a7c9edd899b82ad05c57cbdfb00039192067e7808f13c84ce65895663"
+    ],
+    "resolution": "resolutions/packages/elements/CHANGELOG.md",
+    "resolutionBlobSha1": "826211c88b73efc9a0370a3325defca7f44c2715",
+    "resolutionSha256": "e76c57ac59da47641dd89cff41fdf7cd9846d9943531631c5af49b5ffee50140"
+  },
+  "packages/elements/test/browser/personal-rail.test.ts": {
+    "blobs": [
+      "7a5488ddc48883cfe72c95b3555f8ffc1a9f341b",
+      "6a2554ce874e3cb190467c3ccd8788158c386763",
+      "d600a6d1e9dba1b3ccc1cb25110de37f4c29b853"
+    ],
+    "inputSha256": [
+      "552c67ec817cddbf93b163393c24c6026320e37b1f2b747cedb08d5793c442bd",
+      "94d903703389152c7de150406e2a40938831572cb0c5c461a233e0bf6617f48d",
+      "ddbbc28c7c8c35c52939fb181cb0a8ce31c3b77a13b8ee4875c5107e54178d50"
+    ],
+    "resolution": "resolutions/packages/elements/test/browser/personal-rail.test.ts",
+    "resolutionBlobSha1": "51657be1fd1ac0e6cf667cf497869e4f62aaeba7",
+    "resolutionSha256": "efd97f57efef8164057a4949d4db5cf63479c0836d8b239b03f57ba06d2760cf"
+  },
+  "packages/elements/test/personal-rail.test.ts": {
+    "blobs": [
+      "216e4370816a7e814dfd1641c79673ea3164178b",
+      "55295c9fab7527fae4dc56420bb704e5615335dc",
+      "f302a10c8e146e59f929a200902dfab50ff04777"
+    ],
+    "inputSha256": [
+      "823bfab64e015619c62f78948c0d51581a800f205ecad2ded1f74869c67a9282",
+      "a8a5c9d6251fa3398493f56678ac160ecf9512eaa6eb1444bf9531292143c26f",
+      "307cbe4f9ee3fa3bf307aba8f030640be4b4908294ca6ae21bee621652f132e7"
+    ],
+    "resolution": "resolutions/packages/elements/test/personal-rail.test.ts",
+    "resolutionBlobSha1": "b8e289da5c4503ede1c6468b07d803955e76eb0b",
+    "resolutionSha256": "267a003320f73beee0663b854a5619525588a35477c5560b63e974ca928e52ee"
+  }
+}

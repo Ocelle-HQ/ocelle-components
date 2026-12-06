@@ -1,0 +1,107 @@
+#!/usr/bin/env -S python3 -I
+"""Enable a qualified history merge driver for one exact stock Git invocation."""
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+
+
+def require(ok, label):
+    if not ok:
+        raise ValueError(label)
+
+
+def exact_file(path, expected):
+    require(not path.is_symlink() and path.is_file() and path.stat().st_size <= 2 * 1024**2,
+            "qualified input is not a bounded regular file")
+    data = path.read_bytes()
+    require(sha256(data).hexdigest() == expected, "qualified input bytes differ")
+    return data
+
+
+def directory_identity(name):
+    path = Path(name)
+    require(path.is_absolute(), "Git directory identity is invalid")
+    canonical = path.resolve(strict=True)
+    info = canonical.stat()
+    require(canonical.is_dir(), "Git directory must be a directory")
+    return {"path": str(canonical), "device": info.st_dev, "inode": info.st_ino}
+
+
+def main():
+    directory = Path(__file__).resolve().parent
+    original = sys.argv[1:]
+    git = Path(os.environ.get("OCELLE_REPLAY_REAL_GIT", ""))
+    require(git.is_absolute() and git.resolve(strict=True) == git and git.is_file() and not git.samefile(__file__),
+            "trusted real Git path is invalid")
+    argv = [str(git), *original]
+    if len(original) != 4 or original[:2] != ["merge-tree", "--write-tree"]:
+        os.execv(git, argv)
+    spec_path = directory / "dispatch.json"
+    seal = os.environ.get("OCELLE_REPLAY_DISPATCH_SHA256", "")
+    try:
+        require(re.fullmatch(r"[a-f0-9]{64}", seal) is not None, "missing external dispatch seal")
+        raw = exact_file(spec_path, seal)
+        spec = json.loads(raw)
+    except (OSError, ValueError):
+        os.execv(git, argv)
+    root = Path(spec["integrationRoot"])
+    expected = ["merge-tree", "--write-tree", spec["base"], spec["main"]]
+    if original != expected or Path.cwd() != root:
+        os.execv(git, argv)
+    redirects = {
+        "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_NAMESPACE",
+        "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_QUARANTINE_PATH",
+        "GIT_ATTR_SOURCE", "GIT_ATTR_NOSYSTEM", "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM",
+    }
+    require(not any(name in redirects or name == "GIT_CONFIG" or name.startswith("GIT_CONFIG_")
+                    for name in os.environ), "foreign Git configuration or repository redirection")
+    require(root.is_absolute() and str(git) == spec["realGit"] and
+            all(re.fullmatch(r"[a-f0-9]{40}", spec[key]) for key in ("base", "main", "head")),
+            "root, real Git or commit pin is invalid")
+    identity = subprocess.run([git, "rev-parse", "--path-format=absolute", "--show-toplevel", "--absolute-git-dir", "--git-common-dir", "HEAD"],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    observed = identity.stdout.splitlines()
+    if identity.returncode != 0 or len(observed) != 4 or observed[0] != str(root) or observed[3] != spec["head"]:
+        os.execv(git, argv)
+    git_dir = directory_identity(observed[1])
+    common_dir = directory_identity(observed[2])
+    if git_dir != spec["gitDir"] or common_dir != spec["gitCommonDir"]:
+        os.execv(git, argv)
+    git_dirs = {Path(binding["path"]) for binding in (git_dir, common_dir)}
+    area = directory / "phase"
+    attrs, manifest, driver = area / "attributes", area / "manifest.json", directory / "driver.py"
+    exact_file(attrs, spec["attributesSha256"])
+    exact_file(manifest, spec["manifestSha256"])
+    exact_file(driver, spec["driverSha256"])
+    log = directory / "driver.jsonl"
+    require(not log.is_symlink() and (not log.exists() or log.is_file()), "driver observation path is invalid")
+    default_attrs = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")) / "git" / "attributes"
+    for other in (default_attrs, *(path / "info" / "attributes" for path in git_dirs)):
+        require(not other.is_symlink() and (not other.exists() or other.stat().st_size == 0),
+                "existing attributes require independent composition")
+    options = {
+        "core.attributesFile": str(attrs),
+        "merge.ocelle-exact-038.driver": shlex.join([sys.executable, "-I", str(driver), str(manifest), str(log)]) + " %O %A %B %P",
+    }
+    for key in options:
+        exists = subprocess.run([git, "config", "--get-all", key], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        require(exists.returncode == 1, "an existing Git setting overlaps qualified scope")
+    env = {**os.environ, "GIT_CONFIG_COUNT": str(len(options))}
+    for index, (key, value) in enumerate(options.items()):
+        env[f"GIT_CONFIG_KEY_{index}"] = key
+        env[f"GIT_CONFIG_VALUE_{index}"] = value
+    os.execve(git, argv, env)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError):
+        sys.stderr.write("qualified replay Git dispatcher declined configuration\n")
+        sys.exit(2)

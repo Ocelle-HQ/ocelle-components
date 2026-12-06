@@ -1,0 +1,15 @@
+{
+  "phase-1": {
+    "plainStockTree": "6626ed195153457e791ef9956a4796694a3f68ba"
+  },
+  "projections": {
+    "phase-2": {
+      "exactIndependentIndexMatch": true,
+      "resolvedTree": "6c9861af984867cae285f8dedb69ba6d13977c2b"
+    },
+    "phase-3": {
+      "exactIndependentIndexMatch": true,
+      "resolvedTree": "2015d3b55606d580e40ada7b08af43b250bc1e31"
+    }
+  }
+}

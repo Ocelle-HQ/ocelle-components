@@ -1,0 +1,102 @@
+{
+  "commonAncestor": "d45efd57402395999fcd7ab8fc29fba2c14a4e88",
+  "driverSha256": "6c29d78d3529e8102a0fd9d35fc911fb8954f19aceb093bec3fc8c6a02fee9fc",
+  "foldedPhase3": "6f806232874407a0efbd3c6c5327b2564f9e7718",
+  "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "phases": {
+    "phase-2": {
+      "attributesSha256": "60194fbf07dbdb7915ad03629e30e888989c72b7afbb958ce28aad27ea43e853",
+      "driverInvocationSha256": "06660656f265cce16658867ca1506e59d3de60759be9507f693ce96826d5f2f1",
+      "functionalBaseExclusion": {
+        "packages/elements/src/ocelle-personal-rail.ts": {
+          "absentPhaseMarkers": [
+            "dividerAtEnd",
+            "divider-at-end"
+          ],
+          "gitBlobSha1": "f2de12d7a3a00b88c120ccec39374d5f23d4bd07"
+        },
+        "storybook/stories/personal-rail.stories.ts": {
+          "absentPhaseMarkers": [
+            "export const DividerAtEnd"
+          ],
+          "gitBlobSha1": "bae7601c5c7dfa96dbbfc395186c7c83395573f9"
+        }
+      },
+      "manifestSha256": "076e171575be80b3e726b28a87b6ad5181183a75c6faa1a36163c4add3a2a321",
+      "ordinaryConflictTree": "aacac85cec272d2b60276062a43916c0434ca55c",
+      "originalHistoricalBase": "2a8f34d132687511c2d0b85cb75810c58f160ba8",
+      "originalRedProducer": "7b72fcc01044be0b0b26b8cc337fc241f3649f0b",
+      "resolvedPaths": [
+        "packages/elements/CHANGELOG.md"
+      ],
+      "resolvedTree": "6c9861af984867cae285f8dedb69ba6d13977c2b",
+      "reversedTuplesRejected": true,
+      "tamperedResolutionRejected": true,
+      "unchangedAutoMergePaths": 7945
+    },
+    "phase-3": {
+      "attributesSha256": "5617e1857c1c62e09e521bc586f6d1c1475aca5e8b75cf3c58e7ba8b7d201ab6",
+      "driverInvocationSha256": "a56dc77ba0cb425a2838d14ed5dc254737c649619a5b8a70b0b6b09c9db2416a",
+      "functionalBaseExclusion": {
+        "packages/elements/src/ocelle-app-shell.ts": {
+          "absentPhaseMarkers": [
+            "brand-accessory"
+          ],
+          "gitBlobSha1": "d288ce6a6f813bd174c952f536e6c469f67c53e1"
+        },
+        "packages/elements/src/ocelle-top-bar.ts": {
+          "absentPhaseMarkers": [
+            "brand-accessory"
+          ],
+          "gitBlobSha1": "76a849e2ed3b97a0ec809b501417c5c4e933a70a"
+        },
+        "storybook/stories/app-shell.stories.ts": {
+          "absentPhaseMarkers": [
+            "brand-accessory"
+          ],
+          "gitBlobSha1": "6df27501dc917f9e028e7a26be705c5a736e9968"
+        },
+        "storybook/stories/top-bar.stories.ts": {
+          "absentPhaseMarkers": [
+            "brand-accessory"
+          ],
+          "gitBlobSha1": "976766e7d015b95cc575162bf81e1868d52b7a94"
+        }
+      },
+      "historicalRoster": {
+        "exactTrackedLightDarkPngs": 892,
+        "negativeFixtureStories": 447,
+        "negativeFixtureStoryThemes": 894,
+        "negativeIndexSha256": "dac7f19fcbbfa26a0d250dbccc2f31b480b39bef12ca5ccab45f6630a57e6d6f",
+        "newNegativeFixtureIds": [
+          "unlabelled--button"
+        ],
+        "positiveIndexSha256": "7615b3d27a8e070c2909ad1fedef3ad89dd15942f852b8103e537d608601c373",
+        "positiveStories": 446,
+        "positiveStoryThemes": 892,
+        "qualification": "Measured stock builds and expected input counts only; no native Axe/Visual/Plants or replay result."
+      },
+      "manifestSha256": "eb86fc1bdc7ea8c15deaff09bb98cc0a35b588bc58199d6ddf3814364af76857",
+      "ordinaryConflictTree": "fec602997ebe1843309530bcc31340f9250b4147",
+      "originalHistoricalBase": "518c7814ad88e3c392bdb4598f50a54af8aa55bd",
+      "originalRedProducer": "eb597196ae10e448a0a1dcd7730e14999efcd3ce",
+      "resolvedPaths": [
+        "gates/test/integration/axe.test.ts",
+        "gates/test/integration/plant-repo.test.ts",
+        "gates/test/integration/storybook-build.test.ts",
+        "gates/test/integration/visual-capture.test.ts",
+        "gates/test/integration/visual-findings.test.ts",
+        "gates/test/integration/visual.test.ts",
+        "packages/elements/CHANGELOG.md",
+        "packages/elements/test/browser/personal-rail.test.ts",
+        "packages/elements/test/personal-rail.test.ts"
+      ],
+      "resolvedTree": "2015d3b55606d580e40ada7b08af43b250bc1e31",
+      "reversedTuplesRejected": true,
+      "tamperedResolutionRejected": true,
+      "unchangedAutoMergePaths": 7950
+    }
+  },
+  "qualification": "stock-merge-tree-only",
+  "sourceCandidateManifestSha256": "f2160678fb7a4337c04609ce2ff3706aa662eda376ade738790ff42a74aa0693"
+}

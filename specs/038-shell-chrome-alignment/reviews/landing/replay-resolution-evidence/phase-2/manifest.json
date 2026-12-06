@@ -1,0 +1,17 @@
+{
+  "packages/elements/CHANGELOG.md": {
+    "blobs": [
+      "aff395b8ef8f4553884bfbdc2ef8ad57f1a3ae59",
+      "99310ccb15607eead432ce596c25bc22b2b1a15b",
+      "1f0378064bbbaf14d66a6def01361e1e1f920059"
+    ],
+    "inputSha256": [
+      "95c68ccc0c978b0aa358eafc70388139e3542970235552b5b01c94133ccb7b54",
+      "0f552bc7947bb84ad80fa6e4da29d0a6e54b04c370c28b2ec5d40dba7ceb083f",
+      "f584889a7c9edd899b82ad05c57cbdfb00039192067e7808f13c84ce65895663"
+    ],
+    "resolution": "resolutions/packages/elements/CHANGELOG.md",
+    "resolutionBlobSha1": "d8a2256b4b99142336645608e0f065157b72e4ac",
+    "resolutionSha256": "4fe31c0bf257fc5477d5da111b2f493c5e31f977a25ad5688b15a896d9dbfbfa"
+  }
+}
