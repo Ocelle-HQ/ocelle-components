@@ -94,6 +94,9 @@ An enabled interactive `ocelle-pill-tag` truncates a text that does not fit with
 
 ### Added
 
+- **Personal rail divider placement (#109).** The optional `divider-at-end` attribute and reflected
+  `dividerAtEnd` property place the divider one item gap above the bottom group in a populated vertical rail.
+
 - **Selectable workflow steps (#72).** `ocelle-workflow-node` shows the supplied title, accountable role and
   outcomes, and sends `ocelle-workflow-node-select` with the stable step ID. The host owns selection and can
   coordinate Tab order with `selectionTabIndex`. Selected, waiting and invalid states can appear together.
