@@ -1,0 +1,524 @@
+name: Shell 038 provisional integration token Plant measurement
+on:
+  push:
+    branches: [ci/038-landing-token-measurement-r1]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SUBJECT: 85f68337533649b10c7ab5416916115dc0ff3204
+  SUBJECT_TREE: 3803b8c6545f5f0c68313da0dc35878adfe87e3d
+  MAIN_HEAD: a67dcbe9ee18c51379820acb6bb32490f14ae07c
+  FOLDED_MISSION: 6f806232874407a0efbd3c6c5327b2564f9e7718
+  MISSION_HEAD: f3407c1abb41759154d75f110a68c5a6bd18adb6
+  MISSION_REF: refs/heads/038-shell-chrome-alignment
+  PREFOLD_REF: refs/heads/archive/038-shell-chrome-alignment-prefold-phase-3
+  EVIDENCE_SCOPE: provisional-token-measurement-only
+  ARCHIVE_HEAD: 0fd7160d65dd73e6f9a9f47421865da5467e35a8
+  ARCHIVE_TREE: cf034e65d4016cb3c19b6ec4b7d448d784131728
+  ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/109-t004-current-main
+  HISTORICAL_CARRIER: 660504db306d7364497624de82920af5ebc43e5b
+  HISTORICAL_REF: refs/heads/ci/038-t014-token-plant-r2
+  CARRIER_REF: refs/heads/ci/038-landing-token-measurement-r1
+  CARRIER_PATH: .github/workflows/shell-038-landing-token-measurement-r1.yml
+  MANIFEST_BLOB: 37b99205fb528a6237beb67e2c5c22f4ccb2c3fe
+  BASELINE_TREE: c77b4c6c316ad07a710deb2b4e363f577c03b99a
+  DESCRIPTOR_BLOB: aa8dc3bbcb43ef85e78328b60757c723c1a242c7
+  TOKEN_FIXTURE_TREE: 484b17a271c333ff8c4c0614a560bb50658e86fc
+  STOCK_TOOLS_LIST_SHA256: b914c46f3da01bcf42e2517015701b2fe59fd6838c6a175a5b432de2196ca44c
+  CAPTURE_IMAGE: mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0
+  OCELLE_VISUAL_ENGINE: both
+jobs:
+  token:
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.actor == 'MOES-Media' && github.run_attempt == 1 && github.event.created == true
+    name: Shell provisional integrated token Plant measurement
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind exact first-push carrier
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REPOSITORY_ID" = 1442951599
+          test "$GITHUB_ACTOR" = MOES-Media
+          test "$GITHUB_ACTOR_ID" = 34285209
+          test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_PATH@$CARRIER_REF"
+          jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+            .after==$sha and .ref==$ref and .before=="0000000000000000000000000000000000000000"
+            and .created==true and .deleted==false and .forced==false
+            and .repository.full_name=="Ocelle-HQ/ocelle-components" and .repository.id==1442951599
+            and .sender.login=="MOES-Media" and .sender.id==34285209
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+          parents=$(git rev-list --parents -1 HEAD) || exit 1
+          test "$parents" = "$GITHUB_SHA $SUBJECT"
+          delta=$(git diff --name-status "$SUBJECT" HEAD) || exit 1
+          test "$delta" = "$(printf 'A\t%s' "$CARRIER_PATH")"
+          workflow_blob=$(git rev-parse "$GITHUB_SHA:$CARRIER_PATH") || exit 1
+          checked_blob=$(git hash-object --no-filters "$CARRIER_PATH") || exit 1
+          test "$checked_blob" = "$workflow_blob"
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+          receipt="$RUNNER_TEMP/token-receipt"
+          private="$RUNNER_TEMP/token-private"
+          mkdir -m 700 "$receipt" "$private"
+          printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$workflow_blob" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$SUBJECT" "$SUBJECT_TREE" "$CARRIER_REF" "$MAIN_HEAD" "$FOLDED_MISSION" "$EVIDENCE_SCOPE" >"$receipt/identity.txt"
+          cat >"$private/pins" <<'PINS'
+          set -euo pipefail
+          expected=$(printf '%s\t%s\n' "$MAIN_HEAD" refs/heads/main "$MISSION_HEAD" "$MISSION_REF" \
+            "$ARCHIVE_HEAD" "$ARCHIVE_REF" "$HISTORICAL_CARRIER" "$HISTORICAL_REF" "$MISSION_HEAD" "$PREFOLD_REF" "$GITHUB_SHA" "$CARRIER_REF" | LC_ALL=C sort -k2,2)
+          actual=$(git ls-remote origin refs/heads/main "$MISSION_REF" "$ARCHIVE_REF" "$HISTORICAL_REF" "$PREFOLD_REF" "$CARRIER_REF" | LC_ALL=C sort -k2,2) || exit 1
+          test "$actual" = "$expected"
+          printf '%s\n' "$actual"
+          PINS
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 85f68337533649b10c7ab5416916115dc0ff3204
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind integrated candidate and pristine current-main descriptor
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/token-receipt"
+          private="$RUNNER_TEMP/token-private"
+          observed=$(git rev-parse HEAD HEAD^{tree}) || exit 1
+          test "$observed" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          parents=$(git rev-list --parents -1 HEAD) || exit 1
+          test "$parents" = "$SUBJECT $FOLDED_MISSION $MAIN_HEAD"
+          test "$EVIDENCE_SCOPE" = provisional-token-measurement-only
+          test "$(git rev-parse "$ARCHIVE_HEAD^{tree}")" = "$ARCHIVE_TREE"
+          for identity in MANIFEST_BLOB BASELINE_TREE DESCRIPTOR_BLOB TOKEN_FIXTURE_TREE STOCK_TOOLS_LIST_SHA256; do
+            [[ "${!identity}" =~ ^[a-f0-9]{40}$ || "${!identity}" =~ ^[a-f0-9]{64}$ ]]
+          done
+          descriptor=gates/plants/visual/fail-token-changed/plant.json
+          test "$(git rev-parse "HEAD:$descriptor")" = "$DESCRIPTOR_BLOB"
+          test "$(git rev-parse "$MAIN_HEAD:$descriptor")" = "$DESCRIPTOR_BLOB"
+          printf '%s  %s\n' "a43842b8b4658dbd0bd7614db9cade16adfc9893ba4e725b0ab8d7389d78ea87" "$descriptor" | sha256sum --check --status
+          jq -e '.expect=="fail" and (.findings|length)==366' "$descriptor" >/dev/null
+          cp -- "$descriptor" "$private/descriptor.json"
+          test "$(git rev-parse HEAD:packages/elements/custom-elements.json)" = "$MANIFEST_BLOB"
+          test "$(git rev-parse HEAD:storybook/baselines)" = "$BASELINE_TREE"
+          test "$(git rev-parse HEAD:gates/plants/visual/fail-token-changed)" = "$TOKEN_FIXTURE_TREE"
+          test "$(git rev-parse "$MAIN_HEAD:gates/plants/visual/fail-token-changed")" = "$TOKEN_FIXTURE_TREE"
+          git status --porcelain=v1 -z --untracked-files=all >"$private/status-before"
+          test ! -s "$private/status-before"
+          git ls-files --stage -z >"$private/index-before"
+          bash "$private/pins" >"$receipt/live-before.tsv"
+          git ls-tree HEAD -- pnpm-lock.yaml .node-version .github/actions/setup/action.yml storybook/visual/container.json \
+            gates/bin/plants.ts gates/gates.json gates/lib/plant-judge.ts gates/lib/plant-runner.ts .github/workflows/ci.yml \
+            storybook/baselines packages/elements/custom-elements.json gates/plants/visual/fail-token-changed gates/plants/manifest >"$receipt/tracked-inputs.tsv"
+          printf '%s  %s\n' "$STOCK_TOOLS_LIST_SHA256" "$receipt/tracked-inputs.tsv" | sha256sum --check --status
+      - name: Allocate hosted disk as in the stock Plants shard
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+      - uses: ./.github/actions/setup
+      - name: Run stock token Plant shard and seal typed observation
+        id: stock
+        timeout-minutes: 65
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/token-receipt"
+          private="$RUNNER_TEMP/token-private"
+          test "$(node --version)" = "v$(cat .node-version)"
+          test "pnpm@$(pnpm --version)" = "$(jq -er .packageManager package.json)"
+          test "$(uname -s)/$(uname -m)" = Linux/x86_64
+          test "$OCELLE_VISUAL_ENGINE" = both
+          for variable in DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH CONTAINER_HOST CONTAINER_CONNECTION CONTAINERS_CONF CONTAINERS_CONF_OVERRIDE PODMAN_CONNECTIONS_CONF; do
+            test -z "${!variable-}"
+          done
+          test "$(docker context show)" = default
+          test "$(docker context inspect default --format '{{(index .Endpoints "docker").Host}}')" = unix:///var/run/docker.sock
+          remote=$(podman info --format '{{.Host.ServiceIsRemote}}') || exit 1
+          test "$remote" = false
+          for location in / /tmp; do
+            disk=$(df -PB1 "$location" | awk 'NR==2 {print $4}') || exit 1
+            [[ "$disk" =~ ^[0-9]+$ ]]
+            test "$disk" -ge 12000000000
+          done
+          test "$(jq -er '.image+"@"+.digest' storybook/visual/container.json)" = "$CAPTURE_IMAGE"
+          test "$(jq -er '.platform' storybook/visual/container.json)" = linux/amd64
+          cat >"$private/membership.mjs" <<'MEMBER'
+          import assert from "node:assert/strict";
+          import { readFile, readdir } from "node:fs/promises";
+          import { join, resolve } from "node:path";
+          import { pathToFileURL } from "node:url";
+
+          const load = (path) => import(pathToFileURL(resolve(path)).href);
+          const { parseRegistry, plantJob } = await load("gates/lib/registry.ts");
+          const { plantShards, shardSize, otherShardSize } = await load("gates/lib/plant-runner.ts");
+          const registry = parseRegistry(await readFile("gates/gates.json", "utf8"));
+          const all = [];
+          for (const gate of [...registry.map(({ id }) => id), plantJob]) {
+            const parent = join("gates/plants", gate);
+            let entries;
+            try {
+              entries = await readdir(parent, { withFileTypes: true });
+            } catch (error) {
+              if (error?.code !== "ENOENT") throw error;
+              continue;
+            }
+            for (const name of entries.filter((entry) => entry.isDirectory()).map(({ name }) => name).sort()) {
+              if (gate === plantJob) {
+                try {
+                  await readFile(join(parent, name, "plant.json"));
+                } catch (error) {
+                  if (error?.code !== "ENOENT" && error?.code !== "EISDIR") throw error;
+                  continue;
+                }
+              }
+              all.push(`${gate}/${name}`);
+            }
+          }
+          assert.equal(new Set(all).size, all.length);
+          const shards = plantShards(all, shardSize, otherShardSize);
+          assert.deepEqual(shards.flat().sort(), [...all].sort());
+          const target = "visual/fail-token-changed";
+          const hits = shards.map((members, index) => ({ members, index })).filter(({ members }) => members.includes(target));
+          assert.equal(hits.length, 1);
+          const [hit] = hits;
+          assert.deepEqual(hit.members, [target]);
+          process.stdout.write(JSON.stringify({ catalogue: all.length, of: shards.length, shard: hit.index + 1, members: hit.members }) + "\n");
+          MEMBER
+          cat >"$private/roster.mjs" <<'ROSTER'
+          import assert from "node:assert/strict";
+          import { execFileSync } from "node:child_process";
+          import { createHash } from "node:crypto";
+          import { lstatSync, readFileSync, writeFileSync } from "node:fs";
+          import { join, resolve } from "node:path";
+          import { pathToFileURL } from "node:url";
+
+          const { parseIndex } = await import(pathToFileURL(resolve("gates/lib/storybook-index.ts")).href);
+          const idPattern = /^[a-z0-9][a-z0-9-]{0,191}$/;
+          const png = /^storybook\/baselines\/([a-z0-9][a-z0-9-]{0,191})\.(dark|light)\.png$/;
+          const digest = (data) => createHash("sha256").update(data).digest("hex");
+          const indexPath = "storybook/dist/index.json";
+          const indexFile = lstatSync(indexPath);
+          assert(indexFile.isFile() && indexFile.size <= 16 * 1024 ** 2);
+          const indexBytes = readFileSync(indexPath);
+          const nativeRoster = parseIndex(indexBytes.toString("utf8"));
+          const stories = [...new Set(nativeRoster.map(({ id }) => id))].sort();
+          assert(stories.length === nativeRoster.length && stories.length > 0 && stories.length <= 8192);
+          assert(stories.every((id) => idPattern.test(id)));
+
+          const printed = execFileSync("git", ["ls-tree", "-r", "-z", "--full-tree", "HEAD", "--", "storybook/baselines"]);
+          const baselineThemes = new Set();
+          for (const row of printed.toString("utf8").split("\0").filter(Boolean)) {
+            const [metadata, path] = row.split("\t");
+            if (!path.endsWith(".png")) continue;
+            const [mode, kind, oid] = metadata.split(" ");
+            const match = png.exec(path);
+            assert(mode === "100644" && kind === "blob" && /^[a-f0-9]{40}$/.test(oid) && match);
+            baselineThemes.add(`${match[1]}/${match[2]}`);
+          }
+          assert.deepEqual(baselineThemes, new Set(stories.flatMap((id) => [`${id}/light`, `${id}/dark`])));
+
+          const [privateDir, receipt] = process.argv.slice(2);
+          const native = readFileSync(join(privateDir, "storybook.stdout"), "utf8");
+          assert.equal(native, `storybook-build: built ${stories.length} ${stories.length === 1 ? "story" : "stories"}\n`);
+          const idBytes = JSON.stringify(stories) + "\n";
+          writeFileSync(join(privateDir, "story-ids.json"), idBytes, { flag: "wx" });
+          writeFileSync(join(receipt, "roster.json"), JSON.stringify({
+            stories: stories.length, storyThemes: baselineThemes.size,
+            storyIdsSha256: digest(idBytes), indexSha256: digest(indexBytes),
+            trackedPngTreeListingSha256: digest(printed),
+          }, null, 2) + "\n", { flag: "wx" });
+          ROSTER
+          cat >"$private/normalize.py" <<'NORMALIZE'
+          """Seal only supported stock token Plant differences on a pinned integration tree."""
+
+          from pathlib import Path
+          import hashlib
+          import json
+          import re
+          import sys
+
+
+          CASE = "visual/fail-token-changed"
+          PREFIX = f"gates/plants/{CASE}: plants: not-caught: findings differ: "
+          LIFECYCLE_1 = "[ELIFECYCLE] Command failed with exit code 1."
+          STORY_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,191}")
+          KEY = re.compile(r"([a-z0-9][a-z0-9-]{0,191})/light differs")
+          LIMIT = 1048576
+
+
+          class Declined(ValueError):
+              def __init__(self, stage, reason, **counts):
+                  self.stage, self.reason, self.counts = stage, reason, counts
+
+
+          def require(condition, stage, reason, **counts):
+              if not condition:
+                  raise Declined(stage, reason, **counts)
+
+
+          def load(path):
+              if path.is_symlink() or not path.is_file() or path.stat().st_size > LIMIT:
+                  return None
+              data = path.read_bytes()
+              return data if len(data) <= LIMIT else None
+
+
+          def strict_json(data, stage):
+              def pairs(rows):
+                  value = dict(rows)
+                  if len(rows) != len(value):
+                      raise ValueError("duplicate key")
+                  return value
+
+              def reject_constant(_):
+                  raise ValueError("invalid number")
+
+              try:
+                  return json.loads(data, object_pairs_hook=pairs, parse_constant=reject_constant)
+              except (ValueError, TypeError, RecursionError):
+                  raise Declined(stage, "invalid-json") from None
+
+
+          def safe_stories(data):
+              ids = strict_json(data, "story-roster")
+              require(type(ids) is list and 0 < len(ids) <= 8192
+                      and all(type(value) is str and STORY_ID.fullmatch(value) for value in ids)
+                      and ids == sorted(set(ids)), "story-roster", "invalid-story-set")
+              return set(ids)
+
+
+          def descriptor_keys(data):
+              descriptor = strict_json(data, "descriptor")
+              require(type(descriptor) is dict and descriptor.get("expect") == "fail"
+                      and type(descriptor.get("findings")) is list, "descriptor", "invalid-expectations")
+              ids = []
+              for finding in descriptor["findings"]:
+                  require(type(finding) is dict and set(finding) == {"location", "rule"}
+                          and type(finding["location"]) is str and finding["rule"] == "differs",
+                          "descriptor", "unsupported-expectations")
+                  match = KEY.fullmatch(finding["location"] + " differs")
+                  require(match is not None, "descriptor", "unsupported-expectations")
+                  ids.append(match[1])
+              require(len(ids) <= 8192 and len(ids) == len(set(ids)), "descriptor", "duplicate-or-excess-expectations")
+              return set(ids)
+
+
+          def change_sets(line, expected, roster):
+              require(line.startswith(PREFIX), "findings", "unexpected-stock-finding-format")
+              clauses = line.removeprefix(PREFIX).split("; ")
+              fields = {}
+              for clause in clauses:
+                  kind, separator, keys = clause.partition(" ")
+                  require(separator and kind in ("missing", "unexpected") and kind not in fields,
+                          "findings", "unexpected-difference-clauses")
+                  rows = keys.split(", ")
+                  require(0 < len(rows) <= 8192, "findings", "excess-findings")
+                  matches = [KEY.fullmatch(row) for row in rows]
+                  require(all(matches), "findings", "unsupported-theme-rule-or-location",
+                          missingCount=len(rows) if kind == "missing" else 0,
+                          unexpectedCount=len(rows) if kind == "unexpected" else 0)
+                  ids = [match[1] for match in matches]
+                  require(len(ids) == len(set(ids)), "findings", "duplicate-findings")
+                  fields[kind] = ids
+              missing, unexpected = fields.get("missing", []), fields.get("unexpected", [])
+              require(bool(missing or unexpected) and set(missing) <= expected
+                      and set(unexpected) <= roster - expected,
+                      "findings", "difference-outside-bound-inputs", missingCount=len(missing), unexpectedCount=len(unexpected))
+              return missing, unexpected
+
+
+          def normalize(streams, code, members, expected, roster):
+              require(code in (0, 1), "native-exit", "unsupported-exit")
+              require(type(members) is dict and set(members) == {"catalogue", "of", "shard", "members"}
+                      and all(type(members[x]) is int and 1 <= members[x] <= 8192 for x in ("catalogue", "of", "shard"))
+                      and members["shard"] <= members["of"] <= members["catalogue"] and members["members"] == [CASE],
+                      "membership", "unexpected-catalogue")
+              shard, total = members["shard"], members["of"]
+              plan = strict_json(streams["plan.json"], "native-plan")
+              require(type(plan) is list and all(type(value) is int for value in plan) and plan == list(range(1, total + 1)),
+                      "native-plan", "unexpected-plan")
+              stock = strict_json(streams["shard.json"], "native-report")
+              require(type(stock) is dict and set(stock) == {"shard", "of", "plants", "skipped", "notRun"}
+                      and type(stock["shard"]) is int and stock["shard"] == shard
+                      and type(stock["of"]) is int and stock["of"] == total
+                      and stock["skipped"] == stock["notRun"] == []
+                      and type(stock["plants"]) is list and len(stock["plants"]) == 1,
+                      "native-report", "unexpected-shard-identity-or-membership")
+              plant, = stock["plants"]
+              require(type(plant) is dict and set(plant) == {"plant", "asExpected", "lines", "seconds"} and plant["plant"] == CASE
+                      and type(plant["asExpected"]) is bool and plant["asExpected"] == (code == 0),
+                      "native-report", "unexpected-plant-schema")
+              seconds, lines = plant["seconds"], plant["lines"]
+              require(type(seconds) in (float, int) and 0 < seconds <= 3900 and type(lines) is list
+                      and len(lines) == code and all(type(line) is str for line in lines), "native-report", "unexpected-native-lines")
+              missing, unexpected = ([], []) if code == 0 else change_sets(lines[0], expected, roster)
+              observed = (expected - set(missing)) | set(unexpected)
+              require(observed <= roster, "findings", "retained-findings-outside-roster")
+              try:
+                  output = streams["stdout"].decode().splitlines()
+                  errors = streams["stderr"].decode().splitlines()
+              except (AttributeError, UnicodeError):
+                  raise Declined("native-streams", "unavailable-or-invalid-text") from None
+              banners = {f"$ node gates/bin/plants.ts {separator}--shard {shard}" for separator in ("", "-- ")}
+              require(sum(line in banners for line in output + errors) <= 1
+                      and (output + errors).count(LIFECYCLE_1) <= code, "native-streams", "inconsistent-wrapper")
+              ignored = banners | {"", LIFECYCLE_1}
+              logical_output = [line for line in output if line not in ignored]
+              logical_errors = [line for line in errors if line not in ignored]
+              summary = f"plants: shard {shard} of {total}: 1 plant judged, every plant as expected" if code == 0 else "plants: 1 problem in 1 plant"
+              require(logical_output == [*lines, summary], "native-stdout", "logical-summary-disagrees")
+              pattern = re.compile(rf"note: plant time: {re.escape(CASE)}: ([0-9]+\.[0-9]) s")
+              duration = pattern.fullmatch(logical_errors[0]) if len(logical_errors) == 1 else None
+              require(duration is not None and float(duration[1]) == seconds, "native-stderr", "duration-disagrees")
+
+              def typed(ids):
+                  return [{"location": f"{story}/light", "rule": "differs"} for story in ids]
+
+              return {"schema": 1, "classification": "exact-typed-delta" if code else "matches-bound-descriptor",
+                      "diagnosticOnly": True, "stockExit": code, "shard": shard, "of": total, "catalogue": members["catalogue"],
+                      "plant": CASE, "asExpected": code == 0, "missing": typed(missing), "unexpected": typed(unexpected),
+                      "descriptorCount": len(expected), "observedCount": len(observed), "seconds": seconds}
+
+
+          def main():
+              directory, code, accepted, rejected = sys.argv[1:]
+              private = Path(directory)
+              code = int(code) if re.fullmatch(r"[0-9]{1,3}", code) and int(code) <= 255 else None
+              raw = {}
+              try:
+                  streams = {name: load(private / name) for name in ("stdout", "stderr", "shard.json", "plan.json")}
+                  raw = {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()} if data is not None else None
+                         for name, data in streams.items()}
+                  members = strict_json(load(private / "membership.json"), "membership")
+                  expected = descriptor_keys(load(private / "descriptor.json"))
+                  roster = safe_stories(load(private / "story-ids.json"))
+                  data = normalize(streams, code, members, expected, roster)
+              except Declined as error:
+                  data = {"schema": 1, "classification": "declined", "diagnosticOnly": True, "stage": error.stage,
+                          "reason": error.reason, "counts": error.counts, "stockExit": code}
+                  target, status = rejected, 2
+              except OSError:
+                  return 2
+              else:
+                  target, status = accepted, 0
+              with Path(target).open("x") as stream:
+                  json.dump({**data, "raw": raw}, stream, sort_keys=True, indent=2, allow_nan=False)
+                  stream.write("\n")
+              return status
+
+
+          if __name__ == "__main__":
+              sys.exit(main())
+          NORMALIZE
+          printf '%s\n' story-roster >"$private/stage.txt"
+          timeout --signal=TERM --kill-after=30s 8m pnpm run gate:storybook-build >"$private/storybook.stdout" 2>"$private/storybook.stderr"
+          node "$private/roster.mjs" "$private" "$receipt" >"$private/roster.stdout" 2>"$private/roster.stderr"
+          printf '%s\n' stock-plan >"$private/stage.txt"
+          node "$private/membership.mjs" >"$private/membership.json" 2>"$private/membership.stderr"
+          cp -- "$private/membership.json" "$receipt/membership.json"
+          pnpm --silent run gate:plants -- --plan >"$private/plan.json" 2>"$private/plan.stderr"
+          test ! -s "$private/plan.stderr"
+          shard=$(jq -er '.shard|select(type=="number" and (. % 1)==0 and .>=1 and .<=8192)' "$private/membership.json")
+          total=$(jq -er '.of|select(type=="number" and (. % 1)==0 and .>=1 and .<=8192)' "$private/membership.json")
+          jq -e --argjson total "$total" '.==[range(1; $total+1)]' "$private/plan.json" >/dev/null
+          report=storybook/.visual/plant-shards/$shard.json
+          [[ ! -e "$report" && ! -L "$report" ]]
+          printf '%s\n' native-run >"$private/stage.txt"
+          status=0
+          timeout --signal=TERM --kill-after=30s 50m pnpm run gate:plants -- --shard "$shard" >"$private/stdout" 2>"$private/stderr" || status=$?
+          printf '%s\n' "$status" >"$private/stock-exit.txt"
+          printf '%s\n' native-report-custody >"$private/stage.txt"
+          if [[ -f "$report" && ! -L "$report" ]] && [[ "$(stat -c %s "$report")" -le 1048576 ]]; then
+            cp -- "$report" "$private/shard.json"
+          fi
+          printf '%s\n' normalization >"$private/stage.txt"
+          python3 -I "$private/normalize.py" "$private" "$status" "$receipt/observation.json" "$private/declined.json"
+          printf '%s\n' engine-pin >"$private/stage.txt"
+          timeout 90s skopeo inspect --raw "docker://$CAPTURE_IMAGE" >"$private/pin-manifest.json"
+          printf '%s  %s\n' "${CAPTURE_IMAGE##*@sha256:}" "$private/pin-manifest.json" | sha256sum --check --status
+          config=$(jq -er '.config.digest | select(test("^sha256:[0-9a-f]{64}$"))' "$private/pin-manifest.json") || exit 1
+          for engine in docker podman; do
+            "$engine" image inspect "$CAPTURE_IMAGE" >"$private/$engine-image.json"
+            jq -e --arg config "$config" --arg image "$CAPTURE_IMAGE" '
+              length==1 and .[0].Os=="linux" and .[0].Architecture=="amd64"
+              and (.[0].Id | sub("^sha256:";""))==($config | sub("^sha256:";""))
+              and (.[0].RepoDigests | index($image))!=null
+            ' "$private/$engine-image.json" >/dev/null
+          done
+          printf 'both\tlinux/amd64\t%s\t%s\n' "$CAPTURE_IMAGE" "$config" >"$receipt/engines.tsv"
+          printf '%s\n' final-custody >"$private/stage.txt"
+          git status --porcelain=v1 -z --untracked-files=all >"$private/status-after"
+          cmp -- "$private/status-before" "$private/status-after"
+          git ls-files --stage -z >"$private/index-after"
+          cmp -- "$private/index-before" "$private/index-after"
+          observed=$(git rev-parse HEAD HEAD^{tree}) || exit 1
+          test "$observed" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          test "$(git rev-parse HEAD:storybook/baselines)" = "$BASELINE_TREE"
+          test "$(git rev-parse HEAD:packages/elements/custom-elements.json)" = "$MANIFEST_BLOB"
+          bash "$private/pins" >"$receipt/live-after.tsv"
+          cmp -- "$receipt/live-before.tsv" "$receipt/live-after.tsv"
+          cd "$receipt"
+          sha256sum engines.tsv identity.txt live-after.tsv live-before.tsv membership.json observation.json roster.json tracked-inputs.tsv >SHA256SUMS
+          sha256sum --check --status SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-provisional-token-measurement-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/token-receipt/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Seal a declined native result with bounded typed diagnostics
+        id: decline
+        if: always() && (steps.stock.outcome == 'failure' || steps.stock.outcome == 'cancelled')
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/token-receipt"
+          private="$RUNNER_TEMP/token-private"
+          [[ -f "$private/stage.txt" && ! -L "$private/stage.txt" ]] || exit 0
+          stage=$(cat "$private/stage.txt")
+          case "$stage" in
+            story-roster|stock-plan|native-run|native-report-custody|normalization|engine-pin|final-custody) ;;
+            *) exit 1 ;;
+          esac
+          observed=$(git rev-parse HEAD HEAD^{tree}) || exit 1
+          test "$observed" = "$(printf '%s\n%s' "$SUBJECT" "$SUBJECT_TREE")"
+          git status --porcelain=v1 -z --untracked-files=all >"$private/decline-status-after"
+          cmp -- "$private/status-before" "$private/decline-status-after"
+          git ls-files --stage -z >"$private/decline-index-after"
+          cmp -- "$private/index-before" "$private/decline-index-after"
+          test "$(git rev-parse HEAD:storybook/baselines)" = "$BASELINE_TREE"
+          test "$(git rev-parse HEAD:packages/elements/custom-elements.json)" = "$MANIFEST_BLOB"
+          out="$RUNNER_TEMP/token-decline"
+          mkdir -m 700 "$out"
+          bash "$private/pins" >"$out/live-after.tsv"
+          cmp -- "$receipt/live-before.tsv" "$out/live-after.tsv"
+          cp -- "$receipt/identity.txt" "$receipt/live-before.tsv" "$out/"
+          if [[ -f "$private/declined.json" && ! -L "$private/declined.json" ]]; then
+            test "$(wc -c <"$private/declined.json")" -le 16384
+            cp -- "$private/declined.json" "$out/diagnostic.json"
+          else
+            status=null
+            if [[ -f "$private/stock-exit.txt" && ! -L "$private/stock-exit.txt" ]]; then
+              candidate=$(cat "$private/stock-exit.txt")
+              if [[ "$candidate" =~ ^[0-9]{1,3}$ ]] && (( 10#$candidate <= 255 )); then status=$((10#$candidate)); fi
+            fi
+            jq -n --arg stage "$stage" --argjson status "$status" \
+              '{schema:1,classification:"declined",stage:$stage,reason:"native-result-not-sealed",stockExit:$status,counts:{},raw:{}}' >"$out/diagnostic.json"
+          fi
+          cd "$out"
+          sha256sum diagnostic.json identity.txt live-after.tsv live-before.tsv >SHA256SUMS
+          sha256sum --check --status SHA256SUMS
+          printf '%s\n' 'ready=true' >>"$GITHUB_OUTPUT"
+      - name: Upload distinct typed decline artifact
+        if: always() && steps.decline.outputs.ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shell-038-provisional-token-measurement-declined
+          path: ${{ runner.temp }}/token-decline/
+          if-no-files-found: error
+          retention-days: 7
