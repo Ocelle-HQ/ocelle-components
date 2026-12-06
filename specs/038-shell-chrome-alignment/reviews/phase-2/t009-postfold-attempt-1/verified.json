@@ -1,0 +1,136 @@
+{
+  "archivePin": "8f60785184a9c415c455f663c5e213705f510a6a",
+  "artifact": 15990996930,
+  "attempt": 1,
+  "carrier": "76c88b3e3b56f3984143dd4f0251f8751be35343",
+  "diagnosticOnly": true,
+  "headLinkage": {
+    "content": "complete",
+    "status": "verified"
+  },
+  "jobId": 146094325277,
+  "logSha256": "01f907b1c7992f9f7c56a527ab59ede01ba42b68dc1eb3616742450c0dad0640",
+  "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "nativeHeadEvidence": {
+    "assertions": [],
+    "problem": "non-assertion error in gates/test/integration/axe.test.ts: axe gate (gates/bin/axe.ts) > audits the repository's 840 story-themes and exits 0, the Prose document's ten, the overflowing code-block stories' thirty-six, the scrolling listbox story's twelve and the data table stories' seventy-four color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029; 014 FR-051)",
+    "status": "invalid"
+  },
+  "nativeHeadExit": 2,
+  "nativeHeadSeconds": 2286.835,
+  "nativePhaseStatus": "fail",
+  "phaseBase": "731cfdf40726fd6a3974e6a350f653d9ba24c8a2",
+  "postPinObservation": "unavailable",
+  "producer": "f6399a8ac507a90ec5ea62d665d720585b273ddd",
+  "producerChecksums": 17,
+  "retained": {
+    "canonical.exit": {
+      "available": true,
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "stored": "canonical.exit",
+      "truncated": false
+    },
+    "canonical.stderr": {
+      "available": true,
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored": "canonical.stderr",
+      "truncated": false
+    },
+    "canonical.stdout": {
+      "available": true,
+      "bytes": 16332,
+      "sha256": "5dcdfb4810ee3c163dbdfcb58e41486de2d7a059b2a1abfbe8183a514acbde7a",
+      "stored": "canonical.stdout",
+      "truncated": false
+    },
+    "live-refs-after.tsv": {
+      "available": false,
+      "reason": "missing-or-unsafe-path"
+    },
+    "native-browsers.sha256": {
+      "available": true,
+      "bytes": 317,
+      "sha256": "25b17256f8135a7709f45b76e37e3a3e3c369366ed8bb331aee643ff43e9a057",
+      "stored": "native-browsers.sha256",
+      "truncated": false
+    },
+    "native-ended.txt": {
+      "available": true,
+      "bytes": 21,
+      "sha256": "280c074dc17ea64727a3c400d085cf69b8001d0bf52f00d8c31e29a06f0f6236",
+      "stored": "native-ended.txt",
+      "truncated": false
+    },
+    "native-phase/check-final-tests-on-base.log": {
+      "available": true,
+      "bytes": 7575,
+      "sha256": "d758362d55cf9cbc5613d074d4dab7753d03c6a2e6bc82c06ecfe7db02d26bab",
+      "stored": "native-phase/check-final-tests-on-base.log",
+      "truncated": false
+    },
+    "native-phase/check-head.log": {
+      "available": true,
+      "bytes": 1645,
+      "sha256": "fd67ca57bbecf693f64f0dfc4744b23a298548a6231d69a42454ba7e7055ea64",
+      "stored": "native-phase/check-head.log",
+      "truncated": false
+    },
+    "native-phase/check-red-phase.log": {
+      "available": true,
+      "bytes": 7521,
+      "sha256": "4a1d608fe366ebe23b75af220dbf24270a9875a8d9ba5481c7946ab49ace4233",
+      "stored": "native-phase/check-red-phase.log",
+      "truncated": false
+    },
+    "native-phase/tdd-check.json": {
+      "available": true,
+      "bytes": 16332,
+      "sha256": "5dcdfb4810ee3c163dbdfcb58e41486de2d7a059b2a1abfbe8183a514acbde7a",
+      "stored": "native-phase/tdd-check.json",
+      "truncated": false
+    },
+    "native-resources.txt": {
+      "available": true,
+      "bytes": 285,
+      "sha256": "379dad5891d8cc782462f98ae55027b491cbe40a82250cfd5ecdbd5dbc5622b8",
+      "stored": "native-resources.txt",
+      "truncated": false
+    },
+    "native-started.txt": {
+      "available": true,
+      "bytes": 21,
+      "sha256": "b410cbaad097aa2f96d1fae8b46f2c6080f27b2cd321f6d6ec9eb339dda5460d",
+      "stored": "native-started.txt",
+      "truncated": false
+    },
+    "prerequisites.json": {
+      "available": true,
+      "bytes": 194,
+      "sha256": "c3278fbc6741c9440eee9394eee941785b999a77c9a3c35865f03299df885728",
+      "stored": "prerequisites.json",
+      "truncated": false
+    },
+    "worktree-paths-after.txt": {
+      "available": true,
+      "bytes": 54,
+      "sha256": "13fb8aa82fad181edba0cb58e07087def276d50dfd642b94715cf28065eaef5a",
+      "stored": "worktree-paths-after.txt",
+      "truncated": false
+    },
+    "worktree-temp-after.txt": {
+      "available": true,
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored": "worktree-temp-after.txt",
+      "truncated": false
+    }
+  },
+  "runId": 47653415124,
+  "subject": "ea22ebb1f60988fd27789051fd2eb0528e90b47b",
+  "typedProducerAndBase": 13,
+  "workflowBlob": "c37418e05b1564f824b418ba33661dec66419ce0",
+  "zipBytes": 11146,
+  "zipSha256": "35f3e009ee290989aaa8d40e72fd1abe32e01d4f6f641eebd548d8195b87e41e"
+}
