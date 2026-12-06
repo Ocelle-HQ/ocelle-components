@@ -1,0 +1,15 @@
+{
+  "nativeStdoutSha256": {
+    "lint": "7a104ec65c35b70b2d5881faf36644aad4e893678cee93963772aa8df16a09f8",
+    "manifest": "9bb3d08ac3eb0217e9f4a91352886f10361837352f233cb4ad30a5fa5695cf60",
+    "test-lint": "c961be919c6187bde63cb3b5d7a2c9f0e01c007e86e084bfd6dc86db19f136c1",
+    "typecheck": "c1931ee3bcc0a440c258a5e2dc7df7721f7e51d77621f82f3e3ffeecbdefe002"
+  },
+  "status": {
+    "lint": 0,
+    "manifest": 0,
+    "test-lint": 0,
+    "typecheck": 0
+  },
+  "subject": "49c765a717064c9facbdf342a742af9a9e751e6a"
+}

@@ -1,0 +1,31 @@
+{
+  "run": 47705918734,
+  "job": 146260312900,
+  "attempt": 1,
+  "artifact": 16013415464,
+  "zipBytes": 12715,
+  "zipSha256": "59fea3af93660a5200d5915100409d329a172141f37bb4ccaec564f541bbee04",
+  "providerLogSha256": "5b3f980392cac604ff501f6473395b4dceb2bf65d83a1d088bc229a9baa943b1",
+  "checksums": 17,
+  "arm": "mutation",
+  "revision": 2,
+  "carrier": "2f14b90b6e28fda819158d6a9bb618c89f586484",
+  "workflowBlob": "6574618dd304e0d33ce1bcedcf8cc7e274240362",
+  "subject": "49c765a717064c9facbdf342a742af9a9e751e6a",
+  "subjectTree": "cb00e0ca877fdea3eca8c8a23badf0ecfdb035b7",
+  "phaseBase": "63a175e470887ef2de4bd5c54182853967d54e98",
+  "archivePin": "bccac66e07ac044322b5ea26df0d874cd82a914e",
+  "beforePinsSha256": "92aee0379b684d59e61bb466cee8e1bbb58b8fd7f52d3e3ba54d3547e54e1669",
+  "diagnosticOnly": false,
+  "afterPinsSha256": "92aee0379b684d59e61bb466cee8e1bbb58b8fd7f52d3e3ba54d3547e54e1669",
+  "changedLineMutants": 4,
+  "changedFiles": 2,
+  "survived": 0,
+  "timeouts": 0,
+  "compileErrors": 1,
+  "compileErrorRows": [
+    "packages/elements/src/ocelle-app-shell.ts:338: mutation: compile-error: StringLiteral: replaced by \"\""
+  ],
+  "zeroEntries": 0,
+  "equivalenceRecords": 0
+}

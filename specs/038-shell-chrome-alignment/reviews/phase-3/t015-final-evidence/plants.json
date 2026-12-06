@@ -1,0 +1,39 @@
+{
+  "run": 47705918734,
+  "job": 146260313175,
+  "attempt": 1,
+  "artifact": 16014804221,
+  "zipBytes": 14329,
+  "zipSha256": "ba3df3f1899d1c3fa038cb0bedafe1ee2ea377abf9126c2ebc89f13bf7e5076e",
+  "providerLogSha256": "66d6e2cb253debac8c3ab66e1dc6e913aa371f7635e1cead6b93d63f60dc0e66",
+  "checksums": 21,
+  "arm": "plants",
+  "revision": 2,
+  "carrier": "2f14b90b6e28fda819158d6a9bb618c89f586484",
+  "workflowBlob": "6574618dd304e0d33ce1bcedcf8cc7e274240362",
+  "subject": "49c765a717064c9facbdf342a742af9a9e751e6a",
+  "subjectTree": "cb00e0ca877fdea3eca8c8a23badf0ecfdb035b7",
+  "phaseBase": "63a175e470887ef2de4bd5c54182853967d54e98",
+  "archivePin": "bccac66e07ac044322b5ea26df0d874cd82a914e",
+  "beforePinsSha256": "92aee0379b684d59e61bb466cee8e1bbb58b8fd7f52d3e3ba54d3547e54e1669",
+  "diagnosticOnly": false,
+  "afterPinsSha256": "92aee0379b684d59e61bb466cee8e1bbb58b8fd7f52d3e3ba54d3547e54e1669",
+  "engines": {
+    "docker": {
+      "os": "linux",
+      "architecture": "amd64",
+      "config": "sha256:a0d7b2b49ffa0e99787a00b7ec2af46eca58020082713f002ca9f0f1cfd1a017",
+      "reference": "mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0"
+    },
+    "podman": {
+      "os": "linux",
+      "architecture": "amd64",
+      "config": "sha256:a0d7b2b49ffa0e99787a00b7ec2af46eca58020082713f002ca9f0f1cfd1a017",
+      "reference": "mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0"
+    }
+  },
+  "selectedAndJudged": 21,
+  "catalogue": 326,
+  "reasonsSha256": "e0f4bc341b1852abeb3f6da8ac448ed2b222e6f1a81c374edc4f6def7424386a",
+  "tokenPlantJudged": true
+}

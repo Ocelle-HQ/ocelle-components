@@ -1,0 +1,42 @@
+{
+  "carrier": "2f14b90b6e28fda819158d6a9bb618c89f586484",
+  "workflowBlob": "6574618dd304e0d33ce1bcedcf8cc7e274240362",
+  "subject": "49c765a717064c9facbdf342a742af9a9e751e6a",
+  "subjectTree": "cb00e0ca877fdea3eca8c8a23badf0ecfdb035b7",
+  "phaseBase": "63a175e470887ef2de4bd5c54182853967d54e98",
+  "archivePin": "bccac66e07ac044322b5ea26df0d874cd82a914e",
+  "afterPinsSha256": "92aee0379b684d59e61bb466cee8e1bbb58b8fd7f52d3e3ba54d3547e54e1669",
+  "revision": 2,
+  "run": 47705918734,
+  "attempt": 1,
+  "arms": [
+    {
+      "arm": "axe-csp",
+      "job": 146260313186,
+      "artifact": 16011980008,
+      "zipSha256": "8af5468b7d312de01a2c5545ffeb80bd55a04e1e3d2fa2843c4083db8978dbc2",
+      "checksums": 24
+    },
+    {
+      "arm": "mutation",
+      "job": 146260312900,
+      "artifact": 16013415464,
+      "zipSha256": "59fea3af93660a5200d5915100409d329a172141f37bb4ccaec564f541bbee04",
+      "checksums": 17
+    },
+    {
+      "arm": "plants",
+      "job": 146260313175,
+      "artifact": 16014804221,
+      "zipSha256": "ba3df3f1899d1c3fa038cb0bedafe1ee2ea377abf9126c2ebc89f13bf7e5076e",
+      "checksums": 21
+    },
+    {
+      "arm": "visual",
+      "job": 146260313245,
+      "artifact": 16012550049,
+      "zipSha256": "3609de77bf3dd95eba3092e487d9534da36f87e115bf024ad6eb51fb8b34a0eb",
+      "checksums": 18
+    }
+  ]
+}

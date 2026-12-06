@@ -1,0 +1,48 @@
+{
+  "run": 47705918734,
+  "job": 146260313245,
+  "attempt": 1,
+  "artifact": 16012550049,
+  "zipBytes": 16116,
+  "zipSha256": "3609de77bf3dd95eba3092e487d9534da36f87e115bf024ad6eb51fb8b34a0eb",
+  "providerLogSha256": "6b15fd154d914f893ac32300586e827c782180e614b91eec1846c9420e8963a0",
+  "checksums": 18,
+  "arm": "visual",
+  "revision": 2,
+  "carrier": "2f14b90b6e28fda819158d6a9bb618c89f586484",
+  "workflowBlob": "6574618dd304e0d33ce1bcedcf8cc7e274240362",
+  "subject": "49c765a717064c9facbdf342a742af9a9e751e6a",
+  "subjectTree": "cb00e0ca877fdea3eca8c8a23badf0ecfdb035b7",
+  "phaseBase": "63a175e470887ef2de4bd5c54182853967d54e98",
+  "archivePin": "bccac66e07ac044322b5ea26df0d874cd82a914e",
+  "beforePinsSha256": "92aee0379b684d59e61bb466cee8e1bbb58b8fd7f52d3e3ba54d3547e54e1669",
+  "diagnosticOnly": false,
+  "afterPinsSha256": "92aee0379b684d59e61bb466cee8e1bbb58b8fd7f52d3e3ba54d3547e54e1669",
+  "engines": {
+    "docker": {
+      "os": "linux",
+      "architecture": "amd64",
+      "config": "sha256:a0d7b2b49ffa0e99787a00b7ec2af46eca58020082713f002ca9f0f1cfd1a017",
+      "reference": "mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0"
+    },
+    "podman": {
+      "os": "linux",
+      "architecture": "amd64",
+      "config": "sha256:a0d7b2b49ffa0e99787a00b7ec2af46eca58020082713f002ca9f0f1cfd1a017",
+      "reference": "mcr.microsoft.com/playwright@sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0"
+    }
+  },
+  "stories": 422,
+  "storyThemes": 844,
+  "indexCensusSha256": "6ee9979f6dabda7fc9a5300c00205575bc6937097ab6354e768fe01d8016fc5f",
+  "imageLifecycle": {
+    "docker": {
+      "before": "absent",
+      "disposition": "verified-released"
+    },
+    "podman": {
+      "before": "absent",
+      "disposition": "verified-released"
+    }
+  }
+}

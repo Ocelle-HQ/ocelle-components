@@ -1,0 +1,27 @@
+{
+  "archivePin": "bccac66e07ac044322b5ea26df0d874cd82a914e",
+  "artifact": 16014500413,
+  "attempt": 1,
+  "base": "63a175e470887ef2de4bd5c54182853967d54e98",
+  "beforeAfterPinsSha256": "a4d26c0378306b2fa31f4492f58a3178b5fc83b57030660f741f41f60625cf7f",
+  "carrier": "cdc134754d2eedcf40706cf9c89dbdbe30f1662e",
+  "job": 146259485994,
+  "memberSha256": {
+    "browser-binaries.sha256": "fd528f905549c4c04b593705d332271d9ac230ebd764902abfcbeb2a6be14d51",
+    "identity.txt": "362a335d75457ecdee6c1d580d7eed5a391cca389c7c058beb2bf73c7a380065",
+    "live-refs-after.tsv": "a4d26c0378306b2fa31f4492f58a3178b5fc83b57030660f741f41f60625cf7f",
+    "live-refs-before.tsv": "a4d26c0378306b2fa31f4492f58a3178b5fc83b57030660f741f41f60625cf7f",
+    "native-ended.txt": "9cccef8d278d299997f20d70fa040e997c0cb63e7d81178d7c6bfab1fdd23f88",
+    "native-phase/check-final-tests-on-base.log": "1bc54d60fbc43f77f401921be34bea865cd45904b337588ad539d655a1bbee25",
+    "native-phase/check-head.log": "ff670b623600d68085a2bb8ecaca4abf75778963839b8e86a81893c1caa112e7",
+    "native-phase/check-red-phase.log": "5a9f964f0de961b4d91e3e180846e98b232a9199425255e2d848e91b3e74c98a",
+    "native-phase/tdd-check.json": "5219734094aeab88c57c1f0ae14182f3d1e25453454f170c88138be3613ff368",
+    "native-started.txt": "37b732f3cdc55e8bc32f955c6c6701adb014d3b9428df4355c55e6ef643a3649",
+    "verified-native.json": "87d9c0b7040a8dda8df8137977479d07c77dc9d0ef21b66c47de74314407b1f9"
+  },
+  "producer": "ffcf9bd6461748cf7beb887c9a798b44ff78f5c5",
+  "run": 47705654442,
+  "subject": "49c765a717064c9facbdf342a742af9a9e751e6a",
+  "zipBytes": 7899,
+  "zipSha256": "3d6fcb7e9402bbd03c9cea5dda461fa52f66bca8d401ee2e871f022b137cacaf"
+}
