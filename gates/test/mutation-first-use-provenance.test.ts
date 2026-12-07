@@ -618,6 +618,17 @@ describe("first-use upload log grammar", () => {
     expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toEqual({ ok: false, reason: "upload" });
   });
 
+  it("ignores an artifact name lookalike after the uploader setup group closes", () => {
+    const evidence = fixture();
+    const groupEnd = logLine(21, "##[endgroup]");
+    const output = logLine(22, `  name: ${pins.artifactName}`);
+    const uploadLog = evidence.uploadLog.replace(groupEnd, `${groupEnd}\n${output}`);
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toEqual({
+      ok: true, run: pins.run, attempt: pins.attempt, job: jobId, artifact: artifactId,
+      artifactDigest: evidence.artifact.digest, receipt: { arm: pins.arm, pins: receiptPins },
+    });
+  });
+
   it("requires one matching artifact name within the selected upload group", () => {
     const evidence = fixture();
     const input = logLine(21, `  name: ${pins.artifactName}`);
