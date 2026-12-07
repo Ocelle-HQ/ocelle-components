@@ -224,8 +224,9 @@ function archiveMember(value: Uint8Array, upload: Upload): Buffer | undefined {
   try {
     return readMember(bytes);
   } catch {
-    return undefined;
+    // An unreadable archive yields no receipt member.
   }
+  return undefined;
 }
 
 function readReceipt(pins: FirstUseProducerPins, member: Buffer): Row | undefined {
