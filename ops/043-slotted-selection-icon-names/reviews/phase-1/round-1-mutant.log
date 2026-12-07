@@ -1,0 +1,53 @@
+Review round 1, R1-01
+Detached scratch HEAD 41c3c075c32b955629439d47712a59daed9be1a1 with the new scenario copied over.
+Only this source change was applied in scratch.
+
+diff --git a/packages/elements/src/selection-icon-name.ts b/packages/elements/src/selection-icon-name.ts
+index 2e76e20d..e7915067 100644
+--- a/packages/elements/src/selection-icon-name.ts
++++ b/packages/elements/src/selection-icon-name.ts
+@@ -53,8 +53,7 @@ export class SelectionIconName {
+
+     if (state.observer.takeRecords().length > 0) state.authored = icon.getAttribute("aria-hidden");
+     state.observer.disconnect();
+-    if (state.authored === null) icon.removeAttribute("aria-hidden");
+-    else icon.setAttribute("aria-hidden", state.authored);
++    if (state.authored !== null) icon.setAttribute("aria-hidden", state.authored);
+     artworkVisibility.delete(icon);
+   }
+ }
+
+$ NO_COLOR=1 pnpm exec vitest run --project 'elements (chromium)' --project elements-browser packages/elements/test/selection-icon-names.test.ts packages/elements/test/browser/selection-icon-names.test.ts
+
+ ❯ |elements-browser| packages/elements/test/browser/selection-icon-names.test.ts (16 tests | 4 failed) 19082ms
+ ❯ |elements (chromium)| packages/elements/test/selection-icon-names.test.ts (16 tests | 4 failed) 7407ms
+ FAIL  |elements-browser| packages/elements/test/browser/selection-icon-names.test.ts > Decorative selection icons on the strict-CSP build > ocelle-option: releasing a titled icon restores the absence of aria-hidden
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+-     "released": null,
++     "released": "true",
+ FAIL  |elements-browser| packages/elements/test/browser/selection-icon-names.test.ts > Decorative selection icons on the strict-CSP build > ocelle-tab: releasing a titled icon restores the absence of aria-hidden
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+-     "released": null,
++     "released": "true",
+ FAIL  |elements-browser| packages/elements/test/browser/selection-icon-names.test.ts > Decorative selection icons on the strict-CSP build > ocelle-segment: releasing a titled icon restores the absence of aria-hidden
+ FAIL  |elements-browser| packages/elements/test/browser/selection-icon-names.test.ts > Decorative selection icons on the strict-CSP build > joined segment: releasing a titled icon restores the absence of aria-hidden
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+-     "released": null,
++     "released": "true",
+ FAIL  |elements (chromium)| packages/elements/test/selection-icon-names.test.ts > Decorative selection icons on the source build > ocelle-option: releasing a titled icon restores the absence of aria-hidden
+AssertionError: expected { …(2) } to deeply equal { …(2) }
+-     "released": null,
++     "released": "true",
+ FAIL  |elements (chromium)| packages/elements/test/selection-icon-names.test.ts > Decorative selection icons on the source build > ocelle-tab: releasing a titled icon restores the absence of aria-hidden
+AssertionError: expected { …(2) } to deeply equal { …(2) }
+-     "released": null,
++     "released": "true",
+ FAIL  |elements (chromium)| packages/elements/test/selection-icon-names.test.ts > Decorative selection icons on the source build > ocelle-segment: releasing a titled icon restores the absence of aria-hidden
+ FAIL  |elements (chromium)| packages/elements/test/selection-icon-names.test.ts > Decorative selection icons on the source build > joined segment: releasing a titled icon restores the absence of aria-hidden
+AssertionError: expected { …(2) } to deeply equal { …(2) }
+-     "released": null,
++     "released": "true",
+ Test Files  2 failed (2)
+      Tests  8 failed | 24 passed (32)
+
+Process exit 1. Vitest groups identical diffs for both segment variants.

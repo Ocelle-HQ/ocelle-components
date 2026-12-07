@@ -1,0 +1,5 @@
+# Hosted contract verification follow-up
+
+The corrected Typecheck passed on required run `47287217125`. Two Mutation shards reported one survivor apiece after compiling successfully. The contract parser reports a `ConditionalExpression` at `ci-checks-contract.ts:176` replaced by `false`. The registry input classifier reports a `ConditionalExpression` at `plants.ts:661` replaced by `true`. The prior Typecheck problem did not recur. [Parser shard](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47287217125/job/144886893252) · [Plants shard](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47287217125/job/144886893292)
+
+The operator's standing approval covers these two scoped checks. Preserve the required gates, any already accepted equivalent dispositions and all 61 historical red identities. Compare each reported replacement with the untouched candidate using ordinary inert fixtures and exact outcomes. A real behavioral correction needs its own tests-only assertion red. Keep timeouts and compile errors separate from findings, and verify fresh full Typecheck and hosted CI before landing.

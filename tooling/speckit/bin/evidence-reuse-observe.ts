@@ -60,8 +60,8 @@ function output(command: string, args: readonly string[], cause: string, maxBuff
   }
 }
 
-function gh(endpoint: string, cause: string, flags: readonly string[] = []): Buffer {
-  return output("gh", ["api", "--hostname", "github.com", "-H", "X-GitHub-Api-Version: 2022-11-28", ...flags, endpoint], cause);
+function gh(endpoint: string, cause: string, flags: readonly string[] = [], maxBuffer?: number): Buffer {
+  return output("gh", ["api", "--hostname", "github.com", "-H", "X-GitHub-Api-Version: 2022-11-28", ...flags, endpoint], cause, maxBuffer);
 }
 
 function api(endpoint: string): Json {
@@ -126,6 +126,52 @@ function logLines(log: string): string[] {
   return log.split(/\r?\n/).map((line) => line.replace(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z /, ""));
 }
 
+function visualAttemptArchive(repo: string, runId: number, attempt: number): string[] | undefined {
+  let archive: Buffer;
+  try {
+    archive = gh(`repos/${repo}/actions/runs/${String(runId)}/attempts/${String(attempt)}/logs`,
+      "could not download the exact Visual attempt archive", [], 32 * 1024 * 1024);
+  } catch {
+    return undefined;
+  }
+  if (archive.length === 0) return undefined;
+  const directory = mkdtempSync(join(tmpdir(), "ocelle-visual-logs-"));
+  try {
+    const path = join(directory, "logs.zip");
+    writeFileSync(path, archive, { flag: "wx" });
+    const names = output("unzip", ["-Z1", path], "could not list the exact Visual attempt archive").toString().split(/\r?\n/);
+    const suffix = `_${visualJob}.txt`;
+    const entries = names.filter((name) => name.endsWith(suffix) && /^\d+$/.test(name.slice(0, -suffix.length)));
+    const entry = entries[0];
+    requireEvidence(entries.length === 1 && entry !== undefined, "the exact attempt archive does not contain a unique full Visual regression log");
+    return logLines(output("unzip", ["-p", path, entry], "could not read the exact Visual attempt log").toString());
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+function visualLog(repo: string, runId: number, attempt: number, jobId: number): string[] {
+  try {
+    const direct = gh(`repos/${repo}/actions/jobs/${String(jobId)}/logs`, "could not read the exact Visual job log").toString();
+    if (direct.trim() !== "") return logLines(direct);
+  } catch {
+    // The job endpoint and its temporary redirect may fail independently of the attempt archive.
+  }
+  const exact = visualAttemptArchive(repo, runId, attempt);
+  if (exact !== undefined) return exact;
+  const archive = output("gh", ["run", "view", String(runId), "--repo", `github.com/${repo}`,
+    "--attempt", String(attempt), "--job", String(jobId), "--log"], "could not read the exact Visual job log or its attempt archive");
+  const lines = archive.toString().split(/\r?\n/).filter((line) => line !== "");
+  const prefix = `${visualJob}\t`;
+  const stripPrefix = (line: string): string => {
+    const stepEnd = line.indexOf("\t", prefix.length);
+    requireEvidence(line.startsWith(prefix) && stepEnd > prefix.length, "the attempt archive does not identify the exact Visual regression job");
+    return line.slice(stepEnd + 1);
+  };
+  requireEvidence(lines.length > 0, "the exact Visual regression job has no log in its attempt archive");
+  return logLines(lines.map(stripPrefix).join("\n"));
+}
+
 function testedMerge(lines: readonly string[], pr: number): string {
   const group = "##[group]Checking out the ref";
   const checkout = lines.indexOf(group);
@@ -184,6 +230,82 @@ function visualInputs(tree: string): string {
 
 function gitFile(tree: string, path: string): string {
   return git(["show", `${tree}:${path}`]).toString();
+}
+
+interface WorkflowEntry {
+  readonly value: string;
+  readonly body: string[];
+}
+
+const workflowAudit = "the Visual workflow audit rejected";
+const workflowSettings = ["name", "run-name", "permissions", "env", "defaults", "concurrency"];
+
+// Read the audited block-mapping form only. Ambiguous keys, merge keys and alternate
+// mapping forms are out of scope. The hashed entries retain their nested source and step order.
+function workflowMapping(lines: readonly string[], depth: number): Map<string, WorkflowEntry> {
+  const entries = new Map<string, WorkflowEntry>();
+  const normalizedKeys = new Set<string>();
+  let entry: WorkflowEntry | undefined;
+  for (const line of lines) {
+    const content = line.trimStart();
+    const indentation = line.length - content.length;
+    requireEvidence(/^ *$/.test(line.slice(0, indentation)), `${workflowAudit} unsupported indentation`);
+    if (content === "") {
+      entry?.body.push(line);
+    } else if (indentation > depth) {
+      requireEvidence(entry !== undefined, `${workflowAudit} an orphaned mapping entry`);
+      entry.body.push(line);
+    } else if (!content.startsWith("#")) {
+      const match = /^([A-Za-z_][A-Za-z0-9_-]*):(?: +(.*))?$/.exec(content);
+      const key = match?.[1] ?? "";
+      const normalizedKey = key.toLowerCase();
+      requireEvidence(indentation === depth && key !== "" && !normalizedKeys.has(normalizedKey),
+        `${workflowAudit} an unsupported or duplicate mapping key`);
+      const value = match?.[2] ?? "";
+      entry = { value: value.startsWith("#") ? "" : value, body: [] };
+      entries.set(key, entry);
+      normalizedKeys.add(normalizedKey);
+    }
+  }
+  return entries;
+}
+
+function blockEntry(mapping: Map<string, WorkflowEntry>, key: string): WorkflowEntry {
+  const entry = mapping.get(key);
+  requireEvidence(entry?.value === "", `${workflowAudit} the missing or unsupported ${key} block`);
+  return entry;
+}
+
+function workflowEntrySource(entry: WorkflowEntry | undefined): readonly string[] | null {
+  if (entry === undefined) return null;
+  const last = entry.body.findLastIndex((line) => line.trim() !== "");
+  return [entry.value, ...entry.body.slice(0, last + 1)];
+}
+
+function visualWorkflowDigest(source: string): string {
+  const workflow = workflowMapping(source.split("\n"), 0);
+  requireEvidence([...workflow.keys()].every((key) => key === "on" || key === "jobs" || workflowSettings.includes(key)),
+    `${workflowAudit} an unsupported workflow setting`);
+  const events = workflowMapping(blockEntry(workflow, "on").body, 2);
+  const jobs = workflowMapping(blockEntry(workflow, "jobs").body, 2);
+  requireEvidence([...events.values(), ...jobs.values()].every(({ value }) => value === ""),
+    `${workflowAudit} an unsupported event or job declaration`);
+  return hash(Buffer.from(JSON.stringify([
+    workflowSettings.map((key) => workflowEntrySource(workflow.get(key))),
+    workflowEntrySource(blockEntry(events, "pull_request")),
+    workflowEntrySource(blockEntry(jobs, "visual")),
+  ])));
+}
+
+// The Visual job (including its lack of prerequisites), workflow settings and
+// pull-request entry point audited in CI workflow blob 6eb0ec30c806e0c7d578c70cbc8beff48e8af534.
+const auditedVisualWorkflow = "sha256:f85602e2f24b4b918cf077f314b3c253ffac7c3ce4dc18bff5f9d59605207fa8";
+
+function verifyVisualWorkflow(tree: string): void {
+  const source = output("git", ["--no-replace-objects", "show", `${tree}:${ciWorkflow}`],
+    `${workflowAudit} the missing or unreadable CI workflow`).toString();
+  requireEvidence(visualWorkflowDigest(source) === auditedVisualWorkflow,
+    `${workflowAudit} execution settings that differ from the audited Visual job`);
 }
 
 interface RunnerImage {
@@ -329,12 +451,14 @@ function observedTools(pin: PinRecord, lines: readonly string[], run: HostedRun,
   readonly tools: Omit<VisualRuntime["tools"], "jobId">;
   readonly recordDigest: string;
   readonly executables: Record<string, string>;
+  readonly pnpmLauncher: { readonly kind: string; readonly digest: string };
 } {
   requireEvidence(pin.executedTools !== null, "the Visual pin-record has no executed tool observation");
   const recordDigest = hash(pin.executedTools);
   requireEvidence(recordDigest === executedToolsDigest(lines), "the executed tool record does not match the exact Visual job log");
   const record = parse(pin.executedTools.toString());
-  requireEvidence(record.schema === 1 && record.repository === run.repository && record.event === run.event && record.job === "visual" &&
+  requireEvidence(record.schema === 2, "the Visual runtime record does not attest a native pnpm executable");
+  requireEvidence(record.repository === run.repository && record.event === run.event && record.job === "visual" &&
     record.runId === run.id && record.attempt === run.attempt && record.testedMerge === run.testedMerge,
   "the executed tool record is from a different Visual run, attempt or tested merge");
   requireEvidence(record.platform === pin.platform && record.dockerContext === "default" &&
@@ -354,13 +478,19 @@ function observedTools(pin: PinRecord, lines: readonly string[], run: HostedRun,
   const executables = Object.fromEntries(executableNames.map((name) => [name, string(binaryDigests[name])]));
   requireEvidence(Object.keys(binaryDigests).length === executableNames.length && Object.values(executables).every((value) => digest.test(value)),
     "the executed tool record has unknown or unreadable executable identities");
-  const fingerprint = hash(Buffer.from(JSON.stringify([expectedVersions, dockerCommits, executables])));
+  const launcher = object(record.pnpmLauncher);
+  const pnpmLauncher = { kind: string(launcher.kind), digest: string(launcher.digest) };
+  requireEvidence(Object.keys(launcher).length === 2 && digest.test(pnpmLauncher.digest) &&
+    (pnpmLauncher.kind === "pinned-cmd-shim" || (pnpmLauncher.kind === "native" && pnpmLauncher.digest === executables.pnpm)),
+  "the Visual runtime record does not attest the audited pnpm launcher");
+  // The before/after recorder compares raw launcher bytes within each run; installation paths can differ across runs.
+  const fingerprint = hash(Buffer.from(JSON.stringify([expectedVersions, dockerCommits, executables, pnpmLauncher.kind])));
   return {
     tools: {
       node: string(versions.node), pnpm: string(versions.pnpm), docker: string(versions.dockerServer), podman: string(versions.podman),
       observed: { runId: run.id, attempt: run.attempt, testedMerge: run.testedMerge, fingerprint },
     },
-    recordDigest, executables,
+    recordDigest, executables, pnpmLauncher,
   };
 }
 
@@ -390,6 +520,7 @@ interface AttemptReceipt {
     artifactDigest?: string;
     executedToolsDigest?: string;
     executables?: Record<string, string>;
+    pnpmLauncher?: { readonly kind: string; readonly digest: string };
     containerImage?: string;
     browser?: string;
     containerNode?: string;
@@ -400,18 +531,17 @@ interface AttemptReceipt {
 function visualRuntime(context: Context, job: Job, rawJob: Json, run: HostedRun,
   tree: string, lines: readonly string[], receipt: AttemptReceipt): VisualRuntime {
   const { repo, repositoryId, baseTree } = context;
-  // These blob IDs cover the audited CI job and shared setup. Re-audit before accepting a new version of either.
+  verifyVisualWorkflow(tree);
+  verifyVisualWorkflow(baseTree);
   const workflowBlob = git(["rev-parse", `${tree}:${ciWorkflow}`]).toString().trim();
   const setupBlob = git(["rev-parse", `${tree}:.github/actions/setup/action.yml`]).toString().trim();
   const recorderPath = "tooling/speckit/bin/record-visual-runtime.ts";
   const runtimeRecorderBlob = git(["rev-parse", `${tree}:${recorderPath}`]).toString().trim();
-  requireEvidence(workflowBlob === "6eb0ec30c806e0c7d578c70cbc8beff48e8af534" &&
-    setupBlob === "3c8211a282364e46895d9bdc0d173f85402fddbf" &&
-    runtimeRecorderBlob === "a7a2b1459ddb2ba50b7b30f05f64c4ef9bde09ff" &&
-    git(["rev-parse", `${baseTree}:${ciWorkflow}`]).toString().trim() === workflowBlob &&
+  requireEvidence(setupBlob === "3c8211a282364e46895d9bdc0d173f85402fddbf" &&
+    runtimeRecorderBlob === "647183c3be8748956dae31357b7268be5503bf8c" &&
     git(["rev-parse", `${baseTree}:.github/actions/setup/action.yml`]).toString().trim() === setupBlob &&
     git(["rev-parse", `${baseTree}:${recorderPath}`]).toString().trim() === runtimeRecorderBlob,
-  "the Visual CI job, shared setup or runtime recorder differs from the audited common base");
+  "the Visual shared setup or runtime recorder differs from the audited common base");
   const manifest = parse(gitFile(tree, "package.json"));
   const scripts = object(manifest.scripts);
   const node = gitFile(tree, ".node-version").trim();
@@ -437,6 +567,7 @@ function visualRuntime(context: Context, job: Job, rawJob: Json, run: HostedRun,
   const observed = observedTools(pin, lines, run, runner, node, pnpm);
   receipt.runtimeSources.executedToolsDigest = observed.recordDigest;
   receipt.runtimeSources.executables = observed.executables;
+  receipt.runtimeSources.pnpmLauncher = observed.pnpmLauncher;
   return {
     pinRecord: { jobId: job.id, artifactId: pin.artifactId, manifestDigest: pin.manifestDigest, platform: pin.platform, skopeoVersion: pin.skopeoVersion },
     runnerSetup: { jobId: job.id, image: runner.image, version: runner.version, architecture: runner.architecture },
@@ -477,7 +608,7 @@ function collect(context: Context, receipt: AttemptReceipt, known?: Candidate): 
   requireEvidence(visual.length === 1 && job !== undefined && rawJob !== undefined &&
     job.runId === runId && job.attempt === attempt && job.head === head && job.status === "completed" && rawJob.workflow_name === "CI",
   "the exact attempt has a missing or ambiguous Visual regression job");
-  const lines = logLines(gh(`repos/${repo}/actions/jobs/${String(job.id)}/logs`, "could not read the exact Visual job log").toString());
+  const lines = visualLog(repo, runId, attempt, job.id);
   const merge = testedMerge(lines, pull.number);
   receipt.merge = merge;
   const mergeCommit = verifiedCommit(repo, merge);

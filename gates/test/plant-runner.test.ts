@@ -754,7 +754,7 @@ describe("plantShards and shardSize (plan decision 23)", () => {
       visualAndAxe: shards.slice(otherShards),
     };
     expect(dealt).toEqual({
-      counts: { visual: 48, axe: 25, others: 253 },
+      counts: { visual: 48, axe: 25, others: 261 },
       shards: 4 + 48 + 25,
       otherSizes: [true, true, true, true],
       visualAndAxe: [...visualAndAxe.filter((plant) => plant.startsWith("visual/")).sort(), ...visualAndAxe.filter((plant) => plant.startsWith("axe/")).sort()].map((plant) => [plant]),
@@ -933,9 +933,19 @@ describe("affectedPlants (op 016)", () => {
     expect(shared.map((path) => select([path]))).toEqual(shared.map((path) => full(path, "shared gate source")));
   });
 
-  it("selects every registry plant for the workflow, and one registry plant for its own files", () => {
+  it("selects every registry plant for each shared input and only the owning plant for a contract override", () => {
     expect(select([".github/workflows/ci.yml"])).toEqual(selected(["plants/pass-matching", ".github/workflows/ci.yml"], ["plants/fail-gate-without-entry", ".github/workflows/ci.yml"]));
-    expect(select(["gates/plants/plants/pass-matching/ci.yml"])).toEqual(selected(["plants/pass-matching", "gates/plants/plants/pass-matching/ci.yml"]));
+    const paths = [
+      "specs/001-repository-foundation/contracts/ci-checks.md",
+      "gates/plants/plants/pass-matching/ci.yml",
+      "gates/plants/plants/pass-matching/gates.json",
+      "gates/plants/plants/pass-matching/ci-checks.md",
+    ];
+    const override = "gates/plants/plants/fail-gate-without-entry/ci-checks.md";
+    expect([...paths, override].map((path) => select([path]))).toEqual([
+      ...paths.map((path) => selected(["plants/pass-matching", path], ["plants/fail-gate-without-entry", path])),
+      selected(["plants/fail-gate-without-entry", override]),
+    ]);
   });
 
   it("selects the plants whose baselinesOf names a deleted plant, and not the deleted plant", () => {
@@ -1122,8 +1132,9 @@ describe("repositoryContentPlants and the visual, axe, manifest, contrast and br
     "fail-unrecorded-exception", "pass-excepted", "pass-excepted-incomplete", "pass-excepted-shadow", "pass-minor-only", "pass-repository", "pass-second-render",
   ];
   const manifestPin = [
-    "break-missing", "break-not-json", "fail-lost-attribute", "fail-stale-property", "fail-undescribed-attribute", "fail-undescribed-css-part",
-    "fail-undescribed-css-property", "fail-undescribed-event", "fail-undescribed-property", "fail-undescribed-slot", "pass-reordered", "pass-repository",
+    "break-missing", "break-not-json", "break-outside-reference", "fail-lost-attribute", "fail-no-definition", "fail-source-path", "fail-stale-property",
+    "fail-undescribed-attribute", "fail-undescribed-css-part", "fail-undescribed-css-property", "fail-undescribed-event", "fail-undescribed-property",
+    "fail-undescribed-slot", "pass-reordered", "pass-repository",
   ];
   const contrastPin = [
     "empty-list", "excluded-without-reason", "exempt-disabled-ink", "exempt-not-disabled-ink", "figure-mismatch", "missing-required-pair", "non-text-below-threshold",
@@ -1147,13 +1158,13 @@ describe("repositoryContentPlants and the visual, axe, manifest, contrast and br
     expect({ count: axePin.length, listed: cases("axe"), content: classified("axe", axePin) }).toEqual({ count: 25, listed: axePin, content: ["pass-repository"] });
   });
 
-  it("pins the 12 manifest, 14 contrast and 17 brand-rules cases, one of each gate repository content (operator round 3, O3-01)", () => {
+  it("pins the 15 manifest, 14 contrast and 17 brand-rules cases, one of each gate repository content (operator round 3, O3-01)", () => {
     expect([
       { count: manifestPin.length, listed: cases("manifest"), content: classified("manifest", manifestPin) },
       { count: contrastPin.length, listed: cases("contrast"), content: classified("contrast", contrastPin) },
       { count: brandRulesPin.length, listed: cases("brand-rules"), content: classified("brand-rules", brandRulesPin) },
     ]).toEqual([
-      { count: 12, listed: manifestPin, content: ["pass-repository"] },
+      { count: 15, listed: manifestPin, content: ["pass-repository"] },
       { count: 14, listed: contrastPin, content: ["repository-values"] },
       { count: 17, listed: brandRulesPin, content: ["repository-values"] },
     ]);
@@ -1203,5 +1214,32 @@ describe("gateEntryImports and the cross-import pin (op 016, operator round 3)",
   it("scenario 15: lists exactly the pairs of registered gate entries that import one another, sorted, today prefix imported by brand-rules", () => {
     expect(pairs()).toEqual(gateEntryImports);
     expect(gateEntryImports).toEqual([{ entry: "prefix", importer: "brand-rules" }]);
+  });
+});
+
+describe("affectedPlants shared registry fixture path boundaries", () => {
+  const plants = [{ name: "plants/fail-gate-without-entry" }, { name: "lint/pass" }, { name: "plants/pass-matching" }];
+
+  function select(path: string): Affected {
+    return affectedPlants({ plants, gates: ["lint"], changed: [path] });
+  }
+
+  it.each(["gates.json", "ci.yml", "ci-checks.md"])("selects both registry cases in inventory order for the shared %s", (file) => {
+    const path = `gates/plants/plants/pass-matching/${file}`;
+    const selection = select(path);
+    expect("plants" in selection ? [...selection.plants] : selection).toEqual([
+      ["plants/fail-gate-without-entry", path],
+      ["plants/pass-matching", path],
+    ]);
+  });
+
+  it("selects only the owning case when a suffix extends the shared fixture name", () => {
+    const path = "gates/plants/plants/pass-matching/ci-checks.md.notes";
+    expect(select(path)).toEqual({ plants: new Map([["plants/pass-matching", path]]) });
+  });
+
+  it("takes the unmapped full fallback for a shared-file name with a different path prefix", () => {
+    const path = "other/gates/plants/plants/pass-matching/ci-checks.md";
+    expect(select(path)).toEqual({ full: { path, reason: "not mapped" } });
   });
 });

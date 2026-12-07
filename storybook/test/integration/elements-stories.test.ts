@@ -9,6 +9,7 @@ import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { axeContext, ruleMeta, ruleOptions } from "../../../gates/lib/axe-rules.ts";
 import type { AxeRule } from "../../../gates/lib/axe-rules.ts";
+import { iconOf } from "../../../packages/elements/src/icons.ts";
 import { readScrollWidth, readTextBoxes } from "../../../packages/elements/test/commands.ts";
 
 // The element stories in the built Storybook (005 US1 scenario 13, FR-019; research.md R-14; analysis G4 and L14;
@@ -132,7 +133,7 @@ function observe(page: Page): Promise<unknown> {
 }
 
 /** The thirteen names of the set (spec US2 scenario 1), each drawn, unlabelled. */
-const theSet = ["chevron-start", "chevron-end", "chevron-up", "chevron-down", "arrow-start", "arrow-end", "menu", "close", "folder", "file", "search", "table", "copy"].map((name) => ({ name, label: null, drawn: true }));
+const theSet = ["chevron-start", "chevron-end", "chevron-up", "chevron-down", "arrow-start", "arrow-end", "menu", "close", "folder", "file", "search", "table", "copy", "inbox", "history", "settings", "notifications", "appearance"].map((name) => ({ name, label: null, drawn: true }));
 
 const stories = [
   { id: "elements-ocelle-icon--close", icons: [{ name: "close", label: null, drawn: true }] },
@@ -148,7 +149,7 @@ describe("the ocelle-icon stories in the built Storybook (US1-13, FR-019)", { ti
     for (const theme of ["light", "dark"] as const) {
       it(`${id} in ${theme}: renders its ocelle-icon with the story's name and label, with base.css applied and no request outside the origin`, async () => {
         const { page, outside } = await open(id, theme);
-        expect({ ...((await observe(page)) as object), outside }).toEqual({
+        expect({ ...((await observe(page)) as object), outside }).toStrictEqual({
           theme,
           base: { linked: true, scheme: theme },
           defined: true,
@@ -158,6 +159,27 @@ describe("the ocelle-icon stories in the built Storybook (US1-13, FR-019)", { ti
         await page.close();
       });
     }
+  }
+});
+
+describe("isolated chrome action stories", { timeout: 60_000 }, () => {
+  for (const label of ["Inbox", "History", "Settings", "Notifications", "Appearance"]) {
+    it(`renders the named ${label} action on chrome at 320 CSS px and twice the root text size`, async () => {
+      const { page } = await open(`elements-ocelle-icon--${label.toLowerCase()}-action`, "light", "ocelle-button");
+      try {
+        await page.setViewportSize({ width: 320, height: 800 });
+        await page.addStyleTag({ content: "html { font-size: 200%; }" });
+        const ground = page.locator('#storybook-root [data-token="color-chrome"]');
+        const button = ground.getByRole("button", { name: label, exact: true });
+        expect(await button.count()).toBe(1);
+        expect(await ground.locator(`ocelle-icon[name="${label.toLowerCase()}"] svg > *`).count()).toBeGreaterThan(0);
+        const rect = await button.boundingBox();
+        expect(rect?.height).toBe(88);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      } finally {
+        await page.close();
+      }
+    });
   }
 });
 
@@ -3335,3 +3357,190 @@ function readStories(file: string): string {
   const url = new URL(`../../stories/${file}`, import.meta.url);
   return existsSync(url) ? readFileSync(url, "utf8") : "";
 }
+
+describe("initials trigger stories", { timeout: 60_000 }, () => {
+  for (const id of ["elements-ocelle-button--initials-trigger", "elements-ocelle-personal-rail--initials-trigger", "elements-ocelle-button--initials-trigger-busy", "elements-ocelle-button--initials-trigger-disabled"]) {
+    it(`${id} renders its named state at narrow and enlarged sizes`, async () => {
+      const index = JSON.parse(readFileSync(join(built.out, "index.json"), "utf8")) as { entries: Record<string, unknown> };
+      expect(Object.hasOwn(index.entries, id), "built initials story").toBe(true);
+      const { page } = await open(id, "light", "ocelle-button[initials]");
+      try {
+        const trigger = page.locator("#storybook-root ocelle-button[initials]");
+        const native = trigger.getByRole("button", { name: /\S/ });
+        expect(await native.count()).toBe(1);
+        const busy = id.endsWith("-busy");
+        expect(await native.getAttribute("aria-busy")).toBe(busy ? "true" : null);
+        expect(await native.isDisabled()).toBe(busy || id.endsWith("-disabled"));
+        const picture = trigger.locator(busy ? ".spinner svg" : '[aria-hidden="true"] svg circle');
+        for (const [width, root] of [[320, 16], [1280, 32], [320, 32]] as const) {
+          await page.setViewportSize({ width, height: 800 });
+          await page.addStyleTag({ content: `html { font-size: ${String(root / 16 * 100)}%; }` });
+          expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${String(root)}px`);
+          expect(await picture.isVisible()).toBe(true);
+          const focusable = !busy && !id.endsWith("-disabled");
+          const observations = [];
+          if (focusable) {
+            await native.focus();
+            await page.keyboard.press("Shift+Tab");
+            await page.keyboard.press("Tab");
+            const geometry = await native.evaluate((button) => {
+              const host = button.getRootNode() as ShadowRoot;
+              const ink = host.querySelector(".initials-text");
+              const range = document.createRange();
+              range.selectNodeContents(ink ?? button);
+              const text = range.getBoundingClientRect();
+              const circle = host.querySelector("circle:not([stroke-dasharray])")?.getBoundingClientRect();
+              return {
+                focused: button.matches(":focus-visible") && Number.parseFloat(getComputedStyle(button).outlineWidth) > 0,
+                fits: circle !== undefined && text.width > 0 && text.left >= circle.left - 1 && text.right <= circle.right + 1 && text.top >= circle.top - 1 && text.bottom <= circle.bottom + 1,
+              };
+            });
+            observations.push(geometry);
+          }
+          expect(observations).toEqual(focusable ? [{ focused: true, fits: true }] : []);
+          expect((await native.boundingBox())?.height).toBe(root * 2.75);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        }
+      } finally {
+        await page.close();
+      }
+    });
+  }
+});
+
+const compactNodeStory = "elements-ocelle-workflow-node--compact-types";
+const compactNodeTypes = [
+  { title: "Feature request", type: "Trigger", icon: "inbox", tint: "info-bg" },
+  { title: "Plan feature", type: "Integration", icon: "search", tint: "accent-low" },
+  { title: "Ratify plan", type: "Governance", icon: "file", tint: "warning-bg" },
+  { title: "Implement changes", type: "Execution", icon: "settings", tint: "neutral-bg" },
+  { title: "Complete", type: "State", icon: "history", tint: "success-bg" },
+] as const;
+
+function observeCompactNodeActivations(page: Page) {
+  return page.locator("#storybook-root").evaluateHandle((root) => {
+    const clicks: { nodeId: string; input: string; trusted: boolean }[] = [];
+    const requests: { detail: unknown; bubbles: boolean; composed: boolean; cancelable: boolean }[] = [];
+    root.addEventListener("click", (event) => {
+      const button = event.composedPath().find((part) => part instanceof HTMLButtonElement);
+      const shadow = button?.getRootNode();
+      if (!(shadow instanceof ShadowRoot) || shadow.host.localName !== "ocelle-workflow-node" || !(event instanceof MouseEvent)) return;
+      const node = shadow.host as HTMLElementTagNameMap["ocelle-workflow-node"];
+      clicks.push({ nodeId: node.nodeId, input: event.detail === 0 ? "keyboard" : "pointer", trusted: event.isTrusted });
+    }, { capture: true });
+    root.addEventListener("ocelle-workflow-node-select", (event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail: unknown = event.detail;
+      requests.push({ detail, bubbles: event.bubbles, composed: event.composed, cancelable: event.cancelable });
+    });
+    return { clicks, requests };
+  });
+}
+
+it("renders and activates the five compact workflow types in the built preview", async () => {
+  const index = JSON.parse(readFileSync(join(built.out, "index.json"), "utf8")) as { entries: Record<string, unknown> };
+  expect(Object.hasOwn(index.entries, compactNodeStory), "the built index contains elements-ocelle-workflow-node--compact-types").toBe(true);
+
+  for (const theme of ["light", "dark"] as const) {
+    const { page, outside } = await open(compactNodeStory, theme, "ocelle-workflow-node");
+    try {
+      const cards = page.locator("#storybook-root ocelle-workflow-node");
+      expect(await cards.count()).toBe(compactNodeTypes.length);
+      expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+      expect((await focusableNodes(page)).filter(({ role }) => role === "button").map(({ name }) => name),
+        "the native actions expose the exact step titles").toEqual(compactNodeTypes.map(({ title }) => title));
+      const displayedTints: string[] = [];
+
+      for (const [position, { title, type, icon, tint }] of compactNodeTypes.entries()) {
+        const card = cards.nth(position);
+        const control = card.locator("button");
+        expect(await control.count()).toBe(1);
+
+        const typeText = card.getByText(new RegExp(`^${type}$`, "i")).filter({ visible: true });
+        const titleText = control.getByText(title, { exact: true });
+        expect(await typeText.innerText()).toBe(type.toUpperCase());
+        expect(await titleText.isVisible()).toBe(true);
+        expect((await typeText.boundingBox())?.y ?? Infinity).toBeLessThan((await titleText.boundingBox())?.y ?? -Infinity);
+
+        const target = await control.evaluate((button) => {
+          const shadow = button.getRootNode();
+          if (!(shadow instanceof ShadowRoot)) throw new Error("The card action must be in the node's shadow root");
+          const face = shadow.host.getBoundingClientRect();
+          const action = button.getBoundingClientRect();
+          const token = getComputedStyle(button).getPropertyValue("--ocelle-target-min").trim();
+          const minimum = Number.parseFloat(token) * (token.endsWith("rem") ? Number.parseFloat(getComputedStyle(document.documentElement).fontSize) : 1);
+          const delta = Math.max(Math.abs(action.left - face.left), Math.abs(action.right - face.right),
+            Math.abs(action.top - face.top), Math.abs(action.bottom - face.bottom));
+          return { native: button instanceof HTMLButtonElement, minimum, width: action.width, height: action.height, delta };
+        });
+        expect(target.native).toBe(true);
+        expect(target.minimum).toBeGreaterThan(0);
+        expect(target.width).toBeGreaterThanOrEqual(target.minimum);
+        expect(target.height).toBeGreaterThanOrEqual(target.minimum);
+        expect(target.delta, "the native hit area covers the full card").toBeLessThanOrEqual(0.5);
+
+        const glyph = control.locator('svg[aria-hidden="true"][focusable="false"]');
+        expect(await glyph.isVisible()).toBe(true);
+        const paint = await glyph.evaluate((svg, tintToken) => {
+          if (!(svg instanceof SVGSVGElement) || svg.parentElement === null) throw new Error("Expected a visible SVG inside its tinted square");
+          const square = svg.parentElement;
+          const style = getComputedStyle(square);
+          const context = document.createElement("canvas").getContext("2d");
+          const token = style.getPropertyValue(tintToken).trim();
+          if (context === null || token === "") throw new Error("Could not resolve the card's theme tint");
+          context.fillStyle = token;
+          const expected = context.fillStyle;
+          context.fillStyle = style.backgroundColor;
+          const { width, height } = svg.getBBox();
+          return {
+            drawn: width > 0 && height > 0,
+            tint: context.fillStyle,
+            expected,
+            shapes: [...svg.children].map((shape) => ({
+              kind: shape.localName,
+              geometry: Object.fromEntries(shape.getAttributeNames().map((name) => [name, shape.getAttribute(name)])),
+            })),
+          };
+        }, `--ocelle-color-${tint}`);
+        const drawing = iconOf(icon);
+        if (drawing === undefined) throw new Error(`The reference drawing ${icon} is missing from the icon registry`);
+        expect(paint.drawn).toBe(true);
+        expect(paint.shapes).toEqual(drawing.shapes.map(({ kind, ...geometry }) => ({
+          kind,
+          geometry: Object.fromEntries(Object.entries(geometry).map(([name, value]) => [name, String(value)])),
+        })));
+        expect(paint.tint).toBe(paint.expected);
+        displayedTints.push(paint.tint);
+      }
+
+      expect(new Set(displayedTints).size).toBe(compactNodeTypes.length);
+      const ids = await cards.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElementTagNameMap["ocelle-workflow-node"]).nodeId));
+      expect(ids.every((id) => id.trim() !== "")).toBe(true);
+      expect(new Set(ids).size).toBe(compactNodeTypes.length);
+      const observed = await observeCompactNodeActivations(page);
+      const first = cards.first();
+      await first.scrollIntoViewIfNeeded();
+      const face = await first.boundingBox();
+      if (face === null) throw new Error("The compact card did not have a painted face");
+      await page.mouse.click(face.x + face.width - 3, face.y + face.height / 2);
+      await page.keyboard.press("Tab");
+      const next = cards.nth(1).locator("button");
+      expect(await next.evaluate((button) => (button.getRootNode() as ShadowRoot).activeElement === button)).toBe(true);
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Space");
+      expect(await observed.jsonValue()).toEqual({
+        clicks: [
+          { nodeId: ids[0], input: "pointer", trusted: true },
+          { nodeId: ids[1], input: "keyboard", trusted: true },
+          { nodeId: ids[1], input: "keyboard", trusted: true },
+        ],
+        requests: [ids[0], ids[1], ids[1]].map((nodeId) => ({
+          detail: { nodeId }, bubbles: true, composed: true, cancelable: false,
+        })),
+      });
+      expect(outside, "the built compact specimen loads from the Storybook origin").toEqual([]);
+    } finally {
+      await page.close();
+    }
+  }
+}, 60_000);
