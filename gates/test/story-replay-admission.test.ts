@@ -1,11 +1,11 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync,
+  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { delimiter, dirname, join, relative } from "node:path";
+import { afterAll, expect, it, vi } from "vitest";
 import { openFixReplay } from "../bin/story-evidence.ts";
 import { storyEvidenceKey } from "../lib/test-evidence.ts";
 
@@ -29,14 +29,60 @@ type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live 
 vi.mock("node:child_process", { spy: true });
 vi.mock("node:fs", { spy: true });
 
+interface FixtureHistory {
+  readonly base: string;
+  readonly original: string;
+  readonly producer: string;
+  readonly resolvedTree: string;
+  readonly replacementBlob: string;
+  readonly upstream: string;
+}
+
+let ordinaryTemplate: { readonly root: string; readonly history: FixtureHistory; readonly fingerprint: string } | undefined;
+
+function fingerprintTemplate(root: string): string {
+  const maxBytes = 2 * 1024 * 1024;
+  const entries = readdirSync(root, { recursive: true, withFileTypes: true })
+    .map((entry) => ({ entry, path: join(entry.parentPath, entry.name) }))
+    .toSorted((left, right) => left.path.localeCompare(right.path));
+  if (entries.length > 512) throw new Error("Git fixture template exceeds its entry limit");
+
+  const hash = createHash("sha256");
+  let size = 0;
+  for (const { entry, path } of entries) {
+    if (!entry.isFile() && !entry.isDirectory()) throw new Error("Git fixture template contains a link or special file");
+    const name = relative(root, path);
+    if (entry.isDirectory()) {
+      hash.update(JSON.stringify([name, "directory"]));
+      continue;
+    }
+    const length = statSync(path).size;
+    size += length;
+    if (size > maxBytes) throw new Error("Git fixture template exceeds its byte limit");
+    const bytes = readFileSync(path);
+    expect(bytes.length).toBe(length);
+    hash.update(JSON.stringify([name, length])).update(bytes);
+  }
+  return hash.digest("hex");
+}
+
+afterAll(() => {
+  const template = ordinaryTemplate;
+  if (template === undefined) return;
+  try {
+    expect(fingerprintTemplate(template.root)).toBe(template.fingerprint);
+  } finally {
+    rmSync(template.root, { recursive: true, force: true });
+    ordinaryTemplate = undefined;
+  }
+});
+
 function exerciseAdmission(
   admissionCase: AdmissionCase,
   admitReplay = openFixReplay,
   writeNative?: typeof writeFileSync,
 ): string {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
-  const source = join(temp, "source");
-  const origin = join(temp, "origin.git");
   const objectFormat = admissionCase === "SHA-256 Git repository" ? "sha256" : "sha1";
   const objectId = objectFormat === "sha256" ? /^[a-f0-9]{64}$/ : /^[a-f0-9]{40}$/;
   const phase = "specs/001-replay/reviews/phase-1";
@@ -54,60 +100,95 @@ function exerciseAdmission(
   const gitAt = (cwd: string, ...args: string[]) => execFileSync("git", args, {
     cwd, env, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "pipe"],
   }).trim();
-  const git = (...args: string[]) => gitAt(source, ...args);
-  const write = (path: string, text: string) => {
-    const file = join(source, path);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, text);
-  };
-  const writeConflictPaths = (contents: string, secondaryContents: string) => {
-    write(progress, contents);
-    if (second !== undefined) write(second.path, secondaryContents);
-  };
-  const writeReviewedPaths = () => writeConflictPaths(replacement, second?.contents ?? "");
-  const commit = (title: string) => {
-    git("add", "--all");
-    git("commit", "--quiet", "-s", "-m", title);
-    return git("rev-parse", "HEAD");
-  };
-  try {
-    mkdirSync(source);
-    git("init", "--quiet", `--object-format=${objectFormat}`, "--initial-branch=feature", "--template=");
-    if (admissionCase === "SHA-256 Git repository") expect(git("rev-parse", "--show-object-format")).toBe("sha256");
-    git("config", "user.name", "Replay Fixture");
-    git("config", "user.email", "replay-fixture@example.test");
-    git("config", "commit.gpgsign", "false");
+  function fixtureRepository(repositoryRoot: string) {
+    const source = join(repositoryRoot, "source");
+    const origin = join(repositoryRoot, "origin.git");
+    const git = (...args: string[]) => gitAt(source, ...args);
+    const write = (path: string, text: string) => {
+      const file = join(source, path);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, text);
+    };
+    const commit = (title: string) => {
+      git("add", "--all");
+      git("commit", "--quiet", "-s", "-m", title);
+      return git("rev-parse", "HEAD");
+    };
+    return { source, origin, git, write, commit };
+  }
+
+  function buildHistory(repository: ReturnType<typeof fixtureRepository>): FixtureHistory {
+    const { source: historySource, origin: historyOrigin, git: runGit, write: writeFile, commit: commitAll } = repository;
+    const writeConflictPaths = (contents: string, secondaryContents: string) => {
+      writeFile(progress, contents);
+      if (second !== undefined) writeFile(second.path, secondaryContents);
+    };
+    const writeReviewedPaths = () => writeConflictPaths(replacement, second?.contents ?? "");
+
+    mkdirSync(historySource);
+    runGit("init", "--quiet", "--object-format=" + objectFormat, "--initial-branch=feature", "--template=");
+    if (admissionCase === "SHA-256 Git repository") expect(runGit("rev-parse", "--show-object-format")).toBe("sha256");
+    runGit("config", "user.name", "Replay Fixture");
+    runGit("config", "user.email", "replay-fixture@example.test");
+    runGit("config", "commit.gpgsign", "false");
     writeConflictPaths("base\n", "base settings\n");
-    const base = commit("start replay fixture");
+    const base = commitAll("start replay fixture");
     writeConflictPaths("historical parent\n", "historical settings\n");
-    if (admissionCase === "Git attributes on resolved path") write(".gitattributes", `${progress} text\n`);
-    const original = commit("retain historical fix parent");
-    write("test/fix.test.ts", "// Signed producer fixture\n");
-    const producer = commit("record the historical fix producer");
+    if (admissionCase === "Git attributes on resolved path") writeFile(".gitattributes", progress + " text\n");
+    const original = commitAll("retain historical fix parent");
+    writeFile("test/fix.test.ts", "// Signed producer fixture\n");
+    const producer = commitAll("record the historical fix producer");
 
-    git("switch", "--quiet", "-c", "resolution", original);
+    runGit("switch", "--quiet", "-c", "resolution", original);
     writeReviewedPaths();
-    commit("record the expected resolved tree independently");
-    const resolvedTree = git("rev-parse", "HEAD^{tree}");
-    const replacementBlob = git("rev-parse", `HEAD:${progress}`);
+    commitAll("record the expected resolved tree independently");
+    const resolvedTree = runGit("rev-parse", "HEAD^{tree}");
+    const replacementBlob = runGit("rev-parse", "HEAD:" + progress);
 
-    git("switch", "--quiet", "-c", "upstream", base);
+    runGit("switch", "--quiet", "-c", "upstream", base);
     writeConflictPaths("upstream\n", "upstream settings\n");
-    const upstream = commit("change the same path on upstream");
-    git("init", "--quiet", "--bare", `--object-format=${objectFormat}`, "--template=", origin);
-    gitAt(origin, "fetch", "--quiet", "--no-tags", source, upstream);
-    gitAt(origin, "update-ref", "refs/heads/main", upstream);
-    git("remote", "add", "origin", origin);
-    git("update-ref", "refs/remotes/origin/main", upstream);
+    const upstream = commitAll("change the same path on upstream");
+    runGit("init", "--quiet", "--bare", "--object-format=" + objectFormat, "--template=", historyOrigin);
+    gitAt(historyOrigin, "fetch", "--quiet", "--no-tags", historySource, upstream);
+    gitAt(historyOrigin, "update-ref", "refs/heads/main", upstream);
+    runGit("remote", "add", "origin", historyOrigin);
+    runGit("update-ref", "refs/remotes/origin/main", upstream);
 
-    git("switch", "--quiet", "feature");
+    runGit("switch", "--quiet", "feature");
     const merge = spawnSync("git", ["merge", "--no-commit", "--no-ff", upstream], {
-      cwd: source, env, timeout: 5000, encoding: "utf8",
+      cwd: historySource, env, timeout: 5000, encoding: "utf8",
     });
     expect(merge.status).toBe(1);
-    expect(git("diff", "--name-only", "--diff-filter=U").split("\n")).toEqual(conflictPaths);
+    expect(runGit("diff", "--name-only", "--diff-filter=U").split("\n")).toEqual(conflictPaths);
     writeReviewedPaths();
-    commit("integrate upstream into the tested head");
+    commitAll("integrate upstream into the tested head");
+    return { base, original, producer, resolvedTree, replacementBlob, upstream };
+  }
+
+  function copyOrdinaryHistory(repository: ReturnType<typeof fixtureRepository>): FixtureHistory {
+    if (ordinaryTemplate === undefined) {
+      const root = mkdtempSync(join(tmpdir(), "story-admission-template-"));
+      try {
+        const history = buildHistory(fixtureRepository(root));
+        ordinaryTemplate = { root, history, fingerprint: fingerprintTemplate(root) };
+      } catch (error) {
+        rmSync(root, { recursive: true, force: true });
+        throw error;
+      }
+    }
+    const options = { recursive: true, force: false, errorOnExist: true };
+    cpSync(join(ordinaryTemplate.root, "source"), repository.source, options);
+    cpSync(join(ordinaryTemplate.root, "origin.git"), repository.origin, options);
+    repository.git("remote", "set-url", "origin", repository.origin);
+    return ordinaryTemplate.history;
+  }
+
+  const repository = fixtureRepository(temp);
+  const { source, origin, git, write, commit } = repository;
+  try {
+    const useTemplate = objectFormat === "sha1" && second === undefined && admissionCase !== "Git attributes on resolved path";
+    const history = useTemplate ? copyOrdinaryHistory(repository) : buildHistory(repository);
+    const { base, original, producer, resolvedTree, replacementBlob, upstream } = history;
 
     if (admissionCase === "ordinary without declaration") {
       write(`${phase}/base.sha`, `${base}\n`);
