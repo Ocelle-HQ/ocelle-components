@@ -39,7 +39,20 @@ interface FixtureHistory {
   readonly upstream: string;
 }
 
-let ordinaryTemplate: { readonly root: string; readonly history: FixtureHistory; readonly fingerprint: string } | undefined;
+interface FixtureConflict {
+  readonly rawTree: string;
+  readonly transcript: string;
+  readonly stages: readonly { readonly mode: string; readonly blob: string; readonly stage: number; readonly path: string }[];
+}
+
+interface FixtureTemplate {
+  readonly root: string;
+  readonly history: FixtureHistory;
+  readonly conflict: FixtureConflict;
+  readonly fingerprint: string;
+}
+
+let ordinaryTemplate: FixtureTemplate | undefined;
 
 function fingerprintTemplate(root: string): string {
   const maxBytes = 2 * 1024 * 1024;
@@ -170,12 +183,31 @@ function exerciseAdmission(
     return { base, original, producer, resolvedTree, replacementBlob, upstream };
   }
 
-  function copyOrdinaryHistory(repository: ReturnType<typeof fixtureRepository>): FixtureHistory {
+  function deriveConflict(repository: ReturnType<typeof fixtureRepository>, history: FixtureHistory): FixtureConflict {
+    const { base, original, upstream } = history;
+    const observed = spawnSync("git", ["merge-tree", "--write-tree", "--no-messages", "-z", original, upstream], {
+      cwd: repository.source, env, timeout: 5000, maxBuffer: 64 * 1024,
+    });
+    expect(observed.status).toBe(1);
+    const stages = conflictPaths.flatMap((path) => [base, original, upstream].map((revision, index) => ({
+      mode: "100644", blob: repository.git("rev-parse", `${revision}:${path}`), stage: index + 1, path,
+    })));
+    const transcript = observed.stdout.toString("utf8");
+    expect(Buffer.from(transcript)).toEqual(observed.stdout);
+    const [rawTree, ...records] = transcript.split("\0");
+    if (rawTree === undefined || !objectId.test(rawTree)) throw new Error("Missing raw conflict tree");
+    expect(records).toEqual([...stages.map(({ mode, blob, stage, path }) => `${mode} ${blob} ${String(stage)}\t${path}`), ""]);
+    return { rawTree, transcript, stages };
+  }
+
+  function copyOrdinaryFixture(repository: ReturnType<typeof fixtureRepository>): FixtureTemplate {
     if (ordinaryTemplate === undefined) {
       const root = mkdtempSync(join(tmpdir(), "story-admission-template-"));
       try {
-        const history = buildHistory(fixtureRepository(root));
-        ordinaryTemplate = { root, history, fingerprint: fingerprintTemplate(root) };
+        const templateRepository = fixtureRepository(root);
+        const history = buildHistory(templateRepository);
+        const conflict = deriveConflict(templateRepository, history);
+        ordinaryTemplate = { root, history, conflict, fingerprint: fingerprintTemplate(root) };
       } catch (error) {
         rmSync(root, { recursive: true, force: true });
         throw error;
@@ -185,14 +217,15 @@ function exerciseAdmission(
     cpSync(join(ordinaryTemplate.root, "source"), repository.source, options);
     cpSync(join(ordinaryTemplate.root, "origin.git"), repository.origin, options);
     repository.git("remote", "set-url", "origin", repository.origin);
-    return ordinaryTemplate.history;
+    return ordinaryTemplate;
   }
 
   const repository = fixtureRepository(temp);
   const { source, origin, git, write, commit } = repository;
   try {
     const useTemplate = objectFormat === "sha1" && second === undefined && admissionCase !== "Git attributes on resolved path";
-    const history = useTemplate ? copyOrdinaryHistory(repository) : buildHistory(repository);
+    const fixture = useTemplate ? copyOrdinaryFixture(repository) : undefined;
+    const history = fixture?.history ?? buildHistory(repository);
     const { base, original, producer, resolvedTree, replacementBlob, upstream } = history;
 
     if (admissionCase === "ordinary without declaration") {
@@ -217,16 +250,8 @@ function exerciseAdmission(
       return temp;
     }
 
-    const conflict = spawnSync("git", ["merge-tree", "--write-tree", "--no-messages", "-z", original, upstream], {
-      cwd: source, env, timeout: 5000, maxBuffer: 64 * 1024,
-    });
-    expect(conflict.status).toBe(1);
-    const stages = conflictPaths.flatMap((path) => [base, original, upstream].map((revision, index) => ({
-      mode: "100644", blob: git("rev-parse", `${revision}:${path}`), stage: index + 1, path,
-    })));
-    const [rawTree, ...records] = conflict.stdout.toString("utf8").split("\0");
-    if (rawTree === undefined || !objectId.test(rawTree)) throw new Error("Missing raw conflict tree");
-    expect(records).toEqual([...stages.map(({ mode, blob, stage, path }) => `${mode} ${blob} ${String(stage)}\t${path}`), ""]);
+    const { rawTree, transcript, stages } = fixture?.conflict ?? deriveConflict(repository, history);
+    if (fixture !== undefined) git("cat-file", "-e", `${rawTree}^{tree}`);
     const primaryReplacement = {
       mode: "100644", blob: replacementBlob, sha256: createHash("sha256").update(replacement).digest("hex"),
       path: progress, file: material,
@@ -594,7 +619,7 @@ function exerciseAdmission(
         const projected = replay.project(entry);
         expect(projected).toMatchObject({
           ...fix, upstream, status: "admitted",
-          conflict: { exit: 1, sha256: createHash("sha256").update(conflict.stdout).digest("hex") },
+          conflict: { exit: 1, sha256: createHash("sha256").update(transcript).digest("hex") },
         });
         expect(replay.git(["show", "-s", "--format=%T %P", projected.snapshot]).trim()).toBe(
           `${resolvedTree} ${original} ${upstream}`,
