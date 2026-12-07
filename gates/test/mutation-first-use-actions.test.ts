@@ -573,6 +573,19 @@ describe("Actions job inventory pagination bounds", () => {
     expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1", jobsPath + "2"]);
   });
 
+  it("refuses a single job page larger than the requested page size", async () => {
+    const test = fixture();
+    const laterJobs = Array.from({ length: 100 }, (_, index) => {
+      const id = 1000 + index;
+      return { ...test.job, id, name: `unrelated job ${String(id)}` };
+    });
+    const jobs = [test.job, ...laterJobs];
+    test.routes.set(jobsPath + "1", () => Response.json({ total_count: 101, jobs }));
+
+    expect(await test.collect()).toEqual({ ok: false, reason: "jobs" });
+    expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1"]);
+  });
+
   it("stops when a job page exceeds the declared total", async () => {
     const test = fixture();
     test.routes.set(jobsPath + "1", () => Response.json({
