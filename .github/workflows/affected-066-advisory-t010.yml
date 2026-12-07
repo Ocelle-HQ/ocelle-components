@@ -1,0 +1,273 @@
+name: Issue 66 advisory T010 replay
+
+on:
+  push:
+    branches: [ci/066-f13d-t010-replay]
+
+permissions:
+  contents: read
+
+env:
+  ADVISORY_REF: refs/heads/ci/066-f13d-t010-replay
+  CARRIER_FILE: .github/workflows/affected-066-advisory-t010.yml
+  PUBLIC_ORIGIN: https://github.com/Ocelle-HQ/ocelle-components.git
+  SUBJECT_REF: refs/heads/codex/66-affected-plants-selection
+  BEFORE: b4bcda7661e3d9047a1f07b72e6884b922823972
+  PRIOR_SYNTHETIC: 381d7f3206b56ddbf265130fcb81f3d900c062eb
+  CORRECTION: cd2fc47671496897295697526e7febe95e4f4662
+  INTEGRATION: b52e83e58930cb1315d395dd996fad1d839a219e
+  INTEGRATION_TREE: d47544a983fc84237630855a72695dffa7333287
+  BASE: f13d1024bc9dd61992de98ef982a340116954dee
+  PHASE_BASE: 110917f2e4ab12cfffe6e85923480518a1dd0548
+  FIX_BASE: 8d9f15e2d96ba5e8738012e361fc206649af369a
+  RED_PHASE: ca39c7ba532fff3eda1c3e11948ca300d5f260e8
+  RED_FIX: 7277670ca17db3475b83e7570274a825c98479a1
+  ARCHIVED_EVIDENCE_BLOB: 9dbbe76a3a39d0cffbef54c0f0127a173a453c27
+  SCOPE_BLOB: 1884892aa2b95099ab35384f9136b331b59ef7a1
+  RED_RECORD_BLOB: fd5da345523d72efdf45d5bda7000eb5d5a1f9b9
+  T010_FEATURE_DIRECTORY: ops/059-affected-plants-selection
+
+jobs:
+  replay:
+    name: Advisory canonical phase replay
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.event.created && !github.event.deleted && !github.event.forced && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Admit exact integration and unchanged archival files
+        id: admit
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$GITHUB_REF" = "$ADVISORY_REF"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$GITHUB_SHA $INTEGRATION"
+          test "$(git diff --name-status "$INTEGRATION" HEAD)" = "$(printf 'A\t%s' "$CARRIER_FILE")"
+          test "$(git rev-list --parents -n 1 "$INTEGRATION")" = "$INTEGRATION $BASE $CORRECTION"
+          test "$(git rev-list --parents -n 1 "$CORRECTION")" = "$CORRECTION $BEFORE"
+          test "$(git diff --name-only "$BEFORE" "$CORRECTION")" = gates/test/plant-runner.test.ts
+          prior_ref=refs/ocelle-t010/prior-synthetic
+          if ! git fetch --no-tags --no-write-fetch-head "$PUBLIC_ORIGIN" "+refs/pull/135/merge:$prior_ref"; then
+            echo "::error::Could not fetch the exact existing PR merge snapshot."
+            exit 1
+          fi
+          observed_prior="$(git rev-parse "$prior_ref")"
+          git update-ref -d "$prior_ref"
+          if [[ "$observed_prior" != "$PRIOR_SYNTHETIC" ]] ||
+             [[ "$(git rev-list --parents -n 1 "$PRIOR_SYNTHETIC")" != "$PRIOR_SYNTHETIC $BASE $BEFORE" ]]; then
+            echo "::error::Existing PR merge snapshot or its ordered parents changed."
+            exit 1
+          fi
+          test "$(git diff --name-only "$PRIOR_SYNTHETIC" "$INTEGRATION")" = gates/test/plant-runner.test.ts
+          test "$(git rev-parse "$INTEGRATION^{tree}")" = "$INTEGRATION_TREE"
+          test "$(git rev-parse refs/remotes/origin/main)" = "$BASE"
+          private="$RUNNER_TEMP/t010-advisory"
+          mkdir "$private" "$private/sealed"
+          git ls-remote "$PUBLIC_ORIGIN" refs/heads/main "$SUBJECT_REF" "$ADVISORY_REF" |
+            LC_ALL=C sort > "$private/live-before"
+          read_ref() { awk -v ref="$1" '$2==ref {print $1}' "$private/live-before"; }
+          test "$(wc -l < "$private/live-before")" -eq 3
+          test "$(read_ref refs/heads/main)" = "$BASE"
+          test "$(read_ref "$SUBJECT_REF")" = "$BEFORE"
+          test "$(read_ref "$ADVISORY_REF")" = "$GITHUB_SHA"
+
+          git checkout --quiet --detach "$INTEGRATION"
+          test "$(git rev-parse HEAD)" = "$INTEGRATION"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+          phase="$T010_FEATURE_DIRECTORY/reviews/phase-1"
+          test "$(git rev-parse "HEAD:$phase/tdd-check.json")" = "$ARCHIVED_EVIDENCE_BLOB"
+          test "$(git rev-parse "HEAD:$phase/test-scope.txt")" = "$SCOPE_BLOB"
+          test "$(git rev-parse "HEAD:$phase/red-commits")" = "$RED_RECORD_BLOB"
+          test "$(cat "$phase/base.sha")" = "$PHASE_BASE"
+          test "$(git rev-parse "$RED_FIX^")" = "$FIX_BASE"
+          cmp "$phase/red-commits" <(printf 'phase %s\nfix-1 %s\n' "$RED_PHASE" "$RED_FIX")
+          test ! -e "$phase/scaffold.sha"
+          test ! -e "$phase/replay-test-helpers.json"
+          cp "$phase/tdd-check.json" "$private/archived-tdd-check.json"
+          cp "$phase/test-scope.txt" "$private/archived-test-scope.txt"
+          git rev-parse "$GITHUB_SHA:$CARRIER_FILE" > "$private/workflow-blob"
+          for commit in "$PHASE_BASE" "$FIX_BASE" "$RED_PHASE" "$RED_FIX" "$BASE"; do
+            for input in pnpm-lock.yaml package.json .node-version; do
+              test "$(git rev-parse "$commit:$input")" = "$(git rev-parse "HEAD:$input")"
+            done
+          done
+
+      - uses: ./.github/actions/setup
+
+      - name: Run stock T010 checks with the exact main pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          private="$RUNNER_TEMP/t010-advisory"
+          phase="$T010_FEATURE_DIRECTORY/reviews/phase-1"
+          test "$(git rev-parse HEAD)" = "$INTEGRATION"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+          for name in phase fix-1; do
+            revision="$PHASE_BASE"
+            if [[ "$name" == fix-1 ]]; then revision="$FIX_BASE"; fi
+            if ! git merge-tree --write-tree "$revision" "$BASE" > "$private/$name.tree" 2> "$private/$name.stderr"; then
+              echo "::error::The exact $name base conflicts with pinned main. Native replay is blocked."
+              awk '/^CONFLICT / { line=$0; gsub(/[^[:print:]]/, "", line); print substr(line, 1, 200); if (++count == 6) exit }' \
+                "$private/$name.tree" "$private/$name.stderr"
+              exit 1
+            fi
+          done
+
+          # The stock feature pointer belongs only to this checkout. Ambient Spec Kit
+          # env vars would leak into the canonical worker's nested fixtures.
+          unset SPECIFY_FEATURE SPECIFY_FEATURE_DIRECTORY SPECIFY_FEATURE_NO_PERSIST SPECIFY_INIT_DIR
+          test ! -e .specify/feature.json
+          test -z "$(git ls-files -- .specify/feature.json)"
+          git check-ignore -q -- .specify/feature.json
+          jq -n --arg feature "$T010_FEATURE_DIRECTORY" '{feature_directory: $feature}' > .specify/feature.json
+
+          script=.specify/extensions/story/scripts
+          "$script/base.sh" 1 --with-main "$BASE" > "$private/pin.json"
+          test "$(cat "$phase/replay-upstream.sha")" = "$BASE"
+          test "$(git diff --name-only)" = "$phase/replay-upstream.sha"
+          check_rc=0
+          "$script/tdd-check.sh" 1 > "$private/stock.stdout" 2> "$private/stock.stderr" || check_rc=$?
+          if [[ "$check_rc" -ne 0 ]]; then
+            printf 'T010 stock invocation status: exit %s. No authoritative replay record was accepted.\n' "$check_rc"
+            exit 1
+          fi
+          test -s "$phase/tdd-check.json"
+          cp "$phase/tdd-check.json" "$private/sealed/tdd-check.json"
+          export REPLAY_PRIVATE="$private"
+          export REPLAY_PHASE="$phase"
+          python3 -I - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+
+          private = Path(os.environ["REPLAY_PRIVATE"])
+          phase = Path(os.environ["REPLAY_PHASE"])
+          sealed = private / "sealed"
+          archived = json.loads((private / "archived-tdd-check.json").read_bytes())
+          current = json.loads((sealed / "tdd-check.json").read_bytes())
+          allowed = {"replay-upstream.sha", "tdd-check.json", "check-red-phase.log", "check-red-fix-1.log",
+                     "check-final-tests-on-base.log", "check-final-tests-on-fix-1-base.log", "check-head.log"}
+          changed = subprocess.check_output(["git", "diff", "--name-only", "-z"]).decode().split("\0")
+          untracked = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "-z"]).decode().split("\0")
+          allowed_paths = {str(phase / name) for name in allowed}
+          checked = set(filter(None, changed + untracked)).issubset(allowed_paths)
+          problems = []
+
+          def require(condition, reason):
+              if not condition:
+                  problems.append(reason)
+
+          def identity(assertion):
+              source = assertion.get("source") or {}
+              helper = assertion.get("helper") or {}
+              return json.dumps([assertion["project"], assertion["file"], assertion["test"], source.get("text"),
+                                 source.get("occurrence"), helper.get("file"), helper.get("text"), helper.get("occurrence")])
+
+          def assertions(lane):
+              return sorted(identity(item) for item in lane.get("evidence", {}).get("assertions", []))
+
+          def selection(lane):
+              return sorted((entry["project"], entry["file"]) for entry in lane.get("selected", []))
+
+          require(checked, "stock replay touched a path outside the allowed disposable evidence files")
+          require(current.get("head") == os.environ["INTEGRATION"] and current.get("replay_upstream") == os.environ["BASE"] and
+                  current.get("base") == os.environ["PHASE_BASE"], "stock replay candidate or base pin disagrees")
+          require(current.get("status") == "pass" and current.get("problems") == [], "stock replay did not pass")
+          require(current.get("final_tests_on_base_exit") == 1 and current.get("final_tests_on_scaffold_exit") is None and
+                  current.get("head_exit") == 0, "fresh green or historical base red is missing")
+
+          old_reds = archived["red_commits"]
+          new_reds = current.get("red_commits", [])
+          require(len(new_reds) == 2, "wrong historical red producer count")
+          for old, new, count in zip(old_reds, new_reds, (8, 3)):
+              require(new.get("label") == old["label"] and new.get("sha") == old["sha"] and new.get("exit_code") == 1 and
+                      new.get("evidence", {}).get("status") == "red" and new.get("resumed") is False,
+                      "historical red producer was not reached fresh on its recorded commit")
+              require(len(assertions(new)) == count and assertions(new) == assertions(old),
+                      "historical signed assertion identities differ")
+              require(len(selection(new)) == 5 and selection(new) == selection(old), "historical five-file red scope differs")
+
+          focus = current.get("focused", {})
+          old_focus = archived["focused"]
+          base_lane = focus.get("base", {})
+          head_lane = focus.get("head", {})
+          fix_lanes = focus.get("fixes", [])
+          require(base_lane.get("evidence", {}).get("status") == "red" and len(assertions(base_lane)) == 8 and
+                  assertions(base_lane) == assertions(old_reds[0]) and selection(base_lane) == selection(old_focus["base"]) and
+                  base_lane.get("resumed") is False, "final overlay did not reproduce the eight phase-base assertions")
+          require(len(fix_lanes) == 1, "wrong final fix-base replay count")
+          for lane in fix_lanes:
+              require(lane.get("label") == "fix-1" and lane.get("base") == os.environ["FIX_BASE"] and
+                      lane.get("evidence", {}).get("status") == "red" and len(assertions(lane)) == 3 and
+                      assertions(lane) == assertions(old_reds[1]) and selection(lane) == selection(old_focus["fixes"][0]) and
+                      lane.get("resumed") is False, "final overlay did not reproduce the three fix-base assertions")
+          declared = sorted(line.strip() for line in (private / "archived-test-scope.txt").read_text().splitlines()
+                            if line.strip() and not line.startswith("#"))
+          require(head_lane.get("evidence", {}).get("status") == "green" and not assertions(head_lane) and
+                  head_lane.get("resumed") is False and len(declared) == 7 and
+                  sorted(file for _, file in selection(head_lane)) == declared and selection(head_lane) == selection(old_focus["head"]),
+                  "fresh seven-file head scope did not pass or match its declaration")
+          if current.get("replay_base"):
+              actual_tree = subprocess.check_output(["git", "rev-parse", current["replay_base"] + "^{tree}"], text=True).strip()
+              require(actual_tree == (private / "phase.tree").read_text().strip(), "stock replay base tree differs from preflight")
+          else:
+              problems.append("stock replay base commit missing")
+
+          def bounded_reason(value):
+              return "".join(char for char in str(value) if char.isprintable())[:240]
+
+          def role_details(role, lane):
+              evidence = lane.get("evidence") or {}
+              reason = evidence.get("problem")
+              return {"role": role, "status": evidence.get("status"), "reason": bounded_reason(reason) if reason else None,
+                      "assertions": len(assertions(lane)), "files": len(selection(lane))}
+
+          roles = [role_details("red-" + str(lane.get("label")), lane) for lane in new_reds[:2]]
+          roles.extend([role_details("base", base_lane), role_details("head", head_lane)])
+          roles.extend(role_details("fix-" + str(lane.get("label")), lane) for lane in fix_lanes[:1])
+
+          summary = {"advisoryOnly": True, "status": "pass" if not problems else "fail", "stockStatus": current.get("status"),
+                     "carrier": os.environ["GITHUB_SHA"], "workflowBlob": (private / "workflow-blob").read_text().strip(),
+                     "head": current.get("head"), "tree": os.environ["INTEGRATION_TREE"], "upstream": current.get("replay_upstream"),
+                     "archiveBlob": os.environ["ARCHIVED_EVIDENCE_BLOB"], "replayBase": current.get("replay_base"),
+                     "reds": [{"label": entry.get("label"), "assertions": len(assertions(entry)), "files": len(selection(entry))}
+                              for entry in new_reds], "baseExit": current.get("final_tests_on_base_exit"), "headExit": current.get("head_exit"),
+                     "headFiles": selection(head_lane), "headFileCount": len(selection(head_lane)),
+                     "evidenceSha256": hashlib.sha256((sealed / "tdd-check.json").read_bytes()).hexdigest(),
+                     "problems": problems, "roles": roles,
+                     "stockProblems": [bounded_reason(item) for item in current.get("problems", [])[:8]]}
+          (sealed / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+          print("T010 advisory receipt: " + json.dumps(summary, sort_keys=True))
+          if problems:
+              raise SystemExit(1)
+          PY
+
+      - name: Confirm ref custody and seal advisory records
+        if: always() && steps.admit.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          private="$RUNNER_TEMP/t010-advisory"
+          (
+            cd "$private/sealed"
+            find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > SHA256SUMS
+          )
+          git ls-remote "$PUBLIC_ORIGIN" refs/heads/main "$SUBJECT_REF" "$ADVISORY_REF" |
+            LC_ALL=C sort | cmp "$private/live-before" -
+          test "$(git rev-parse HEAD)" = "$INTEGRATION"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.admit.outcome == 'success'
+        with:
+          name: advisory-t010-replay
+          path: ${{ runner.temp }}/t010-advisory/sealed/
+          if-no-files-found: error
+          retention-days: 7
