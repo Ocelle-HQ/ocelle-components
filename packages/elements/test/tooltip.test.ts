@@ -356,6 +356,94 @@ describe("ocelle-tooltip and native button description, in process (US1 and US2)
     expect([reconnected, replacementRead, transferred].map(authorState)).toEqual(Array.from({ length: 3 }, () => ({ raw: null, mirror: authoredIds })));
   });
 
+  it("releases the old button on a reached refresh while another live direct trigger is first", async () => {
+    const nextId = "composition-first-replacement";
+    const nextTrigger = exactElement(nextId);
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup() + buttonMarkup(undefined, nextId))));
+    const owner = document.getElementById(tooltipId);
+    const first = document.getElementById(buttonId);
+    const next = document.getElementById(nextId);
+    if (owner === null || first === null || next === null) throw new Error("Missing mounted trigger replacement witnesses");
+
+    const attached = await read();
+    const waiting = await read(nextTrigger);
+    const previousDescription = ownedObject(attached);
+    expect(attached.native?.refs).toEqual([...attached.authors, previousDescription]);
+    expect(waiting.native?.refs).toEqual(waiting.authors);
+
+    await watch(tooltip, true);
+    try {
+      owner.prepend(next);
+      const pending = await read();
+      const assigned = [assignedNode(waiting), assignedNode(attached)];
+      expect(pending.tooltip?.slotEvents).toEqual([{ trusted: true, blocked: true, assigned }]);
+      expect(pending.tooltip?.assigned).toEqual(assigned);
+      expect(pending.trigger).toEqual(attached.trigger);
+      expect(pending.trigger.root).toBe(pending.tooltip?.root);
+      expect(pending.native?.refs).toEqual(attached.native?.refs);
+
+      const refreshedText = "The tooltip checked the live direct trigger";
+      await set(tooltip, "text", refreshedText);
+      const refreshed = await read();
+      expect(refreshed.tooltip?.bubble.text).toBe(refreshedText);
+      expect(refreshed.tooltip?.slotEvents).toEqual(pending.tooltip?.slotEvents);
+      expect(refreshed.tooltip?.managed).toEqual([]);
+      expect(refreshed.native?.identity).toBe(attached.native?.identity);
+      expect(refreshed.native?.refs).toEqual(attached.authors);
+      expect(axDescription(refreshed)).toEqual(customButton(authored));
+    } finally {
+      await tooltipFixture(driver, { action: "unwatchSlot", tooltip });
+    }
+
+    owner.prepend(first);
+    await set(tooltip, "text", tooltipText);
+    const reattached = await read();
+    const reattachedDescription = ownedObject(reattached);
+    expect(reattached.native?.refs).toEqual([...attached.authors, reattachedDescription]);
+
+    await watch(tooltip, false);
+    owner.prepend(next);
+    const former = await read();
+    const replacement = await read(nextTrigger);
+    const nextDescription = ownedObject(replacement);
+    expect(former.tooltip?.slotEvents).toEqual([{
+      trusted: true, blocked: false, assigned: [assignedNode(waiting), assignedNode(attached)],
+    }]);
+    expect(former.native?.identity).toBe(attached.native?.identity);
+    expect(former.native?.refs).toEqual(attached.authors);
+    expect(nextDescription).toMatchObject({ connected: true, text: tooltipText });
+    expect(nextDescription?.identity).not.toBe(reattachedDescription?.identity);
+    expect(replacement.native?.refs).toEqual([...waiting.authors, nextDescription]);
+    expect(axDescription(replacement)).toEqual(customButton(`${authored} ${tooltipText}`));
+  });
+
+  it("keeps the native trigger description node while its host ID relationship moves to another native button", async () => {
+    const nativeFirst = "native-first-description-target";
+    const nativeNext = "native-next-description-target";
+    const nativeTriggers = `<button id="${nativeFirst}" aria-describedby="author-a">First native trigger</button>`
+      + `<button id="${nativeNext}" aria-describedby="author-b">Next native trigger</button>`;
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(nativeTriggers)));
+    const owner = document.getElementById(tooltipId);
+    const first = document.getElementById(nativeFirst);
+    const next = document.getElementById(nativeNext);
+    const managedSelector = ':scope > span[slot="description"]';
+    const managed = owner?.querySelector(managedSelector) ?? null;
+    if (owner === null || first === null || next === null || managed === null) {
+      throw new Error("Missing mounted native tooltip and its description");
+    }
+    expect(first.getAttribute(descriptionAttribute)).toBe(`author-a ${managed.id}`);
+    expect(next.getAttribute(descriptionAttribute)).toBe("author-b");
+
+    owner.prepend(next);
+    await driver.setAttribute("tt", "data-wait", "");
+    expect(owner.querySelector(managedSelector)).toBe(managed);
+    expect(first.getAttribute(descriptionAttribute)).toBe("author-a");
+    expect(next.getAttribute(descriptionAttribute)).toBe(`author-b ${managed.id}`);
+    expect(await driver.ax(nativeNext)).toEqual([{
+      role: "button", name: "Next native trigger", description: `Secondary author detail ${tooltipText}`,
+    }]);
+  });
+
   it("keeps the exact new owner's supplement when an old owner cleans up after transfer", async () => {
     const newOwner = exactElement("composition-next-tip");
     const nextText = "Matching text from two owners";
