@@ -22,7 +22,7 @@ type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live 
   | "local origin is a separate working tree" | "origin uses a forbidden transport" | "missing working material"
   | "working material has an aliased parent" | "working material size observation disagrees"
   | "working material type observation disagrees" | "Git attributes on resolved path" | "redundant resolved parent"
-  | "inherited Git pager preference";
+  | "inherited Git pager preference" | "SHA-256 Git repository" | "newline in object directory path";
 
 vi.mock("node:child_process", { spy: true });
 vi.mock("node:fs", { spy: true });
@@ -31,6 +31,8 @@ function exerciseAdmission(admissionCase: AdmissionCase, admitReplay = openFixRe
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
   const source = join(temp, "source");
   const origin = join(temp, "origin.git");
+  const objectFormat = admissionCase === "SHA-256 Git repository" ? "sha256" : "sha1";
+  const objectId = objectFormat === "sha256" ? /^[a-f0-9]{64}$/ : /^[a-f0-9]{40}$/;
   const phase = "specs/001-replay/reviews/phase-1";
   const progress = "src/progress.ts";
   const material = `${phase}/replay-resolution-files/0.txt`;
@@ -55,7 +57,8 @@ function exerciseAdmission(admissionCase: AdmissionCase, admitReplay = openFixRe
   };
   try {
     mkdirSync(source);
-    git("init", "--quiet", "--object-format=sha1", "--initial-branch=feature", "--template=");
+    git("init", "--quiet", `--object-format=${objectFormat}`, "--initial-branch=feature", "--template=");
+    if (admissionCase === "SHA-256 Git repository") expect(git("rev-parse", "--show-object-format")).toBe("sha256");
     git("config", "user.name", "Replay Fixture");
     git("config", "user.email", "replay-fixture@example.test");
     git("config", "commit.gpgsign", "false");
@@ -76,7 +79,7 @@ function exerciseAdmission(admissionCase: AdmissionCase, admitReplay = openFixRe
     git("switch", "--quiet", "-c", "upstream", base);
     write(progress, "upstream\n");
     const upstream = commit("change the same path on upstream");
-    git("init", "--quiet", "--bare", "--template=", origin);
+    git("init", "--quiet", "--bare", `--object-format=${objectFormat}`, "--template=", origin);
     gitAt(origin, "fetch", "--quiet", "--no-tags", source, upstream);
     gitAt(origin, "update-ref", "refs/heads/main", upstream);
     git("remote", "add", "origin", origin);
@@ -121,7 +124,7 @@ function exerciseAdmission(admissionCase: AdmissionCase, admitReplay = openFixRe
       mode: "100644", blob: git("rev-parse", `${revision}:${progress}`), stage: index + 1, path: progress,
     }));
     const [rawTree, ...records] = conflict.stdout.toString("utf8").split("\0");
-    if (rawTree === undefined || !/^[a-f0-9]{40}$/.test(rawTree)) throw new Error("Missing raw conflict tree");
+    if (rawTree === undefined || !objectId.test(rawTree)) throw new Error("Missing raw conflict tree");
     expect(records).toEqual([...stages.map(({ mode, blob, stage, path }) => `${mode} ${blob} ${String(stage)}\t${path}`), ""]);
     const fix = {
       label: "fix-1", producer, original, rawTree, resolvedTree, stages,
@@ -176,6 +179,22 @@ function exerciseAdmission(admissionCase: AdmissionCase, admitReplay = openFixRe
       }
       return temp;
     }
+    if (admissionCase === "newline in object directory path") {
+      const objects = join(source, ".git", "objects");
+      const relocated = join(temp, "relocated\nobjects");
+      renameSync(objects, relocated);
+      try {
+        symlinkSync(relocated, objects, "dir");
+        expect(git("rev-parse", "--path-format=absolute", "--git-path", "objects")).toBe(relocated);
+        expect(statSync(relocated).isDirectory()).toBe(true);
+        rejectBeforeProjection("uncontrolled source Git object or merge configuration");
+      } finally {
+        rmSync(objects, { force: true });
+        renameSync(relocated, objects);
+      }
+      return temp;
+    }
+
     if (admissionCase === "private object directory write fails") {
       const projection = mkdtempSync(join(temp, "projection-"));
       const alternates = join(projection, ".git", "objects", "info", "alternates");
@@ -356,6 +375,9 @@ function exerciseAdmission(admissionCase: AdmissionCase, admitReplay = openFixRe
       privateGit = replay.git(["rev-parse", "--absolute-git-dir"]).trim();
       expect(privateGit).not.toBe(join(source, ".git"));
       expect(replay.provenance.origin).toBe(origin);
+      if (admissionCase === "SHA-256 Git repository") {
+        expect(replay.git(["rev-parse", "--show-object-format"]).trim()).toBe("sha256");
+      }
       if (admissionCase === "admit") {
         const executable = replay.provenance.executable;
         expect(realpathSync(executable)).toBe(executable);
@@ -486,6 +508,14 @@ function exerciseAdmission(admissionCase: AdmissionCase, admitReplay = openFixRe
 
 it("admits, projects and disposes an exact fix-parent conflict with real Git", () => {
   expect(existsSync(exerciseAdmission("admit"))).toBe(false);
+}, 15_000);
+
+it("admits and projects an exact conflict in a SHA-256 Git repository", () => {
+  expect(existsSync(exerciseAdmission("SHA-256 Git repository"))).toBe(false);
+}, 15_000);
+
+it("refuses a real object directory path with an embedded newline", () => {
+  expect(existsSync(exerciseAdmission("newline in object directory path"))).toBe(false);
 }, 15_000);
 
 it("rejects a stale declared conflict stage before projecting the fix", () => {
