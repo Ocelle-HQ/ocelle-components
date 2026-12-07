@@ -14,6 +14,7 @@ type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live 
   | "uncontrolled source objects" | "uncontrolled source attributes" | "ordinary without declaration"
   | "missing Git search path" | "empty Git search path" | "relative Git search path"
   | "Git unavailable on the search path" | "inherited Git index override" | "private object directory write fails"
+  | "private object alternates already exist"
   | "Git command emits unexpected diagnostics" | "Git command reports a failed spawn" | "Git command reports a signal"
   | "Git command has no exit status" | "directory named Git on the search path" | "Git file has no execute permission"
   | "inherited exact Git configuration" | "admission starts on a different HEAD" | "stale tracking ref before admission"
@@ -27,7 +28,11 @@ type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live 
 vi.mock("node:child_process", { spy: true });
 vi.mock("node:fs", { spy: true });
 
-function exerciseAdmission(admissionCase: AdmissionCase, admitReplay = openFixReplay): string {
+function exerciseAdmission(
+  admissionCase: AdmissionCase,
+  admitReplay = openFixReplay,
+  writeNative?: typeof writeFileSync,
+): string {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
   const source = join(temp, "source");
   const origin = join(temp, "origin.git");
@@ -195,18 +200,26 @@ function exerciseAdmission(admissionCase: AdmissionCase, admitReplay = openFixRe
       return temp;
     }
 
-    if (admissionCase === "private object directory write fails") {
+    if (admissionCase === "private object directory write fails" || admissionCase === "private object alternates already exist") {
       const projection = mkdtempSync(join(temp, "projection-"));
       const alternates = join(projection, ".git", "objects", "info", "alternates");
       const failure = new Error("fixture cannot write private object alternates");
       try {
         vi.mocked(mkdtempSync).mockReturnValueOnce(projection);
-        vi.mocked(writeFileSync).mockImplementationOnce((path) => {
+        vi.mocked(writeFileSync).mockImplementationOnce((path, data, options) => {
           expect(path).toBe(alternates);
           expect(existsSync(join(projection, ".git", "config"))).toBe(true);
-          throw failure;
+          if (admissionCase === "private object directory write fails") throw failure;
+          if (writeNative === undefined) throw new Error("Expected the native fixture writer");
+          const preexisting = "fixture already owns these alternates\n";
+          writeNative(alternates, preexisting, { flag: "wx" });
+          try {
+            writeNative(path, data, options);
+          } finally {
+            expect(readFileSync(alternates, "utf8")).toBe(preexisting);
+          }
         });
-        rejectBeforeProjection(failure.message);
+        rejectBeforeProjection(admissionCase === "private object directory write fails" ? failure.message : "EEXIST");
         expect(existsSync(projection)).toBe(false);
       } finally {
         vi.mocked(mkdtempSync).mockReset();
@@ -574,6 +587,11 @@ it.each([
 
 it("removes the private Git directory if writing its object alternates fails", () => {
   expect(existsSync(exerciseAdmission("private object directory write fails"))).toBe(false);
+}, 15_000);
+
+it("preserves preexisting alternates bytes before disposing of the private Git directory", async () => {
+  const { writeFileSync: writeNative } = await vi.importActual<typeof import("node:fs")>("node:fs");
+  expect(existsSync(exerciseAdmission("private object alternates already exist", openFixReplay, writeNative))).toBe(false);
 }, 15_000);
 
 it.each([

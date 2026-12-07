@@ -590,7 +590,7 @@ interface FixReplay {
 function replayGitExecutable(): string {
   const searchPath = process.env.PATH;
   const invalidPath = "replay resolutions require an absolute Git search path";
-  if (searchPath === undefined || searchPath.length === 0) throw new Error(invalidPath);
+  if (searchPath === undefined) throw new Error(invalidPath);
   for (const entry of searchPath.split(delimiter)) {
     if (!isAbsolute(entry)) throw new Error(invalidPath);
     const candidate = join(entry, "git");
