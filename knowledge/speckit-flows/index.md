@@ -41,4 +41,4 @@ okf_version: "0.2"
 
 # Runs
 
-* [Run summaries](runs/) - One summary per feature, generated from its review files by the story summary script
+* [Run summaries](runs/) - Browse the directory for one summary per mission or op, generated from its review files

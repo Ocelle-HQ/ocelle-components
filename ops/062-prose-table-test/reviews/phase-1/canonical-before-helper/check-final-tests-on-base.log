@@ -1,0 +1,1 @@
+{"mode":"base","revision":"3dc4431a252d8769c3789698e7d592b1419356b1","overlay":"7d53158287861540d93a862ace1152b14fa78989","input":"7b6466764c2609bbda905b72e6b3cdda2f43d53c2414251e23a6e786cd66d874","selected":[{"project":"styles-browser","file":"packages/styles/test/browser/prose.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":23.274}

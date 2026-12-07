@@ -213,6 +213,20 @@ change without a list triggers the full suite for that sub-check. Completed, mat
 local `reports/story-evidence/` directory. The check logs say which project and files ran, which inputs were tested, and
 whether evidence was reused. Remove that local directory for a fresh execution.
 
+If a final test file has corrected a same-file helper that its historical assertions depend on, commit
+`reviews/phase-N/replay-test-helpers.json` with `version` set to `1` and an `entries` array. Each entry has a
+`label` (`phase` or the matching `fix-N`), a repository-relative `path` to the changed `.test.ts` or `.spec.ts` file,
+a `helpers` array of distinct top-level function names, and the full Git blob IDs `producerBlob`, `finalBlob` and
+`effectiveBlob`. The committed red ledger identifies the producer. Its committed `test-scope.txt` must match the
+candidate's scope, including when both omit the file. The ordinary producer proof must reach the assertions for
+that test file.
+
+The historical base or matching fix replay restores the committed final file, then copies only the verified helper
+bodies from the producer. The declaration headers and recorded assertion sites are protected. The runner verifies
+the effective blob before accepting the historical proof and records the overlay identities in the check receipt
+and cache key. An invalid declaration or incomplete historical proof blocks approval. The full committed-head test
+selection runs independently and must pass.
+
 An approved legacy scenario replay can attach a committed `replay-legacy-inputs.json` to the ordinary phase. The
 version 1 declaration lists exactly two scenario support paths with their producer and final Git blob IDs. The runner
 reads the two historical witness paths from the recorded producer's committed `test-scope.txt`. It runs that producer

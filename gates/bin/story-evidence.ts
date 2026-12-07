@@ -1,18 +1,19 @@
 // Focused red/green evidence for the repository's installed and source Spec Kit story extension.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { Vitest } from "vitest/node";
 import { runTool } from "../lib/spawn.ts";
 import type { ToolRun } from "../lib/spawn.ts";
-import { browserIdentity, checkKey as phaseCacheKey } from "../lib/story-cache.ts";
+import { browserIdentity, checkKey as phaseCacheKey, testHelperIdentities } from "../lib/story-cache.ts";
 import type { LegacyCheckIdentity } from "../lib/story-legacy-inputs.ts";
 import { collateralTestIdentity, exactStoryCases, plannedStoryResults, selectStoryTests } from "../lib/story-selection.ts";
 import type { StoryMode } from "../lib/story-selection.ts";
+import type { TestHelperDeclaration, TestHelperOverlay, TestHelperOverlayIdentity } from "../lib/story-test-overlay.ts";
 import { assertionKey, classifyStoryEvidence, decodeCachedEvidence, decodeWorkerResult, storyEvidenceKey } from "../lib/test-evidence.ts";
-import type { Assertion, StoryEvidence, TestFile } from "../lib/test-evidence.ts";
+import type { Assertion, AssertionSource, StoryEvidence } from "../lib/test-evidence.ts";
 import { testFile, testRun, withVitest } from "../lib/vitest-run.ts";
 
 interface Selection {
@@ -27,18 +28,22 @@ interface Check {
   readonly mode: StoryMode;
   readonly revision: string;
   readonly overlay?: string | undefined;
+  readonly testHelperOverlays?: readonly TestHelperOverlay[];
+  readonly testHelperDescriptor?: string;
+  readonly testHelperParserVersion?: string;
+  readonly legacy?: LegacyCheckIdentity;
+  readonly exactProducerRevision?: boolean;
   readonly expected: readonly Assertion[];
   readonly missingModules: readonly string[];
   readonly selection: Selection;
   readonly log: string;
-  readonly legacy?: LegacyCheckIdentity;
 }
 
 interface WorkerInput extends Selection {
+  readonly legacyWitnessPaths?: readonly string[];
   readonly mode: Check["mode"];
   readonly expected: readonly Assertion[];
   readonly missingModules: readonly string[];
-  readonly legacyWitnessPaths?: readonly string[];
 }
 
 interface CheckResult {
@@ -46,8 +51,9 @@ interface CheckResult {
   readonly input: string;
   readonly seconds: number;
   readonly resumed: boolean;
-  readonly selected: readonly TestFile[];
   readonly legacy?: LegacyCheckIdentity;
+  readonly testHelperOverlays?: readonly TestHelperOverlayIdentity[];
+  readonly selected: readonly { project: string; file: string }[];
 }
 
 type WorkerContext = Pick<Vitest, "globTestSpecifications" | "runTestSpecifications">;
@@ -68,10 +74,11 @@ export interface PhaseTools {
   readonly git: (args: readonly string[], input?: string) => string;
   readonly exists: (filename: string) => boolean;
   readonly read: (filename: string) => string;
+  readonly hasCommittedHelperFile?: (revision: string, filename: string) => boolean;
+  readonly readHelperWorking?: (filename: string) => string | undefined;
+  readonly writeCheckLog?: CheckTools["writeLog"];
   readonly write: (filename: string, content: string) => void;
   readonly mkdir: (directory: string) => void;
-  readonly hasCommittedLegacyFile?: (revision: string, path: string) => boolean;
-  readonly writeLog?: CheckTools["writeLog"];
   readonly runCheck: (check: Check, setup: string) => Promise<CheckResult>;
   readonly emit: (value: object, filename?: string) => void;
 }
@@ -107,7 +114,6 @@ export function storyEnvironment(inherited: NodeJS.ProcessEnv): NodeJS.ProcessEn
 const root = process.cwd();
 const path = import.meta.filename;
 const environment = storyEnvironment(process.env);
-const legacyInputsName = "replay-legacy-inputs.json";
 
 export const storyFiles = {
   exists: existsSync,
@@ -150,8 +156,10 @@ function trackedDiff(git: PhaseTools["git"], from: string, to: string, filter: s
     .split("\0").filter(Boolean);
 }
 
+const revisionPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
+
 function revision(git: PhaseTools["git"], value: string): string {
-  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value)) throw new Error("expected a full commit SHA");
+  if (!revisionPattern.test(value)) throw new Error("expected a full commit SHA");
   return git(["rev-parse", "--verify", `${value}^{commit}`]).trim();
 }
 
@@ -229,11 +237,12 @@ const implementationStoryPath = /^storybook\/stories\/(?:[A-Za-z0-9_-][A-Za-z0-9
 
 function scope(dir: string, tools: PhaseTools): PhaseScope {
   const filename = join(dir, "test-scope.txt");
-  return parseScope(tools.exists(filename) ? tools.read(filename) : "");
+  return parseScope(tools.exists(filename) ? tools.read(filename) : undefined);
 }
 
-function parseScope(contents: string): PhaseScope {
+function parseScope(contents: string | undefined): PhaseScope {
   const implementationStories = new Set<string>();
+  if (contents === undefined) return { extra: [], ciOnly: [], implementationStories };
   const paths = contents.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#"));
   const extra = new Set<string>();
   const ciOnly = new Set<string>();
@@ -262,7 +271,7 @@ function selection(from: string, to: string, patterns: readonly string[], phaseS
     .filter((file) => !phaseScope.implementationStories.has(file));
   const changed = selected("AMT");
   const changedLines = Object.fromEntries(changed.map((file) => {
-    const diff = tools.git(["diff", "--no-renames", "--no-color", "--no-ext-diff", "--unified=0", from, to, "--", file]);
+    const diff = tools.git(["diff", "--no-renames", "--no-color", "--no-ext-diff", "--unified=0", from, to, "--", `:(literal)${file}`]);
     const ranges = [...diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)].flatMap((match) => {
       const start = Number(match[1]);
       const count = Number(match[2] ?? 1);
@@ -312,9 +321,9 @@ function checkKey(check: Check, setup: string): { key: string; reusable: boolean
   });
 }
 
-function canReuse(mode: Check["mode"], evidence: StoryEvidence): boolean {
-  return mode === "head" ? evidence.status === "green"
-    : evidence.status === "red" || (mode === "base" && evidence.status === "missing-module");
+function canReuse(check: Check, evidence: StoryEvidence): boolean {
+  return check.mode === "head" ? evidence.status === "green"
+    : evidence.status === "red" || (check.mode === "base" && check.testHelperOverlays === undefined && evidence.status === "missing-module");
 }
 
 function exactLegacyProof(identity: LegacyCheckIdentity, evidence: StoryEvidence, selected: readonly TestFile[], expected: readonly Assertion[]): boolean {
@@ -322,40 +331,64 @@ function exactLegacyProof(identity: LegacyCheckIdentity, evidence: StoryEvidence
     || !selected.every(({ file, project }) => evidence.assertions.filter((assertion) => assertion.file === file && assertion.project === project).length === 2)) {
     return false;
   }
-  if (identity.selected === undefined) return true;
   const keys = new Set(evidence.assertions.map(assertionKey));
+  if (keys.size !== 4) return false;
+  if (identity.selected === undefined) return true;
   return JSON.stringify(selected) === JSON.stringify(identity.selected) && keys.size === expected.length
     && expected.every((assertion) => keys.has(assertionKey(assertion)));
 }
 
 function cachedLegacyProof(check: Check, record: Pick<CheckResult, "selected" | "legacy"> & { log: string }, evidence: StoryEvidence): boolean {
   if (check.legacy === undefined) return true;
-  const header = JSON.parse(record.log.split("\n", 1)[0] ?? "") as { mode?: unknown; revision?: unknown; legacy?: unknown };
+  const header = JSON.parse(record.log.split("\n", 1)[0] ?? "") as { mode?: unknown; revision?: unknown; overlay?: unknown; legacy?: unknown };
   const identity = JSON.stringify(check.legacy);
-  return header.mode === check.mode && header.revision === check.revision && identity === JSON.stringify(header.legacy)
+  return header.mode === check.mode && header.revision === check.revision && header.overlay === check.overlay
+    && identity === JSON.stringify(header.legacy)
     && identity === JSON.stringify(record.legacy) && exactLegacyProof(check.legacy, evidence, record.selected, check.expected);
 }
 
 export async function runCheck(check: Check, setup: string, tools: CheckTools): Promise<CheckResult> {
   const { root, git, readJson, writeJson } = tools;
   const started = tools.now();
-  const { key: input, reusable: cacheAvailable } = tools.key(check, setup);
+  const helpers = check.testHelperOverlays;
   const { legacy } = check;
-  const legacyReplay = legacy === undefined ? undefined : { identity: legacy, files: await import("../lib/story-legacy-inputs.ts") };
-  // The actual producer runner discovers its project names and assertion keys before a base receipt can be reused.
+  const receipt = {
+    ...(helpers === undefined ? {} : { testHelperOverlays: testHelperIdentities(helpers) }),
+    ...(legacy === undefined ? {} : { legacy }),
+  };
+  const legacyReplay = legacy === undefined ? undefined : {
+    identity: legacy, files: await import("../lib/story-legacy-inputs.ts"),
+  };
+  const helperReplay = helpers === undefined ? undefined : {
+    overlays: helpers, files: await import("../lib/story-test-overlay.ts"),
+  };
+  const { key: input, reusable: cacheAvailable } = tools.key(check, setup);
   const reusable = cacheAvailable && (legacy === undefined || check.mode === "base");
-  const receipt = legacy === undefined ? {} : { legacy };
   const cache = join(root, "reports/story-evidence", `${input}.json`);
   try {
     const record = reusable ? readJson(cache) : null;
     const evidence = decodeCachedEvidence(record, input);
-    if (evidence !== undefined && canReuse(check.mode, evidence)) {
+    if (evidence !== undefined && canReuse(check, evidence)) {
       // The decoder validates both fields before returning evidence.
       const cached = record as Pick<CheckResult, "selected" | "legacy"> & { log: string };
-      if (cachedLegacyProof(check, cached, evidence)) {
-        tools.writeLog(check.log, `Reused completed evidence ${input}\n${cached.log}`);
-        return { evidence, input, seconds: (tools.now() - started) / 1000, resumed: true, selected: cached.selected, ...receipt };
+      const { log, selected } = cached;
+      if (!cachedLegacyProof(check, cached, evidence)) throw new Error();
+      if (helpers !== undefined || check.exactProducerRevision === true) {
+        const header = JSON.parse(log.split("\n", 1)[0] ?? "") as
+          Pick<Check, "revision" | "overlay" | "mode"> & Pick<CheckResult, "testHelperOverlays">;
+        if (header.revision !== check.revision || header.overlay !== check.overlay || header.mode !== check.mode
+          || JSON.stringify(header.testHelperOverlays) !== JSON.stringify(receipt.testHelperOverlays)) {
+          throw new Error();
+        }
+        if (helpers !== undefined) {
+          const expected = new Set(check.expected.map(assertionKey));
+          if (evidence.assertions.length !== expected.size || evidence.assertions.some((assertion) => !expected.has(assertionKey(assertion)))) {
+            throw new Error();
+          }
+        }
       }
+      tools.writeLog(check.log, `Reused completed evidence ${input}\n${log}`);
+      return { evidence, input, seconds: (tools.now() - started) / 1000, resumed: true, selected, ...receipt };
     }
   } catch {
     // A missing or interrupted cache entry has no evidentiary value.
@@ -372,14 +405,17 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
       if (check.mode === "base") legacyReplay.files.restoreLegacyInputs(tested, (args) => git(args, tested), legacyReplay.identity);
       legacyReplay.files.verifyLegacyInputs(tested, legacyReplay.identity);
     } else if (check.overlay !== undefined) {
-      if (check.selection.changed.length > 0) git(["restore", `--source=${check.overlay}`, "--worktree", "--", ...check.selection.changed], tested);
+      const changed = helpers === undefined ? check.selection.changed : check.selection.changed.map((file) => `:(literal)${file}`);
+      if (changed.length > 0) git(["restore", `--source=${check.overlay}`, "--worktree", "--", ...changed], tested);
       for (const deleted of check.selection.deleted) tools.remove(join(tested, deleted));
     }
+    if (helperReplay !== undefined) helperReplay.files.materializeTestHelpers(tested, helperReplay.overlays);
     const setupRun = await tools.setup(setup, tested);
     if (setupRun.exitCode !== 0) {
       evidence = invalid("worktree setup failed");
       log = setupRun.stdout + setupRun.stderr;
     } else {
+      if (helperReplay !== undefined) helperReplay.files.verifyMaterializedTestHelpers(tested, helperReplay.overlays);
       if (legacyReplay !== undefined) legacyReplay.files.verifyLegacyInputs(tested, legacyReplay.identity);
       const pending = join(temporary, "selection.json");
       const report = join(temporary, "result.json");
@@ -387,15 +423,18 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
         ...(legacy === undefined ? {} : { legacyWitnessPaths: legacy.inputs.witnessPaths }) });
       const ran = await tools.worker(tested, pending, report);
       log = ran.stdout + ran.stderr;
+      if (helperReplay !== undefined) helperReplay.files.verifyMaterializedTestHelpers(tested, helperReplay.overlays);
       if (legacyReplay !== undefined) legacyReplay.files.verifyLegacyInputs(tested, legacyReplay.identity);
       if (ran.exitCode !== 0 || !tools.exists(report)) {
         evidence = invalid(`focused Vitest worker failed (exit ${String(ran.exitCode)})`);
       } else {
         const result = decodeWorkerResult(readJson(report));
         if (result === undefined) evidence = invalid("focused Vitest worker returned incomplete evidence");
-        else ({ evidence, selected } = result);
-        if (legacy !== undefined && evidence.status === "red" && !exactLegacyProof(legacy, evidence, selected, check.expected)) {
-          evidence = invalid("legacy registered test or assertion inventory differs from the committed proof");
+        else {
+          ({ evidence, selected } = result);
+          if (legacy !== undefined && !exactLegacyProof(legacy, evidence, selected, check.expected)) {
+            evidence = invalid(evidence.problem ?? "legacy registered test or assertion inventory differs from the committed proof");
+          }
         }
       }
     }
@@ -415,10 +454,10 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
   evidence = JSON.parse(safeLog(JSON.stringify(evidence), tested, root)) as StoryEvidence;
   log = `${JSON.stringify({ mode: check.mode, revision: check.revision, overlay: check.overlay, input, selected, evidence, seconds, ...receipt })}\n${safeLog(log, tested, root)}`;
   tools.writeLog(check.log, log);
-  if (reusable && canReuse(check.mode, evidence) && (legacy === undefined || evidence.status === "red")) {
+  if (reusable && canReuse(check, evidence) && (legacy === undefined || evidence.status === "red")) {
     tools.mkdir(dirname(cache));
     const pending = `${cache}.${String(tools.pid)}.tmp`;
-    writeJson(pending, { key: input, evidence, log, selected, ...receipt });
+    writeJson(pending, { key: input, evidence, log, selected, ...(legacy === undefined ? {} : { legacy }) });
     tools.rename(pending, cache);
   }
   return { evidence, input, seconds, resumed: false, selected, ...receipt };
@@ -474,8 +513,7 @@ function replayRevision(git: PhaseTools["git"], original: string, upstream: stri
 
 function records(dir: string, tools: PhaseTools): { name: string; sha: string }[] {
   const file = join(dir, "red-commits");
-  if (!tools.exists(file)) return [];
-  return parseRecords(tools.read(file));
+  return parseRecords(tools.exists(file) ? tools.read(file) : "");
 }
 
 function parseRecords(contents: string): { name: string; sha: string }[] {
@@ -490,6 +528,137 @@ function parseRecords(contents: string): { name: string; sha: string }[] {
   });
 }
 
+/** Probes a literal committed entry. Regular-file and content validation happen when it is read. */
+export function hasCommittedStoryHelperFile(git: PhaseTools["git"], revision: string, filename: string): boolean {
+  return git(["ls-tree", "--full-tree", "-z", revision, "--", `:(literal)${filename}`]) !== "";
+}
+
+/** Preserves the distinction between an absent working entry and an invalid supplied file. */
+export function readWorkingStoryHelperFile(filename: string): string | undefined {
+  const file = lstatSync(filename, { throwIfNoEntry: false });
+  if (file === undefined) return undefined;
+  if (!file.isFile()) throw new Error("expected a regular working file");
+  const bytes = readFileSync(filename);
+  const contents = bytes.toString("utf8");
+  if (!bytes.equals(Buffer.from(contents))) throw new Error("working file is not valid UTF-8");
+  return contents;
+}
+
+const helperDescriptorName = "replay-test-helpers.json";
+const helperScopeName = "test-scope.txt";
+const redLedgerName = "red-commits";
+
+interface HelperReplay {
+  readonly entries: readonly TestHelperDeclaration[];
+  readonly records: ReturnType<typeof parseRecords>;
+  readonly scope: string | undefined;
+  readonly committed: (revision: string, name: string) => string | undefined;
+  readonly descriptor: string;
+  readonly problem?: string;
+}
+
+async function helperReplay(current: string, dir: string, tools: PhaseTools): Promise<HelperReplay | undefined> {
+  const descriptor = join(dir, helperDescriptorName);
+  const readWorking = tools.readHelperWorking ?? ((filename: string) => tools.exists(filename) ? tools.read(filename) : undefined);
+  const problems: string[] = [];
+  let workingDescriptor: string | undefined;
+  try {
+    workingDescriptor = readWorking(descriptor);
+  } catch (error) {
+    problems.push(`working descriptor: ${errorMessage(error)}`);
+  }
+  if (!(tools.hasCommittedHelperFile?.(current, relative(tools.root, descriptor)) ?? false)
+    && workingDescriptor === undefined && problems.length === 0) return undefined;
+  const { committedStoryFile, testHelperDeclarations } = await import("../lib/story-test-overlay.ts");
+  const committed = (revision: string, name: string): string | undefined => {
+    const file = relative(tools.root, join(dir, name));
+    if (tools.hasCommittedHelperFile !== undefined) return committedStoryFile(tools.git, revision, file)?.contents;
+    try {
+      return tools.git(["show", `${revision}:${file}`]);
+    }
+    // Stryker disable next-line BlockStatement: equivalent, an empty catch also returns undefined.
+    catch {
+      return undefined;
+    }
+  };
+  const checked = (name: string): string | undefined => {
+    let expected: string | undefined;
+    try {
+      expected = committed(current, name);
+      const working = name === helperDescriptorName ? workingDescriptor : readWorking(join(dir, name));
+      if (working !== undefined && working !== expected) problems.push(`working ${name} differs from the committed candidate`);
+    } catch (error) {
+      problems.push(`${name}: ${errorMessage(error)}`);
+    }
+    return expected;
+  };
+  const descriptorText = checked(helperDescriptorName);
+  const scopeText = checked(helperScopeName);
+  const ledger = checked(redLedgerName);
+  let entries: readonly TestHelperDeclaration[] = [];
+  let redRecords: ReturnType<typeof parseRecords> = [];
+  try {
+    if (descriptorText === undefined) throw new Error("the candidate must commit the descriptor");
+    entries = testHelperDeclarations(descriptorText);
+  } catch (error) {
+    problems.push(errorMessage(error));
+  }
+  try {
+    redRecords = parseRecords(ledger ?? "");
+    if (redRecords.some(({ sha }) => !revisionPattern.test(sha))) {
+      redRecords = [];
+      throw new Error("the committed red ledger must contain full producer commit IDs");
+    }
+    const labels = new Set(redRecords.map(({ name }) => name));
+    if (entries.some(({ label }) => !labels.has(label))) throw new Error("entry has no committed producer label");
+  } catch (error) {
+    problems.push(errorMessage(error));
+  }
+  return { entries, records: redRecords, scope: scopeText, committed, descriptor: storyEvidenceKey({ descriptor: descriptorText }),
+    ...(problems.length === 0 ? {} : { problem: `${helperDescriptorName}: ${problems.join(". ")}` }) };
+}
+
+interface HelperProducer {
+  readonly revision: string;
+  readonly selection: Selection;
+  readonly result: CheckResult;
+}
+
+async function helperCheck(
+  check: Check, entries: readonly TestHelperDeclaration[], producer: HelperProducer | undefined,
+  candidate: string, phaseScope: PhaseScope, descriptor: string, git: PhaseTools["git"],
+): Promise<Check> {
+  if (producer === undefined) throw new Error("no verified ordinary producer and matching committed phase scope");
+  if (new Set(entries.map(({ path }) => path)).size !== entries.length) throw new Error("duplicate test helper path for this red label");
+  const { composeTestHelperOverlay } = await import("../lib/story-test-overlay.ts");
+  const { default: parser } = await import("typescript");
+  const changedLines = { ...check.selection.changedLines };
+  const overlays = entries.map((entry) => {
+    const { path } = entry;
+    if (!producer.selection.changed.includes(path) || !check.selection.changed.includes(path)
+      || phaseScope.ciOnly.includes(path) || phaseScope.implementationStories.has(path)) {
+      throw new Error("helper path is outside the changed local producer and final test selections");
+    }
+    const assertions = producer.result.evidence.assertions.filter(({ file }) => file === path);
+    if (assertions.length === 0 || assertions.some(({ project }) => !producer.result.selected.some((selected) => selected.project === project && selected.file === path))) {
+      throw new Error("no registered producer project and reached assertion for the helper test");
+    }
+    const sites: AssertionSource[] = [];
+    for (const { source } of assertions) {
+      if (source === undefined) throw new Error("producer did not record an exact assertion source for the helper test");
+      sites.push(source);
+    }
+    for (const { helper } of producer.result.evidence.assertions) {
+      if (helper?.file === path) sites.push(helper);
+    }
+    const composed = composeTestHelperOverlay(parser, entry, producer.revision, candidate, git, sites, changedLines[path] ?? []);
+    changedLines[path] = composed.changedLines;
+    return composed.overlay;
+  });
+  return { ...check, selection: { ...check.selection, changedLines }, missingModules: [],
+    testHelperOverlays: overlays, testHelperDescriptor: descriptor, testHelperParserVersion: parser.version };
+}
+
 /** Writes the record (when a file is named) and prints it: the serialised JSON, redacted once, is used for both. */
 export function emitStoryReport(value: object, filename: string | undefined, print: (message: string) => void, redactText = (text: string) => text): void {
   const text = redactText(JSON.stringify(value));
@@ -497,9 +666,17 @@ export function emitStoryReport(value: object, filename: string | undefined, pri
   print(text);
 }
 
+const legacyInputsName = "replay-legacy-inputs.json";
+
 function legacyPhaseFileExists(tools: PhaseTools, current: string, dir: string, name: string): boolean {
   const filename = join(dir, name);
-  return tools.exists(filename) || tools.hasCommittedLegacyFile?.(current, relative(tools.root, filename)) === true;
+  if (tools.exists(filename) || tools.hasCommittedHelperFile?.(current, relative(tools.root, filename)) === true) return true;
+  try {
+    return tools.readHelperWorking?.(filename) !== undefined;
+  } catch {
+    // A supplied entry that cannot be read still requires legacy admission.
+    return true;
+  }
 }
 
 async function checkLegacyPhase(request: PhaseRequest, current: string, dir: string, tools: PhaseTools): Promise<void> {
@@ -514,13 +691,15 @@ async function checkLegacyPhase(request: PhaseRequest, current: string, dir: str
   };
   const matchesCheckout = (name: string, contents: string | undefined) => {
     const file = join(dir, name);
-    if ((tools.exists(file) ? tools.read(file) : undefined) !== contents) throw new Error(`working ${name} differs from the committed candidate`);
+    const working = tools.readHelperWorking === undefined
+      ? (tools.exists(file) ? tools.read(file) : undefined) : tools.readHelperWorking(file);
+    if (working !== contents) throw new Error(`working ${name} differs from the committed candidate`);
   };
   const rejected = (problem: string): CheckResult => ({ evidence: invalid(problem), input: storyEvidenceKey({ current, phase, problem }),
     seconds: 0, resumed: false, selected: [] });
   const scopeText = committed("test-scope.txt").contents;
-  const causalDirective = /^[\t ]*shared-test-input(?:[\t ]|$).*$/gmu;
-  const headScope = parseScope(scopeText.replace(causalDirective, ""));
+  const causalDirective = /^[\t ]*shared-test-input(?:[\t ]|$).*$/mu;
+  const headScope = parseScope(scopeText);
   const problems: string[] = [];
   let base: string | undefined;
   let upstream: string | undefined;
@@ -535,10 +714,14 @@ async function checkLegacyPhase(request: PhaseRequest, current: string, dir: str
     matchesCheckout("test-scope.txt", scopeText);
     const descriptor = committed(legacyInputsName);
     matchesCheckout(legacyInputsName, descriptor.contents);
-    if (legacyPhaseFileExists(tools, current, dir, "replay-test-helpers.json") || causalDirective.test(scopeText)
+    if (legacyPhaseFileExists(tools, current, dir, helperDescriptorName)
+      || legacyPhaseFileExists(tools, current, dir, "replay-resolutions.json") || causalDirective.test(scopeText)
       || headScope.ciOnly.length !== 0 || headScope.implementationStories.size !== 0) {
       throw new Error("legacy replay requires ordinary scope without overlapping replay declarations");
     }
+    const headEntries = scopeText.split(/\r?\n/u).map((line) => line.trim())
+      .filter((line) => line !== "" && !line.startsWith("#"));
+    if (headEntries.length !== new Set(headEntries).size) throw new Error("duplicate legacy head test-scope entry");
     if (legacyPhaseFileExists(tools, current, dir, "scaffold.sha") || legacyPhaseFileExists(tools, current, dir, "tdd-exempt.md")) {
       throw new Error("legacy replay requires an ordinary phase without a scaffold or exemption");
     }
@@ -548,7 +731,14 @@ async function checkLegacyPhase(request: PhaseRequest, current: string, dir: str
     const [record] = redRecords;
     if (redRecords.length !== 1 || record?.name !== "phase") throw new Error("expected one ordinary phase red record");
     const red = revision(git, record.sha);
-    const old = `${red}^`;
+    const { checkCommits, logFormat, parseLog } = await import("./signoff.ts");
+    const commits = parseLog(git(["log", "-1", "--no-show-signature", `--format=${logFormat}`, red, "--"]));
+    const [producer] = commits;
+    const old = producer?.parents[0];
+    if (commits.length !== 1 || producer?.hash !== red || producer.parents.length !== 1 || old === undefined) {
+      throw new Error("legacy producer must have exactly one parent");
+    }
+    if (checkCommits([producer]).length !== 0) throw new Error("legacy producer needs exact author sign-off");
     if (base === red || !ancestor(git, base, red) || !ancestor(git, red, current) || !testsOnly(git, old, red, patterns, feature)) {
       throw new Error("legacy producer must be a tests-only red between the original base and candidate");
     }
@@ -562,7 +752,10 @@ async function checkLegacyPhase(request: PhaseRequest, current: string, dir: str
     }
     replayBase = replayRevision(git, base, upstream);
     const inputs = resolveLegacyInputs(git, { producer: red, candidate: current, base, replayBase, upstream }, descriptor, committed("test-scope.txt", red));
-    if (!inputs.witnessPaths.every((path) => headScope.extra.includes(path))) throw new Error("committed head test-scope.txt omits a producer witness");
+    if (headScope.extra.length !== 6 || !headScope.extra.every((path) => /^packages\/[\w.-]+\/test\/(?:[\w.-]+\/)*[\w.-]+\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(path))
+      || !inputs.witnessPaths.every((path) => headScope.extra.includes(path))) {
+      throw new Error("committed head test-scope.txt must name six ordinary files including the producer witnesses");
+    }
     const producerScope: PhaseScope = { extra: inputs.witnessPaths, ciOnly: [], implementationStories: new Set() };
     const legacy = { inputs, witnesses: legacyProducerWitnesses(git, inputs) };
     const result = await runCheck({ mode: "red", revision: red, selection: selection(old, red, patterns, producerScope, tools),
@@ -573,12 +766,16 @@ async function checkLegacyPhase(request: PhaseRequest, current: string, dir: str
     }
     const witnesses = resolveLegacyWitnesses(git, inputs);
     const scopedPaths = inputs.witnessPaths.map((path) => `:(literal)${path}`);
+    const finalLegacy = { inputs, witnesses, selected: result.selected };
     onBase = await runCheck({ mode: "base", revision: replayBase, overlay: current, selection: selection(replayBase, current, scopedPaths, producerScope, tools),
       expected: result.evidence.assertions, missingModules: [], log: join(dir, "check-final-tests-on-base.log"),
-      legacy: { inputs, witnesses, selected: result.selected } }, setup);
+      legacy: finalLegacy }, setup);
+    if (!exactLegacyProof(finalLegacy, onBase.evidence, onBase.selected, result.evidence.assertions)) {
+      onBase = { ...onBase, evidence: invalid(onBase.evidence.problem ?? "base did not reproduce all four committed producer assertions") };
+    }
   } catch (error) {
     onBase = rejected(`${legacyInputsName}: ${errorMessage(error)}`);
-    tools.writeLog?.(join(dir, "check-final-tests-on-base.log"), `${JSON.stringify({ mode: "base", revision: replayBase, ...onBase })}\n`);
+    tools.writeCheckLog?.(join(dir, "check-final-tests-on-base.log"), `${JSON.stringify({ mode: "base", revision: replayBase, ...onBase })}\n`);
   }
   const finalPaths = headScope.extra.map((path) => `:(literal)${path}`);
   const headSelection = base === undefined ? { changed: headScope.extra, deleted: [], changedLines: {}, extra: headScope.extra }
@@ -605,13 +802,9 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
   if (!/^\d+$/.test(phase) || !resolve(dir).startsWith(`${root}/`)) throw new Error("invalid phase path");
   tools.mkdir(dir);
   const current = head(git);
-  if (mode === "check" && legacyPhaseFileExists(tools, current, dir, legacyInputsName)) {
-    await checkLegacyPhase(request, current, dir, tools);
-    return;
-  }
-  const phaseScope = scope(dir, tools);
-  const { ciOnly, implementationStories } = phaseScope;
   if (mode === "red") {
+    const phaseScope = scope(dir, tools);
+    const { implementationStories } = phaseScope;
     if (label === undefined || !/^(?:phase|fix-\d+)$/.test(label)) throw new Error("invalid red label");
     const old = `${current}^`;
     const changedStory = changedImplementationStory(git, old, current, implementationStories);
@@ -633,6 +826,10 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
     return;
   }
 
+  if (legacyPhaseFileExists(tools, current, dir, legacyInputsName)) {
+    await checkLegacyPhase(request, current, dir, tools);
+    return;
+  }
   const out = join(dir, "tdd-check.json");
   const baseFile = join(dir, "base.sha");
   if (!tools.exists(baseFile)) {
@@ -640,16 +837,19 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
     return;
   }
   const base = revision(git, tools.read(baseFile).trim());
-  const redRecords = records(dir, tools);
+  const helpers = await helperReplay(current, dir, tools);
+  const phaseScope = helpers === undefined ? scope(dir, tools) : parseScope(helpers.scope);
+  const { ciOnly, implementationStories } = phaseScope;
+  const redRecords = helpers === undefined ? records(dir, tools) : helpers.records;
   const upstreamFile = join(dir, "replay-upstream.sha");
   const pin = tools.exists(upstreamFile) ? tools.read(upstreamFile).trim() : undefined;
   const upstream = pin === undefined ? undefined : revision(git, pin);
   if (pin !== undefined && (!matchesSharedMain(git, pin)
-    || redRecords.some(({ sha }) => ancestor(git, revision(git, sha), pin)))) {
+    || redRecords.some(({ sha }) => ancestor(git, helpers === undefined ? revision(git, sha) : sha, pin)))) {
     throw new Error("replay-upstream.sha must pin main integrated into HEAD without the phase's red commits");
   }
   const exemption = join(dir, "tdd-exempt.md");
-  if (tools.exists(exemption) && redRecords.length === 0) {
+  if (helpers === undefined && tools.exists(exemption) && redRecords.length === 0) {
     if (ciOnly.length > 0) throw new Error("ci-only scope requires recorded local proof");
     if (implementationStories.size > 0) throw new Error("implementation-story scope requires recorded local proof");
     emit({ phase, status: "exempt", reason_file: exemption, head: current }, out);
@@ -665,22 +865,47 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
   const fixProofs: { label: string; base: string; expected: readonly Assertion[] }[] = [];
   let phaseAssertions: readonly Assertion[] = [];
   const discovered = new Map<string, Assertion>();
+  const producers = new Map<string, HelperProducer>();
   for (const { name, sha } of redRecords) {
-    const red = revision(git, sha);
+    let red: string;
+    try {
+      red = revision(git, sha);
+    } catch (error) {
+      if (helpers === undefined) throw error;
+      problems.push(`red commit ${name}: committed producer is unavailable`);
+      continue;
+    }
     const old = `${red}^`;
     if (!ancestor(git, red, current) || !testsOnly(git, old, red, patterns, feature)) {
       problems.push(`red commit ${name} is outside HEAD or changes non-test files`);
       continue;
     }
-    const changedStory = changedImplementationStory(git, old, red, implementationStories);
+    let producerScope = phaseScope;
+    // Stryker disable next-line BooleanLiteral: equivalent, only labels with a helper entry read the map, and their scope comparison overwrites this value.
+    let helperScopeMatches = false;
+    const suppliesHelper = helpers?.entries.some((entry) => entry.label === name) === true;
+    if (suppliesHelper) {
+      try {
+        const originalScope = helpers.committed(red, helperScopeName);
+        producerScope = parseScope(originalScope);
+        helperScopeMatches = originalScope === helpers.scope;
+      } catch (error) {
+        problems.push(`red commit ${name}: cannot read its committed phase scope: ${errorMessage(error)}`);
+        continue;
+      }
+    }
+    const changedStory = changedImplementationStory(git, old, red, producerScope.implementationStories);
     if (changedStory !== undefined) {
       problems.push(`red commit ${name} changes a declared implementation story: ${changedStory}`);
       continue;
     }
-    const result = await runCheck({ mode: "red", revision: red, selection: selection(old, red, patterns, phaseScope, tools),
+    const redSelection = selection(old, red, patterns, producerScope, tools);
+    const result = await runCheck({ mode: "red", revision: red, selection: redSelection,
+      ...(suppliesHelper ? { exactProducerRevision: true } : {}),
       expected: [], missingModules: [], log: join(dir, `check-red-${name}.log`) }, setup);
     const code = expectedStatus(result);
     if (code !== 1) problems.push(`red commit ${name}: ${result.evidence.problem ?? "no failing assertion"}`);
+    else if (helperScopeMatches) producers.set(name, { revision: red, selection: redSelection, result });
     const assertions = result.evidence.assertions;
     if (name === "phase") phaseAssertions = assertions;
     else fixProofs.push({ label: name, base: git(["rev-parse", `${red}^`]).trim(), expected: assertions });
@@ -694,17 +919,34 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
   const headSelection = ciOnly.length === 0 ? finalSelection : { ...finalSelection, ciOnly };
   const expected = [...discovered.values()];
   const missingModules = replayScaffold === undefined ? [] : trackedDiff(git, replayBase, replayScaffold, "A");
-  const settled = async (kind: Check["mode"], tested: string, name: string, assertions: readonly Assertion[]): Promise<CheckResult> => runCheck({
-    mode: kind, revision: tested, overlay: kind === "head" ? undefined : current,
-    selection: kind === "head" ? headSelection : finalSelection, expected: assertions,
-    missingModules, log: join(dir, name),
-  }, setup);
+  const settled = async (kind: Check["mode"], tested: string, name: string, assertions: readonly Assertion[], redLabel?: string): Promise<CheckResult> => {
+    let check: Check = {
+      mode: kind, revision: tested, overlay: kind === "head" ? undefined : current,
+      selection: kind === "head" ? headSelection : finalSelection, expected: assertions,
+      missingModules, log: join(dir, name),
+    };
+    if (helpers !== undefined && redLabel !== undefined) {
+      try {
+        if (helpers.problem !== undefined) throw new Error(helpers.problem);
+        const entries = helpers.entries.filter((entry) => entry.label === redLabel);
+        if (entries.length > 0) check = await helperCheck(check, entries, producers.get(redLabel), current, phaseScope, helpers.descriptor, git);
+      } catch (error) {
+        const message = errorMessage(error);
+        const evidence = invalid(helpers.problem ?? `${helperDescriptorName}: ${redLabel}: ${message}`);
+        const result: CheckResult = { evidence, input: storyEvidenceKey({ kind, tested, current, redLabel, descriptor: helpers.descriptor }),
+          seconds: 0, resumed: false, selected: [] };
+        (tools.writeCheckLog ?? tools.write)(check.log, `${JSON.stringify({ mode: kind, revision: tested, overlay: current, ...result })}\n`);
+        return result;
+      }
+    }
+    return runCheck(check, setup);
+  };
   const initialAssertions = phaseAssertions.length > 0 ? phaseAssertions : expected;
-  const onBase = await settled("base", replayBase, "check-final-tests-on-base.log", initialAssertions);
+  const onBase = await settled("base", replayBase, "check-final-tests-on-base.log", initialAssertions, "phase");
   const onScaffold = replayScaffold === undefined ? undefined : await settled("scaffold", replayScaffold, "check-final-tests-on-scaffold.log", initialAssertions);
   const fixes = [];
   for (const proof of fixProofs) {
-    const result = await settled("fix", replayRevision(git, proof.base, upstream), `check-final-tests-on-${proof.label}-base.log`, proof.expected);
+    const result = await settled("fix", replayRevision(git, proof.base, upstream), `check-final-tests-on-${proof.label}-base.log`, proof.expected, proof.label);
     if (expectedStatus(result) !== 1) problems.push(`final tests on ${proof.label} base: ${result.evidence.problem ?? "no failing assertion"}`);
     fixes.push({ label: proof.label, base: proof.base, ...result });
   }
@@ -773,9 +1015,9 @@ if (import.meta.main) {
   await runStoryCommand(args, {
     root, git, emit,
     phase: (request) => checkPhase(request, {
-      ...storyFiles, root, emit, git: (args, input) => git(args, root, input),
-      hasCommittedLegacyFile: (revision, filename) => git(["ls-tree", "--full-tree", "-z", revision, "--", `:(literal)${filename}`]) !== "",
-      writeLog: checkTools.writeLog,
+      ...storyFiles, root, emit, git: (args, input) => git(args, root, input), writeCheckLog: checkTools.writeLog,
+      hasCommittedHelperFile: (revision, filename) => hasCommittedStoryHelperFile(git, revision, filename),
+      readHelperWorking: readWorkingStoryHelperFile,
       runCheck: (check, command) => runCheck(check, command, checkTools),
     }),
     // Stryker disable next-line BlockStatement: subprocess entry, checked by gates/test/integration/test-workflow-evidence.test.ts "runs real clean-worktree red, base and green checks and refuses malformed cache reuse"
