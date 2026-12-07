@@ -588,8 +588,11 @@ interface FixReplay {
 }
 
 function replayGitExecutable(): string {
-  for (const entry of (process.env.PATH ?? "").split(delimiter)) {
-    if (!isAbsolute(entry)) throw new Error("replay resolutions require an absolute Git search path");
+  const searchPath = process.env.PATH;
+  const invalidPath = "replay resolutions require an absolute Git search path";
+  if (searchPath === undefined || searchPath.length === 0) throw new Error(invalidPath);
+  for (const entry of searchPath.split(delimiter)) {
+    if (!isAbsolute(entry)) throw new Error(invalidPath);
     const candidate = join(entry, "git");
     try {
       accessSync(candidate, constants.X_OK);
