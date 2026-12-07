@@ -1,0 +1,5 @@
+# History fold phase-1 of codex/112-evidence-workflow-pin: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/codex/112-evidence-workflow-pin, c2d2b1eee5dcf63a3782b3b05e6e5a5fa1c3052a).
+d03d3b2489a1e7ed85f5d359237d08c3ce81f716 591552356da49e9bd3b5611cf0f65d79e2131ffa
+bd3b25ef294c7a615c10c57decb56ee247a96806 ddf20f2719818279804b175e379caa3059bfa91e
+453c1977bae6fa8d3fa07b9b2df7b8ee45015534 6647e3ed79bcad71c63afeb093d2011963d498ff
+c2d2b1eee5dcf63a3782b3b05e6e5a5fa1c3052a 285030ba497b34045e5861d2be33d3fcaf061a16

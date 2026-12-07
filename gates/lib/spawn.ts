@@ -11,6 +11,8 @@ export interface ToolRun {
   readonly exitCode: number | null;
   readonly stdout: string;
   readonly stderr: string;
+  /** PID of the tool process, excluding any workers it starts. */
+  readonly pid?: number | undefined;
 }
 
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/setup-offline.test.ts "exits 2 naming the missing package and pnpm run setup:online on an empty store, without the network"
@@ -30,7 +32,7 @@ export function runTool(command: string, args: readonly string[], cwd: string, e
     child.on("error", reject);
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/setup-offline.test.ts "exits 2 naming the missing package and pnpm run setup:online on an empty store, without the network"
     child.on("close", (exitCode) => {
-      resolve({ exitCode, stdout, stderr });
+      resolve({ exitCode, stdout, stderr, pid: child.pid });
     });
   });
 }

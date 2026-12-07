@@ -170,3 +170,18 @@ describe("packages/tokens/CHANGELOG.md: the pill tag's line height is a minor ch
     expect(section).toContain(flat(statement));
   });
 });
+
+// 045-manifest-dist-paths (#27, FR-011): the manifest's module paths and references are the shipped `dist/` files and
+// each element has a definition export, a MINOR change stated in one entry under Unreleased.
+describe("packages/elements/CHANGELOG.md: the manifest names the shipped modules (#27, FR-011)", () => {
+  /** The Unreleased entry for #27, flattened: from its bold lead to the next bold lead or heading. */
+  const entry = flat(/^\*\*[^\n]*#27[\s\S]*?(?=^\*\*|^## |(?![\s\S]))/m.exec(/^## Unreleased\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(read("CHANGELOG.md"))?.[1] ?? "")?.[0] ?? "");
+
+  it.each([
+    "(#27, MINOR)",
+    "every module `path` and module reference in `custom-elements.json` is now the shipped `dist/<name>.js` file instead of the source `src/<name>.ts`",
+    "each element has a `custom-element-definition` export",
+  ])("states in the entry for #27: %s", (statement) => {
+    expect(entry).toContain(flat(statement));
+  });
+});

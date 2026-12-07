@@ -5,6 +5,18 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
+**Shipped module paths in the manifest (#27, MINOR).** The manifest names the files the package ships: every module `path` and module
+reference in `custom-elements.json` is now the shipped `dist/<name>.js` file instead of the source `src/<name>.ts`, and
+each element has a `custom-element-definition` export for its tag, after the module's other exports. A reference to a source that does not
+exist makes the manifest generator fail.
+
+**Form-select submits before its first render (#59, PATCH).** Forms read the selected value immediately after
+connecting or resetting a named `ocelle-form-select` with its options already present.
+
+**Compact workflow node cards (#117, MINOR).** Opt into a full-face selection button with type or provider
+text, a decorative icon and an optional token tint using `presentation`, `typeLabel`, `icon` and `iconTint`.
+The card preserves the stable selection request, host-managed focus and ordered accessible step context.
+
 **Initials account trigger (#91, MINOR).** A named `ocelle-button` can display one or two caller-supplied initials using its reflected `initials` property. It retains the native keyboard and activation behavior in standalone and personal-rail use.
 
 **Shared chrome icons (#91, MINOR).** Named controls can now use the `inbox`, `history`, `settings`, `notifications` and `appearance` glyphs in their decorative icon slots.
@@ -24,6 +36,12 @@ Authors can connect, reassign and disconnect named outcomes by mouse, keyboard o
 `ocelle-workflow-canvas-connection-request`. The host supplies connection changes after accepting requests.
 Both modes show supplied outcome relationships, including named unpositioned destinations. Follow reuses host-owned
 reveal, and empty runs expose a named focus destination.
+
+**Directional routes and compact cards in the workflow canvas (#118, MINOR).** The dot grid follows the graph
+through pan and zoom, arrowheads show each connection's direction, and the canvas groups Zoom out, Fit and
+Zoom in in a dock. A `WorkflowCanvasNode` can opt into compact display with a type label, icon and icon tint.
+Detailed cards remain the default. Both presentations retain native selection and the controlled graph,
+position and viewport requests.
 
 **Responsive app frames and keyboard navigation are a MINOR addition (mission 015, #12).** Applications can share
 one shell across mission, project and personal screens. The shell measures its own width, presents the same
@@ -102,11 +120,22 @@ An enabled interactive `ocelle-pill-tag` truncates a text that does not fit with
 
 ### Added
 
+- **Single-link records (#90).** Set `layout="record"` on `ocelle-action-row` with a valid `href` for a full-row
+  native link with optional `trailing-text` and a localized `unread-label`. The current state emphasizes the title,
+  and unread adds its text to the accessible description without moving focus. These additions use the existing
+  `@ocelle/elements/ocelle-action-row.js` entry point.
 - **Selectable workflow steps (#72).** `ocelle-workflow-node` shows the supplied title, accountable role and
   outcomes, and sends `ocelle-workflow-node-select` with the stable step ID. The host owns selection and can
   coordinate Tab order with `selectionTabIndex`. Selected, waiting and invalid states can appear together.
   The optional `status` slot adds readable context for read-only run inspection.
   `@ocelle/elements/ocelle-workflow-node.js` registers the element as a standalone MINOR addition.
+
+- **App frame brand accessory (#109).** The optional `brand-accessory` slot in `ocelle-top-bar` and
+  `ocelle-app-shell` adds a host-owned badge beside the product name. Empty accessories reserve no space,
+  and the full product name remains available to assistive technology when visually truncated.
+
+- **Personal rail divider placement (#109).** The optional `divider-at-end` attribute and reflected
+  `dividerAtEnd` property place the divider one item gap above the bottom group in a populated vertical rail.
 
 - **Workflow reviewers can enter multiline decisions (#74).** `ocelle-form-textarea` supports native editing and
   validation, submits before its first render, and exposes accessible help and errors. Import
@@ -413,6 +442,15 @@ An enabled interactive `ocelle-pill-tag` truncates a text that does not fit with
 
 ### Fixed
 
+- **App frame chrome (#109).** The default top bar no longer draws a lower divider. Applications can draw
+  their own pane separators through the shell's public CSS parts.
+
+- **Selection control accessible names (#70).** Decorative SVG titles and images stay out of the accessibility
+  tree for options, tabs and segments. Selected tab panels inherit the corrected name.
+- `ocelle-dialog` and `ocelle-drawer` keep Shift+Tab out of closed disclosure panels when wrapping focus on WebKit 17.4 (#71).
+- **Action row accessible names (#69).** Decorative leading and trailing artwork stays out of the accessibility
+  tree in button and link modes. The visible title supplies the fallback name, and a blank moved host attribute
+  clears its stored override.
 - `ocelle-dialog` and `ocelle-drawer`: a link or other focusable element inside a closed `<details>` is no longer
   counted as a Tab stop, so Tab from the summary of a closed `<details>` at the end of the panel wraps to the panel's
   first stop instead of leaving the dialog (op 022, #57).

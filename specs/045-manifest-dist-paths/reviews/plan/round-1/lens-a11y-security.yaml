@@ -1,0 +1,42 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: a11y-security
+# Checked and found clean (no finding):
+# - Accessibility (WCAG 2.2 AA, themes, forced colours, shadow-root ID references, keyboard models, focus, target
+#   sizes, reduced motion): the feature changes no element, token, style or story (plan § Constitution check, "no
+#   element, token, style or story changes"); the only shipped changes are custom-elements.json, CHANGELOG.md and one
+#   README sentence. Nothing to review under Principle III.
+# - Strict CSP and no I/O from elements (Principle IV, I): no element source changes; the generator and gate are Node
+#   build tooling that read the local source only (FR-003 "reads the source only"); no network request is added.
+# - Supply chain: no new dependency (plan § Technical context); root package.json:36 pins
+#   @custom-elements-manifest/analyzer 0.11.0 exactly and :55 typescript 6.0.3. The FR-013 test runs
+#   `pnpm pack --dry-run`; packages/elements/package.json has no prepack/prepare/postpack script, so packing runs no
+#   lifecycle code beyond the existing build (packages/elements/test/build/package-build.ts).
+# - No symlink under packages/elements/src (`find packages/elements/src -type l` is empty), so existsSync following a
+#   link out of src/ is not a present risk.
+# - Published-surface exposure: the new paths name files already in `files: ["dist", ...]`; no new file is published
+#   and package.json is unchanged (FR-012). The internal-base paths (dist/form-control.js, dist/overlay.js) are not
+#   importable by package name, which the spec accepts (Edge Cases § Internal bases).
+findings:
+  - id: PLAN-A11Y-SECURITY-1-001
+    severity: 2
+    title: "The containment rule (no path outside src/) is tested for the ./ form only; the src/ and /src/ forms can escape through '..' untested"
+    evidence:
+      - artifact: "plan.md § Phase 1 Red: \"errors for `../outside.ts`, a missing source and a non-`.ts` reference\" — the only escape fixture is a ./-relative one; contracts/manifest-paths.md plant `break-outside-reference` likewise uses `../outside.ts`"
+      - artifact: "research.md § R-02: \"A result that does not start with `src/`, does not end with `.ts` ... is an `Error`\" — the prefix check is only safe if it runs on the normalised path, for all three forms"
+      - code: "probe: node path.posix.normalize — 'src/../x.ts' -> 'x.ts'; '/src/../../etc/x.ts' (leading / stripped) -> '../etc/x.ts'; './../../src/x.ts' from src/ -> '../src/x.ts'. The un-normalised strings 'src/../x.ts' and '/src/../../etc/x.ts' both start with src/ (after the slash) and end with .ts, so an implementation that checks the prefix before normalising, or normalises only the ./ form, passes them."
+      - code: "contracts/manifest-paths.md § generate: exists = (source) => existsSync(join(root, \"packages/elements\", source)) — node's join normalises '..', so for 'src/../../../../etc/x.ts' the predicate probes a file outside the package, and if it exists the generator would write dist/../../../../etc/x.js into the published manifest"
+    claim: |
+      FR-003 is the feature's only safety property on paths: a reference must never resolve outside the element
+      source, and must never be written as a guessed path into a manifest that third-party tools (IDE plugins,
+      wrapper generators) follow and may load. The plan tests that property only for the `./` form. For the `src/`
+      and `/src/` forms, a missing or misplaced normalisation, or a prefix check run on the raw string, would let a
+      `..` reference pass the "starts with src/" test, have its existence probed outside packages/elements by the
+      injected predicate, and be emitted as `dist/../…`. No planned unit test or plant fails on that, so mutation
+      testing cannot kill the mutant that drops normalisation for those forms (plan § Risks names only the `./`
+      branch). Today's analyzer output never contains such a reference, which is why the gap would go unnoticed
+      until it mattered.
+    remedies:
+      - "plan.md § Phase 1 Red and contracts/manifest-paths.md: add shippedPath error fixtures for every form escaping through '..' — `src/../x.ts`, `/src/../../x.ts`, `./../../src/x.ts` from `src/a.ts` — each asserting it throws naming the reference and that the exists predicate is never called with a path outside `src/` (a recording predicate in the fixture); state in the contract that normalisation precedes both the prefix check and the existence call for all three forms."

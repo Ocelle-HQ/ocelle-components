@@ -13,6 +13,9 @@ import type { Ran } from "./workspace.ts";
 // measurements; the wide tables' scrollable-region-focusable is gone with their tabindex="0" (T057). Mission 019's
 // plan.md § Complexity Tracking adds the data table's 74 rows (019 phase 1, operator decision (a) at the stop T022).
 const timeout = 600_000;
+// The full repository audit reached 600 seconds in the hosted Phase 2 diagnostic (840 story-themes at that time).
+// The unlabelled-button audit adds its fixture in both themes, so give both full audits the same margin.
+const repositoryAuditTimeout = 900_000;
 const fixtures = join(repo, "gates/test/fixtures/axe");
 
 afterEach(cleanUp);
@@ -106,13 +109,13 @@ const excepted: readonly string[] = [...proseAndCodeBlock, ...dataTable, ...list
 
 describe("axe gate (gates/bin/axe.ts)", () => {
   it(
-    "audits the repository's 862 story-themes and exits 0, the Prose document's ten, the overflowing code-block stories' thirty-six, the scrolling listbox story's twelve and the data table stories' seventy-four color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029; 014 FR-051)",
+    "audits the repository's 896 story-themes and exits 0, the Prose document's ten, the overflowing code-block stories' thirty-six, the scrolling listbox story's twelve and the data table stories' seventy-four color-contrast-incomplete nodes excepted and no other result (US3 scenarios 1 and 5, FR-029; 014 FR-051)",
     async () => {
       const at = await root("repository");
       const ran = await gate(at);
-      expect(ran).toEqual({ code: 0, stdout: ["axe: 862 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted)"], stderr: excepted });
+      expect(ran).toEqual({ code: 0, stdout: ["axe: 896 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted)"], stderr: excepted });
     },
-    timeout,
+    repositoryAuditTimeout,
   );
 
   it(
@@ -122,11 +125,11 @@ describe("axe gate (gates/bin/axe.ts)", () => {
       const ran = await gate(at);
       expect(ran).toEqual({
         code: 1,
-        stdout: ["unlabelled--button/light: axe: button-name: critical: #plant-unlabelled", "unlabelled--button/dark: axe: button-name: critical: #plant-unlabelled", "axe: 2 findings in 864 story-theme runs"],
+        stdout: ["unlabelled--button/light: axe: button-name: critical: #plant-unlabelled", "unlabelled--button/dark: axe: button-name: critical: #plant-unlabelled", "axe: 2 findings in 898 story-theme runs"],
         stderr: excepted,
       });
     },
-    timeout,
+    repositoryAuditTimeout,
   );
 
   it(

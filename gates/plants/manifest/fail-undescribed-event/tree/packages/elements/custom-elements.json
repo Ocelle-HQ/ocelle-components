@@ -19,7 +19,7 @@
               }
             },
             {
-              "description": "Moved onto the inner control: the ids, space-separated, of the elements that describe the row, resolved in the host's own tree; it replaces the description and tags slots' description; an empty value clears it.",
+              "description": "Moved onto the inner control: the ids, space-separated, of the elements that describe the row, resolved in the host's own tree; it replaces the supporting description; an empty value clears it.",
               "name": "aria-describedby",
               "type": {
                 "text": "string"
@@ -80,11 +80,11 @@
             },
             {
               "default": "undefined",
-              "description": "`row` (icon, title and description, then the tags and the trailing icon, on one line; the tags and the trailing\nicon move to a second line together when the line cannot hold them) or `card`; absent or any other value renders\n`row`. Reflected.",
+              "description": "`row` (icon, title and description, then the tags and the trailing icon, on one line; the tags and the trailing\nicon move to a second line together when the line cannot hold them), `card`, or `record` for a valid link.\nAbsent or any other value renders `row`. Reflected.",
               "fieldName": "layout",
               "name": "layout",
               "type": {
-                "text": "\"row\" | \"card\" | undefined"
+                "text": "\"row\" | \"card\" | \"record\" | undefined"
               }
             },
             {
@@ -134,11 +134,20 @@
             },
             {
               "default": "undefined",
-              "description": "`page` or `true`: the row is the current item, reported as `aria-current` with that value on the inner control and\ndrawn with the current mark (an `--ocelle-color-accent-low` surface, `--ocelle-color-chrome-hover` on chrome, and\na bar in `--ocelle-color-current` at the inline start, apart from the focus ring), which stays on hover; absent or\nany other value is not current. Reflected.",
+              "description": "`page` or `true`: the row is the current item, reported as `aria-current` with that value on the inner control and\ndrawn with an inline-start bar in `--ocelle-color-current`. A record link also emphasizes the title and keeps the\nshared resting and hover surface. Other layouts use `--ocelle-color-accent-low`, or `--ocelle-color-chrome-hover`\non chrome, for the current surface. Absent or any other value is not current. Reflected.",
               "fieldName": "current",
               "name": "current",
               "type": {
                 "text": "\"page\" | \"true\" | undefined"
+              }
+            },
+            {
+              "default": "undefined",
+              "description": "A nonblank localized description that shows the record link's unread mark. Reflected as `unread-label`.",
+              "fieldName": "unreadLabel",
+              "name": "unread-label",
+              "type": {
+                "text": "string | undefined"
               }
             },
             {
@@ -180,7 +189,7 @@
           ],
           "cssProperties": [],
           "customElement": true,
-          "description": "An activatable row: a leading icon, a title, a description, tags and a trailing icon, activated by pointer or\nkeyboard with one `ocelle-action-row-activate` event that carries the row's id; a row or a card, bordered or flush,\non the ground the host states, a link with `href`, the current item of a list and an unavailable item.",
+          "description": "An activatable row: a leading icon, a title, a description, tags and a trailing icon, activated by pointer or\nkeyboard with one `ocelle-action-row-activate` event that carries the row's id; a row or a card, bordered or flush,\non the ground the host states, a link with `href`, the current item of a list and an unavailable item.\nA record link can also show plain end text and an unread mark with a localized description.",
           "events": [
             {
               "description": "Dispatched from the element on each activation (a pointer click, Enter, Space in button mode, `click()`), before a link's navigation; bubbles, composed and cancelable, `detail` `{ rowId }`, the current `row-id` or `\"\"`; `preventDefault()` cancels a link's navigation. Not dispatched for a Ctrl, Meta, Shift or Alt click or a middle click in link mode, nor while the row is unavailable.",
@@ -218,13 +227,13 @@
             {
               "attribute": "layout",
               "default": "undefined",
-              "description": "`row` (icon, title and description, then the tags and the trailing icon, on one line; the tags and the trailing\nicon move to a second line together when the line cannot hold them) or `card`; absent or any other value renders\n`row`. Reflected.",
+              "description": "`row` (icon, title and description, then the tags and the trailing icon, on one line; the tags and the trailing\nicon move to a second line together when the line cannot hold them), `card`, or `record` for a valid link.\nAbsent or any other value renders `row`. Reflected.",
               "kind": "field",
               "name": "layout",
               "privacy": "public",
               "reflects": true,
               "type": {
-                "text": "\"row\" | \"card\" | undefined"
+                "text": "\"row\" | \"card\" | \"record\" | undefined"
               }
             },
             {
@@ -290,13 +299,25 @@
             {
               "attribute": "current",
               "default": "undefined",
-              "description": "`page` or `true`: the row is the current item, reported as `aria-current` with that value on the inner control and\ndrawn with the current mark (an `--ocelle-color-accent-low` surface, `--ocelle-color-chrome-hover` on chrome, and\na bar in `--ocelle-color-current` at the inline start, apart from the focus ring), which stays on hover; absent or\nany other value is not current. Reflected.",
+              "description": "`page` or `true`: the row is the current item, reported as `aria-current` with that value on the inner control and\ndrawn with an inline-start bar in `--ocelle-color-current`. A record link also emphasizes the title and keeps the\nshared resting and hover surface. Other layouts use `--ocelle-color-accent-low`, or `--ocelle-color-chrome-hover`\non chrome, for the current surface. Absent or any other value is not current. Reflected.",
               "kind": "field",
               "name": "current",
               "privacy": "public",
               "reflects": true,
               "type": {
                 "text": "\"page\" | \"true\" | undefined"
+              }
+            },
+            {
+              "attribute": "unread-label",
+              "default": "undefined",
+              "description": "A nonblank localized description that shows the record link's unread mark. Reflected as `unread-label`.",
+              "kind": "field",
+              "name": "unreadLabel",
+              "privacy": "public",
+              "reflects": true,
+              "type": {
+                "text": "string | undefined"
               }
             },
             {
@@ -337,7 +358,7 @@
           "name": "OcelleActionRow",
           "slots": [
             {
-              "description": "The title: the row's accessible name; the description, the tags and the trailing content never join it.",
+              "description": "The title: the row's accessible name; supporting text and trailing artwork never join it.",
               "name": ""
             },
             {
@@ -355,6 +376,10 @@
             {
               "description": "One icon at the end of the row (the slot convention), for example `arrow-end`.",
               "name": "trailing"
+            },
+            {
+              "description": "Plain end-aligned record text. It follows the description and tags in the accessible description.",
+              "name": "trailing-text"
             }
           ],
           "superclass": {
@@ -367,15 +392,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-action-row.ts",
+            "module": "dist/ocelle-action-row.js",
             "name": "OcelleActionRow"
           },
           "kind": "js",
           "name": "OcelleActionRow"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-action-row.js",
+            "name": "OcelleActionRow"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-action-row"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-action-row.ts"
+      "path": "dist/ocelle-action-row.js"
     },
     {
       "declarations": [
@@ -656,6 +689,10 @@
               "name": "skip-link"
             },
             {
+              "description": "Optional content shown beside the top bar's product name.",
+              "name": "brand-accessory"
+            },
+            {
               "description": "The top bar's host-owned actions.",
               "name": "actions"
             },
@@ -682,15 +719,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-app-shell.ts",
+            "module": "dist/ocelle-app-shell.js",
             "name": "OcelleAppShell"
           },
           "kind": "js",
           "name": "OcelleAppShell"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-app-shell.js",
+            "name": "OcelleAppShell"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-app-shell"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-app-shell.ts"
+      "path": "dist/ocelle-app-shell.js"
     },
     {
       "declarations": [
@@ -779,15 +824,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-brand-mark.ts",
+            "module": "dist/ocelle-brand-mark.js",
             "name": "OcelleBrandMark"
           },
           "kind": "js",
           "name": "OcelleBrandMark"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-brand-mark.js",
+            "name": "OcelleBrandMark"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-brand-mark"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-brand-mark.ts"
+      "path": "dist/ocelle-brand-mark.js"
     },
     {
       "declarations": [
@@ -861,15 +914,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-breadcrumbs.ts",
+            "module": "dist/ocelle-breadcrumbs.js",
             "name": "OcelleBreadcrumbs"
           },
           "kind": "js",
           "name": "OcelleBreadcrumbs"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-breadcrumbs.js",
+            "name": "OcelleBreadcrumbs"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-breadcrumbs"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-breadcrumbs.ts"
+      "path": "dist/ocelle-breadcrumbs.js"
     },
     {
       "declarations": [
@@ -1319,15 +1380,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-button.ts",
+            "module": "dist/ocelle-button.js",
             "name": "OcelleButton"
           },
           "kind": "js",
           "name": "OcelleButton"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-button.js",
+            "name": "OcelleButton"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-button"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-button.ts"
+      "path": "dist/ocelle-button.js"
     },
     {
       "declarations": [
@@ -1405,15 +1474,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-card.ts",
+            "module": "dist/ocelle-card.js",
             "name": "OcelleCard"
           },
           "kind": "js",
           "name": "OcelleCard"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-card.js",
+            "name": "OcelleCard"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-card"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-card.ts"
+      "path": "dist/ocelle-card.js"
     },
     {
       "declarations": [
@@ -1511,15 +1588,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-code-block.ts",
+            "module": "dist/ocelle-code-block.js",
             "name": "OcelleCodeBlock"
           },
           "kind": "js",
           "name": "OcelleCodeBlock"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-code-block.js",
+            "name": "OcelleCodeBlock"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-code-block"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-code-block.ts"
+      "path": "dist/ocelle-code-block.js"
     },
     {
       "declarations": [
@@ -1579,15 +1664,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-context-sidebar.ts",
+            "module": "dist/ocelle-context-sidebar.js",
             "name": "OcelleContextSidebar"
           },
           "kind": "js",
           "name": "OcelleContextSidebar"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-context-sidebar.js",
+            "name": "OcelleContextSidebar"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-context-sidebar"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-context-sidebar.ts"
+      "path": "dist/ocelle-context-sidebar.js"
     },
     {
       "declarations": [
@@ -1731,15 +1824,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-copy-field.ts",
+            "module": "dist/ocelle-copy-field.js",
             "name": "OcelleCopyField"
           },
           "kind": "js",
           "name": "OcelleCopyField"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-copy-field.js",
+            "name": "OcelleCopyField"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-copy-field"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-copy-field.ts"
+      "path": "dist/ocelle-copy-field.js"
     },
     {
       "declarations": [
@@ -1854,15 +1955,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-data-table.ts",
+            "module": "dist/ocelle-data-table.js",
             "name": "OcelleDataTable"
           },
           "kind": "js",
           "name": "OcelleDataTable"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-data-table.js",
+            "name": "OcelleDataTable"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-data-table"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-data-table.ts"
+      "path": "dist/ocelle-data-table.js"
     },
     {
       "declarations": [
@@ -1873,7 +1982,7 @@
               "description": "Whether the overlay is shown, modally in the top layer; setting it shows or closes the overlay, and the overlay\nsets it to false whenever it closes. Reflected.",
               "fieldName": "open",
               "inheritedFrom": {
-                "module": "src/overlay.ts",
+                "module": "dist/overlay.js",
                 "name": "OcelleOverlay"
               },
               "name": "open",
@@ -1886,7 +1995,7 @@
               "description": "The overlay's heading and accessible name; a host `aria-label` names it instead when present. A label is required.",
               "fieldName": "label",
               "inheritedFrom": {
-                "module": "src/overlay.ts",
+                "module": "dist/overlay.js",
                 "name": "OcelleOverlay"
               },
               "name": "label",
@@ -1899,7 +2008,7 @@
               "description": "The accessible name of the close control, in the host's language.",
               "fieldName": "closeLabel",
               "inheritedFrom": {
-                "module": "src/overlay.ts",
+                "module": "dist/overlay.js",
                 "name": "OcelleOverlay"
               },
               "name": "close-label",
@@ -1961,7 +2070,7 @@
               "default": "false",
               "description": "Whether the overlay is shown, modally in the top layer; setting it shows or closes the overlay, and the overlay\nsets it to false whenever it closes. Reflected.",
               "inheritedFrom": {
-                "module": "src/overlay.ts",
+                "module": "dist/overlay.js",
                 "name": "OcelleOverlay"
               },
               "kind": "field",
@@ -1977,7 +2086,7 @@
               "default": "undefined",
               "description": "The overlay's heading and accessible name; a host `aria-label` names it instead when present. A label is required.",
               "inheritedFrom": {
-                "module": "src/overlay.ts",
+                "module": "dist/overlay.js",
                 "name": "OcelleOverlay"
               },
               "kind": "field",
@@ -1992,7 +2101,7 @@
               "default": "\"Close\"",
               "description": "The accessible name of the close control, in the host's language.",
               "inheritedFrom": {
-                "module": "src/overlay.ts",
+                "module": "dist/overlay.js",
                 "name": "OcelleOverlay"
               },
               "kind": "field",
@@ -2015,7 +2124,7 @@
             }
           ],
           "superclass": {
-            "module": "/src/overlay.ts",
+            "module": "dist/overlay.js",
             "name": "OcelleOverlay"
           },
           "tagName": "ocelle-dialog"
@@ -2024,15 +2133,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-dialog.ts",
+            "module": "dist/ocelle-dialog.js",
             "name": "OcelleDialog"
           },
           "kind": "js",
           "name": "OcelleDialog"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-dialog.js",
+            "name": "OcelleDialog"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-dialog"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-dialog.ts"
+      "path": "dist/ocelle-dialog.js"
     },
     {
       "declarations": [
@@ -2212,15 +2329,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-disclosure.ts",
+            "module": "dist/ocelle-disclosure.js",
             "name": "OcelleDisclosure"
           },
           "kind": "js",
           "name": "OcelleDisclosure"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-disclosure.js",
+            "name": "OcelleDisclosure"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-disclosure"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-disclosure.ts"
+      "path": "dist/ocelle-disclosure.js"
     },
     {
       "declarations": [
@@ -2258,7 +2383,7 @@
               "description": "Whether the overlay is shown, modally in the top layer; setting it shows or closes the overlay, and the overlay\nsets it to false whenever it closes. Reflected.",
               "fieldName": "open",
               "inheritedFrom": {
-                "module": "src/overlay.ts",
+                "module": "dist/overlay.js",
                 "name": "OcelleOverlay"
               },
               "name": "open",
@@ -2271,7 +2396,7 @@
               "description": "The overlay's heading and accessible name; a host `aria-label` names it instead when present. A label is required.",
               "fieldName": "label",
               "inheritedFrom": {
-                "module": "src/overlay.ts",
+                "module": "dist/overlay.js",
                 "name": "OcelleOverlay"
               },
               "name": "label",
@@ -2284,7 +2409,7 @@
               "description": "The accessible name of the close control, in the host's language.",
               "fieldName": "closeLabel",
               "inheritedFrom": {
-                "module": "src/overlay.ts",
+                "module": "dist/overlay.js",
                 "name": "OcelleOverlay"
               },
               "name": "close-label",
@@ -2377,7 +2502,7 @@
               "default": "false",
               "description": "Whether the overlay is shown, modally in the top layer; setting it shows or closes the overlay, and the overlay\nsets it to false whenever it closes. Reflected.",
               "inheritedFrom": {
-                "module": "src/overlay.ts",
+                "module": "dist/overlay.js",
                 "name": "OcelleOverlay"
               },
               "kind": "field",
@@ -2393,7 +2518,7 @@
               "default": "undefined",
               "description": "The overlay's heading and accessible name; a host `aria-label` names it instead when present. A label is required.",
               "inheritedFrom": {
-                "module": "src/overlay.ts",
+                "module": "dist/overlay.js",
                 "name": "OcelleOverlay"
               },
               "kind": "field",
@@ -2408,7 +2533,7 @@
               "default": "\"Close\"",
               "description": "The accessible name of the close control, in the host's language.",
               "inheritedFrom": {
-                "module": "src/overlay.ts",
+                "module": "dist/overlay.js",
                 "name": "OcelleOverlay"
               },
               "kind": "field",
@@ -2431,7 +2556,7 @@
             }
           ],
           "superclass": {
-            "module": "/src/overlay.ts",
+            "module": "dist/overlay.js",
             "name": "OcelleOverlay"
           },
           "tagName": "ocelle-drawer"
@@ -2440,15 +2565,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-drawer.ts",
+            "module": "dist/ocelle-drawer.js",
             "name": "OcelleDrawer"
           },
           "kind": "js",
           "name": "OcelleDrawer"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-drawer.js",
+            "name": "OcelleDrawer"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-drawer"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-drawer.ts"
+      "path": "dist/ocelle-drawer.js"
     },
     {
       "declarations": [
@@ -2522,15 +2655,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-empty-state.ts",
+            "module": "dist/ocelle-empty-state.js",
             "name": "OcelleEmptyState"
           },
           "kind": "js",
           "name": "OcelleEmptyState"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-empty-state.js",
+            "name": "OcelleEmptyState"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-empty-state"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-empty-state.ts"
+      "path": "dist/ocelle-empty-state.js"
     },
     {
       "declarations": [
@@ -2587,15 +2728,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-event-timeline.ts",
+            "module": "dist/ocelle-event-timeline.js",
             "name": "OcelleEventTimeline"
           },
           "kind": "js",
           "name": "OcelleEventTimeline"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-event-timeline.js",
+            "name": "OcelleEventTimeline"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-event-timeline"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-event-timeline.ts"
+      "path": "dist/ocelle-event-timeline.js"
     },
     {
       "declarations": [
@@ -2652,15 +2801,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-evidence-chain.ts",
+            "module": "dist/ocelle-evidence-chain.js",
             "name": "OcelleEvidenceChain"
           },
           "kind": "js",
           "name": "OcelleEvidenceChain"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-evidence-chain.js",
+            "name": "OcelleEvidenceChain"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-evidence-chain"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-evidence-chain.ts"
+      "path": "dist/ocelle-evidence-chain.js"
     },
     {
       "declarations": [
@@ -2739,15 +2896,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-evidence-step.ts",
+            "module": "dist/ocelle-evidence-step.js",
             "name": "OcelleEvidenceStep"
           },
           "kind": "js",
           "name": "OcelleEvidenceStep"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-evidence-step.js",
+            "name": "OcelleEvidenceStep"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-evidence-step"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-evidence-step.ts"
+      "path": "dist/ocelle-evidence-step.js"
     },
     {
       "declarations": [
@@ -2835,15 +3000,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-fact.ts",
+            "module": "dist/ocelle-fact.js",
             "name": "OcelleFact"
           },
           "kind": "js",
           "name": "OcelleFact"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-fact.js",
+            "name": "OcelleFact"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-fact"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-fact.ts"
+      "path": "dist/ocelle-fact.js"
     },
     {
       "declarations": [
@@ -2943,15 +3116,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-facts.ts",
+            "module": "dist/ocelle-facts.js",
             "name": "OcelleFacts"
           },
           "kind": "js",
           "name": "OcelleFacts"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-facts.js",
+            "name": "OcelleFacts"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-facts"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-facts.ts"
+      "path": "dist/ocelle-facts.js"
     },
     {
       "declarations": [
@@ -3069,7 +3250,7 @@
               "description": "The name the value is submitted under; without one the value is not in the form data. Reflected.",
               "fieldName": "name",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "name",
@@ -3082,7 +3263,7 @@
               "description": "The visible label, drawn above the control; it names the control after any external `<label>`. Reflected.",
               "fieldName": "label",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "label",
@@ -3095,7 +3276,7 @@
               "description": "The description, drawn under the label and the control's accessible description. Reflected.",
               "fieldName": "description",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "description",
@@ -3108,7 +3289,7 @@
               "description": "The error the host sets: shown under the control, it marks the control invalid for assistive technology, is added\nto its description and is announced politely once each time it changes to a new text; it does not block\nsubmission. Whitespace is collapsed and trimmed. Reflected.",
               "fieldName": "error",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "error",
@@ -3121,7 +3302,7 @@
               "description": "Whether a value is required, as the native constraint. Reflected.",
               "fieldName": "required",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "required",
@@ -3134,7 +3315,7 @@
               "description": "Whether the control is disabled: not focusable, not editable and not in the form data. Reflected.",
               "fieldName": "disabled",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "disabled",
@@ -3312,7 +3493,7 @@
               "default": "\"\"",
               "description": "The name the value is submitted under; without one the value is not in the form data. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3328,7 +3509,7 @@
               "default": "\"\"",
               "description": "The visible label, drawn above the control; it names the control after any external `<label>`. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3344,7 +3525,7 @@
               "default": "\"\"",
               "description": "The description, drawn under the label and the control's accessible description. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3360,7 +3541,7 @@
               "default": "\"\"",
               "description": "The error the host sets: shown under the control, it marks the control invalid for assistive technology, is added\nto its description and is announced politely once each time it changes to a new text; it does not block\nsubmission. Whitespace is collapsed and trimmed. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3376,7 +3557,7 @@
               "default": "false",
               "description": "Whether a value is required, as the native constraint. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3392,7 +3573,7 @@
               "default": "false",
               "description": "Whether the control is disabled: not focusable, not editable and not in the form data. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3407,7 +3588,7 @@
               "default": "\"\"",
               "description": "The current value: what the user typed or chose, or what a script, a reset or a restore set. Not reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3419,7 +3600,7 @@
             {
               "description": "The form the control belongs to, or null, as a native control's.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3432,7 +3613,7 @@
             {
               "description": "The `<label>` elements associated with the control, as a native control's.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3445,7 +3626,7 @@
             {
               "description": "The control's validity, the native control's constraint validation.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3458,7 +3639,7 @@
             {
               "description": "The browser's validation message for the native control, or empty when it is valid.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3471,7 +3652,7 @@
             {
               "description": "Whether the control takes part in constraint validation.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3484,7 +3665,7 @@
             {
               "description": "Whether the control satisfies its constraints; when not, it fires `invalid` at the host.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "method",
@@ -3498,7 +3679,7 @@
             {
               "description": "As `checkValidity()`, and when invalid the browser focuses the native control and shows its message.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "method",
@@ -3512,7 +3693,7 @@
             {
               "description": "Focuses the native control; the host is not a tab stop of its own.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "method",
@@ -3536,7 +3717,7 @@
           "name": "OcelleFormInput",
           "slots": [],
           "superclass": {
-            "module": "/src/form-control.ts",
+            "module": "dist/form-control.js",
             "name": "FormControl"
           },
           "tagName": "ocelle-form-input"
@@ -3545,15 +3726,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-form-input.ts",
+            "module": "dist/ocelle-form-input.js",
             "name": "OcelleFormInput"
           },
           "kind": "js",
           "name": "OcelleFormInput"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-form-input.js",
+            "name": "OcelleFormInput"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-form-input"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-form-input.ts"
+      "path": "dist/ocelle-form-input.js"
     },
     {
       "declarations": [
@@ -3564,7 +3753,7 @@
               "description": "The name the value is submitted under; without one the value is not in the form data. Reflected.",
               "fieldName": "name",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "name",
@@ -3577,7 +3766,7 @@
               "description": "The visible label, drawn above the control; it names the control after any external `<label>`. Reflected.",
               "fieldName": "label",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "label",
@@ -3590,7 +3779,7 @@
               "description": "The description, drawn under the label and the control's accessible description. Reflected.",
               "fieldName": "description",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "description",
@@ -3603,7 +3792,7 @@
               "description": "The error the host sets: shown under the control, it marks the control invalid for assistive technology, is added\nto its description and is announced politely once each time it changes to a new text; it does not block\nsubmission. Whitespace is collapsed and trimmed. Reflected.",
               "fieldName": "error",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "error",
@@ -3616,7 +3805,7 @@
               "description": "Whether a value is required, as the native constraint. Reflected.",
               "fieldName": "required",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "required",
@@ -3629,7 +3818,7 @@
               "description": "Whether the control is disabled: not focusable, not editable and not in the form data. Reflected.",
               "fieldName": "disabled",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "disabled",
@@ -3674,7 +3863,7 @@
               "default": "\"\"",
               "description": "The current choice: the value of the option the user chose, or that a script, a reset or a restore selected; a\nvalue no option has selects nothing and reads `\"\"`. Not reflected; a host `value` attribute is ignored.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3688,7 +3877,7 @@
               "default": "\"\"",
               "description": "The name the value is submitted under; without one the value is not in the form data. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3704,7 +3893,7 @@
               "default": "\"\"",
               "description": "The visible label, drawn above the control; it names the control after any external `<label>`. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3720,7 +3909,7 @@
               "default": "\"\"",
               "description": "The description, drawn under the label and the control's accessible description. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3736,7 +3925,7 @@
               "default": "\"\"",
               "description": "The error the host sets: shown under the control, it marks the control invalid for assistive technology, is added\nto its description and is announced politely once each time it changes to a new text; it does not block\nsubmission. Whitespace is collapsed and trimmed. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3752,7 +3941,7 @@
               "default": "false",
               "description": "Whether a value is required, as the native constraint. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3768,7 +3957,7 @@
               "default": "false",
               "description": "Whether the control is disabled: not focusable, not editable and not in the form data. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3782,7 +3971,7 @@
             {
               "description": "The form the control belongs to, or null, as a native control's.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3795,7 +3984,7 @@
             {
               "description": "The `<label>` elements associated with the control, as a native control's.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3808,7 +3997,7 @@
             {
               "description": "The control's validity, the native control's constraint validation.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3821,7 +4010,7 @@
             {
               "description": "The browser's validation message for the native control, or empty when it is valid.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3834,7 +4023,7 @@
             {
               "description": "Whether the control takes part in constraint validation.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -3847,7 +4036,7 @@
             {
               "description": "Whether the control satisfies its constraints; when not, it fires `invalid` at the host.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "method",
@@ -3861,7 +4050,7 @@
             {
               "description": "As `checkValidity()`, and when invalid the browser focuses the native control and shows its message.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "method",
@@ -3875,7 +4064,7 @@
             {
               "description": "Focuses the native control; the host is not a tab stop of its own.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "method",
@@ -3899,7 +4088,7 @@
           "name": "OcelleFormSelect",
           "slots": [],
           "superclass": {
-            "module": "/src/form-control.ts",
+            "module": "dist/form-control.js",
             "name": "FormControl"
           },
           "tagName": "ocelle-form-select"
@@ -3908,15 +4097,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-form-select.ts",
+            "module": "dist/ocelle-form-select.js",
             "name": "OcelleFormSelect"
           },
           "kind": "js",
           "name": "OcelleFormSelect"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-form-select.js",
+            "name": "OcelleFormSelect"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-form-select"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-form-select.ts"
+      "path": "dist/ocelle-form-select.js"
     },
     {
       "declarations": [
@@ -3935,7 +4132,7 @@
               "description": "The name the value is submitted under; without one the value is not in the form data. Reflected.",
               "fieldName": "name",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "name",
@@ -3948,7 +4145,7 @@
               "description": "Whether a value is required, as the native constraint. Reflected.",
               "fieldName": "required",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "required",
@@ -3961,7 +4158,7 @@
               "description": "Whether the control is disabled: not focusable, not editable and not in the form data. Reflected.",
               "fieldName": "disabled",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "disabled",
@@ -3983,7 +4180,7 @@
               "description": "The visible label, drawn above the control; it names the control after any external `<label>`. Reflected.",
               "fieldName": "label",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "label",
@@ -3996,7 +4193,7 @@
               "description": "The description, drawn under the label and the control's accessible description. Reflected.",
               "fieldName": "description",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "description",
@@ -4009,7 +4206,7 @@
               "description": "The error the host sets: shown under the control, it marks the control invalid for assistive technology, is added\nto its description and is announced politely once each time it changes to a new text; it does not block\nsubmission. Whitespace is collapsed and trimmed. Reflected.",
               "fieldName": "error",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "name": "error",
@@ -4065,7 +4262,7 @@
               "default": "\"\"",
               "description": "The current value: what the user typed or chose, or what a script, a reset or a restore set. Not reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -4079,7 +4276,7 @@
               "default": "\"\"",
               "description": "The name the value is submitted under; without one the value is not in the form data. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -4095,7 +4292,7 @@
               "default": "false",
               "description": "Whether a value is required, as the native constraint. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -4111,7 +4308,7 @@
               "default": "false",
               "description": "Whether the control is disabled: not focusable, not editable and not in the form data. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -4127,7 +4324,7 @@
               "default": "\"\"",
               "description": "The visible label, drawn above the control; it names the control after any external `<label>`. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -4143,7 +4340,7 @@
               "default": "\"\"",
               "description": "The description, drawn under the label and the control's accessible description. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -4159,7 +4356,7 @@
               "default": "\"\"",
               "description": "The error the host sets: shown under the control, it marks the control invalid for assistive technology, is added\nto its description and is announced politely once each time it changes to a new text; it does not block\nsubmission. Whitespace is collapsed and trimmed. Reflected.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -4173,7 +4370,7 @@
             {
               "description": "The form the control belongs to, or null, as a native control's.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -4186,7 +4383,7 @@
             {
               "description": "The `<label>` elements associated with the control, as a native control's.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -4199,7 +4396,7 @@
             {
               "description": "The control's validity, the native control's constraint validation.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -4212,7 +4409,7 @@
             {
               "description": "The browser's validation message for the native control, or empty when it is valid.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -4225,7 +4422,7 @@
             {
               "description": "Whether the control takes part in constraint validation.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "field",
@@ -4238,7 +4435,7 @@
             {
               "description": "Whether the control satisfies its constraints; when not, it fires `invalid` at the host.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "method",
@@ -4252,7 +4449,7 @@
             {
               "description": "As `checkValidity()`, and when invalid the browser focuses the native control and shows its message.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "method",
@@ -4266,7 +4463,7 @@
             {
               "description": "Focuses the native control; the host is not a tab stop of its own.",
               "inheritedFrom": {
-                "module": "src/form-control.ts",
+                "module": "dist/form-control.js",
                 "name": "FormControl"
               },
               "kind": "method",
@@ -4290,7 +4487,7 @@
           "name": "OcelleFormTextarea",
           "slots": [],
           "superclass": {
-            "module": "/src/form-control.ts",
+            "module": "dist/form-control.js",
             "name": "FormControl"
           },
           "tagName": "ocelle-form-textarea"
@@ -4299,15 +4496,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-form-textarea.ts",
+            "module": "dist/ocelle-form-textarea.js",
             "name": "OcelleFormTextarea"
           },
           "kind": "js",
           "name": "OcelleFormTextarea"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-form-textarea.js",
+            "name": "OcelleFormTextarea"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-form-textarea"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-form-textarea.ts"
+      "path": "dist/ocelle-form-textarea.js"
     },
     {
       "declarations": [
@@ -4375,7 +4580,7 @@
       "exports": [
         {
           "declaration": {
-            "module": "./icons.ts",
+            "module": "dist/icons.js",
             "name": "IconName"
           },
           "kind": "js",
@@ -4383,15 +4588,23 @@
         },
         {
           "declaration": {
-            "module": "src/ocelle-icon.ts",
+            "module": "dist/ocelle-icon.js",
             "name": "OcelleIcon"
           },
           "kind": "js",
           "name": "OcelleIcon"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-icon.js",
+            "name": "OcelleIcon"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-icon"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-icon.ts"
+      "path": "dist/ocelle-icon.js"
     },
     {
       "declarations": [
@@ -4477,15 +4690,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-link.ts",
+            "module": "dist/ocelle-link.js",
             "name": "OcelleLink"
           },
           "kind": "js",
           "name": "OcelleLink"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-link.js",
+            "name": "OcelleLink"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-link"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-link.ts"
+      "path": "dist/ocelle-link.js"
     },
     {
       "declarations": [
@@ -4618,15 +4839,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-list-detail.ts",
+            "module": "dist/ocelle-list-detail.js",
             "name": "OcelleListDetail"
           },
           "kind": "js",
           "name": "OcelleListDetail"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-list-detail.js",
+            "name": "OcelleListDetail"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-list-detail"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-list-detail.ts"
+      "path": "dist/ocelle-list-detail.js"
     },
     {
       "declarations": [
@@ -4718,15 +4947,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-listbox.ts",
+            "module": "dist/ocelle-listbox.js",
             "name": "OcelleListbox"
           },
           "kind": "js",
           "name": "OcelleListbox"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-listbox.js",
+            "name": "OcelleListbox"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-listbox"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-listbox.ts"
+      "path": "dist/ocelle-listbox.js"
     },
     {
       "declarations": [
@@ -4820,15 +5057,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-metric.ts",
+            "module": "dist/ocelle-metric.js",
             "name": "OcelleMetric"
           },
           "kind": "js",
           "name": "OcelleMetric"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-metric.js",
+            "name": "OcelleMetric"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-metric"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-metric.ts"
+      "path": "dist/ocelle-metric.js"
     },
     {
       "declarations": [
@@ -4949,15 +5194,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-nav-item.ts",
+            "module": "dist/ocelle-nav-item.js",
             "name": "OcelleNavItem"
           },
           "kind": "js",
           "name": "OcelleNavItem"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-nav-item.js",
+            "name": "OcelleNavItem"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-nav-item"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-nav-item.ts"
+      "path": "dist/ocelle-nav-item.js"
     },
     {
       "declarations": [
@@ -5023,15 +5276,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-nav-pill.ts",
+            "module": "dist/ocelle-nav-pill.js",
             "name": "OcelleNavPill"
           },
           "kind": "js",
           "name": "OcelleNavPill"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-nav-pill.js",
+            "name": "OcelleNavPill"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-nav-pill"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-nav-pill.ts"
+      "path": "dist/ocelle-nav-pill.js"
     },
     {
       "declarations": [
@@ -5139,15 +5400,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-notice.ts",
+            "module": "dist/ocelle-notice.js",
             "name": "OcelleNotice"
           },
           "kind": "js",
           "name": "OcelleNotice"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-notice.js",
+            "name": "OcelleNotice"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-notice"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-notice.ts"
+      "path": "dist/ocelle-notice.js"
     },
     {
       "declarations": [
@@ -5225,15 +5494,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-option.ts",
+            "module": "dist/ocelle-option.js",
             "name": "OcelleOption"
           },
           "kind": "js",
           "name": "OcelleOption"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-option.js",
+            "name": "OcelleOption"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-option"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-option.ts"
+      "path": "dist/ocelle-option.js"
     },
     {
       "declarations": [
@@ -5298,15 +5575,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-page-header.ts",
+            "module": "dist/ocelle-page-header.js",
             "name": "OcellePageHeader"
           },
           "kind": "js",
           "name": "OcellePageHeader"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-page-header.js",
+            "name": "OcellePageHeader"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-page-header"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-page-header.ts"
+      "path": "dist/ocelle-page-header.js"
     },
     {
       "declarations": [
@@ -5328,6 +5613,15 @@
               "name": "orientation",
               "type": {
                 "text": "\"vertical\" | \"horizontal\" | undefined"
+              }
+            },
+            {
+              "default": "false",
+              "description": "Places the divider one item gap before the bottom group when both groups are present in a vertical rail.\nReflected as `divider-at-end`.",
+              "fieldName": "dividerAtEnd",
+              "name": "divider-at-end",
+              "type": {
+                "text": "boolean"
               }
             }
           ],
@@ -5360,6 +5654,18 @@
               "type": {
                 "text": "\"vertical\" | \"horizontal\" | undefined"
               }
+            },
+            {
+              "attribute": "divider-at-end",
+              "default": "false",
+              "description": "Places the divider one item gap before the bottom group when both groups are present in a vertical rail.\nReflected as `divider-at-end`.",
+              "kind": "field",
+              "name": "dividerAtEnd",
+              "privacy": "public",
+              "reflects": true,
+              "type": {
+                "text": "boolean"
+              }
             }
           ],
           "name": "OcellePersonalRail",
@@ -5383,15 +5689,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-personal-rail.ts",
+            "module": "dist/ocelle-personal-rail.js",
             "name": "OcellePersonalRail"
           },
           "kind": "js",
           "name": "OcellePersonalRail"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-personal-rail.js",
+            "name": "OcellePersonalRail"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-personal-rail"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-personal-rail.ts"
+      "path": "dist/ocelle-personal-rail.js"
     },
     {
       "declarations": [
@@ -5719,15 +6033,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-pill-tag.ts",
+            "module": "dist/ocelle-pill-tag.js",
             "name": "OcellePillTag"
           },
           "kind": "js",
           "name": "OcellePillTag"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-pill-tag.js",
+            "name": "OcellePillTag"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-pill-tag"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-pill-tag.ts"
+      "path": "dist/ocelle-pill-tag.js"
     },
     {
       "declarations": [
@@ -5756,15 +6078,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-plant.ts",
+            "module": "dist/ocelle-plant.js",
             "name": "OcellePlant"
           },
           "kind": "js",
           "name": "OcellePlant"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-plant.js",
+            "name": "OcellePlant"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-plant"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-plant.ts"
+      "path": "dist/ocelle-plant.js"
     },
     {
       "declarations": [
@@ -5950,15 +6280,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-progress.ts",
+            "module": "dist/ocelle-progress.js",
             "name": "OcelleProgress"
           },
           "kind": "js",
           "name": "OcelleProgress"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-progress.js",
+            "name": "OcelleProgress"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-progress"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-progress.ts"
+      "path": "dist/ocelle-progress.js"
     },
     {
       "declarations": [
@@ -6010,15 +6348,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-scroller.ts",
+            "module": "dist/ocelle-scroller.js",
             "name": "OcelleScroller"
           },
           "kind": "js",
           "name": "OcelleScroller"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-scroller.js",
+            "name": "OcelleScroller"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-scroller"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-scroller.ts"
+      "path": "dist/ocelle-scroller.js"
     },
     {
       "declarations": [
@@ -6104,15 +6450,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-section-header.ts",
+            "module": "dist/ocelle-section-header.js",
             "name": "OcelleSectionHeader"
           },
           "kind": "js",
           "name": "OcelleSectionHeader"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-section-header.js",
+            "name": "OcelleSectionHeader"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-section-header"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-section-header.ts"
+      "path": "dist/ocelle-section-header.js"
     },
     {
       "declarations": [
@@ -6190,15 +6544,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-segment.ts",
+            "module": "dist/ocelle-segment.js",
             "name": "OcelleSegment"
           },
           "kind": "js",
           "name": "OcelleSegment"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-segment.js",
+            "name": "OcelleSegment"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-segment"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-segment.ts"
+      "path": "dist/ocelle-segment.js"
     },
     {
       "declarations": [
@@ -6299,15 +6661,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-segmented-choice.ts",
+            "module": "dist/ocelle-segmented-choice.js",
             "name": "OcelleSegmentedChoice"
           },
           "kind": "js",
           "name": "OcelleSegmentedChoice"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-segmented-choice.js",
+            "name": "OcelleSegmentedChoice"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-segmented-choice"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-segmented-choice.ts"
+      "path": "dist/ocelle-segmented-choice.js"
     },
     {
       "declarations": [
@@ -6374,15 +6744,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-skip-link.ts",
+            "module": "dist/ocelle-skip-link.js",
             "name": "OcelleSkipLink"
           },
           "kind": "js",
           "name": "OcelleSkipLink"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-skip-link.js",
+            "name": "OcelleSkipLink"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-skip-link"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-skip-link.ts"
+      "path": "dist/ocelle-skip-link.js"
     },
     {
       "declarations": [
@@ -6476,15 +6854,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-status-indicator.ts",
+            "module": "dist/ocelle-status-indicator.js",
             "name": "OcelleStatusIndicator"
           },
           "kind": "js",
           "name": "OcelleStatusIndicator"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-status-indicator.js",
+            "name": "OcelleStatusIndicator"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-status-indicator"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-status-indicator.ts"
+      "path": "dist/ocelle-status-indicator.js"
     },
     {
       "declarations": [
@@ -6520,15 +6906,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-step-indicator.ts",
+            "module": "dist/ocelle-step-indicator.js",
             "name": "OcelleStepIndicator"
           },
           "kind": "js",
           "name": "OcelleStepIndicator"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-step-indicator.js",
+            "name": "OcelleStepIndicator"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-step-indicator"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-step-indicator.ts"
+      "path": "dist/ocelle-step-indicator.js"
     },
     {
       "declarations": [
@@ -6558,15 +6952,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-tab-panel.ts",
+            "module": "dist/ocelle-tab-panel.js",
             "name": "OcelleTabPanel"
           },
           "kind": "js",
           "name": "OcelleTabPanel"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-tab-panel.js",
+            "name": "OcelleTabPanel"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-tab-panel"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-tab-panel.ts"
+      "path": "dist/ocelle-tab-panel.js"
     },
     {
       "declarations": [
@@ -6644,15 +7046,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-tab.ts",
+            "module": "dist/ocelle-tab.js",
             "name": "OcelleTab"
           },
           "kind": "js",
           "name": "OcelleTab"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-tab.js",
+            "name": "OcelleTab"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-tab"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-tab.ts"
+      "path": "dist/ocelle-tab.js"
     },
     {
       "declarations": [
@@ -6741,15 +7151,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-tabs.ts",
+            "module": "dist/ocelle-tabs.js",
             "name": "OcelleTabs"
           },
           "kind": "js",
           "name": "OcelleTabs"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-tabs.js",
+            "name": "OcelleTabs"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-tabs"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-tabs.ts"
+      "path": "dist/ocelle-tabs.js"
     },
     {
       "declarations": [
@@ -6836,15 +7254,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-timeline-event.ts",
+            "module": "dist/ocelle-timeline-event.js",
             "name": "OcelleTimelineEvent"
           },
           "kind": "js",
           "name": "OcelleTimelineEvent"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-timeline-event.js",
+            "name": "OcelleTimelineEvent"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-timeline-event"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-timeline-event.ts"
+      "path": "dist/ocelle-timeline-event.js"
     },
     {
       "declarations": [
@@ -6968,15 +7394,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-tooltip.ts",
+            "module": "dist/ocelle-tooltip.js",
             "name": "OcelleTooltip"
           },
           "kind": "js",
           "name": "OcelleTooltip"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-tooltip.js",
+            "name": "OcelleTooltip"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-tooltip"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-tooltip.ts"
+      "path": "dist/ocelle-tooltip.js"
     },
     {
       "declarations": [
@@ -7099,6 +7533,10 @@
           "name": "OcelleTopBar",
           "slots": [
             {
+              "description": "Optional content shown beside the product name.",
+              "name": "brand-accessory"
+            },
+            {
               "description": "Host-owned controls, shown after the product name.",
               "name": "actions"
             }
@@ -7113,15 +7551,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-top-bar.ts",
+            "module": "dist/ocelle-top-bar.js",
             "name": "OcelleTopBar"
           },
           "kind": "js",
           "name": "OcelleTopBar"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-top-bar.js",
+            "name": "OcelleTopBar"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-top-bar"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-top-bar.ts"
+      "path": "dist/ocelle-top-bar.js"
     },
     {
       "declarations": [
@@ -7173,15 +7619,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-workflow-board.ts",
+            "module": "dist/ocelle-workflow-board.js",
             "name": "OcelleWorkflowBoard"
           },
           "kind": "js",
           "name": "OcelleWorkflowBoard"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-workflow-board.js",
+            "name": "OcelleWorkflowBoard"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-workflow-board"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-workflow-board.ts"
+      "path": "dist/ocelle-workflow-board.js"
     },
     {
       "declarations": [
@@ -7225,7 +7679,7 @@
           "members": [
             {
               "default": "{ nodes: [], connections: [] }",
-              "description": "Ordered workflow steps and their supplied outcome connections.",
+              "description": "Ordered workflow steps and their supplied outcome connections. A step can set `compact` with optional\n`typeLabel`, `icon` and `iconTint` display inputs. An omitted `compact` uses the detailed card.",
               "kind": "field",
               "name": "graph",
               "privacy": "public",
@@ -7286,7 +7740,7 @@
       "exports": [
         {
           "declaration": {
-            "module": "./workflow-canvas-types.ts",
+            "module": "dist/workflow-canvas-types.js",
             "name": "WorkflowCanvasConnection"
           },
           "kind": "js",
@@ -7294,7 +7748,7 @@
         },
         {
           "declaration": {
-            "module": "./workflow-canvas-types.ts",
+            "module": "dist/workflow-canvas-types.js",
             "name": "WorkflowCanvasConnectionRequestDetail"
           },
           "kind": "js",
@@ -7302,7 +7756,7 @@
         },
         {
           "declaration": {
-            "module": "./workflow-canvas-types.ts",
+            "module": "dist/workflow-canvas-types.js",
             "name": "WorkflowCanvasGraph"
           },
           "kind": "js",
@@ -7310,7 +7764,7 @@
         },
         {
           "declaration": {
-            "module": "./workflow-canvas-types.ts",
+            "module": "dist/workflow-canvas-types.js",
             "name": "WorkflowCanvasLayoutEntry"
           },
           "kind": "js",
@@ -7318,7 +7772,7 @@
         },
         {
           "declaration": {
-            "module": "./workflow-canvas-types.ts",
+            "module": "dist/workflow-canvas-types.js",
             "name": "WorkflowCanvasMode"
           },
           "kind": "js",
@@ -7326,7 +7780,7 @@
         },
         {
           "declaration": {
-            "module": "./workflow-canvas-types.ts",
+            "module": "dist/workflow-canvas-types.js",
             "name": "WorkflowCanvasNode"
           },
           "kind": "js",
@@ -7334,7 +7788,7 @@
         },
         {
           "declaration": {
-            "module": "./workflow-canvas-types.ts",
+            "module": "dist/workflow-canvas-types.js",
             "name": "WorkflowCanvasOutcome"
           },
           "kind": "js",
@@ -7342,7 +7796,7 @@
         },
         {
           "declaration": {
-            "module": "./workflow-canvas-types.ts",
+            "module": "dist/workflow-canvas-types.js",
             "name": "WorkflowCanvasPoint"
           },
           "kind": "js",
@@ -7350,7 +7804,7 @@
         },
         {
           "declaration": {
-            "module": "./workflow-canvas-types.ts",
+            "module": "dist/workflow-canvas-types.js",
             "name": "WorkflowCanvasPositionRequestDetail"
           },
           "kind": "js",
@@ -7358,7 +7812,7 @@
         },
         {
           "declaration": {
-            "module": "./workflow-canvas-types.ts",
+            "module": "dist/workflow-canvas-types.js",
             "name": "WorkflowCanvasViewport"
           },
           "kind": "js",
@@ -7366,7 +7820,7 @@
         },
         {
           "declaration": {
-            "module": "./workflow-canvas-types.ts",
+            "module": "dist/workflow-canvas-types.js",
             "name": "WorkflowCanvasViewportRequestDetail"
           },
           "kind": "js",
@@ -7374,15 +7828,23 @@
         },
         {
           "declaration": {
-            "module": "src/ocelle-workflow-canvas.ts",
+            "module": "dist/ocelle-workflow-canvas.js",
             "name": "OcelleWorkflowCanvas"
           },
           "kind": "js",
           "name": "OcelleWorkflowCanvas"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-workflow-canvas.js",
+            "name": "OcelleWorkflowCanvas"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-workflow-canvas"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-workflow-canvas.ts"
+      "path": "dist/ocelle-workflow-canvas.js"
     },
     {
       "declarations": [
@@ -7495,15 +7957,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-workflow-lane.ts",
+            "module": "dist/ocelle-workflow-lane.js",
             "name": "OcelleWorkflowLane"
           },
           "kind": "js",
           "name": "OcelleWorkflowLane"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-workflow-lane.js",
+            "name": "OcelleWorkflowLane"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-workflow-lane"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-workflow-lane.ts"
+      "path": "dist/ocelle-workflow-lane.js"
     },
     {
       "declarations": [
@@ -7598,6 +8068,42 @@
               "name": "invalid",
               "type": {
                 "text": "boolean"
+              }
+            },
+            {
+              "default": "null",
+              "description": "Set to \"compact\" to paint and select the whole card. Reflected.",
+              "fieldName": "presentation",
+              "name": "presentation",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "default": "null",
+              "description": "The compact type or provider text. Blank or omitted text uses the step kind.",
+              "fieldName": "typeLabel",
+              "name": "type-label",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "default": "null",
+              "description": "The exact name of a decorative compact icon from the Ocelle registry.",
+              "fieldName": "icon",
+              "name": "icon",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "default": "null",
+              "description": "The compact icon tint: neutral, accent, info, success or warning. Neutral is the fallback.",
+              "fieldName": "iconTint",
+              "name": "icon-tint",
+              "type": {
+                "text": "string | null"
               }
             }
           ],
@@ -7722,6 +8228,51 @@
               }
             },
             {
+              "attribute": "presentation",
+              "default": "null",
+              "description": "Set to \"compact\" to paint and select the whole card. Reflected.",
+              "kind": "field",
+              "name": "presentation",
+              "privacy": "public",
+              "reflects": true,
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "attribute": "type-label",
+              "default": "null",
+              "description": "The compact type or provider text. Blank or omitted text uses the step kind.",
+              "kind": "field",
+              "name": "typeLabel",
+              "privacy": "public",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "attribute": "icon",
+              "default": "null",
+              "description": "The exact name of a decorative compact icon from the Ocelle registry.",
+              "kind": "field",
+              "name": "icon",
+              "privacy": "public",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "attribute": "icon-tint",
+              "default": "null",
+              "description": "The compact icon tint: neutral, accent, info, success or warning. Neutral is the fallback.",
+              "kind": "field",
+              "name": "iconTint",
+              "privacy": "public",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
               "description": "Forwards focus to the selection action after render.",
               "kind": "method",
               "name": "focus",
@@ -7758,15 +8309,23 @@
       "exports": [
         {
           "declaration": {
-            "module": "src/ocelle-workflow-node.ts",
+            "module": "dist/ocelle-workflow-node.js",
             "name": "OcelleWorkflowNode"
           },
           "kind": "js",
           "name": "OcelleWorkflowNode"
+        },
+        {
+          "declaration": {
+            "module": "dist/ocelle-workflow-node.js",
+            "name": "OcelleWorkflowNode"
+          },
+          "kind": "custom-element-definition",
+          "name": "ocelle-workflow-node"
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-workflow-node.ts"
+      "path": "dist/ocelle-workflow-node.js"
     }
   ],
   "readme": "",
