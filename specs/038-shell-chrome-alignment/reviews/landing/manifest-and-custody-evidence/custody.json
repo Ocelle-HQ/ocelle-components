@@ -1,0 +1,9 @@
+{
+  "candidate": "cd5342ceac17311ca7d39d0e63e5dab36d8df89b",
+  "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "sandboxPathsExit": 0,
+  "sandboxPathsSummary": "sandbox-paths: 7979 tracked files checked, none holds a sandbox path (4 allowed files)",
+  "signoffExit": 0,
+  "signoffSummary": "signoff: 40 commits checked, no finding",
+  "tree": "fd08a70149519147b7c62fa147442ff36bd32e29"
+}

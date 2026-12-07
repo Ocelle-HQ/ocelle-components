@@ -1,0 +1,115 @@
+{
+  "phase": 2,
+  "head": "ee4976ed0df3c54281566e3a9b666237483a0fe5",
+  "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "base": "2a8f34d132687511c2d0b85cb75810c58f160ba8",
+  "snapshot": "cc28c4e6d75e4c7ba7a8afbe7c2167e1adc733cc",
+  "redProducer": "7b72fcc01044be0b0b26b8cc337fc241f3649f0b",
+  "assertions": 13,
+  "selected": {
+    "red": [
+      [
+        "elements-browser",
+        "packages/elements/test/browser/personal-rail.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/personal-rail.test.ts"
+      ]
+    ],
+    "base": [
+      [
+        "elements-browser",
+        "packages/elements/test/browser/personal-rail.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/personal-rail.test.ts"
+      ]
+    ],
+    "head": [
+      [
+        "gates-integration",
+        "gates/test/integration/axe.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/plant-repo.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/storybook-build.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual-capture.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual-findings.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual.test.ts"
+      ],
+      [
+        "elements-node",
+        "packages/elements/test/node/manifest.test.ts"
+      ],
+      [
+        "elements-node",
+        "packages/elements/test/node/readme.test.ts"
+      ],
+      [
+        "elements-browser",
+        "packages/elements/test/browser/app-shell.test.ts"
+      ],
+      [
+        "elements-browser",
+        "packages/elements/test/browser/personal-rail.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/app-shell-actions.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/app-shell-reflow.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/personal-rail.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/top-bar.test.ts"
+      ]
+    ]
+  },
+  "status": "pass",
+  "run": 47726798470,
+  "job": 146326839987,
+  "attempt": 1,
+  "artifact": 16022230659,
+  "carrier": "6bd41bbe78f0870e85723ab49b19dfa514d8947d",
+  "workflowBlob": "2d2d4322a4bc18f0174307749164adbcbb4c5a4f",
+  "archivePin": "954df3bdc0325c8956e461e310afe4019408fd2f",
+  "zipBytes": 7314,
+  "zipSha256": "cee70cdf05c5ac824d8e462d3398a1969824e6b708fd71dfcbab8410440e1149",
+  "providerLogSha256": "a0e9941974e7a4c2f484b9636fa0e8c3d88f8dd2b4e33b2528f3adedd90e16b5",
+  "checksums": 10,
+  "tree": "6c9861af984867cae285f8dedb69ba6d13977c2b",
+  "pinsSha256": "6eb9fb85d793a89af650a01daee937200ef71afd9928e5ad6e36b4598b6eede5",
+  "driverTuples": 1,
+  "laneSeconds": {
+    "red": 96.402,
+    "base": 64.026,
+    "head": 2628.839
+  },
+  "nativeSha256": {
+    "check-final-tests-on-base.log": "bfe50699befbb3fe2e7859dafdb445e177901c7d204c36ce6843527ce568237e",
+    "check-head.log": "25dc7d3845c415de0e821909e966ea1fb177ce30d41e214b2e938eb8207a878d",
+    "check-red-phase.log": "e7b21138bd94214b9ca1b920f15a09423f282e07e74e4fc8c4c91a66d3ff0378",
+    "tdd-check.json": "9820c3d4f61820deeb29fd0244fb332f7fafbf120c1b0128eaa4e0e0c275556e"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "sourceJsonSha256": "7f790801f7962df9973572a868cce424c1599b37ecf5bd7f196513bf098e4ebb",
+  "verifiedPhase": {
+    "artifact": 16021737797,
+    "assertions": 6,
+    "base": "1451b45ba68a5780693d69935e8a87f9c7419fc6",
+    "job": 146326839889,
+    "phase": 1,
+    "producer": "24d43db8ae703c4b409b6257bf2dcb22023fb43e",
+    "roster": [
+      2,
+      2,
+      14
+    ],
+    "snapshot": "e5e800f0ef57e281efa76e20996af27b340cccb7",
+    "zipSha256": "64e5edbba2e3b3ccbf311421135a295d73c6e2b0b062a3c895ef3252befb0087"
+  }
+}

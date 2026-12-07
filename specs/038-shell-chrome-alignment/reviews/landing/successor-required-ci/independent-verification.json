@@ -1,0 +1,167 @@
+{
+  "activeBranchRules": [
+    "Accessibility",
+    "Brand rules",
+    "Code lint",
+    "Content security",
+    "Contrast",
+    "Custom-elements manifest",
+    "Install and pins",
+    "Mutation testing",
+    "Plants",
+    "Prefix",
+    "Sign-off",
+    "Story config copies",
+    "Storybook build",
+    "Style lint",
+    "Test lint",
+    "Typecheck",
+    "Unit tests",
+    "Visual regression"
+  ],
+  "attempt": 1,
+  "base": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "head": "ee4976ed0df3c54281566e3a9b666237483a0fe5",
+  "jobsVerifiedAcrossPages": 107,
+  "logSource": "GitHub connector decoded per-job log content; SHA256 over UTF-8 bytes",
+  "repositoryGateContract": [
+    "Accessibility",
+    "Brand rules",
+    "Code lint",
+    "Content security",
+    "Contrast",
+    "Custom-elements manifest",
+    "Install and pins",
+    "Mutation testing",
+    "Plants",
+    "Prefix",
+    "Sandbox paths",
+    "Sign-off",
+    "Story config copies",
+    "Storybook build",
+    "Style lint",
+    "Test lint",
+    "Typecheck",
+    "Unit tests",
+    "Visual regression"
+  ],
+  "requiredJobs": [
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "0e639d65a9aa8cec92039dade943910d94cc6f964db167e7cb139ee0554bcfc3",
+      "id": 146325970067,
+      "name": "Accessibility"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "c4e02a70fa191c002b8e989859fea8cf9d9eebefbcca3bcbce1f8116c14054d9",
+      "id": 146325970257,
+      "name": "Brand rules"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "ba15e734f6201807f58b02f2386b74e101840a5f2d16c7fa3de654bd109c25d6",
+      "id": 146325970144,
+      "name": "Code lint"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "42e00fbb0e9a0e4ba55d83f2e20898dd588d3012e4959a0926467a571140cf6d",
+      "id": 146325970416,
+      "name": "Content security"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "7874430401d0f579af6d97063638ba491692f09d9b8c9e43c11bc68747331424",
+      "id": 146325970398,
+      "name": "Contrast"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "c6043a620f3df6b8cbb4f7a1fdddd96929c99a0edcf12dbf37571247b0c475cd",
+      "id": 146325970157,
+      "name": "Custom-elements manifest"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "3cee78025bdee9ff4b3610bbdd9eaa5fa68c7999cd8b6493d1863e72338185b0",
+      "id": 146325970459,
+      "name": "Install and pins"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "5d54c9b1579732dc3b7e433f361456175a790f0458cc064824a13efd3fb07b65",
+      "id": 146346332373,
+      "name": "Mutation testing"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "10ad7626ca5b3ff61fd1d02b5f69628dab4f6c09a846240babbafc2b477b188a",
+      "id": 146334636834,
+      "name": "Plants"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "5513daddb262cb87bf3165073a393477cd43fb686ca5790980c95c3e61d66934",
+      "id": 146325970502,
+      "name": "Prefix"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "ec944f416dd45a9066069b20c2e18f53831cf262eb6d6413ec032808e17fddc9",
+      "id": 146325970330,
+      "name": "Sandbox paths"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "5efa12c4990e566d3538f527df08894bba4afd3618508adceca9a5149592eb5f",
+      "id": 146325970288,
+      "name": "Sign-off"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "3b5860ef0ac9241d821bfcff4d8564ec94326b231d807e4501c10c8db15bcada",
+      "id": 146325970434,
+      "name": "Story config copies"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "04921c418faed7e3db35f3db78ac83e890a66f1a80065717d80dcaf0b27f3251",
+      "id": 146325970290,
+      "name": "Storybook build"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "f33c8f19988317dbd78d25324c0f86583fa2de1501bf53d5612c4b9b532f91e6",
+      "id": 146325970178,
+      "name": "Style lint"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "e30678628dd295259a6dc720bcfbbfabbce9ff32bce206733316720ecdbe6b03",
+      "id": 146325970020,
+      "name": "Test lint"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "7529837327611b99ec87b9f3060e0255b7828a24c1bccdcb1ead792f174e19b2",
+      "id": 146325970052,
+      "name": "Typecheck"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "0e10e7a9258844c83081847fdf7aab6d9e8ba14e332b071275c08ce38b38ef56",
+      "id": 146336110561,
+      "name": "Unit tests"
+    },
+    {
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "decodedLogSha256": "8819e2106f60e92cf2cc155596103607805c702f1df160ce1e055bcd53ee2a14",
+      "id": 146325970175,
+      "name": "Visual regression"
+    }
+  ],
+  "run": 47726526222,
+  "testedMerge": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+  "testedTree": "53272edcdeb64e06a2fb0f1e42b268290a7fd86e"
+}

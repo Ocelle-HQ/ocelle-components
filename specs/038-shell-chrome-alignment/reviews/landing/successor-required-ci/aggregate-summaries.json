@@ -1,0 +1,37 @@
+{
+  "run": 47726526222,
+  "attempt": 1,
+  "head": "ee4976ed0df3c54281566e3a9b666237483a0fe5",
+  "aggregateChecks": [
+    {
+      "name": "unit",
+      "job": 146336110561,
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "summaries": [
+        "Unit tests: 14747 tests passed in 429 files across 6 shards"
+      ]
+    },
+    {
+      "name": "plants",
+      "job": 146334636834,
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "summaries": [
+        "plants: 334 plants of 18 gates and the registry judged, every plant as expected"
+      ]
+    },
+    {
+      "name": "mutation",
+      "job": 146346332373,
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "summaries": []
+    }
+  ],
+  "mutationShard": {
+    "job": 146326137569,
+    "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+    "summaries": [
+      "mutation: initial test run (stryker.elements.config.json): passed; 4221 tests; 2059148 ms",
+      "mutation: 8 mutants on the changed lines of 3 files, none survived; 0 timeouts, 1 compile error, 0 zero-mutant entries; 0 equivalent records"
+    ]
+  }
+}

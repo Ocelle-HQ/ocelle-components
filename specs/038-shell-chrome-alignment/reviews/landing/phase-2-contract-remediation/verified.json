@@ -1,0 +1,100 @@
+{
+  "pr": 150,
+  "previous": {
+    "head": "cd5342ceac17311ca7d39d0e63e5dab36d8df89b",
+    "run": 47723698834,
+    "classification": "PR documentation and manifest contract defects",
+    "checks": [
+      {
+        "job": 146317162298,
+        "artifact": 16019394311,
+        "checkout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+        "shard": 1,
+        "providerZipSha256": "fbfd359b874a226fc6a32cdc02135e01127b9b0bdd49d416cf9479e66c6fb08c",
+        "resultJsonSha256": "682c479de15e305284111cdfd58158f896a0b15866ef8bce375b2f246645b709",
+        "plannedFiles": 67,
+        "passedTests": 1919,
+        "failed": [
+          {
+            "project": "elements-node",
+            "file": "packages/elements/test/node/manifest.test.ts",
+            "assertions": [
+              "generate(root) on the repository's element source > declares ocelle-personal-rail with its tag name and class, label (string | undefined), not reflected, and orientation (\"vertical\" | \"horizontal\" | undefined), reflected, each with the default undefined, the default slot and bottom, no event, part or CSS property, and no member for its internals key (011 FR-024 to FR-026, FR-034; research.md R-11; T042)"
+            ]
+          }
+        ]
+      },
+      {
+        "job": 146317162303,
+        "artifact": 16018853032,
+        "checkout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+        "shard": 5,
+        "providerZipSha256": "deeac83f930c25ee27914767fa16002d25190b0d5eeeeac586d79324786e8a65",
+        "resultJsonSha256": "06e81492d8edbcef330ce265871af5c983cc1c471c6482db9beba293ec682743",
+        "plannedFiles": 75,
+        "passedTests": 5457,
+        "failed": [
+          {
+            "project": "elements-node",
+            "file": "packages/elements/test/node/readme.test.ts",
+            "assertions": [
+              "packages/elements/README.md > states: The items are `--ocelle-space-1` apart and centred across the rail. A `--ocelle-border-width` divider in `--ocelle-color-chrome-muted` lies between the two groups, `--ocelle-space-1` from each, only when both are filled."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "correction": {
+    "head": "ee4976ed0df3c54281566e3a9b666237483a0fe5",
+    "tree": "53272edcdeb64e06a2fb0f1e42b268290a7fd86e",
+    "testedMerge": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+    "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+    "requiredCI": 47726526222,
+    "preFoldRed": "83a7b861228c8a52a5a6d5e73d53c97a81685e4f",
+    "historicalManifestRailBlob": "f2de12d7a3a00b88c120ccec39374d5f23d4bd07",
+    "focusedRed": {
+      "sha256": "4117e34d3a126e00f85d0f72027bb156ce7ac7629ea5cc9c08dc816078536454",
+      "passed": 1046,
+      "failed": 1,
+      "pending": 353,
+      "assertions": [
+        "packages/elements/README.md states: A vertical rail fills its container's block size when its content is shorter and grows with its content when it is taller, the bottom group following the primary items. The container scrolls. This holds in a block, flex-row or grid container alike, because the host is `align-self: start`. A page rule on the host's `align-self` wins, so a page that sets it to `stretch` in a flex row or grid of definite block size keeps the rail at the container's size."
+      ]
+    },
+    "historicalManifestRed": {
+      "sha256": "f84c26fb86b3b71697c69fed4db1fa0af2511852680b1ec85938bad526ffa28c",
+      "passed": 0,
+      "failed": 1,
+      "pending": 141,
+      "assertions": [
+        "generate(root) on the repository's element source declares ocelle-personal-rail with its public fields and slots, including the reflected divider-at-end attribute, and no event, part, CSS property or internals key (011 FR-024 to FR-026, FR-034; 038 FR-004)"
+      ]
+    },
+    "focusedGreen": {
+      "sha256": "cd7c8fea06ddb7365ccb7fbe8433128fa8b4a1a742c88d80e07b8104da348be9",
+      "passed": 1400,
+      "failed": 0,
+      "pending": 0,
+      "assertions": []
+    },
+    "testLint": {
+      "files": 626,
+      "findings": 0
+    },
+    "affectedInventory": {
+      "count": 24,
+      "total": 334,
+      "shards": 77,
+      "sortedReasonsSha256": "698ac8f2baf7a3edbe43b4959db19574b96bf1447592754431c92b4b94838c2a",
+      "membershipSha256": "722f3676fd1193c64c30dcc3ecd66f02e22a201800be02a1c92639c16ee92ed9"
+    },
+    "independentReviewSha256": "78ba711600d3f254a6238a7d8fd0b00898eaf1643f7a163f5691621b9e3ba96a"
+  },
+  "supplementalReplays": {
+    "supersededRun": 47724276801,
+    "supersededRunConclusion": "cancelled",
+    "correctedRun": 47726798470,
+    "correctedWorkflowCarrier": "6bd41bbe78f0870e85723ab49b19dfa514d8947d"
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "phase": 3,
+  "head": "ee4976ed0df3c54281566e3a9b666237483a0fe5",
+  "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "base": "518c7814ad88e3c392bdb4598f50a54af8aa55bd",
+  "snapshot": "aad337c16bdaf0c77a81e8a1fb83e5cbeda02743",
+  "redProducer": "eb597196ae10e448a0a1dcd7730e14999efcd3ce",
+  "assertions": 7,
+  "selected": {
+    "red": [
+      [
+        "gates-integration",
+        "gates/test/integration/axe.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/plant-repo.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/storybook-build.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual-capture.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual-findings.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual.test.ts"
+      ],
+      [
+        "elements-browser",
+        "packages/elements/test/browser/app-shell.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/app-shell-actions.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/app-shell-reflow.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/top-bar.test.ts"
+      ]
+    ],
+    "base": [
+      [
+        "elements-browser",
+        "packages/elements/test/browser/app-shell.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/app-shell-actions.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/app-shell-reflow.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/top-bar.test.ts"
+      ]
+    ],
+    "head": [
+      [
+        "gates-integration",
+        "gates/test/integration/axe.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/plant-repo.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/storybook-build.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual-capture.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual-findings.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/visual.test.ts"
+      ],
+      [
+        "elements-browser",
+        "packages/elements/test/browser/app-shell.test.ts"
+      ],
+      [
+        "elements-node",
+        "packages/elements/test/node/manifest.test.ts"
+      ],
+      [
+        "elements-node",
+        "packages/elements/test/node/readme.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/app-shell-actions.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/app-shell-reflow.test.ts"
+      ],
+      [
+        "elements (chromium)",
+        "packages/elements/test/top-bar.test.ts"
+      ]
+    ]
+  },
+  "status": "pass",
+  "run": 47726798470,
+  "job": 146326839669,
+  "attempt": 1,
+  "artifact": 16022164757,
+  "carrier": "6bd41bbe78f0870e85723ab49b19dfa514d8947d",
+  "workflowBlob": "2d2d4322a4bc18f0174307749164adbcbb4c5a4f",
+  "archivePin": "954df3bdc0325c8956e461e310afe4019408fd2f",
+  "zipBytes": 8502,
+  "zipSha256": "7fedf41a51eaccf4d27960f19ee72792ce10a9f337e862a3b10d49a6abc08b29",
+  "providerLogSha256": "d24560fbace65ff4b0eba99398a7bfcbbd403c93481fae125f86200fbe1ba3d1",
+  "checksums": 10,
+  "tree": "2015d3b55606d580e40ada7b08af43b250bc1e31",
+  "pinsSha256": "6eb9fb85d793a89af650a01daee937200ef71afd9928e5ad6e36b4598b6eede5",
+  "driverTuples": 9,
+  "laneSeconds": {
+    "red": 2076.714,
+    "base": 12.99,
+    "head": 2224.044
+  },
+  "nativeSha256": {
+    "check-final-tests-on-base.log": "51e64368b085c4d9066ee8b86821ffea318ab6dc6df553e84b64b42140ac8bdb",
+    "check-head.log": "ac47604afe108f8e3b0a64219017ff6411b177281875d2d0f71ed5b2ff108755",
+    "check-red-phase.log": "f92d119f25b7a5558fbcc7e241c3e15c88bfcea18af5b0820fb51edee75e432e",
+    "tdd-check.json": "e75f714f296939b2e7c61e694ebe365f15c2c56735c1b2fc56c059cfa08823f8"
+  }
+}

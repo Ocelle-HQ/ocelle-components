@@ -1,0 +1,75 @@
+{
+  "run": 47726526222,
+  "attempt": 1,
+  "head": "ee4976ed0df3c54281566e3a9b666237483a0fe5",
+  "reports": [
+    {
+      "revision": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "index": 1,
+      "errors": [],
+      "job": 146326137910,
+      "artifact": 16021270138,
+      "zipSha256": "f03f371277389da4b9048db92535d9f6e793cc5ca7ca8558de31c9d70408ffdd",
+      "resultSha256": "518c6718f8bf19f4dde2b23aec0405aa9aa94bba32064679e165b87e15c4ab68",
+      "files": 67,
+      "passed": 1920,
+      "failed": 0,
+      "checkedContract": [
+        {
+          "file": "packages/elements/test/node/manifest.test.ts",
+          "project": "elements-node",
+          "state": "passed",
+          "tests": 142,
+          "assertions": [
+            {
+              "name": "generate(root) on the repository's element source > declares ocelle-personal-rail with its public fields and slots, including the reflected divider-at-end attribute, and no event, part, CSS property or internals key (011 FR-024 to FR-026, FR-034; 038 FR-004)",
+              "state": "passed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "revision": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "index": 5,
+      "errors": [],
+      "job": 146326137803,
+      "artifact": 16021130749,
+      "zipSha256": "5c32ea97bbc7b619d6cfb3da550750bf4a962234e7cfc65cc0836f4936ae9107",
+      "resultSha256": "9718839963016686a2108c4b44b5d05ba55c7721a4fa34d8d522a683f3e0c784",
+      "files": 75,
+      "passed": 5462,
+      "failed": 0,
+      "checkedContract": [
+        {
+          "file": "packages/elements/test/node/readme.test.ts",
+          "project": "elements-node",
+          "state": "passed",
+          "tests": 1258,
+          "assertions": [
+            {
+              "name": "packages/elements/README.md > states: In the default vertical layout, one item gap follows the primary group and any spare height follows the divider.",
+              "state": "passed"
+            },
+            {
+              "name": "packages/elements/README.md > states: With `divider-at-end`, the spare height precedes the divider and one item gap separates its lower edge from the bottom group. Both groups keep their positions.",
+              "state": "passed"
+            },
+            {
+              "name": "packages/elements/README.md > states: In the horizontal layout the divider keeps its normal gap before the bottom group.",
+              "state": "passed"
+            },
+            {
+              "name": "packages/elements/README.md > states: `divider-at-end` (boolean attribute, reflected `dividerAtEnd` property): moves the divider beside the bottom group when both groups are filled in a vertical rail. It defaults to false and has no effect in a horizontal rail.",
+              "state": "passed"
+            },
+            {
+              "name": "packages/elements/README.md > states: A vertical rail fills its container's block size when its content is shorter and grows with its content when it is taller, the bottom group following the primary items. The container scrolls. This holds in a block, flex-row or grid container alike, because the host is `align-self: start`. A page rule on the host's `align-self` wins, so a page that sets it to `stretch` in a flex row or grid of definite block size keeps the rail at the container's size.",
+              "state": "passed"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

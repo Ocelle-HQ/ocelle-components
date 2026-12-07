@@ -1,0 +1,166 @@
+{
+  "head": "cd5342ceac17311ca7d39d0e63e5dab36d8df89b",
+  "tree": "fd08a70149519147b7c62fa147442ff36bd32e29",
+  "browserSha256": "4fa61f0ba0b4f89b7bec242c32ca16d3bccf69dbfef0651924a9ba8fede5f9d6",
+  "qualification": "Local targeted native evidence only; required GitHub checks separate.",
+  "lanes": {
+    "in-process": {
+      "project": "elements (chromium)",
+      "total": 63,
+      "nativeJsonSha256": "ccd4f9285d8f53994ea2ed7d0506704a284b4820b023a5be535d1fc5478413f9",
+      "files": {
+        "packages/elements/test/app-shell-actions.test.ts": {
+          "passed": 6,
+          "initialsCases": 0,
+          "caseTitles": [
+            "ocelle-app-shell top-bar actions ignores comments, whitespace and inactive children in nested action wrappers",
+            "ocelle-app-shell top-bar actions projects and activates a bare icon action with an accessible name and no text",
+            "ocelle-app-shell top-bar actions keeps a genuinely empty action wrapper out of the top bar",
+            "app shell projected brand accessory projects one badge and restores the empty top bar at 1280 CSS px",
+            "app shell projected brand accessory projects one badge and restores the empty top bar at 320 CSS px",
+            "app shell projected brand accessory shows a populated badge beside the product when another assigned accessory is empty"
+          ]
+        },
+        "packages/elements/test/app-shell-reflow.test.ts": {
+          "passed": 6,
+          "initialsCases": 0,
+          "caseTitles": [
+            "app shell narrow reflow fits and operates by keyboard at 320px in mission layout",
+            "app shell narrow reflow fits and operates by keyboard at 320px in project layout",
+            "app shell narrow reflow fits and operates by keyboard at 320px in personal layout",
+            "app shell narrow reflow keeps main available and omits the trigger and modal when navigation is absent",
+            "keeps the badged shell menu and Settings operable with complete keyboard focus paint in forced-colors none",
+            "keeps the badged shell menu and Settings operable with complete keyboard focus paint in forced-colors active"
+          ]
+        },
+        "packages/elements/test/personal-rail.test.ts": {
+          "passed": 41,
+          "initialsCases": 4,
+          "caseTitles": [
+            "ocelle-personal-rail, in process (011 US4) defaults the divider flag to false and reflects property changes",
+            "ocelle-personal-rail, in process (011 US4) US4-1: a rail with label=\"Personal\", th\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-2, light, no orientation: in a 600 \u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-2, light, orientation=\"vertical\": i\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-2, dark, no orientation: in a 600 p\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-2, dark, orientation=\"vertical\": in\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-2, a 600 px flex-row container: the\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-2, a 600 px grid container: the rai\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-2, taller than its container: in a \u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-3, ltr: a rail with orientation=\"ho\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-3, rtl: a rail with orientation=\"ho\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-4: through viewport and container w\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-5: with focus on the rail's second \u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-6, vertical: a rail with an empty b\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-6, horizontal: a rail with an empty\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-7, ltr: at 320 px a horizontal rail\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-7, rtl: at 320 px a horizontal rail\u2026",
+            "ocelle-personal-rail, in process (011 US4) FR-025, a bottom group wider than half \u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-8 and FR-006: rails with orientatio\u2026",
+            "ocelle-personal-rail, in process (011 US4) FR-006, upgrade: a rail written with no\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-9, forced colours with the light pa\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-9, forced colours with the dark pal\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-10: the README's orientation exampl\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-11: with aria-label=\"Personal\" only\u2026",
+            "ocelle-personal-rail, in process (011 US4) token sentinels (research.md R-13): wit\u2026",
+            "ocelle-personal-rail, in process (011 US4) a hidden host and the border box (FR-00\u2026",
+            "ocelle-personal-rail, in process (011 US4) no event (FR-002): mounting, filling an\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-2 and US4-3 with base.css: a vertic\u2026",
+            "ocelle-personal-rail, in process (011 US4) US4-7 with base.css: at 320 px a horizo\u2026",
+            "ocelle-personal-rail, in process (011 US4) 038 US2: places the divider beside Settings at two heights with orientation null",
+            "ocelle-personal-rail, in process (011 US4) 038 US2: places the divider beside Settings at two heights with orientation \"vertical\"",
+            "ocelle-personal-rail, in process (011 US4) 038 US2: places the divider beside Settings at two heights with orientation \"\"",
+            "ocelle-personal-rail, in process (011 US4) 038 US2: places the divider beside Settings at two heights with orientation \"sideways\"",
+            "ocelle-personal-rail, in process (011 US4) 038 US2: an opted-in horizontal rail keeps its divider and opted-in empty groups take no space",
+            "ocelle-personal-rail, in process (011 US4) 038 US2: an opted-in rail keeps focus and Tab order when turning horizontal and back",
+            "ocelle-personal-rail, in process (011 US4) 038 US2: moves the system-colour divider without moving destinations in forced colours with the light palette",
+            "ocelle-personal-rail, in process (011 US4) 038 US2: moves the system-colour divider without moving destinations in forced colours with the dark palette",
+            "Initials in the personal rail in process Initials rail at 320 px and 16 px root \u2026",
+            "Initials in the personal rail in process Initials rail at 320 px and 32 px root \u2026",
+            "Initials in the personal rail in process Initials rail at 1280 px and 16 px root\u2026",
+            "Initials in the personal rail in process Initials rail at 1280 px and 32 px root\u2026"
+          ]
+        },
+        "packages/elements/test/top-bar.test.ts": {
+          "passed": 10,
+          "initialsCases": 0,
+          "caseTitles": [
+            "ocelle-top-bar shows a decorative chrome brand mark, product name and supplied actions",
+            "ocelle-top-bar paints no lower divider pixels in light",
+            "ocelle-top-bar paints no lower divider pixels in dark",
+            "ocelle-top-bar paints no lower divider pixels in forced colours",
+            "ocelle-top-bar leaves no menu button or action gap when omitted and reveals actions appended later",
+            "ocelle-top-bar requests once per native click, Enter and Space and lets the host set expansion",
+            "ocelle-top-bar reads initial menu expansion from markup and keeps an accessible fallback name",
+            "ocelle-top-bar keeps a named, focused menu at the minimum target size in a 320 px frame",
+            "top bar brand accessory places one visible badge beside the full accessible product at 1280 CSS px and restores the empty layout",
+            "top bar brand accessory places one visible badge beside the full accessible product at 320 CSS px and restores the empty layout"
+          ]
+        }
+      }
+    },
+    "built": {
+      "project": "elements-browser",
+      "total": 45,
+      "nativeJsonSha256": "2165f331596b30407f578f68cf69afaa0db2d8cf9f02705d362f6376ceae0ea3",
+      "files": {
+        "packages/elements/test/browser/app-shell.test.ts": {
+          "passed": 5,
+          "initialsCases": 0,
+          "caseTitles": [
+            "resizes the built shell, dismisses its real drawer, and transfers skip focus under strict CSP",
+            "preserves the app pane separator without a lower top-bar divider in light",
+            "preserves the app pane separator without a lower top-bar divider in dark",
+            "preserves the app pane separator without a lower top-bar divider in forced colours",
+            "projects one accessible brand badge and operates the built narrow shell under strict CSP"
+          ]
+        },
+        "packages/elements/test/browser/personal-rail.test.ts": {
+          "passed": 40,
+          "initialsCases": 4,
+          "caseTitles": [
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-1: a rail with label=\"Personal\", th\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-2, light, no orientation: in a 600 \u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-2, light, orientation=\"vertical\": i\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-2, dark, no orientation: in a 600 p\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-2, dark, orientation=\"vertical\": in\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-2, a 600 px flex-row container: the\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-2, a 600 px grid container: the rai\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-2, taller than its container: in a \u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-3, ltr: a rail with orientation=\"ho\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-3, rtl: a rail with orientation=\"ho\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-4: through viewport and container w\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-5: with focus on the rail's second \u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-6, vertical: a rail with an empty b\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-6, horizontal: a rail with an empty\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-7, ltr: at 320 px a horizontal rail\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-7, rtl: at 320 px a horizontal rail\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) FR-025, a bottom group wider than half \u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-8 and FR-006: rails with orientatio\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) FR-006, upgrade: a rail written with no\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-9, forced colours with the light pa\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-9, forced colours with the dark pal\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-10: the README's orientation exampl\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-11: with aria-label=\"Personal\" only\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) token sentinels (research.md R-13): wit\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) a hidden host and the border box (FR-00\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) no event (FR-002): mounting, filling an\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-2 and US4-3 with base.css: a vertic\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) US4-7 with base.css: at 320 px a horizo\u2026",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) 038 US2: places the divider beside Settings at two heights with orientation null",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) 038 US2: places the divider beside Settings at two heights with orientation \"vertical\"",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) 038 US2: places the divider beside Settings at two heights with orientation \"\"",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) 038 US2: places the divider beside Settings at two heights with orientation \"sideways\"",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) 038 US2: an opted-in horizontal rail keeps its divider and opted-in empty groups take no space",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) 038 US2: an opted-in rail keeps focus and Tab order when turning horizontal and back",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) 038 US2: moves the system-colour divider without moving destinations in forced colours with the light palette",
+            "ocelle-personal-rail on the strict-CSP fixture with the browser build (011 US4) 038 US2: moves the system-colour divider without moving destinations in forced colours with the dark palette",
+            "Initials in the personal rail on the strict-CSP fixture Initials rail at 320 px and 16 px root \u2026",
+            "Initials in the personal rail on the strict-CSP fixture Initials rail at 320 px and 32 px root \u2026",
+            "Initials in the personal rail on the strict-CSP fixture Initials rail at 1280 px and 16 px root\u2026",
+            "Initials in the personal rail on the strict-CSP fixture Initials rail at 1280 px and 32 px root\u2026"
+          ]
+        }
+      }
+    }
+  }
+}

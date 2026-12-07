@@ -1,0 +1,56 @@
+{
+  "carrier": "6bd41bbe78f0870e85723ab49b19dfa514d8947d",
+  "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "phases": [
+    {
+      "artifact": 16021737797,
+      "assertions": 6,
+      "base": "1451b45ba68a5780693d69935e8a87f9c7419fc6",
+      "job": 146326839889,
+      "phase": 1,
+      "producer": "24d43db8ae703c4b409b6257bf2dcb22023fb43e",
+      "roster": [
+        2,
+        2,
+        14
+      ],
+      "snapshot": "e5e800f0ef57e281efa76e20996af27b340cccb7",
+      "zipSha256": "64e5edbba2e3b3ccbf311421135a295d73c6e2b0b062a3c895ef3252befb0087"
+    },
+    {
+      "artifact": 16022230659,
+      "assertions": 13,
+      "base": "2a8f34d132687511c2d0b85cb75810c58f160ba8",
+      "job": 146326839987,
+      "phase": 2,
+      "producer": "7b72fcc01044be0b0b26b8cc337fc241f3649f0b",
+      "roster": [
+        2,
+        2,
+        14
+      ],
+      "snapshot": "cc28c4e6d75e4c7ba7a8afbe7c2167e1adc733cc",
+      "zipSha256": "cee70cdf05c5ac824d8e462d3398a1969824e6b708fd71dfcbab8410440e1149"
+    },
+    {
+      "artifact": 16022164757,
+      "assertions": 7,
+      "base": "518c7814ad88e3c392bdb4598f50a54af8aa55bd",
+      "job": 146326839669,
+      "phase": 3,
+      "producer": "eb597196ae10e448a0a1dcd7730e14999efcd3ce",
+      "roster": [
+        10,
+        4,
+        12
+      ],
+      "snapshot": "aad337c16bdaf0c77a81e8a1fb83e5cbeda02743",
+      "zipSha256": "7fedf41a51eaccf4d27960f19ee72792ce10a9f337e862a3b10d49a6abc08b29"
+    }
+  ],
+  "run": 47726798470,
+  "runStatus": "completed",
+  "scope": "full terminal run",
+  "subject": "ee4976ed0df3c54281566e3a9b666237483a0fe5",
+  "tree": "53272edcdeb64e06a2fb0f1e42b268290a7fd86e"
+}

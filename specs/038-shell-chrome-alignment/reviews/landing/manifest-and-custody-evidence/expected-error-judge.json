@@ -1,0 +1,12 @@
+[
+  {
+    "fixture": "break-outside-reference",
+    "exit": 2,
+    "expectedCauseMatched": true
+  },
+  {
+    "fixture": "break-not-json",
+    "exit": 2,
+    "expectedCauseMatched": true
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "candidate": "cd5342ceac17311ca7d39d0e63e5dab36d8df89b",
+  "tree": "fd08a70149519147b7c62fa147442ff36bd32e29",
+  "main": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "publicManifestSha256": "adc21692bd5fd43c30305915f87de991dcf58d9d7ea597965c592108f3f418df",
+  "preflightSha256": "bb4cddbb271e278605bb72971b40bde2c08fc1eb2eb85798b40bed68b36db6a8",
+  "publicGateSha256": "9bb3d08ac3eb0217e9f4a91352886f10361837352f233cb4ad30a5fa5695cf60",
+  "errorJudgeSha256": "e2e3af1bf3eb062778829a7a5ae541fb6ae0c9b819086cb9286cd3764d2e7f4d",
+  "publicManifestReproduced": true,
+  "fullOverlays": 10,
+  "missingSnapshots": [],
+  "unexpectedFindings": [],
+  "missingFindings": []
+}

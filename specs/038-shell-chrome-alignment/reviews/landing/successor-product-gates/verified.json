@@ -1,0 +1,55 @@
+{
+  "run": 47726526222,
+  "attempt": 1,
+  "head": "ee4976ed0df3c54281566e3a9b666237483a0fe5",
+  "gates": [
+    {
+      "name": "Accessibility",
+      "job_id": 146325970067,
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "summary": [
+        "axe: 896 story-theme runs, 0 serious or critical; 132 notes (0 incomplete, 132 excepted)"
+      ]
+    },
+    {
+      "name": "Manifest",
+      "job_id": 146325970157,
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "summary": [
+        "manifest: 52 elements checked, no finding"
+      ]
+    },
+    {
+      "name": "Visual",
+      "job_id": 146325970175,
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "summary": [
+        "visual: 896 captures match their baselines (docker+podman)"
+      ]
+    },
+    {
+      "name": "Storybook",
+      "job_id": 146325970290,
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "summary": [
+        "storybook-build: built 448 stories"
+      ]
+    },
+    {
+      "name": "Sandbox",
+      "job_id": 146325970330,
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "summary": [
+        "sandbox-paths: 7979 tracked files checked, none holds a sandbox path (4 allowed files)"
+      ]
+    },
+    {
+      "name": "CSP",
+      "job_id": 146325970416,
+      "checkout": "65479d515baa884e2633f1e1aa2ad1a9adb94d30",
+      "summary": [
+        "csp: 94 files checked, no finding"
+      ]
+    }
+  ]
+}

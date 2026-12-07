@@ -1,0 +1,22 @@
+{
+  "head": "cd5342ceac17311ca7d39d0e63e5dab36d8df89b",
+  "tree": "fd08a70149519147b7c62fa147442ff36bd32e29",
+  "exit": 0,
+  "indexSha256": "841c176e0f98488c61bf4dd4b5d575903347a47921e6f9bd6b467db73ec3da85",
+  "stories": 448,
+  "expectedPairs": 896,
+  "trackedPngs": 896,
+  "requiredStoryIds": [
+    "elements-ocelle-app-shell--brand-accessory",
+    "elements-ocelle-personal-rail--divider-at-end",
+    "elements-ocelle-personal-rail--initials-trigger",
+    "elements-ocelle-top-bar--brand-accessory"
+  ],
+  "missing": [],
+  "extra": [],
+  "provisionalIndexSha256": "841c176e0f98488c61bf4dd4b5d575903347a47921e6f9bd6b467db73ec3da85",
+  "indexBytesMatchProvisional": true,
+  "idsOnlyActual": [],
+  "idsOnlyProvisional": [],
+  "baselineBytesDifferFromProvisional": []
+}

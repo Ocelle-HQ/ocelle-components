@@ -1,0 +1,327 @@
+{
+  "affectedExpected": 24,
+  "affectedVerified": 24,
+  "artifactProofComplete": true,
+  "attempt": 1,
+  "boundTokenDescriptor": {
+    "expectedFindings": 367,
+    "sha256": "f32d6257a08f15933754f41dba48a0c1899d33e8d7f272a303a04728a929f8fc"
+  },
+  "catalogue": 334,
+  "effectiveCheckout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+  "head": "cd5342ceac17311ca7d39d0e63e5dab36d8df89b",
+  "integratedMain": "a67dcbe9ee18c51379820acb6bb32490f14ae07c",
+  "pending": [],
+  "planShards": 77,
+  "providerPlan": {
+    "effectiveCheckout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+    "job": 146316978463,
+    "officialLogSha256": "1908dcce28f6facf6d565dd5cea90b73d72ee9e28e29042c4efeefca9ec10406"
+  },
+  "reports": [
+    {
+      "affected": [
+        {
+          "asExpected": true,
+          "plant": "manifest/break-outside-reference",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 112.6
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/fail-stale-property",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 112.7
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/fail-undescribed-event",
+          "reasonPath": "gates/plants/manifest/fail-undescribed-event/tree/packages/elements/custom-elements.json",
+          "seconds": 113.8
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/pass-repository",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 113.9
+        }
+      ],
+      "effectiveCheckout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+      "job": 146317144992,
+      "judgedCount": 66,
+      "nativeJsonSha256": "95a390c67e5651a08a277a049220a8e2975741a7483392934b0bc4ac2c3af46a",
+      "officialLogSha256": "8fdc1ced3c201a32a91dc21811ae8e9b5cb1be4739fab68b9647b623c5f35b33",
+      "shard": 1,
+      "zip": {
+        "artifact": 16018731923,
+        "bytes": 1360,
+        "sha256": "6d2112e57e09e14d4652ef914580ca431a834c3b2a2024459c1bbbdb01c593e4"
+      }
+    },
+    {
+      "affected": [
+        {
+          "asExpected": true,
+          "plant": "contrast/repository-values",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 139.9
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/fail-lost-attribute",
+          "reasonPath": "gates/plants/manifest/fail-lost-attribute/tree/packages/elements/custom-elements.json",
+          "seconds": 142.8
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/fail-undescribed-attribute",
+          "reasonPath": "gates/plants/manifest/fail-undescribed-attribute/tree/packages/elements/custom-elements.json",
+          "seconds": 143.7
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/fail-undescribed-property",
+          "reasonPath": "gates/plants/manifest/fail-undescribed-property/tree/packages/elements/custom-elements.json",
+          "seconds": 144
+        }
+      ],
+      "effectiveCheckout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+      "job": 146317144977,
+      "judgedCount": 65,
+      "nativeJsonSha256": "44a6b967a8c2d9fc5518fbe079c2465636e5382712709aa9a1e524848bd8f0c6",
+      "officialLogSha256": "1f105697a317da34fe8eccca2f38c146b088ef78e319b1bb5d067a859105efbe",
+      "shard": 2,
+      "zip": {
+        "artifact": 16019270431,
+        "bytes": 1342,
+        "sha256": "0a4579efee4e3aff4e32e5f4ef1c9863cbcc77f3387dbb3f861cc499509e5ca7"
+      }
+    },
+    {
+      "affected": [
+        {
+          "asExpected": true,
+          "plant": "brand-rules/repository-values",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 119.3
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/break-missing",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 122.9
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/fail-no-definition",
+          "reasonPath": "gates/plants/manifest/fail-no-definition/tree/packages/elements/custom-elements.json",
+          "seconds": 121.1
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/fail-undescribed-css-part",
+          "reasonPath": "gates/plants/manifest/fail-undescribed-css-part/tree/packages/elements/custom-elements.json",
+          "seconds": 122.2
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/fail-undescribed-slot",
+          "reasonPath": "gates/plants/manifest/fail-undescribed-slot/tree/packages/elements/custom-elements.json",
+          "seconds": 124.2
+        }
+      ],
+      "effectiveCheckout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+      "job": 146317145023,
+      "judgedCount": 65,
+      "nativeJsonSha256": "a01c645702510069122e1e5f5f288f5555bb361d36b931448d807dc81575020f",
+      "officialLogSha256": "2ad359a2b4780dcfd9aece3db5b51e4dc1013e12862d482fe8ade48ccf11c06f",
+      "shard": 3,
+      "zip": {
+        "artifact": 16019185852,
+        "bytes": 1307,
+        "sha256": "78bedf219bd1ed93453b713e51dbd602f0432fabac483516265a8cb21f61d9a0"
+      }
+    },
+    {
+      "affected": [
+        {
+          "asExpected": true,
+          "plant": "manifest/break-not-json",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 73.2
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/fail-source-path",
+          "reasonPath": "gates/plants/manifest/fail-source-path/tree/packages/elements/custom-elements.json",
+          "seconds": 73.9
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/fail-undescribed-css-property",
+          "reasonPath": "gates/plants/manifest/fail-undescribed-css-property/tree/packages/elements/custom-elements.json",
+          "seconds": 74.8
+        },
+        {
+          "asExpected": true,
+          "plant": "manifest/pass-reordered",
+          "reasonPath": "gates/plants/manifest/pass-reordered/tree/packages/elements/custom-elements.json",
+          "seconds": 74.1
+        },
+        {
+          "asExpected": true,
+          "plant": "storybook-build/pass-repository",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 1.8
+        }
+      ],
+      "effectiveCheckout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+      "job": 146317145024,
+      "judgedCount": 65,
+      "nativeJsonSha256": "4ab98a33cbe4589f985454722206bc1d58814c717b758299567f2d113c120955",
+      "officialLogSha256": "d2ab1eeb4f486a44ed088e0d8461ac837262f1dee99871dc4e717f74646f2ae0",
+      "shard": 4,
+      "zip": {
+        "artifact": 16019105539,
+        "bytes": 1314,
+        "sha256": "d61e6a2757fedd10bc4bdf0f66521eed091615dddf3de7cfb5cadac2a4cda030"
+      }
+    },
+    {
+      "affected": [
+        {
+          "asExpected": true,
+          "plant": "visual/fail-missing-baseline",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 835.3
+        }
+      ],
+      "effectiveCheckout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+      "job": 146317145033,
+      "judgedCount": 1,
+      "nativeJsonSha256": "0cc14ec61b54c1edf847841259d5ff003d6259893e0ca4a2263c0bb7aca738fb",
+      "officialLogSha256": "273c1b570563c227c0656889b544e058f6ca5311cef95e692aad747612902abd",
+      "shard": 23,
+      "zip": {
+        "artifact": 16018999156,
+        "bytes": 269,
+        "sha256": "6209b48803abeeb71f24f0e8427d518b38def1ec79a2f4700f8bd4c873204ae9"
+      }
+    },
+    {
+      "affected": [
+        {
+          "asExpected": true,
+          "plant": "visual/fail-one-pixel",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 1084.6
+        }
+      ],
+      "effectiveCheckout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+      "job": 146317145043,
+      "judgedCount": 1,
+      "nativeJsonSha256": "ff34a43b6c14d70415974eda4fcb5f98179f1a07a5942122818c03afcffe025b",
+      "officialLogSha256": "f279e466d205d647a96d6dc6bbcc75d7c8f71945bd8b2684c36bc8460950a0e3",
+      "shard": 25,
+      "zip": {
+        "artifact": 16019052784,
+        "bytes": 266,
+        "sha256": "0ae05171c9fd3e44d8b5fd4c4911f69f20d02d8d1129b7789b811d18bf284a02"
+      }
+    },
+    {
+      "affected": [
+        {
+          "asExpected": true,
+          "plant": "visual/fail-same-pixels-other-bytes",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 821
+        }
+      ],
+      "effectiveCheckout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+      "job": 146317145314,
+      "judgedCount": 1,
+      "nativeJsonSha256": "b042552d5d130784c5f1f580d9c852aca12cd82d004c91da136ee5bfc6554140",
+      "officialLogSha256": "3294d54447fb758699ddcfc6d2a70ae3e198fb12c28d6dcbef52bd6ef18bab16",
+      "shard": 35,
+      "zip": {
+        "artifact": 16019706066,
+        "bytes": 273,
+        "sha256": "3d857dfcd462d0ad9a441ea817c3a390c54325362999d8afc2a9a1086afc762b"
+      }
+    },
+    {
+      "affected": [
+        {
+          "asExpected": true,
+          "plant": "visual/fail-token-changed",
+          "reasonPath": "gates/plants/visual/fail-token-changed/plant.json",
+          "seconds": 1364.9
+        }
+      ],
+      "effectiveCheckout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+      "job": 146317145192,
+      "judgedCount": 1,
+      "nativeJsonSha256": "a8512793c343dc910fcd270517fff55f3a4047487684b0aba4f21e85cd058d0b",
+      "officialLogSha256": "377174ff8af0e8bc6cf3bb6978ed74ea58466ef852d407dfaefafb3fdca5bf04",
+      "shard": 41,
+      "zip": {
+        "artifact": 16019448884,
+        "bytes": 270,
+        "sha256": "ddc1b81fb5d25230c6667f215701d38c174fcf07ce362e2d3cb1f584af838bce"
+      }
+    },
+    {
+      "affected": [
+        {
+          "asExpected": true,
+          "plant": "visual/pass-repository",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 938.5
+        }
+      ],
+      "effectiveCheckout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+      "job": 146317145217,
+      "judgedCount": 1,
+      "nativeJsonSha256": "6d156a74c95a09e4f06f1bd3f6e40d3b07f82cb77ff280583bc5725aadf88399",
+      "officialLogSha256": "4cbfe406560395c4367a96d3b8f212a278f8491cde0d19ca9a3921824f0cfbb3",
+      "shard": 50,
+      "zip": {
+        "artifact": 16019641001,
+        "bytes": 266,
+        "sha256": "f29868621c45adec02504b66f40f97236a6db647c9560445b76cf81c441d6dbd"
+      }
+    },
+    {
+      "affected": [
+        {
+          "asExpected": true,
+          "plant": "axe/pass-repository",
+          "reasonPath": "packages/elements/custom-elements.json",
+          "seconds": 402
+        }
+      ],
+      "effectiveCheckout": "cbe3d69c1ad7ec9a159ad4a132926ae2de6cf9ff",
+      "job": 146317148588,
+      "judgedCount": 1,
+      "nativeJsonSha256": "9086d217799ff831a25657d703357301d9d2b681af1954c90ba2d2308239a717",
+      "officialLogSha256": "94c820044e447694f98c0cf7552bd615103c0b97bbca1f185f3231ac215f079f",
+      "shard": 76,
+      "zip": {
+        "artifact": 16018736922,
+        "bytes": 259,
+        "sha256": "2cb4a8cb6cf206c078ccc33d96fa270a0a53170f6fcb8f34504fdbf63a86593f"
+      }
+    }
+  ],
+  "run": 47723698834,
+  "scope": "affected-membership-crosscheck-from-required-stock-full-Plants-shards",
+  "selectionEvidence": {
+    "affected-reasons.tsv": "698ac8f2baf7a3edbe43b4959db19574b96bf1447592754431c92b4b94838c2a",
+    "affected.stderr": "248e83adecd79a488cee04a01e5e3196891e3d5ea72282d3ff74b487808741e2",
+    "affected.stdout": "aa867cd53a0b5211971da9c01a17b7c306e3b9463954d0ed3f3bf333633c909a",
+    "plan.json": "a3b92d455b56c12e82cb51cb354159d9641928c11b7706f4ae9122ae829b11ae",
+    "scoped-membership.json": "722f3676fd1193c64c30dcc3ecd66f02e22a201800be02a1c92639c16ee92ed9"
+  },
+  "tree": "fd08a70149519147b7c62fa147442ff36bd32e29"
+}
