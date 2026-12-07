@@ -593,6 +593,77 @@ function expectDescriptionReferences(native: HTMLButtonElement, expected: readon
   for (const [index, reference] of expected.entries()) expect(actual?.[index]).toBe(reference);
 }
 
+describe("button readiness handoff in process", () => {
+  it("notifies on changed capability, native control or authored root and stops a released observer", async () => {
+    // The original phase predates the handoff module. Leave its absence observable as an assertion.
+    const modules = import.meta.glob<typeof import("../src/tooltip-button.ts")>("../src/tooltip-button.ts", { eager: true });
+    const handoff = modules["../src/tooltip-button.ts"];
+    expect(handoff, "the button and tooltip share a readiness handoff").toBeDefined();
+    if (handoff === undefined) return;
+
+    await driver.mount(fixture('<div id="handoff-origin"></div><div id="handoff-destination"></div>'));
+    const origin = document.getElementById("handoff-origin");
+    const destination = document.getElementById("handoff-destination");
+    if (origin === null || destination === null) throw new Error("Missing mounted readiness hosts");
+
+    const sourceRoot = origin.attachShadow({ mode: "closed" });
+    const destinationRoot = destination.attachShadow({ mode: "closed" });
+    const target = document.createElement("div");
+    const nativeRoot = target.attachShadow({ mode: "closed" });
+    const button = document.createElement("button");
+    const link = document.createElement("a");
+    link.href = "#release";
+    nativeRoot.append(button);
+    sourceRoot.append(target);
+
+    let control: HTMLButtonElement | HTMLAnchorElement = button;
+    const capability: TooltipButton = {
+      get control() { return control; },
+      describe: () => undefined,
+      undescribe: () => undefined,
+    };
+    const notifications: [TooltipButton | undefined, TooltipButton["control"] | undefined, Node][] = [];
+    let releasedNotifications = 0;
+    handoff.watchTooltipButton(target, () => {
+      const current = handoff.tooltipButton(target);
+      notifications.push([current, current?.control, target.getRootNode()]);
+    });
+    const release = handoff.watchTooltipButton(target, () => { releasedNotifications += 1; });
+
+    function expectLastNotification(published: TooltipButton, native: Element, root: ShadowRoot): void {
+      const latest = notifications.at(-1);
+      expect(latest?.[0]).toBe(published);
+      expect(latest?.[1]).toBe(native);
+      expect(latest?.[2]).toBe(root);
+    }
+
+    handoff.publishTooltipButton(target, capability);
+    handoff.publishTooltipButton(target, capability);
+    expect(notifications, "unchanged readiness does not notify twice").toHaveLength(1);
+    expectLastNotification(capability, button, sourceRoot);
+    expect(releasedNotifications).toBe(1);
+
+    button.replaceWith(link);
+    control = link;
+    handoff.publishTooltipButton(target, capability);
+    expect(notifications, "the same capability publishes its replacement control").toHaveLength(2);
+    expectLastNotification(capability, link, sourceRoot);
+
+    destinationRoot.append(target);
+    handoff.publishTooltipButton(target, capability);
+    expect(notifications, "the same control publishes its new authored root").toHaveLength(3);
+    expectLastNotification(capability, link, destinationRoot);
+
+    release();
+    const replacement = { ...capability };
+    handoff.publishTooltipButton(target, replacement);
+    expect(notifications, "the remaining observer sees a replacement capability").toHaveLength(4);
+    expectLastNotification(replacement, link, destinationRoot);
+    expect(handoff.tooltipButton(target)).toBe(replacement);
+    expect(releasedNotifications, "the released observer receives no later notification").toBe(3);
+  });
+});
+
 describe("button-owned tooltip description capability in process", () => {
   it("refuses an invalid owner, skips an identical offer, and replaces the exact managed node", async () => {
     const mounted = await mountButtonDescriptionCapability();
