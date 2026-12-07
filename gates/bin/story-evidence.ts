@@ -676,7 +676,7 @@ function verifyReplayTree(
     tools.execute(["update-index", "--add", "--cacheinfo", `${mode},${blob},${path}`], 0, undefined, index);
   }
   const tree = tools.execute(["write-tree"], 0, undefined, index).toString("utf8").trim();
-  const changedPaths = trackedDiff(tools.git, rawTree, tree, "ACDMRTUXB").toSorted();
+  const changedPaths = trackedDiff(tools.git, rawTree, tree, "").toSorted();
   const expectedPaths = replacements.map(({ path }) => path).toSorted();
   if (tree !== resolvedTree || !isDeepStrictEqual(changedPaths, expectedPaths)) {
     throw new Error("resolved tree or changed paths disagree");
