@@ -1,0 +1,162 @@
+{
+  "subject": "6f806232874407a0efbd3c6c5327b2564f9e7718",
+  "base": "518c7814ad88e3c392bdb4598f50a54af8aa55bd",
+  "producer": "eb597196ae10e448a0a1dcd7730e14999efcd3ce",
+  "phase": 3,
+  "canonical": true,
+  "accepted": true,
+  "nativeExit": 0,
+  "lanes": {
+    "red": {
+      "available": true,
+      "status": "red",
+      "resumed": false,
+      "assertions": 7,
+      "seconds": 1747.325,
+      "selected": [
+        {
+          "project": "gates-integration",
+          "file": "gates/test/integration/axe.test.ts"
+        },
+        {
+          "project": "gates-integration",
+          "file": "gates/test/integration/plant-repo.test.ts"
+        },
+        {
+          "project": "gates-integration",
+          "file": "gates/test/integration/storybook-build.test.ts"
+        },
+        {
+          "project": "gates-integration",
+          "file": "gates/test/integration/visual-capture.test.ts"
+        },
+        {
+          "project": "gates-integration",
+          "file": "gates/test/integration/visual-findings.test.ts"
+        },
+        {
+          "project": "gates-integration",
+          "file": "gates/test/integration/visual.test.ts"
+        },
+        {
+          "project": "elements-browser",
+          "file": "packages/elements/test/browser/app-shell.test.ts"
+        },
+        {
+          "project": "elements (chromium)",
+          "file": "packages/elements/test/app-shell-actions.test.ts"
+        },
+        {
+          "project": "elements (chromium)",
+          "file": "packages/elements/test/app-shell-reflow.test.ts"
+        },
+        {
+          "project": "elements (chromium)",
+          "file": "packages/elements/test/top-bar.test.ts"
+        }
+      ],
+      "input": "91fcdf561223a065ea9f6483c4bafc4e724324c92c22236e0661fe1b9d27a49c"
+    },
+    "base": {
+      "available": true,
+      "status": "red",
+      "resumed": false,
+      "assertions": 7,
+      "seconds": 13.02,
+      "selected": [
+        {
+          "project": "elements-browser",
+          "file": "packages/elements/test/browser/app-shell.test.ts"
+        },
+        {
+          "project": "elements (chromium)",
+          "file": "packages/elements/test/app-shell-actions.test.ts"
+        },
+        {
+          "project": "elements (chromium)",
+          "file": "packages/elements/test/app-shell-reflow.test.ts"
+        },
+        {
+          "project": "elements (chromium)",
+          "file": "packages/elements/test/top-bar.test.ts"
+        }
+      ],
+      "input": "5bb375604083c69f9ce9edde9b48d9b08c040e65e5ab38502120339072ecfde2"
+    },
+    "head": {
+      "available": true,
+      "status": "green",
+      "resumed": false,
+      "assertions": 0,
+      "seconds": 1762.084,
+      "selected": [
+        {
+          "project": "gates-integration",
+          "file": "gates/test/integration/axe.test.ts"
+        },
+        {
+          "project": "gates-integration",
+          "file": "gates/test/integration/plant-repo.test.ts"
+        },
+        {
+          "project": "gates-integration",
+          "file": "gates/test/integration/storybook-build.test.ts"
+        },
+        {
+          "project": "gates-integration",
+          "file": "gates/test/integration/visual-capture.test.ts"
+        },
+        {
+          "project": "gates-integration",
+          "file": "gates/test/integration/visual-findings.test.ts"
+        },
+        {
+          "project": "gates-integration",
+          "file": "gates/test/integration/visual.test.ts"
+        },
+        {
+          "project": "elements-browser",
+          "file": "packages/elements/test/browser/app-shell.test.ts"
+        },
+        {
+          "project": "elements (chromium)",
+          "file": "packages/elements/test/app-shell-actions.test.ts"
+        },
+        {
+          "project": "elements (chromium)",
+          "file": "packages/elements/test/app-shell-reflow.test.ts"
+        },
+        {
+          "project": "elements (chromium)",
+          "file": "packages/elements/test/top-bar.test.ts"
+        }
+      ],
+      "input": "9ea0ae2205bcefbc573ef11ab620a61cfc36f16000be2f3c324f651821e16aad"
+    }
+  },
+  "nativeOutput": {
+    "tdd-check.json": {
+      "bytes": 9409,
+      "sha256": "2015ae2b7b07f7d0cb424327a1166704c8e4984ea8360178264dbc4313e7b5e7"
+    },
+    "check-red-phase.log": {
+      "bytes": 4643,
+      "sha256": "9ec93e8d9862e8ec0e28a7385b49775dee83532ad025b9193459faf823b71f24"
+    },
+    "check-final-tests-on-base.log": {
+      "bytes": 4193,
+      "sha256": "8af25ea8c7146b9ebe3830b512e1f15774a3b8bb4c89e0dc1ec876ed7151d7ce"
+    },
+    "check-head.log": {
+      "bytes": 1404,
+      "sha256": "9ea885d3187f65acf426e3f34988c3d3bfaa6fa0e4faa3b58c9642438d0a7467"
+    }
+  },
+  "assertions": 7,
+  "trackedOutputs": [
+    "specs/038-shell-chrome-alignment/reviews/phase-3/check-final-tests-on-base.log",
+    "specs/038-shell-chrome-alignment/reviews/phase-3/check-head.log",
+    "specs/038-shell-chrome-alignment/reviews/phase-3/check-red-phase.log",
+    "specs/038-shell-chrome-alignment/reviews/phase-3/tdd-check.json"
+  ]
+}
