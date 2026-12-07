@@ -23,7 +23,8 @@ type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live 
   | "local origin is a separate working tree" | "origin uses a forbidden transport" | "missing working material"
   | "working material has an aliased parent" | "working material size observation disagrees"
   | "working material type observation disagrees" | "Git attributes on resolved path" | "redundant resolved parent"
-  | "inherited Git pager preference" | "SHA-256 Git repository" | "newline in object directory path";
+  | "inherited Git pager preference" | "SHA-256 Git repository" | "newline in object directory path"
+  | "unsupported Git object format";
 
 vi.mock("node:child_process", { spy: true });
 vi.mock("node:fs", { spy: true });
@@ -157,7 +158,7 @@ function exerciseAdmission(
 
     const rejectBeforeProjection = (message: string): void => {
       expect(() => {
-        openFixReplay(source, join(source, phase), head)?.dispose();
+        admitReplay(source, join(source, phase), head)?.dispose();
       }).toThrow(message);
       expect(git("rev-parse", "HEAD")).toBe(head);
       expect(git("status", "--porcelain")).toBe("");
@@ -184,6 +185,11 @@ function exerciseAdmission(
       }
       return temp;
     }
+    if (admissionCase === "unsupported Git object format") {
+      rejectBeforeProjection("unsupported repository object format");
+      return temp;
+    }
+
     if (admissionCase === "newline in object directory path") {
       const objects = join(source, ".git", "objects");
       const relocated = join(temp, "relocated\nobjects");
@@ -525,6 +531,29 @@ it("admits, projects and disposes an exact fix-parent conflict with real Git", (
 
 it("admits and projects an exact conflict in a SHA-256 Git repository", () => {
   expect(existsSync(exerciseAdmission("SHA-256 Git repository"))).toBe(false);
+}, 15_000);
+
+it("refuses an unrecognized Git object format before projecting", async () => {
+  const { spawnSync: spawnNative } = await vi.importActual<typeof import("node:child_process")>("node:child_process");
+  let changedObservations = 0;
+  const admitFutureFormat: typeof openFixReplay = (cwd, dir, head) => {
+    const gitProcess = vi.mocked(spawnSync);
+    gitProcess.mockImplementation((command, args, options) => {
+      const result = spawnNative(command, args, options);
+      if (options?.cwd !== cwd || args?.join(" ") !== "rev-parse --show-object-format") return result;
+      expect(result.status).toBe(0);
+      expect(result.stdout.toString().trim()).toBe("sha1");
+      changedObservations++;
+      return { ...result, stdout: Buffer.from("sha512\n") };
+    });
+    try {
+      return openFixReplay(cwd, dir, head);
+    } finally {
+      gitProcess.mockReset();
+    }
+  };
+  expect(existsSync(exerciseAdmission("unsupported Git object format", admitFutureFormat))).toBe(false);
+  expect(changedObservations).toBe(1);
 }, 15_000);
 
 it("refuses a real object directory path with an embedded newline", () => {
