@@ -1,0 +1,12 @@
+{
+  "pr": 114,
+  "head": "63f578ee38b3ca319aa1ffc90c41daee9837d159",
+  "main": "2960e21623555391c151d3d39ec382b2e0da8580",
+  "testedMerge": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+  "source": "Git-object-extracted stock integration fixture and fold script",
+  "node": "26.13.0",
+  "rawReportSha256": "7d80b1c205c0ba3bc630f0c5c6dd4448bd8e91940ae16de8aa9b3340ceb1eff5",
+  "passed": 10,
+  "failed": 0,
+  "pending": 0
+}
