@@ -1,0 +1,365 @@
+name: Overlay 061 exact private legacy replay diagnostic
+'on':
+  push:
+    branches:
+    - ci/061-exact-private-replay-9c4f98b2
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SUBJECT: 9c4f98b2270f07bcb48c417858f604dd9ff8513d
+  SUBJECT_TREE: b62acf1c3d9bab29a8d858da47554915d7985205
+  MAIN_HEAD: 2960e21623555391c151d3d39ec382b2e0da8580
+  MAIN_REF: refs/heads/main
+  ARCHIVE_HEAD: 2e94feefe08a2b89401f5c45b2b2b28b28b35c51
+  ARCHIVE_REF: refs/heads/archive/codex/backlog-handoff-2026-12-04/61-actual-main-readiness
+  PUBLIC_HEAD: 1387e580b987f4c4dbfa6b0099fabd6f21cf490e
+  PUBLIC_REF: refs/heads/codex/61-overlay-motion-test
+  OP_HEAD: 35289e3389099623d27069a7ef06ad5ae9c49d79
+  OP_REF: refs/heads/codex/61-op069-resume
+  DEPENDENCY: f29eb1bba8a1c31810ee3998b68b58db5c3edca4
+  CARRIER_REF: refs/heads/ci/061-exact-private-replay-9c4f98b2
+  CARRIER_PATH: .github/workflows/overlay-061-exact-private-replay.yml
+jobs:
+  private-replay:
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.actor == 'MOES-Media' && github.run_attempt
+      == 1 && github.event.created == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: '2'
+        persist-credentials: 'false'
+    - name: Bind first push and load the diagnostic verifier
+      run: |
+        set -euo pipefail
+        umask 077
+        proof="$RUNNER_TEMP/overlay-061-private"
+        mkdir -m 700 "$proof" "$proof/sealed"
+        test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+        test "$GITHUB_REPOSITORY_ID" = 1442951599
+        test "$GITHUB_ACTOR" = MOES-Media
+        test "$GITHUB_ACTOR_ID" = 34285209
+        test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+        test "$GITHUB_REF" = "$CARRIER_REF"
+        test "$GITHUB_EVENT_NAME" = push
+        test "$GITHUB_RUN_ATTEMPT" = 1
+        test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+        test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$CARRIER_PATH@$CARRIER_REF"
+        jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+          .after==$sha and .ref==$ref and .before=="0000000000000000000000000000000000000000"
+          and .created==true and .deleted==false and .forced==false
+          and .repository.full_name=="Ocelle-HQ/ocelle-components" and .repository.id==1442951599
+          and .sender.login=="MOES-Media" and .sender.id==34285209
+        ' "$GITHUB_EVENT_PATH" >/dev/null
+        test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $SUBJECT"
+        test "$(git rev-parse "$SUBJECT^{tree}")" = "$SUBJECT_TREE"
+        test "$(git diff --name-status "$SUBJECT" HEAD)" = "$(printf 'A\t%s' "$CARRIER_PATH")"
+        blob=$(git rev-parse "$GITHUB_SHA:$CARRIER_PATH")
+        test "$(git hash-object --no-filters "$CARRIER_PATH")" = "$blob"
+        case "$(git remote get-url origin)" in
+          https://github.com/Ocelle-HQ/ocelle-components|https://github.com/Ocelle-HQ/ocelle-components.git) ;;
+          *) exit 2 ;;
+        esac
+        printf '%s\t%s\n' "$MAIN_HEAD" "$MAIN_REF" "$PUBLIC_HEAD" "$PUBLIC_REF" "$OP_HEAD" "$OP_REF" "$ARCHIVE_HEAD" "$ARCHIVE_REF" "$GITHUB_SHA" "$CARRIER_REF" | LC_ALL=C sort > "$proof/expected-refs.tsv"
+        git ls-remote origin "$MAIN_REF" "$PUBLIC_REF" "$OP_REF" "$ARCHIVE_REF" "$CARRIER_REF" | LC_ALL=C sort > "$proof/sealed/live-before.tsv"
+        cmp "$proof/expected-refs.tsv" "$proof/sealed/live-before.tsv"
+        printf '%s\n' "$GITHUB_SHA" "$blob" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$SUBJECT" "$SUBJECT_TREE" "$MAIN_HEAD" "$PUBLIC_HEAD" "$OP_HEAD" "$DEPENDENCY" "$ARCHIVE_HEAD" > "$proof/sealed/identity.txt"
+        cat > "$proof/verify.py" <<'OCELLE_PINNED_REPLAY'
+        from pathlib import Path
+        import hashlib
+        import json
+        import os
+        import re
+        import subprocess
+
+        private = Path(os.environ["STOCK_PRIVATE"])
+        review = Path("ops/061-overlay-motion-test/reviews/phase-1")
+        head = os.environ["SUBJECT"]
+        main = os.environ["MAIN_HEAD"]
+        base = "1175979de0017f1adb99f4dcf78560187d310079"
+        producer = "a90bd343782edefe569506a103123b597357cec3"
+        snapshot = "cba216c60956d4f4f0223b693ca22e015bb0ca1f"
+        tree = "8327c11de0c89aad0d485b1e9f30cd890b4327de"
+        witnesses = {
+            "packages/elements/test/overlay-entry-toggle.test.ts": "718317003fb18f168ffbf4841ae2870cf61eb640",
+            "packages/elements/test/browser/overlay-entry-toggle.test.ts": "e1bdfe4cf97b879f4e4b5a9e1659b201fdb605d2",
+        }
+        support = {
+            "packages/elements/test/scenarios/dialog.ts": (
+                "dcb5f87bcc2299bbba0841cc2323bdfc06bd0df2", "89395d8bdfc8224f6795b624bd42408dc7c2e3e3", "dcb5f87bcc2299bbba0841cc2323bdfc06bd0df2"),
+            "packages/elements/test/scenarios/overlay-entry-toggle-witness.ts": (
+                "2cea5c9a2a16bb815d7abb539241f839d8d83342", "68225efb46aa280404a9df9ff86ebe20c13b784a", None),
+        }
+
+
+        def need(ok, what):
+            if not ok:
+                raise ValueError(what)
+
+
+        def git(*args):
+            return subprocess.check_output(["/usr/bin/git", *args], text=True).strip()
+
+
+        def checked_file(path):
+            need(path.is_file() and not path.is_symlink() and 0 < path.stat().st_size <= 1024**2, path.name)
+            data = path.read_bytes()
+            need(not any(x in data for x in (b"/home/", b"/root/", b"/tmp/", b"/workspace/", b"\x00")), f"private path in {path.name}")
+            return data
+
+
+        def load(path, header=False):
+            data = checked_file(path)
+            return json.loads(data.splitlines()[0] if header else data)
+
+
+        def selected(rows):
+            result = {(x["project"], x["file"]) for x in rows}
+            need(len(result) == len(rows) and all(re.fullmatch(r"packages/elements/test/(?:browser/)?[a-z-]+\.test\.ts", p) for _, p in result), "file roster")
+            return result
+
+
+        def assertion(row):
+            src = row["source"]
+            need("helper" not in row, "unexpected helper assertion")
+            return row["project"], row["file"], row["test"], src["text"], src["occurrence"], src["line"]
+
+
+        def roster(rows, count):
+            names = {assertion(row) for row in rows}
+            need(len(names) == len(rows) == count, "assertion count or uniqueness")
+            return names
+
+
+        def check_legacy(obj, is_base):
+            inputs = obj["inputs"]
+            need((inputs["producer"], inputs["candidate"], inputs["base"], inputs["replayBase"], inputs.get("upstream")) == (producer, head, base, snapshot, main), "legacy exact input pins")
+            need(inputs["descriptorBlob"] == "88361a1bbcbe5564bd736f66306cb5b510f7090d" and inputs["producerScopeBlob"] == "628b8ea94711b8378dd7935d8fc577f72c1f03d7", "legacy descriptor and scope")
+            need(len(inputs["witnessPaths"]) == 2 and set(inputs["witnessPaths"]) == witnesses.keys(), "legacy witness paths")
+            need(len(obj["witnesses"]) == 2 and {x["path"]:x["blob"] for x in obj["witnesses"]} == witnesses and all(x["mode"] == "100644" for x in obj["witnesses"]), "legacy witness object and mode")
+            need(len(inputs["support"]) == 2 and {x["path"] for x in inputs["support"]} == support.keys(), "legacy support paths")
+            for row in inputs["support"]:
+                expected = support[row["path"]]
+                need((row["producerBlob"], row["finalBlob"], row["baseBlob"], row["effectiveBlob"], row["effectiveMode"]) == (*expected, expected[0], "100644"), "legacy support objects and mode")
+            if is_base:
+                need(selected(obj["selected"]) == stored_selected, "legacy base custody scope")
+            else:
+                need("selected" not in obj, "legacy producer already contains a base scope")
+
+
+        need((private / "exit").read_bytes() == b"0\n", "stock shell invocation exit")
+        need(git("rev-parse", "HEAD") == head and git("rev-parse", "HEAD^{tree}") == os.environ["SUBJECT_TREE"], "subject revision")
+        need(git("rev-list", "--parents", "-1", snapshot) == f"{snapshot} {base} {main}" and git("rev-parse", snapshot + "^{tree}") == tree, "deterministic historical replay snapshot")
+        prior = load(review / "red-phase.log", True)
+        need(prior["revision"] == producer and prior["mode"] == "red" and prior["evidence"]["status"] == "red", "committed historical red proof")
+        stored_selected = selected(prior["selected"])
+        need(len(stored_selected) == 2 and {p for _, p in stored_selected} == witnesses.keys(), "committed two-file red selection")
+        original = roster(prior["evidence"]["assertions"], 4)
+        report = load(review / "tdd-check.json")
+        need(report == json.loads((private / "canonical.stdout").read_bytes()), "stdout differs from written stock shell report")
+        if report.get("status") != "pass":
+            print(json.dumps({"status": report.get("status"), "problems": report.get("problems"), "headExit": report.get("head_exit"), "baseExit": report.get("final_tests_on_base_exit")}), flush=True)
+        need(report["phase"] == "1" and report["status"] == "pass" and report["problems"] == [] and not report.get("deferred_ci"), "private legacy replay is not a full pass")
+        need((report["base"], report["head"], report["replay_upstream"], report["replay_base"]) == (base, head, main, snapshot), "report role revisions")
+        need((report["final_tests_on_base_exit"], report["final_tests_on_scaffold_exit"], report["head_exit"]) == (1, None, 0), "native lane exit statuses")
+        need(len(report["red_commits"]) == 1 and report["focused"]["fixes"] == [] and report["focused"].get("scaffold") is None, "no extra roles")
+        red = report["red_commits"][0]
+        need((red["label"], red["sha"], red["exit_code"]) == ("phase", producer, 1), "original producer identity")
+        lanes = [
+            ("red", red, "check-red-phase.log", producer, None, "red"),
+            ("base", report["focused"]["base"], "check-final-tests-on-base.log", snapshot, head, "red"),
+            ("head", report["focused"]["head"], "check-head.log", head, None, "green"),
+        ]
+        seconds = {}
+        rosters = {}
+        for mode, lane, name, revision, overlay, state in lanes:
+            log = load(review / name, True)
+            need(lane["resumed"] is False and lane["evidence"]["status"] == state and re.fullmatch(r"[a-f0-9]{64}", lane["input"]), "not a cold successful lane")
+            need(log["mode"] == mode and log["revision"] == revision and log.get("overlay") == overlay, "native lane checkout")
+            need(all(lane[key] == log[key] for key in ("input", "selected", "evidence", "seconds")) and lane.get("legacy") == log.get("legacy"), "native lane differs from report")
+            scope = selected(lane["selected"])
+            rows = lane["evidence"]["assertions"]
+            if mode == "head":
+                expected = {( "elements-browser" if "/browser/" in p else "elements (chromium)", p) for line in (review / "test-scope.txt").read_text().splitlines() if (p := line.strip()) and not p.startswith("#")}
+                need(len(expected) == 6 and scope == expected and roster(rows, 0) == set() and "legacy" not in lane, "complete ordinary green head")
+            else:
+                need(scope == stored_selected and roster(rows, 4) == original, "four historical assertion identities and two registrations")
+                check_legacy(lane["legacy"], mode == "base")
+            seconds[name] = lane["seconds"]
+            rosters[name] = sorted(scope)
+        changes = subprocess.check_output(["/usr/bin/git", "status", "--porcelain=v1", "--untracked-files=all"], text=True).splitlines()
+        allowed = {" M " + str(review / p) for p in ("tdd-check.json", *(lane[2] for lane in lanes))}
+        need(set(changes) <= allowed, "tracked or untracked worktree escaped native receipts")
+
+        sealed = private / "sealed"
+        need(sealed.is_dir() and not sealed.is_symlink(), "sealed location")
+        for name in ("tdd-check.json", *(lane[2] for lane in lanes)):
+            (sealed / name).write_bytes(checked_file(review / name))
+        (sealed / "live-after.tsv").write_bytes(checked_file(private / "live-after.tsv"))
+        observed_main, relation = checked_file(private / "observed-main.txt").decode().splitlines()
+        need(re.fullmatch(r"[a-f0-9]{40}", observed_main) and relation == ("identical" if observed_main == main else "fast-forward"), "observed main relationship")
+        need(git("rev-parse", "refs/remotes/origin/main") == main, "pinned tracking ref drifted")
+        (sealed / "observed-main.txt").write_bytes(checked_file(private / "observed-main.txt"))
+        summary = {
+            "status": "pass", "claim": "private legacy dependency replay only, zero required CI or landing credit",
+            "subject": head, "main": main, "observedMainAfter": observed_main, "observedMainRelationship": relation, "tree": os.environ["SUBJECT_TREE"],
+            "publicHead": os.environ["PUBLIC_HEAD"], "dependency": os.environ["DEPENDENCY"], "archive": os.environ["ARCHIVE_HEAD"],
+            "consumerTree": (private / "consumer-tree").read_text().strip(), "base": base, "baseSnapshot": snapshot,
+            "historicalProducer": producer, "assertions": 4, "seconds": seconds, "selected": rosters,
+        }
+        (sealed / "verified.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+        (sealed / "SHA256SUMS").write_text("".join(hashlib.sha256(file.read_bytes()).hexdigest() + "  " + file.name + "\n" for file in sorted(sealed.iterdir())))
+        print(json.dumps(summary, sort_keys=True))
+        OCELLE_PINNED_REPLAY
+        printf '%s  %s\n' 76c2046a1dec120a4326f5509550e4d978a4a470f2d675662f11ebdea7574290 "$proof/verify.py" | sha256sum --quiet -c -
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: '0'
+        persist-credentials: 'false'
+        ref: 9c4f98b2270f07bcb48c417858f604dd9ff8513d
+    - name: Bind the exact private subject and package tree
+      run: |
+        set -euo pipefail
+        umask 077
+        proof="$RUNNER_TEMP/overlay-061-private"
+        real=/usr/bin/git
+        check_refs() {
+          "$real" ls-remote origin "$MAIN_REF" "$PUBLIC_REF" "$OP_REF" "$ARCHIVE_REF" "$CARRIER_REF" | LC_ALL=C sort
+        }
+        check_refs > "$proof/subject-admitted.tsv"
+        cmp "$proof/expected-refs.tsv" "$proof/subject-admitted.tsv"
+        test "$(pwd -P)" = "$GITHUB_WORKSPACE"
+        test "$("$real" rev-parse --show-toplevel)" = "$GITHUB_WORKSPACE"
+        test "$("$real" rev-parse --path-format=absolute --git-common-dir)" = "$GITHUB_WORKSPACE/.git"
+        test "$("$real" rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+        test "$("$real" rev-list --parents -1 HEAD)" = "$SUBJECT $PUBLIC_HEAD $DEPENDENCY"
+        test "$("$real" rev-list --parents -1 "$DEPENDENCY")" = "$DEPENDENCY $OP_HEAD $MAIN_HEAD"
+        test "$("$real" rev-parse "$DEPENDENCY^{tree}")" = 4973ca8bcd229b34ec3da4f2696af39c5103adc8
+        test "$("$real" rev-parse "$ARCHIVE_HEAD^{tree}")" = 99580588e6c8ca23a265758ad4a7b66b33ac5083
+        test "$("$real" rev-parse refs/remotes/origin/main)" = "$MAIN_HEAD"
+        test "$("$real" merge-base --all HEAD refs/remotes/origin/main)" = "$MAIN_HEAD"
+        test -z "$("$real" status --porcelain=v1 --untracked-files=all)"
+        case "$("$real" remote get-url origin)" in
+          https://github.com/Ocelle-HQ/ocelle-components|https://github.com/Ocelle-HQ/ocelle-components.git) ;;
+          *) exit 2 ;;
+        esac
+        for key in ${!GIT_@}; do
+          case "$key" in
+            GIT_CONFIG*|GIT_ATTR*|GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR|GIT_INDEX_FILE|GIT_NAMESPACE|GIT_OBJECT_DIRECTORY|GIT_ALTERNATE_OBJECT_DIRECTORIES|GIT_REPLACE_REF_BASE|GIT_QUARANTINE_PATH) exit 2 ;;
+          esac
+        done
+        check_blob() {
+          local name=$1 expected=$2
+          test -f "$name" && test ! -L "$name"
+          test "$("$real" rev-parse "HEAD:$name")" = "$expected"
+          test "$("$real" hash-object --no-filters "$name")" = "$expected"
+        }
+        check_blob .github/actions/setup/action.yml 3c8211a282364e46895d9bdc0d173f85402fddbf
+        check_blob gates/bin/story-evidence.ts d21b160126ab5724519f3d9343980e88b39713a4
+        check_blob gates/lib/story-cache.ts b326bb15f33181216ec7d78c15867e5b18fc2572
+        check_blob gates/lib/story-legacy-inputs.ts 4dfa65a1d02330f7e7e47afad122b46e1d30fb81
+        original_consumer=$("$real" merge-tree --write-tree "$MAIN_HEAD" "$PUBLIC_HEAD")
+        test "$original_consumer" = c64d68e8878325d16aa08a188b40b9f6e271c279
+        test "$("$real" rev-parse "$original_consumer:packages")" = 7edcf434343b4d3281a310bfb2050392c3665f3e
+        test "$("$real" rev-parse HEAD:packages)" = 7edcf434343b4d3281a310bfb2050392c3665f3e
+        printf '%s\n' "$original_consumer" > "$proof/consumer-tree"
+        test "$("$real" merge-tree --write-tree 1175979de0017f1adb99f4dcf78560187d310079 "$MAIN_HEAD")" = 8327c11de0c89aad0d485b1e9f30cd890b4327de
+        cp -- "$proof/subject-admitted.tsv" "$proof/sealed/subject-admitted.tsv"
+    - uses: ./.github/actions/setup
+    - name: Run and verify the private dependency cold replay
+      run: |
+        set -euo pipefail
+        umask 077
+        export STOCK_PRIVATE="$RUNNER_TEMP/overlay-061-private"
+        proof="$STOCK_PRIVATE"
+        feature=ops/061-overlay-motion-test
+        review="$feature/reviews/phase-1"
+        real=/usr/bin/git
+        check_refs() {
+          "$real" ls-remote origin "$MAIN_REF" "$PUBLIC_REF" "$OP_REF" "$ARCHIVE_REF" "$CARRIER_REF" | LC_ALL=C sort
+        }
+        cmp "$proof/expected-refs.tsv" "$proof/subject-admitted.tsv"
+        test "$("$real" rev-parse HEAD)" = "$SUBJECT"
+        test "$("$real" rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+        test "$("$real" rev-parse refs/remotes/origin/main)" = "$MAIN_HEAD"
+        test "$(node --version)" = v26.13.0
+        test "$(pnpm --version)" = 12.16.1
+        for key in OCELLE_CHROMIUM_PATH NODE_OPTIONS NODE_PATH; do
+          test -z "${!key-}"
+        done
+        node --input-type=module - <<'JS'
+        import { existsSync } from 'node:fs';
+        import { chromium } from 'playwright';
+        if (!existsSync(chromium.executablePath())) throw new Error('stock Chromium is unavailable');
+        JS
+        test -z "$("$real" status --porcelain=v1 --untracked-files=all)"
+        test ! -e reports/story-evidence && test ! -L reports/story-evidence
+        test ! -e .specify/feature.json && test ! -L .specify/feature.json
+        for rel in scaffold.sha tdd-exempt.md replay-test-helpers.json replay-resolutions.json; do
+          test ! -e "$review/$rel" && test ! -L "$review/$rel"
+        done
+        "$real" check-ignore -q -- .specify/feature.json
+        printf '{"feature_directory":"%s"}\n' "$feature" > .specify/feature.json
+        unset SPECIFY_FEATURE_DIRECTORY SPECIFY_FEATURE_NO_PERSIST SPECIFY_FEATURE SPECIFY_INIT_DIR
+        .specify/scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks --include-tasks > "$proof/prerequisites.json"
+        jq -e --arg x "$GITHUB_WORKSPACE/$feature" '.FEATURE_DIR == $x and (.AVAILABLE_DOCS | index("tasks.md")) != null' "$proof/prerequisites.json" >/dev/null
+        for file in base.sha replay-upstream.sha red-commits test-scope.txt red-phase.log replay-legacy-inputs.json; do
+          test -f "$review/$file" && test ! -L "$review/$file"
+          "$real" show "HEAD:$review/$file" | cmp - "$review/$file"
+        done
+        (cd "$review" && sha256sum --quiet -c <<'DIGESTS'
+        a35a2b1c4f11cda8872abe3c99dc5d90844ddc896d56d213521ea2b2d925e18e  red-phase.log
+        b67bbfb6c7c368b47fe989ee710aba27954fe0a8d29bf21411a164d6dcc597f9  replay-legacy-inputs.json
+        072bfe7df8dca9711217e5ec3acbb762c4b6bd7643463871626da08bf093da50  test-scope.txt
+        1cc126444d34424def0cc17f3a1c14e5f78d1ad6d3dfa4945b092c55f1adc07d  red-commits
+        339b7eba42bcf060141e86337022ccd3d1c47dfceced34890e4242079eacd933  base.sha
+        9070299ba9dd9936965167976cc6d6d428e4871384d3fc2a0c2a75bcef7ab8b0  replay-upstream.sha
+        DIGESTS
+        )
+        files=(tdd-check.json check-red-phase.log check-final-tests-on-base.log check-head.log)
+        for file in "${files[@]}"; do
+          test -f "$review/$file" && test ! -L "$review/$file"
+          "$real" show "HEAD:$review/$file" | cmp - "$review/$file"
+          rm -- "$review/$file"
+        done
+        : > "$proof/start"
+        code=0
+        env -u OCELLE_TEST_REPORT -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN \
+          -u NODE_AUTH_TOKEN -u NPM_TOKEN -u GIT_ASKPASS -u SSH_ASKPASS -u SSH_AUTH_SOCK -u BASH_ENV \
+          bash .specify/extensions/story/scripts/tdd-check.sh 1 \
+          </dev/null > "$proof/canonical.stdout" 2> "$proof/canonical.stderr" || code=$?
+        printf '%s\n' "$code" > "$proof/exit"
+        if test "$code" -ne 0; then printf 'Private replay invocation exited %s.\n' "$code"; exit "$code"; fi
+        for file in "${files[@]}"; do
+          test -f "$review/$file" && test ! -L "$review/$file" && test "$review/$file" -nt "$proof/start"
+        done
+        check_refs > "$proof/live-after.tsv"
+        cmp <(awk -F '\t' '$2 != "refs/heads/main"' "$proof/expected-refs.tsv") \
+            <(awk -F '\t' '$2 != "refs/heads/main"' "$proof/live-after.tsv")
+        live_main=$(awk -F '\t' '$2 == "refs/heads/main" {print $1}' "$proof/live-after.tsv")
+        [[ "$live_main" =~ ^[0-9a-f]{40}$ ]]
+        relation=identical
+        if test "$live_main" != "$MAIN_HEAD"; then
+          ancestry="$proof/main-ancestry.git"
+          "$real" init --bare --quiet "$ancestry"
+          printf '%s\n' "$GITHUB_WORKSPACE/.git/objects" > "$ancestry/objects/info/alternates"
+          env GIT_NO_REPLACE_OBJECTS=1 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+            "$real" --git-dir="$ancestry" -c protocol.version=2 fetch --quiet --filter=tree:0 \
+              --no-tags --no-write-fetch-head --no-recurse-submodules \
+              https://github.com/Ocelle-HQ/ocelle-components.git "$live_main"
+          env GIT_NO_REPLACE_OBJECTS=1 "$real" --git-dir="$ancestry" merge-base --is-ancestor "$MAIN_HEAD" "$live_main"
+          relation=fast-forward
+        fi
+        test "$("$real" rev-parse refs/remotes/origin/main)" = "$MAIN_HEAD"
+        printf '%s\n%s\n' "$live_main" "$relation" > "$proof/observed-main.txt"
+        python3 -I "$proof/verify.py"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: overlay-061-private-dependency-replay
+        path: ${{ runner.temp }}/overlay-061-private/sealed
+        if-no-files-found: error
+        retention-days: 14
