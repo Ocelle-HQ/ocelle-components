@@ -845,6 +845,33 @@ describe("custom host outline geometry", () => {
       .toEqual([true, false]);
   });
 
+  it("admits a simple curved contour but withholds proof when its distant boundaries cross", async () => {
+    const fixture = await customPaneFixture();
+    const { pane, canvas, outline, inert } = fixture;
+    const frame = outline("target");
+    const box = localOutline(pane, frame);
+    const x = pane.offsetWidth + 32;
+    const points = [...corners(box), [(box.left + box.right) / 2, (box.top + box.bottom) / 2] as const];
+    const supported: boolean[] = [];
+
+    for (const crossing of [false, true]) {
+      // Both curves are monotone and their endpoint boxes overlap. The second curve's
+      // center control either preserves a 16px gap or reverses the order at the midpoint.
+      const bend = crossing ? 84 : 148;
+      const second = `M ${x} 32 Q ${x + 80} 132 ${x + 160} 192 L ${x + 160} 208 Q ${x + 80} ${bend} ${x} 48 Z`;
+      pane.style.clipPath = `path("${outerPath(pane)} ${second}")`;
+      await refreshGeometry(canvas);
+
+      expect(getComputedStyle(pane).clipPath).toMatch(/^path\(/);
+      expect(paintedPoints(fixture, points), "the separate contour leaves browser paint at the target intact")
+        .toEqual([true, true, true, true, true]);
+      expect(outline("target")).toEqual(frame);
+      supported.push(inert()[0] === false);
+    }
+
+    expect(supported, "the native action requires a simple curved silhouette").toEqual([true, false]);
+  });
+
   it("composes a custom interior hole with the existing polygon pane", async () => {
     const fixture = await customPaneFixture();
     const { outer, pane, outline, canvas, inert } = fixture;
