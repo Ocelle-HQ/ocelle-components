@@ -421,9 +421,9 @@ export class OcelleTooltip extends LitElement {
   #describeButton(trigger: HTMLElement): void {
     const root = this.getRootNode();
     const slot = this.renderRoot.querySelector<HTMLSlotElement>("slot:not([name])");
-    // Slot delivery may lag behind an actual replacement or a transfer to a different owner or root.
+    // Slot delivery may lag. An unflattened slot assigns direct children in the tooltip's authored tree.
     if (!(root instanceof Document || root instanceof ShadowRoot) || !trigger.isConnected ||
-      trigger.getRootNode() !== root || slot?.assignedElements()[0] !== trigger) {
+      slot?.assignedElements()[0] !== trigger) {
       this.#undescribe(trigger);
       return;
     }
