@@ -1,0 +1,167 @@
+{
+  "archive": "87e6bc3491349a1d3cddbe570f47fefd6cc15926",
+  "artifact": 16056563581,
+  "artifactSha256": "9690dea9a0d2d46f411198c44ab71f8e26dcc0d95c821ef157ea7ff08b59f601",
+  "attempt": 1,
+  "baseSnapshot": "f5ad885e1ee4a25633b37f74cc96375e330403a0",
+  "bytes": 9515,
+  "carrier": "819b7d8da881b40151cf1bcd7f7c411cea551539",
+  "driverTuples": 4,
+  "fixSnapshot": "c1f97073ba65a799adaf9e328e8c4df281923b1e",
+  "job": 146607826369,
+  "lanes": [
+    {
+      "assertions": 8,
+      "lane": "check-red-phase.log",
+      "overlay": null,
+      "revision": "ca39c7ba532fff3eda1c3e11948ca300d5f260e8",
+      "seconds": 9.006,
+      "selected": [
+        [
+          "gates",
+          "gates/test/plant-runner.test.ts"
+        ],
+        [
+          "gates",
+          "gates/test/plants-job.test.ts"
+        ],
+        [
+          "gates",
+          "gates/test/plants.test.ts"
+        ],
+        [
+          "gates",
+          "gates/test/registry.test.ts"
+        ],
+        [
+          "gates-integration",
+          "gates/test/integration/plants.test.ts"
+        ]
+      ],
+      "sha256": "15cfc09991aa2f4f4720276359a3a9dd41748c13aa331589048ac1e63e7ff993",
+      "status": "red"
+    },
+    {
+      "assertions": 3,
+      "lane": "check-red-fix-1.log",
+      "overlay": null,
+      "revision": "7277670ca17db3475b83e7570274a825c98479a1",
+      "seconds": 13.15,
+      "selected": [
+        [
+          "gates",
+          "gates/test/plant-runner.test.ts"
+        ],
+        [
+          "gates",
+          "gates/test/plants-job.test.ts"
+        ],
+        [
+          "gates",
+          "gates/test/plants.test.ts"
+        ],
+        [
+          "gates",
+          "gates/test/registry.test.ts"
+        ],
+        [
+          "gates-integration",
+          "gates/test/integration/plants.test.ts"
+        ]
+      ],
+      "sha256": "bb4813f4e36ed77ded6085d9497d6349833e4aa0ee2e614e351e12dc91bb207e",
+      "status": "red"
+    },
+    {
+      "assertions": 8,
+      "lane": "check-final-tests-on-base.log",
+      "overlay": "936d4750cb1c1a5ddf7695b49760351421d613ba",
+      "revision": "f5ad885e1ee4a25633b37f74cc96375e330403a0",
+      "seconds": 5.427,
+      "selected": [
+        [
+          "gates",
+          "gates/test/plant-runner.test.ts"
+        ],
+        [
+          "gates-integration",
+          "gates/test/integration/plants.test.ts"
+        ]
+      ],
+      "sha256": "6e8d222d1f1a8e80324a089981441908399899ddf141e44ae44044f94597b6c1",
+      "status": "red"
+    },
+    {
+      "assertions": 3,
+      "lane": "check-final-tests-on-fix-1-base.log",
+      "overlay": "936d4750cb1c1a5ddf7695b49760351421d613ba",
+      "revision": "c1f97073ba65a799adaf9e328e8c4df281923b1e",
+      "seconds": 4.281,
+      "selected": [
+        [
+          "gates",
+          "gates/test/plant-runner.test.ts"
+        ],
+        [
+          "gates-integration",
+          "gates/test/integration/plants.test.ts"
+        ]
+      ],
+      "sha256": "38ed5608056b062ba426e191a442b23d9e8b590c7ae905ba141407fcbb10c58b",
+      "status": "red"
+    },
+    {
+      "assertions": 0,
+      "lane": "check-head.log",
+      "overlay": null,
+      "revision": "936d4750cb1c1a5ddf7695b49760351421d613ba",
+      "seconds": 36.984,
+      "selected": [
+        [
+          "gates",
+          "gates/test/affected-manifests.test.ts"
+        ],
+        [
+          "gates",
+          "gates/test/plant-runner.test.ts"
+        ],
+        [
+          "gates",
+          "gates/test/plants-affected-inputs.test.ts"
+        ],
+        [
+          "gates",
+          "gates/test/plants-job.test.ts"
+        ],
+        [
+          "gates",
+          "gates/test/plants.test.ts"
+        ],
+        [
+          "gates",
+          "gates/test/registry.test.ts"
+        ],
+        [
+          "gates-integration",
+          "gates/test/integration/plants.test.ts"
+        ]
+      ],
+      "sha256": "707f6848b5b4c1fd25ec9b1d17198395fbea3b43b08ae92e322985e75016d1cd",
+      "status": "green"
+    }
+  ],
+  "main": "2960e21623555391c151d3d39ec382b2e0da8580",
+  "pins": [
+    "2960e21623555391c151d3d39ec382b2e0da8580\trefs/heads/main",
+    "819b7d8da881b40151cf1bcd7f7c411cea551539\trefs/heads/ci/066-current-stock-replay-936d4750",
+    "87e6bc3491349a1d3cddbe570f47fefd6cc15926\trefs/heads/archive/codex/backlog-handoff-2026-12-04/66-post144-mixed-diagnosis",
+    "936d4750cb1c1a5ddf7695b49760351421d613ba\trefs/heads/codex/66-affected-plants-selection"
+  ],
+  "providerDecodedLogSha256": "95e378369b81474d640ed2034c42a0347fed66f8a9da6ca9385bd2eacf44c685",
+  "run": 47812957896,
+  "seals": 11,
+  "status": "pass",
+  "subject": "936d4750cb1c1a5ddf7695b49760351421d613ba",
+  "tree": "598e2965abc832000c92abb11d84eca8e2d656b2",
+  "workflow": "1b0d3f569633b4f95f35760912299886c2002966"
+}

@@ -1,0 +1,119 @@
+{
+  "archive": "87e6bc3491349a1d3cddbe570f47fefd6cc15926",
+  "assertionCounts": {
+    "fix-1": 3,
+    "phase": 8
+  },
+  "base": "110917f2e4ab12cfffe6e85923480518a1dd0548",
+  "baseSnapshot": "f5ad885e1ee4a25633b37f74cc96375e330403a0",
+  "driverTuples": 4,
+  "fixBase": "8d9f15e2d96ba5e8738012e361fc206649af369a",
+  "fixSnapshot": "c1f97073ba65a799adaf9e328e8c4df281923b1e",
+  "main": "2960e21623555391c151d3d39ec382b2e0da8580",
+  "seconds": {
+    "check-final-tests-on-base.log": 5.427,
+    "check-final-tests-on-fix-1-base.log": 4.281,
+    "check-head.log": 36.984,
+    "check-red-fix-1.log": 13.15,
+    "check-red-phase.log": 9.006
+  },
+  "selected": {
+    "check-final-tests-on-base.log": [
+      [
+        "gates",
+        "gates/test/plant-runner.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/plants.test.ts"
+      ]
+    ],
+    "check-final-tests-on-fix-1-base.log": [
+      [
+        "gates",
+        "gates/test/plant-runner.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/plants.test.ts"
+      ]
+    ],
+    "check-head.log": [
+      [
+        "gates",
+        "gates/test/affected-manifests.test.ts"
+      ],
+      [
+        "gates",
+        "gates/test/plant-runner.test.ts"
+      ],
+      [
+        "gates",
+        "gates/test/plants-affected-inputs.test.ts"
+      ],
+      [
+        "gates",
+        "gates/test/plants-job.test.ts"
+      ],
+      [
+        "gates",
+        "gates/test/plants.test.ts"
+      ],
+      [
+        "gates",
+        "gates/test/registry.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/plants.test.ts"
+      ]
+    ],
+    "check-red-fix-1.log": [
+      [
+        "gates",
+        "gates/test/plant-runner.test.ts"
+      ],
+      [
+        "gates",
+        "gates/test/plants-job.test.ts"
+      ],
+      [
+        "gates",
+        "gates/test/plants.test.ts"
+      ],
+      [
+        "gates",
+        "gates/test/registry.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/plants.test.ts"
+      ]
+    ],
+    "check-red-phase.log": [
+      [
+        "gates",
+        "gates/test/plant-runner.test.ts"
+      ],
+      [
+        "gates",
+        "gates/test/plants-job.test.ts"
+      ],
+      [
+        "gates",
+        "gates/test/plants.test.ts"
+      ],
+      [
+        "gates",
+        "gates/test/registry.test.ts"
+      ],
+      [
+        "gates-integration",
+        "gates/test/integration/plants.test.ts"
+      ]
+    ]
+  },
+  "status": "pass",
+  "subject": "936d4750cb1c1a5ddf7695b49760351421d613ba",
+  "tree": "598e2965abc832000c92abb11d84eca8e2d656b2"
+}
