@@ -19,11 +19,13 @@ import {
   type WorkflowCanvasNavigationKey,
   type WorkflowCanvasPendingReveal,
 } from "./workflow-canvas-navigation.ts";
+import type { CanvasClipReference } from "./workflow-canvas-custom-clip.ts";
 import {
   canvasActionBounds,
   canvasBoundsOverlap,
   canvasClipping,
   canvasContourCrossesOutline,
+  canvasControlOutline,
   canvasFitRooms,
   canvasFitViewport,
   canvasGestureFrame,
@@ -72,6 +74,7 @@ const navigationKeys: ReadonlySet<string> = new Set<WorkflowCanvasNavigationKey>
 const withoutScroll = { preventScroll: true };
 
 interface CanvasReveal extends WorkflowCanvasPendingReveal {
+  readonly action: HTMLButtonElement;
   readonly initiator: HTMLButtonElement | null;
   readonly relationship: WorkflowCanvasRelationship | null;
 }
@@ -307,6 +310,13 @@ interface PresentationGesture {
   readonly suppliedView: WorkflowCanvasViewport;
   readonly layout: readonly WorkflowCanvasLayoutEntry[];
   readonly graph: WorkflowCanvasGraph;
+  readonly source: { readonly action: CanvasBounds; readonly handle: CanvasBounds } | null;
+}
+
+type ClipTree = CanvasClipReference["root"];
+
+interface LiveCanvasClip extends CanvasClipMeasurement {
+  readonly hasCustomClip: boolean;
 }
 
 /**
@@ -355,16 +365,22 @@ export class OcelleWorkflowCanvas extends LitElement {
         flex-wrap: wrap;
         align-items: center;
         gap: var(--ocelle-space-2);
-        padding: var(--ocelle-space-2);
+        padding-inline: var(--ocelle-space-2);
+        padding-block: calc(var(--ocelle-space-1) + var(--ocelle-focus-offset) + var(--ocelle-focus-width));
         color: var(--ocelle-color-ink);
         background-color: var(--ocelle-color-sheet);
       }
 
-      .navigator > .clip-probe, .zoom-dock > .clip-probe, .connection-editor .clip-probe, .relationship > .clip-probe {
+      .navigator > .clip-probe, .zoom-dock > .clip-probe, .command-panel > .clip-probe,
+      .connection-editor .clip-probe, .relationship > .clip-probe {
         position: absolute;
         inset: 0;
         inline-size: 100%;
         block-size: 100%;
+      }
+
+      .control-clip-probe {
+        overflow: visible;
       }
 
       .canvas-footer {
@@ -387,6 +403,7 @@ export class OcelleWorkflowCanvas extends LitElement {
         max-inline-size: 100%;
         gap: var(--ocelle-space-1);
         padding: var(--ocelle-space-1) var(--ocelle-space-2);
+        padding-block-end: calc(var(--ocelle-focus-width) + var(--ocelle-focus-offset));
         color: var(--ocelle-color-ink);
         background-color: var(--ocelle-color-sheet);
       }
@@ -516,7 +533,7 @@ export class OcelleWorkflowCanvas extends LitElement {
         flex-wrap: wrap;
         align-self: stretch;
         gap: var(--ocelle-space-2);
-        padding-block: var(--ocelle-space-1);
+        padding-block: calc(var(--ocelle-focus-offset) + var(--ocelle-focus-width) + var(--ocelle-border-width));
         max-block-size: calc(4 * var(--ocelle-target-min));
         overflow: auto;
         list-style: none;
@@ -712,7 +729,12 @@ export class OcelleWorkflowCanvas extends LitElement {
   #scrollAncestors = new Set<Element>();
   #resize = new ResizeObserver(() => { this.#refresh(); });
   #intersection = new IntersectionObserver(() => { this.#refresh(); }, { threshold: [0, 1] });
-  #clipAttributes = new MutationObserver(this.#onGeometryChange);
+  #clipAttributes = new MutationObserver(() => { this.#queueClipRefresh(); });
+  #clipDefinitions = new MutationObserver((records) => { this.#onClipDefinitionsChanged(records); });
+  #clipInputs = new Set<Element>();
+  #clipReferences = new Map<ClipTree, Map<string, readonly Element[]>>();
+  #clipProbes = new WeakSet<Node>();
+  #clipRefreshQueued = false;
   #listeners: AbortController | undefined;
   #gesture: PresentationGesture | null = null;
   #preview: WorkflowCanvasPoint | null = null;
@@ -741,6 +763,9 @@ export class OcelleWorkflowCanvas extends LitElement {
     this.addEventListener("click", this.#onActionClick, { capture: true, signal });
     this.addEventListener("focusin", this.#onActionFocus, { capture: true, signal });
     this.addEventListener("focusout", this.#onActionBlur, { signal });
+    // Focus transitions between controls in this shadow tree do not necessarily reach the host.
+    this.renderRoot.addEventListener("focusin", this.#onLocalActionFocus, { capture: true, signal });
+    this.renderRoot.addEventListener("focusout", this.#onLocalActionFocus, { signal });
     this.addEventListener("keydown", this.#onActionKey, { signal });
     this.ownerDocument.addEventListener("keydown", this.#cancelOnEscape, { signal });
     this.ownerDocument.defaultView?.addEventListener("resize", this.#onGeometryChange, { signal });
@@ -755,6 +780,10 @@ export class OcelleWorkflowCanvas extends LitElement {
     this.#resize.disconnect();
     this.#intersection.disconnect();
     this.#clipAttributes.disconnect();
+    this.#clipDefinitions.disconnect();
+    this.#clipInputs.clear();
+    this.#clipReferences.clear();
+    this.#clipRefreshQueued = false;
     this.#watched.clear();
     this.#scrollAncestors.clear();
     this.#clearConnectionGesture();
@@ -1200,7 +1229,9 @@ export class OcelleWorkflowCanvas extends LitElement {
     this.#resetEditor(false);
     this.#publishConnection(request);
     if (focus?.closest(".connection-editor") && this.shadowRoot?.activeElement === focus) {
-      this.renderRoot.querySelector<HTMLButtonElement>("button.connection-trigger")?.focus(withoutScroll);
+      const trigger = this.renderRoot.querySelector<HTMLButtonElement>("button.connection-trigger");
+      if (trigger !== null && this.#canFocusControl(trigger)) trigger.focus(withoutScroll);
+      else this.#focusNamed(this.#navigator);
     }
     this.requestUpdate();
   }
@@ -1253,8 +1284,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     fit.disabled = disabled;
     if (disabled && ownedFocus) {
       this.#recoverIfFocusStillOwned(fit, () => {
-        const zoom = this.#withLiveClip(dock, (clip) => [...dock.querySelectorAll<HTMLButtonElement>("button:enabled")]
-          .find((button) => button.checkVisibility({ visibilityProperty: true }) && clip.contains(button.getBoundingClientRect())));
+        const zoom = [...dock.querySelectorAll<HTMLButtonElement>("button:enabled")].find((button) => this.#canFocusControl(button));
         if (zoom === undefined) this.#focusNamed(this.#navigator);
         else zoom.focus(withoutScroll);
       });
@@ -1418,6 +1448,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     const view = canvasViewport(this.viewport);
     let nodeId: string | null = null;
     let origin: WorkflowCanvasPoint = view;
+    let source: PresentationGesture["source"] = null;
     if (target !== map) {
       if (this.mode !== "author" || !(target instanceof SVGRectElement) || !target.matches(".move-handle")) return;
       this.#refresh();
@@ -1425,6 +1456,9 @@ export class OcelleWorkflowCanvas extends LitElement {
       const id = target.dataset.nodeId;
       const position = this.layout.find(({ nodeId }) => nodeId === id);
       if (id === undefined || position === undefined || !this.graph.nodes.some((node) => node.id === id)) return;
+      const action = this.#actions().find(({ node }) => node.nodeId === id);
+      if (action === undefined) return;
+      source = { action: canvasActionBounds(action.button, map.getScreenCTM()), handle: handleHitBounds(target) };
       nodeId = id;
       origin = position;
     }
@@ -1433,7 +1467,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     map.setPointerCapture(event.pointerId);
     this.#gesture = {
       pointerId: event.pointerId, map, frame, start: canvasGesturePoint(frame, event), nodeId, origin, view,
-      suppliedView: this.viewport, layout: this.layout, graph: this.graph,
+      suppliedView: this.viewport, layout: this.layout, graph: this.graph, source,
     };
     this.#monitorGestureFrame();
   }
@@ -1459,6 +1493,8 @@ export class OcelleWorkflowCanvas extends LitElement {
 
   #gestureProposal(event: PointerEvent, gesture: PresentationGesture): WorkflowCanvasPoint | null {
     if (!this.#hasGestureBasis(gesture) || !sameCanvasGestureFrame(gesture.frame, gesture.map)) return null;
+    const { source } = gesture;
+    if (source !== null && !this.#withLiveClip(gesture.map, (clip) => clip.contains(source.action) && clip.contains(source.handle))) return null;
     const current = canvasGesturePoint(gesture.frame, event);
     const scale = gesture.nodeId === null ? 1 : gesture.view.scale;
     return {
@@ -1632,6 +1668,8 @@ export class OcelleWorkflowCanvas extends LitElement {
     map: SVGSVGElement,
   ): { contained: Set<string>; eligible: Set<string>; bounds: ReadonlyMap<string, CanvasBounds> } {
     return this.#withLiveClip(map, (clip) => {
+      const move = this.#gesture?.source;
+      if (move != null && (!clip.contains(move.action) || !clip.contains(move.handle))) this.#clearGesture();
       const contained = new Set<string>();
       const eligible = new Set<string>();
       const transform = map.getScreenCTM();
@@ -1654,52 +1692,72 @@ export class OcelleWorkflowCanvas extends LitElement {
       const panel = this.#openPanelBounds;
       const covering: CanvasBounds[] = panel === undefined ? [] : [panel];
       const covered = (outline: CanvasBounds) => covering.some((box) => canvasBoundsOverlap(outline, box));
-      // Walk from front to back so only actually ready later handles cover earlier targets.
+      // Preserve the existing paint order when a custom clip removes an action without cutting its handle area.
       for (const { id, outline, card, handles } of painted.reverse()) {
-        if (clip.contains(outline)) {
+        const inside = clip.contains(outline);
+        const exposed = !covered(outline);
+        if (inside) {
           contained.add(id);
-          if (!covered(outline)) eligible.add(id);
+          if (exposed) eligible.add(id);
         }
+        const reserveHandle = !inside && exposed && clip.hasCustomClip && isInsideCanvasClip(clip.bounds, outline)
+          && !clip.contours.some((contour) => canvasContourCrossesOutline(contour, outline));
         for (const handle of handles) {
           // Pointer-events also admit the transparent stroke, including outside the fill rectangle.
           const handleBounds = handleHitBounds(handle);
-          const ready = eligible.has(id) && clip.contains(handleBounds) && !covered(handleBounds);
-          handle.toggleAttribute("data-ready", ready);
-          if (ready) covering.push(handleBounds);
+          const clears = (eligible.has(id) || reserveHandle) && clip.contains(handleBounds) && !covered(handleBounds);
+          handle.toggleAttribute("data-ready", eligible.has(id) && clears);
+          if (clears) covering.push(handleBounds);
         }
         covering.push(card);
       }
       return { contained, eligible, bounds };
-    });
+    }, { observe: true });
   }
 
-  #withLiveClip<T>(surface: Element, read: (clip: CanvasClipMeasurement) => T): T {
-    const { bounds, contours, ellipses, hasConvexClip } = canvasClipping(surface);
-    const probe = hasConvexClip || contours.length > 0 ? this.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "rect") : null;
-    let temporary: Element | null = probe;
-    if (probe !== null) {
+  #withLiveClip<T>(surface: Element, read: (clip: LiveCanvasClip) => T,
+    { candidate, observe = false, legacy = false }: { candidate?: HTMLElement; observe?: boolean; legacy?: boolean } = {}): T {
+    const clipping = canvasClipping(candidate ?? surface, { includeSurfaceBounds: candidate === undefined });
+    const { bounds, contours, ellipses, hasConvexClip, hasCustomClip } = clipping;
+    if (observe) this.#watchClipDefinitions(surface, clipping.customClipInputs, clipping.customClipReferences);
+    const needsProbe = hasConvexClip || contours.length > 0 || (!legacy && hasCustomClip);
+    let temporary: Element | undefined;
+    let probe: SVGRectElement | undefined;
+    const nativeWitness = (outline: CanvasBounds): boolean => {
+      if (!needsProbe) return true;
+      if (probe !== undefined) return this.#clipCornersHit(probe, outline);
+      probe = this.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "rect");
       probe.setAttribute("width", "100%");
       probe.setAttribute("height", "100%");
       probe.setAttribute("pointer-events", "all");
-      if (surface instanceof SVGSVGElement) {
-        surface.append(probe);
-      } else {
+      temporary = probe;
+      if (!(surface instanceof SVGSVGElement)) {
         const overlay = this.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "svg");
         overlay.classList.add("clip-probe");
+        if (candidate !== undefined) overlay.classList.add("control-clip-probe");
         overlay.append(probe);
-        surface.append(overlay);
         temporary = overlay;
       }
-    }
+      this.#clipProbes.add(temporary);
+      surface.append(temporary);
+      if (candidate !== undefined && temporary instanceof SVGSVGElement) {
+        const inverse = canvasScreenInverse(temporary);
+        if (inverse === null) return false;
+        // A visible focus outline can extend outside its containing box without crossing a clip.
+        this.#placeFocusBounds(probe, padBounds(outline, 1), inverse);
+      }
+      return this.#clipCornersHit(probe, outline);
+    };
     try {
-      // A supported outline crosses no resolved straight edge and every corner hits the browser's painted clip.
+      // The full outline must avoid every resolved boundary before checking native paint.
       return read({
         bounds,
         contours,
         ellipses,
+        hasCustomClip,
         contains: (outline) => isInsideCanvasClip(bounds, outline)
           && !contours.some((contour) => canvasContourCrossesOutline(contour, outline))
-          && (probe === null || this.#clipCornersHit(probe, outline)),
+          && (legacy || clipping.containsCustomOutline(outline)) && nativeWitness(outline),
       });
     } finally {
       // The target exists only during the synchronous measurement and is removed before paint.
@@ -1708,8 +1766,7 @@ export class OcelleWorkflowCanvas extends LitElement {
   }
 
   #clipCornersHit(probe: Element, { left, top, right, bottom }: CanvasBounds): boolean {
-    // Insets, ellipses and circles are convex. A separate check handles the interior of straight polygons.
-    // The probe sits outside the inert node wrappers and above the map's independently checked paint order.
+    // The geometric proof handles straight edges and interior holes. These hits witness its native paint.
     const root = this.shadowRoot;
     const corners = [[left, top], [right, top], [left, bottom], [right, bottom]] as const;
     return corners.every(([x, y]) => root?.elementFromPoint(x, y) === probe);
@@ -1785,8 +1842,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     if (recovery === null) return;
     this.#recoverIfFocusStillOwned(recovery.previous, () => {
       const { sourceId, initiator } = recovery;
-      if (initiator?.isConnected && !initiator.disabled
-        && this.#withLiveClip(initiator, (clip) => clip.contains(initiator.getBoundingClientRect()))) {
+      if (initiator !== null && this.#canFocusControl(initiator)) {
         initiator.focus(withoutScroll);
         return;
       }
@@ -1816,16 +1872,86 @@ export class OcelleWorkflowCanvas extends LitElement {
     if (this.shadowRoot?.activeElement === previous || this.#documentFocusIsUnclaimed()) recover();
   }
 
+  #queueClipRefresh(): void {
+    if (this.#clipRefreshQueued) return;
+    this.#clipRefreshQueued = true;
+    const listeners = this.#listeners;
+    queueMicrotask(() => {
+      if (listeners !== this.#listeners || listeners?.signal.aborted) return;
+      this.#clipRefreshQueued = false;
+      this.#refresh();
+    });
+  }
+
+  #watchClipDefinitions(surface: Element, inputs: readonly Element[], references: readonly CanvasClipReference[]): void {
+    const elements = new Set(inputs);
+    const idsByTree = new Map<ClipTree, Set<string>>();
+    // A newly attached definition can be the first live clip on a composed pane.
+    for (const element of [surface, ...this.#scrollAncestors]) {
+      const root = element.getRootNode();
+      if ((root instanceof Document || root instanceof ShadowRoot) && !idsByTree.has(root)) idsByTree.set(root, new Set());
+    }
+    for (const { root, id } of references) {
+      const ids = idsByTree.get(root);
+      if (ids === undefined) idsByTree.set(root, new Set([id]));
+      else ids.add(id);
+    }
+    if (elements.size === this.#clipInputs.size && [...elements].every((element) => this.#clipInputs.has(element))
+      && idsByTree.size === this.#clipReferences.size && [...idsByTree].every(([root, ids]) => {
+        const current = this.#clipReferences.get(root);
+        return current?.size === ids.size && [...ids].every((id) => current.has(id));
+      })) return;
+
+    this.#clipDefinitions.disconnect();
+    this.#clipInputs = elements;
+    this.#clipReferences.clear();
+    for (const element of elements) {
+      // The path and its ancestors contribute computed style. The definition also owns its bounded child list.
+      this.#clipDefinitions.observe(element, { attributes: true, childList: element instanceof SVGClipPathElement });
+    }
+    for (const [root, ids] of idsByTree) {
+      const targets = new Map([...ids].map((id) => [id, [...root.querySelectorAll(`#${CSS.escape(id)}`)]]));
+      this.#clipReferences.set(root, targets);
+      this.#clipDefinitions.observe(root, ids.size > 0
+        ? { subtree: true, childList: true, attributes: true, attributeFilter: ["id"] }
+        : { subtree: true, childList: true });
+    }
+  }
+
+  #onClipDefinitionsChanged(records: readonly MutationRecord[]): void {
+    const trees = new Set<ClipTree>();
+    for (const { target, type, addedNodes, removedNodes } of records) {
+      if (type === "childList") {
+        const children = [...addedNodes, ...removedNodes].filter((node): node is Element => node instanceof Element && !this.#clipProbes.has(node));
+        if (children.length === 0) continue;
+        if (children.some((node) => node instanceof SVGClipPathElement || node.querySelector("clipPath[id]") !== null)) this.#queueClipRefresh();
+      }
+      if (target instanceof Element && this.#clipInputs.has(target)) this.#queueClipRefresh();
+      const root = target.getRootNode();
+      if (root instanceof Document || root instanceof ShadowRoot) trees.add(root);
+    }
+    for (const root of trees) {
+      for (const [id, previous] of this.#clipReferences.get(root) ?? []) {
+        const current = [...root.querySelectorAll(`#${CSS.escape(id)}`)];
+        if (current.length === previous.length && current.every((element, index) => element === previous[index])) continue;
+        this.#clipReferences.get(root)?.set(id, current);
+        this.#queueClipRefresh();
+      }
+    }
+  }
+
   #watchGeometry(map: SVGSVGElement, actions: readonly NodeAction[]): void {
     const signal = this.#listeners?.signal;
     if (signal === undefined) return;
     const ancestors = new Set(composedAncestors(map));
+    if (!this.#watched.has(map)) this.#clipAttributes.disconnect();
     for (const element of this.#scrollAncestors) {
       if (!ancestors.has(element)) {
         this.#clipAttributes.disconnect();
         element.removeEventListener("scroll", this.#onGeometryChange);
       }
     }
+    this.#clipAttributes.observe(map, { attributes: true });
     for (const element of ancestors) {
       // A corner can change without changing the IntersectionObserver's rectangular intersection.
       this.#clipAttributes.observe(element, { attributes: true });
@@ -1856,13 +1982,19 @@ export class OcelleWorkflowCanvas extends LitElement {
     this.#watched = elements;
   }
 
+  #canFocusControl(control: HTMLElement): boolean {
+    if (control.matches(":disabled") || !control.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true })) return false;
+    const outline = canvasControlOutline(control);
+    const surface = control.closest(".command-panel, .zoom-dock, .relationship, .navigator");
+    return outline !== undefined && surface !== null
+      && this.#withLiveClip(surface, (clip) => clip.contains(outline), { candidate: control });
+  }
+
   #focusNamed(navigator: Element | null, controls = ":scope > label select, :scope > button"): void {
     if (navigator === null) return;
-    const visible = this.#withLiveClip(navigator, (clip) => [...navigator.querySelectorAll(controls)].find(
-      (control) => !control.matches(":disabled") && clip.contains(control.getBoundingClientRect()),
-    ));
-    if (visible instanceof HTMLElement) visible.focus(withoutScroll);
-    else this.#focusedAction()?.button.blur();
+    const visible = [...navigator.querySelectorAll<HTMLElement>(controls)].find((control) => this.#canFocusControl(control));
+    if (visible !== undefined) visible.focus(withoutScroll);
+    else if (this.shadowRoot?.activeElement instanceof HTMLElement) this.shadowRoot.activeElement.blur();
   }
 
   #onActionClick = (event: MouseEvent): void => {
@@ -1877,12 +2009,18 @@ export class OcelleWorkflowCanvas extends LitElement {
     }
   };
 
-  #onActionFocus = (event: FocusEvent): void => {
+  #onActionFocus = (event: Event): void => {
     if (this.#eventAction(event) !== undefined) this.#refresh();
   };
 
-  #onActionBlur = (event: FocusEvent): void => {
+  #onActionBlur = (event: Event): void => {
     if (this.#eventAction(event) !== undefined) queueMicrotask(this.#onGeometryChange);
+  };
+
+  #onLocalActionFocus = (event: Event): void => {
+    if (event.composedPath().includes(this)) return;
+    if (event.type === "focusin") this.#onActionFocus(event);
+    else this.#onActionBlur(event);
   };
 
   #onActionKey = (event: KeyboardEvent): void => {
@@ -1935,23 +2073,37 @@ export class OcelleWorkflowCanvas extends LitElement {
     if (!(initiator instanceof HTMLButtonElement)) return;
     const map = this.#map;
     if (id === null || map === null || !this.#canReveal(id, relationship)) return;
-    initiator.focus(withoutScroll);
-    const focused = this.shadowRoot?.activeElement === initiator ? initiator : null;
+    const action = this.#actions().find(({ node }) => node.nodeId === id)?.button;
+    if (action === undefined) return;
+    const generation = this.#generation;
+    const verified = this.#canFocusControl(initiator);
+    if (verified) initiator.focus(withoutScroll);
+    else if (this.shadowRoot?.activeElement === initiator) this.#focusNamed(this.#navigator);
+    if (generation !== this.#generation) return;
+    const focused = verified && this.shadowRoot?.activeElement === initiator ? initiator : null;
     // A scripted Step reveal can request a viewport without acquiring focus.
     if (focused === null && (event.isTrusted || relationship !== null)) return;
     // Stryker disable next-line UpdateOperator: either direction stores the same current value in the sole pending reveal.
-    const pending: CanvasReveal = { nodeId: id, generation: ++this.#generation, focusEpoch: this.#focusEpoch, initiator: focused, relationship };
+    const pending: CanvasReveal = { nodeId: id, generation: ++this.#generation, focusEpoch: this.#focusEpoch, action, initiator: focused, relationship };
     this.#pendingReveal = pending;
     this.#continueReveal(pending, map);
   }
 
+  #keepRevealFocus(initiator: HTMLButtonElement): boolean {
+    const ownsFocus = this.shadowRoot?.activeElement === initiator;
+    if (ownsFocus && this.#canFocusControl(initiator)) return true;
+    this.#pendingReveal = null;
+    if (ownsFocus) this.#focusNamed(this.#navigator);
+    return false;
+  }
+
   #continueReveal(pending: CanvasReveal, map: SVGSVGElement): void {
-    const { nodeId: id, relationship, initiator } = pending;
+    const { nodeId: id, relationship, initiator, action } = pending;
     if (this.#pendingReveal !== pending) return;
-    const stillFocused = this.shadowRoot?.activeElement === initiator;
-    if ((initiator !== null && !stillFocused) || !this.#canReveal(id, relationship)) {
+    if (initiator !== null && !this.#keepRevealFocus(initiator)) return;
+    if (!this.#canReveal(id, relationship)) {
       this.#pendingReveal = null;
-      if (initiator !== null && stillFocused) this.#focusNamed(initiator.closest(".navigator"), "select");
+      if (initiator !== null) this.#focusNamed(initiator.closest(".navigator"), "select");
       return;
     }
     if (this.#renderedViewport !== this.viewport) {
@@ -1959,15 +2111,19 @@ export class OcelleWorkflowCanvas extends LitElement {
       return;
     }
     const actions = this.#actions();
+    if (!actions.some(({ button }) => button === action)) {
+      this.#pendingReveal = null;
+      return;
+    }
     const { contained, eligible, bounds } = this.#measureEligibility(actions, map);
     if (contained.has(id)) {
       this.#completeReveal(actions, contained, eligible);
       return;
     }
-    const action = actions.find(({ node }) => node.nodeId === id)?.button;
     const visible = [...bounds].flatMap(([nodeId, outline]) => eligible.has(nodeId) ? [outline] : []);
-    const viewport = action === undefined ? null : this.#withLiveClip(map,
+    const viewport = this.#withLiveClip(map,
       (clip) => canvasRevealViewport(canvasViewport(this.viewport), map, action, clip, visible),
+      { legacy: true },
     );
     if (viewport === null) {
       this.#pendingReveal = null;
@@ -1984,19 +2140,17 @@ export class OcelleWorkflowCanvas extends LitElement {
     const pending = this.#pendingReveal;
     if (pending === null) return;
     const { initiator, nodeId, relationship } = pending;
-    if (initiator === null || this.shadowRoot?.activeElement !== initiator) return;
-    if (this.#renderedViewport !== this.viewport || !this.#canReveal(nodeId, relationship)) return;
-    const surface = initiator.parentElement;
-    if (surface !== null && !this.#withLiveClip(surface, (clip) => clip.contains(initiator.getBoundingClientRect()))) {
+    if (initiator === null || !this.#keepRevealFocus(initiator)) return;
+    if (this.#renderedViewport !== this.viewport) return;
+    const action = actions.find(({ button, node }) => button === pending.action && node.nodeId === nodeId);
+    if (action === undefined || !this.#canReveal(nodeId, relationship)) {
       this.#pendingReveal = null;
-      this.#focusNamed(this.renderRoot.querySelector(".navigator"));
-      initiator.blur();
       return;
     }
     const ready = workflowCanvasRevealTarget(pending, eligible, this.#generation, this.#focusEpoch);
     if (ready !== null) {
       this.#pendingReveal = null;
-      this.#focusAction(actions.find(({ node }) => node.nodeId === ready));
+      this.#focusAction(action);
     } else if (contained.has(nodeId) && this.#raisedId !== nodeId) {
       this.#raisedId = nodeId;
       this.requestUpdate();

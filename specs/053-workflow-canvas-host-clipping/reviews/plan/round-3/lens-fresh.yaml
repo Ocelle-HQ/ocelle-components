@@ -1,0 +1,36 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 3
+lens: fresh
+findings:
+  - id: PLAN-FRESH-3-001
+    severity: 3
+    title: "Fit recovery can undercount a scaled prospective focus ring"
+    evidence:
+      - artifact: "plan.md:12 retains positive axis-aligned host transforms. Phase 1 step 7 at :40 combines screen geometry with the prospective token ring, but the Fit witnesses at :62 and :74 do not distinguish the screen-space ring from the CSS token distances. spec.md FR-005 requires the full outline."
+      - code: "packages/styles/src/base.css:80–85 supplies the outline width and offset in CSS pixels. packages/elements/src/workflow-canvas-viewport.ts:276–283 applies separate screen-transform factors to the outset for map actions and falls back to the raw outset when no transform is supplied. The current HTML dock recovery at packages/elements/src/ocelle-workflow-canvas.ts:1254–1259 has only a border-box witness."
+      - code: "Pinned Chromium 156.0.8078.4 under strict CSP, with keyboard focus and a positive scale(2,1) custom-clipped pane. The button border starts at screen x=100 and computed width and offset are 3 px and 2 px. Without clipping its left ring paints x=90–95, but with a path edge at x=92 it paints x=92–95. The border is unchanged. A raw five-pixel screen outset would start at x=95 and pass."
+    claim: |
+      The new Fit recovery witness can pass with a helper that expands a
+      screen-space border by the untransformed CSS token sum. It would focus
+      an incompletely painted zoom control in a supported scaled host. Reusing
+      the SVG map transform for an HTML control also has no basis when the
+      candidate follows a different transform chain.
+    remedies:
+      - "Specify transforming the prospective local outline by the candidate's own HTML-to-screen mapping. In a retained or built Fit witness, use positive nonuniform host scale and put the clip edge between the raw and transformed outsets. Require the candidate to be skipped with the verified fallback focused, unchanged scroll and zero requests."
+  - id: PLAN-FRESH-3-002
+    severity: 2
+    title: "A missing secondary reference disqualifies an otherwise proved clip"
+    evidence:
+      - artifact: "plan.md:35 treats a proven missing local clip as unapplied, but :36 newly disqualifies the outer silhouette for any non-none secondary computed value. custom-host-clipping.md:5–6 distinguishes an unresolved effect that can alter the silhouette from an unapplied reference. spec.md FR-001 and FR-006 use effective clipping."
+      - code: "Pinned Chromium 156.0.8078.4 under strict CSP. With outer url(#outer) applied as a rectangular single-path clip, setting either the definition or its sole path to clip-path:url(#missing) produced a computed non-none secondary value and preserved all four corner hits and the center. Changing only that secondary reference to url(#inner), the existing interior-hole definition, preserved the corners and removed the center at both attachment sites."
+    claim: |
+      A computed URL on the definition or geometry does not establish that a
+      secondary clip is applied. The new unconditional rule hides an otherwise
+      fully visible action when the browser ignores a proven dangling local
+      reference. It also prevents the existing matching primary geometry from
+      restoring native eligibility after an applied secondary reference is removed
+      by deleting its target.
+    remedies:
+      - "Allow a proven unapplied secondary local reference without altering the primary silhouette. Keep applied or unresolved secondary effects unverified. Add a control with the same outward reference that moves between a missing secondary target and the applied hole, checking idle native eligibility and restoration alongside the paint witness."
