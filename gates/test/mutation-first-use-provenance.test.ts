@@ -475,6 +475,78 @@ describe("first-use upload log grammar", () => {
       artifactDigest: evidence.artifact.digest, receipt: { arm: pins.arm, pins: receiptPins },
     });
   });
+
+  it("takes the receipt name from the selected upload group only", () => {
+    const evidence = fixture();
+    const previousGroup = [
+      logLine(19, "##[group]Run prepare receipt"),
+      logLine(19, `  name: ${pins.artifactName}`),
+      logLine(20, "##[endgroup]"),
+    ];
+    const uploadLog = [...previousGroup, evidence.uploadLog].join("\n");
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toMatchObject({ ok: true, artifact: artifactId });
+  });
+
+  it.each([
+    "Artifact processing is complete",
+    "Upload diagnostics has been successfully uploaded! Final size is 5 bytes.",
+  ])("ignores ordinary upload output %j", (message) => {
+    const evidence = fixture();
+    const uploadLog = `${evidence.uploadLog}\n${logLine(23, message)}`;
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toMatchObject({ ok: true, artifact: artifactId });
+  });
+
+  it("ignores uploader output from the following action at the same recorded second", () => {
+    const evidence = fixture();
+    const followingGroup = [
+      logLine(23, "##[group]Run publish diagnostic"),
+      logLine(23, "##[endgroup]"),
+      logLine(23, "Artifact diagnostics has been successfully uploaded! Final size is 5 bytes. Artifact ID is 333"),
+    ];
+    const uploadLog = [evidence.uploadLog, ...followingGroup].join("\n");
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toMatchObject({ ok: true, artifact: artifactId });
+  });
+
+  it("takes completion only from output after the upload setup group closes", () => {
+    const evidence = fixture();
+    const groupEnd = logLine(21, "##[endgroup]");
+    const setup = logLine(21, "Artifact settings has been successfully uploaded! Final size is 5 bytes. Artifact ID is 333");
+    const uploadLog = evidence.uploadLog.replace(groupEnd, `${setup}\n${groupEnd}`);
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toMatchObject({ ok: true, artifact: artifactId });
+  });
+
+  it("requires one matching artifact name within the selected upload group", () => {
+    const evidence = fixture();
+    const input = logLine(21, `  name: ${pins.artifactName}`);
+    const uploadLog = evidence.uploadLog.replace(input, `${input}\n${input}`);
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toEqual({ ok: false, reason: "upload" });
+  });
+
+  it("requires exactly one digest in the selected upload output", () => {
+    const evidence = fixture();
+    const digest = logLine(22, `${digestPrefix}${evidence.artifact.digest.slice("sha256:".length)}`);
+    const uploadLog = evidence.uploadLog.replace(digest, `${digest}\n${digest}`);
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toEqual({ ok: false, reason: "upload" });
+  });
+
+  it("requires the digest before completion when both share a timestamp", () => {
+    const evidence = fixture();
+    const digest = logLine(22, `${digestPrefix}${evidence.artifact.digest.slice("sha256:".length)}`);
+    const uploadLog = `${evidence.uploadLog.replace(`${digest}\n`, "")}\n${digest.replace(stamp(22), stamp(23))}`;
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toEqual({ ok: false, reason: "upload" });
+  });
+
+  it("requires the digest timestamp to precede completion even when the log lists it first", () => {
+    const evidence = fixture();
+    const uploadLog = evidence.uploadLog.replace(stamp(22), stamp(23)).replace(`${stamp(23)} Artifact`, `${stamp(22)} Artifact`);
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toEqual({ ok: false, reason: "upload" });
+  });
+
+  it.each([0, 2 * 1024 * 1024 + 1])("rejects an out-of-bounds reported upload size of %i", (bytes) => {
+    const evidence = fixture();
+    const uploadLog = evidence.uploadLog.replace(`${finalSizePrefix}${String(evidence.archive.length)}`, `${finalSizePrefix}${String(bytes)}`);
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toEqual({ ok: false, reason: "upload" });
+  });
 });
 
 describe("first-use producer upload chronology", () => {
