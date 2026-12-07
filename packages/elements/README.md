@@ -1065,11 +1065,10 @@ element is assigned to it and every text assigned to it is whitespace; an assign
 when it is `hidden`, so remove an element from the slot rather than hide it. The layout follows the slots' content as
 it changes.
 
-A vertical rail fills its container's block size when its content is shorter, with the free space between the divider
-and the bottom group, and grows with its content when it is taller, the bottom group following the primary items;
-scrolling is the container's. This holds in a block, flex-row or grid container alike, because the host is
-`align-self: start`. A page rule on the host's `align-self` wins, so a page that sets it to `stretch` in a flex row or
-grid of definite block size keeps the rail at the container's size.
+A vertical rail fills its container's block size when its content is shorter and grows with its content when it is
+taller, the bottom group following the primary items. The container scrolls. This holds in a block, flex-row or grid
+container alike, because the host is `align-self: start`. A page rule on the host's `align-self` wins, so a page that
+sets it to `stretch` in a flex row or grid of definite block size keeps the rail at the container's size.
 
 The rail replaces the personal-rail `::part` overrides Kitty Desktop sets on its personal rail: the rail's width,
 padding, gap, divider and orientation are its own, and the items are the page's.
