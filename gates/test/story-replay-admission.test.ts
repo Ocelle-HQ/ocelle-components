@@ -1,15 +1,30 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { expect, it } from "vitest";
+import { delimiter, dirname, join } from "node:path";
+import { expect, it, vi } from "vitest";
 import { openFixReplay } from "../bin/story-evidence.ts";
 import { storyEvidenceKey } from "../lib/test-evidence.ts";
 
 type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main"
   | "wrong replacement digest" | "wrong resolved tree" | "untracked protected scope" | "stale live tracking ref"
-  | "uncontrolled source objects" | "uncontrolled source attributes" | "ordinary without declaration";
+  | "uncontrolled source objects" | "uncontrolled source attributes" | "ordinary without declaration"
+  | "relative Git search path" | "Git unavailable on the search path" | "inherited Git index override"
+  | "Git command emits unexpected diagnostics" | "Git command reports a failed spawn" | "Git command reports a signal"
+  | "Git command has no exit status" | "directory named Git on the search path" | "Git file has no execute permission"
+  | "inherited exact Git configuration" | "admission starts on a different HEAD" | "stale tracking ref before admission"
+  | "replacement Git ref" | "uncontrolled filter configuration" | "local origin is a symlink"
+  | "local origin is a file" | "local origin is the source Git directory" | "local origin is a separate non-bare Git directory"
+  | "local origin is a separate working tree" | "origin uses a forbidden transport" | "missing working material"
+  | "working material has an aliased parent" | "working material size observation disagrees"
+  | "working material type observation disagrees" | "Git attributes on resolved path" | "redundant resolved parent"
+  | "inherited Git pager preference";
+
+vi.mock("node:child_process", { spy: true });
+vi.mock("node:fs", { spy: true });
 
 function exerciseAdmission(admissionCase: AdmissionCase): string {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
@@ -46,6 +61,7 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
     write(progress, "base\n");
     const base = commit("start replay fixture");
     write(progress, "historical parent\n");
+    if (admissionCase === "Git attributes on resolved path") write(".gitattributes", `${progress} text\n`);
     const original = commit("retain historical fix parent");
     write("test/fix.test.ts", "// Signed producer fixture\n");
     const producer = commit("record the historical fix producer");
@@ -130,6 +146,115 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
     write(`${phase}/replay-resolutions.json`, `${JSON.stringify({ version: 1, upstream, fixes: [declaration] })}\n`);
     const head = commit("declare the reviewed replay resolution");
 
+    const rejectBeforeProjection = (message: string): void => {
+      expect(() => {
+        openFixReplay(source, join(source, phase), head)?.dispose();
+      }).toThrow(message);
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      expect(git("status", "--porcelain")).toBe("");
+      expect(existsSync(join(source, "reports", "story-evidence"))).toBe(false);
+    };
+    const environmentCases = {
+      "relative Git search path": { key: "PATH", value: `./relative${delimiter}${process.env.PATH ?? ""}`,
+        message: "replay resolutions require an absolute Git search path" },
+      "Git unavailable on the search path": { key: "PATH", value: join(temp, "missing-bin"), message: "cannot identify Git for private replay" },
+      "inherited Git index override": { key: "GIT_INDEX_FILE", value: join(temp, "unexpected-index"),
+        message: "inherited Git overrides are not allowed for replay resolutions" },
+    } as const;
+    if (admissionCase === "relative Git search path" || admissionCase === "Git unavailable on the search path"
+      || admissionCase === "inherited Git index override") {
+      const { key, value, message } = environmentCases[admissionCase];
+      try {
+        vi.stubEnv(key, value);
+        rejectBeforeProjection(message);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+      return temp;
+    }
+    const unexpectedSpawnResults = {
+      "Git command emits unexpected diagnostics": { result: { stderr: Buffer.from("unexpected verification warning\n") }, received: "0" },
+      "Git command reports a failed spawn": { result: { error: new Error("fixture could not start Git") }, received: "0" },
+      "Git command reports a signal": { result: { signal: "SIGTERM" }, received: "0" },
+      "Git command has no exit status": { result: { status: null }, received: "unavailable" },
+    } as const;
+    if (admissionCase === "Git command emits unexpected diagnostics" || admissionCase === "Git command reports a failed spawn"
+      || admissionCase === "Git command reports a signal" || admissionCase === "Git command has no exit status") {
+      const observed = spawnSync("git", ["rev-parse", "HEAD"], { cwd: source, env, timeout: 5000 });
+      expect(observed.status).toBe(0);
+      expect(observed.stdout.toString("utf8").trim()).toBe(head);
+      const { result, received } = unexpectedSpawnResults[admissionCase];
+      try {
+        vi.mocked(spawnSync).mockReturnValueOnce({ ...observed, ...result });
+        rejectBeforeProjection(`private replay Git rev-parse failed (expected exit 0, got ${received})`);
+      } finally {
+        vi.mocked(spawnSync).mockReset();
+      }
+      return temp;
+    }
+
+    if (admissionCase === "admission starts on a different HEAD") {
+      expect(() => {
+        openFixReplay(source, join(source, phase), base)?.dispose();
+      }).toThrow("replay resolution HEAD does not match the controlled Git context");
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      return temp;
+    }
+    if (admissionCase === "stale tracking ref before admission") {
+      const laterTracking = git("commit-tree", `${upstream}^{tree}`, "-p", upstream, "-m", "advance tracking without changing source HEAD");
+      git("update-ref", "refs/remotes/origin/main", laterTracking, upstream);
+      try {
+        expect(git("merge-base", "--all", "HEAD", "refs/remotes/origin/main")).toBe(upstream);
+        rejectBeforeProjection("replay resolutions must pin current main integrated into HEAD");
+      } finally {
+        git("update-ref", "refs/remotes/origin/main", upstream, laterTracking);
+      }
+      return temp;
+    }
+    if (admissionCase === "replacement Git ref" || admissionCase === "uncontrolled filter configuration") {
+      const replaceRef = `refs/replace/${producer}`;
+      const filterKey = "filter.fixture.required";
+      if (admissionCase === "replacement Git ref") git("update-ref", replaceRef, original);
+      else git("config", filterKey, "false");
+      try {
+        rejectBeforeProjection("uncontrolled source Git object or merge configuration");
+      } finally {
+        if (admissionCase === "replacement Git ref") git("update-ref", "-d", replaceRef, original);
+        else git("config", "--unset", filterKey);
+      }
+      return temp;
+    }
+    const invalidOrigins: Partial<Record<AdmissionCase, { url: string; message: string; bareChecks: number }>> = {
+      "local origin is a symlink": { url: join(temp, "linked-origin.git"), message: "invalid local replay origin", bareChecks: 0 },
+      "local origin is a file": { url: join(temp, "file-origin.git"), message: "invalid local replay origin", bareChecks: 0 },
+      "local origin is the source Git directory": { url: join(source, ".git"), message: "local replay origin must be a distinct bare repository", bareChecks: 0 },
+      "local origin is a separate non-bare Git directory": { url: join(temp, "non-bare-origin", ".git"), message: "local replay origin must be a distinct bare repository", bareChecks: 1 },
+      "local origin is a separate working tree": { url: join(temp, "working-origin"), message: "local replay origin must be a distinct bare repository", bareChecks: 0 },
+      "origin uses a forbidden transport": { url: "ssh://127.0.0.1:9/fixture", message: "replay resolutions require an HTTPS or exact local origin", bareChecks: 0 },
+    };
+    const invalidOrigin = invalidOrigins[admissionCase];
+    if (invalidOrigin !== undefined) {
+      if (admissionCase === "local origin is a symlink") symlinkSync(origin, invalidOrigin.url, "dir");
+      if (admissionCase === "local origin is a file") writeFileSync(invalidOrigin.url, "fixture file\n");
+      if (admissionCase === "local origin is a separate non-bare Git directory") {
+        gitAt(temp, "init", "--quiet", "--initial-branch=main", "--template=", dirname(invalidOrigin.url));
+      }
+      if (admissionCase === "local origin is a separate working tree") {
+        gitAt(temp, "init", "--quiet", "--initial-branch=main", "--template=", invalidOrigin.url);
+      }
+      git("remote", "set-url", "origin", invalidOrigin.url);
+      try {
+        vi.mocked(spawnSync).mockClear();
+        rejectBeforeProjection(invalidOrigin.message);
+        const bareChecks = vi.mocked(spawnSync).mock.calls.filter(([, args]) =>
+          Array.isArray(args) && args.join(" ") === "rev-parse --is-bare-repository");
+        expect(bareChecks).toHaveLength(invalidOrigin.bareChecks);
+      } finally {
+        git("remote", "set-url", "origin", origin);
+      }
+      return temp;
+    }
+
     if (admissionCase === "moved live main") {
       gitAt(origin, "update-ref", "refs/heads/main", base, upstream);
       expect(() => {
@@ -186,7 +311,22 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
       return temp;
     }
 
-    const replay = openFixReplay(source, join(source, phase), head);
+    let replay: ReturnType<typeof openFixReplay>;
+    try {
+      if (admissionCase === "directory named Git on the search path" || admissionCase === "Git file has no execute permission") {
+        const searchDir = join(temp, "first-bin");
+        const falseExecutable = join(searchDir, "git");
+        mkdirSync(searchDir);
+        if (admissionCase === "directory named Git on the search path") mkdirSync(falseExecutable);
+        else writeFileSync(falseExecutable, "fixture file without execute permission\n", { mode: 0o600 });
+        vi.stubEnv("PATH", `${searchDir}${delimiter}${process.env.PATH ?? ""}`);
+      }
+      if (admissionCase === "inherited exact Git configuration") vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+      if (admissionCase === "inherited Git pager preference") vi.stubEnv("GIT_PAGER", "fixture pager preference");
+      replay = openFixReplay(source, join(source, phase), head);
+    } finally {
+      vi.unstubAllEnvs();
+    }
     if (replay === undefined) throw new Error("Expected committed replay resolution admission");
     let privateGit: string | undefined;
     try {
@@ -211,14 +351,22 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
         expect(workerEnvironment).toMatchObject({ ...env, CI: "true" });
         expect(Object.keys(workerEnvironment).filter((key) => key.startsWith("GIT_")).sort())
           .toEqual(Object.keys(env).filter((key) => key.startsWith("GIT_")).sort());
+        expect(() => replay.git([])).toThrow("private replay Git command failed");
       }
       expect(replay.upstream).toBe(upstream);
       expect(replay.fixes).toEqual([declaration]);
+      if (admissionCase === "inherited Git pager preference") {
+        expect(replay.context.workerEnvironment).not.toHaveProperty("GIT_PAGER");
+      }
 
       const [entry] = replay.fixes;
       if (entry === undefined) throw new Error("Expected admitted fix declaration");
       if (admissionCase === "stale stage") {
         expect(() => replay.project(entry)).toThrow("declared raw merge tree or exact conflict stages disagree");
+      } else if (admissionCase === "redundant resolved parent") {
+        expect(() => replay.project({ ...entry, original: upstream })).toThrow("redundant fix-parent resolution");
+      } else if (admissionCase === "Git attributes on resolved path") {
+        expect(() => replay.project(entry)).toThrow("declared conflict path has Git attributes");
       } else if (admissionCase === "changed material") {
         const edited = "unlisted resolution\n";
         expect(Buffer.byteLength(edited)).toBe(Buffer.byteLength(replacement));
@@ -228,11 +376,39 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
         } finally {
           write(material, replacement);
         }
+      } else if (admissionCase === "missing working material") {
+        rmSync(join(source, material));
+        try {
+          expect(() => replay.project(entry)).toThrow("working replay resolution input differs from committed HEAD");
+        } finally {
+          write(material, replacement);
+        }
+      } else if (admissionCase === "working material has an aliased parent") {
+        const materialDir = dirname(join(source, material));
+        const displaced = join(source, phase, "displaced-material");
+        renameSync(materialDir, displaced);
+        symlinkSync(displaced, materialDir, "dir");
+        try {
+          expect(() => replay.project(entry)).toThrow("working replay resolution input differs from committed HEAD");
+        } finally {
+          rmSync(materialDir);
+          renameSync(displaced, materialDir);
+        }
+      } else if (admissionCase === "working material size observation disagrees" || admissionCase === "working material type observation disagrees") {
+        const observed = statSync(join(source, material));
+        const change = admissionCase === "working material size observation disagrees" ? { size: observed.size + 1 } : { isFile: () => false };
+        try {
+          vi.mocked(lstatSync).mockReturnValueOnce(Object.assign(observed, change));
+          expect(() => replay.project(entry)).toThrow("working replay resolution input differs from committed HEAD");
+        } finally {
+          vi.mocked(lstatSync).mockReset();
+        }
       } else if (admissionCase === "wrong replacement digest") {
         expect(() => replay.project(entry)).toThrow("committed replacement byte digest disagrees");
       } else if (admissionCase === "wrong resolved tree") {
         expect(() => replay.project(entry)).toThrow("resolved tree or changed paths disagree");
       } else {
+        vi.mocked(spawnSync).mockClear();
         const projected = replay.project(entry);
         expect(projected).toMatchObject({
           ...fix, upstream, status: "admitted",
@@ -242,6 +418,19 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
           `${resolvedTree} ${original} ${upstream}`,
         );
         expect(replay.git(["show", `${projected.snapshot}:${progress}`])).toBe(replacement);
+        const indexCalls = vi.mocked(spawnSync).mock.calls.flatMap(([, args, options]) => {
+          const verb: unknown = Array.isArray(args) ? args[0] : undefined;
+          const index: unknown = options?.env?.GIT_INDEX_FILE;
+          return verb === "read-tree" || verb === "update-index" || verb === "write-tree"
+            ? [{ verb, index }] : [];
+        });
+        const expectedIndex = join(dirname(privateGit), "index");
+        expect(indexCalls).toEqual(["read-tree", "update-index", "write-tree"].map((verb) => ({ verb, index: expectedIndex })));
+        const attributeCalls = vi.mocked(spawnSync).mock.calls.flatMap(([, args]) => {
+          const argv: readonly unknown[] = Array.isArray(args) ? args : [];
+          return argv[0] === "check-attr" ? [argv] : [];
+        });
+        expect(attributeCalls).toEqual([original, upstream].map((revision) => ["check-attr", `--source=${revision}`, "--all", "-z", "--", progress]));
       }
       if (admissionCase === "stale live tracking ref") {
         git("update-ref", "refs/remotes/origin/main", base, upstream);
@@ -314,4 +503,51 @@ it("rejects an empty source Git attributes file before replay projection", () =>
 
 it("keeps an ordinary clean phase without a replay declaration unchanged", () => {
   expect(existsSync(exerciseAdmission("ordinary without declaration"))).toBe(false);
+}, 15_000);
+
+it.each([
+  "relative Git search path",
+  "Git unavailable on the search path",
+  "inherited Git index override",
+  "Git command emits unexpected diagnostics",
+  "Git command reports a failed spawn",
+  "Git command reports a signal",
+  "Git command has no exit status",
+] as const)("refuses an unsafe Git observation (%s) before projecting", (admissionCase) => {
+  expect(existsSync(exerciseAdmission(admissionCase))).toBe(false);
+}, 15_000);
+
+it.each([
+  "directory named Git on the search path",
+  "Git file has no execute permission",
+  "inherited exact Git configuration",
+  "inherited Git pager preference",
+] as const)("admits controlled Git despite %s", (admissionCase) => {
+  expect(existsSync(exerciseAdmission(admissionCase))).toBe(false);
+}, 15_000);
+
+it.each([
+  "admission starts on a different HEAD",
+  "stale tracking ref before admission",
+  "replacement Git ref",
+  "uncontrolled filter configuration",
+  "local origin is a symlink",
+  "local origin is a file",
+  "local origin is the source Git directory",
+  "local origin is a separate non-bare Git directory",
+  "local origin is a separate working tree",
+  "origin uses a forbidden transport",
+] as const)("refuses an unsafe source repository (%s) before projecting", (admissionCase) => {
+  expect(existsSync(exerciseAdmission(admissionCase))).toBe(false);
+}, 15_000);
+
+it.each([
+  "missing working material",
+  "working material has an aliased parent",
+  "working material size observation disagrees",
+  "working material type observation disagrees",
+  "Git attributes on resolved path",
+  "redundant resolved parent",
+] as const)("refuses inexact projection input (%s)", (admissionCase) => {
+  expect(existsSync(exerciseAdmission(admissionCase))).toBe(false);
 }, 15_000);
