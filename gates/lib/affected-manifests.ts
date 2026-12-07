@@ -29,9 +29,8 @@ function manifestShape(path: string): { name: string; fields: string[] } | undef
       return { name: "@ocelle/styles", fields: [...publishedFields(), "peerDependencies"] };
     case "storybook/package.json":
       return { name: "@ocelle/storybook", fields: [...commonFields(), "version", "devDependencies"] };
-    default:
-      return undefined;
   }
+  return undefined;
 }
 
 export function isAffectedManifest(path: string): boolean {
