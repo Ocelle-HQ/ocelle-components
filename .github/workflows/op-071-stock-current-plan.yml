@@ -1,0 +1,102 @@
+name: Op 071 advisory stock Mutation sample
+
+on:
+  push:
+    branches: [ci/111-op071-stock-current-plan]
+
+permissions:
+  contents: read
+
+env:
+  BASE: 2960e21623555391c151d3d39ec382b2e0da8580
+  PR_HEAD: 359a509ad9058bc8dc4a40b54c2df3a7c36f6d01
+  PR_MERGE: 7a1c58661385b6013cfbbd643088d56ab92a867c
+  SUBJECT: 6d85cddfe94b92348432fc8e66ccbea1185365a5
+  SUBJECT_TREE: f7813804b37fb599b72bb2db96df64bc1f9ba266
+  PLAN_SHA256: bcaa9f0ac94587120f1079e8ff4e8658e61ce5f668de506d13f8127140076d35
+  WORKFLOW_PATH: .github/workflows/op-071-stock-current-plan.yml
+
+jobs:
+  mutation:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Material path
+            files: gates/bin/story-evidence.ts:2-341
+            lines: 30
+          - name: Material metadata and bytes
+            files: gates/bin/story-evidence.ts:342-371
+            lines: 30
+          - name: Git environment and process observations
+            files: gates/bin/story-evidence.ts:606-635
+            lines: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the exact carrier and check out the preview
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REF" = refs/heads/ci/111-op071-stock-current-plan
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $SUBJECT"
+          test "$(git rev-list --parents -1 "$SUBJECT")" = "$SUBJECT $PR_MERGE"
+          test "$(git rev-list --parents -1 "$PR_MERGE")" = "$PR_MERGE $BASE $PR_HEAD"
+          test "$(git rev-parse "$SUBJECT^{tree}")" = "$SUBJECT_TREE"
+          test "$(git diff --name-status "$SUBJECT" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          test -z "$(git status --porcelain)"
+          printf '%s\t%s\n' "$BASE" refs/heads/main "$PR_HEAD" refs/heads/codex/111-reviewed-fix-parent-replay \
+            "$PR_MERGE" refs/pull/149/merge "$GITHUB_SHA" "$GITHUB_REF" | LC_ALL=C sort > "$RUNNER_TEMP/expected-refs"
+          git ls-remote origin refs/heads/main refs/heads/codex/111-reviewed-fix-parent-replay refs/pull/149/merge "$GITHUB_REF" \
+            | LC_ALL=C sort | tee "$RUNNER_TEMP/before-refs" | cmp - "$RUNNER_TEMP/expected-refs"
+          git checkout --detach "$SUBJECT"
+          printf 'Stock Mutation subject %s tree %s base %s\n' "$SUBJECT" "$SUBJECT_TREE" "$BASE"
+      - uses: ./.github/actions/setup
+      - name: Reproduce the exact complete stock plan
+        env:
+          FILES: ${{ matrix.files }}
+          LINES: ${{ matrix.lines }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$RUNNER_TEMP/stock-plan.json"
+          jq -cS . "$RUNNER_TEMP/stock-plan.json" > "$RUNNER_TEMP/stock-plan-canonical.json"
+          test "$(sha256sum "$RUNNER_TEMP/stock-plan-canonical.json" | cut -d ' ' -f1)" = "$PLAN_SHA256"
+          jq -e --arg files "$FILES" --argjson lines "$LINES" \
+            '[.[] | select(.files == $files and .lines == $lines)] | length == 1' "$RUNNER_TEMP/stock-plan.json"
+          cat "$RUNNER_TEMP/stock-plan-canonical.json"
+      - name: Run stock Mutation for the selected plan row
+        env:
+          FILES: ${{ matrix.files }}
+        run: pnpm run gate:mutation -- --base "$BASE" --files "$FILES"
+      - name: Record live refs and verify the immutable diagnostic checkout
+        if: always()
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test "$(git rev-list --parents -1 "$SUBJECT")" = "$SUBJECT $PR_MERGE"
+          test "$(git rev-list --parents -1 "$PR_MERGE")" = "$PR_MERGE $BASE $PR_HEAD"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git ls-remote origin refs/heads/main refs/heads/codex/111-reviewed-fix-parent-replay refs/pull/149/merge "$GITHUB_REF" \
+            | LC_ALL=C sort | tee "$RUNNER_TEMP/after-refs"
+          terminal_main=$(awk '$2 == "refs/heads/main" {print $1}' "$RUNNER_TEMP/after-refs")
+          terminal_pr=$(awk '$2 == "refs/heads/codex/111-reviewed-fix-parent-replay" {print $1}' "$RUNNER_TEMP/after-refs")
+          terminal_carrier=$(awk -v ref="$GITHUB_REF" '$2 == ref {print $1}' "$RUNNER_TEMP/after-refs")
+          test "$terminal_pr" = "$PR_HEAD"
+          test "$terminal_carrier" = "$GITHUB_SHA"
+          [[ "$terminal_main" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$terminal_main" != "$BASE" ]]; then
+            git fetch --quiet --no-tags --no-write-fetch-head origin "$terminal_main"
+            git merge-base --is-ancestor "$BASE" "$terminal_main"
+          fi
+          printf 'Advisory stock Mutation result pinned to base %s. Final required PR CI is separate.\n' "$BASE"
