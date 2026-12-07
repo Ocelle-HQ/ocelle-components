@@ -1,0 +1,163 @@
+name: Op 071 advisory fixture invariant correction
+
+on:
+  push:
+    branches: [ci/111-op071-fixture-invariant-focused]
+
+permissions:
+  contents: read
+
+env:
+  BASE: f13d1024bc9dd61992de98ef982a340116954dee
+  PR_HEAD: 40f654b8c3f973236f180ae82c7cbba7462ddb33
+  PR_MERGE: 27fb50432f9eb42cd8843aab5f1673ba0152a09a
+  FIRST_REPAIR: 740d30f0d82e2bcf8dd369f1aa1c303916266905
+  FIRST_REPAIR_TREE: 958251878a4e0e692c4d4f5e4647ce01cfc4e267
+  TRIAL_PARENT: 011e31df63926cacd84a952ce4ea35d5b84553a1
+  TRIAL_PARENT_TREE: 30056b5f9872fdf2a873c49333d10a4151da47c8
+  ADMISSION_REPAIR: 80f239e770853db5cba45342f1cc4e35eef4f442
+  ADMISSION_TREE: 5e8426fbe2e80101aa1777c9bd28652e39b08719
+  FORMAT_REPAIR: e87bfbb70d59592efae185fbae1cd3b838f37fce
+  FORMAT_TREE: 85a360e44a2d6f6b5003ae908c0124daff4a71c3
+  BASELINE: 7112e23490482c253d3a05c67629d0195db5309c
+  BASELINE_TREE: 9a74b7bd857d43059f758bb350b64f228fd513cd
+  TEMPLATE: 830f084b2c06980ba4d8dd5438f6975765d3a984
+  TEMPLATE_TREE: 87f706a2e860b47e5fe5f78f8b7349caee9d15d3
+  SUBJECT: 9a9745b12e7e7ddef6ffeb378f44470f5786becb
+  SUBJECT_TREE: 326e52d5670a0ed60ebeff87d4a604e1ecb1be13
+  ARM: template
+  PLAN_SHA256: c212480ec689b461cc44edab8dc330f637c1eb7f9cb909cd8cf944768da789bc
+  WORKFLOW_PATH: .github/workflows/op-071-fixture-invariant-focused.yml
+
+jobs:
+  focused:
+    name: Advisory fixture template focused correction
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Admit the exact carrier and check out the candidate
+        id: admit
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REF" = refs/heads/ci/111-op071-fixture-invariant-focused
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $SUBJECT"
+          test "$(git rev-list --parents -1 "$SUBJECT")" = "$SUBJECT $TEMPLATE"
+          test "$(git rev-list --parents -1 "$TEMPLATE")" = "$TEMPLATE $BASELINE"
+          test "$(git rev-parse "$TEMPLATE^{tree}")" = "$TEMPLATE_TREE"
+          test "$(git rev-list --parents -1 "$BASELINE")" = "$BASELINE $FORMAT_REPAIR"
+          test "$(git rev-parse "$BASELINE^{tree}")" = "$BASELINE_TREE"
+          test "$(git rev-list --parents -1 "$FORMAT_REPAIR")" = "$FORMAT_REPAIR $ADMISSION_REPAIR"
+          test "$(git rev-parse "$FORMAT_REPAIR^{tree}")" = "$FORMAT_TREE"
+          test "$(git rev-list --parents -1 "$ADMISSION_REPAIR")" = "$ADMISSION_REPAIR $TRIAL_PARENT"
+          test "$(git rev-parse "$ADMISSION_REPAIR^{tree}")" = "$ADMISSION_TREE"
+          test "$(git rev-list --parents -1 "$TRIAL_PARENT")" = "$TRIAL_PARENT $FIRST_REPAIR"
+          test "$(git rev-parse "$TRIAL_PARENT^{tree}")" = "$TRIAL_PARENT_TREE"
+          test "$(git rev-list --parents -1 "$FIRST_REPAIR")" = "$FIRST_REPAIR $PR_HEAD"
+          test "$(git rev-parse "$FIRST_REPAIR^{tree}")" = "$FIRST_REPAIR_TREE"
+          test "$(git rev-list --parents -1 "$PR_MERGE")" = "$PR_MERGE $BASE $PR_HEAD"
+          test "$(git rev-parse "$SUBJECT^{tree}")" = "$SUBJECT_TREE"
+          test "$(git diff --name-status "$SUBJECT" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          test "$(git diff --name-status "$BASELINE" "$TEMPLATE")" = "$(printf 'M\t%s' gates/test/story-replay-admission.test.ts)"
+          test "$(git diff --name-status "$TEMPLATE" "$SUBJECT")" = "$(printf 'M\t%s' gates/test/story-replay-admission.test.ts)"
+          printf 'M\t%s\n' gates/bin/story-evidence.ts gates/test/story-replay-admission.test.ts > "$RUNNER_TEMP/expected-changes"
+          git diff --name-status "$PR_HEAD" "$FIRST_REPAIR" | cmp - "$RUNNER_TEMP/expected-changes"
+          git diff --name-status "$PR_HEAD" "$TRIAL_PARENT" | cmp - "$RUNNER_TEMP/expected-changes"
+          test "$(git diff --name-status "$FIRST_REPAIR" "$TRIAL_PARENT")" = "$(printf 'M\t%s' gates/test/story-replay-admission.test.ts)"
+          git diff --name-status "$TRIAL_PARENT" "$ADMISSION_REPAIR" | cmp - "$RUNNER_TEMP/expected-changes"
+          test "$(git diff --name-status "$ADMISSION_REPAIR" "$FORMAT_REPAIR")" = "$(printf 'M\t%s' gates/test/story-replay-admission.test.ts)"
+          git diff --name-status "$FORMAT_REPAIR" "$BASELINE" | cmp - "$RUNNER_TEMP/expected-changes"
+          git diff --check "$PR_HEAD" "$SUBJECT"
+          printf '%s\t%s\n' "$BASE" refs/heads/main "$PR_HEAD" refs/heads/codex/111-reviewed-fix-parent-replay \
+            "$PR_MERGE" refs/pull/149/merge "$GITHUB_SHA" "$GITHUB_REF" | LC_ALL=C sort > "$RUNNER_TEMP/expected-refs"
+          git ls-remote origin refs/heads/main refs/heads/codex/111-reviewed-fix-parent-replay refs/pull/149/merge "$GITHUB_REF" \
+            | LC_ALL=C sort | tee "$RUNNER_TEMP/before-refs" | cmp - "$RUNNER_TEMP/expected-refs"
+          git checkout --detach "$SUBJECT"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          printf 'Stock Mutation subject %s tree %s base %s\n' "$SUBJECT" "$SUBJECT_TREE" "$BASE"
+      - uses: ./.github/actions/setup
+        id: setup
+      - name: Time the same isolated native admission test file
+        if: always() && !cancelled() && steps.setup.outcome == 'success'
+        run: |
+          set -euo pipefail
+          declare result=0
+          /usr/bin/time -q -f '%e %M %x' -o "$RUNNER_TEMP/admission-time" \
+            pnpm exec vitest run --config vitest.mutation.config.ts --project gates \
+              gates/test/story-replay-admission.test.ts --reporter=default --reporter=json \
+              --outputFile.json="$RUNNER_TEMP/admission-result.json" || result=$?
+          read -r elapsed rss observed < "$RUNNER_TEMP/admission-time"
+          [[ "$elapsed" =~ ^[0-9]+([.][0-9]+)?$ && "$rss" =~ ^[0-9]+$ && "$observed" =~ ^[0-9]+$ ]]
+          test "$observed" = "$result"
+          printf 'fixture_arm=%s native_exit=%s elapsed_seconds=%s max_rss_kib=%s\n' "$ARM" "$result" "$elapsed" "$rss"
+          if [[ -f "$RUNNER_TEMP/admission-result.json" ]]; then
+            jq -ce --arg arm "$ARM" '
+              {arm: $arm, files: (.testResults | length), selected: .numTotalTests,
+               passed: .numPassedTests, failed: .numFailedTests,
+               test_file_wall_ms: (.testResults[0] | .endTime - .startTime),
+               total_case_ms: ([.testResults[].assertionResults[].duration // 0] | add)}
+            ' "$RUNNER_TEMP/admission-result.json"
+          fi
+          test "$result" = 0
+          jq -e '(.testResults | length) == 1 and .numTotalTests == 47 and .numPassedTests == 47 and .numFailedTests == 0' \
+            "$RUNNER_TEMP/admission-result.json"
+      - name: Run scoped test lint
+        if: always() && !cancelled() && steps.setup.outcome == 'success'
+        run: pnpm exec eslint --config eslint.test.config.ts --max-warnings 0 gates/test/story-replay-admission.test.ts
+      - name: Check types with the repository gate
+        if: always() && !cancelled() && steps.setup.outcome == 'success'
+        run: pnpm run gate:typecheck
+      - name: Recompute and record the stock Mutation plan
+        if: always() && !cancelled() && steps.setup.outcome == 'success'
+        run: |
+          set -euo pipefail
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$RUNNER_TEMP/stock-plan.json"
+          jq -e 'type == "array" and length > 0 and length <= 32 and
+            all(.[]; (.lines | type) == "number" and .lines > 0 and
+              (.files | split(",") | length > 0 and length <= 2 and
+                all(.[]; test("^gates/(bin/story-evidence|lib/story-replay-resolution)[.]ts:[0-9]+-[0-9]+$"))))' \
+            "$RUNNER_TEMP/stock-plan.json"
+          jq -cS . "$RUNNER_TEMP/stock-plan.json" > "$RUNNER_TEMP/stock-plan-canonical.json"
+          test "$(sha256sum "$RUNNER_TEMP/stock-plan-canonical.json" | cut -d ' ' -f1)" = "$PLAN_SHA256"
+          printf 'Stock plan %s verified\n' "$PLAN_SHA256"
+          cat "$RUNNER_TEMP/stock-plan-canonical.json"
+      - name: Verify the immutable focused checkout and record terminal refs
+        if: always() && !cancelled() && steps.admit.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test "$(git rev-list --parents -1 HEAD)" = "$SUBJECT $TEMPLATE"
+          test "$(git rev-list --parents -1 "$TEMPLATE")" = "$TEMPLATE $BASELINE"
+          test "$(git rev-parse "$TEMPLATE^{tree}")" = "$TEMPLATE_TREE"
+          test "$(git rev-list --parents -1 "$BASELINE")" = "$BASELINE $FORMAT_REPAIR"
+          test "$(git rev-list --parents -1 "$FORMAT_REPAIR")" = "$FORMAT_REPAIR $ADMISSION_REPAIR"
+          test "$(git rev-parse "$FORMAT_REPAIR^{tree}")" = "$FORMAT_TREE"
+          test "$(git rev-list --parents -1 "$ADMISSION_REPAIR")" = "$ADMISSION_REPAIR $TRIAL_PARENT"
+          test "$(git rev-parse "$ADMISSION_REPAIR^{tree}")" = "$ADMISSION_TREE"
+          test "$(git rev-list --parents -1 "$TRIAL_PARENT")" = "$TRIAL_PARENT $FIRST_REPAIR"
+          test "$(git rev-parse "$TRIAL_PARENT^{tree}")" = "$TRIAL_PARENT_TREE"
+          test "$(git rev-list --parents -1 "$FIRST_REPAIR")" = "$FIRST_REPAIR $PR_HEAD"
+          test "$(git rev-parse "$FIRST_REPAIR^{tree}")" = "$FIRST_REPAIR_TREE"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git ls-remote origin refs/heads/main refs/heads/codex/111-reviewed-fix-parent-replay refs/pull/149/merge "$GITHUB_REF" \
+            | LC_ALL=C sort | tee "$RUNNER_TEMP/after-refs"
+          terminal_main=$(awk '$2 == "refs/heads/main" {print $1}' "$RUNNER_TEMP/after-refs")
+          terminal_pr=$(awk '$2 == "refs/heads/codex/111-reviewed-fix-parent-replay" {print $1}' "$RUNNER_TEMP/after-refs")
+          terminal_carrier=$(awk -v ref="$GITHUB_REF" '$2 == ref {print $1}' "$RUNNER_TEMP/after-refs")
+          test "$terminal_pr" = "$PR_HEAD"
+          test "$terminal_carrier" = "$GITHUB_SHA"
+          [[ "$terminal_main" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$terminal_main" != "$BASE" ]]; then
+            git fetch --quiet --no-tags --no-write-fetch-head origin "$terminal_main"
+            git merge-base --is-ancestor "$BASE" "$terminal_main"
+          fi
+          printf 'Advisory fixture invariant correction at %s. Final required PR CI is separate.\n' "$SUBJECT"
