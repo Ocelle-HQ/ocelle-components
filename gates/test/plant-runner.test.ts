@@ -1039,7 +1039,14 @@ describe("affectedPlants: audited local inputs (op 059)", () => {
     const root = { name: "ocelle-components", private: true, type: "module", scripts: { test: "run test" } };
     const metadata = entry(JSON.stringify(root), JSON.stringify({ ...root, description: "Data records" }), rootManifest);
     const formatting = entry(JSON.stringify(elements), JSON.stringify(elements, null, 2));
-    expect([select([rootManifest], { manifestChanges: metadata }), select([elementsManifest], { manifestChanges: formatting })]).toEqual([{ plants: [] }, { plants: [] }]);
+    const storybookPath = "storybook/package.json";
+    const storybook = { name: "@ocelle/storybook", version: "0.0.0", type: "module" };
+    const storybookMetadata = entry(JSON.stringify(storybook), JSON.stringify({ ...storybook, description: "Storybook text" }), storybookPath);
+    expect([
+      select([rootManifest], { manifestChanges: metadata }), select([elementsManifest], { manifestChanges: formatting }),
+      select([rootManifest], { manifestChanges: metadata, release: true }),
+      select([storybookPath], { manifestChanges: storybookMetadata, release: true }),
+    ]).toEqual([{ plants: [] }, { plants: [] }, { plants: [] }, { plants: [] }]);
   });
 
   it("selects the exact export readers for the five interleaved PR #82 entries and adds release Pack contents when registered", () => {
@@ -1087,6 +1094,15 @@ describe("affectedPlants: audited local inputs (op 059)", () => {
     ]).toEqual([
       { plants: by(packagePath, "pack-contents") }, { plants: by(readmePath, "pack-contents") },
       { plants: by(changelogPath, "pack-contents", "release-readiness") }, { plants: [] },
+    ]);
+  });
+
+  it("keeps a nested changelog and a changelog template out of release selection", () => {
+    const nested = "storybook/stories/packages/tokens/CHANGELOG.md";
+    const template = "packages/tokens/CHANGELOG.md.template";
+    expect([select([nested], { release: true }), select([template], { release: true })]).toEqual([
+      { plants: by(nested, "manifest", "storybook-build", "visual", "axe") },
+      { plants: by(template, "contrast", "manifest", "storybook-build", "visual", "axe") },
     ]);
   });
 
@@ -1215,6 +1231,8 @@ describe("affectedPlants: element, token and imported gate entry paths (op 016, 
   it("matches element and token paths from the start of the path", () => {
     const paths = ["packages/styles/src/elements/custom-elements.json", "packages/styles/src/packages/tokens/a.ts", "packages/elements-x/src/a.ts", "storybook/stories/packages/elements/src/a.ts"];
     expect(paths.map((path) => select([path]))).toEqual(paths.map(contentOnly));
+    const lookalike = "packages/elements/custom-elements.json.template";
+    expect(select([lookalike])).toEqual({ full: { path: lookalike, reason: "not mapped" } });
   });
 
   it("scenario 14: gates/bin/prefix.ts selects every prefix plant and every brand-rules plant, whose entry imports it; gates/bin/brand-rules.ts only brand-rules", () => {
