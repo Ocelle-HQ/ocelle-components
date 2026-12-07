@@ -1,0 +1,216 @@
+name: Op 071 advisory decoder row attribution
+
+on:
+  push:
+    branches: [ci/111-op071-decoder-row-attribution]
+
+permissions:
+  contents: read
+
+env:
+  BASE: f13d1024bc9dd61992de98ef982a340116954dee
+  PR_HEAD: 42ffe90ef73f3e8ba3d0fc51e7f14414c5b52099
+  PR_MERGE: 27967115d639ccb86c0624f869c2d8caf6dce4de
+  SUBJECT: 27967115d639ccb86c0624f869c2d8caf6dce4de
+  SUBJECT_TREE: a8481728446fb66beece56415b4a241f5476997e
+  RUNNER_BLOB: 79e075ff73c8504635e1a156c38e3ed8bb09d402
+  DECODER_BLOB: 549de502328b9acbd338951047d7888b1cfdb8d6
+  TEST_BLOB: d8e8d04ff8db659f8cc83983e0493719054f97a3
+  PLAN_SHA256: c212480ec689b461cc44edab8dc330f637c1eb7f9cb909cd8cf944768da789bc
+  FILES: gates/lib/story-replay-resolution.ts:31-60
+  LINES: '30'
+  WORKFLOW_PATH: .github/workflows/op-071-decoder-row-attribution.yml
+
+jobs:
+  timing:
+    name: Advisory stock decoder attribution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Admit the exact carrier and integrated PR subject
+        id: admit
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REF" = refs/heads/ci/111-op071-decoder-row-attribution
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $SUBJECT"
+          test "$SUBJECT" = "$PR_MERGE"
+          test "$(git rev-list --parents -1 "$SUBJECT")" = "$SUBJECT $BASE $PR_HEAD"
+          test "$(git rev-parse "$SUBJECT^{tree}")" = "$SUBJECT_TREE"
+          test "$(git rev-parse "$SUBJECT:gates/bin/story-evidence.ts")" = "$RUNNER_BLOB"
+          test "$(git rev-parse "$SUBJECT:gates/lib/story-replay-resolution.ts")" = "$DECODER_BLOB"
+          test "$(git rev-parse "$SUBJECT:gates/test/story-replay-admission.test.ts")" = "$TEST_BLOB"
+          test "$(git rev-parse "$PR_HEAD^{tree}")" = "$SUBJECT_TREE"
+          test "$(git diff --name-status "$SUBJECT" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          git diff --check "$SUBJECT" "$GITHUB_SHA"
+          printf '%s\t%s\n' "$BASE" refs/heads/main "$PR_HEAD" refs/heads/codex/111-reviewed-fix-parent-replay \
+            "$PR_MERGE" refs/pull/149/merge "$GITHUB_SHA" "$GITHUB_REF" | LC_ALL=C sort > "$RUNNER_TEMP/expected-refs"
+          git ls-remote origin refs/heads/main refs/heads/codex/111-reviewed-fix-parent-replay refs/pull/149/merge "$GITHUB_REF" \
+            | LC_ALL=C sort | tee "$RUNNER_TEMP/before-refs" | cmp - "$RUNNER_TEMP/expected-refs"
+          git checkout --detach "$SUBJECT"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          printf 'Stock Mutation subject %s tree %s base %s\n' "$SUBJECT" "$SUBJECT_TREE" "$BASE"
+      - uses: ./.github/actions/setup
+        id: setup
+      - name: Reproduce the exact complete stock plan
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$RUNNER_TEMP/stock-plan.json"
+          jq -cS . "$RUNNER_TEMP/stock-plan.json" > "$RUNNER_TEMP/stock-plan-canonical.json"
+          test "$(sha256sum "$RUNNER_TEMP/stock-plan-canonical.json" | cut -d ' ' -f1)" = "$PLAN_SHA256"
+          jq -e --arg files "$FILES" --argjson lines "$LINES" \
+            'length == 16 and ([.[] | select(.files == $files and .lines == $lines)] | length == 1)' "$RUNNER_TEMP/stock-plan.json"
+          printf 'Stock plan %s and selector %s verified\n' "$PLAN_SHA256" "$FILES"
+          cat "$RUNNER_TEMP/stock-plan-canonical.json"
+      - name: Time the unchanged stock Mutation command
+        run: |
+          set -euo pipefail
+          result=0
+          /usr/bin/time -q -f '%e %M %x' -o "$RUNNER_TEMP/stock-mutation-time" \
+            pnpm run gate:mutation -- --base "$BASE" --files "$FILES" \
+            > "$RUNNER_TEMP/stock-mutation-output" 2>&1 || result=$?
+          read -r elapsed rss observed < "$RUNNER_TEMP/stock-mutation-time"
+          [[ "$elapsed" =~ ^[0-9]+([.][0-9]+)?$ && "$rss" =~ ^[0-9]+$ && "$observed" =~ ^[0-9]+$ ]]
+          test "$observed" = "$result"
+          printf 'stock_exit=%s elapsed_seconds=%s max_rss_kib=%s\n' "$result" "$elapsed" "$rss"
+          LC_ALL=C awk -F ': ' '
+            /^mutation: [0-9]+ mutants? on the changed lines of [0-9]+ files?, none survived; [0-9]+ timeouts?, [0-9]+ compile errors?, [0-9]+ zero-mutant entr(y|ies); [0-9]+ equivalent records?$/ ||
+            /^mutation: [0-9]+ findings? in [0-9]+ changed files? \([0-9]+ mutants? on changed lines; [0-9]+ timeouts?, [0-9]+ compile errors?, [0-9]+ zero-mutant entr(y|ies)\)$/ {
+              if (summaries++ < 2) print "stock_summary=" $0
+            }
+            $1 ~ /^gates\/lib\/story-replay-resolution[.]ts:[0-9]+$/ && $2 == "mutation" {
+              if ($3 == "timeout") timeouts++
+              if ($3 == "compile-error") compile_errors++
+              if ($3 ~ /^[A-Za-z][A-Za-z0-9]*$/ && ($4 == "Survived" || $4 == "NoCoverage")) {
+                findings++
+                if (findings <= 32) printf "finding=%s:%s:%s\n", $1, $3, $4
+              }
+            }
+            $2 == "mutation" && $3 == "zero-mutants" { zero_entries++ }
+            END {
+              printf "findings=%d timeouts=%d compile_errors=%d zero_mutant_entries=%d\n", findings, timeouts, compile_errors, zero_entries
+            }
+          ' "$RUNNER_TEMP/stock-mutation-output"
+          if [[ -f reports/mutation/mutation.json ]]; then
+            node - reports/mutation/mutation.json <<'MUTATION_REPORT'
+          const { readFileSync } = require("node:fs");
+          const report = JSON.parse(readFileSync(process.argv[2], "utf8"));
+          const statuses = new Set(["Killed", "Survived", "NoCoverage", "CompileError", "RuntimeError", "Timeout", "Ignored", "Pending"]);
+          const labels = new Map([
+            ["gates/test/story-replay-admission.test.ts", "admission"],
+            ["gates/test/story-phase.test.ts", "phase"],
+            ["gates/test/story-replay.test.ts", "replay"],
+            ["gates/test/story-replay-resolution.test.ts", "decoder"],
+            ["gates/test/story-entry.test.ts", "entry"],
+            ["gates/test/story-helper-cli-coverage.test.ts", "helperCli"],
+            ["gates/test/story-checks.test.ts", "checks"],
+          ]);
+          const sources = new Map([["gates/lib/story-replay-resolution.ts", "decoder"]]);
+          function labelFor(file, known, fallback) {
+            const relative = file.replaceAll("\\", "/");
+            for (const [path, label] of known) {
+              if (relative === path || relative.endsWith("/" + path)) return label;
+            }
+            return fallback;
+          }
+          function numberOrNull(value) {
+            return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
+          }
+          const tests = new Map();
+          for (const [file, definition] of Object.entries(report.testFiles ?? {})) {
+            const label = labelFor(file, labels, "other");
+            for (const { id } of definition.tests ?? []) {
+              if (typeof id !== "string") continue;
+              const before = tests.get(id);
+              tests.set(id, before === undefined || before === label ? label : "unresolved");
+            }
+          }
+          const rows = [];
+          for (const [file, definition] of Object.entries(report.files ?? {})) {
+            const source = labelFor(file, sources, undefined);
+            if (source === undefined) continue;
+            for (const mutant of definition.mutants ?? []) {
+              if (!statuses.has(mutant.status)) continue;
+              const coverageKnown = Array.isArray(mutant.coveredBy);
+              const coverage = {};
+              for (const id of new Set(coverageKnown ? mutant.coveredBy : [])) {
+                const label = tests.get(id) ?? "unresolved";
+                coverage[label] = (coverage[label] ?? 0) + 1;
+              }
+              const start = mutant.location?.start;
+              const line = numberOrNull(start?.line);
+              if (line === null || line < 31 || line > 60) continue;
+              rows.push({
+                source,
+                id: typeof mutant.id === "string" && /^[0-9]{1,9}$/.test(mutant.id) ? Number(mutant.id) : null,
+                line,
+                column: numberOrNull(start?.column),
+                operator: typeof mutant.mutatorName === "string" && /^[A-Za-z][A-Za-z0-9]{0,40}$/.test(mutant.mutatorName) ? mutant.mutatorName : "unclassified",
+                status: mutant.status,
+                durationMs: numberOrNull(mutant.duration),
+                static: mutant.static === true,
+                completedTests: numberOrNull(mutant.testsCompleted),
+                coverageKnown,
+                coverage,
+              });
+            }
+          }
+          if (rows.length === 0) throw new Error("No recognized checked variants in stock report");
+          const groups = new Map();
+          for (const row of rows) {
+            const key = row.source + ":" + row.status;
+            const group = groups.get(key) ?? {
+              source: row.source, status: row.status, mutants: 0, staticMutants: 0, measuredMutants: 0,
+              knownCoverageMutants: 0, durationTotalMs: 0, durationMaxMs: 0, coveredByFile: {},
+            };
+            group.mutants++;
+            if (row.static) group.staticMutants++;
+            if (row.coverageKnown) group.knownCoverageMutants++;
+            if (row.durationMs !== null) {
+              group.measuredMutants++;
+              group.durationTotalMs += row.durationMs;
+              group.durationMaxMs = Math.max(group.durationMaxMs, row.durationMs);
+            }
+            for (const [label, count] of Object.entries(row.coverage)) {
+              const byFile = group.coveredByFile[label] ?? { mutants: 0, coveredIds: 0 };
+              byFile.mutants++;
+              byFile.coveredIds += count;
+              group.coveredByFile[label] = byFile;
+            }
+            groups.set(key, group);
+          }
+          const byDuration = (left, right) => (right.durationMs ?? -1) - (left.durationMs ?? -1);
+          const timeouts = rows.filter((row) => row.status === "Timeout").sort(byDuration);
+          const others = rows.filter((row) => row.status !== "Timeout" && row.durationMs !== null).sort(byDuration);
+          console.log("report_variants=" + rows.length + " mapped_test_ids=" + tests.size);
+          for (const group of groups.values()) console.log("mutation_group=" + JSON.stringify(group));
+          for (const row of [...timeouts.slice(0, 20), ...others.slice(0, 12)]) {
+            console.log("mutation_runtime_sample=" + JSON.stringify(row));
+          }
+          MUTATION_REPORT
+          else
+            printf 'stock_report_available=0\n'
+          fi
+          exit "$result"
+      - name: Verify the immutable integrated subject and terminal refs
+        if: always() && !cancelled() && steps.admit.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test "$(git rev-list --parents -1 HEAD)" = "$SUBJECT $BASE $PR_HEAD"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git ls-remote origin refs/heads/main refs/heads/codex/111-reviewed-fix-parent-replay refs/pull/149/merge "$GITHUB_REF" \
+            | LC_ALL=C sort | tee "$RUNNER_TEMP/after-refs"
+          cmp "$RUNNER_TEMP/after-refs" "$RUNNER_TEMP/expected-refs"
+          printf 'Advisory stock decoder-row attribution at %s. Final required PR CI is separate.\n' "$SUBJECT"
