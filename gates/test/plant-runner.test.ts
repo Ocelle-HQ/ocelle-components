@@ -754,7 +754,7 @@ describe("plantShards and shardSize (plan decision 23)", () => {
       visualAndAxe: shards.slice(otherShards),
     };
     expect(dealt).toEqual({
-      counts: { visual: 48, axe: 25, others: 259 },
+      counts: { visual: 48, axe: 25, others: 262 },
       shards: 4 + 48 + 25,
       otherSizes: [true, true, true, true],
       visualAndAxe: [...visualAndAxe.filter((plant) => plant.startsWith("visual/")).sort(), ...visualAndAxe.filter((plant) => plant.startsWith("axe/")).sort()].map((plant) => [plant]),
@@ -1251,8 +1251,9 @@ describe("repositoryContentPlants and the visual, axe, manifest, contrast and br
     "fail-unrecorded-exception", "pass-excepted", "pass-excepted-incomplete", "pass-excepted-shadow", "pass-minor-only", "pass-repository", "pass-second-render",
   ];
   const manifestPin = [
-    "break-missing", "break-not-json", "fail-lost-attribute", "fail-stale-property", "fail-undescribed-attribute", "fail-undescribed-css-part",
-    "fail-undescribed-css-property", "fail-undescribed-event", "fail-undescribed-property", "fail-undescribed-slot", "pass-reordered", "pass-repository",
+    "break-missing", "break-not-json", "break-outside-reference", "fail-lost-attribute", "fail-no-definition", "fail-source-path", "fail-stale-property",
+    "fail-undescribed-attribute", "fail-undescribed-css-part", "fail-undescribed-css-property", "fail-undescribed-event", "fail-undescribed-property",
+    "fail-undescribed-slot", "pass-reordered", "pass-repository",
   ];
   const contrastPin = [
     "empty-list", "excluded-without-reason", "exempt-disabled-ink", "exempt-not-disabled-ink", "figure-mismatch", "missing-required-pair", "non-text-below-threshold",
@@ -1276,13 +1277,13 @@ describe("repositoryContentPlants and the visual, axe, manifest, contrast and br
     expect({ count: axePin.length, listed: cases("axe"), content: classified("axe", axePin) }).toEqual({ count: 25, listed: axePin, content: ["pass-repository"] });
   });
 
-  it("pins the 12 manifest, 14 contrast and 17 brand-rules cases, one of each gate repository content (operator round 3, O3-01)", () => {
+  it("pins the 15 manifest, 14 contrast and 17 brand-rules cases, one of each gate repository content (operator round 3, O3-01)", () => {
     expect([
       { count: manifestPin.length, listed: cases("manifest"), content: classified("manifest", manifestPin) },
       { count: contrastPin.length, listed: cases("contrast"), content: classified("contrast", contrastPin) },
       { count: brandRulesPin.length, listed: cases("brand-rules"), content: classified("brand-rules", brandRulesPin) },
     ]).toEqual([
-      { count: 12, listed: manifestPin, content: ["pass-repository"] },
+      { count: 15, listed: manifestPin, content: ["pass-repository"] },
       { count: 14, listed: contrastPin, content: ["repository-values"] },
       { count: 17, listed: brandRulesPin, content: ["repository-values"] },
     ]);

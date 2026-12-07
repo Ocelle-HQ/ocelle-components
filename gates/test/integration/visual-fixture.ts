@@ -18,7 +18,9 @@ import type { Ran } from "./workspace.ts";
 // 44481594952, where run 44298568583 had passed it. 1200 s is twice the limit that failed (012
 // reviews/phase-6/round-7.md O7-01, operator 2026-11-19); gates/test/visual-timeout.test.ts pins it. The growth itself
 // stays with the plant-design triage follow-up (012 plan decision 15, R1-06, R1-09).
-export const timeout = 1_200_000;
+// At 420 stories (840 story-themes), Phase 2 CI run 47673114304 hit the 1200 s limit in capture (1200.635 s)
+// and findings (1200.491 s). Use 1800 s, the upper limit pinned by the existing test.
+export const timeout = 1_800_000;
 const empty = join(repo, "gates/test/fixtures/plant-repo/empty-plant");
 export const plantsDir = join(repo, "gates/plants/visual");
 export const docker = "only: no cross-engine comparison)";
