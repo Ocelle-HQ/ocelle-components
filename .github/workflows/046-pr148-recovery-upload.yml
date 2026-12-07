@@ -1,0 +1,284 @@
+name: PR 148 recovered upload boundary
+on:
+  push:
+    branches:
+      - evidence/046-pr148-recovery-upload
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: 046-pr148-recovery-upload
+  cancel-in-progress: false
+
+jobs:
+  focused:
+    if: >-
+      github.repository == 'Ocelle-HQ/ocelle-components' &&
+      github.run_attempt == 1 &&
+      github.actor == 'MOES-Media' &&
+      github.event.created == true
+    name: Focused recovery upload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    env:
+      BASE: 2960e21623555391c151d3d39ec382b2e0da8580
+      PLAN_SHA256: e33be719b39efa8f9564856f8a285f68e8c2fdd570e4daa630dffe19443d513e
+      ORDINAL: "19"
+      FILES: gates/lib/mutation/first-use-provenance.ts:151-180
+      FAST_RUN: "47840892121"
+      FAST_CARRIER: 70a5d97deec42be79b103996b3977e9c07f1efc5
+      FAST_ARTIFACT: "16069955570"
+      FAST_ARTIFACT_DIGEST: sha256:33cd4ed532c7f48d9a39282be647ffad054cbec25eef88ba7ab55434b3d86334
+      HISTORICAL: 52fc74d8055b0e059dabe78eb8f6f3dd40ee4f26
+      HISTORICAL_TREE: ed74c4580767f45218bc04413e79e53bc35f080a
+      PRODUCT: d8f99cd209c88bc8691bc73def14c0e8a0f0ac55
+      PRODUCT_TREE: 33fe8b3584614cd14d396454c7c789faf6962740
+      PREVIOUS_SUBJECT: 76671af23e3a94052a012d8080daae290270fb74
+      PREVIOUS_TREE: 50e2b265099704017afe7f427d756b72d8fb4789
+      SUBJECT: ad86b07a4e02073419d44b568d76298ee3a47439
+      SUBJECT_TREE: 36f44803d322cda7cd8bebe42009b3167f2c4163
+      SOURCE_PATH: gates/lib/mutation/first-use-provenance.ts
+      SOURCE_BLOB: 89d7d5ca94dd39e48eb206ff58eedb63ce9268ad
+      TEST_PATH: gates/test/mutation-first-use-provenance.test.ts
+      TEST_BLOB: d38966b16342167c7e744921f6f662d0e5d57a52
+      SETUP_BLOB: 3c8211a282364e46895d9bdc0d173f85402fddbf
+      CARRIER_REF: refs/heads/evidence/046-pr148-recovery-upload
+      PR_REF: refs/heads/codex/40-a2-stdin-verifier
+      WORKFLOW: .github/workflows/046-pr148-recovery-upload.yml
+    steps:
+      - name: Check out the workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit the dedicated first-push event
+        id: carrier
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REPOSITORY_ID" = 1442951599
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_ACTOR" = MOES-Media
+          test "$GITHUB_ACTOR_ID" = 34285209
+          test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$WORKFLOW@$CARRIER_REF"
+          jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+            .after == $sha and .ref == $ref and .created == true and .deleted == false and .forced == false
+            and .before == "0000000000000000000000000000000000000000"
+            and .repository.full_name == "Ocelle-HQ/ocelle-components" and .repository.id == 1442951599
+            and .sender.login == "MOES-Media" and .sender.id == 34285209
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_WORKFLOW_SHA $SUBJECT"
+          test "$(git diff-tree -r --no-commit-id --name-status HEAD)" = "$(printf 'A\t%s' "$WORKFLOW")"
+          workflow_blob=$(git rev-parse --verify "HEAD:$WORKFLOW")
+          test "$workflow_blob" = "$(git hash-object --no-filters -- "$WORKFLOW")"
+          receipt="$RUNNER_TEMP/pr148-recovery-upload"
+          mkdir -m 700 "$receipt"
+          printf '%s\n' "$workflow_blob" > "$receipt/workflow-blob"
+          printf 'Carrier %s workflow blob %s\n' "$GITHUB_WORKFLOW_SHA" "$workflow_blob"
+      - name: Check out the exact recovery diagnostic
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ad86b07a4e02073419d44b568d76298ee3a47439
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the historical comparison and recovery inputs
+        id: subject
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-recovery-upload"
+          test "$(git rev-list --parents -1 HEAD)" = "$SUBJECT $PREVIOUS_SUBJECT"
+          test "$(git rev-list --parents -1 "$PREVIOUS_SUBJECT")" = "$PREVIOUS_SUBJECT $PRODUCT"
+          test "$(git rev-parse "$PREVIOUS_SUBJECT^{tree}")" = "$PREVIOUS_TREE"
+          test "$(git rev-list --parents -1 "$PRODUCT")" = "$PRODUCT $HISTORICAL"
+          test "$(git rev-parse "$HISTORICAL^{tree}")" = "$HISTORICAL_TREE"
+          test "$(git rev-parse "$HISTORICAL^1")" = "$BASE"
+          case "$ORDINAL:$FILES" in
+            19:gates/lib/mutation/first-use-provenance.ts:151-180) ;;
+            *) exit 2 ;;
+          esac
+          test "$(git rev-parse "$PRODUCT^{tree}")" = "$PRODUCT_TREE"
+          test "$(git rev-parse "HEAD^{tree}")" = "$SUBJECT_TREE"
+          test "$(git diff-tree -r --no-commit-id --name-status "$PRODUCT")" = "$(printf 'M\t%s' "$SOURCE_PATH")"
+          test "$(git diff-tree -r --no-commit-id --name-status "$PREVIOUS_SUBJECT")" = "$(printf 'M\t%s' "$TEST_PATH")"
+          test "$(git diff --numstat "$PREVIOUS_SUBJECT" HEAD)" = "$(printf '11\t0\t%s' "$TEST_PATH")"
+          test "$(git hash-object --no-filters -- "$SOURCE_PATH")" = "$SOURCE_BLOB"
+          test "$(git hash-object --no-filters -- "$TEST_PATH")" = "$TEST_BLOB"
+          test "$(git hash-object --no-filters -- .github/actions/setup/action.yml)" = "$SETUP_BLOB"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          git ls-remote origin refs/heads/main "$PR_REF" "$CARRIER_REF" | LC_ALL=C sort > "$receipt/live-before.tsv"
+          test "$(awk -F '\t' -v ref="$CARRIER_REF" '$2 == ref { print $1 }' "$receipt/live-before.tsv")" = "$GITHUB_WORKFLOW_SHA"
+          jq -n --arg historical "$HISTORICAL" --arg product "$PRODUCT" --arg productTree "$PRODUCT_TREE" \
+            --arg subject "$SUBJECT" --arg subjectTree "$SUBJECT_TREE" --arg sourceBlob "$SOURCE_BLOB" \
+            --arg testBlob "$TEST_BLOB" --arg carrier "$GITHUB_WORKFLOW_SHA" \
+            '{historical:$historical,product:$product,productTree:$productTree,subject:$subject,
+              subjectTree:$subjectTree,sourceBlob:$sourceBlob,testBlob:$testBlob,carrier:$carrier}' > "$receipt/identity.json"
+          printf 'Recovered provenance diagnostic %s tree %s\n' "$SUBJECT" "$SUBJECT_TREE"
+      - name: Verify the previous recovery subject passed focused checks
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-recovery-upload"
+          test "$(git rev-list --parents -1 "$FAST_CARRIER")" = "$FAST_CARRIER $PREVIOUS_SUBJECT"
+          test "$(git rev-parse "$FAST_CARRIER:.github/workflows/046-pr148-recovery-checks.yml")" = 5466058942eb8388e687e4f2909d6823b326405e
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FAST_RUN" > "$receipt/fast-run.json"
+          jq -e --arg sha "$FAST_CARRIER" --argjson id "$FAST_RUN" '
+            .id == $id and .head_sha == $sha and .run_attempt == 1 and .event == "push"
+            and .status == "completed" and .conclusion == "success"
+            and .path == ".github/workflows/046-pr148-recovery-checks.yml"
+            and .actor.id == 34285209 and .head_branch == "evidence/046-pr148-recovery-checks-v2"
+            and .repository.id == 1442951599 and .head_repository.id == 1442951599
+          ' "$receipt/fast-run.json" >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$FAST_ARTIFACT" > "$receipt/fast-artifact.json"
+          jq -e --arg digest "$FAST_ARTIFACT_DIGEST" --arg sha "$FAST_CARRIER" \
+            --argjson artifact "$FAST_ARTIFACT" --argjson run "$FAST_RUN" '
+            .id == $artifact and .digest == $digest and .name == "pr148-recovery-checks"
+            and .workflow_run.id == $run and .workflow_run.head_sha == $sha
+            and .workflow_run.repository_id == 1442951599
+          ' "$receipt/fast-artifact.json" >/dev/null
+      - name: Provision stock pinned tools and dependencies
+        uses: ./.github/actions/setup
+      - name: Run focused producer provenance tests and both lint configurations
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-recovery-upload"
+          pnpm exec vitest run --maxWorkers=2 --config vitest.mutation.config.ts "$TEST_PATH" \
+            2>&1 | tee "$receipt/provenance-tests.log"
+          pnpm exec eslint --config eslint.config.ts "$SOURCE_PATH" \
+            2>&1 | tee "$receipt/code-lint.log"
+          pnpm exec eslint --config eslint.test.config.ts "$TEST_PATH" \
+            2>&1 | tee "$receipt/test-lint.log"
+      - name: Recompute and bind the complete stock Mutation plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-recovery-upload"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$receipt/plan.json" 2> "$receipt/plan.stderr"
+          printf '%s  %s\n' "$PLAN_SHA256" plan.json | (cd "$receipt" && sha256sum --check)
+          jq -e --arg files "$FILES" --argjson ordinal "$ORDINAL" '
+            length == 22 and (map(select(.files == $files and .lines == 30)) | length == 1)
+            and .[$ordinal - 1] == {files:$files,lines:30}
+          ' "$receipt/plan.json" >/dev/null
+          printf 'Recovered stock Mutation subject=%s tree=%s base=%s ordinal=%s files=%s plan=%s\n' \
+            "$SUBJECT" "$SUBJECT_TREE" "$BASE" "$ORDINAL" "$FILES" "$PLAN_SHA256"
+          cat "$receipt/plan.stderr"
+      - name: Run stock Mutation for the exact recovered source range
+        id: stock
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-recovery-upload"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          status=0
+          timeout --signal=TERM --kill-after=20s 9m \
+            pnpm run gate:mutation -- --base "$BASE" --files "$FILES" \
+            > "$receipt/mutation.stdout" 2> "$receipt/mutation.stderr" || status=$?
+          cat "$receipt/mutation.stdout"
+          cat "$receipt/mutation.stderr" >&2
+          printf '%s\n' "$status" > "$receipt/native-exit"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          git ls-remote origin refs/heads/main "$PR_REF" "$CARRIER_REF" | LC_ALL=C sort > "$receipt/live-after.tsv"
+          test "$(awk -F '\t' -v ref="$CARRIER_REF" '$2 == ref { print $1 }' "$receipt/live-after.tsv")" = "$GITHUB_WORKFLOW_SHA"
+          printf 'ran=true\n' >> "$GITHUB_OUTPUT"
+          printf 'native_exit=%s\n' "$status" >> "$GITHUB_OUTPUT"
+      - name: Normalize native findings without changing the verdict
+        if: always() && steps.stock.outputs.ran == 'true'
+        id: normalized
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-recovery-upload"
+          node --input-type=module - "$receipt" "$FILES" "$ORDINAL" "$PLAN_SHA256" <<'JS'
+          import { readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const [receipt, selector, ordinal, planSha256] = process.argv.slice(2);
+          const read = (file) => readFileSync(join(receipt, file), "utf8");
+          const write = (file, value) => writeFileSync(join(receipt, file), JSON.stringify(value, null, 2) + "\n");
+          const selected = /^([^:]+):(\d+)-(\d+)$/u.exec(selector);
+          if (!selected) throw new Error("Missing exact physical source window");
+          const [, path, start, end] = selected;
+          const nativeExit = Number(read("native-exit").trim());
+          if (!Number.isInteger(nativeExit) || nativeExit < 0 || nativeExit > 255) throw new Error("Invalid native exit");
+          const lines = [read("mutation.stdout"), read("mutation.stderr")]
+            .flatMap((text) => text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/gu, "").split(/\r?\n/u));
+          const findings = [];
+          const undecided = [];
+          for (const line of lines) {
+            const row = /^([^:]+):(\d+): mutation: ([^:]+): (.*)$/u.exec(line);
+            if (!row) continue;
+            const [, file, number, kind, message] = row;
+            const finding = /^(Survived|NoCoverage): replaced by (.*)$/u.exec(message);
+            const unsure = /^(.*?): replaced by (.*)$/u.exec(message);
+            if (!finding && !(unsure && (kind === "timeout" || kind === "compile-error"))) continue;
+            if (file !== path || Number(number) < Number(start) || Number(number) > Number(end)) {
+              throw new Error("Native row lies outside the selected source window");
+            }
+            if (finding) {
+              findings.push({ path:file, line:Number(number), mutator:kind, status:finding[1], replacement:finding[2] });
+            } else {
+              undecided.push({ path:file, line:Number(number), status:kind, mutator:unsure[1], replacement:unsure[2] });
+            }
+          }
+          const summary = lines.filter((line) => /^mutation: \d+ (?:findings?|mutants?) (?:in|on) /u.test(line));
+          const coherent = nativeExit === 0 ? summary.length === 1 && findings.length === 0
+            : nativeExit === 1 ? summary.length === 1 && Number(/^mutation: (\d+) finding/u.exec(summary[0])?.[1]) === findings.length
+            : true;
+          write("verdict.json", { ordinal:Number(ordinal), selector, planSha256, nativeExit, coherent, capSeconds:540,
+            capped:nativeExit === 124 || nativeExit === 137, summary, findings, undecided });
+          console.log(JSON.stringify({ ordinal:Number(ordinal), nativeExit, coherent,
+            findings:findings.length, undecided:undecided.length, summary }));
+          if (!coherent) process.exitCode = 2;
+          JS
+      - name: Seal the raw plan and scoped native findings
+        if: always() && steps.stock.outputs.ran == 'true'
+        id: sealed
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/pr148-recovery-upload"
+          files=(identity.json workflow-blob live-before.tsv live-after.tsv fast-run.json fast-artifact.json
+            provenance-tests.log code-lint.log test-lint.log plan.json plan.stderr mutation.stdout mutation.stderr native-exit)
+          if test -f verdict.json; then files+=(verdict.json); fi
+          sha256sum "${files[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Upload the exact native Mutation diagnostic receipt
+        if: always() && steps.sealed.outcome == 'success'
+        id: artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pr148-recovery-upload-ordinal-19
+          path: ${{ runner.temp }}/pr148-recovery-upload/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Report the stock verdict and provider receipt
+        if: always() && steps.artifact.outcome == 'success'
+        shell: bash
+        env:
+          NATIVE_EXIT: ${{ steps.stock.outputs.native_exit }}
+          NORMALIZED: ${{ steps.normalized.outcome }}
+          ARTIFACT_ID: ${{ steps.artifact.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.artifact.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ ]]
+          printf 'Recovered stock Mutation ordinal=%s exit=%s artifact=%s sha256=%s\n' \
+            "$ORDINAL" "$NATIVE_EXIT" "$ARTIFACT_ID" "$ARTIFACT_DIGEST"
+          test "$NORMALIZED" = success
+          case "$NATIVE_EXIT" in 0|1|2) exit "$NATIVE_EXIT" ;; *) exit 2 ;; esac
