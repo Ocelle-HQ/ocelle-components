@@ -12,7 +12,8 @@ import { storyEvidenceKey } from "../lib/test-evidence.ts";
 type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main"
   | "wrong replacement digest" | "wrong resolved tree" | "untracked protected scope" | "stale live tracking ref"
   | "uncontrolled source objects" | "uncontrolled source attributes" | "ordinary without declaration"
-  | "relative Git search path" | "Git unavailable on the search path" | "inherited Git index override"
+  | "missing Git search path" | "empty Git search path" | "relative Git search path"
+  | "Git unavailable on the search path" | "inherited Git index override" | "private object directory write fails"
   | "Git command emits unexpected diagnostics" | "Git command reports a failed spawn" | "Git command reports a signal"
   | "Git command has no exit status" | "directory named Git on the search path" | "Git file has no execute permission"
   | "inherited exact Git configuration" | "admission starts on a different HEAD" | "stale tracking ref before admission"
@@ -26,7 +27,7 @@ type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live 
 vi.mock("node:child_process", { spy: true });
 vi.mock("node:fs", { spy: true });
 
-function exerciseAdmission(admissionCase: AdmissionCase): string {
+function exerciseAdmission(admissionCase: AdmissionCase, admitReplay = openFixReplay): string {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
   const source = join(temp, "source");
   const origin = join(temp, "origin.git");
@@ -155,13 +156,16 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
       expect(existsSync(join(source, "reports", "story-evidence"))).toBe(false);
     };
     const environmentCases = {
+      "missing Git search path": { key: "PATH", value: undefined, message: "replay resolutions require an absolute Git search path" },
+      "empty Git search path": { key: "PATH", value: "", message: "replay resolutions require an absolute Git search path" },
       "relative Git search path": { key: "PATH", value: `./relative${delimiter}${process.env.PATH ?? ""}`,
         message: "replay resolutions require an absolute Git search path" },
       "Git unavailable on the search path": { key: "PATH", value: join(temp, "missing-bin"), message: "cannot identify Git for private replay" },
       "inherited Git index override": { key: "GIT_INDEX_FILE", value: join(temp, "unexpected-index"),
         message: "inherited Git overrides are not allowed for replay resolutions" },
     } as const;
-    if (admissionCase === "relative Git search path" || admissionCase === "Git unavailable on the search path"
+    if (admissionCase === "missing Git search path" || admissionCase === "empty Git search path"
+      || admissionCase === "relative Git search path" || admissionCase === "Git unavailable on the search path"
       || admissionCase === "inherited Git index override") {
       const { key, value, message } = environmentCases[admissionCase];
       try {
@@ -172,6 +176,26 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
       }
       return temp;
     }
+    if (admissionCase === "private object directory write fails") {
+      const projection = mkdtempSync(join(temp, "projection-"));
+      const alternates = join(projection, ".git", "objects", "info", "alternates");
+      const failure = new Error("fixture cannot write private object alternates");
+      try {
+        vi.mocked(mkdtempSync).mockReturnValueOnce(projection);
+        vi.mocked(writeFileSync).mockImplementationOnce((path) => {
+          expect(path).toBe(alternates);
+          expect(existsSync(join(projection, ".git", "config"))).toBe(true);
+          throw failure;
+        });
+        rejectBeforeProjection(failure.message);
+        expect(existsSync(projection)).toBe(false);
+      } finally {
+        vi.mocked(mkdtempSync).mockReset();
+        vi.mocked(writeFileSync).mockReset();
+      }
+      return temp;
+    }
+
     const unexpectedSpawnResults = {
       "Git command emits unexpected diagnostics": { result: { stderr: Buffer.from("unexpected verification warning\n") }, received: "0" },
       "Git command reports a failed spawn": { result: { error: new Error("fixture could not start Git") }, received: "0" },
@@ -322,8 +346,7 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
         vi.stubEnv("PATH", `${searchDir}${delimiter}${process.env.PATH ?? ""}`);
       }
       if (admissionCase === "inherited exact Git configuration") vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
-      if (admissionCase === "inherited Git pager preference") vi.stubEnv("GIT_PAGER", "fixture pager preference");
-      replay = openFixReplay(source, join(source, phase), head);
+      replay = admitReplay(source, join(source, phase), head);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -506,6 +529,8 @@ it("keeps an ordinary clean phase without a replay declaration unchanged", () =>
 }, 15_000);
 
 it.each([
+  "missing Git search path",
+  "empty Git search path",
   "relative Git search path",
   "Git unavailable on the search path",
   "inherited Git index override",
@@ -517,13 +542,28 @@ it.each([
   expect(existsSync(exerciseAdmission(admissionCase))).toBe(false);
 }, 15_000);
 
+it("removes the private Git directory if writing its object alternates fails", () => {
+  expect(existsSync(exerciseAdmission("private object directory write fails"))).toBe(false);
+}, 15_000);
+
 it.each([
   "directory named Git on the search path",
   "Git file has no execute permission",
   "inherited exact Git configuration",
-  "inherited Git pager preference",
 ] as const)("admits controlled Git despite %s", (admissionCase) => {
   expect(existsSync(exerciseAdmission(admissionCase))).toBe(false);
+}, 15_000);
+
+it("omits a Git pager inherited before the replay module loads", async () => {
+  vi.stubEnv("GIT_PAGER", "fixture pager preference");
+  vi.resetModules();
+  try {
+    const { openFixReplay: admitReplay } = await import("../bin/story-evidence.ts");
+    expect(existsSync(exerciseAdmission("inherited Git pager preference", admitReplay))).toBe(false);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
 }, 15_000);
 
 it.each([
