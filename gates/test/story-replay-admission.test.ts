@@ -70,7 +70,9 @@ afterAll(() => {
   const template = ordinaryTemplate;
   if (template === undefined) return;
   try {
-    expect(fingerprintTemplate(template.root)).toBe(template.fingerprint);
+    if (fingerprintTemplate(template.root) !== template.fingerprint) {
+      throw new Error("Git fixture template changed during admission tests");
+    }
   } finally {
     rmSync(template.root, { recursive: true, force: true });
     ordinaryTemplate = undefined;
