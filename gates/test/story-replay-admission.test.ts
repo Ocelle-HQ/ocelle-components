@@ -24,7 +24,7 @@ type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live 
   | "working material has an aliased parent" | "working material size observation disagrees"
   | "working material type observation disagrees" | "Git attributes on resolved path" | "redundant resolved parent"
   | "inherited Git pager preference" | "SHA-256 Git repository" | "newline in object directory path"
-  | "unsupported Git object format";
+  | "unsupported Git object format" | "reordered resolved paths" | "replacement keeps a raw conflict path";
 
 vi.mock("node:child_process", { spy: true });
 vi.mock("node:fs", { spy: true });
@@ -43,6 +43,10 @@ function exerciseAdmission(
   const progress = "src/progress.ts";
   const material = `${phase}/replay-resolution-files/0.txt`;
   const replacement = "reviewed resolution\n";
+  const second = admissionCase === "reordered resolved paths" ? {
+    path: "src/settings.ts", file: `${phase}/replay-resolution-files/1.txt`, contents: "reviewed settings\n",
+  } : undefined;
+  const conflictPaths = second === undefined ? [progress] : [progress, second.path];
   const env = {
     PATH: process.env.PATH, LC_ALL: "C", GIT_CONFIG_NOSYSTEM: "1",
     GIT_CONFIG_GLOBAL: "/dev/null", GIT_ATTR_NOSYSTEM: "1", GIT_NO_REPLACE_OBJECTS: "1",
@@ -56,6 +60,11 @@ function exerciseAdmission(
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
   };
+  const writeConflictPaths = (contents: string, secondaryContents: string) => {
+    write(progress, contents);
+    if (second !== undefined) write(second.path, secondaryContents);
+  };
+  const writeReviewedPaths = () => writeConflictPaths(replacement, second?.contents ?? "");
   const commit = (title: string) => {
     git("add", "--all");
     git("commit", "--quiet", "-s", "-m", title);
@@ -68,22 +77,22 @@ function exerciseAdmission(
     git("config", "user.name", "Replay Fixture");
     git("config", "user.email", "replay-fixture@example.test");
     git("config", "commit.gpgsign", "false");
-    write(progress, "base\n");
+    writeConflictPaths("base\n", "base settings\n");
     const base = commit("start replay fixture");
-    write(progress, "historical parent\n");
+    writeConflictPaths("historical parent\n", "historical settings\n");
     if (admissionCase === "Git attributes on resolved path") write(".gitattributes", `${progress} text\n`);
     const original = commit("retain historical fix parent");
     write("test/fix.test.ts", "// Signed producer fixture\n");
     const producer = commit("record the historical fix producer");
 
     git("switch", "--quiet", "-c", "resolution", original);
-    write(progress, replacement);
+    writeReviewedPaths();
     commit("record the expected resolved tree independently");
     const resolvedTree = git("rev-parse", "HEAD^{tree}");
     const replacementBlob = git("rev-parse", `HEAD:${progress}`);
 
     git("switch", "--quiet", "-c", "upstream", base);
-    write(progress, "upstream\n");
+    writeConflictPaths("upstream\n", "upstream settings\n");
     const upstream = commit("change the same path on upstream");
     git("init", "--quiet", "--bare", `--object-format=${objectFormat}`, "--template=", origin);
     gitAt(origin, "fetch", "--quiet", "--no-tags", source, upstream);
@@ -96,8 +105,8 @@ function exerciseAdmission(
       cwd: source, env, timeout: 5000, encoding: "utf8",
     });
     expect(merge.status).toBe(1);
-    expect(git("diff", "--name-only", "--diff-filter=U")).toBe(progress);
-    write(progress, replacement);
+    expect(git("diff", "--name-only", "--diff-filter=U").split("\n")).toEqual(conflictPaths);
+    writeReviewedPaths();
     commit("integrate upstream into the tested head");
 
     if (admissionCase === "ordinary without declaration") {
@@ -126,20 +135,23 @@ function exerciseAdmission(
       cwd: source, env, timeout: 5000, maxBuffer: 64 * 1024,
     });
     expect(conflict.status).toBe(1);
-    const stages = [base, original, upstream].map((revision, index) => ({
-      mode: "100644", blob: git("rev-parse", `${revision}:${progress}`), stage: index + 1, path: progress,
-    }));
+    const stages = conflictPaths.flatMap((path) => [base, original, upstream].map((revision, index) => ({
+      mode: "100644", blob: git("rev-parse", `${revision}:${path}`), stage: index + 1, path,
+    })));
     const [rawTree, ...records] = conflict.stdout.toString("utf8").split("\0");
     if (rawTree === undefined || !objectId.test(rawTree)) throw new Error("Missing raw conflict tree");
     expect(records).toEqual([...stages.map(({ mode, blob, stage, path }) => `${mode} ${blob} ${String(stage)}\t${path}`), ""]);
-    const fix = {
-      label: "fix-1", producer, original, rawTree, resolvedTree, stages,
-      replacements: [{
-        mode: "100644", blob: replacementBlob, sha256: createHash("sha256").update(replacement).digest("hex"),
-        path: progress, file: material,
-      }],
+    const primaryReplacement = {
+      mode: "100644", blob: replacementBlob, sha256: createHash("sha256").update(replacement).digest("hex"),
+      path: progress, file: material,
     };
+    const replacements = second === undefined ? [primaryReplacement] : [{
+      mode: "100644", blob: git("rev-parse", `resolution:${second.path}`),
+      sha256: createHash("sha256").update(second.contents).digest("hex"), path: second.path, file: second.file,
+    }, primaryReplacement];
+    const fix = { label: "fix-1", producer, original, rawTree, resolvedTree, stages, replacements };
     let declaration = fix;
+    let materialContents = replacement;
     if (admissionCase === "stale stage") {
       declaration = { ...fix, stages: stages.map((stage) => stage.stage === 2 ? { ...stage, blob: replacementBlob } : stage) };
     } else if (admissionCase === "wrong replacement digest") {
@@ -150,8 +162,20 @@ function exerciseAdmission(
       const originalTree = git("rev-parse", `${original}^{tree}`);
       expect(originalTree).not.toBe(resolvedTree);
       declaration = { ...fix, resolvedTree: originalTree };
+    } else if (admissionCase === "replacement keeps a raw conflict path") {
+      const rawBlob = git("rev-parse", `${rawTree}:${progress}`);
+      materialContents = execFileSync("git", ["cat-file", "blob", rawBlob], {
+        cwd: source, env, encoding: "utf8", timeout: 5000,
+      });
+      expect(materialContents).toContain("<<<<<<<");
+      declaration = {
+        ...fix,
+        resolvedTree: rawTree,
+        replacements: [{ ...primaryReplacement, blob: rawBlob, sha256: createHash("sha256").update(materialContents).digest("hex") }],
+      };
     }
-    write(material, replacement);
+    write(material, materialContents);
+    if (second !== undefined) write(second.file, second.contents);
     write(`${phase}/replay-upstream.sha`, `${upstream}\n`);
     write(`${phase}/replay-resolutions.json`, `${JSON.stringify({ version: 1, upstream, fixes: [declaration] })}\n`);
     const head = commit("declare the reviewed replay resolution");
@@ -471,6 +495,14 @@ function exerciseAdmission(
         expect(() => replay.project(entry)).toThrow("committed replacement byte digest disagrees");
       } else if (admissionCase === "wrong resolved tree") {
         expect(() => replay.project(entry)).toThrow("resolved tree or changed paths disagree");
+      } else if (admissionCase === "replacement keeps a raw conflict path") {
+        expect(() => replay.project(entry)).toThrow("resolved tree or changed paths disagree");
+        const projection = dirname(privateGit);
+        const observedTree = spawnSync("git", ["write-tree"], {
+          cwd: projection, env: { ...env, GIT_INDEX_FILE: join(projection, "index") }, encoding: "utf8", timeout: 5000,
+        });
+        expect(observedTree.status).toBe(0);
+        expect(observedTree.stdout.trim()).toBe(rawTree);
       } else {
         vi.mocked(spawnSync).mockClear();
         const projected = replay.project(entry);
@@ -482,6 +514,10 @@ function exerciseAdmission(
           `${resolvedTree} ${original} ${upstream}`,
         );
         expect(replay.git(["show", `${projected.snapshot}:${progress}`])).toBe(replacement);
+        if (second !== undefined) {
+          expect(entry.replacements.map(({ path }) => path)).toEqual([second.path, progress]);
+          expect(replay.git(["show", `${projected.snapshot}:${second.path}`])).toBe(second.contents);
+        }
         const indexCalls = vi.mocked(spawnSync).mock.calls.flatMap(([, args, options]) => {
           const verb: unknown = Array.isArray(args) ? args[0] : undefined;
           const index: unknown = options?.env?.GIT_INDEX_FILE;
@@ -489,12 +525,15 @@ function exerciseAdmission(
             ? [{ verb, index }] : [];
         });
         const expectedIndex = join(dirname(privateGit), "index");
-        expect(indexCalls).toEqual(["read-tree", "update-index", "write-tree"].map((verb) => ({ verb, index: expectedIndex })));
+        const expectedIndexCalls = ["read-tree", ...replacements.map(() => "update-index"), "write-tree"];
+        expect(indexCalls).toEqual(expectedIndexCalls.map((verb) => ({ verb, index: expectedIndex })));
         const attributeCalls = vi.mocked(spawnSync).mock.calls.flatMap(([, args]) => {
           const argv: readonly unknown[] = Array.isArray(args) ? args : [];
           return argv[0] === "check-attr" ? [argv] : [];
         });
-        expect(attributeCalls).toEqual([original, upstream].map((revision) => ["check-attr", `--source=${revision}`, "--all", "-z", "--", progress]));
+        expect(attributeCalls).toEqual(replacements.flatMap(({ path }) => [original, upstream].map(
+          (revision) => ["check-attr", `--source=${revision}`, "--all", "-z", "--", path],
+        )));
       }
       if (admissionCase === "stale live tracking ref") {
         git("update-ref", "refs/remotes/origin/main", base, upstream);
@@ -578,6 +617,14 @@ it("rejects a wrong digest for the exact committed replacement bytes", () => {
 
 it("rejects an incorrect resolved tree with the exact replacement paths", () => {
   expect(existsSync(exerciseAdmission("wrong resolved tree"))).toBe(false);
+}, 15_000);
+
+it("projects two reviewed paths when their declaration order differs from Git's diff", () => {
+  expect(existsSync(exerciseAdmission("reordered resolved paths"))).toBe(false);
+}, 15_000);
+
+it("rejects a declared path that keeps its raw bytes despite matching the expected tree", () => {
+  expect(existsSync(exerciseAdmission("replacement keeps a raw conflict path"))).toBe(false);
 }, 15_000);
 
 it("rejects untracked protected test scope alongside the committed resolution", () => {

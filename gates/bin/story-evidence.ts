@@ -5,6 +5,7 @@ import { accessSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkd
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type { Vitest } from "vitest/node";
 import { runTool } from "../lib/spawn.ts";
 import type { ToolRun } from "../lib/spawn.ts";
@@ -675,9 +676,11 @@ function verifyReplayTree(
     tools.execute(["update-index", "--add", "--cacheinfo", `${mode},${blob},${path}`], 0, undefined, index);
   }
   const tree = tools.execute(["write-tree"], 0, undefined, index).toString("utf8").trim();
-  const changedPaths = trackedDiff(tools.git, rawTree, tree, "ACDMRTUXB");
-  if (tree !== resolvedTree || changedPaths.length !== replacements.length
-    || !replacements.every(({ path }) => changedPaths.includes(path))) throw new Error("resolved tree or changed paths disagree");
+  const changedPaths = trackedDiff(tools.git, rawTree, tree, "ACDMRTUXB").toSorted();
+  const expectedPaths = replacements.map(({ path }) => path).toSorted();
+  if (tree !== resolvedTree || !isDeepStrictEqual(changedPaths, expectedPaths)) {
+    throw new Error("resolved tree or changed paths disagree");
+  }
   return { snapshot: replaySnapshot(tools.git, tree, original, upstream), conflict: { exit: 1, sha256: digest(transcript) } };
 }
 
