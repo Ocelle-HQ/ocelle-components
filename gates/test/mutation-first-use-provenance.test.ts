@@ -1,9 +1,14 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
-import { crc32, deflateRawSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
+import { describe, expect, it, vi } from "vitest";
 import { checkFirstUseProducer } from "../lib/mutation/first-use-provenance.ts";
 import type { FirstUseProducerPins } from "../lib/mutation/first-use-provenance.ts";
+
+vi.mock("node:zlib", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:zlib")>();
+  return { ...actual, inflateRawSync: vi.fn(actual.inflateRawSync) };
+});
 
 const pins: FirstUseProducerPins = {
   repository: "fixture/components", repositoryId: 31, workflowId: 42, workflow: ".github/workflows/compare.yml",
@@ -319,6 +324,12 @@ describe("first-use producer ZIP integrity", () => {
     expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
   });
 
+  it("requires the footer to locate the actual central directory", () => {
+    const archive = zip(receipt);
+    incrementWord(archive, archive.length - 6);
+    expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
+  });
+
   it("requires the platform marker for the regular-file mode entry", () => {
     const archive = zip(receipt);
     archive.writeUInt8(0, centralOffset(archive) + 5);
@@ -361,7 +372,23 @@ describe("first-use producer ZIP integrity", () => {
     const content = Buffer.alloc(2 * 1024 * 1024, 0x20);
     receipt.copy(content);
     const archive = zip(content, "receipt.json", 0o100644, true);
+    const inflater = vi.mocked(inflateRawSync);
+    inflater.mockClear();
     expect(checkFirstUseProducer(pins, fixture(archive))).toMatchObject({ ok: true, artifact: artifactId });
+    expect(inflater).toHaveBeenCalledWith(expect.any(Buffer), { maxOutputLength: content.length });
+  });
+
+  it("checks the declared expanded size before calling the inflater", () => {
+    const archive = zip(receipt, "receipt.json", 0o100644, true);
+    const offset = centralOffset(archive);
+    const expandedLimit = 2 * 1024 * 1024;
+    archive.writeUInt32LE(expandedLimit + 1, offset + 24);
+    archive.writeUInt32LE(expandedLimit + 1, offset - 4);
+    const inflater = vi.mocked(inflateRawSync);
+    inflater.mockClear();
+
+    expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
+    expect(inflater).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -582,6 +609,13 @@ describe("first-use upload log grammar", () => {
     const setup = logLine(21, "Artifact settings has been successfully uploaded! Final size is 5 bytes. Artifact ID is 333");
     const uploadLog = evidence.uploadLog.replace(groupEnd, `${setup}\n${groupEnd}`);
     expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toMatchObject({ ok: true, artifact: artifactId });
+  });
+
+  it("rejects completion without an uploader group terminator", () => {
+    const evidence = fixture();
+    const terminator = logLine(21, "##[endgroup]");
+    const uploadLog = evidence.uploadLog.split("\n").filter((line) => line !== terminator).join("\n");
+    expect(checkFirstUseProducer(pins, { ...evidence, uploadLog })).toEqual({ ok: false, reason: "upload" });
   });
 
   it("requires one matching artifact name within the selected upload group", () => {
