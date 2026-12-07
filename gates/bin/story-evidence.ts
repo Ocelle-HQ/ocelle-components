@@ -5,6 +5,7 @@ import { accessSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkd
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type { Vitest } from "vitest/node";
 import { runTool } from "../lib/spawn.ts";
 import type { ToolRun } from "../lib/spawn.ts";
@@ -588,8 +589,11 @@ interface FixReplay {
 }
 
 function replayGitExecutable(): string {
-  for (const entry of (process.env.PATH ?? "").split(delimiter)) {
-    if (!isAbsolute(entry)) throw new Error("replay resolutions require an absolute Git search path");
+  const searchPath = process.env.PATH;
+  const invalidPath = "replay resolutions require an absolute Git search path";
+  if (searchPath === undefined) throw new Error(invalidPath);
+  for (const entry of searchPath.split(delimiter)) {
+    if (!isAbsolute(entry)) throw new Error(invalidPath);
     const candidate = join(entry, "git");
     try {
       accessSync(candidate, constants.X_OK);
@@ -672,9 +676,12 @@ function verifyReplayTree(
     tools.execute(["update-index", "--add", "--cacheinfo", `${mode},${blob},${path}`], 0, undefined, index);
   }
   const tree = tools.execute(["write-tree"], 0, undefined, index).toString("utf8").trim();
-  const changedPaths = trackedDiff(tools.git, rawTree, tree, "ACDMRTUXB");
-  if (tree !== resolvedTree || changedPaths.length !== replacements.length
-    || !replacements.every(({ path }) => changedPaths.includes(path))) throw new Error("resolved tree or changed paths disagree");
+  const comparePaths = (first: string, second: string): number => first.localeCompare(second, "en");
+  const changedPaths = trackedDiff(tools.git, rawTree, tree, "").toSorted(comparePaths);
+  const expectedPaths = replacements.map(({ path }) => path).toSorted(comparePaths);
+  if (tree !== resolvedTree || !isDeepStrictEqual(changedPaths, expectedPaths)) {
+    throw new Error("resolved tree or changed paths disagree");
+  }
   return { snapshot: replaySnapshot(tools.git, tree, original, upstream), conflict: { exit: 1, sha256: digest(transcript) } };
 }
 
