@@ -1,0 +1,371 @@
+name: Issue 66 advisory corrected Mutation scopes
+
+on:
+  push:
+    branches: [ci/066-f13d-runner-locality]
+
+permissions:
+  contents: read
+
+env:
+  SUBJECT: 936d4750cb1c1a5ddf7695b49760351421d613ba
+  BASE: f13d1024bc9dd61992de98ef982a340116954dee
+  PRIOR_TRIAL: ef026ede3c027378302189e88ae950f70aa6be36
+  FALLBACK_WITNESS: 9deffdb5fe96a94ac524aac9d1ec5d877ffb01c4
+  FIXED: 98ef698604313e2262aaeb61c9acbf5023bb2c14
+  LOCALIZED: e79439ac85899b85ae83bc192e2a95426de54fe3
+  ADVISORY_REF: refs/heads/ci/066-f13d-runner-locality
+  SUBJECT_REF: refs/heads/codex/66-affected-plants-selection
+  CARRIER_FILE: .github/workflows/affected-066-advisory-runner-locality.yml
+  PUBLIC_ORIGIN: https://github.com/Ocelle-HQ/ocelle-components.git
+  BEFORE_PLAN: '[{"files":"gates/bin/plants.ts:11-677","lines":30},{"files":"gates/bin/plants.ts:678-707","lines":30},{"files":"gates/bin/plants.ts:708-737","lines":30},{"files":"gates/bin/plants.ts:738-767","lines":30},{"files":"gates/bin/plants.ts:768-833,gates/lib/affected-manifests.ts:1-30","lines":34},{"files":"gates/lib/affected-manifests.ts:31-60","lines":30},{"files":"gates/lib/affected-manifests.ts:61-90","lines":30},{"files":"gates/lib/affected-manifests.ts:91-120","lines":30},{"files":"gates/lib/affected-manifests.ts:121-134,gates/lib/plant-runner.ts","lines":44}]'
+  TRIAL_PLAN: '[{"files":"gates/bin/plants.ts:11-677","lines":30},{"files":"gates/bin/plants.ts:678-707","lines":30},{"files":"gates/bin/plants.ts:708-737","lines":30},{"files":"gates/bin/plants.ts:738-767","lines":30},{"files":"gates/bin/plants.ts:768-833,gates/lib/affected-manifests.ts:1-30","lines":34},{"files":"gates/lib/affected-manifests.ts:31-60","lines":30},{"files":"gates/lib/affected-manifests.ts:61-90","lines":30},{"files":"gates/lib/affected-manifests.ts:91-120","lines":30},{"files":"gates/lib/affected-manifests.ts:121-134,gates/lib/plant-runner.ts:7-445","lines":44},{"files":"gates/lib/plant-runner.ts:446-447","lines":2}]'
+  SOURCE_CONTROLS_RUN: '47820548731'
+  SOURCE_ALIGNMENT: 'fallback case removed in physical 31-60 row; runner declarations 415-419 -> 423-427; plain runner row -> 7-445 and 446-447'
+
+jobs:
+  focused:
+    name: Advisory focused controls (${{ matrix.id }})
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.event.created && !github.event.deleted && !github.event.forced && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: fallback-cleanup
+            subject: 98ef698604313e2262aaeb61c9acbf5023bb2c14
+            tree: 300bd583cc29ca85b350f3a936b458d81163f2a9
+          - id: localized
+            subject: e79439ac85899b85ae83bc192e2a95426de54fe3
+            tree: 38bcf08a4bd53f749b547595bd87fd771678fb8f
+    env:
+      TESTED_MERGE: ${{ matrix.subject }}
+      TESTED_TREE: ${{ matrix.tree }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Admit the exact carrier and stock subject
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$ADVISORY_REF"
+          private="$RUNNER_TEMP/advisory-runner-locality"
+          mkdir -m 700 "$private" "$private/sealed"
+          date +%s%3N > "$private/admitted-ms"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $LOCALIZED"
+          test "$(git diff --name-status "$LOCALIZED" HEAD)" = "$(printf 'A\t%s' "$CARRIER_FILE")"
+          test "$(git rev-list --parents -1 "$FALLBACK_WITNESS")" = "$FALLBACK_WITNESS $PRIOR_TRIAL"
+          test "$(git rev-list --parents -1 "$FIXED")" = "$FIXED $FALLBACK_WITNESS"
+          test "$(git rev-list --parents -1 "$LOCALIZED")" = "$LOCALIZED $FIXED"
+          test "$(git rev-parse "$TESTED_MERGE^{tree}")" = "$TESTED_TREE"
+          test "$(git diff --name-only "$PRIOR_TRIAL" "$FALLBACK_WITNESS")" = gates/test/affected-manifests.test.ts
+          test "$(git diff --name-only "$FALLBACK_WITNESS" "$FIXED")" = gates/lib/affected-manifests.ts
+          test "$(git diff --name-only "$FIXED" "$LOCALIZED")" = gates/lib/plant-runner.ts
+          runner=gates/lib/plant-runner.ts
+          cmp <(git show "$FIXED:$runner" | sed -n '415,419p') \
+              <(git show "$LOCALIZED:$runner" | sed -n '423,427p' | sed 's/^  //')
+          git rev-parse "HEAD:$CARRIER_FILE" > "$private/workflow-blob"
+          git ls-remote "$PUBLIC_ORIGIN" refs/heads/main "$SUBJECT_REF" "$ADVISORY_REF" | LC_ALL=C sort > "$private/live-before"
+          read_ref() { awk -v ref="$1" '$2==ref {print $1}' "$private/live-before"; }
+          test "$(wc -l < "$private/live-before")" -eq 3
+          test "$(read_ref refs/heads/main)" = "$BASE"
+          test "$(read_ref "$SUBJECT_REF")" = "$SUBJECT"
+          test "$(read_ref "$ADVISORY_REF")" = "$GITHUB_SHA"
+          git checkout --quiet --detach "$TESTED_MERGE"
+          test "$(git rev-parse HEAD)" = "$TESTED_MERGE"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+      - uses: ./.github/actions/setup
+        id: setup
+      - name: Run existing classifier and native Plants controls before timing
+        shell: bash
+        run: |
+          set -euo pipefail
+          private="$RUNNER_TEMP/advisory-runner-locality"
+          test "$(git rev-parse HEAD)" = "$TESTED_MERGE"
+          rc=0
+          NO_COLOR=1 FORCE_COLOR=0 pnpm exec vitest run gates/test/affected-manifests.test.ts \
+            gates/test/plant-runner.test.ts gates/test/plants.test.ts gates/test/integration/plants.test.ts \
+            > "$private/focused.log" 2>&1 || rc=$?
+          grep -E '^[[:space:]]*(Test Files|Tests)[[:space:]]' "$private/focused.log" > "$private/focused-counts" || true
+          printf 'Focused checkout %s, tree %s, exit %s\n' "$TESTED_MERGE" "$TESTED_TREE" "$rc"
+          cat "$private/focused-counts"
+          test "$rc" -eq 0
+          test -s "$private/focused-counts"
+          git ls-remote "$PUBLIC_ORIGIN" refs/heads/main "$SUBJECT_REF" "$ADVISORY_REF" |
+            LC_ALL=C sort | cmp "$private/live-before" -
+          test -z "$(git status --porcelain --untracked-files=normal)"
+
+  advisory:
+    name: Advisory corrected timing (${{ matrix.id }})
+    needs: focused
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.event.created && !github.event.deleted && !github.event.forced && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: fallback-survivor
+            subject: e79439ac85899b85ae83bc192e2a95426de54fe3
+            tree: 38bcf08a4bd53f749b547595bd87fd771678fb8f
+            files: 'gates/lib/affected-manifests.ts:31-60'
+            lines: 30
+          - id: runner-control
+            subject: 98ef698604313e2262aaeb61c9acbf5023bb2c14
+            tree: 300bd583cc29ca85b350f3a936b458d81163f2a9
+            files: 'gates/lib/affected-manifests.ts:121-134,gates/lib/plant-runner.ts'
+            lines: 44
+          - id: runner-localized
+            subject: e79439ac85899b85ae83bc192e2a95426de54fe3
+            tree: 38bcf08a4bd53f749b547595bd87fd771678fb8f
+            files: 'gates/lib/affected-manifests.ts:121-134,gates/lib/plant-runner.ts:7-445'
+            lines: 44
+          - id: runner-cut-tail
+            subject: e79439ac85899b85ae83bc192e2a95426de54fe3
+            tree: 38bcf08a4bd53f749b547595bd87fd771678fb8f
+            files: 'gates/lib/plant-runner.ts:446-447'
+            lines: 2
+    env:
+      TESTED_MERGE: ${{ matrix.subject }}
+      TESTED_TREE: ${{ matrix.tree }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Admit the exact carrier and stock subject
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = "$ADVISORY_REF"
+          private="$RUNNER_TEMP/advisory-runner-locality"
+          mkdir -m 700 "$private" "$private/sealed"
+          date +%s%3N > "$private/admitted-ms"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $LOCALIZED"
+          test "$(git diff --name-status "$LOCALIZED" HEAD)" = "$(printf 'A\t%s' "$CARRIER_FILE")"
+          test "$(git rev-list --parents -1 "$FALLBACK_WITNESS")" = "$FALLBACK_WITNESS $PRIOR_TRIAL"
+          test "$(git rev-list --parents -1 "$FIXED")" = "$FIXED $FALLBACK_WITNESS"
+          test "$(git rev-list --parents -1 "$LOCALIZED")" = "$LOCALIZED $FIXED"
+          test "$(git rev-parse "$TESTED_MERGE^{tree}")" = "$TESTED_TREE"
+          test "$(git diff --name-only "$PRIOR_TRIAL" "$FALLBACK_WITNESS")" = gates/test/affected-manifests.test.ts
+          test "$(git diff --name-only "$FALLBACK_WITNESS" "$FIXED")" = gates/lib/affected-manifests.ts
+          test "$(git diff --name-only "$FIXED" "$LOCALIZED")" = gates/lib/plant-runner.ts
+          runner=gates/lib/plant-runner.ts
+          cmp <(git show "$FIXED:$runner" | sed -n '415,419p') \
+              <(git show "$LOCALIZED:$runner" | sed -n '423,427p' | sed 's/^  //')
+          git rev-parse "HEAD:$CARRIER_FILE" > "$private/workflow-blob"
+          git ls-remote "$PUBLIC_ORIGIN" refs/heads/main "$SUBJECT_REF" "$ADVISORY_REF" | LC_ALL=C sort > "$private/live-before"
+          read_ref() { awk -v ref="$1" '$2==ref {print $1}' "$private/live-before"; }
+          test "$(wc -l < "$private/live-before")" -eq 3
+          test "$(read_ref refs/heads/main)" = "$BASE"
+          test "$(read_ref "$SUBJECT_REF")" = "$SUBJECT"
+          test "$(read_ref "$ADVISORY_REF")" = "$GITHUB_SHA"
+          git checkout --quiet --detach "$TESTED_MERGE"
+          test "$(git rev-parse HEAD)" = "$TESTED_MERGE"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+      - uses: ./.github/actions/setup
+        id: setup
+      - name: Time the unchanged stock selector and seal its findings
+        shell: bash
+        env:
+          FILES: ${{ matrix.files }}
+          PLAN_LINES: ${{ matrix.lines }}
+          SELECTOR_ID: ${{ matrix.id }}
+          PNPM_CACHE_PATH: ${{ steps.setup.outputs.store-path }}
+          PLAYWRIGHT_CACHE_PATH: ${{ steps.setup.outputs.playwright-path }}
+          PNPM_CACHE_KEY: ${{ steps.setup.outputs.store-key }}
+          PLAYWRIGHT_CACHE_KEY: ${{ steps.setup.outputs.playwright-key }}
+        run: |
+          set -euo pipefail
+          umask 077
+          private="$RUNNER_TEMP/advisory-runner-locality"
+          export STOCK_PRIVATE="$private"
+          test "$(git rev-parse HEAD)" = "$TESTED_MERGE"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$private/plan.json" 2> "$private/plan.stderr"
+          planned="$BEFORE_PLAN"
+          if [[ "$TESTED_MERGE" == "$LOCALIZED" ]]; then planned="$TRIAL_PLAN"; fi
+          jq -e --argjson planned "$planned" --arg files "$FILES" --argjson lines "$PLAN_LINES" \
+            '.==$planned and ([.[] | select(.files==$files and .lines==$lines)] | length)==1' "$private/plan.json" >/dev/null
+          printf 'Exact selector %s (%s changed lines)\n' "$FILES" "$PLAN_LINES"
+          printf 'Physical span alignment: %s\n' "$SOURCE_ALIGNMENT"
+          printf 'Complete checked stock plan: '
+          jq -c . "$private/plan.json"
+          cp "$private/plan.json" "$private/sealed/stock-plan.json"
+          stock_inputs=(gates/bin/mutation.ts gates/lib/mutation/report.ts stryker.config.json vitest.mutation.config.ts pnpm-lock.yaml .github/actions/setup/action.yml .github/workflows/ci.yml)
+          sha256sum -- "${stock_inputs[@]}" > "$private/inputs-before"
+          node --version > "$private/node-version"
+          pnpm --version > "$private/pnpm-version"
+          nproc > "$private/available-cpus"
+          test ! -e reports/mutation/mutation.json
+          date +%s%3N > "$private/started-ms"
+          date -u +%FT%TZ > "$private/started-utc"
+          rc=0
+          timeout --signal=TERM --kill-after=20s 28m pnpm run gate:mutation -- --base "$BASE" --files "$FILES" \
+            > "$private/gate.stdout" 2> "$private/gate.stderr" || rc=$?
+          date +%s%3N > "$private/finished-ms"
+          date -u +%FT%TZ > "$private/finished-utc"
+          printf '%s\n' "$rc" > "$private/exit"
+          refs_rc=0
+          git ls-remote "$PUBLIC_ORIGIN" refs/heads/main "$SUBJECT_REF" "$ADVISORY_REF" 2> "$private/refs.stderr" \
+            | LC_ALL=C sort > "$private/live-after" || refs_rc=$?
+          printf '%s\n' "$refs_rc" > "$private/live-after-exit"
+          cmp "$private/inputs-before" <(sha256sum -- "${stock_inputs[@]}")
+          test "$(git rev-parse HEAD)" = "$TESTED_MERGE"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+          python3 -I - <<'PY'
+          from collections import Counter
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import re
+
+          private = Path(os.environ["STOCK_PRIVATE"])
+          sha = re.compile(r"[a-f0-9]{40}")
+          initial = re.compile(r"^mutation: initial test run \(stryker\.config\.json\): (.+)$", re.M)
+          passed = re.compile(r"passed; (\d+) tests?; (\d+(?:\.\d+)?) ms")
+          terminal = re.compile(r"^mutation: (\d+) mutants? on the changed lines of (\d+) files?, none survived; (\d+) timeouts?, (\d+) compile errors?, (\d+) zero-mutant entries; (\d+) equivalent records?$", re.M)
+
+          def text(name):
+              return (private / name).read_text().strip()
+
+          def digest(path):
+              with path.open("rb") as stream:
+                  return hashlib.file_digest(stream, "sha256").hexdigest()
+
+          def refs(name):
+              result = {}
+              permitted = {"refs/heads/main", os.environ["SUBJECT_REF"], os.environ["ADVISORY_REF"]}
+              for row in text(name).splitlines():
+                  value, ref = row.split("\t")
+                  if ref in permitted and sha.fullmatch(value) and ref not in result:
+                      result[ref] = value
+              return result
+
+          def cache_metadata(path_key, key_key):
+              location = Path(os.environ[path_key]) if os.environ.get(path_key) else None
+              key = os.environ.get(key_key, "")
+              return {"directoryObserved": bool(location and location.is_dir()),
+                      "configuredKeySha256": hashlib.sha256(key.encode()).hexdigest() if key else None}
+
+          stdout = private / "gate.stdout"
+          stderr = private / "gate.stderr"
+          output = stdout.read_text(errors="replace") + "\n" + stderr.read_text(errors="replace")
+          stages = list(initial.findall(output))
+          first = passed.fullmatch(stages[0]) if len(stages) == 1 else None
+          if first:
+              initial_result = {"outcome": "passed", "tests": int(first[1]), "elapsedMs": float(first[2]) if "." in first[2] else int(first[2])}
+          elif len(stages) == 1:
+              initial_result = {"outcome": next((kind for kind in ("deadline reached", "failed tests", "cause indeterminate")
+                                                  if stages[0].startswith(kind)), "unrecognized")}
+          else:
+              initial_result = {"outcome": "unobserved", "matchingLines": len(stages)}
+          summaries = list(terminal.findall(output))
+          stock_summary = dict(zip(("mutants", "files", "timeouts", "compileErrors", "zeroMutantEntries", "equivalents"),
+                                   map(int, summaries[0]))) if len(summaries) == 1 else None
+
+          report_path = Path("reports/mutation/mutation.json")
+          report_metrics = None
+          if report_path.is_file() and not report_path.is_symlink():
+              report_metrics = {"sha256": digest(report_path), "bytes": report_path.stat().st_size}
+              if report_path.stat().st_size <= 64 * 1024 * 1024:
+                  report = json.loads(report_path.read_bytes())
+                  mutants = [mutant for file in report["files"].values() for mutant in file.get("mutants", [])]
+                  statuses = {"Killed", "Survived", "Timeout", "NoCoverage", "CompileError", "RuntimeError", "Ignored", "Pending"}
+                  coverage = [len(mutant["coveredBy"]) for mutant in mutants if isinstance(mutant.get("coveredBy"), list)]
+                  completed = [mutant["testsCompleted"] for mutant in mutants if type(mutant.get("testsCompleted")) is int]
+                  test_files = report.get("testFiles", {})
+                  expected_paths = {part.split(":", 1)[0] for part in os.environ["FILES"].split(",")}
+                  typed = []
+                  for relative_path, file in sorted(report["files"].items()):
+                      if relative_path not in expected_paths:
+                          raise ValueError("stock report contained a file outside the selected scope")
+                      for mutant in file.get("mutants", []):
+                          start = mutant["location"]["start"]
+                          end = mutant["location"]["end"]
+                          label = mutant["mutatorName"]
+                          if not re.fullmatch(r"[A-Za-z0-9]+", label):
+                              raise ValueError("invalid stock mutator label")
+                          typed.append({"file": relative_path, "id": int(mutant["id"]), "mutator": label,
+                              "start": [int(start["line"]), int(start["column"])],
+                              "end": [int(end["line"]), int(end["column"])],
+                              "replacementSha256": hashlib.sha256(mutant["replacement"].encode()).hexdigest(),
+                              "status": mutant["status"] if mutant["status"] in statuses else "Other",
+                              "static": mutant.get("static") if isinstance(mutant.get("static"), bool) else None,
+                              "coveredTests": len(mutant["coveredBy"]) if isinstance(mutant.get("coveredBy"), list) else None,
+                              "testsCompleted": mutant.get("testsCompleted") if type(mutant.get("testsCompleted")) is int else None,
+                              "durationMs": mutant.get("duration") if type(mutant.get("duration")) in (int, float) else None})
+                  typed_path = private / "sealed" / "typed-mutants.json"
+                  typed_path.write_text(json.dumps(typed, sort_keys=True) + "\n")
+                  inventory = [(path, sorted(str(test["id"]) for test in file.get("tests", [])))
+                               for path, file in sorted(test_files.items())]
+                  report_metrics.update({"mutatedFiles": len(report["files"]), "mutants": len(mutants),
+                      "typedMutantsSha256": digest(typed_path),
+                      "testInventorySha256": hashlib.sha256(json.dumps(inventory).encode()).hexdigest(),
+                      "statuses": dict(Counter(mutant.get("status") if mutant.get("status") in statuses else "Other" for mutant in mutants)),
+                      "testFiles": len(test_files), "reportedTests": sum(len(file.get("tests", [])) for file in test_files.values()),
+                      "mutantsWithObservedCoverage": len(coverage), "coveredByTotal": sum(coverage),
+                      "coveredByMaximum": max(coverage, default=0), "mutantsWithTestsCompleted": len(completed),
+                      "testsCompletedTotal": sum(completed)})
+
+          before, after = refs("live-before"), refs("live-after")
+          config = json.loads(Path("stryker.config.json").read_bytes())
+          ref_read_exit = int(text("live-after-exit"))
+          summary = {"advisoryOnly": True, "focusedControlsRun": int(os.environ["SOURCE_CONTROLS_RUN"]),
+              "physicalScopeAlignment": os.environ["SOURCE_ALIGNMENT"],
+              "run": int(os.environ["GITHUB_RUN_ID"]), "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+              "carrier": os.environ["GITHUB_SHA"], "workflowBlob": text("workflow-blob"),
+              "base": os.environ["BASE"], "head": os.environ["SUBJECT"], "checkout": os.environ["TESTED_MERGE"],
+              "tree": os.environ["TESTED_TREE"], "selector": os.environ["FILES"], "selectorId": os.environ["SELECTOR_ID"],
+              "plannedLines": int(os.environ["PLAN_LINES"]), "planSha256": digest(private / "plan.json"),
+              "inputHashes": dict(line.split(maxsplit=1)[::-1] for line in text("inputs-before").splitlines()),
+              "admissionRefs": before, "completionRefs": after, "completionRefReadExit": ref_read_exit,
+              "mainMovedAfterAdmission": before.get("refs/heads/main") != after.get("refs/heads/main") if ref_read_exit == 0 else None,
+              "subjectMovedAfterAdmission": before.get(os.environ["SUBJECT_REF"]) != after.get(os.environ["SUBJECT_REF"]) if ref_read_exit == 0 else None,
+              "node": text("node-version"), "pnpm": text("pnpm-version"), "availableCpus": int(text("available-cpus")),
+              "startedUtc": text("started-utc"), "finishedUtc": text("finished-utc"),
+              "elapsedMs": int(text("finished-ms")) - int(text("started-ms")),
+              "admissionThroughStockFinishMs": int(text("finished-ms")) - int(text("admitted-ms")), "outerBudgetSeconds": 1680,
+              "gateExit": int(text("exit")),
+              "outerStatus": {124: "deadline", 137: "killed-origin-unconfirmed"}.get(int(text("exit")), "process-exited"),
+              "initialTestRun": initial_result, "stockTerminalSummary": stock_summary,
+              "stdoutSha256": digest(stdout), "stderrSha256": digest(stderr), "report": report_metrics,
+              "stockConfiguration": {"coverageAnalysis": config["coverageAnalysis"], "incremental": config["incremental"],
+                                     "concurrency": config["concurrency"], "related": config["vitest"]["related"]},
+              "setupCacheObservations": {"pnpm": cache_metadata("PNPM_CACHE_PATH", "PNPM_CACHE_KEY"),
+                                         "playwright": cache_metadata("PLAYWRIGHT_CACHE_PATH", "PLAYWRIGHT_CACHE_KEY")}}
+          (private / "sealed" / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+          PY
+          (
+            cd "$private/sealed"
+            find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS
+          )
+          jq -c '{selectorId, selector, plannedLines, elapsedMs, admissionThroughStockFinishMs, gateExit, outerStatus, initialTestRun, stockTerminalSummary,
+            statuses:.report.statuses, reportTests:.report.reportedTests, inventorySha256:.report.testInventorySha256, mainMovedAfterAdmission}' \
+            "$private/sealed/summary.json"
+          test "$refs_rc" -eq 0
+          cmp "$private/live-before" "$private/live-after"
+          git ls-remote "$PUBLIC_ORIGIN" refs/heads/main "$SUBJECT_REF" "$ADVISORY_REF" |
+            LC_ALL=C sort | cmp "$private/live-before" -
+          if [[ "$rc" -eq 0 ]]; then
+            jq -e '.report != null and .report.mutants > 0 and (.report.typedMutantsSha256 | type == "string")' \
+              "$private/sealed/summary.json" >/dev/null
+          fi
+          exit "$rc"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        if: always()
+        with:
+          name: advisory-runner-locality-${{ matrix.id }}
+          path: ${{ runner.temp }}/advisory-runner-locality/sealed/
+          if-no-files-found: error
+          retention-days: 7
