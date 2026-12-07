@@ -49,8 +49,17 @@ interface FixtureTemplate {
   readonly root: string;
   readonly history: FixtureHistory;
   readonly conflict: FixtureConflict;
+  readonly declaredHead: string;
   readonly fingerprint: string;
 }
+
+const undeclaredFixtureCases = new Set<AdmissionCase>([
+  "ordinary without declaration",
+  "stale stage",
+  "wrong replacement digest",
+  "wrong resolved tree",
+  "replacement keeps a raw conflict path",
+]);
 
 let ordinaryTemplate: FixtureTemplate | undefined;
 
@@ -116,8 +125,8 @@ function exerciseAdmission(
   const gitAt = (cwd: string, ...args: string[]) => execFileSync("git", args, {
     cwd, env, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "pipe"],
   }).trim();
-  function fixtureRepository(repositoryRoot: string) {
-    const source = join(repositoryRoot, "source");
+  function fixtureRepository(repositoryRoot: string, sourceDirectory = "source") {
+    const source = join(repositoryRoot, sourceDirectory);
     const origin = join(repositoryRoot, "origin.git");
     const git = (...args: string[]) => gitAt(source, ...args);
     const write = (path: string, text: string) => {
@@ -200,21 +209,58 @@ function exerciseAdmission(
     return { rawTree, transcript, stages };
   }
 
-  function copyOrdinaryFixture(repository: ReturnType<typeof fixtureRepository>): FixtureTemplate {
+  function fixtureDeclaration(
+    repository: ReturnType<typeof fixtureRepository>,
+    history: FixtureHistory,
+    conflict: FixtureConflict,
+  ) {
+    const { producer, original, resolvedTree, replacementBlob } = history;
+    const { rawTree, stages } = conflict;
+    const primaryReplacement = {
+      mode: "100644", blob: replacementBlob, sha256: createHash("sha256").update(replacement).digest("hex"),
+      path: progress, file: material,
+    };
+    const replacements = second === undefined ? [primaryReplacement] : [{
+      mode: "100644", blob: repository.git("rev-parse", `resolution:${second.path}`),
+      sha256: createHash("sha256").update(second.contents).digest("hex"), path: second.path, file: second.file,
+    }, primaryReplacement];
+    const fix = { label: "fix-1", producer, original, rawTree, resolvedTree, stages, replacements };
+    return { fix, primaryReplacement };
+  }
+
+  function commitDeclaration(
+    repository: ReturnType<typeof fixtureRepository>,
+    upstream: string,
+    declaration: ReturnType<typeof fixtureDeclaration>["fix"],
+    materialContents: string,
+  ): string {
+    repository.write(material, materialContents);
+    if (second !== undefined) repository.write(second.file, second.contents);
+    repository.write(`${phase}/replay-upstream.sha`, `${upstream}\n`);
+    repository.write(`${phase}/replay-resolutions.json`, `${JSON.stringify({ version: 1, upstream, fixes: [declaration] })}\n`);
+    return repository.commit("declare the reviewed replay resolution");
+  }
+
+  function copyOrdinaryFixture(repository: ReturnType<typeof fixtureRepository>, copyDeclared: boolean): FixtureTemplate {
+    const options = { recursive: true, force: false, errorOnExist: true };
     if (ordinaryTemplate === undefined) {
       const root = mkdtempSync(join(tmpdir(), "story-admission-template-"));
       try {
         const templateRepository = fixtureRepository(root);
         const history = buildHistory(templateRepository);
         const conflict = deriveConflict(templateRepository, history);
-        ordinaryTemplate = { root, history, conflict, fingerprint: fingerprintTemplate(root) };
+        const declaredRepository = fixtureRepository(root, "declared-source");
+        cpSync(templateRepository.source, declaredRepository.source, options);
+        const { fix } = fixtureDeclaration(declaredRepository, history, conflict);
+        const declaredHead = commitDeclaration(declaredRepository, history.upstream, fix, replacement);
+        ordinaryTemplate = { root, history, conflict, declaredHead, fingerprint: fingerprintTemplate(root) };
       } catch (error) {
         rmSync(root, { recursive: true, force: true });
         throw error;
       }
     }
-    const options = { recursive: true, force: false, errorOnExist: true };
-    cpSync(join(ordinaryTemplate.root, "source"), repository.source, options);
+    const sourceDirectory = copyDeclared ? "declared-source" : "source";
+    cpSync(join(ordinaryTemplate.root, sourceDirectory), repository.source, options);
     cpSync(join(ordinaryTemplate.root, "origin.git"), repository.origin, options);
     repository.git("remote", "set-url", "origin", repository.origin);
     return ordinaryTemplate;
@@ -224,7 +270,8 @@ function exerciseAdmission(
   const { source, origin, git, write, commit } = repository;
   try {
     const useTemplate = objectFormat === "sha1" && second === undefined && admissionCase !== "Git attributes on resolved path";
-    const fixture = useTemplate ? copyOrdinaryFixture(repository) : undefined;
+    const copyDeclared = !undeclaredFixtureCases.has(admissionCase);
+    const fixture = useTemplate ? copyOrdinaryFixture(repository, copyDeclared) : undefined;
     const history = fixture?.history ?? buildHistory(repository);
     const { base, original, producer, resolvedTree, replacementBlob, upstream } = history;
 
@@ -250,17 +297,11 @@ function exerciseAdmission(
       return temp;
     }
 
-    const { rawTree, transcript, stages } = fixture?.conflict ?? deriveConflict(repository, history);
+    const conflict = fixture?.conflict ?? deriveConflict(repository, history);
+    const { rawTree, transcript, stages } = conflict;
     if (fixture !== undefined) git("cat-file", "-e", `${rawTree}^{tree}`);
-    const primaryReplacement = {
-      mode: "100644", blob: replacementBlob, sha256: createHash("sha256").update(replacement).digest("hex"),
-      path: progress, file: material,
-    };
-    const replacements = second === undefined ? [primaryReplacement] : [{
-      mode: "100644", blob: git("rev-parse", `resolution:${second.path}`),
-      sha256: createHash("sha256").update(second.contents).digest("hex"), path: second.path, file: second.file,
-    }, primaryReplacement];
-    const fix = { label: "fix-1", producer, original, rawTree, resolvedTree, stages, replacements };
+    const { fix, primaryReplacement } = fixtureDeclaration(repository, history, conflict);
+    const { replacements } = fix;
     let declaration = fix;
     let materialContents = replacement;
     if (admissionCase === "stale stage") {
@@ -285,11 +326,9 @@ function exerciseAdmission(
         replacements: [{ ...primaryReplacement, blob: rawBlob, sha256: createHash("sha256").update(materialContents).digest("hex") }],
       };
     }
-    write(material, materialContents);
-    if (second !== undefined) write(second.file, second.contents);
-    write(`${phase}/replay-upstream.sha`, `${upstream}\n`);
-    write(`${phase}/replay-resolutions.json`, `${JSON.stringify({ version: 1, upstream, fixes: [declaration] })}\n`);
-    const head = commit("declare the reviewed replay resolution");
+    const head = copyDeclared && fixture !== undefined
+      ? fixture.declaredHead
+      : commitDeclaration(repository, upstream, declaration, materialContents);
 
     const rejectBeforeProjection = (message: string): void => {
       expect(() => {
