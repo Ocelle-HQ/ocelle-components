@@ -1,0 +1,166 @@
+name: Tooltip Phase 1 exact replay and scoped stock Mutation
+
+'on':
+  push:
+    branches: [ci/064-phase-one-post109]
+
+permissions:
+  contents: read
+
+jobs:
+  evidence:
+    name: Tooltip Phase 1 ${{ matrix.lane }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {lane: canonical, ordinal: 0}
+          - {lane: mutation-1, ordinal: 1}
+          - {lane: mutation-2, ordinal: 2}
+          - {lane: mutation-3, ordinal: 3}
+          - {lane: mutation-4, ordinal: 4}
+          - {lane: mutation-5, ordinal: 5}
+          - {lane: mutation-6, ordinal: 6}
+    env:
+      CANDIDATE: 6a3847d98d447eb6837491189f2136891d8bc2cf
+      CANDIDATE_TREE: 739fc019bb0bf32f4d331f36b6595fa49c3a6fe7
+      MAIN: 2960e21623555391c151d3d39ec382b2e0da8580
+      PR_HEAD: 3d5cb2edf03a760dd177d7b56967af18cc13562d
+      INTEGRATION: dc17354a98a9a4ddcc191b5b5c4cc5eafd1f6ef2
+      PHASE_BASE: a71681895a15b788b7b8e1df75839f2b0fcc76d2
+      PHASE_RED: 4c6fa239c74a1195828882c143d8340702f77538
+      FIX_RED: 831750de93b668aa661335f5b9a3255e8edda4a2
+      REPLAY_BASE: 5c79ae82a01d9138645826fdcb3cfcfdaede0372
+      REPLAY_BASE_TREE: 1b389b76931b8b0cb6a82bb7fdac9794ab4018d6
+      FIX_BASE_TREE: 0d35d3f650ae4b6301da4e7091505f036e551c05
+      PLAN_SHA256: 1beb65dd74754a9ad4938ba881fd23a14194c5aaf608050952c7702a3e25cd82
+      SOURCE_DIFF_SHA256: 79eb99e27e4f5ec0021a4edfbfcd5a9f49ac877ecf452ced6c455aa5dd480b1f
+      WORKFLOW_PATH: .github/workflows/064-phase-one-post109.yml
+      SPECIFY_FEATURE_DIRECTORY: specs/064-tooltip-button-trigger
+      LANE: ${{ matrix.lane }}
+      ORDINAL: ${{ matrix.ordinal }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: 6a3847d98d447eb6837491189f2136891d8bc2cf
+      - name: Admit exact candidate and historical anchors
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-phase-one"
+          phase="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          mkdir -p "$receipts"
+          test "$GITHUB_REF" = refs/heads/ci/064-phase-one-post109
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test "$(git rev-list --parents -n1 "$GITHUB_SHA")" = "$GITHUB_SHA $CANDIDATE"
+          test "$(git diff --name-status "$CANDIDATE" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          test "$(git rev-list --parents -n1 "$CANDIDATE")" = "$CANDIDATE $INTEGRATION"
+          test "$(git rev-list --parents -n1 "$INTEGRATION")" = "$INTEGRATION $PR_HEAD $MAIN"
+          test "$(git diff --name-only "$INTEGRATION" "$CANDIDATE")" = "$phase/replay-upstream.sha"
+          test "$(cat "$phase/base.sha")" = "$PHASE_BASE"
+          test "$(cat "$phase/replay-upstream.sha")" = "$MAIN"
+          cmp "$phase/red-commits" <(printf 'phase %s\nfix-1 %s\n' "$PHASE_RED" "$FIX_RED")
+          for producer in "$PHASE_RED" "$FIX_RED"; do
+            git merge-base --is-ancestor "$producer" "$CANDIDATE"
+          done
+          test "$(git merge-tree --write-tree "$PHASE_BASE" "$MAIN")" = "$REPLAY_BASE_TREE"
+          test "$(git merge-tree --write-tree "$FIX_RED^" "$MAIN")" = "$FIX_BASE_TREE"
+          test -z "$(git status --porcelain)"
+          printf '%s\t%s\n' candidate "$CANDIDATE" candidate_tree "$CANDIDATE_TREE" main "$MAIN" previous_pr "$PR_HEAD" integration "$INTEGRATION" phase_base "$PHASE_BASE" phase_red "$PHASE_RED" fix_red "$FIX_RED" carrier "$GITHUB_SHA" run "$GITHUB_RUN_ID" attempt "$GITHUB_RUN_ATTEMPT" lane "$LANE" > "$receipts/identity.tsv"
+      - uses: ./.github/actions/setup
+      - name: Verify the stock plan and raw Phase 1 ranges
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-phase-one"
+          paths=(packages/elements/src/ocelle-button.ts packages/elements/src/ocelle-tooltip.ts packages/elements/src/tooltip-button.ts)
+          test -z "$(git status --porcelain)"
+          test "$(node --version)" = "v$(cat .node-version)"
+          test "$(pnpm --version)" = "$(node --print 'require("./package.json").packageManager.split("@")[1]')"
+          git diff --unified=0 --no-color --no-ext-diff "$MAIN" -- "${paths[@]}" > "$receipts/current-main-owned.patch"
+          git diff --unified=0 --no-color --no-ext-diff "$PHASE_BASE" -- "${paths[@]}" > "$receipts/historical-phase-owned.patch"
+          cmp "$receipts/current-main-owned.patch" "$receipts/historical-phase-owned.patch"
+          printf '%s  %s\n' "$SOURCE_DIFF_SHA256" "$receipts/current-main-owned.patch" | sha256sum -c --status
+          node gates/bin/mutation.ts --base "$MAIN" --plan > "$receipts/stock-plan.json" 2> "$receipts/stock-plan.stderr"
+          printf '%s  %s\n' "$PLAN_SHA256" "$receipts/stock-plan.json" | sha256sum -c --status
+          jq -e 'length == 6' "$receipts/stock-plan.json" >/dev/null
+          printf '%s\n' 'Range comparison uses the three approved Phase 1 source files.' > "$receipts/scope.txt"
+          printf '%s\n' 'These receipts are Phase 1 evidence. Required pull-request CI has its own verdict.' >> "$receipts/scope.txt"
+      - name: Run stock cold Phase 1 replay
+        if: matrix.ordinal == 0
+        timeout-minutes: 135
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-phase-one"
+          phase="$SPECIFY_FEATURE_DIRECTORY/reviews/phase-1"
+          names=(check-red-phase.log check-red-fix-1.log check-final-tests-on-base.log check-final-tests-on-fix-1-base.log check-head.log tdd-check.json)
+          for name in "${names[@]}"; do
+            test -f "$phase/$name"
+            rm -- "$phase/$name"
+          done
+          status=0
+          .specify/extensions/story/scripts/tdd-check.sh 1 > "$receipts/tdd.stdout" 2> "$receipts/tdd.stderr" || status=$?
+          printf '%s\n' "$status" > "$receipts/tdd.exit"
+          for name in "${names[@]}"; do
+            if test -f "$phase/$name"; then
+              cp -- "$phase/$name" "$receipts/$name"
+            fi
+          done
+          test "$status" = 0
+          cmp "$receipts/tdd.stdout" "$receipts/tdd-check.json"
+          jq -e --arg head "$CANDIDATE" --arg base "$PHASE_BASE" --arg replay "$REPLAY_BASE" --arg main "$MAIN" '
+            .status == "pass" and .head == $head and .base == $base and .replay_base == $replay and .replay_upstream == $main and
+            .head_exit == 0 and .final_tests_on_base_exit == 1 and (.problems | length == 0) and
+            ([.red_commits[].evidence.assertions | length] == [34,2]) and
+            (all(.red_commits[]; .exit_code == 1 and .resumed == false)) and
+            .focused.base.evidence.status == "red" and (.focused.fixes | length == 1) and
+            .focused.fixes[0].evidence.status == "red" and .focused.head.evidence.status == "green" and
+            (.focused.head.selected | length == 9) and
+            ([.focused.base.resumed,.focused.fixes[0].resumed,.focused.head.resumed] == [false,false,false])
+          ' "$receipts/tdd-check.json" >/dev/null
+          read_replay_identity() {
+            jq -S '{red: [.red_commits[] | {label, sha, selected, evidence}], base: .focused.base.evidence, fixes: [.focused.fixes[] | {label, base, evidence}], head: .focused.head.selected}'
+          }
+          git show "HEAD:$phase/tdd-check.json" | read_replay_identity > "$receipts/expected-assertion-identity.json"
+          read_replay_identity < "$receipts/tdd-check.json" > "$receipts/observed-assertion-identity.json"
+          cmp "$receipts/expected-assertion-identity.json" "$receipts/observed-assertion-identity.json"
+          git restore --worktree -- "$phase"
+          test -z "$(git status --porcelain)"
+      - name: Run scoped stock Mutation with the historical phase base
+        if: matrix.ordinal != 0
+        timeout-minutes: 135
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-phase-one"
+          selector=$(jq -er --argjson ordinal "$ORDINAL" '.[$ordinal - 1].files' "$receipts/stock-plan.json")
+          printf '%s\n' "$selector" > "$receipts/selector.txt"
+          status=0
+          pnpm run gate:mutation -- --base "$PHASE_BASE" --files "$selector" > "$receipts/mutation.stdout" 2> "$receipts/mutation.stderr" || status=$?
+          printf '%s\n' "$status" > "$receipts/mutation.exit"
+          cat "$receipts/mutation.stdout" "$receipts/mutation.stderr"
+          test -z "$(git status --porcelain)"
+          test "$status" = 0
+      - name: Seal the available phase evidence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-phase-one"
+          mkdir -p "$receipts"
+          printf '%s\n' "$(git rev-parse HEAD)" > "$receipts/final-head.txt"
+          git status --porcelain > "$receipts/final-status.txt"
+          cd "$receipts"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tooltip-064-phase-one-${{ matrix.lane }}
+          path: ${{ runner.temp }}/tooltip-phase-one
+          if-no-files-found: error
