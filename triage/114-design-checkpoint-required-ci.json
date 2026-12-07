@@ -1,0 +1,152 @@
+{
+  "pr": 114,
+  "run": 47811057375,
+  "attempt": 1,
+  "status": "success",
+  "head": "63f578ee38b3ca319aa1ffc90c41daee9837d159",
+  "base": "2960e21623555391c151d3d39ec382b2e0da8580",
+  "testedMerge": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+  "testedTree": "33034a262852b82f8ad50c55e5aa249ec085569a",
+  "jobsVerifiedAcrossPages": 107,
+  "required": [
+    {
+      "id": 146601242021,
+      "name": "Accessibility",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601241901,
+      "name": "Brand rules",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601241804,
+      "name": "Code lint",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601242125,
+      "name": "Content security",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601242019,
+      "name": "Contrast",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601242218,
+      "name": "Custom-elements manifest",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601242106,
+      "name": "Install and pins",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601584090,
+      "name": "Mutation testing",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146615487229,
+      "name": "Plants",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1,
+      "summary": [
+        "plants: 334 plants of 18 gates and the registry judged, every plant as expected"
+      ]
+    },
+    {
+      "id": 146601242182,
+      "name": "Prefix",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601242060,
+      "name": "Sandbox paths",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601241946,
+      "name": "Sign-off",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601241739,
+      "name": "Story config copies",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601241962,
+      "name": "Storybook build",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601241949,
+      "name": "Style lint",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601241791,
+      "name": "Test lint",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146601241410,
+      "name": "Typecheck",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    },
+    {
+      "id": 146619831832,
+      "name": "Unit tests",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1,
+      "summary": [
+        "Unit tests: 14747 tests passed in 429 files across 6 shards"
+      ]
+    },
+    {
+      "id": 146601242221,
+      "name": "Visual regression",
+      "checkout": "1fa445f22536d813908507d91a6d707e70a6ff4d",
+      "logSource": "GitHub connector decoded per-job log",
+      "checkoutAnchors": 1
+    }
+  ]
+}
