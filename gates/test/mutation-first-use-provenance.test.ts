@@ -490,6 +490,16 @@ describe("first-use producer run chronology", () => {
       artifactDigest: evidence.artifact.digest, receipt: { arm: pins.arm, pins: receiptPins },
     });
   });
+
+  it.each([
+    { label: "the job queues before its run exists", run: { created_at: stamp(3), run_started_at: stamp(4) }, job: {} },
+    { label: "the job queues after it starts", run: {}, job: { created_at: stamp(11) } },
+    { label: "the job starts before its run starts", run: { run_started_at: stamp(11) }, job: {} },
+  ])("rejects the job when $label", ({ run, job }) => {
+    const evidence = fixture();
+    expect(checkFirstUseProducer(pins, { ...evidence, run: { ...evidence.run, ...run }, job: { ...evidence.job, ...job } }))
+      .toEqual({ ok: false, reason: "job" });
+  });
 });
 
 describe("first-use upload log grammar", () => {

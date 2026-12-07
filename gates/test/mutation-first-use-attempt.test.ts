@@ -115,6 +115,10 @@ describe("Actions attempt ZIP structure", () => {
       memberDigest: digest(Buffer.from(jobLog)) });
   });
 
+  it("rejects duplicate subordinate records even with one unambiguous complete job log", () => {
+    expect(read(zip([complete, system, system]))).toBeUndefined();
+  });
+
   it.each([
     ["a missing end-of-directory signature", 0, 0],
     ["a multi-disk marker", 4, 1],
