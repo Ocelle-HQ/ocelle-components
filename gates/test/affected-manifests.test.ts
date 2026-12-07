@@ -281,10 +281,11 @@ describe("affected manifest path dispatch", () => {
   it("preserves Storybook name, version and dependency boundaries", () => {
     const path = "storybook/package.json";
     const identity = { name: "@ocelle/storybook", type: "module", version: "1.0.0" };
-    const impact = (data: Readonly<Record<string, unknown>>) =>
-      manifestImpact(path, { base: JSON.stringify(data), current: JSON.stringify(data, null, 2) });
+    const impact = (data: Readonly<Record<string, unknown>>, at = path) =>
+      manifestImpact(at, { base: JSON.stringify(data), current: JSON.stringify(data, null, 2) });
 
     expect(impact(identity)).toBe("formatting");
+    expect(impact(identity, `./${path}`)).toBe("full");
     expect(impact({ ...identity, name: "" })).toBe("full");
     expect(impact({ ...identity, version: 1 })).toBe("full");
     expect(impact({ name: identity.name, type: identity.type })).toBe("full");
