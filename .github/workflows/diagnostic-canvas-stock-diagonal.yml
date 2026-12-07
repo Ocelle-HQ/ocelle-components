@@ -1,0 +1,171 @@
+name: Canvas diagonal contour advisory stock Mutation
+
+on:
+  push:
+    branches:
+      - ci/095-stock-diagonal-75b763ab
+
+permissions:
+  contents: read
+
+env:
+  BASE: 2960e21623555391c151d3d39ec382b2e0da8580
+  PR_HEAD: 8b286ea6f4458b07a0eb9bdd519c9213f19dddee
+  PR_MERGE: fda1230efdcc5dc1ef5a483b632cdf2864f5a320
+  SUBJECT: 75b763abe8a5090956da69e55a52b987317e8233
+  SUBJECT_TREE: 26fdca5ff34f1982e3636ba7c0b790c702663949
+  TEST_BLOB: c325008d8e84836a41476a23410df486bb2e96b8
+  TEST_FILE: packages/elements/test/workflow-canvas-viewport.test.ts
+  SOURCE_BLOB: 1119289a52fe14b573870beee405f640d84a2142
+  SOURCE: packages/elements/src/workflow-canvas-custom-clip.ts
+  PLAN_SHA256: 27a0cf84b450d5611d57743876ca0a3a80517866892bb120711125be8e83e607
+  WORKFLOW_PATH: .github/workflows/diagnostic-canvas-stock-diagonal.yml
+
+jobs:
+  diagonal:
+    name: Stock Canvas ${{ matrix.range }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - range: 391-420
+            ordinal: 20
+          - range: 451-480
+            ordinal: 22
+    env:
+      RANGE: ${{ matrix.range }}
+      ORDINAL: ${{ matrix.ordinal }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Admit the historical base and exact tests-only candidate
+        id: admit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REPOSITORY_ID" = 1442951599
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REF" = refs/heads/ci/095-stock-diagonal-75b763ab
+          test "$RUNNER_OS/$RUNNER_ARCH" = Linux/X64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $SUBJECT"
+          test "$(git rev-list --parents -1 "$SUBJECT")" = "$SUBJECT $PR_MERGE"
+          test "$(git rev-list --parents -1 "$PR_MERGE")" = "$PR_MERGE $BASE $PR_HEAD"
+          test "$(git rev-parse "$SUBJECT^{tree}")" = "$SUBJECT_TREE"
+          test "$(git rev-parse "$SUBJECT:$TEST_FILE")" = "$TEST_BLOB"
+          test "$(git rev-parse "$SUBJECT:$SOURCE")" = "$SOURCE_BLOB"
+          test "$(git diff --name-status "$SUBJECT" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          test "$(git diff --name-status "$PR_MERGE" "$SUBJECT")" = "$(printf 'M\t%s' "$TEST_FILE")"
+          git diff --check "$PR_MERGE" "$SUBJECT"
+          git ls-remote origin refs/heads/main "$GITHUB_REF" | tee "$RUNNER_TEMP/canvas-stock-before-refs"
+          grep -Fxq "$(printf '%s\t%s' "$GITHUB_SHA" "$GITHUB_REF")" "$RUNNER_TEMP/canvas-stock-before-refs"
+          git checkout --detach "$SUBJECT"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          printf 'Historical comparison carrier=%s workflow=%s subject=%s tree=%s base=%s merge=%s\n' \
+            "$GITHUB_SHA" "$(git rev-parse "$GITHUB_SHA:$WORKFLOW_PATH")" "$SUBJECT" "$SUBJECT_TREE" "$BASE" "$PR_MERGE"
+
+      - uses: ./.github/actions/setup
+
+      - name: Regenerate and verify the ordinary mutation plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test -z "$(printenv OCELLE_CHROMIUM_PATH || true)"
+          test "$(node --version)" = v26.13.0
+          test "$(pnpm --version)" = 12.16.1
+          pnpm exec playwright --version
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$RUNNER_TEMP/canvas-stock-plan.json"
+          test "$(sha256sum "$RUNNER_TEMP/canvas-stock-plan.json" | cut -d ' ' -f1)" = "$PLAN_SHA256"
+          jq -e --arg files "$SOURCE:$RANGE" --argjson ordinal "$ORDINAL" \
+            'length == 38 and .[$ordinal-1] == {files:$files,lines:30} and ([.[] | select(.files == $files)] | length == 1)' \
+            "$RUNNER_TEMP/canvas-stock-plan.json"
+          printf 'Verified stock plan %s and exact row %s (%s:%s)\n' "$PLAN_SHA256" "$ORDINAL" "$SOURCE" "$RANGE"
+
+      - name: Run stock Mutation and retain typed console evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/canvas-stock-console"
+          report=reports/mutation/mutation-elements.json
+          test ! -e "$report"
+          printf 'Command: pnpm run gate:mutation -- --base %s --files %s:%s\n' "$BASE" "$SOURCE" "$RANGE"
+          result=0
+          pnpm run gate:mutation -- --base "$BASE" --files "$SOURCE:$RANGE" > "$output" 2>&1 || result=$?
+          printf 'stock_exit=%s console_bytes=%s console_sha256=%s\n' "$result" \
+            "$(wc -c < "$output")" "$(sha256sum "$output" | cut -d ' ' -f1)"
+          if [[ "$result" != 0 && "$result" != 1 ]]; then
+            printf 'No complete ordinary stock verdict. Original command exited %s.\n' "$result"
+            exit "$result"
+          fi
+          STOCK_EXIT="$result" STOCK_OUTPUT="$output" node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync, statSync } from "node:fs";
+
+          const { SOURCE, RANGE, STOCK_EXIT, STOCK_OUTPUT } = process.env;
+          const sourcePrefix = SOURCE + ":";
+          const [low, high] = RANGE.split("-").map(Number);
+          assert.ok(statSync(STOCK_OUTPUT).size <= 16 * 1024 * 1024);
+          const lines = readFileSync(STOCK_OUTPUT, "utf8").split(/\r?\n/);
+          const initial = lines.filter((line) => /^mutation: initial test run \(stryker\.elements\.config\.json\): passed; \d+ tests; \d+(?:\.\d+)? ms$/.test(line));
+          assert.equal(initial.length, 1, "one successful ordinary Elements initial run");
+          const summaries = lines.filter((line) => /^mutation: \d+ (?:findings? in |mutants? on the changed lines of )/.test(line));
+          assert.equal(summaries.length, 1, "one stock terminal summary");
+
+          const typed = [];
+          const counts = { Survived: 0, NoCoverage: 0, timeout: 0, "compile-error": 0, "zero-mutants": 0 };
+          for (const line of lines) {
+            if (line === sourcePrefix + RANGE + ": mutation: zero-mutants: no mutant on the changed lines") {
+              counts["zero-mutants"]++;
+              typed.push(SOURCE + ":" + RANGE + ": mutation: zero-mutants");
+              continue;
+            }
+            if (!line.startsWith(sourcePrefix) || !line.includes(": mutation: ")) continue;
+            const match = /^(\d+): mutation: (?:(timeout|compile-error): ([A-Za-z][A-Za-z0-9]*)|([A-Za-z][A-Za-z0-9]*): (Survived|NoCoverage)): replaced by(?: .*)?$/.exec(line.slice(sourcePrefix.length));
+            assert.ok(match && Number(match[1]) >= low && Number(match[1]) <= high && line.length <= 8192,
+              "only recognized typed rows within the admitted selector");
+            const outcome = match[2] ?? match[5];
+            const mutator = match[3] ?? match[4];
+            counts[outcome]++;
+            typed.push(SOURCE + ":" + match[1] + ": mutation: " + mutator + ": " + outcome);
+          }
+          assert.ok(typed.length <= 512, "bounded typed console evidence");
+          const final = summaries[0];
+          const findings = counts.Survived + counts.NoCoverage;
+          assert.equal(STOCK_EXIT, findings === 0 ? "0" : "1");
+          if (findings > 0) assert.ok(final.startsWith("mutation: " + findings + (findings === 1 ? " finding in " : " findings in ")));
+          else assert.ok(final.includes(", none survived;"));
+          assert.ok(final.includes([
+            counts.timeout + (counts.timeout === 1 ? " timeout" : " timeouts"),
+            counts["compile-error"] + (counts["compile-error"] === 1 ? " compile error" : " compile errors"),
+            counts["zero-mutants"] + (counts["zero-mutants"] === 1 ? " zero-mutant entry" : " zero-mutant entries"),
+          ].join(", ")));
+          console.log(initial[0]);
+          for (const row of typed) console.log(row);
+          console.log(final);
+          console.log(JSON.stringify(counts));
+          JS
+          exit "$result"
+
+      - name: Verify the immutable checkout after the diagnostic
+        if: always() && !cancelled() && steps.admit.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SUBJECT_TREE"
+          test "$(git rev-parse "HEAD:$SOURCE")" = "$SOURCE_BLOB"
+          test "$(git rev-parse "HEAD:$TEST_FILE")" = "$TEST_BLOB"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git ls-remote origin refs/heads/main "$GITHUB_REF" | tee "$RUNNER_TEMP/canvas-stock-after-refs"
+          grep -Fxq "$(printf '%s\t%s' "$GITHUB_SHA" "$GITHUB_REF")" "$RUNNER_TEMP/canvas-stock-after-refs"
+          printf 'Advisory historical evidence only. Required current PR CI is separate.\n'
