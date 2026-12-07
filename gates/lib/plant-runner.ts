@@ -411,12 +411,6 @@ export type FullReason = "shared gate source" | "not mapped";
 /** The full set, by the first path that asks for it; or the selected plants in plant order, each by its first path. */
 export type Affected = { readonly full: { readonly path: string; readonly reason: FullReason } } | { readonly plants: ReadonlyMap<string, string> };
 
-/** An element path (operator round 3, O3-01): the element source or the element manifest, which most manifest plants embed. */
-const elementPath = /^packages\/elements\/(?:src\/|custom-elements\.json$)/;
-const publishedPackage = /^packages\/(?:elements|tokens|styles)\//;
-const publishedDocs = /^packages\/(?:elements|tokens|styles)\/(README|CHANGELOG)\.md$/;
-const vitestReaders = ["typecheck", "lint", "unit-tests", "mutation"];
-const elementsExportReaders = [...vitestReaders, "manifest", "storybook-build", "visual", "axe"];
 // Stryker disable next-line ArrayDeclaration: equivalent, the replacement sentinel is neither a registered gate ID nor a gate/case Plant name.
 const noAffectedPlants: readonly string[] = [];
 
@@ -425,6 +419,9 @@ const noAffectedPlants: readonly string[] = [];
  * 2 to 6, tried in order).
  */
 function pathPlants(path: string, input: AffectedInput): readonly string[] | FullReason {
+  const publishedDocs = /^packages\/(?:elements|tokens|styles)\/(README|CHANGELOG)\.md$/;
+  const vitestReaders = ["typecheck", "lint", "unit-tests", "mutation"];
+  const elementsExportReaders = [...vitestReaders, "manifest", "storybook-build", "visual", "axe"];
   const families = (ids: readonly string[]): string[] => input.plants.filter(({ name }) => ids.some((id) => name.startsWith(`${id}/`))).map(({ name }) => name);
   const releaseFamilies = (required: readonly string[], other: readonly string[] = noAffectedPlants): readonly string[] | FullReason => {
     if (required.some((id) => !input.plants.some(({ name }) => name.startsWith(`${id}/`)))) return "not mapped";
@@ -441,7 +438,10 @@ function pathPlants(path: string, input: AffectedInput): readonly string[] | Ful
   if (isAffectedManifest(path)) {
     const impact = manifestImpact(path, input.manifestChanges?.get(path));
     if (impact === "formatting") return noAffectedPlants;
-    if (impact === "description") return publishedPackage.test(path) ? releaseFamilies(pack) : noAffectedPlants;
+    if (impact === "description") {
+      const published = ["packages/elements/", "packages/tokens/", "packages/styles/"].some((prefix) => path.startsWith(prefix));
+      return published ? releaseFamilies(pack) : noAffectedPlants;
+    }
     if (impact === "elements-exports") return releaseFamilies(pack, elementsExportReaders);
     return "not mapped";
   }
@@ -462,7 +462,7 @@ function pathPlants(path: string, input: AffectedInput): readonly string[] | Ful
     return names.filter((name) => gates.some((gate) => name.startsWith(`${gate}/`)));
   }
   if (repositoryContentPath(path)) {
-    const element = elementPath.test(path);
+    const element = path.startsWith("packages/elements/src/") || path === "packages/elements/custom-elements.json";
     const token = path.startsWith("packages/tokens/");
     return names.filter(
       (name) =>

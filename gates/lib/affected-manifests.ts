@@ -9,18 +9,32 @@ type Fields = Record<string, unknown>;
 
 export const elementsManifest = "packages/elements/package.json";
 
-const common = ["name", "private", "type", "description", "scripts"];
-const published = [...common, "version", "exports", "files", "license", "repository", "publishConfig"];
-const manifests = new Map([
-  ["package.json", { name: "ocelle-components", fields: [...common, "packageManager", "engines", "devDependencies"] }],
-  [elementsManifest, { name: "@ocelle/elements", fields: [...published, "customElements", "dependencies", "peerDependencies"] }],
-  ["packages/tokens/package.json", { name: "@ocelle/tokens", fields: published }],
-  ["packages/styles/package.json", { name: "@ocelle/styles", fields: [...published, "peerDependencies"] }],
-  ["storybook/package.json", { name: "@ocelle/storybook", fields: [...common, "version", "devDependencies"] }],
-]);
+function commonFields(): string[] {
+  return ["name", "private", "type", "description", "scripts"];
+}
+
+function publishedFields(): string[] {
+  return [...commonFields(), "version", "exports", "files", "license", "repository", "publishConfig"];
+}
+
+function manifestShape(path: string): { name: string; fields: string[] } | undefined {
+  switch (path) {
+    case "package.json":
+      return { name: "ocelle-components", fields: [...commonFields(), "packageManager", "engines", "devDependencies"] };
+    case elementsManifest:
+      return { name: "@ocelle/elements", fields: [...publishedFields(), "customElements", "dependencies", "peerDependencies"] };
+    case "packages/tokens/package.json":
+      return { name: "@ocelle/tokens", fields: publishedFields() };
+    case "packages/styles/package.json":
+      return { name: "@ocelle/styles", fields: [...publishedFields(), "peerDependencies"] };
+    case "storybook/package.json":
+      return { name: "@ocelle/storybook", fields: [...commonFields(), "version", "devDependencies"] };
+  }
+  return undefined;
+}
 
 export function isAffectedManifest(path: string): boolean {
-  return manifests.has(path);
+  return manifestShape(path) !== undefined;
 }
 
 function object(value: unknown): value is Fields {
@@ -63,7 +77,7 @@ function validField(key: string, value: unknown): boolean {
 
 /** Round-trip the token text to reject duplicate keys or any representation that would otherwise lose information. */
 function manifest(path: string, text: string): Fields | undefined {
-  const shape = manifests.get(path);
+  const shape = manifestShape(path);
   if (shape === undefined) return undefined;
   try {
     const data: unknown = JSON.parse(text);
