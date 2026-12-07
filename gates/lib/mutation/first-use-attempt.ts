@@ -151,8 +151,9 @@ export function readFirstUseAttemptLog(expected: ExpectedJob, archive: OriginalA
     const log = text.decode(selected);
     return matchesJobLog(log, expected) ? { name, log, archiveDigest: archive.digest, memberDigest: sha256(selected) } : undefined;
   } catch {
-    return undefined;
+    // An unreadable archive yields no verified job log.
   }
+  return undefined;
 }
 
 type ArchivedEvidence = Omit<FirstUseProducerEvidence, "uploadLog"> & { readonly attemptArchive: OriginalAttemptArchive };
