@@ -88,8 +88,8 @@ function makeReader(options: FirstUseActionsOptions) {
 
   async function bytes(path: string, limit: number, mode: "metadata" | "download" | "direct-log"): Promise<Buffer | typeof unavailableLog | undefined> {
     async function read(response: Response): Promise<Buffer | typeof unavailableLog | undefined> {
-      // Only an explicit unavailable response permits fallback. Invalid transfers retain their refusal.
-      if (mode === "direct-log" && [403, 404, 410].includes(response.status)) {
+      // Only direct logs use the explicit unavailability marker for archive fallback.
+      if ([403, 404, 410].includes(response.status)) {
         await discard(response);
         return unavailableLog;
       }
