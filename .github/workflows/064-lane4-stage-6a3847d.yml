@@ -1,0 +1,251 @@
+name: Tooltip lane 4 native stage observation
+
+'on':
+  push:
+    branches: [ci/064-lane4-stage-6a3847d]
+
+permissions:
+  contents: read
+
+jobs:
+  observation:
+    name: Tooltip lane 4 native stage observation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 105
+    env:
+      CANDIDATE: 6a3847d98d447eb6837491189f2136891d8bc2cf
+      CANDIDATE_TREE: 739fc019bb0bf32f4d331f36b6595fa49c3a6fe7
+      MAIN: 2960e21623555391c151d3d39ec382b2e0da8580
+      PHASE_BASE: a71681895a15b788b7b8e1df75839f2b0fcc76d2
+      SELECTOR: packages/elements/src/ocelle-tooltip.ts:431-460
+      PLAN_SHA256: 1beb65dd74754a9ad4938ba881fd23a14194c5aaf608050952c7702a3e25cd82
+      SOURCE_DIFF_SHA256: 79eb99e27e4f5ec0021a4edfbfcd5a9f49ac877ecf452ced6c455aa5dd480b1f
+      WORKFLOW_PATH: .github/workflows/064-lane4-stage-6a3847d.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 6a3847d98d447eb6837491189f2136891d8bc2cf
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Admit exact original Phase 1 candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-lane4-stage"
+          mkdir -p "$receipts"
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/ci/064-lane4-stage-6a3847d
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test "$(git rev-list --parents -n1 "$GITHUB_SHA")" = "$GITHUB_SHA $CANDIDATE"
+          test "$(git diff --name-status "$CANDIDATE" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          test "$(cat specs/064-tooltip-button-trigger/reviews/phase-1/base.sha)" = "$PHASE_BASE"
+          test "$(cat specs/064-tooltip-button-trigger/reviews/phase-1/replay-upstream.sha)" = "$MAIN"
+          git merge-base --is-ancestor "$MAIN" HEAD
+          git merge-base --is-ancestor "$PHASE_BASE" HEAD
+          test -z "$(git status --porcelain)"
+          printf '%s\t%s\n' candidate "$CANDIDATE" tree "$CANDIDATE_TREE" phase_base "$PHASE_BASE" main "$MAIN" selector "$SELECTOR" carrier "$GITHUB_SHA" run "$GITHUB_RUN_ID" attempt "$GITHUB_RUN_ATTEMPT" > "$receipts/identity.tsv"
+
+      - uses: ./.github/actions/setup
+
+      - name: Bind raw Phase 1 ranges and original stock roster
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-lane4-stage"
+          paths=(packages/elements/src/ocelle-button.ts packages/elements/src/ocelle-tooltip.ts packages/elements/src/tooltip-button.ts)
+          test "$(node --version)" = "v$(cat .node-version)"
+          test "$(pnpm --version)" = "$(node --print 'require("./package.json").packageManager.split("@")[1]')"
+          test "$(node -p 'require("./node_modules/@stryker-mutator/core/package.json").version')" = 10.1.1
+          git diff --unified=0 --no-color --no-ext-diff "$MAIN" -- "${paths[@]}" > "$RUNNER_TEMP/tooltip-current-main.patch"
+          git diff --unified=0 --no-color --no-ext-diff "$PHASE_BASE" -- "${paths[@]}" > "$RUNNER_TEMP/tooltip-historical.patch"
+          cmp "$RUNNER_TEMP/tooltip-current-main.patch" "$RUNNER_TEMP/tooltip-historical.patch"
+          printf '%s  %s\n' "$SOURCE_DIFF_SHA256" "$RUNNER_TEMP/tooltip-current-main.patch" | sha256sum -c --status
+          node gates/bin/mutation.ts --base "$MAIN" --plan > "$receipts/stock-plan.json" 2> "$RUNNER_TEMP/tooltip-stock-plan.stderr"
+          printf '%s  %s\n' "$PLAN_SHA256" "$receipts/stock-plan.json" | sha256sum -c --status
+          jq -e --arg selector "$SELECTOR" 'length == 6 and .[3].files == $selector and .[3].lines == 30' "$receipts/stock-plan.json"
+          test -z "$(git status --porcelain)"
+
+      - name: Observe only recognized stock child stage and progress markers
+        shell: bash
+        timeout-minutes: 100
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/tooltip-lane4-observer.mjs" <<'TOOLTIP_OBSERVER'
+          import { spawn, execFileSync } from "node:child_process";
+          import { once } from "node:events";
+          import { constants } from "node:os";
+          import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+          import { join, resolve } from "node:path";
+          import { pathToFileURL } from "node:url";
+          
+          const runner = process.env.RUNNER_TEMP;
+          const root = process.cwd();
+          const receipt = join(runner, "tooltip-lane4-stage");
+          const work = mkdtempSync(join(runner, "tooltip-lane4-native-"));
+          const journal = join(receipt, "stages.jsonl");
+          const selection = process.env.SELECTOR;
+          const config = "stryker.elements.config.json";
+          const fromRoot = (path) => import(pathToFileURL(resolve(root, path)).href);
+          const { changedFiles, mutateSpecs, scopePathspecs } = await fromRoot("gates/lib/mutation/ranges.ts");
+          const { selectFiles } = await fromRoot("gates/lib/mutation/shards.ts");
+          const { strykerEnv } = await fromRoot("gates/lib/mutation/coverage.ts");
+          const diff = execFileSync("git", [
+            "diff", "--unified=0", "--no-color", "--no-ext-diff", process.env.PHASE_BASE, "--", ...scopePathspecs,
+          ], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+          const selected = selectFiles(changedFiles(diff), selection);
+          if (!("files" in selected) || selected.files.length !== 1 || selected.files[0].lines !== 30) {
+            throw new Error("Requested lane did not select the stock roster");
+          }
+          const ranges = mutateSpecs(selected.files);
+          if (ranges.length !== 1 || ranges[0] !== selection) throw new Error("Stock child range differs from the admitted lane");
+          const reporters = JSON.parse(readFileSync(config, "utf8")).reporters;
+          if (JSON.stringify(reporters) !== '["json","clear-text"]') throw new Error("Unexpected stock reporter configuration");
+          
+          const gate = readFileSync("gates/bin/mutation.ts", "utf8");
+          const nativeDriver = gate.match(/const stockStrykerDriver = \x60([\s\S]*?)\x60;/)?.[1];
+          if (!nativeDriver) throw new Error("Stock child driver was not found on the exact checkout");
+          const driver = join(work, "run.mjs");
+          const report = join(work, "report.json");
+          writeFileSync(driver, nativeDriver);
+          const binary = resolve("node_modules/@stryker-mutator/core/bin/stryker.js");
+          const stockArgs = [driver, binary, report, "run", config, "--mutate", ranges.join(",")];
+          const logArgs = ["--reporters", [...reporters, "progress-append-only"].join(",")];
+          writeFileSync(join(receipt, "child-plan.json"), JSON.stringify({
+            candidate: process.env.CANDIDATE,
+            phaseBase: process.env.PHASE_BASE,
+            selector: selection,
+            stockConfig: config,
+            stockRanges: ranges,
+            loggingArguments: logArgs,
+            maxWallSeconds: 5400,
+          }, null, 2) + "\n");
+          
+          const started = performance.now();
+          const stageNames = new Set();
+          let lastStage = "native-child-started";
+          let latestProgress;
+          let previousProgress = "";
+          let stopReason = null;
+          const elapsed = () => Math.floor(performance.now() - started);
+          const record = (stage, fields = {}) => {
+            const line = JSON.stringify({ stage, elapsedMs: elapsed(), ...fields });
+            appendFileSync(journal, line + "\n");
+            console.log(line);
+          };
+          const stage = (name, fields = {}) => {
+            if (stageNames.has(name)) return;
+            stageNames.add(name);
+            lastStage = name;
+            record(name, fields);
+          };
+          const inspect = (raw) => {
+            const line = raw.replace(/\x1b\[[\d;]*m/g, "");
+            const instrumented = line.match(/Instrumented (\d{1,6}) source files? with (\d{1,6}) mutants?/i);
+            if (instrumented) stage("source-instrumented", { files: Number(instrumented[1]), mutants: Number(instrumented[2]) });
+            if (line.includes("Starting initial test run (vitest test runner")) stage("dry-run-started");
+            const baseline = line.match(/Initial test run succeeded\. Ran (\d{1,6}) tests? in [^(]{1,60}\(net (\d{1,9}) ms, overhead (\d{1,9}) ms\)/);
+            if (line.includes("Initial test run succeeded.")) {
+              stage("dry-run-passed", baseline ? {
+                tests: Number(baseline[1]), netMs: Number(baseline[2]), overheadMs: Number(baseline[3]),
+              } : {});
+            }
+            if (line.includes("Initial test run timed out!")) stage("dry-run-timed-out");
+            if (line.includes("One or more tests failed in the initial test run:")) stage("dry-run-failed");
+            const progress = line.match(/^Mutation testing (\d{1,3})% \(elapsed: [^)]{1,100}\) (\d{1,6})\/(\d{1,6}) tested \((\d{1,6}) survived, (\d{1,6}) timed out\)$/);
+            if (progress) {
+              latestProgress = {
+                percent: Number(progress[1]), tested: Number(progress[2]), total: Number(progress[3]),
+                survived: Number(progress[4]), timedOut: Number(progress[5]),
+              };
+              stage("mutation-progress-first-observed", latestProgress);
+            }
+            if (/MutationTestExecutor.*Done in /.test(line)) stage("mutation-executor-completed");
+          };
+          function observe(stream) {
+            let remainder = "";
+            stream.setEncoding("utf8");
+            stream.on("data", (chunk) => {
+              const lines = (remainder + chunk).split(/[\r\n]/);
+              remainder = lines.pop().slice(-1024);
+              for (const line of lines) if (line.length <= 1024) inspect(line);
+            });
+            stream.once("end", () => { if (remainder) inspect(remainder); });
+          }
+          const child = spawn(process.execPath, [...stockArgs, ...logArgs], {
+            cwd: root,
+            env: strykerEnv(process.env),
+            detached: true,
+            stdio: ["ignore", "pipe", "pipe"],
+          });
+          stage("native-child-started");
+          observe(child.stdout);
+          observe(child.stderr);
+          let escalation;
+          function stop(cause) {
+            if (stopReason || child.exitCode !== null || child.signalCode !== null || !child.pid) return;
+            stopReason = cause;
+            record("observer-stopped-native-child", { cause });
+            function signalGroup(signal) {
+              try { process.kill(-child.pid, signal); } catch { /* The child group may already have exited. */ }
+            }
+            signalGroup("SIGTERM");
+            escalation = setTimeout(() => signalGroup("SIGKILL"), 20000);
+          }
+          process.once("SIGINT", () => stop("runner-interrupt"));
+          process.once("SIGTERM", () => stop("runner-termination"));
+          const cap = setTimeout(() => stop("90-minute-observation-cap"), 5400000);
+          const samples = setInterval(() => {
+            const key = JSON.stringify(latestProgress);
+            if (latestProgress && key !== previousProgress) {
+              record("mutation-progress-sample", latestProgress);
+              previousProgress = key;
+            } else {
+              record("observer-heartbeat", { lastStage });
+            }
+          }, 60000);
+          
+          let childExit = null;
+          let childSignal = null;
+          let startedChild = true;
+          try {
+            [childExit, childSignal] = await once(child, "close");
+          } catch {
+            startedChild = false;
+            stage("native-child-process-error");
+          } finally {
+            clearTimeout(cap);
+            clearTimeout(escalation);
+            clearInterval(samples);
+          }
+          if (latestProgress && JSON.stringify(latestProgress) !== previousProgress) record("mutation-progress-sample", latestProgress);
+          const status = { childExit, childSignal, startedChild, stoppedByObserver: stopReason, elapsedMs: elapsed() };
+          writeFileSync(join(receipt, "child-result.json"), JSON.stringify(status, null, 2) + "\n");
+          record("native-child-ended", status);
+          rmSync(work, { force: true, recursive: true });
+          process.exitCode = childExit ?? (childSignal ? 128 + (constants.signals[childSignal] ?? 0) : 1);
+          TOOLTIP_OBSERVER
+          node "$RUNNER_TEMP/tooltip-lane4-observer.mjs"
+
+      - name: Seal the available advisory evidence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-lane4-stage"
+          mkdir -p "$receipts"
+          printf '%s\n' "$(git rev-parse HEAD)" > "$receipts/final-head.txt"
+          git status --porcelain > "$receipts/final-status.txt"
+          printf '%s\n' 'Native child stage observation only. Phase and required stock gate verdicts are separate.' > "$receipts/scope.txt"
+          cd "$receipts"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          test ! -s final-status.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tooltip-064-lane4-native-stage
+          path: ${{ runner.temp }}/tooltip-lane4-stage
+          if-no-files-found: error
