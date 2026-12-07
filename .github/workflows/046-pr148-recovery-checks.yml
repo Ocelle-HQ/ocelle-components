@@ -1,0 +1,187 @@
+name: PR 148 recovered provenance checks
+on:
+  push:
+    branches:
+      - evidence/046-pr148-recovery-checks
+permissions:
+  contents: read
+concurrency:
+  group: 046-pr148-recovery-checks
+  cancel-in-progress: false
+
+jobs:
+  focused:
+    if: >-
+      github.repository == 'Ocelle-HQ/ocelle-components' &&
+      github.run_attempt == 1 &&
+      github.actor == 'MOES-Media' &&
+      github.event.created == true
+    name: Focused recovery checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      HISTORICAL: 52fc74d8055b0e059dabe78eb8f6f3dd40ee4f26
+      HISTORICAL_TREE: ed74c4580767f45218bc04413e79e53bc35f080a
+      PRODUCT: d8f99cd209c88bc8691bc73def14c0e8a0f0ac55
+      PRODUCT_TREE: 33fe8b3584614cd14d396454c7c789faf6962740
+      SUBJECT: 76671af23e3a94052a012d8080daae290270fb74
+      SUBJECT_TREE: 50e2b265099704017afe7f427d756b72d8fb4789
+      SOURCE_PATH: gates/lib/mutation/first-use-provenance.ts
+      SOURCE_BLOB: 89d7d5ca94dd39e48eb206ff58eedb63ce9268ad
+      TEST_PATH: gates/test/mutation-first-use-provenance.test.ts
+      TEST_BLOB: 523ffb40153e992a6f9642823f3c321b83f2a520
+      SETUP_BLOB: 3c8211a282364e46895d9bdc0d173f85402fddbf
+      CARRIER_REF: refs/heads/evidence/046-pr148-recovery-checks
+      PR_REF: refs/heads/codex/40-a2-stdin-verifier
+      WORKFLOW: .github/workflows/046-pr148-recovery-checks.yml
+    steps:
+      - name: Check out the workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit the dedicated first-push event
+        id: carrier
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REPOSITORY_ID" = 1442951599
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_ACTOR" = MOES-Media
+          test "$GITHUB_ACTOR_ID" = 34285209
+          test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$WORKFLOW@$CARRIER_REF"
+          jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+            .after == $sha and .ref == $ref and .created == true and .deleted == false and .forced == false
+            and .before == "0000000000000000000000000000000000000000"
+            and .repository.full_name == "Ocelle-HQ/ocelle-components" and .repository.id == 1442951599
+            and .sender.login == "MOES-Media" and .sender.id == 34285209
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_WORKFLOW_SHA $SUBJECT"
+          test "$(git diff-tree -r --no-commit-id --name-status HEAD)" = "$(printf 'A\t%s' "$WORKFLOW")"
+          workflow_blob=$(git rev-parse --verify "HEAD:$WORKFLOW")
+          test "$workflow_blob" = "$(git hash-object --no-filters -- "$WORKFLOW")"
+          receipt="$RUNNER_TEMP/pr148-recovery-checks"
+          mkdir -m 700 "$receipt"
+          printf '%s\n' "$workflow_blob" > "$receipt/workflow-blob"
+          printf 'Carrier %s workflow blob %s\n' "$GITHUB_WORKFLOW_SHA" "$workflow_blob"
+      - name: Check out the exact recovery diagnostic
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 76671af23e3a94052a012d8080daae290270fb74
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the historical comparison and recovery inputs
+        id: subject
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-recovery-checks"
+          test "$(git rev-list --parents -1 HEAD)" = "$SUBJECT $PRODUCT"
+          test "$(git rev-list --parents -1 "$PRODUCT")" = "$PRODUCT $HISTORICAL"
+          test "$(git rev-parse "$HISTORICAL^{tree}")" = "$HISTORICAL_TREE"
+          test "$(git rev-parse "$PRODUCT^{tree}")" = "$PRODUCT_TREE"
+          test "$(git rev-parse "HEAD^{tree}")" = "$SUBJECT_TREE"
+          test "$(git diff-tree -r --no-commit-id --name-status "$PRODUCT")" = "$(printf 'M\t%s' "$SOURCE_PATH")"
+          test "$(git diff-tree -r --no-commit-id --name-status HEAD)" = "$(printf 'M\t%s' "$TEST_PATH")"
+          test "$(git hash-object --no-filters -- "$SOURCE_PATH")" = "$SOURCE_BLOB"
+          test "$(git hash-object --no-filters -- "$TEST_PATH")" = "$TEST_BLOB"
+          test "$(git hash-object --no-filters -- .github/actions/setup/action.yml)" = "$SETUP_BLOB"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          git ls-remote origin refs/heads/main "$PR_REF" "$CARRIER_REF" | LC_ALL=C sort > "$receipt/live-before.tsv"
+          test "$(awk -F '\t' -v ref="$CARRIER_REF" '$2 == ref { print $1 }' "$receipt/live-before.tsv")" = "$GITHUB_WORKFLOW_SHA"
+          jq -n --arg historical "$HISTORICAL" --arg product "$PRODUCT" --arg productTree "$PRODUCT_TREE" \
+            --arg subject "$SUBJECT" --arg subjectTree "$SUBJECT_TREE" --arg sourceBlob "$SOURCE_BLOB" \
+            --arg testBlob "$TEST_BLOB" --arg carrier "$GITHUB_WORKFLOW_SHA" \
+            '{historical:$historical,product:$product,productTree:$productTree,subject:$subject,
+              subjectTree:$subjectTree,sourceBlob:$sourceBlob,testBlob:$testBlob,carrier:$carrier}' > "$receipt/identity.json"
+          printf 'Recovered provenance diagnostic %s tree %s\n' "$SUBJECT" "$SUBJECT_TREE"
+      - name: Provision stock pinned tools and dependencies
+        uses: ./.github/actions/setup
+      - name: Check focused unit tests, both lint configurations, and TypeScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-recovery-checks"
+          sources=(
+            gates/lib/mutation/first-use-actions.ts
+            gates/lib/mutation/first-use-attempt.ts
+            "$SOURCE_PATH"
+            tooling/speckit/bin/mutation-first-use-acquire.ts
+          )
+          tests=(
+            gates/test/mutation-first-use-acquire-entry.test.ts
+            gates/test/mutation-first-use-acquire.test.ts
+            gates/test/mutation-first-use-actions.test.ts
+            gates/test/mutation-first-use-attempt.test.ts
+            "$TEST_PATH"
+          )
+          node --version > "$receipt/tools.txt"
+          pnpm --version >> "$receipt/tools.txt"
+          node --input-type=module - "$receipt/tsconfig.focused.json" "$SOURCE_PATH" "$TEST_PATH" <<'JS'
+          import { writeFileSync } from "node:fs";
+          import { resolve } from "node:path";
+          const [output, ...files] = process.argv.slice(2);
+          writeFileSync(output, JSON.stringify({
+            extends: resolve("tsconfig.base.json"),
+            compilerOptions: { noEmit: true, typeRoots: [resolve("node_modules/@types")] },
+            files: files.map((name) => resolve(name)),
+          }));
+          JS
+          check() {
+            local name=$1 status=0
+            shift
+            "$@" > "$receipt/$name.log" 2>&1 || status=$?
+            cat "$receipt/$name.log"
+            printf '%s\t%s\n' "$name" "$status" >> "$receipt/status.tsv"
+          }
+          check unit pnpm exec vitest run --maxWorkers=2 --config vitest.mutation.config.ts "${tests[@]}"
+          check code-lint pnpm exec eslint --config eslint.config.ts "${sources[@]}"
+          check test-lint pnpm exec eslint --config eslint.test.config.ts "${tests[@]}"
+          check typecheck pnpm exec tsc --project "$receipt/tsconfig.focused.json"
+      - name: Seal the diagnostic receipt
+        if: always() && steps.subject.outcome == 'success'
+        id: receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-recovery-checks"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse "HEAD^{tree}")" = "$SUBJECT_TREE"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git ls-remote origin refs/heads/main "$PR_REF" "$CARRIER_REF" | LC_ALL=C sort > "$receipt/live-after.tsv"
+          test "$(awk -F '\t' -v ref="$CARRIER_REF" '$2 == ref { print $1 }' "$receipt/live-after.tsv")" = "$GITHUB_WORKFLOW_SHA"
+          cd "$receipt"
+          files=(identity.json workflow-blob live-before.tsv live-after.tsv)
+          for file in tools.txt tsconfig.focused.json status.tsv unit.log code-lint.log test-lint.log typecheck.log; do
+            if test -f "$file"; then files+=("$file"); fi
+          done
+          sha256sum "${files[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Upload the exact check receipt
+        if: always() && steps.receipt.outcome == 'success'
+        id: artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pr148-recovery-checks
+          path: ${{ runner.temp }}/pr148-recovery-checks/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Report the diagnostic verdict
+        if: always() && steps.artifact.outcome == 'success'
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.artifact.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.artifact.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ ]]
+          printf 'Recovery check artifact %s digest %s\n' "$ARTIFACT_ID" "$ARTIFACT_DIGEST"
+          awk -F '\t' 'NF != 2 || $2 != 0 { bad=1 } END { exit bad || NR != 4 }' "$RUNNER_TEMP/pr148-recovery-checks/status.tsv"
