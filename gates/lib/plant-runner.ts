@@ -4,6 +4,8 @@
 // contracts/gates.md § Keyed locations), and the directory removed again; plus the limit on gate runs at once. The decisions (which builder, which placeholder values, the output lines, the limit) are here and tested in
 // process (gates/test/plant-runner.test.ts) with doubles for the tools; gates/bin/plants.ts gives the real ones.
 import { join, posix } from "node:path";
+import { isAffectedManifest, manifestImpact } from "./affected-manifests.ts";
+import type { ManifestChange } from "./affected-manifests.ts";
 import { ciContractPath } from "./ci-checks-contract.ts";
 import { plantArgs } from "./plant-judge.ts";
 import type { ExpectedFinding, Plant, PlantRun } from "./plant-judge.ts";
@@ -399,6 +401,8 @@ export interface AffectedInput {
   readonly plants: readonly AffectedPlant[];
   readonly gates: readonly string[];
   readonly changed: readonly string[];
+  readonly manifestChanges?: ReadonlyMap<string, ManifestChange>;
+  readonly rootVitestModified?: boolean;
 }
 
 /** Why a path selects the full set. */
@@ -409,12 +413,38 @@ export type Affected = { readonly full: { readonly path: string; readonly reason
 
 /** An element path (operator round 3, O3-01): the element source or the element manifest, which most manifest plants embed. */
 const elementPath = /^packages\/elements\/(?:src\/|custom-elements\.json$)/;
+const publishedPackage = /^packages\/(?:elements|tokens|styles)\//;
+const publishedDocs = /^packages\/(?:elements|tokens|styles)\/(README|CHANGELOG)\.md$/;
+const vitestReaders = ["typecheck", "lint", "unit-tests", "mutation"];
+const elementsExportReaders = [...vitestReaders, "manifest", "storybook-build", "visual", "axe"];
+// Stryker disable next-line ArrayDeclaration: equivalent, the replacement sentinel is neither a registered gate ID nor a gate/case Plant name.
+const noAffectedPlants: readonly string[] = [];
 
 /**
  * The plants a path that is not a no-plant path selects, or the reason it selects the full set (plan.md *Path classes*
  * 2 to 6, tried in order).
  */
 function pathPlants(path: string, input: AffectedInput): readonly string[] | FullReason {
+  const families = (ids: readonly string[]): string[] => input.plants.filter(({ name }) => ids.some((id) => name.startsWith(`${id}/`))).map(({ name }) => name);
+  const releaseFamilies = (required: readonly string[], other: readonly string[] = noAffectedPlants): readonly string[] | FullReason => {
+    if (required.some((id) => !input.plants.some(({ name }) => name.startsWith(`${id}/`)))) return "not mapped";
+    return families([...required, ...other]);
+  };
+  const pack = input.gates.includes("pack-contents") ? ["pack-contents"] : [];
+  const docs = publishedDocs.exec(path)?.[1];
+  if (docs !== undefined) {
+    const readiness = docs === "CHANGELOG" && input.gates.includes("release-readiness") ? ["release-readiness"] : [];
+    return releaseFamilies([...pack, ...readiness]);
+  }
+  if (noPlantPath(path)) return noAffectedPlants;
+  if (path === "vitest.config.ts" && input.rootVitestModified === true) return families(vitestReaders);
+  if (isAffectedManifest(path)) {
+    const impact = manifestImpact(path, input.manifestChanges?.get(path));
+    if (impact === "formatting") return noAffectedPlants;
+    if (impact === "description") return publishedPackage.test(path) ? releaseFamilies(pack) : noAffectedPlants;
+    if (impact === "elements-exports") return releaseFamilies(pack, elementsExportReaders);
+    return "not mapped";
+  }
   const names = input.plants.map((plant) => plant.name);
   if (path === ".github/workflows/ci.yml" || path === ciContractPath
     || /^gates\/plants\/plants\/pass-matching\/(?:gates\.json|ci\.yml|ci-checks\.md)$/.test(path)) {
@@ -454,7 +484,6 @@ function pathPlants(path: string, input: AffectedInput): readonly string[] | Ful
 export function affectedPlants(input: AffectedInput): Affected {
   const by = new Map<string, string>();
   for (const path of input.changed) {
-    if (noPlantPath(path)) continue;
     const selected = pathPlants(path, input);
     if (typeof selected === "string") return { full: { path, reason: selected } };
     for (const name of selected) if (!by.has(name)) by.set(name, path);
