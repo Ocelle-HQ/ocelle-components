@@ -149,12 +149,12 @@ function readUpload(pins: FirstUseProducerPins, window: Window, log: string): Up
   const start = rows.findIndex(({ text }) => text === opening);
   const openingLine = rows[start];
   if (openingLine === undefined || !inUpload(openingLine.time, window) || rows.findLastIndex(({ text }) => text === opening) !== start) return undefined;
-  const groupEnd = rows.findIndex(({ text }, index) => index > start && text === "##[endgroup]");
+  const following = rows.slice(start + 1);
+  const groupEnd = following.findIndex(({ text }) => text === "##[endgroup]");
   const input = `  name: ${pins.artifactName}`;
-  if (groupEnd <= start || rows.slice(start + 1, groupEnd).filter(({ text }) => text === input).length !== 1) return undefined;
-  const next = rows.findIndex(({ text }, index) => index > start && text.startsWith("##[group]Run "));
-  if (next !== -1 && next <= groupEnd) return undefined;
-  const output = rows.slice(groupEnd + 1, next === -1 ? undefined : next).filter(({ time }) => inUpload(time, window));
+  if (groupEnd === -1 || following.slice(0, groupEnd).filter(({ text }) => text === input).length !== 1) return undefined;
+  const next = following.findIndex(({ text }) => text.startsWith("##[group]Run "));
+  const output = following.slice(groupEnd + 1, next === -1 ? undefined : next).filter(({ time }) => inUpload(time, window));
   const finalMessage = " has been successfully uploaded! Final size is ";
   const prefix = `Artifact ${pins.artifactName}${finalMessage}`;
   const ends = output.filter(({ text }) => text.startsWith("Artifact ") && text.includes(finalMessage));
@@ -162,7 +162,7 @@ function readUpload(pins: FirstUseProducerPins, window: Window, log: string): Up
   const [end] = ends;
   const [digestLine] = digests;
   if (end === undefined || !end.text.startsWith(prefix) || digestLine === undefined || ends.length !== 1 || digests.length !== 1
-    || digestLine.time > end.time || output.indexOf(digestLine) >= output.indexOf(end)) return undefined;
+    || digestLine.time > end.time || !output.includes(end, output.indexOf(digestLine))) return undefined;
   const match = /^(\d+) bytes\. Artifact ID is (\d+)$/.exec(end.text.slice(prefix.length));
   const hash = /^SHA256 digest of uploaded artifact is ([0-9a-f]{64})$/.exec(digestLine.text)?.[1];
   const bytes = Number(match?.[1]);
@@ -185,13 +185,14 @@ function readMember(archive: Buffer): Buffer | undefined {
   const localHeader = 30;
   const centralHeader = 46;
   const end = archive.length - 22;
+  const centralSize = centralHeader + memberName.length;
+  const central = end - centralSize;
   const u16 = (at: number) => archive.readUInt16LE(at);
   const u32 = (at: number) => archive.readUInt32LE(at);
-  if (end < localHeader || u32(end) !== 0x06054b50 || u32(end + 4) !== 0 || u16(end + 8) !== 1
+  // The caller handles truncated reads. The fixed directory size locates its sole entry.
+  if (u32(end) !== 0x06054b50 || u32(end + 4) !== 0 || u16(end + 8) !== 1
     || u16(end + 10) !== 1 || u16(end + 20) !== 0) return undefined;
-  const central = u32(end + 16);
-  const centralSize = centralHeader + memberName.length;
-  if (central < localHeader + memberName.length || central + centralSize !== end || u32(end + 12) !== centralSize
+  if (u32(end + 16) !== central || u32(end + 12) !== centralSize
     || u32(central) !== 0x02014b50 || u32(central + 30) !== 0 || u16(central + 34) !== 0 || u32(central + 42) !== 0
     || u16(central + 28) !== memberName.length || !archive.subarray(central + centralHeader, end).equals(memberName)
     || (u16(central + 4) >>> 8) !== 3 || (u32(central + 38) >>> 16 & 0o170000) !== 0o100000) return undefined;
