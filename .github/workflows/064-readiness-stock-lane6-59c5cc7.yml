@@ -1,0 +1,109 @@
+name: Tooltip readiness stock Mutation lane 6 diagnostic
+
+'on':
+  push:
+    branches: [ci/064-readiness-stock-lane6-59c5cc7]
+
+permissions:
+  contents: read
+
+jobs:
+  readiness:
+    name: Tooltip readiness scoped stock Mutation lane 6
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CANDIDATE: 59c5cc738c39453e98a14bfb2055ff3d8a77f8e9
+      CANDIDATE_TREE: aa2122e4cd54e8d7c7589f43c5a1c0a309510ff0
+      PREVIOUS: 6a3847d98d447eb6837491189f2136891d8bc2cf
+      TEST_PATH: packages/elements/test/tooltip.test.ts
+      TEST_BLOB: 784ec8dc477a1d47ed61e14798b0556a9a87025e
+      MAIN: 2960e21623555391c151d3d39ec382b2e0da8580
+      PHASE_BASE: a71681895a15b788b7b8e1df75839f2b0fcc76d2
+      SELECTOR: packages/elements/src/tooltip-button.ts:31-47
+      PLAN_SHA256: 1beb65dd74754a9ad4938ba881fd23a14194c5aaf608050952c7702a3e25cd82
+      SOURCE_DIFF_SHA256: 79eb99e27e4f5ec0021a4edfbfcd5a9f49ac877ecf452ced6c455aa5dd480b1f
+      WORKFLOW_PATH: .github/workflows/064-readiness-stock-lane6-59c5cc7.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 59c5cc738c39453e98a14bfb2055ff3d8a77f8e9
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Admit exact test-only candidate and historical Phase 1 base
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-readiness-stock"
+          mkdir -p "$receipts"
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/ci/064-readiness-stock-lane6-59c5cc7
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test "$(git rev-list --parents -n1 "$CANDIDATE")" = "$CANDIDATE $PREVIOUS"
+          test "$(git rev-list --parents -n1 "$GITHUB_SHA")" = "$GITHUB_SHA $CANDIDATE"
+          test "$(git diff --name-status "$CANDIDATE" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          test "$(git diff --name-status "$PREVIOUS" "$CANDIDATE")" = "$(printf 'M\t%s' "$TEST_PATH")"
+          test "$(git rev-parse "$CANDIDATE:$TEST_PATH")" = "$TEST_BLOB"
+          test "$(cat specs/064-tooltip-button-trigger/reviews/phase-1/base.sha)" = "$PHASE_BASE"
+          test "$(cat specs/064-tooltip-button-trigger/reviews/phase-1/replay-upstream.sha)" = "$MAIN"
+          git merge-base --is-ancestor "$MAIN" HEAD
+          git merge-base --is-ancestor "$PHASE_BASE" HEAD
+          test -z "$(git status --porcelain)"
+          printf '%s\t%s\n' candidate "$CANDIDATE" tree "$CANDIDATE_TREE" previous "$PREVIOUS" test "$TEST_PATH" test_blob "$TEST_BLOB" phase_base "$PHASE_BASE" main "$MAIN" selector "$SELECTOR" carrier "$GITHUB_SHA" run "$GITHUB_RUN_ID" attempt "$GITHUB_RUN_ATTEMPT" > "$receipts/identity.tsv"
+
+      - uses: ./.github/actions/setup
+
+      - name: Verify unchanged raw Phase 1 ranges and stock lane 6 plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-readiness-stock"
+          paths=(packages/elements/src/ocelle-button.ts packages/elements/src/ocelle-tooltip.ts packages/elements/src/tooltip-button.ts)
+          test "$(node --version)" = "v$(cat .node-version)"
+          test "$(pnpm --version)" = "$(node --print 'require("./package.json").packageManager.split("@")[1]')"
+          git diff --unified=0 --no-color --no-ext-diff "$MAIN" -- "${paths[@]}" > "$receipts/current-main-owned.patch"
+          git diff --unified=0 --no-color --no-ext-diff "$PHASE_BASE" -- "${paths[@]}" > "$receipts/historical-phase-owned.patch"
+          cmp "$receipts/current-main-owned.patch" "$receipts/historical-phase-owned.patch"
+          printf '%s  %s\n' "$SOURCE_DIFF_SHA256" "$receipts/current-main-owned.patch" | sha256sum -c --status
+          node gates/bin/mutation.ts --base "$MAIN" --plan > "$receipts/stock-plan.json" 2> "$receipts/stock-plan.stderr"
+          printf '%s  %s\n' "$PLAN_SHA256" "$receipts/stock-plan.json" | sha256sum -c --status
+          jq -e --arg selector "$SELECTOR" 'length == 6 and .[5].files == $selector and .[5].lines == 17' "$receipts/stock-plan.json"
+          printf '%s\n' "$SELECTOR" > "$receipts/selector.txt"
+          test -z "$(git status --porcelain)"
+
+      - name: Run stock Mutation for only lane 6
+        timeout-minutes: 135
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-readiness-stock"
+          status=0
+          pnpm run gate:mutation -- --base "$PHASE_BASE" --files "$SELECTOR" > "$receipts/mutation.stdout" 2> "$receipts/mutation.stderr" || status=$?
+          printf '%s\n' "$status" > "$receipts/mutation.exit"
+          cat "$receipts/mutation.stdout" "$receipts/mutation.stderr"
+          test -z "$(git status --porcelain)"
+          test "$status" = 0
+
+      - name: Seal the available diagnostic evidence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-readiness-stock"
+          mkdir -p "$receipts"
+          printf '%s\n' "$(git rev-parse HEAD)" > "$receipts/final-head.txt"
+          git status --porcelain > "$receipts/final-status.txt"
+          printf '%s\n' 'Scoped advisory comparison of lane 6 only. This run does not satisfy phase or required PR gates.' > "$receipts/scope.txt"
+          cd "$receipts"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          test ! -s final-status.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tooltip-064-readiness-stock-lane6
+          path: ${{ runner.temp }}/tooltip-readiness-stock
+          if-no-files-found: error
