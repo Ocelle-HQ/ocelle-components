@@ -1,0 +1,161 @@
+name: Issue 66 advisory typed receipt
+
+on:
+  push:
+    branches: [ci/066-f13d-runner-survivors]
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  ADVISORY_REF: refs/heads/ci/066-f13d-runner-survivors
+  READER_FILE: .github/workflows/affected-066-advisory-runner-survivors.yml
+  SOURCE_CARRIER: b2ee6382e94fe44395b11c56806b007596bce26b
+  SOURCE_WORKFLOW_BLOB: f81a62582716e51e20be8c83242e285dcb37a944
+  SOURCE_WORKFLOW_FILE: .github/workflows/affected-066-advisory-runner-locality.yml
+  SOURCE_RUN: '47833782865'
+  SUBJECT: e79439ac85899b85ae83bc192e2a95426de54fe3
+  SUBJECT_TREE: 38bcf08a4bd53f749b547595bd87fd771678fb8f
+  BASE: f13d1024bc9dd61992de98ef982a340116954dee
+  EXPECTED_TRIAL_PLAN: '[{"files":"gates/bin/plants.ts:11-677","lines":30},{"files":"gates/bin/plants.ts:678-707","lines":30},{"files":"gates/bin/plants.ts:708-737","lines":30},{"files":"gates/bin/plants.ts:738-767","lines":30},{"files":"gates/bin/plants.ts:768-833,gates/lib/affected-manifests.ts:1-30","lines":34},{"files":"gates/lib/affected-manifests.ts:31-60","lines":30},{"files":"gates/lib/affected-manifests.ts:61-90","lines":30},{"files":"gates/lib/affected-manifests.ts:91-120","lines":30},{"files":"gates/lib/affected-manifests.ts:121-134,gates/lib/plant-runner.ts:7-445","lines":44},{"files":"gates/lib/plant-runner.ts:446-447","lines":2}]'
+  EXPECTED_ARCHIVES: '[{"lane":"runner-localized","selector":"gates/lib/affected-manifests.ts:121-134,gates/lib/plant-runner.ts:7-445","exit":1,"mutants":123,"elapsed":375965,"artifact":16066213933,"sha256":"708225c1c98e7b3c516a9f9256a35cac2eb9b5acf2881b83d1a470f75dea1c8a","size":7344}]'
+
+jobs:
+  read:
+    name: Verify and read exact reports
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.event.created && !github.event.deleted && !github.event.forced && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit read-only carrier
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "$ADVISORY_REF"
+          test "$(git rev-parse HEAD^)" = "$SOURCE_CARRIER"
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' "$READER_FILE")"
+          test "$(git rev-parse "$SOURCE_CARRIER:$SOURCE_WORKFLOW_FILE")" = "$SOURCE_WORKFLOW_BLOB"
+      - name: Download only the pinned localized report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: '16066213933'
+          run-id: '47833782865'
+          repository: Ocelle-HQ/ocelle-components
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-timing-archives
+          skip-decompress: true
+          digest-mismatch: error
+      - name: Verify archive and seal, then print bounded typed rows
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          from collections import Counter
+          import hashlib
+          import json
+          import math
+          import os
+          from pathlib import Path
+          import re
+          from zipfile import ZipFile
+
+          def require(condition, reason):
+              if not condition:
+                  raise ValueError(reason)
+
+          def digest(raw):
+              return hashlib.sha256(raw).hexdigest()
+
+          pinned = json.loads(os.environ["EXPECTED_ARCHIVES"])
+          root = Path(os.environ["RUNNER_TEMP"]) / "exact-timing-archives"
+          zips = [file for file in root.rglob("*") if file.is_file() and not file.is_symlink()]
+          require(len(zips) == 1, "wrong number of downloaded archives")
+          archives = {}
+          for file in zips:
+              require(file.stat().st_size <= 16_384, "unexpected artifact size")
+              raw = file.read_bytes()
+              actual_digest = digest(raw)
+              require(actual_digest not in archives, "duplicate downloaded archive")
+              archives[actual_digest] = (file, len(raw))
+
+          allowed_members = {"summary.json", "stock-plan.json", "typed-mutants.json", "SHA256SUMS"}
+          allowed_statuses = {"Killed", "Survived", "Timeout", "NoCoverage", "CompileError", "RuntimeError", "Ignored"}
+          for expected in pinned:
+              archive_by_digest = archives.get(expected["sha256"])
+              require(archive_by_digest is not None, "archive digest disagrees with provider pin")
+              file, size = archive_by_digest
+              require(size == expected["size"], "archive size disagrees with provider pin")
+              with ZipFile(file) as archive:
+                  members = archive.infolist()
+                  require(len(members) == len(allowed_members) and {item.filename for item in members} == allowed_members,
+                          "wrong members in sealed artifact")
+                  require(sum(item.file_size for item in members) <= 512_000, "oversize sealed receipt")
+                  raw_members = {item.filename: archive.read(item) for item in members}
+              expected_seal = {}
+              for line in raw_members["SHA256SUMS"].decode("utf-8").splitlines():
+                  matched = re.fullmatch(r"([a-f0-9]{64})  (?:\./)?([a-z-]+\.json)", line)
+                  require(matched is not None and matched[2] not in expected_seal, "invalid or repeated seal line")
+                  expected_seal[matched[2]] = matched[1]
+              require(set(expected_seal) == allowed_members - {"SHA256SUMS"}, "seal member mismatch")
+              require(all(digest(raw_members[name]) == value for name, value in expected_seal.items()),
+                      "receipt content does not match seal")
+
+              summary = json.loads(raw_members["summary.json"])
+              plan = json.loads(raw_members["stock-plan.json"])
+              mutants = json.loads(raw_members["typed-mutants.json"])
+              require(summary["advisoryOnly"] is True and summary["run"] == int(os.environ["SOURCE_RUN"]) and
+                      summary["attempt"] == 1 and summary["carrier"] == os.environ["SOURCE_CARRIER"] and
+                      summary["workflowBlob"] == os.environ["SOURCE_WORKFLOW_BLOB"] and
+                      summary["checkout"] == os.environ["SUBJECT"] and summary["tree"] == os.environ["SUBJECT_TREE"] and
+                      summary["base"] == os.environ["BASE"] and summary["selectorId"] == expected["lane"] and
+                      summary["selector"] == expected["selector"] and summary["gateExit"] == expected["exit"] and
+                      summary["elapsedMs"] == expected["elapsed"] and summary["mainMovedAfterAdmission"] is False,
+                      "receipt pins do not match exact timing lane")
+              require(plan == json.loads(os.environ["EXPECTED_TRIAL_PLAN"]) and
+                      sum(row == {"files": expected["selector"], "lines": summary["plannedLines"]} for row in plan) == 1,
+                      "stock plan or exact row differs from trial pin")
+              require(summary["planSha256"] == expected_seal["stock-plan.json"] and
+                      summary["report"]["typedMutantsSha256"] == expected_seal["typed-mutants.json"],
+                      "typed report or stock plan not bound by summary")
+              line_scopes = {}
+              for entry in expected["selector"].split(","):
+                  path, separator, bounds = entry.partition(":")
+                  line_scopes[path] = tuple(map(int, bounds.split("-"))) if separator else None
+
+              def bounded_row(row):
+                  file = row["file"]
+                  scope = line_scopes.get(file)
+                  start, end = row["start"], row["end"]
+                  require(file in line_scopes and len(start) == len(end) == 2 and
+                          all(type(point) is int for point in start + end) and
+                          start[0] > 0 and end[0] > 0 and start[1] >= 0 and end[1] >= 0 and start <= end and
+                          (scope is None or start[0] <= scope[1] and end[0] >= scope[0]), "out-of-range typed source span")
+                  require(type(row["id"]) is int and 0 <= row["id"] < 100_000 and
+                          isinstance(row["mutator"], str) and re.fullmatch(r"[A-Za-z0-9]{1,64}", row["mutator"]) and
+                          row["status"] in allowed_statuses and (row["static"] is None or type(row["static"]) is bool),
+                          "unknown typed status or mutator")
+                  for key in ("coveredTests", "testsCompleted", "durationMs"):
+                      val = row[key]
+                      require(val is None or (type(val) in (int, float) and math.isfinite(val) and val >= 0),
+                              "invalid typed test or duration count")
+                  return {key: row[key] for key in ("id", "file", "mutator", "start", "end", "status",
+                                                   "static", "coveredTests", "testsCompleted", "durationMs")}
+
+              require(len(mutants) == expected["mutants"] == summary["report"]["mutants"],
+                      "wrong number of typed report rows")
+              rows = [bounded_row(row) for row in mutants]
+              observed_statuses = dict(Counter(row["status"] for row in rows))
+              require(observed_statuses == summary["report"]["statuses"], "typed statuses disagree with summary")
+              survivors = [row for row in rows if row["status"] == "Survived"]
+              require(len(survivors) == 4, "expected exactly four localized-scope survivors")
+              result = {"survivors": sorted(survivors, key=lambda row: (row["start"], row["id"]))}
+
+              print(json.dumps({"artifact": expected["artifact"], "digest": expected["sha256"], "lane": expected["lane"],
+                                "stockElapsedMs": expected["elapsed"], "stockGateExit": expected["exit"],
+                                "statuses": observed_statuses, **result}, sort_keys=True))
+          PY
