@@ -60,7 +60,7 @@ function fingerprintTemplate(root: string): string {
     size += length;
     if (size > maxBytes) throw new Error("Git fixture template exceeds its byte limit");
     const bytes = readFileSync(path);
-    expect(bytes.length).toBe(length);
+    if (bytes.length !== length) throw new Error("Git fixture file size changed during fingerprinting");
     hash.update(JSON.stringify([name, length])).update(bytes);
   }
   return hash.digest("hex");
