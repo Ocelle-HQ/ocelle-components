@@ -1,0 +1,49 @@
+name: Op 071 advisory path-order fix
+on:
+  push:
+    branches: [ci/111-op071-sonar-path-order]
+permissions:
+  contents: read
+env:
+  SUBJECT: 3286f04cb9439415a8c962acbc5fd597806b0820
+  SUBJECT_TREE: c21eaa80def81ae806179e2f4dcc10d2d57e0540
+  PR_HEAD: 42ffe90ef73f3e8ba3d0fc51e7f14414c5b52099
+  RUNNER_BLOB: ed11ec95aaca68e9d28136a554331cf74adfdaa2
+  WORKFLOW_PATH: .github/workflows/op-071-sonar-path-order.yml
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the exact source candidate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $SUBJECT"
+          test "$(git rev-list --parents -1 "$SUBJECT")" = "$SUBJECT $PR_HEAD"
+          test "$(git rev-parse "$SUBJECT^{tree}")" = "$SUBJECT_TREE"
+          test "$(git rev-parse "$SUBJECT:gates/bin/story-evidence.ts")" = "$RUNNER_BLOB"
+          test "$(git diff --name-status "$PR_HEAD" "$SUBJECT")" = "$(printf 'M\tgates/bin/story-evidence.ts')"
+          git diff "$PR_HEAD" "$SUBJECT" -- gates/bin/story-evidence.ts
+          test "$(git diff --name-status "$SUBJECT" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          git checkout --detach "$SUBJECT"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - uses: ./.github/actions/setup
+        id: setup
+      - name: Run focused replay tests
+        if: always() && !cancelled() && steps.setup.outcome == 'success'
+        run: >-
+          pnpm exec vitest run --config vitest.mutation.config.ts --project gates
+          gates/test/story-replay-admission.test.ts gates/test/story-replay-resolution.test.ts
+          gates/test/story-phase.test.ts gates/test/story-replay.test.ts
+      - name: Run Code lint
+        if: always() && !cancelled() && steps.setup.outcome == 'success'
+        run: pnpm run gate:lint
+      - name: Run Typecheck
+        if: always() && !cancelled() && steps.setup.outcome == 'success'
+        run: pnpm run gate:typecheck
