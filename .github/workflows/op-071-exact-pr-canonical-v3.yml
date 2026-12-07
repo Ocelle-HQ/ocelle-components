@@ -1,0 +1,217 @@
+name: Op 071 advisory canonical replay with local feature pointer
+
+on:
+  push:
+    branches: [ci/111-op071-exact-pr-canonical-v3]
+
+permissions:
+  contents: read
+
+env:
+  BASE: f13d1024bc9dd61992de98ef982a340116954dee
+  PR_HEAD: 9ca51a08e90230cff70b64953d90d4a78379089b
+  SUBJECT: 68d79773620f4cdf7d7e607653681bf5816e3ba8
+  SUBJECT_TREE: 1a2c9a9d2678892c31b1e243969775abdbba9c94
+  PHASE_BASE: 83cc294991d90013517966ae59a42c777e1c53dc
+  RED_PHASE: 4222073b95bc54cbb382c05586d8a14402767dee
+  PHASE_PARENT: 3fd6df8b0de634ebff143c82e48e9cf46b9afc44
+  PHASE_RED_TREE: dea5d48e66bd93530cf2038f3bd757cd32917c19
+  RED_FIX: f8e9f7c64a76577640ffdb0a7ba6f1b79571e761
+  FIX_PARENT: 041ca882c4db23eb2a01c540f6db9b30bb390d3a
+  FIX_RED_TREE: b2150e892e1fbe0c18202a3d5c48bc1bf61ff291
+  ARCHIVE_PHASE: 54e042802313aa512464edeba0712b0dd439d968
+  ARCHIVE_FIX: a5c151c521ff36a1a82e7c5e2cd58f6f0533a7e5
+  OP_DIRECTORY: ops/071-reviewed-fix-parent-replay
+  WORKFLOW_PATH: .github/workflows/op-071-exact-pr-canonical-v3.yml
+
+jobs:
+  canonical:
+    name: Advisory exact integrated Phase 1 replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Admit exact checkout and archived producer objects
+        id: admit
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REF" = refs/heads/ci/111-op071-exact-pr-canonical-v3
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $SUBJECT"
+          test "$(git rev-list --parents -1 "$SUBJECT")" = "$SUBJECT $BASE $PR_HEAD"
+          test "$(git rev-parse "$SUBJECT^{tree}")" = "$SUBJECT_TREE"
+          test "$(git rev-parse "$PR_HEAD^{tree}")" = "$SUBJECT_TREE"
+          test "$(git diff --name-status "$SUBJECT" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          test "$(git rev-list --parents -1 "$RED_PHASE")" = "$RED_PHASE $PHASE_PARENT"
+          test "$(git rev-parse "$RED_PHASE^{tree}")" = "$PHASE_RED_TREE"
+          test "$(git rev-list --parents -1 "$RED_FIX")" = "$RED_FIX $FIX_PARENT"
+          test "$(git rev-parse "$RED_FIX^{tree}")" = "$FIX_RED_TREE"
+          for producer in "$RED_PHASE" "$RED_FIX"; do
+            git merge-base --is-ancestor "$producer" "$SUBJECT"
+            author=$(git show -s --format='%an <%ae>' "$producer")
+            git show -s --format='%(trailers:key=Signed-off-by,valueonly,unfold)' "$producer" | grep -Fx -- "$author" >/dev/null
+          done
+          git merge-base --is-ancestor "$PHASE_BASE" "$SUBJECT"
+          git merge-base --is-ancestor "$RED_PHASE" "$ARCHIVE_PHASE"
+          git merge-base --is-ancestor "$RED_FIX" "$ARCHIVE_FIX"
+          archive_root=refs/heads/archive/codex/backlog-handoff-2026-12-04
+          printf '%s\t%s\n' "$BASE" refs/heads/main "$PR_HEAD" refs/heads/codex/111-reviewed-fix-parent-replay \
+            "$SUBJECT" refs/pull/149/merge "$GITHUB_SHA" "$GITHUB_REF" \
+            "$ARCHIVE_PHASE" "$archive_root/111-op071-first-red" \
+            "$ARCHIVE_FIX" "$archive_root/111-op071-fix1-first-red" \
+            | LC_ALL=C sort > "$RUNNER_TEMP/exact-refs"
+          git ls-remote origin refs/heads/main refs/heads/codex/111-reviewed-fix-parent-replay refs/pull/149/merge "$GITHUB_REF" \
+            "$archive_root/111-op071-first-red" "$archive_root/111-op071-fix1-first-red" \
+            | LC_ALL=C sort | tee "$RUNNER_TEMP/initial-refs" | cmp - "$RUNNER_TEMP/exact-refs"
+          git checkout --detach "$SUBJECT"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse refs/remotes/origin/main)" = "$BASE"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          printf 'Integrated replay checkout %s tree %s base %s\n' "$SUBJECT" "$SUBJECT_TREE" "$BASE"
+      - uses: ./.github/actions/setup
+      - name: Pin integrated main through the stock phase command
+        run: |
+          set -euo pipefail
+          stock=.specify/extensions/story/scripts
+          phase="$OP_DIRECTORY/reviews/phase-1"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(cat "$phase/base.sha")" = "$PHASE_BASE"
+          printf 'phase %s\nfix-1 %s\n' "$RED_PHASE" "$RED_FIX" | cmp - "$phase/red-commits"
+          test ! -e "$phase/replay-resolutions.json"
+          test ! -e "$phase/replay-upstream.sha"
+          test ! -e reports/story-evidence
+          unset SPECIFY_FEATURE SPECIFY_FEATURE_DIRECTORY SPECIFY_FEATURE_NO_PERSIST
+          feature_pointer=.specify/feature.json
+          test ! -e "$feature_pointer"
+          test ! -L "$feature_pointer"
+          test -z "$(git ls-files -- "$feature_pointer")"
+          git check-ignore -q -- "$feature_pointer"
+          jq -cn --arg dir "$OP_DIRECTORY" '{feature_directory: $dir}' > "$RUNNER_TEMP/expected-feature-pointer"
+          cp "$RUNNER_TEMP/expected-feature-pointer" "$feature_pointer"
+          bash "$stock/base.sh" 1 --with-main "$BASE"
+          cmp "$feature_pointer" "$RUNNER_TEMP/expected-feature-pointer"
+          test "$(cat "$phase/replay-upstream.sha")" = "$BASE"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git worktree list --porcelain > "$RUNNER_TEMP/starting-worktrees"
+          printf 'Stock temporary replay-upstream pin %s for %s\n' "$BASE" "$SUBJECT"
+      - name: Run stock cold Phase 1 replay and verify exact archived assertions
+        id: replay
+        run: |
+          set -euo pipefail
+          stock=.specify/extensions/story/scripts
+          phase="$OP_DIRECTORY/reviews/phase-1"
+          unset SPECIFY_FEATURE SPECIFY_FEATURE_DIRECTORY SPECIFY_FEATURE_NO_PERSIST
+          cmp .specify/feature.json "$RUNNER_TEMP/expected-feature-pointer"
+          stock_exit=0
+          bash "$stock/tdd-check.sh" 1 > "$RUNNER_TEMP/canonical.stdout" 2> "$RUNNER_TEMP/canonical.stderr" || stock_exit=$?
+          printf 'stock_tdd_exit=%s stdout_bytes=%s stderr_bytes=%s\n' "$stock_exit" \
+            "$(wc -c < "$RUNNER_TEMP/canonical.stdout")" "$(wc -c < "$RUNNER_TEMP/canonical.stderr")"
+          if cmp -s "$RUNNER_TEMP/canonical.stdout" "$phase/tdd-check.json"; then
+            jq -c '
+              def bounded:
+                if type == "string" then
+                  gsub("[[:cntrl:]]+"; " ") |
+                  gsub("(https?://|ssh://)[^[:space:]]+"; "<url>") |
+                  gsub("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+"; "<email>") |
+                  gsub("(/[^[:space:]\"<>:]+)+"; "<path>") | .[:240]
+                else null end;
+              def lane:
+                if . == null then null
+                else {status: .evidence.status, resumed, selected_count: (.selected | length),
+                  diagnostic: (.evidence.problem | bounded)}
+                end;
+              {phase, status, base, head, replay_upstream,
+                problems: ((.problems // []) | if type == "array" then map(bounded)[:4] else [] end),
+                red: [.red_commits[] | {label, sha, exit_code, resumed}],
+                base_lane: (.focused.base | lane), head_lane: (.focused.head | lane),
+                fix_lanes: [.focused.fixes[] | {label, result: lane}]}
+            ' "$phase/tdd-check.json"
+          fi
+          test "$stock_exit" = 0
+          test ! -s "$RUNNER_TEMP/canonical.stderr"
+          cmp "$RUNNER_TEMP/canonical.stdout" "$phase/tdd-check.json"
+          git worktree list --porcelain | cmp - "$RUNNER_TEMP/starting-worktrees"
+          jq -e --arg head "$SUBJECT" --arg main "$BASE" --arg phaseBase "$PHASE_BASE" \
+            --arg redPhase "$RED_PHASE" --arg redFix "$RED_FIX" --arg baseFix "$FIX_PARENT" \
+            --arg file "gates/test/integration/story-fix-parent-resolution.test.ts" \
+            --arg title "replays one exact reviewed fix-parent conflict without altering the ordinary stock refusal" '
+              def cold: .resumed == false and (.input | type == "string" and test("^[0-9a-f]{64}$"));
+              def assertion($text; $line):
+                .evidence.status == "red" and
+                .evidence.assertions == [.evidence.assertions[0]] and
+                (.evidence.assertions[0] |
+                  .file == $file and .project == "gates-integration" and .test == $title and
+                  .source.text == $text and .source.occurrence == 1 and .source.line == $line);
+              .phase == "1" and .status == "pass" and .head == $head and .base == $phaseBase and
+              .replay_upstream == $main and .problems == [] and
+              .final_tests_on_base_exit == 1 and .final_tests_on_scaffold_exit == null and .head_exit == 0 and
+              (.red_commits | length == 2) and
+              (.red_commits[0] | .label == "phase" and .sha == $redPhase and .exit_code == 1 and cold and
+                assertion("expect({ admitted, checkedFix }).toMatchObject({"; 200)) and
+              (.red_commits[1] | .label == "fix-1" and .sha == $redFix and .exit_code == 1 and cold and
+                assertion("expect({ report, fixLog }).toMatchObject({"; 354)) and
+              (.focused.base | cold and assertion("expect({ admitted, checkedFix }).toMatchObject({"; 200)) and
+              (.focused.fixes | length == 1) and
+              (.focused.fixes[0] | .label == "fix-1" and .base == $baseFix and cold and
+                assertion("expect({ report, fixLog }).toMatchObject({"; 354)) and
+              (.focused.head | cold and .evidence.status == "green" and
+                (.selected | any(.project == "gates-integration" and .file == $file)) and
+                (.selected | map(.file) as $files | all([
+                  "gates/test/story-phase.test.ts", "gates/test/story-replay-admission.test.ts",
+                  "gates/test/story-replay-resolution.test.ts", "gates/test/story-replay.test.ts"
+                ][]; . as $test | $files | index($test) != null)))
+            ' "$phase/tdd-check.json"
+          printf '%s\n' \
+            "$phase/check-final-tests-on-base.log" "$phase/check-final-tests-on-fix-1-base.log" \
+            "$phase/check-head.log" "$phase/check-red-fix-1.log" "$phase/check-red-phase.log" "$phase/tdd-check.json" \
+            | LC_ALL=C sort > "$RUNNER_TEMP/allowed-generated"
+          git diff --name-only | LC_ALL=C sort > "$RUNNER_TEMP/observed-generated"
+          test -z "$(comm -23 "$RUNNER_TEMP/observed-generated" "$RUNNER_TEMP/allowed-generated")"
+          test "$(git ls-files --others --exclude-standard)" = "$phase/replay-upstream.sha"
+          mkdir "$RUNNER_TEMP/op-071-canonical-advisory"
+          while IFS= read -r record; do
+            test -f "$record"
+            test "$(wc -c < "$record")" -le 1048576
+            cp "$record" "$RUNNER_TEMP/op-071-canonical-advisory/"
+          done < "$RUNNER_TEMP/allowed-generated"
+          cp "$phase/replay-upstream.sha" "$RUNNER_TEMP/op-071-canonical-advisory/"
+          (
+            cd "$RUNNER_TEMP/op-071-canonical-advisory"
+            sha256sum -- *.log replay-upstream.sha tdd-check.json
+          ) | tee "$RUNNER_TEMP/op-071-canonical-advisory/SHA256SUMS"
+          jq -c '{phase, status, base, head, replay_upstream, replay_base,
+            red_producers: [.red_commits[] | {label, sha, exit_code, resumed}],
+            head_inventory: .focused.head.selected, head_exit}' "$phase/tdd-check.json"
+      - name: Verify unchanged refs and archived source evidence
+        if: always() && !cancelled() && steps.admit.outcome == 'success'
+        run: |
+          set -euo pipefail
+          phase="$OP_DIRECTORY/reviews/phase-1"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test "$(git rev-list --parents -1 HEAD)" = "$SUBJECT $BASE $PR_HEAD"
+          git diff --exit-code HEAD -- "$phase/base.sha" "$phase/red-commits" "$phase/red-phase.log" "$phase/red-fix-1.log"
+          if [[ -f "$RUNNER_TEMP/expected-feature-pointer" ]]; then
+            test ! -L .specify/feature.json
+            cmp .specify/feature.json "$RUNNER_TEMP/expected-feature-pointer"
+            rm -- .specify/feature.json
+          fi
+          archive_root=refs/heads/archive/codex/backlog-handoff-2026-12-04
+          git ls-remote origin refs/heads/main refs/heads/codex/111-reviewed-fix-parent-replay refs/pull/149/merge "$GITHUB_REF" \
+            "$archive_root/111-op071-first-red" "$archive_root/111-op071-fix1-first-red" \
+            | LC_ALL=C sort | tee "$RUNNER_TEMP/terminal-refs" | cmp - "$RUNNER_TEMP/exact-refs"
+      - name: Preserve the redacted stock replay evidence
+        if: success() && steps.replay.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        with:
+          name: op-071-exact-integrated-canonical-replay
+          path: ${{ runner.temp }}/op-071-canonical-advisory
+          if-no-files-found: error
+          retention-days: 7
