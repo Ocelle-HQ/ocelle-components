@@ -1,0 +1,132 @@
+name: Issue 40 native attempt UTF-8 check
+
+on:
+  push:
+    branches: [ci/046-pr148-native-attempt-utf8]
+
+permissions:
+  contents: read
+
+env:
+  ADVISORY_REF: refs/heads/ci/046-pr148-native-attempt-utf8
+  CARRIER_FILE: .github/workflows/046-pr148-native-attempt-utf8.yml
+  PUBLIC_ORIGIN: https://github.com/Ocelle-HQ/ocelle-components.git
+  SUBJECT_REF: refs/heads/codex/40-a2-stdin-verifier
+  PUBLIC_HEAD: cbfcf5c2030616755db483d5cc3d622cb0cff042
+  MAIN_HEAD: f13d1024bc9dd61992de98ef982a340116954dee
+  SUBJECT: 6dc457b2a0a5a0956295dcaf04f032616e46226c
+  SUBJECT_TREE: c028013933a572c38cda1666fa24acdd39ced7ab
+  TEST_PATH: gates/test/mutation-first-use-attempt.test.ts
+  TEST_BLOB: cf81ded82f8c3f8527125685645decb539757157
+  SOURCE_PATH: gates/lib/mutation/first-use-attempt.ts
+  SOURCE_BLOB: 4f4be1935779c7ff6aa41f8b54aefa62d8365b27
+  CONFIG_BLOB: 17893af3f8df99853603ce595573c5b5a46fe60d
+  TEST_NAME: rejects malformed UTF-8 in an otherwise identified job log
+
+jobs:
+  focused:
+    name: Native Gate UTF-8 witness
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.event.created && !github.event.deleted && !github.event.forced && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Admit exact test-only subject and live refs
+        id: admit
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          private="$RUNNER_TEMP/attempt-utf8-native"
+          mkdir "$private" "$private/seal"
+          test "$GITHUB_REF" = "$ADVISORY_REF"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$GITHUB_SHA $SUBJECT"
+          test "$(git diff --name-status "$SUBJECT" HEAD)" = "$(printf 'A\t%s' "$CARRIER_FILE")"
+          test "$(git rev-list --parents -n 1 "$SUBJECT")" = "$SUBJECT $PUBLIC_HEAD"
+          test "$(git diff --name-status "$PUBLIC_HEAD" "$SUBJECT")" = "$(printf 'M\t%s' "$TEST_PATH")"
+          test "$(git rev-parse "$SUBJECT^{tree}")" = "$SUBJECT_TREE"
+          test "$(git rev-parse "$SUBJECT:$TEST_PATH")" = "$TEST_BLOB"
+          test "$(git rev-parse "$SUBJECT:$SOURCE_PATH")" = "$SOURCE_BLOB"
+          test "$(git rev-parse "$SUBJECT:vitest.config.ts")" = "$CONFIG_BLOB"
+
+          printf '%s\t%s\n' "$MAIN_HEAD" refs/heads/main "$PUBLIC_HEAD" "$SUBJECT_REF" "$GITHUB_SHA" "$ADVISORY_REF" |
+            LC_ALL=C sort > "$private/expected-refs"
+          git ls-remote "$PUBLIC_ORIGIN" refs/heads/main "$SUBJECT_REF" "$ADVISORY_REF" |
+            LC_ALL=C sort > "$private/admission-refs"
+          cmp "$private/expected-refs" "$private/admission-refs"
+          git checkout --quiet --detach "$SUBJECT"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+
+      - uses: ./.github/actions/setup
+
+      - name: Run and verify the single ordinary Gate test
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          private="$RUNNER_TEMP/attempt-utf8-native"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+          rc=0
+          pnpm exec vitest run --project gates "$TEST_PATH" --testNamePattern "$TEST_NAME" \
+            --reporter=json --outputFile "$private/vitest.json" > "$private/vitest.stdout" 2> "$private/vitest.stderr" || rc=$?
+          export ATTEMPT_UTF8_RC="$rc"
+          export ATTEMPT_UTF8_PRIVATE="$private"
+          node --input-type=module - <<'JS'
+          import { readFileSync, writeFileSync } from "node:fs";
+          import { join, resolve } from "node:path";
+          const p = process.env;
+          const problems = [];
+          let record;
+          try {
+            record = JSON.parse(readFileSync(join(p.ATTEMPT_UTF8_PRIVATE, "vitest.json"), "utf8"));
+          } catch {
+            problems.push("missing or unreadable native Vitest report");
+          }
+          const entries = Array.isArray(record?.testResults) ? record.testResults : [];
+          const suite = entries.length === 1 && typeof entries[0].name === "string" &&
+            resolve(entries[0].name) === resolve(p.TEST_PATH) ? entries[0] : undefined;
+          const assertions = Array.isArray(suite?.assertionResults) ? suite.assertionResults : [];
+          const wanted = assertions.filter(row => row.title === p.TEST_NAME);
+          const exact = wanted.length === 1 && wanted[0].status === "passed" &&
+            assertions.filter(row => row.status === "passed").length === 1;
+          const exit = Number(p.ATTEMPT_UTF8_RC);
+          if (exit !== 0 || !exact || record?.success !== true || record?.numPassedTests !== 1 || record?.numFailedTests !== 0) {
+            problems.push("the sole named Gate test did not pass");
+          }
+          const status = problems.length === 0 ? "pass" : "fail";
+          const summary = { advisoryOnly: true, status, scope: "native-node-zlib", testProject: "gates",
+            carrier: p.GITHUB_SHA, run: p.GITHUB_RUN_ID, attempt: p.GITHUB_RUN_ATTEMPT,
+            subject: p.SUBJECT, tree: p.SUBJECT_TREE, file: p.TEST_PATH, fixtureBlob: p.TEST_BLOB,
+            sourceBlob: p.SOURCE_BLOB, test: p.TEST_NAME, matchingRows: wanted.length, passedTests: record?.numPassedTests ?? null,
+            vitestExit: exit, node: process.version, zlib: process.versions.zlib, problems };
+          writeFileSync(join(p.ATTEMPT_UTF8_PRIVATE, "seal", "receipt.json"), JSON.stringify(summary, null, 2) + "\n");
+          console.log("Native UTF-8 receipt: " + JSON.stringify(summary));
+          if (problems.length !== 0) process.exitCode = 1;
+          JS
+
+      - name: Confirm ref custody and seal native verdict
+        if: always() && steps.admit.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          private="$RUNNER_TEMP/attempt-utf8-native"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+          git ls-remote "$PUBLIC_ORIGIN" refs/heads/main "$SUBJECT_REF" "$ADVISORY_REF" |
+            LC_ALL=C sort > "$private/completion-refs"
+          cmp "$private/admission-refs" "$private/completion-refs"
+          (cd "$private/seal" && sha256sum receipt.json > SHA256SUMS)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.admit.outcome == 'success'
+        with:
+          name: advisory-attempt-utf8-native
+          path: ${{ runner.temp }}/attempt-utf8-native/seal/
+          if-no-files-found: error
+          retention-days: 7
