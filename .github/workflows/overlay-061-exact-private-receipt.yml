@@ -1,0 +1,297 @@
+name: Overlay 061 private replay receipt verification
+
+on:
+  push:
+    branches: [ci/061-exact-private-receipt-16059801081]
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  READER_REF: refs/heads/ci/061-exact-private-receipt-16059801081
+  READER_FILE: .github/workflows/overlay-061-exact-private-receipt.yml
+  SOURCE_CARRIER: 313f10af9403c5b3ddd9ba24d46bee9e570a85c0
+  SOURCE_TREE: 165ebecf308464cbd76f9654484e81b58cd40b2e
+  SOURCE_WORKFLOW: .github/workflows/overlay-061-exact-private-replay.yml
+  SOURCE_WORKFLOW_BLOB: d9d7f8cc983e0dfdbd4762635dc4aa4aa9a9f257
+
+jobs:
+  verify:
+    name: Verify the exact private replay archive
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.actor == 'MOES-Media' && github.event.created && !github.event.deleted && !github.event.forced && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit the standalone read-only verifier
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "$READER_REF"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$READER_FILE@$READER_REF"
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $SOURCE_CARRIER"
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' "$READER_FILE")"
+          test "$(git rev-parse "$SOURCE_CARRIER^{tree}")" = "$SOURCE_TREE"
+          test "$(git rev-parse "$SOURCE_CARRIER:$SOURCE_WORKFLOW")" = "$SOURCE_WORKFLOW_BLOB"
+      - name: Retrieve exact GitHub source metadata and ancestry
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/exact-061-receipt"
+          mkdir -m 700 -- "$work"
+          api='repos/Ocelle-HQ/ocelle-components'
+          gh api "$api/actions/runs/47815464135" > "$work/run.json"
+          gh api "$api/actions/jobs/146616423488" > "$work/job.json"
+          gh api "$api/actions/artifacts/16059801081" > "$work/artifact.json"
+          gh api "$api/compare/2960e21623555391c151d3d39ec382b2e0da8580...f13d1024bc9dd61992de98ef982a340116954dee?per_page=1" > "$work/main-compare.json"
+      - name: Download the exact original ZIP without extracting it
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: '16059801081'
+          run-id: '47815464135'
+          repository: Ocelle-HQ/ocelle-components
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-061-receipt/download
+          skip-decompress: true
+          digest-mismatch: error
+      - name: Verify the ZIP and emit the bounded replay receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          from hashlib import sha256
+          import json
+          from pathlib import Path
+          import math
+          import os
+          import re
+          from zipfile import ZipFile
+
+
+          def require(condition, reason):
+              if not condition:
+                  raise ValueError(reason)
+
+
+          def digest(raw):
+              return sha256(raw).hexdigest()
+
+
+          def roster(rows):
+              entries = {(row["project"], row["file"]) for row in rows}
+              require(len(entries) == len(rows), "duplicate registered test file")
+              return entries
+
+
+          def assertion(row):
+              require("helper" not in row, "unexpected helper assertion")
+              source = row["source"]
+              return (row["project"], row["file"], row["test"], source["text"],
+                      source["occurrence"], source["line"])
+
+
+          source_run, source_job, artifact_id = 47815464135, 146616423488, 16059801081
+          archive_sha = "5ee78dfef0763d6a8339385b634333c5845731c1caed6071abc859d4984e5b5a"
+          repo = "Ocelle-HQ/ocelle-components"
+          carrier = "313f10af9403c5b3ddd9ba24d46bee9e570a85c0"
+          carrier_ref = "refs/heads/ci/061-exact-private-replay-9c4f98b2"
+          workflow = "d9d7f8cc983e0dfdbd4762635dc4aa4aa9a9f257"
+          workflow_path = ".github/workflows/overlay-061-exact-private-replay.yml"
+          subject = "9c4f98b2270f07bcb48c417858f604dd9ff8513d"
+          tree = "b62acf1c3d9bab29a8d858da47554915d7985205"
+          consumer_tree = "c64d68e8878325d16aa08a188b40b9f6e271c279"
+          main = "2960e21623555391c151d3d39ec382b2e0da8580"
+          observed_main = "f13d1024bc9dd61992de98ef982a340116954dee"
+          public = "1387e580b987f4c4dbfa6b0099fabd6f21cf490e"
+          op = "35289e3389099623d27069a7ef06ad5ae9c49d79"
+          dependency = "f29eb1bba8a1c31810ee3998b68b58db5c3edca4"
+          archive_ref = "2e94feefe08a2b89401f5c45b2b2b28b28b35c51"
+          producer = "a90bd343782edefe569506a103123b597357cec3"
+          base = "1175979de0017f1adb99f4dcf78560187d310079"
+          snapshot = "cba216c60956d4f4f0223b693ca22e015bb0ca1f"
+          claim = "private legacy dependency replay only, zero required CI or landing credit"
+
+          temporary = Path(os.environ["RUNNER_TEMP"]) / "exact-061-receipt"
+          run = json.loads((temporary / "run.json").read_bytes())
+          job = json.loads((temporary / "job.json").read_bytes())
+          artifact = json.loads((temporary / "artifact.json").read_bytes())
+          ancestry = json.loads((temporary / "main-compare.json").read_bytes())
+          require((run["id"], run["run_attempt"], run["event"], run["status"], run["conclusion"],
+                   run["head_sha"], run["head_branch"], run["path"], run["repository"]["full_name"],
+                   run["actor"]["login"]) ==
+                  (source_run, 1, "push", "completed", "success", carrier,
+                   carrier_ref.removeprefix("refs/heads/"), workflow_path, repo, "MOES-Media"),
+                  "wrong official source run")
+          require((job["id"], job["run_id"], job["run_attempt"], job["head_sha"], job["status"],
+                   job["conclusion"]) == (source_job, source_run, 1, carrier, "completed", "success"),
+                  "wrong official source job")
+          passed_steps = {step["name"] for step in job["steps"] if step["conclusion"] == "success"}
+          require({"Bind first push and load the diagnostic verifier",
+                   "Bind the exact private subject and package tree",
+                   "Run and verify the private dependency cold replay"} <= passed_steps,
+                  "missing source admission or execution step")
+          require((artifact["id"], artifact["name"], artifact["size_in_bytes"], artifact["digest"],
+                   artifact["workflow_run"]["id"], artifact["workflow_run"]["head_sha"], artifact["expired"]) ==
+                  (artifact_id, "overlay-061-private-dependency-replay", 7919, "sha256:" + archive_sha,
+                   source_run, carrier, False), "wrong provider artifact metadata")
+          require((ancestry["status"], ancestry["ahead_by"], ancestry["behind_by"],
+                   ancestry["base_commit"]["sha"], ancestry["merge_base_commit"]["sha"], ancestry["url"]) ==
+                  ("ahead", 1, 0, main, main, f"https://api.github.com/repos/{repo}/compare/{main}...{observed_main}"),
+                  "terminal main must be an independently confirmed fast-forward")
+
+          archives = [entry for entry in (temporary / "download").rglob("*")
+                      if entry.is_file() and not entry.is_symlink()]
+          require(len(archives) == 1 and archives[0].stat().st_size == 7919, "wrong ZIP count or size")
+          require(digest(archives[0].read_bytes()) == archive_sha, "provider ZIP digest mismatch")
+          allowed = {
+              "identity.txt", "live-before.tsv", "subject-admitted.tsv", "live-after.tsv",
+              "observed-main.txt", "verified.json", "SHA256SUMS", "tdd-check.json",
+              "check-red-phase.log", "check-final-tests-on-base.log", "check-head.log",
+          }
+          with ZipFile(archives[0]) as replay:
+              entries = replay.infolist()
+              require(len(entries) == len(allowed) and {entry.filename for entry in entries} == allowed
+                      and all(0 < entry.file_size <= 1024**2 for entry in entries), "invalid ZIP members")
+              members = {entry.filename: replay.read(entry) for entry in entries}
+          seal = {}
+          for line in members["SHA256SUMS"].decode("utf-8").splitlines():
+              matched = re.fullmatch(r"([a-f0-9]{64})  ([a-zA-Z0-9._-]+)", line)
+              require(matched is not None and matched[2] not in seal, "malformed or duplicate member seal")
+              seal[matched[2]] = matched[1]
+          require(seal == {name: digest(raw) for name, raw in members.items() if name != "SHA256SUMS"},
+                  "ZIP member seal mismatch")
+          require(not any(prefix in raw for raw in members.values()
+                          for prefix in (b"/home/", b"/root/", b"/tmp/", b"/workspace/", b"\x00")),
+                  "private path or NUL in receipt")
+          require(members["identity.txt"].decode().splitlines() ==
+                  [carrier, workflow, str(source_run), "1", subject, tree, main, public, op, dependency,
+                   archive_ref], "replay identity mismatch")
+          exact_refs = {
+              carrier_ref: carrier,
+              "refs/heads/main": main,
+              "refs/heads/codex/61-overlay-motion-test": public,
+              "refs/heads/codex/61-op069-resume": op,
+              "refs/heads/archive/codex/backlog-handoff-2026-12-04/61-actual-main-readiness": archive_ref,
+          }
+
+
+          def ref_snapshot(refs):
+              return "".join(sorted(f"{oid}\t{ref}\n" for ref, oid in refs.items())).encode()
+
+
+          require(members["live-before.tsv"] == members["subject-admitted.tsv"] == ref_snapshot(exact_refs),
+                  "exact admission ref mismatch")
+          require(members["live-after.tsv"] == ref_snapshot({**exact_refs, "refs/heads/main": observed_main})
+                  and members["observed-main.txt"].decode().splitlines() == [observed_main, "fast-forward"],
+                  "terminal ref snapshot mismatch")
+          summary = json.loads(members["verified.json"])
+          summary_pins = {
+              "status": "pass", "claim": claim, "subject": subject, "tree": tree, "main": main,
+              "observedMainAfter": observed_main, "observedMainRelationship": "fast-forward",
+              "publicHead": public, "dependency": dependency, "archive": archive_ref,
+              "consumerTree": consumer_tree, "base": base, "baseSnapshot": snapshot,
+              "historicalProducer": producer, "assertions": 4,
+          }
+          require(all(summary[key] == value for key, value in summary_pins.items()),
+                  "replay verifier summary identity mismatch")
+
+          report = json.loads(members["tdd-check.json"])
+          require(report["phase"] == "1" and report["status"] == "pass" and report["problems"] == []
+                  and not report.get("deferred_ci"), "canonical report did not complete")
+          require((report["head"], report["base"], report["replay_upstream"], report["replay_base"],
+                   report["head_exit"], report["final_tests_on_base_exit"], report["final_tests_on_scaffold_exit"]) ==
+                  (subject, base, main, snapshot, 0, 1, None), "canonical replay revisions or exit mismatch")
+          require(len(report["red_commits"]) == 1 and report["focused"]["fixes"] == []
+                  and report["focused"].get("scaffold") is None, "canonical replay contains extra roles")
+          red = report["red_commits"][0]
+          require((red["label"], red["sha"], red["exit_code"]) == ("phase", producer, 1),
+                  "missing original signed producer")
+
+          # Normalized assertion sites from committed historical red-phase.log, blob
+          # 3871b112ed338e375b9bce2cfb8ef68c03c9f7ce. Six-file scope from committed
+          # test-scope.txt, blob f42549db28d9c7f14cf8a1fd156f2c33b5cf2df4.
+          historical_sites = {tuple(row) for row in json.loads("[[\"elements-browser\",\"packages/elements/test/browser/overlay-entry-toggle.test.ts\",\"overlay entry rapid-toggle witness, built strict-CSP > dialog: Rapid toggle during the entry, motion on: open false and true in one task: the dialog stays shown, no event, the entry animation runs on (FR-014, R-06)\",\"expect({ observed, recorded }).toEqual({ observed: row.expected, recorded: clean });\",1,33],[\"elements-browser\",\"packages/elements/test/browser/overlay-entry-toggle.test.ts\",\"overlay entry rapid-toggle witness, built strict-CSP > drawer: Rapid toggle during the entry, motion on: open false and true in one task: the dialog stays shown, no event, the entry animation runs on (FR-014, R-06)\",\"expect({ observed, recorded }).toEqual({ observed: row.expected, recorded: clean });\",1,33],[\"elements (chromium)\",\"packages/elements/test/overlay-entry-toggle.test.ts\",\"overlay entry rapid-toggle witness, in process > dialog: Rapid toggle during the entry, motion on: open false and true in one task: the dialog stays shown, no event, the entry animation runs on (FR-014, R-06)\",\"expect(observed).toEqual(row.expected);\",1,20],[\"elements (chromium)\",\"packages/elements/test/overlay-entry-toggle.test.ts\",\"overlay entry rapid-toggle witness, in process > drawer: Rapid toggle during the entry, motion on: open false and true in one task: the dialog stays shown, no event, the entry animation runs on (FR-014, R-06)\",\"expect(observed).toEqual(row.expected);\",1,20]]")}
+          ordinary_scope = {tuple(row) for row in json.loads("[[\"elements (chromium)\",\"packages/elements/test/dialog.test.ts\"],[\"elements (chromium)\",\"packages/elements/test/drawer.test.ts\"],[\"elements (chromium)\",\"packages/elements/test/overlay-entry-toggle.test.ts\"],[\"elements-browser\",\"packages/elements/test/browser/dialog.test.ts\"],[\"elements-browser\",\"packages/elements/test/browser/drawer.test.ts\"],[\"elements-browser\",\"packages/elements/test/browser/overlay-entry-toggle.test.ts\"]]")}
+          historical_scope = {(row[0], row[1]) for row in historical_sites}
+          require((len(historical_sites), len(historical_scope), len(ordinary_scope)) == (4, 2, 6),
+                  "wrong pinned historical or ordinary test shape")
+          witnesses = {
+              "packages/elements/test/overlay-entry-toggle.test.ts": "718317003fb18f168ffbf4841ae2870cf61eb640",
+              "packages/elements/test/browser/overlay-entry-toggle.test.ts": "e1bdfe4cf97b879f4e4b5a9e1659b201fdb605d2",
+          }
+          support = {
+              "packages/elements/test/scenarios/dialog.ts": (
+                  "dcb5f87bcc2299bbba0841cc2323bdfc06bd0df2", "89395d8bdfc8224f6795b624bd42408dc7c2e3e3",
+                  "dcb5f87bcc2299bbba0841cc2323bdfc06bd0df2"),
+              "packages/elements/test/scenarios/overlay-entry-toggle-witness.ts": (
+                  "2cea5c9a2a16bb815d7abb539241f839d8d83342", "68225efb46aa280404a9df9ff86ebe20c13b784a", None),
+          }
+
+
+          def verify_legacy(legacy, mode):
+              inputs = legacy["inputs"]
+              require((inputs["producer"], inputs["candidate"], inputs["base"], inputs["replayBase"],
+                       inputs["upstream"], inputs["descriptorBlob"], inputs["producerScopeBlob"]) ==
+                      (producer, subject, base, snapshot, main, "88361a1bbcbe5564bd736f66306cb5b510f7090d",
+                       "628b8ea94711b8378dd7935d8fc577f72c1f03d7"), "legacy input custody mismatch")
+              require(len(inputs["witnessPaths"]) == 2 and set(inputs["witnessPaths"]) == set(witnesses)
+                      and len(legacy["witnesses"]) == 2
+                      and {row["path"]: (row["blob"], row["mode"]) for row in legacy["witnesses"]}
+                      == {path: (blob, "100644") for path, blob in witnesses.items()}, "legacy witness mismatch")
+              require(len(inputs["support"]) == 2 and
+                      {row["path"]: (row["producerBlob"], row["finalBlob"], row["baseBlob"],
+                                     row["effectiveBlob"], row["effectiveMode"]) for row in inputs["support"]}
+                      == {path: (*ids, ids[0], "100644") for path, ids in support.items()}, "legacy support mismatch")
+              require(roster(legacy["selected"]) == historical_scope if mode == "base"
+                      else "selected" not in legacy, "legacy role selection mismatch")
+
+
+          lanes = [
+              ("red", "red", producer, None, red, "check-red-phase.log", 15.239),
+              ("base", "red", snapshot, subject, report["focused"]["base"], "check-final-tests-on-base.log", 12.081),
+              ("head", "green", subject, None, report["focused"]["head"], "check-head.log", 992.828),
+          ]
+          result = []
+          for mode, state, revision, overlay, lane, name, seconds in lanes:
+              native = json.loads(members[name].splitlines()[0])
+              require((native["mode"], native["revision"], native.get("overlay")) == (mode, revision, overlay)
+                      and lane["resumed"] is False and lane["evidence"]["status"] == state
+                      and re.fullmatch(r"[a-f0-9]{64}", lane["input"]), "native checkout or cold verdict mismatch")
+              require(all(lane[key] == native[key] for key in ("selected", "evidence", "seconds", "input"))
+                      and lane.get("legacy") == native.get("legacy"), "canonical report differs from native receipt")
+              scope = roster(lane["selected"])
+              sites = lane["evidence"]["assertions"]
+              require(type(lane["seconds"]) in (int, float) and math.isfinite(lane["seconds"])
+                      and lane["seconds"] == summary["seconds"][name] == seconds
+                      and summary["selected"][name] == [list(row) for row in sorted(scope)],
+                      "lane time or registration differs from provider summary")
+              if mode == "head":
+                  require(scope == ordinary_scope and sites == [] and "legacy" not in lane,
+                          "ordinary head did not pass all six registrations")
+              else:
+                  require(scope == historical_scope and len(sites) == 4 and {assertion(row) for row in sites} == historical_sites,
+                          "historical assertion anchors differ")
+                  verify_legacy(lane["legacy"], mode)
+              result.append({
+                  "role": mode, "revision": revision, "overlay": overlay, "verdict": state, "registrations": len(scope),
+                  "assertions": len(sites), "seconds": seconds, "inputSha256": lane["input"], "receiptSha256": seal[name],
+              })
+
+          print(json.dumps({
+              "status": "verified", "claim": claim, "requiredCiCredit": False, "sourceRun": source_run,
+              "sourceJob": source_job, "attempt": 1, "artifact": artifact_id, "archiveBytes": 7919,
+              "archiveSha256": archive_sha, "memberCount": len(members), "sealCount": len(seal),
+              "canonicalReportSha256": seal["tdd-check.json"], "carrier": carrier, "sourceWorkflowBlob": workflow,
+              "subject": subject, "tree": tree, "mainAtAdmission": main, "mainAtSeal": observed_main,
+              "mainMovement": "fast-forward", "publicHead": public, "dependency": dependency, "consumerTree": consumer_tree,
+              "lanes": result,
+          }, sort_keys=True))
+          PY
