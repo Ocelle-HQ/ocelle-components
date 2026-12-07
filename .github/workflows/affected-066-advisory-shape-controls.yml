@@ -1,0 +1,162 @@
+# Advisory native and plan controls for issue 66. This workflow supplies no required CI verdict.
+name: Issue 66 advisory shape controls
+on:
+  push:
+    branches:
+      - ci/066-f13d-shape-controls
+permissions:
+  contents: read
+env:
+  BASE: f13d1024bc9dd61992de98ef982a340116954dee
+  PR_HEAD: 936d4750cb1c1a5ddf7695b49760351421d613ba
+  BASELINE: 90d7a7c29e29f1077c3f76e4d565d80eeb7f0012
+  WITNESS: 13e568b22ca1b9214cc2a81138c992f7f6eb6607
+  TRIAL: ef026ede3c027378302189e88ae950f70aa6be36
+  ADVISORY_REF: refs/heads/ci/066-f13d-shape-controls
+  SUBJECT_REF: refs/heads/codex/66-affected-plants-selection
+  PUBLIC_ORIGIN: https://github.com/Ocelle-HQ/ocelle-components.git
+  WORKFLOW_PATH: .github/workflows/affected-066-advisory-shape-controls.yml
+  BASELINE_PLAN: '[{"files":"gates/bin/plants.ts:11-677","lines":30},{"files":"gates/bin/plants.ts:678-707","lines":30},{"files":"gates/bin/plants.ts:708-737","lines":30},{"files":"gates/bin/plants.ts:738-767","lines":30},{"files":"gates/bin/plants.ts:768-833,gates/lib/affected-manifests.ts:1-30","lines":34},{"files":"gates/lib/affected-manifests.ts:31-60","lines":30},{"files":"gates/lib/affected-manifests.ts:61-90","lines":30},{"files":"gates/lib/affected-manifests.ts:91-120,gates/lib/plant-runner.ts","lines":60}]'
+
+jobs:
+  controls:
+    if: github.repository == 'Ocelle-HQ/ocelle-components' && github.event.created && !github.event.deleted
+    name: Advisory shape controls (${{ matrix.arm }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: baseline
+            subject: 90d7a7c29e29f1077c3f76e4d565d80eeb7f0012
+            tree: 936f24c4f06858e9041e1bc2da8b87f8cab37b46
+          - arm: witness
+            subject: 13e568b22ca1b9214cc2a81138c992f7f6eb6607
+            tree: f654410261660e87b8048956c89140b21b7d786f
+          - arm: trial
+            subject: ef026ede3c027378302189e88ae950f70aa6be36
+            tree: a0ed9a7807bcb7b3a08361f1ab303bf6f7480d77
+    env:
+      ARM: ${{ matrix.arm }}
+      SUBJECT: ${{ matrix.subject }}
+      SUBJECT_TREE: ${{ matrix.tree }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Admit exact advisory carrier and immutable subject
+        id: admit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "$ADVISORY_REF"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 "$GITHUB_SHA")" = "$GITHUB_SHA $TRIAL"
+          test "$(git diff --name-status "$TRIAL" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          test "$(git rev-list --parents -n 1 "$BASELINE")" = "$BASELINE $BASE $PR_HEAD"
+          test "$(git rev-list --parents -n 1 "$WITNESS")" = "$WITNESS $BASELINE"
+          test "$(git rev-list --parents -n 1 "$TRIAL")" = "$TRIAL $WITNESS"
+          test "$(git rev-parse "$SUBJECT^{tree}")" = "$SUBJECT_TREE"
+
+          umask 077
+          receipt="$RUNNER_TEMP/shape-controls-receipt"
+          mkdir "$receipt"
+          printf '%s\t%s\n' "$ADVISORY_REF" "$GITHUB_SHA" "$SUBJECT_REF" "$PR_HEAD" refs/heads/main "$BASE" |
+            sort > "$receipt/expected-refs.tsv"
+          git ls-remote "$PUBLIC_ORIGIN" "$ADVISORY_REF" "$SUBJECT_REF" refs/heads/main |
+            awk '{ print $2 "\t" $1 }' | sort > "$receipt/admission-refs.tsv"
+          cmp "$receipt/expected-refs.tsv" "$receipt/admission-refs.tsv"
+
+          git checkout --detach "$SUBJECT"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+          jq -n --arg arm "$ARM" --arg base "$BASE" --arg head "$PR_HEAD" --arg subject "$SUBJECT" \
+            --arg tree "$SUBJECT_TREE" --arg carrier "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
+            --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            '{advisoryOnly:true, $arm, $base, prHead:$head, $subject, $tree, $carrier, $run, $attempt}' \
+            > "$receipt/subject.json"
+
+      - uses: ./.github/actions/setup
+
+      - name: Recompute exact stock plan and map affected source boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/shape-controls-receipt"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+          for path in .github/workflows/ci.yml .github/actions/setup/action.yml pnpm-lock.yaml \
+            gates/bin/mutation.ts gates/lib/mutation/report.ts stryker.config.json vitest.mutation.config.ts; do
+            expected="$(git rev-parse "$BASELINE:$path")"
+            actual="$(git rev-parse "HEAD:$path")"
+            test "$actual" = "$expected"
+            printf '%s\t%s\n' "$path" "$actual"
+          done > "$receipt/stock-input-blobs.tsv"
+
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$RUNNER_TEMP/stock-plan.raw.json"
+          jq -ce 'select(type == "array" and length > 0 and
+            all(.[]; (.files | type == "string" and length > 0) and (.lines | type == "number" and . > 0)))' \
+            "$RUNNER_TEMP/stock-plan.raw.json" > "$receipt/stock-plan.json"
+          if [[ "$ARM" != trial ]]; then
+            jq -e --argjson expected "$BASELINE_PLAN" '. == $expected' "$receipt/stock-plan.json" >/dev/null
+          fi
+          jq -c 'map(select(.files | contains("gates/bin/plants.ts") or contains("gates/lib/affected-manifests.ts") or
+            contains("gates/lib/plant-runner.ts")))' "$receipt/stock-plan.json" > "$receipt/alignment-rows.json"
+          jq -e 'length > 0' "$receipt/alignment-rows.json" >/dev/null
+          awk '
+            /^const common = |^function commonFields[(]/ { print "registry_start\t" NR }
+            /^const manifests = |^function manifestShape[(]/ { print "path_dispatch\t" NR }
+            /^function object[(]/ { print "object_guard\t" NR }
+            /^function validField[(]/ { print "field_validator\t" NR }
+            /^function additionalElementExports[(]/ { print "element_exports\t" NR }
+            /^export function manifestImpact[(]/ { print "impact_classification\t" NR }
+          ' gates/lib/affected-manifests.ts > "$receipt/manifest-boundaries.tsv"
+          test "$(wc -l < "$receipt/manifest-boundaries.tsv")" -eq 6
+          git diff --unified=0 "$BASE" "$SUBJECT" -- gates/bin/plants.ts gates/lib/affected-manifests.ts gates/lib/plant-runner.ts |
+            awk '/^diff --git / { print; next } /^@@ / { sub(/ @@.*/, " @@"); print }' \
+            > "$receipt/changed-line-hunks.txt"
+          sha256sum "$receipt/stock-plan.json" | awk '{ print $1 }' > "$receipt/stock-plan.sha256"
+
+      - name: Run existing classifier and native Plants controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/shape-controls-receipt"
+          set +e
+          NO_COLOR=1 FORCE_COLOR=0 pnpm exec vitest run gates/test/affected-manifests.test.ts \
+            gates/test/plants.test.ts gates/test/integration/plants.test.ts \
+            > "$RUNNER_TEMP/shape-focused.log" 2>&1
+          native_status=$?
+          set -e
+          printf '%s\n' "$native_status" > "$receipt/native-exit.txt"
+          grep -E '^[[:space:]]*(Test Files|Tests)[[:space:]]' "$RUNNER_TEMP/shape-focused.log" \
+            > "$receipt/native-test-counts.txt" || true
+          test "$native_status" -eq 0
+          test -s "$receipt/native-test-counts.txt"
+
+      - name: Recheck live refs and seal advisory evidence
+        if: always() && steps.admit.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/shape-controls-receipt"
+          git ls-remote "$PUBLIC_ORIGIN" "$ADVISORY_REF" "$SUBJECT_REF" refs/heads/main |
+            awk '{ print $2 "\t" $1 }' | sort > "$receipt/completion-refs.tsv"
+          (
+            cd "$receipt"
+            find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          )
+          cmp "$receipt/expected-refs.tsv" "$receipt/completion-refs.tsv"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+
+      - name: Upload advisory controls and stock planner evidence
+        if: always() && steps.admit.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: advisory-shape-controls-${{ matrix.arm }}
+          path: ${{ runner.temp }}/shape-controls-receipt
+          if-no-files-found: error
+          retention-days: 7
