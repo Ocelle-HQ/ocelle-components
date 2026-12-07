@@ -1,8 +1,6 @@
 // Deterministic decoding for committed fix-parent declarations and Git NUL records.
 import { Buffer } from "node:buffer";
 
-const literalReplayPath = /^(?:[A-Za-z0-9_][A-Za-z0-9._-]*\/)*[A-Za-z0-9_][A-Za-z0-9._-]*$/;
-
 interface FixStage { readonly mode: string; readonly blob: string; readonly stage: number; readonly path: string }
 export interface FixReplacement { readonly mode: string; readonly blob: string; readonly sha256: string; readonly path: string; readonly file: string }
 export interface FixResolution {
@@ -23,6 +21,8 @@ function fixedFields<T extends object>(value: unknown, fields: readonly (keyof T
 }
 
 function parseFixResolution(value: unknown, oid: RegExp, dir: string): FixResolution {
+  const literalReplayPath = /^(?:[A-Za-z0-9_][A-Za-z0-9._-]*\/)*[A-Za-z0-9_][A-Za-z0-9._-]*$/;
+
   const fix = fixedFields<FixResolution>(value, ["label", "producer", "original", "rawTree", "resolvedTree", "stages", "replacements"]);
   if (typeof fix.label !== "string" || !/^fix-[1-9][0-9]*$/.test(fix.label)
     || ![fix.producer, fix.original, fix.rawTree, fix.resolvedTree].every((id) => typeof id === "string" && oid.test(id))
