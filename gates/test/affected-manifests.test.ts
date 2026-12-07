@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { manifestImpact } from "../lib/affected-manifests.ts";
+import { isAffectedManifest, manifestImpact } from "../lib/affected-manifests.ts";
 
 describe("op 059 hosted manifest boundaries", () => {
   const path = "packages/elements/package.json";
@@ -263,5 +263,34 @@ describe("affected manifest field families", () => {
       compare(elements, base, removed),
       compare(elements, removed, base),
     ]).toEqual(["description", "full", "full", "full"]);
+  });
+});
+
+describe("affected manifest path dispatch", () => {
+  it.each([
+    "package.json",
+    "packages/elements/package.json",
+    "packages/tokens/package.json",
+    "packages/styles/package.json",
+    "storybook/package.json",
+  ])("recognizes the canonical %s path and excludes a prefixed path", (path) => {
+    expect(isAffectedManifest(path)).toBe(true);
+    expect(isAffectedManifest(`./${path}`)).toBe(false);
+  });
+
+  it("preserves Storybook name, version and dependency boundaries", () => {
+    const path = "storybook/package.json";
+    const identity = { name: "@ocelle/storybook", type: "module", version: "1.0.0" };
+    const impact = (data: Readonly<Record<string, unknown>>, at = path) =>
+      manifestImpact(at, { base: JSON.stringify(data), current: JSON.stringify(data, null, 2) });
+
+    expect(impact(identity)).toBe("formatting");
+    expect(impact(identity, `./${path}`)).toBe("full");
+    expect(impact({ ...identity, name: "" })).toBe("full");
+    expect(impact({ ...identity, version: 1 })).toBe("full");
+    expect(impact({ name: identity.name, type: identity.type })).toBe("full");
+    expect(impact({ ...identity, devDependencies: {} })).toBe("formatting");
+    expect(impact({ ...identity, exports: { ".": "./dist/index.js" } })).toBe("full");
+    expect(isAffectedManifest("")).toBe(false);
   });
 });
