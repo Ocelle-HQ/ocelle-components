@@ -1458,7 +1458,7 @@ describe("generate(root) on the repository's element source", () => {
     expect(described(sidebar?.slots)).toEqual(["head", "", "footer"].map((name) => ({ name, described: true })));
   });
 
-  it("declares ocelle-personal-rail with its tag name and class, label (string | undefined), not reflected, and orientation (\"vertical\" | \"horizontal\" | undefined), reflected, each with the default undefined, the default slot and bottom, no event, part or CSS property, and no member for its internals key (011 FR-024 to FR-026, FR-034; research.md R-11; T042)", async () => {
+  it("declares ocelle-personal-rail with its public fields and slots, including the reflected divider-at-end attribute, and no event, part, CSS property or internals key (011 FR-024 to FR-026, FR-034; 038 FR-004)", async () => {
     const modules = (await generate(repo)).modules as { path: string; declarations: Record<string, unknown>[] }[];
     const [rail] = modules.find((module) => module.path === "dist/ocelle-personal-rail.js")?.declarations ?? [];
     expect(rail, "ocelle-personal-rail in the generated manifest, which now writes dist/ paths").toMatchObject({ kind: "class", name: "OcellePersonalRail", tagName: "ocelle-personal-rail", customElement: true, events: [], cssParts: [], cssProperties: [] });
@@ -1470,12 +1470,14 @@ describe("generate(root) on the repository's element source", () => {
       members: [
         { kind: "field", name: "label", privacy: "public", type: { text: "string | undefined" }, default: "undefined", attribute: "label", described: true },
         { kind: "field", name: "orientation", privacy: "public", type: { text: '"vertical" | "horizontal" | undefined' }, default: "undefined", attribute: "orientation", reflects: true, described: true },
+        { kind: "field", name: "dividerAtEnd", privacy: "public", type: { text: "boolean" }, default: "false", attribute: "divider-at-end", reflects: true, described: true },
       ],
       internals: [],
     });
     expect(described(rail?.attributes)).toEqual([
       { name: "label", fieldName: "label", type: { text: "string | undefined" }, default: "undefined", described: true },
       { name: "orientation", fieldName: "orientation", type: { text: '"vertical" | "horizontal" | undefined' }, default: "undefined", described: true },
+      { name: "divider-at-end", fieldName: "dividerAtEnd", type: { text: "boolean" }, default: "false", described: true },
     ]);
     expect(described(rail?.slots)).toEqual(["", "bottom"].map((name) => ({ name, described: true })));
   });
