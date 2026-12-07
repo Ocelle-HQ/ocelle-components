@@ -1,0 +1,96 @@
+name: Tooltip live replacement focused native verification
+
+'on':
+  push:
+    branches: [ci/064-live-replacement-native-926c02f]
+
+permissions:
+  contents: read
+
+jobs:
+  readiness:
+    name: Tooltip live replacement focused Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      CANDIDATE: 926c02fc6833efd8593640ba1baa72a5de900779
+      CANDIDATE_TREE: 25e739e76f80b8a3147be9fdfa408ef12238a137
+      PREVIOUS: 59c5cc738c39453e98a14bfb2055ff3d8a77f8e9
+      TEST_PATH: packages/elements/test/tooltip.test.ts
+      TEST_BLOB: f74e6e5690c5b9cd68ba55e7e68637bfd042f1d8
+      FIRST_CASE: releases the old button on a reached refresh while another live direct trigger is first
+      SECOND_CASE: keeps the native trigger description node while its host ID relationship moves to another native button
+      WORKFLOW_PATH: .github/workflows/064-live-replacement-native-926c02f.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 926c02fc6833efd8593640ba1baa72a5de900779
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Admit exact test-only candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-live-replacement"
+          mkdir -p "$receipts"
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/ci/064-live-replacement-native-926c02f
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test "$(git rev-list --parents -n1 "$CANDIDATE")" = "$CANDIDATE $PREVIOUS"
+          test "$(git rev-list --parents -n1 "$GITHUB_SHA")" = "$GITHUB_SHA $CANDIDATE"
+          test "$(git diff --name-status "$CANDIDATE" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          test "$(git diff --name-status "$PREVIOUS" "$CANDIDATE")" = "$(printf 'M\t%s' "$TEST_PATH")"
+          test "$(git rev-parse "$CANDIDATE:$TEST_PATH")" = "$TEST_BLOB"
+          test -z "$(git status --porcelain)"
+          printf '%s\t%s\n' candidate "$CANDIDATE" tree "$CANDIDATE_TREE" previous "$PREVIOUS" test "$TEST_PATH" test_blob "$TEST_BLOB" first_case "$FIRST_CASE" second_case "$SECOND_CASE" workflow "$GITHUB_SHA" run "$GITHUB_RUN_ID" attempt "$GITHUB_RUN_ATTEMPT" > "$receipts/identity.tsv"
+
+      - uses: ./.github/actions/setup
+
+      - name: Run the two named replacement cases in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-live-replacement"
+          test "$(node --version)" = "v$(cat .node-version)"
+          test "$(pnpm --version)" = "$(node --print 'require("./package.json").packageManager.split("@")[1]')"
+          test -z "${OCELLE_CHROMIUM_PATH:-}"
+          pnpm exec playwright --version | tee "$receipts/playwright-version.txt"
+          pnpm exec vitest run --project elements "$TEST_PATH" --testNamePattern "($FIRST_CASE|$SECOND_CASE)$" --reporter=default --reporter=json --outputFile.json="$receipts/vitest.json" | tee "$receipts/vitest.log"
+          jq -e --arg first "$FIRST_CASE" --arg second "$SECOND_CASE" --arg path "$TEST_PATH" '
+            .success == true and .numPassedTests == 2 and .numFailedTests == 0
+            and (([.testResults[] | select(.name | endswith($path)) | .assertionResults[] | select(.status == "passed") | .title] | sort) == ([$first, $second] | sort))
+          ' "$receipts/vitest.json"
+
+      - name: Lint the changed test with the repository test configuration
+        if: success() || failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-live-replacement"
+          test -s "$receipts/identity.tsv"
+          pnpm exec eslint --config eslint.test.config.ts "$TEST_PATH" 2>&1 | tee "$receipts/test-lint.log"
+          printf '%s\n' 'Scoped test lint passed.' >> "$receipts/test-lint.log"
+
+      - name: Seal the available focused evidence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-live-replacement"
+          mkdir -p "$receipts"
+          printf '%s\n' "$(git rev-parse HEAD)" > "$receipts/final-head.txt"
+          git status --porcelain > "$receipts/final-status.txt"
+          printf '%s\n' 'Focused test and lint only. This run does not satisfy phase or required PR gates.' > "$receipts/scope.txt"
+          cd "$receipts"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          test ! -s final-status.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tooltip-064-live-replacement-native
+          path: ${{ runner.temp }}/tooltip-live-replacement
+          if-no-files-found: error
