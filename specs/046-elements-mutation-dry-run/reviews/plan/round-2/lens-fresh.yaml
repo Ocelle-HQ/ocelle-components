@@ -1,0 +1,16 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 2
+lens: fresh
+findings:
+  - id: PLAN-FRESH-2-001
+    severity: 3
+    title: "Exact-input promotion leaves the cost of obtaining eligibility outside the comparison"
+    evidence:
+      - artifact: "plan.md § Design, Phase 1 steps 5–6 compares complete standard and candidate mutation plans and then requires independently verified evidence for the exact current merge, runtime and grouped invocation before the candidate can replace its controls. The hosted evidence contract requires both complete observation sets."
+      - code: ".github/workflows/ci.yml:160–217 recomputes the plan and runs the required mutation check for each PR merge. A new source or test change produces inputs that cannot use an earlier merge's observations under the revised checkpoint."
+    claim: |
+      If a fresh eligible merge obtains its evidence by executing both full plans first, it has already paid for the standard dry runs the candidate is meant to save. A benchmark comparing just the two isolated full plans can show savings while the proposed production admission path consumes more runner time and reaches its required verdict later. The same issue arises if both plans run concurrently and the merge waits for the evidence before it accepts the candidate. A re-run reusing evidence from a previously tested merge can save work on that re-run, which is a narrower result than speeding up the first required check for an ordinary PR update.
+    remedies:
+      - "Include the actual promotion checkpoint's evidence acquisition and verification in first-use cost and workflow-start-to-verdict measurements. If eligibility can be established only by replaying the standard plan for every new tested merge, record that fact, label any repeat-use savings separately and keep the first-use path advisory."

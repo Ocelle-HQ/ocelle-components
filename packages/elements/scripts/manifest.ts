@@ -1,21 +1,24 @@
 // The custom-elements manifest generator (005 FR-007, research.md R-06; reviews/phase-2/spike.md § 2): the analyzer
 // (@custom-elements-manifest/analyzer 0.11.0, a root devDependency) runs in process through its `create` API with its
-// Lit plugin over packages/elements/src/ocelle-*.ts and the named internal bases, the form controls' src/form-control.ts
-// (specs/010-feedback-forms FR-034, O3-01) and, where present, the overlays' src/overlay.ts (008 research.md R-01), as
+// Lit plugin over packages/elements/src/ocelle-*.ts and their reachable internal superclass modules (op 063), as
 // its CLI does with custom-elements-manifest.config.mjs, and the output is normalised: the internal bases' modules are
 // removed, so the manifest publishes the element modules only, while the members an element inherits from a base stay
-// listed on it with `inheritedFrom` and its superclass names the base, as the analyzer writes them (no fold); a base in
-// any other file of src/ is not read; every element declaration states its slots, events, CSS parts and CSS custom
+// listed on it with `inheritedFrom` and its superclass names the base. When internal ancestors redeclare a field,
+// attribute or event, its metadata and origin come from the nearest declaration.
+// Every element declaration states its slots, events, CSS parts and CSS custom
 // properties, empty when it has none (FR-007); `IconName` in a type is expanded to the union of the icon names, read
 // from the `IconName` type of src/icons.ts (US1-11); modules are ordered by path, by code point; members and attributes
 // that are not public are dropped, and so are the observed `aria-label`, `role`, `hidden`, `form`, `aria-invalid`,
 // `aria-required`, `aria-disabled` and `aria-description` attributes, standard attributes and not members (FR-034;
 // specs/010-feedback-forms FR-034), unless the element declares one with a description (012 research.md R-15: the
-// controls' moved attributes); every object's keys are sorted, so the file is stable. `node scripts/manifest.ts`
+// controls' moved attributes); every module path and module reference is the shipped file, `dist/<p>.js` for the source
+// `src/<p>.ts` (specs/045-manifest-dist-paths FR-001, FR-002), and each element declaration has one
+// `custom-element-definition` export (FR-004); a reference that names no existing `.ts` under src/ rejects the generator
+// (FR-003); every object's keys are sorted, so the file is stable. `node scripts/manifest.ts`
 // (the package's `manifest` script) writes custom-elements.json; the manifest gate (gates/bin/manifest.ts) generates the
 // same into memory and compares.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as analyzer from "@custom-elements-manifest/analyzer";
 import type { Plugin } from "@custom-elements-manifest/analyzer";
@@ -39,15 +42,8 @@ export type Manifest = Record<string, unknown>;
 
 type Json = Record<string, unknown>;
 
-const sourceDir = "packages/elements/src";
+const packageDir = "packages/elements";
 const element = /^ocelle-[\w-]+\.ts$/;
-/**
- * The internal bases (008 research.md R-01, operator decision "analyse, then drop it", 2026-11-14; specs/010-feedback-forms
- * operator round 3, "Main's rule + FormControl", 2026-11-17): read with the element modules, so the members an element
- * inherits from one are listed on the element with `inheritedFrom`, then removed from the published manifest, which
- * holds no internal module.
- */
-const internalBases = ["form-control.ts", "overlay.ts"];
 /** Attributes every element may observe that are standard attributes, not its members (FR-034). */
 const standardAttributes = new Set(["aria-label", "role", "hidden", "form", "aria-invalid", "aria-required", "aria-disabled", "aria-description"]);
 const memberLists = ["slots", "events", "cssParts", "cssProperties"] as const;
@@ -107,10 +103,87 @@ function byCodePoint(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
-export function normalise(raw: Manifest, names: readonly string[]): Manifest {
+/**
+ * The shipped path (`dist/<p>.js`) of the source module a reference names (specs/045-manifest-dist-paths FR-002, FR-003;
+ * contracts/manifest-paths.md; research.md R-02). `from` is the referring module's source path (`src/…`). The reference is
+ * normalised first, so `..` is resolved here and nowhere later: `./` and `../` against the directory of `from`, a leading
+ * `/` and any other path against the package root (the analyzer writes `src/p.ts`, `/src/p.ts` and `./p.ts`, and the stripped
+ * `p.ts` of `export * from "../p.ts"`); a normalised `src/<p>.js` is read as `src/<p>.ts`. Then, each with its own message
+ * and `exists` asked only after the first two: not under `src/`, not a `.ts` source, and a source that does not exist throw.
+ */
+export function shippedPath(reference: string, from: string, exists: (source: string) => boolean): string {
+  const resolved = /^\.{1,2}\//.test(reference) ? posix.join(posix.dirname(from), reference) : posix.normalize(reference.replace(/^\/+/, ""));
+  const source = resolved.startsWith("src/") && resolved.endsWith(".js") ? `${resolved.slice(0, -3)}.ts` : resolved;
+  if (!source.startsWith("src/")) throw new Error(`${from}: reference "${reference}" resolves outside src/`);
+  if (!source.endsWith(".ts")) throw new Error(`${from}: reference "${reference}" is not a .ts source`);
+  if (!exists(source)) throw new Error(`${from}: reference "${reference}" names ${source}, which does not exist`);
+  return `dist/${source.slice("src/".length, -".ts".length)}.js`;
+}
+
+/** The source path (`src/<p>.ts`) of a shipped path (`dist/<p>.js`), the inverse of `shippedPath`; throws for any other input. */
+export function sourcePath(shipped: string): string {
+  const match = /^dist\/(.+)\.js$/.exec(shipped);
+  if (match?.[1] === undefined) throw new Error(`${shipped} is not a shipped dist/<p>.js path`);
+  return `src/${match[1]}.ts`;
+}
+
+/** A named re-export's module that is a specifier of another package: not `./`, `../`, `/` or `src/` (research.md R-02, step 0). */
+const sourceReference = /^(?:\.{1,2}\/|\/|src\/)/;
+
+/**
+ * Moves the package specifier of every named re-export (an export whose own `name` is not `*`, not the declaration's, which
+ * is the alias of `export * as ns from`) from `declaration.module` to `declaration.package`, unchanged: the analyzer strips
+ * only the single quotes of a specifier, so a double-quoted one arrives as a module (research.md R-02a).
+ */
+function withPackages(exports: unknown): unknown {
+  if (!Array.isArray(exports)) return exports;
+  return exports.map((entry: unknown) => {
+    if (!isObject(entry) || typeof entry.name !== "string" || entry.name === "*" || !isObject(entry.declaration)) return entry;
+    const { module, ...rest } = entry.declaration;
+    if (typeof module !== "string" || typeof rest.package === "string" || sourceReference.test(module)) return entry;
+    return { ...entry, declaration: { ...rest, package: module } };
+  });
+}
+
+/** The same JSON with the `module` of every object that has a string `module` and no `package` made its shipped path (research.md R-01). */
+function shipped(value: unknown, from: string, exists: (source: string) => boolean): unknown {
+  if (Array.isArray(value)) return value.map((each: unknown) => shipped(each, from, exists));
+  if (!isObject(value)) return value;
+  const out = Object.fromEntries(Object.entries(value).map(([key, each]) => [key, shipped(each, from, exists)]));
+  if (typeof value.module === "string" && typeof value.package !== "string") out.module = shippedPath(value.module, from, exists);
+  return out;
+}
+
+/**
+ * A module with its path and references made shipped paths and one definition export per element declaration with a tag
+ * name, after its other exports and in declaration order; a definition export the analyzer already wrote for the tag is
+ * the one kept (FR-004, FR-006).
+ */
+function shippedModule(module: Json, exists: (source: string) => boolean): Json {
+  const from = module.path;
+  if (typeof from !== "string") return module;
+  const walked = shipped("exports" in module ? { ...module, exports: withPackages(module.exports) } : module, from, exists) as Json;
+  // The module is the one the analyzer read from src/, so its own path names a source that exists; a reference to it is asked about.
+  const path = shippedPath(from, from, () => true);
+  const exported = (Array.isArray(walked.exports) ? walked.exports : []) as unknown[];
+  const isDefinition = (entry: unknown): entry is Json => isObject(entry) && entry.kind === "custom-element-definition";
+  const kept = exported.filter(isDefinition);
+  const tagged = list(walked.declarations).filter((each) => each.customElement === true && typeof each.tagName === "string");
+  const definitions = tagged.map((each) => kept.find((entry) => entry.name === each.tagName) ?? { kind: "custom-element-definition", name: each.tagName, declaration: { name: each.name, module: shippedPath(from, from, exists) } });
+  if (!("exports" in walked) && definitions.length === 0) return { ...walked, path };
+  return { ...walked, path, exports: [...exported.filter((entry) => !isDefinition(entry)), ...definitions, ...kept.filter((entry) => !definitions.includes(entry))] };
+}
+
+/**
+ * The normalised manifest: the shapes above, with every module path and module reference its shipped `dist/<p>.js` (FR-001,
+ * FR-002; `exists` says whether a `src/…` source is there, once per source) and the definition exports (FR-004).
+ */
+export function normalise(raw: Manifest, names: readonly string[], exists: (source: string) => boolean): Manifest {
   const union = names.length === 0 ? undefined : names.map((name) => JSON.stringify(name)).join(" | ");
+  const known = new Map<string, boolean>();
+  const present = (source: string): boolean => known.get(source) ?? (known.set(source, exists(source)), known.get(source) === true);
   const modules = list(raw.modules)
-    .map((module): Json => ({ ...module, declarations: list(module.declarations).map((declaration) => normaliseDeclaration(declaration, union)) }))
+    .map((module): Json => shippedModule({ ...module, declarations: list(module.declarations).map((declaration) => normaliseDeclaration(declaration, union)) }, present))
     .sort((a, b) => byCodePoint(String(a.path), String(b.path)));
   return sorted({ ...raw, modules }) as Manifest;
 }
@@ -129,18 +202,205 @@ export function iconNames(text: string): string[] {
   return [];
 }
 
+interface SourceModule {
+  readonly file: TypeScript.SourceFile;
+  readonly classes: ReadonlyMap<string, TypeScript.ClassDeclaration>;
+}
+
+interface SourceClass {
+  readonly path: string;
+  readonly parent?: string;
+}
+
+function superclass(declaration: TypeScript.ClassDeclaration): string | undefined {
+  const expression = declaration.heritageClauses?.find((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
+  return expression !== undefined && ts.isIdentifier(expression) ? expression.text : undefined;
+}
+
+/** The analyzer links unaliased class names. Relative named imports are the local superclass edges used by the elements. */
+function superclassImport(file: TypeScript.SourceFile, name: string): string | undefined {
+  for (const statement of file.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    const path = statement.moduleSpecifier.text;
+    if (!path.startsWith("./") && !path.startsWith("../")) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings === undefined || !ts.isNamedImports(bindings)) continue;
+    const imported = bindings.elements.find((binding) => binding.name.text === name);
+    if (imported === undefined) continue;
+    if (imported.propertyName !== undefined && imported.propertyName.text !== name) {
+      throw new Error(`the manifest analyzer cannot link aliased superclass ${name} in ${file.fileName}`);
+    }
+    return path;
+  }
+  return undefined;
+}
+
+function selectSources(pkg: string, selectedClasses: Map<string, SourceClass>): TypeScript.SourceFile[] {
+  const src = join(pkg, "src");
+  if (!existsSync(src)) return [];
+  const dir = realpathSync(src);
+  const inputs = new Map<string, SourceModule>();
+  const external = new Set<string>();
+  const active = new Set<TypeScript.ClassDeclaration>();
+  const complete = new Set<TypeScript.ClassDeclaration>();
+
+  function load(path: string, specifier: string): SourceModule {
+    if (!path.startsWith("src/")) throw new Error(`superclass source escapes src/: ${specifier}`);
+    const absolute = realpathSync(join(dir, path.slice("src/".length)));
+    const local = relative(dir, absolute);
+    if (isAbsolute(local) || local === ".." || local.startsWith(`..${sep}`)) {
+      throw new Error(`superclass source escapes src/: ${specifier}`);
+    }
+    const key = `src/${local.split(sep).join("/")}`;
+    const cached = inputs.get(key);
+    if (cached !== undefined) return cached;
+    const file = ts.createSourceFile(key, readFileSync(absolute, "utf8"), ts.ScriptTarget.ES2015, true);
+    const classes = new Map<string, TypeScript.ClassDeclaration>();
+    for (const statement of file.statements) {
+      if (!ts.isClassDeclaration(statement) || statement.name === undefined) continue;
+      const name = statement.name.text;
+      const previous = selectedClasses.get(name);
+      if (previous !== undefined) throw new Error(`ambiguous superclass declaration ${name} in ${previous.path} and ${key}`);
+      selectedClasses.set(name, { path: key });
+      classes.set(name, statement);
+    }
+    const input = { file, classes };
+    inputs.set(key, input);
+    return input;
+  }
+
+  function visit(input: SourceModule, name: string): void {
+    const declaration = input.classes.get(name);
+    const path = input.file.fileName;
+    if (declaration === undefined) throw new Error(`superclass ${name} is not declared in ${path}`);
+    if (complete.has(declaration)) return;
+    if (active.has(declaration)) throw new Error(`superclass cycle at ${path}: ${name}`);
+    active.add(declaration);
+    const parent = superclass(declaration);
+    if (parent !== undefined) {
+      const specifier = superclassImport(input.file, parent);
+      if (specifier !== undefined) {
+        const target = posix.join(posix.dirname(path), specifier);
+        visit(load(target, posix.normalize(specifier)), parent);
+        selectedClasses.set(name, { path, parent });
+      } else if (input.classes.has(parent)) {
+        visit(input, parent);
+        selectedClasses.set(name, { path, parent });
+      } else {
+        external.add(parent);
+      }
+    }
+    active.delete(declaration);
+    complete.add(declaration);
+  }
+
+  const elements = readdirSync(dir).filter((name) => element.test(name)).sort().map((name) => load(`src/${name}`, name));
+  for (const input of elements) {
+    for (const name of input.classes.keys()) visit(input, name);
+  }
+  for (const name of external) {
+    if (selectedClasses.has(name)) throw new Error(`external superclass ${name} conflicts with a selected class`);
+  }
+  return [...inputs.values()].map(({ file }) => file);
+}
+
+/** The exact source inputs and their provenance plugin shared by the writer, gate and raw CLI. */
+export function manifestSources(pkg: string): { readonly sources: TypeScript.SourceFile[]; readonly provenance: Plugin } {
+  const classes = new Map<string, SourceClass>();
+  const sources = selectSources(pkg, classes);
+  return { sources, provenance: inheritedOriginPlugin(classes) };
+}
+
+function isElementModule(path: unknown): boolean {
+  return typeof path === "string" && posix.dirname(path) === "src" && element.test(posix.basename(path));
+}
+
+const originLists = ["members", "attributes", "events"] as const;
+type OriginList = typeof originLists[number];
+
+interface ClassRows {
+  readonly name: string;
+  readonly path: string;
+  readonly own: Record<OriginList, ReadonlyMap<string, Json>>;
+}
+
+function nearestOrigin(row: Json, key: OriginList, chain: readonly ClassRows[]): Json {
+  const { name, inheritedFrom } = row;
+  if ((key === "members" && row.kind !== "field") || typeof name !== "string" || !isObject(inheritedFrom)) return row;
+  const reported = chain.findIndex((owner) =>
+    owner.name === inheritedFrom.name && owner.path === inheritedFrom.module && owner.own[key].has(name));
+  if (reported <= 0 || isElementModule(chain[reported]?.path)) return row;
+  const nearest = chain.slice(1, reported).find((owner) => owner.own[key].has(name));
+  if (nearest === undefined || isElementModule(nearest.path)) return row;
+  const direct = chain[0]?.own[key].get(name);
+  if (direct === undefined) {
+    return { ...nearest.own[key].get(name), inheritedFrom: { name: nearest.name, module: nearest.path } };
+  }
+  // The same repeated internal declarations also overwrite the published class's directly owned row.
+  const own = { ...direct };
+  delete own.inheritedFrom;
+  return own;
+}
+
+function originRows(value: unknown, fieldsOnly = false): ReadonlyMap<string, Json> {
+  const rows = new Map<string, Json>();
+  for (const row of list(value)) {
+    if (typeof row.name === "string" && (!fieldsOnly || row.kind === "field")) rows.set(row.name, row);
+  }
+  return rows;
+}
+
+function inheritedOriginPlugin(classes: ReadonlyMap<string, SourceClass>): Plugin {
+  const rowsByClass = new Map<string, ClassRows>();
+  return {
+    name: "ocelle: nearest inherited origin",
+    initialize() {
+      rowsByClass.clear();
+    },
+    moduleLinkPhase({ moduleDoc }: { readonly moduleDoc: { readonly path: string; readonly declarations?: unknown } }) {
+      for (const declaration of list(moduleDoc.declarations)) {
+        if (declaration.kind !== "class" || typeof declaration.name !== "string") continue;
+        if (classes.get(declaration.name)?.path !== moduleDoc.path) continue;
+        // Capture own rows before linking replaces them. The original fields still receive initializer resolution.
+        const own = {
+          members: originRows(declaration.members, true),
+          attributes: originRows(declaration.attributes),
+          events: originRows(declaration.events),
+        };
+        rowsByClass.set(declaration.name, { name: declaration.name, path: moduleDoc.path, own });
+      }
+    },
+    packageLinkPhase({ customElementsManifest }: { readonly customElementsManifest: { readonly modules: unknown } }) {
+      for (const module of list(customElementsManifest.modules)) {
+        if (!isElementModule(module.path)) continue;
+        for (const declaration of list(module.declarations)) {
+          if (declaration.kind !== "class" || typeof declaration.name !== "string") continue;
+          if (rowsByClass.get(declaration.name)?.path !== module.path) continue;
+          const chain: ClassRows[] = [];
+          for (let name: string | undefined = declaration.name; name !== undefined; name = classes.get(name)?.parent) {
+            const own = rowsByClass.get(name);
+            if (own !== undefined) chain.push(own);
+          }
+          // The linker's row may carry metadata and origin from different declarations.
+          for (const key of originLists) {
+            if (Array.isArray(declaration[key])) declaration[key] = list(declaration[key]).map((row) => nearestOrigin(row, key, chain));
+          }
+        }
+      }
+    },
+  };
+}
+
 export function generate(root: string): Promise<Manifest> {
-  const dir = join(root, sourceDir);
-  // Stryker disable next-line ArrayDeclaration: equivalent, a missing directory then lists one name, "Stryker was here", which is neither an ocelle-*.ts module nor an internal base, so nothing is read and the generator rejects as with none (T025)
-  const names = existsSync(dir) ? readdirSync(dir) : [];
-  const files = names.filter((name) => element.test(name));
-  if (files.length === 0) return Promise.reject(new Error(`no element module ${sourceDir}/ocelle-*.ts under ${root}`));
-  const read = [...files, ...names.filter((name) => internalBases.includes(name))];
-  const modules = read.map((name) => ts.createSourceFile(`src/${name}`, readFileSync(join(dir, name), "utf8"), ts.ScriptTarget.ES2015, true));
-  const analysed = create({ modules, plugins: litPlugin() });
-  const raw = { ...analysed, modules: list(analysed.modules).filter((module) => !internalBases.some((name) => module.path === `src/${name}`)) };
-  const icons = join(dir, iconsFile);
-  return Promise.resolve(normalise(raw, existsSync(icons) ? iconNames(readFileSync(icons, "utf8")) : []));
+  return Promise.resolve().then(() => {
+    const pkg = join(root, packageDir);
+    const { sources, provenance } = manifestSources(pkg);
+    if (sources.length === 0) throw new Error(`no element module ${packageDir}/src/ocelle-*.ts under ${root}`);
+    const analysed = create({ modules: sources, plugins: [...litPlugin(), provenance] });
+    const modules = list(analysed.modules).filter(({ path }) => isElementModule(path));
+    const icons = join(pkg, "src", iconsFile);
+    return normalise({ ...analysed, modules }, existsSync(icons) ? iconNames(readFileSync(icons, "utf8")) : [], (source) => existsSync(join(pkg, source)));
+  });
 }
 
 export function serialise(manifest: Manifest): string {
