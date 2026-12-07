@@ -1,0 +1,185 @@
+name: Op 071 advisory raw conflict fixture reuse timing
+
+on:
+  push:
+    branches: [ci/111-op071-raw-conflict-fixture-comparison]
+
+permissions:
+  contents: read
+
+env:
+  BASE: f13d1024bc9dd61992de98ef982a340116954dee
+  PR_HEAD: 9ca51a08e90230cff70b64953d90d4a78379089b
+  PR_MERGE: 68d79773620f4cdf7d7e607653681bf5816e3ba8
+  PR_TREE: 1a2c9a9d2678892c31b1e243969775abdbba9c94
+  BENCHMARK_BASE: 301ab107886575b3958377707952b3c177a35a89
+  BENCHMARK_BASE_TREE: ecb6af3b5151608d657375489fd13d8f3e99ea50
+  TRIAL: b7f11f331258734cb1ae22020ae6b50520ae5686
+  TRIAL_TREE: 964abdb18222958f50c8c49c3994bad2e625c79d
+  PLAN_SHA256: c212480ec689b461cc44edab8dc330f637c1eb7f9cb909cd8cf944768da789bc
+  WORKFLOW_PATH: .github/workflows/op-071-raw-conflict-fixture-comparison.yml
+
+jobs:
+  comparison:
+    name: Advisory raw-conflict fixture ${{ matrix.arm }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: baseline
+            subject: 301ab107886575b3958377707952b3c177a35a89
+            tree: ecb6af3b5151608d657375489fd13d8f3e99ea50
+          - arm: reuse
+            subject: b7f11f331258734cb1ae22020ae6b50520ae5686
+            tree: 964abdb18222958f50c8c49c3994bad2e625c79d
+    env:
+      ARM: ${{ matrix.arm }}
+      SUBJECT: ${{ matrix.subject }}
+      SUBJECT_TREE: ${{ matrix.tree }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Admit exact carrier, inputs and fixture-only trial
+        id: admit
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REF" = refs/heads/ci/111-op071-raw-conflict-fixture-comparison
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_SHA $TRIAL"
+          test "$(git rev-list --parents -1 "$TRIAL")" = "$TRIAL $BENCHMARK_BASE"
+          test "$(git rev-parse "$TRIAL^{tree}")" = "$TRIAL_TREE"
+          test "$(git rev-list --parents -1 "$BENCHMARK_BASE")" = "$BENCHMARK_BASE $PR_HEAD"
+          test "$(git rev-parse "$BENCHMARK_BASE^{tree}")" = "$BENCHMARK_BASE_TREE"
+          case "$ARM" in
+            baseline) test "$SUBJECT $SUBJECT_TREE" = "$BENCHMARK_BASE $BENCHMARK_BASE_TREE" ;;
+            reuse) test "$SUBJECT $SUBJECT_TREE" = "$TRIAL $TRIAL_TREE" ;;
+            *) exit 2 ;;
+          esac
+          merge_verification_ref=refs/ocelle/verify/pr149-merge
+          git fetch --quiet --no-tags --no-write-fetch-head origin "refs/pull/149/merge:$merge_verification_ref"
+          test "$(git rev-parse "$merge_verification_ref")" = "$PR_MERGE"
+          git update-ref -d "$merge_verification_ref" "$PR_MERGE"
+          test "$(git rev-list --parents -1 "$PR_MERGE")" = "$PR_MERGE $BASE $PR_HEAD"
+          test "$(git rev-parse "$PR_MERGE^{tree}")" = "$PR_TREE"
+          test "$(git diff --name-status "$TRIAL" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          test "$(git diff --name-status "$PR_HEAD" "$BENCHMARK_BASE")" = "$(printf 'M\t%s' gates/test/story-replay-admission.test.ts)"
+          test "$(git diff --name-status "$BENCHMARK_BASE" "$TRIAL")" = "$(printf 'M\t%s' gates/test/story-replay-admission.test.ts)"
+          git diff --check "$PR_HEAD" "$TRIAL"
+          printf '%s\t%s\n' "$BASE" refs/heads/main "$PR_HEAD" refs/heads/codex/111-reviewed-fix-parent-replay \
+            "$PR_MERGE" refs/pull/149/merge "$GITHUB_SHA" "$GITHUB_REF" | LC_ALL=C sort > "$RUNNER_TEMP/expected-refs"
+          git ls-remote origin refs/heads/main refs/heads/codex/111-reviewed-fix-parent-replay refs/pull/149/merge "$GITHUB_REF" \
+            | LC_ALL=C sort | tee "$RUNNER_TEMP/before-refs" | cmp - "$RUNNER_TEMP/expected-refs"
+          git checkout --detach "$SUBJECT"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          printf 'Native comparison %s subject %s tree %s base %s\n' "$ARM" "$SUBJECT" "$SUBJECT_TREE" "$BASE"
+      - uses: ./.github/actions/setup
+        id: setup
+      - name: Time the same isolated native admission test file
+        id: timing
+        run: |
+          set -euo pipefail
+          result=0
+          /usr/bin/time -q -f '%e %M %x' -o "$RUNNER_TEMP/admission-time" \
+            pnpm exec vitest run --config vitest.mutation.config.ts --project gates \
+              gates/test/story-replay-admission.test.ts --reporter=default --reporter=json \
+              --outputFile.json="$RUNNER_TEMP/admission-result.json" || result=$?
+          read -r elapsed rss observed < "$RUNNER_TEMP/admission-time"
+          [[ "$elapsed" =~ ^[0-9]+([.][0-9]+)?$ && "$rss" =~ ^[0-9]+$ && "$observed" =~ ^[0-9]+$ ]]
+          test "$observed" = "$result"
+          printf 'fixture_arm=%s native_exit=%s elapsed_seconds=%s max_rss_kib=%s\n' "$ARM" "$result" "$elapsed" "$rss"
+          if [[ -f "$RUNNER_TEMP/admission-result.json" ]]; then
+            jq -ce --arg arm "$ARM" '
+              {arm: $arm, files: (.testResults | length), selected: .numTotalTests,
+               passed: .numPassedTests, failed: .numFailedTests,
+               test_file_wall_ms: (.testResults[0] | .endTime - .startTime),
+               total_case_ms: ([.testResults[].assertionResults[].duration // 0] | add)}
+            ' "$RUNNER_TEMP/admission-result.json"
+          fi
+          test "$result" = 0
+          jq -e '(.testResults | length) == 1 and .numTotalTests == 48 and .numPassedTests == 48 and .numFailedTests == 0' \
+            "$RUNNER_TEMP/admission-result.json"
+          jq -ce '[.testResults[].assertionResults[].fullName] |
+            select(length == 48 and all(.[]; type == "string" and length > 0)) | sort' \
+            "$RUNNER_TEMP/admission-result.json" > "$RUNNER_TEMP/native-case-roster"
+          printf 'native_case_roster_sha256=%s\n' "$(sha256sum "$RUNNER_TEMP/native-case-roster" | cut -d ' ' -f1)"
+      - name: Run the required full Code lint on the trial
+        if: always() && !cancelled() && steps.setup.outcome == 'success' && env.ARM == 'reuse'
+        run: pnpm run gate:lint
+      - name: Run scoped Test lint
+        if: always() && !cancelled() && steps.setup.outcome == 'success'
+        run: pnpm exec eslint --config eslint.test.config.ts --max-warnings 0 gates/test/story-replay-admission.test.ts
+      - name: Check types with the repository gate
+        if: always() && !cancelled() && steps.setup.outcome == 'success'
+        run: pnpm run gate:typecheck
+      - name: Count successful native Git subprocesses when strace is available
+        if: always() && !cancelled() && steps.timing.outcome == 'success'
+        run: |
+          set -euo pipefail
+          if ! command -v strace > /dev/null; then
+            printf 'fixture_trace=not_installed\n'
+            exit 0
+          fi
+          result=0
+          strace -f -qq -z -s 256 -e trace=execve,execveat -o "$RUNNER_TEMP/native-git.trace" \
+            pnpm exec vitest run --config vitest.mutation.config.ts --project gates \
+              gates/test/story-replay-admission.test.ts --reporter=default --reporter=json \
+              --outputFile.json="$RUNNER_TEMP/traced-admission-result.json" \
+            > "$RUNNER_TEMP/native-trace-vitest" 2>&1 || result=$?
+          if [[ "$result" != 0 ]]; then
+            printf 'fixture_trace=native_trace_exit_%s\n' "$result"
+            exit 0
+          fi
+          jq -e '.numTotalTests == 48 and .numPassedTests == 48 and .numFailedTests == 0' \
+            "$RUNNER_TEMP/traced-admission-result.json" >/dev/null
+          jq -ce '[.testResults[].assertionResults[].fullName] | sort' "$RUNNER_TEMP/traced-admission-result.json" \
+            | cmp - "$RUNNER_TEMP/native-case-roster"
+          node - "$RUNNER_TEMP/native-git.trace" <<'GIT_TRACE'
+          const { readFileSync } = require("node:fs");
+          const text = readFileSync(process.argv[2], "utf8");
+          const counts = { fixture_raw_merges: 0, fixture_oid_path_queries: 0,
+            copied_raw_tree_checks: 0, projected_raw_merges: 0, all_git_execs: 0 };
+          for (const line of text.split("\n")) {
+            const m = /execve(?:at)?\((?:[^,]+,\s*)?"[^"]*\/git", \[([^]*)$/.exec(line);
+            if (m === null) continue;
+            const args = m[1];
+            counts.all_git_execs++;
+            if (/^"git", "merge-tree", "--write-tree", "--no-messages", "-z", /.test(args)) counts.fixture_raw_merges++;
+            if (/^"git", "rev-parse", "[0-9a-f]{40,64}:src\/(?:progress|settings)[.]ts"/.test(args)) counts.fixture_oid_path_queries++;
+            if (/^"git", "cat-file", "-e", "[0-9a-f]{40,64}\^\{tree\}"/.test(args)) counts.copied_raw_tree_checks++;
+            if (/^"\/[^"]*\/git", "merge-tree", "--write-tree", "--no-messages", "-z", /.test(args)) counts.projected_raw_merges++;
+          }
+          if (counts.all_git_execs === 0 || counts.fixture_raw_merges === 0 || counts.projected_raw_merges === 0) {
+            console.log("fixture_trace=unclassifiable");
+          } else {
+            console.log("fixture_trace=observed");
+            console.log(JSON.stringify(counts));
+          }
+          GIT_TRACE
+      - name: Recompute and verify the full stock plan without mutation
+        if: always() && !cancelled() && steps.setup.outcome == 'success'
+        run: |
+          set -euo pipefail
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$RUNNER_TEMP/stock-plan.json"
+          jq -cS . "$RUNNER_TEMP/stock-plan.json" > "$RUNNER_TEMP/stock-plan-canonical.json"
+          test "$(sha256sum "$RUNNER_TEMP/stock-plan-canonical.json" | cut -d ' ' -f1)" = "$PLAN_SHA256"
+          printf 'Stock plan %s verified\n' "$PLAN_SHA256"
+      - name: Verify the immutable comparison checkout and record terminal refs
+        if: always() && !cancelled() && steps.admit.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test "$(git rev-list --parents -1 "$TRIAL")" = "$TRIAL $BENCHMARK_BASE"
+          test "$(git rev-list --parents -1 "$BENCHMARK_BASE")" = "$BENCHMARK_BASE $PR_HEAD"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git ls-remote origin refs/heads/main refs/heads/codex/111-reviewed-fix-parent-replay refs/pull/149/merge "$GITHUB_REF" \
+            | LC_ALL=C sort | tee "$RUNNER_TEMP/after-refs" | cmp - "$RUNNER_TEMP/expected-refs"
+          printf 'Advisory native fixture arm %s verified at %s\n' "$ARM" "$SUBJECT"
