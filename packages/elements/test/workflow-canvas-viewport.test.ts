@@ -807,6 +807,44 @@ describe("custom host outline geometry", () => {
     expect(inert(), "the unsettled boundary proof is specific to the first outline").toEqual([true, false, false]);
   });
 
+  it("admits a simple diagonal clip but withholds proof when a second contour crosses itself", async () => {
+    const fixture = await customPaneFixture();
+    const { pane, canvas, outline, inert } = fixture;
+    const frame = outline("target");
+    const box = localOutline(pane, frame);
+    const centerX = (box.left + box.right) / 2;
+    const centerY = (box.top + box.bottom) / 2;
+    const across = (box.right - box.left + box.bottom - box.top) / 4 + 8;
+    const along = 2 * across;
+    const point = (u: number, v: number) => [centerX + u - v, centerY + u + v] as const;
+    const contour = (points: readonly (readonly [number, number])[]) =>
+      `M ${points.map((pair) => pair.join(" ")).join(" L ")} Z`;
+    // Opposite edges overlap in both axis projections but do not touch.
+    const main = contour([point(-along, -across), point(along, -across), point(along, across), point(-along, across)]);
+    const x = centerX + along + across + 18;
+    const y = centerY - 18;
+    const a = [x, y] as const;
+    const b = [x + 36, y] as const;
+    const c = [x + 36, y + 36] as const;
+    const d = [x, y + 36] as const;
+    const samples = [...corners(box), [centerX, centerY] as const];
+    const nativeEligibility: boolean[] = [];
+
+    for (const extra of [contour([a, b, c, d]), contour([a, c, b, d])]) {
+      pane.style.clipPath = `path("${main} ${extra}")`;
+      await refreshGeometry(canvas);
+
+      expect(getComputedStyle(pane).clipPath).toMatch(/^path\(/);
+      expect(paintedPoints(fixture, samples), "the far contour does not change browser paint at the target")
+        .toEqual([true, true, true, true, true]);
+      expect(outline("target")).toEqual(frame);
+      nativeEligibility.push(inert()[0] === false);
+    }
+
+    expect(nativeEligibility, "a self-crossing effective silhouette cannot prove native eligibility")
+      .toEqual([true, false]);
+  });
+
   it("composes a custom interior hole with the existing polygon pane", async () => {
     const fixture = await customPaneFixture();
     const { outer, pane, outline, canvas, inert } = fixture;
