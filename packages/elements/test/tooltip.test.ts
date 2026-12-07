@@ -359,11 +359,15 @@ describe("ocelle-tooltip and native button description, in process (US1 and US2)
   it("releases the old button on a reached refresh while another live direct trigger is first", async () => {
     const nextId = "composition-first-replacement";
     const nextTrigger = exactElement(nextId);
-    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup() + buttonMarkup(undefined, nextId))));
+    const waitingId = "composition-waiting-trigger";
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup())
+      + `<div id="${waitingId}">${buttonMarkup(undefined, nextId)}</div>`));
+    const waitingHost = document.getElementById(waitingId);
     const owner = document.getElementById(tooltipId);
-    const first = document.getElementById(buttonId);
     const next = document.getElementById(nextId);
-    if (owner === null || first === null || next === null) throw new Error("Missing mounted trigger replacement witnesses");
+    if (waitingHost === null || owner === null || next === null) {
+      throw new Error("Missing mounted trigger replacement witnesses");
+    }
 
     const attached = await read();
     const waiting = await read(nextTrigger);
@@ -374,6 +378,7 @@ describe("ocelle-tooltip and native button description, in process (US1 and US2)
     await watch(tooltip, true);
     try {
       owner.prepend(next);
+      await driver.setAttribute("tt", "data-wait", "");
       const pending = await read();
       const assigned = [assignedNode(waiting), assignedNode(attached)];
       expect(pending.tooltip?.slotEvents).toEqual([{ trusted: true, blocked: true, assigned }]);
@@ -395,7 +400,8 @@ describe("ocelle-tooltip and native button description, in process (US1 and US2)
       await tooltipFixture(driver, { action: "unwatchSlot", tooltip });
     }
 
-    owner.prepend(first);
+    waitingHost.append(next);
+    await driver.setAttribute("tt", "data-wait", "");
     await set(tooltip, "text", tooltipText);
     const reattached = await read();
     const reattachedDescription = ownedObject(reattached);
@@ -403,6 +409,7 @@ describe("ocelle-tooltip and native button description, in process (US1 and US2)
 
     await watch(tooltip, false);
     owner.prepend(next);
+    await driver.setAttribute("tt", "data-wait", "");
     const former = await read();
     const replacement = await read(nextTrigger);
     const nextDescription = ownedObject(replacement);
