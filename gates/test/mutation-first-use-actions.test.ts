@@ -645,6 +645,18 @@ describe("Actions direct job log outcomes", () => {
     expect(test.requests.map(({ path }) => path)).toEqual(requestsThroughLog);
   });
 
+  it.each(["8 bytes", "bytes 8"])("rejects a job log with nondecimal Content-Length %j", async (advertised) => {
+    const test = fixture();
+    const response = new Response(test.log, { headers: { "content-length": advertised } });
+    const retained = response.headers.get("content-length");
+    expect(retained).toBe(advertised);
+    expect(Number(retained)).toBeNaN();
+    test.routes.set(logBlob, () => response);
+
+    expect(await test.collect()).toEqual({ ok: false, reason: "log" });
+    expect(test.requests.map(({ path }) => path)).toEqual([...requestsThroughLog, logBlob]);
+  });
+
   it("reports a rejected direct job log request", async () => {
     const test = fixture();
     test.routes.set(logPath, () => Promise.reject(new TypeError("fetch failed")));
