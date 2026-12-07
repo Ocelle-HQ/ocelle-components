@@ -110,6 +110,11 @@ describe("first-use producer provenance", () => {
     });
   });
 
+  it("rejects a null run record as malformed run data", () => {
+    const evidence = fixture();
+    expect(checkFirstUseProducer(pins, { ...evidence, run: null })).toEqual({ ok: false, reason: "run" });
+  });
+
   it.each([
     { run_attempt: 1 },
     { repository: { id: 32, full_name: pins.repository } },
@@ -492,6 +497,15 @@ describe("first-use producer ZIP integrity", () => {
 });
 
 describe("first-use producer run chronology", () => {
+  it.each([
+    { label: "a NUL suffix", suffix: "\0" },
+    { label: "a later timestamp after a NUL", suffix: `\0${stamp(1)}` },
+  ])("rejects a run timestamp with $label", ({ suffix }) => {
+    const evidence = fixture();
+    const run = { ...evidence.run, created_at: `${stamp(0)}${suffix}` };
+    expect(checkFirstUseProducer(pins, { ...evidence, run })).toEqual({ ok: false, reason: "run" });
+  });
+
   it.each([stamp(1), "2026-12-04T00:00:01Z"])("authenticates a pinned receipt when creation %s equals start", (created_at) => {
     const evidence = fixture();
     const run = { ...evidence.run, created_at };

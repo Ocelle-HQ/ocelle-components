@@ -19,14 +19,28 @@ const expected = {
 };
 const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
-function zip(entries: readonly (readonly [string, string])[], reverseDirectory = false): Buffer {
+interface ZipPayload {
+  readonly compressed: Buffer;
+  readonly crc: number;
+  readonly size: number;
+}
+
+type ZipMember = readonly [name: string, content: string | ZipPayload, framing?: "empty-payload" | "trailing-byte"];
+
+function compress(content: string, level = -1): ZipPayload {
+  const input = Buffer.from(content);
+  return { compressed: deflateRawSync(input, { level }), crc: crc32(input), size: input.length };
+}
+
+function zip(entries: readonly ZipMember[], reverseDirectory = false): Buffer {
   const localRecords: Buffer[] = [];
   const centralRecords: Buffer[] = [];
   let offset = 0;
-  for (const [name, content] of entries) {
+  for (const [name, content, framing] of entries) {
     const filename = Buffer.from(name);
-    const input = Buffer.from(content);
-    const payload = deflateRawSync(input);
+    const { compressed, crc, size } = typeof content === "string" ? compress(content) : content;
+    const payload = framing === "empty-payload" ? Buffer.alloc(0)
+      : framing === "trailing-byte" ? Buffer.concat([compressed, Buffer.from([0])]) : compressed;
     const local = Buffer.alloc(30);
     const descriptor = Buffer.alloc(16);
     const central = Buffer.alloc(46);
@@ -36,9 +50,9 @@ function zip(entries: readonly (readonly [string, string])[], reverseDirectory =
     local.writeUInt16LE(8, 8);
     local.writeUInt16LE(filename.length, 26);
     descriptor.writeUInt32LE(0x08074b50);
-    descriptor.writeUInt32LE(crc32(input), 4);
+    descriptor.writeUInt32LE(crc, 4);
     descriptor.writeUInt32LE(payload.length, 8);
-    descriptor.writeUInt32LE(input.length, 12);
+    descriptor.writeUInt32LE(size, 12);
     central.writeUInt32LE(0x02014b50);
     central.writeUInt16LE(20, 4);
     central.writeUInt16LE(20, 6);
@@ -47,10 +61,9 @@ function zip(entries: readonly (readonly [string, string])[], reverseDirectory =
     descriptor.copy(central, 16, 4);
     central.writeUInt16LE(filename.length, 28);
     central.writeUInt32LE(offset, 42);
-    const record = Buffer.concat([local, filename, payload, descriptor]);
-    localRecords.push(record);
+    localRecords.push(local, filename, payload, descriptor);
     centralRecords.push(Buffer.concat([central, filename]));
-    offset += record.length;
+    offset += local.length + filename.length + payload.length + descriptor.length;
   }
   const body = Buffer.concat(reverseDirectory ? centralRecords.reverse() : centralRecords);
   const end = Buffer.alloc(22);
@@ -225,6 +238,42 @@ describe("Actions attempt ZIP structure", () => {
     const body = "x".repeat(4 * 1024 * 1024);
     expect(read(zip([complete, [system[0], body]]))?.log).toBe(jobLog);
     expect(read(zip([complete, [system[0], `${body}x`]]))).toBeUndefined();
+  });
+
+  it("rejects a subordinate member with no compressed payload", () => {
+    const allowed = zip([complete, [system[0], ""]]);
+    const missingPayload = zip([complete, [system[0], "", "empty-payload"]]);
+    expect(read(allowed)?.log).toBe(jobLog);
+    expect(read(missingPayload)).toBeUndefined();
+  });
+
+  it("requires the selected log's compressed stream to account for every payload byte", () => {
+    const bytes = zip([[complete[0], jobLog, "trailing-byte"]]);
+    expect(read(bytes)).toBeUndefined();
+  });
+
+  it("admits an attempt archive at 32 MiB and rejects one additional archive byte", () => {
+    const limit = 32 * 1024 * 1024;
+    // Stored compression keeps the padding bounded. Reuse the same bytes across all eight filler records.
+    const filler = compress("x".repeat(4 * 1024 * 1024 - 4096), 0);
+    const fillerMember = (index: number): ZipMember => [`padding-${String(index)}/system.txt`, filler];
+    const fillers = Array.from({ length: 8 }, (_, index) => fillerMember(index));
+    const selected = [complete[0], compress(jobLog, 0)] as const;
+    const tailName = "padding-tail/system.txt";
+    const empty = compress("", 0);
+    const fillerLength = zip([fillerMember(0)]).byteLength - zip([]).byteLength;
+    const emptyLength = zip([selected, [tailName, empty]]).byteLength + fillers.length * fillerLength;
+    const initialPadding = limit - emptyLength;
+    const measured = compress("x".repeat(initialPadding), 0);
+    const padding = initialPadding - (emptyLength + measured.compressed.length - empty.compressed.length - limit);
+    const inspect = (extra: number) => {
+      const tail = extra === 0 && padding === initialPadding ? measured : compress("x".repeat(padding + extra), 0);
+      const bytes = zip([selected, ...fillers, [tailName, tail]]);
+      return { size: bytes.byteLength, log: read(bytes)?.log };
+    };
+
+    expect(inspect(0)).toEqual({ size: limit, log: jobLog });
+    expect(inspect(1)).toEqual({ size: limit + 1, log: undefined });
   });
 });
 
