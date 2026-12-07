@@ -872,6 +872,39 @@ describe("custom host outline geometry", () => {
     expect(supported, "the native action requires a simple curved silhouette").toEqual([true, false]);
   });
 
+  it("withholds eligibility when a contour retraces its opening or closing edge", async () => {
+    const fixture = await customPaneFixture();
+    const { pane, canvas, outline, inert } = fixture;
+    const frame = outline("target");
+    const box = localOutline(pane, frame);
+    const x = pane.offsetWidth - 80;
+    const y = pane.offsetHeight - 80;
+    const primary = `M ${box.left - 8} ${box.top - 8} H ${box.right + 8} V ${box.bottom + 8} H ${box.left - 8} Z`;
+    const a = `${x} ${y}`;
+    const b = `${x + 25} ${y}`;
+    const c = `${x + 25} ${y + 20}`;
+    const d = `${x + 50} ${y + 20}`;
+    const e = `${x + 50} ${y}`;
+    const path = (points: readonly string[]) => `M ${points.join(" L ")} Z`;
+    const samples = [...corners(box), [x + 37, y + 10] as const, [x + 10, y + 10] as const];
+    const supported: boolean[] = [];
+
+    expect(box.right + 8).toBeLessThan(x);
+    // Both retraces describe the same filled rectangle. Only the starting point differs.
+    for (const extra of [path([b, c, d, e]), path([e, a, b, c, d]), path([a, b, c, d, e])]) {
+      pane.style.clipPath = `path("${primary} ${extra}")`;
+      await refreshGeometry(canvas);
+
+      expect(getComputedStyle(pane).clipPath).toMatch(/^path\(/);
+      expect(paintedPoints(fixture, samples), "the CSS path fills the same two visible regions in every case")
+        .toEqual([true, true, true, true, true, false]);
+      expect(outline("target")).toEqual(frame);
+      supported.push(inert()[0] === false);
+    }
+
+    expect(supported, "neither position of the retraced edge proves native eligibility").toEqual([true, false, false]);
+  });
+
   it("composes a custom interior hole with the existing polygon pane", async () => {
     const fixture = await customPaneFixture();
     const { outer, pane, outline, canvas, inert } = fixture;
