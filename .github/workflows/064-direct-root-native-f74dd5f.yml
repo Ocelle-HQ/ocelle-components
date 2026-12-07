@@ -1,0 +1,99 @@
+name: Tooltip authored roots focused native verification
+
+'on':
+  push:
+    branches: [ci/064-direct-root-native-f74dd5f]
+
+permissions:
+  contents: read
+
+jobs:
+  readiness:
+    name: Tooltip authored roots focused Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      CANDIDATE: f74dd5f17040e4aeee4bdafc5606feeef21bca54
+      CANDIDATE_TREE: c6d55023380bde3b80e7b8985d7b3eed7037026c
+      PREVIOUS: 6aad3e53bd1a0602c26d0e167118107ab5ad0272
+      TEST_PATH: packages/elements/test/tooltip.test.ts
+      TEST_BLOB: f73e637d4594d098dfe8bfac2c5f063ec8b1eda5
+      SOURCE_PATH: packages/elements/src/ocelle-tooltip.ts
+      SOURCE_BLOB: 401e191ce182bfa1fdcab401b053a08c67252eba
+      CASES_JSON: '["releases the old button on a reached refresh while another live direct trigger is first","keeps the native trigger description node while its host ID relationship moves to another native button","refuses the exact old supplement when a reached old-owner refresh follows a move to another authored root","links the exact author objects and supplement in a real open authored shadow root and unlinks cleanly","links the exact author objects and supplement in a real closed authored shadow root and unlinks cleanly"]'
+      WORKFLOW_PATH: .github/workflows/064-direct-root-native-f74dd5f.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f74dd5f17040e4aeee4bdafc5606feeef21bca54
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Admit exact one-leaf source candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-authored-roots"
+          mkdir -p "$receipts"
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/ci/064-direct-root-native-f74dd5f
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test "$(git rev-list --parents -n1 "$CANDIDATE")" = "$CANDIDATE $PREVIOUS"
+          test "$(git rev-list --parents -n1 "$GITHUB_SHA")" = "$GITHUB_SHA $CANDIDATE"
+          test "$(git diff --name-status "$CANDIDATE" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          test "$(git diff --name-status "$PREVIOUS" "$CANDIDATE")" = "$(printf 'M\t%s' "$SOURCE_PATH")"
+          test "$(git rev-parse "$CANDIDATE:$SOURCE_PATH")" = "$SOURCE_BLOB"
+          test "$(git rev-parse "$CANDIDATE:$TEST_PATH")" = "$TEST_BLOB"
+          test -z "$(git status --porcelain)"
+          printf '%s\t%s\n' candidate "$CANDIDATE" tree "$CANDIDATE_TREE" previous "$PREVIOUS" test "$TEST_PATH" test_blob "$TEST_BLOB" source "$SOURCE_PATH" source_blob "$SOURCE_BLOB" cases "$CASES_JSON" workflow "$GITHUB_SHA" run "$GITHUB_RUN_ID" attempt "$GITHUB_RUN_ATTEMPT" > "$receipts/identity.tsv"
+
+      - uses: ./.github/actions/setup
+
+      - name: Run named root and direct assignment cases in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-authored-roots"
+          test "$(node --version)" = "v$(cat .node-version)"
+          test "$(pnpm --version)" = "$(node --print 'require("./package.json").packageManager.split("@")[1]')"
+          test -z "${OCELLE_CHROMIUM_PATH:-}"
+          pnpm exec playwright --version | tee "$receipts/playwright-version.txt"
+          pattern="$(jq -er '"(" + join("|") + ")$"' <<< "$CASES_JSON")"
+          pnpm exec vitest run --project elements "$TEST_PATH" --testNamePattern "$pattern" --reporter=default --reporter=json --outputFile.json="$receipts/vitest.json" | tee "$receipts/vitest.log"
+          jq -e --argjson titles "$CASES_JSON" --arg path "$TEST_PATH" '
+            .success == true and .numPassedTests == ($titles | length) and .numFailedTests == 0
+            and (([.testResults[] | select(.name | endswith($path)) | .assertionResults[] | select(.status == "passed") | .title] | sort) == ($titles | sort))
+          ' "$receipts/vitest.json"
+
+      - name: Lint the changed source with the repository code configuration
+        if: success() || failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-authored-roots"
+          test -s "$receipts/identity.tsv"
+          pnpm exec eslint --config eslint.config.ts "$SOURCE_PATH" 2>&1 | tee "$receipts/code-lint.log"
+          printf '%s\n' 'Scoped code lint passed.' >> "$receipts/code-lint.log"
+
+      - name: Seal the available focused evidence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-authored-roots"
+          mkdir -p "$receipts"
+          printf '%s\n' "$(git rev-parse HEAD)" > "$receipts/final-head.txt"
+          git status --porcelain > "$receipts/final-status.txt"
+          printf '%s\n' 'Focused test and lint only. This run does not satisfy phase or required PR gates.' > "$receipts/scope.txt"
+          cd "$receipts"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          test ! -s final-status.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tooltip-064-authored-roots-native
+          path: ${{ runner.temp }}/tooltip-authored-roots
+          if-no-files-found: error
