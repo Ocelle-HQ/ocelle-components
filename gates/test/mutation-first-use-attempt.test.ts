@@ -283,6 +283,21 @@ describe("Actions attempt log framing", () => {
     expect(read(jobArchive(log))?.log).toBe(log);
   });
 
+  it("rejects malformed UTF-8 in an otherwise identified job log", () => {
+    const checkout = at("17", "[command]/usr/bin/git log -1 --format=%H");
+    const log = jobLog.replace(checkout, `${at("15", "Diagnostic: ?")}\r\n${checkout}`);
+    const bytes = Buffer.from(log);
+    bytes.writeUInt8(0x80, bytes.indexOf("?"));
+    const replacement = log.replace("?", "\uFFFD");
+
+    expect(new TextDecoder().decode(bytes)).toBe(replacement);
+    expect(() => new TextDecoder("utf-8", { fatal: true }).decode(bytes)).toThrow(TypeError);
+    expect(read(jobArchive(replacement))?.log).toBe(replacement);
+
+    const payload = { compressed: deflateRawSync(bytes), crc: crc32(bytes), size: bytes.byteLength };
+    expect(read(zip([[complete[0], payload]]))).toBeUndefined();
+  });
+
   it.each([
     ["prefixed timestamp", jobLog.replace("2026-", "text 2026-")],
     ["content after a raw line separator", jobLog.replace("Complete job name: chrome-first", "Complete job name: chrome-first\u2028extra")],
