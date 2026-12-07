@@ -1,0 +1,5 @@
+# Phase 1, operator round 4: how each finding was resolved
+
+| ID | Resolution | Red test | Where |
+|----|------------|----------|-------|
+| O4-01 | fixed (T022): `normalise` test that a named re-export (`name` "Outside", not `*`) of `../outside.ts` from `src/ocelle-a.ts` is rejected with exactly `src/ocelle-a.ts: reference "../outside.ts" resolves outside src/`, and that a recording `exists` is never called. The code was right, so the test passes at once. Hand-applied mutant `const sourceReference = /^(?:\.\/\|\/\|src\/)/;` at packages/elements/scripts/manifest.ts:131 (the `{1,2}` dropped): the test fails with `AssertionError: expected function to throw an error, but it didn't` (`Tests 1 failed \| 141 skipped (142)`); reverted: `Tests 1 passed \| 141 skipped (142)`. Mutation of scripts/manifest.ts after the fix: `164 mutants on the changed lines of 1 file, none survived; 7 timeouts, 59 compile errors, 0 zero-mutant entries; 0 equivalent records` | `rejects a named re-export of ../outside.ts as outside src/, not as a package specifier, without asking exists` | packages/elements/test/node/manifest.test.ts |
