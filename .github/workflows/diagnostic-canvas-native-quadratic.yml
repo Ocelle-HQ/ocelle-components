@@ -1,0 +1,98 @@
+name: Canvas native quadratic witness diagnostic
+
+on:
+  push:
+    branches:
+      - codex/diagnostic/95-canvas-quadratic-f1156f9c
+
+permissions:
+  contents: read
+
+jobs:
+  canvas-native-witness:
+    name: Canvas native quadratic witness (Chromium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      WITNESS_COMMIT: f1156f9ca71c636dbff926ad243d75837e7020f5
+      WITNESS_PARENT: 75b763abe8a5090956da69e55a52b987317e8233
+      WITNESS_TREE: 0e9e5aeaac89f6ccc119ae9eb25a8ccc1b4ebebc
+      WITNESS_BLOB: b11d16694e1742f2ad1415ed7c379fa9447e6622
+      WITNESS_FILE: packages/elements/test/workflow-canvas-viewport.test.ts
+      WITNESS_SUITE: custom host outline geometry
+      WITNESS_CASE: admits a simple curved contour but withholds proof when its distant boundaries cross
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f1156f9ca71c636dbff926ad243d75837e7020f5
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Verify the exact test-only candidate
+        shell: bash
+        run: |
+          test "$GITHUB_REF" = "refs/heads/codex/diagnostic/95-canvas-quadratic-f1156f9c"
+          test "$(git rev-parse HEAD)" = "$WITNESS_COMMIT"
+          test "$(git rev-parse HEAD^)" = "$WITNESS_PARENT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$WITNESS_TREE"
+          test "$(git rev-parse "HEAD:$WITNESS_FILE")" = "$WITNESS_BLOB"
+          test "$(git diff --name-only HEAD^ HEAD)" = "$WITNESS_FILE"
+          test "$(grep -Fc "$WITNESS_CASE" "$WITNESS_FILE")" = 1
+          git show --no-patch --format=fuller HEAD
+
+      - uses: ./.github/actions/setup
+
+      - name: Run the named Elements Chromium case
+        shell: bash
+        run: |
+          test -z "$OCELLE_CHROMIUM_PATH"
+          node --version
+          pnpm --version
+          pnpm exec playwright --version
+          DEBUG=pw:browser DEBUG_COLORS=0 pnpm exec vitest run "$WITNESS_FILE" \
+            --project elements --maxWorkers 1 --testNamePattern "$WITNESS_CASE" \
+            --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/canvas-native-witness.json" \
+            2>&1 | tee "$RUNNER_TEMP/canvas-native-witness.log"
+
+      - name: Verify the single native result and record the Chromium binary
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          import { join, resolve } from "node:path";
+
+          const report = JSON.parse(readFileSync(join(process.env.RUNNER_TEMP, "canvas-native-witness.json"), "utf8"));
+          assert.equal(report.success, true);
+          assert.equal(report.numFailedTests, 0);
+          assert.equal(report.numPassedTests, 1);
+          const active = report.testResults.flatMap((suite) => suite.assertionResults
+            .filter(({ status }) => status === "passed" || status === "failed")
+            .map((test) => ({ file: suite.name, ...test })));
+          assert.equal(active.length, 1);
+          const [test] = active;
+          assert.equal(test.file, resolve(process.env.WITNESS_FILE));
+          assert.equal(test.title, process.env.WITNESS_CASE);
+          assert.equal(test.ancestorTitles.at(-1), process.env.WITNESS_SUITE);
+          assert.ok(test.fullName.endsWith(`${process.env.WITNESS_SUITE} ${process.env.WITNESS_CASE}`));
+          assert.equal(test.status, "passed");
+          console.log(test.fullName);
+          JS
+          browser="$(sed -nE 's#^.*pw:browser <launching> ([^ ]+/chromium_headless_shell-[0-9]+/[^ ]*/chrome-headless-shell) .*#\1#p' "$RUNNER_TEMP/canvas-native-witness.log" | sort -u)"
+          test -x "$browser"
+          {
+            "$browser" --version
+            sha256sum "$browser"
+          } | tee "$RUNNER_TEMP/canvas-native-browser.txt"
+
+      - name: Retain native witness result and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canvas-native-quadratic-f1156f9c
+          path: |
+            ${{ runner.temp }}/canvas-native-witness.json
+            ${{ runner.temp }}/canvas-native-witness.log
+            ${{ runner.temp }}/canvas-native-browser.txt
+          if-no-files-found: warn
+          retention-days: 7
