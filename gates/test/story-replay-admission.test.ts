@@ -2,14 +2,20 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { expect, it } from "vitest";
+import { delimiter, dirname, join } from "node:path";
+import { expect, it, vi } from "vitest";
 import { openFixReplay } from "../bin/story-evidence.ts";
 import { storyEvidenceKey } from "../lib/test-evidence.ts";
 
 type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main"
   | "wrong replacement digest" | "wrong resolved tree" | "untracked protected scope" | "stale live tracking ref"
-  | "uncontrolled source objects" | "uncontrolled source attributes" | "ordinary without declaration";
+  | "uncontrolled source objects" | "uncontrolled source attributes" | "ordinary without declaration"
+  | "relative Git search path" | "Git unavailable on the search path" | "inherited Git index override"
+  | "Git command emits unexpected diagnostics" | "Git command reports a failed spawn" | "Git command reports a signal"
+  | "Git command has no exit status" | "directory named Git on the search path" | "Git file has no execute permission"
+  | "inherited exact Git configuration";
+
+vi.mock("node:child_process", { spy: true });
 
 function exerciseAdmission(admissionCase: AdmissionCase): string {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
@@ -130,6 +136,53 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
     write(`${phase}/replay-resolutions.json`, `${JSON.stringify({ version: 1, upstream, fixes: [declaration] })}\n`);
     const head = commit("declare the reviewed replay resolution");
 
+    const rejectBeforeProjection = (message: string): void => {
+      expect(() => {
+        openFixReplay(source, join(source, phase), head)?.dispose();
+      }).toThrow(message);
+      expect(git("rev-parse", "HEAD")).toBe(head);
+      expect(git("status", "--porcelain")).toBe("");
+      expect(existsSync(join(source, "reports", "story-evidence"))).toBe(false);
+    };
+    const environmentCases = {
+      "relative Git search path": { key: "PATH", value: `./relative${delimiter}${process.env.PATH ?? ""}`,
+        message: "replay resolutions require an absolute Git search path" },
+      "Git unavailable on the search path": { key: "PATH", value: join(temp, "missing-bin"), message: "cannot identify Git for private replay" },
+      "inherited Git index override": { key: "GIT_INDEX_FILE", value: join(temp, "unexpected-index"),
+        message: "inherited Git overrides are not allowed for replay resolutions" },
+    } as const;
+    if (admissionCase === "relative Git search path" || admissionCase === "Git unavailable on the search path"
+      || admissionCase === "inherited Git index override") {
+      const { key, value, message } = environmentCases[admissionCase];
+      try {
+        vi.stubEnv(key, value);
+        rejectBeforeProjection(message);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+      return temp;
+    }
+    const unexpectedSpawnResults = {
+      "Git command emits unexpected diagnostics": { result: { stderr: Buffer.from("unexpected verification warning\n") }, received: "0" },
+      "Git command reports a failed spawn": { result: { error: new Error("fixture could not start Git") }, received: "0" },
+      "Git command reports a signal": { result: { signal: "SIGTERM" }, received: "0" },
+      "Git command has no exit status": { result: { status: null }, received: "unavailable" },
+    } as const;
+    if (admissionCase === "Git command emits unexpected diagnostics" || admissionCase === "Git command reports a failed spawn"
+      || admissionCase === "Git command reports a signal" || admissionCase === "Git command has no exit status") {
+      const observed = spawnSync("git", ["rev-parse", "HEAD"], { cwd: source, env, timeout: 5000 });
+      expect(observed.status).toBe(0);
+      expect(observed.stdout.toString("utf8").trim()).toBe(head);
+      const { result, received } = unexpectedSpawnResults[admissionCase];
+      try {
+        vi.mocked(spawnSync).mockReturnValueOnce({ ...observed, ...result });
+        rejectBeforeProjection(`private replay Git rev-parse failed (expected exit 0, got ${received})`);
+      } finally {
+        vi.mocked(spawnSync).mockReset();
+      }
+      return temp;
+    }
+
     if (admissionCase === "moved live main") {
       gitAt(origin, "update-ref", "refs/heads/main", base, upstream);
       expect(() => {
@@ -186,7 +239,21 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
       return temp;
     }
 
-    const replay = openFixReplay(source, join(source, phase), head);
+    let replay: ReturnType<typeof openFixReplay>;
+    try {
+      if (admissionCase === "directory named Git on the search path" || admissionCase === "Git file has no execute permission") {
+        const searchDir = join(temp, "first-bin");
+        const falseExecutable = join(searchDir, "git");
+        mkdirSync(searchDir);
+        if (admissionCase === "directory named Git on the search path") mkdirSync(falseExecutable);
+        else writeFileSync(falseExecutable, "fixture file without execute permission\n", { mode: 0o600 });
+        vi.stubEnv("PATH", `${searchDir}${delimiter}${process.env.PATH ?? ""}`);
+      }
+      if (admissionCase === "inherited exact Git configuration") vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+      replay = openFixReplay(source, join(source, phase), head);
+    } finally {
+      vi.unstubAllEnvs();
+    }
     if (replay === undefined) throw new Error("Expected committed replay resolution admission");
     let privateGit: string | undefined;
     try {
@@ -211,6 +278,7 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
         expect(workerEnvironment).toMatchObject({ ...env, CI: "true" });
         expect(Object.keys(workerEnvironment).filter((key) => key.startsWith("GIT_")).sort())
           .toEqual(Object.keys(env).filter((key) => key.startsWith("GIT_")).sort());
+        expect(() => replay.git([])).toThrow("private replay Git command failed");
       }
       expect(replay.upstream).toBe(upstream);
       expect(replay.fixes).toEqual([declaration]);
@@ -233,6 +301,7 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
       } else if (admissionCase === "wrong resolved tree") {
         expect(() => replay.project(entry)).toThrow("resolved tree or changed paths disagree");
       } else {
+        vi.mocked(spawnSync).mockClear();
         const projected = replay.project(entry);
         expect(projected).toMatchObject({
           ...fix, upstream, status: "admitted",
@@ -242,6 +311,13 @@ function exerciseAdmission(admissionCase: AdmissionCase): string {
           `${resolvedTree} ${original} ${upstream}`,
         );
         expect(replay.git(["show", `${projected.snapshot}:${progress}`])).toBe(replacement);
+        const indexCalls = vi.mocked(spawnSync).mock.calls.flatMap(([, args, options]) => {
+          const verb = Array.isArray(args) ? args[0] : undefined;
+          return verb === "read-tree" || verb === "update-index" || verb === "write-tree"
+            ? [{ verb, index: options?.env?.GIT_INDEX_FILE }] : [];
+        });
+        const expectedIndex = join(dirname(privateGit), "index");
+        expect(indexCalls).toEqual(["read-tree", "update-index", "write-tree"].map((verb) => ({ verb, index: expectedIndex })));
       }
       if (admissionCase === "stale live tracking ref") {
         git("update-ref", "refs/remotes/origin/main", base, upstream);
@@ -314,4 +390,24 @@ it("rejects an empty source Git attributes file before replay projection", () =>
 
 it("keeps an ordinary clean phase without a replay declaration unchanged", () => {
   expect(existsSync(exerciseAdmission("ordinary without declaration"))).toBe(false);
+}, 15_000);
+
+it.each([
+  "relative Git search path",
+  "Git unavailable on the search path",
+  "inherited Git index override",
+  "Git command emits unexpected diagnostics",
+  "Git command reports a failed spawn",
+  "Git command reports a signal",
+  "Git command has no exit status",
+] as const)("refuses an unsafe Git observation (%s) before projecting", (admissionCase) => {
+  expect(existsSync(exerciseAdmission(admissionCase))).toBe(false);
+}, 15_000);
+
+it.each([
+  "directory named Git on the search path",
+  "Git file has no execute permission",
+  "inherited exact Git configuration",
+] as const)("admits controlled Git despite %s", (admissionCase) => {
+  expect(existsSync(exerciseAdmission(admissionCase))).toBe(false);
 }, 15_000);

@@ -776,12 +776,14 @@ it.each([
 
 type DecodedPhaseReplay = NonNullable<ReturnType<NonNullable<PhaseTools["openFixReplay"]>>>;
 type FixRoleFixture = "eligible" | "protected scaffold" | "fix parent outside scaffold"
-  | "different sign-off" | "different upstream" | "missing producer red";
+  | "different sign-off" | "malformed author prefix" | "malformed author suffix" | "different upstream"
+  | "empty red ledger" | "missing producer red" | "changed verified producer" | "changed verified parent";
 
 function declaredFixFixture(change: FixRoleFixture) {
   const test = pinnedFixture();
   const actualAuthor = "Replay Fixture <fixture@example.test>";
   const otherSigner = "Other Fixture <other@example.test>";
+  const changedProducer = "ab".repeat(20);
   const path = "src/progress.ts";
   const entry: DecodedPhaseReplay["fixes"][number] = {
     label: "fix-1", producer: fix, original: fixParent, rawTree: mergedTree, resolvedTree: "6".repeat(40),
@@ -789,21 +791,31 @@ function declaredFixFixture(change: FixRoleFixture) {
     replacements: [{ mode: "100644", blob: "8".repeat(40), sha256: "9".repeat(64), path,
       file: `${feature}/reviews/phase-1/replay-resolution-files/0.txt` }],
   };
-  test.files.set(join(dir, "red-commits"), `phase ${initial}\nfix-1 ${fix}\n`);
+  test.files.set(join(dir, "red-commits"), change === "empty red ledger" ? "" : `phase ${initial}\nfix-1 ${fix}\n`);
   if (change === "protected scaffold") test.files.set(join(dir, "scaffold.sha"), fixParent + "\n");
   if (change === "fix parent outside scaffold") {
     test.files.set(join(dir, "scaffold.sha"), scaffold + "\n");
     test.stale.add(`${scaffold}:${fixParent}`);
   }
   if (change === "missing producer red") test.statuses.set(`red:${fix}`, result("green"));
+  if (change === "changed verified producer") test.statuses.set(`red:${changedProducer}`, result("red", [second]));
 
   const events: string[] = [];
   const git: PhaseTools["git"] = (args, input) => {
-    if (args.join(" ") === `rev-list --parents -1 ${fix}`) return `${fix} ${fixParent}\n`;
-    if (args.join(" ") === `show -s --format=%an <%ae>%x00%(trailers:key=Signed-off-by,valueonly,unfold) ${fix}`) {
-      const signer = change === "different sign-off" ? otherSigner : actualAuthor;
-      return `${actualAuthor}\0${signer}\n`;
+    const command = args.join(" ");
+    if (command === `rev-list --parents -1 ${fix}`) return `${fix} ${fixParent}\n`;
+    if (command === `show -s --format=%an <%ae>%x00%(trailers:key=Signed-off-by,valueonly,unfold) ${fix}`) {
+      let author = actualAuthor;
+      if (change === "malformed author prefix") author = `<> ${actualAuthor}`;
+      if (change === "malformed author suffix") author = `${actualAuthor} extra`;
+      const signer = change === "different sign-off" ? otherSigner : author;
+      return `${author}\0${signer}\n`;
     }
+    if (change === "changed verified producer" && command === `rev-parse --verify ${fix}^{commit}` && events.includes("red")) {
+      return `${changedProducer}\n`;
+    }
+    if (command === `rev-parse ${changedProducer}^`) return `${fixParent}\n`;
+    if (change === "changed verified parent" && command === `rev-parse ${fix}^`) return `${anchor}\n`;
     return test.tools.git(args, input);
   };
   const declaredUpstream = change === "different upstream" ? "a".repeat(40) : upstream;
@@ -919,7 +931,10 @@ describe("phase checks with decoded ordinary fix resolutions", () => {
     { change: "protected scaffold", reason: "declared replay resolution does not target an eligible exact fix parent" },
     { change: "fix parent outside scaffold", reason: "declared replay resolution does not target an eligible exact fix parent" },
     { change: "different sign-off", reason: "declared replay resolution producer is missing its exact author sign-off" },
+    { change: "malformed author prefix", reason: "declared replay resolution producer is missing its exact author sign-off" },
+    { change: "malformed author suffix", reason: "declared replay resolution producer is missing its exact author sign-off" },
     { change: "different upstream", reason: "replay resolutions require a committed main pin and red ledger" },
+    { change: "empty red ledger", reason: "replay resolutions require a committed main pin and red ledger" },
   ] as const)("refuses $change before running any lane and disposes admission", async ({ change, reason }) => {
     const { tools, checks, outputs, events } = declaredFixFixture(change);
 
@@ -936,6 +951,16 @@ describe("phase checks with decoded ordinary fix resolutions", () => {
     await expect(checkPhase(request, tools)).rejects.toThrow("declared replay resolution does not match an exact verified fix parent");
 
     expect(checks.map(({ check }) => [check.mode, check.revision])).toEqual([["red", initial], ["red", fix]]);
+    expect(outputs).toEqual([]);
+    expect(events).toEqual(["red", "red", "dispose"]);
+  });
+
+  it.each(["changed verified producer", "changed verified parent"] as const)("refuses projection after %s", async (change) => {
+    const { tools, checks, outputs, events } = declaredFixFixture(change);
+
+    await expect(checkPhase(request, tools)).rejects.toThrow("declared replay resolution does not match an exact verified fix parent");
+
+    expect(checks.map(({ check }) => check.mode)).toEqual(["red", "red"]);
     expect(outputs).toEqual([]);
     expect(events).toEqual(["red", "red", "dispose"]);
   });

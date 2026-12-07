@@ -1,5 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync, closeSync, constants, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync,
+  readSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync, type Stats,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -7,6 +10,8 @@ import { runCheck } from "../bin/story-evidence.ts";
 import type { CheckTools } from "../bin/story-evidence.ts";
 import type { ToolRun } from "../lib/spawn.ts";
 import { storyEvidenceKey, type StoryEvidence } from "../lib/test-evidence.ts";
+
+vi.mock("node:fs", { spy: true });
 
 const root = "/workspace/story-replay";
 const temp = "/tmp/ocelle-story-sample";
@@ -445,17 +450,39 @@ it("refuses a replay destination with two local inode links", async () => {
 });
 
 describe("material used by a projected fix", () => {
+  type ChangedMetadata = (stats: Stats) => Partial<Stats>;
+  const openedMetadata: Partial<Record<string, ChangedMetadata>> = {
+    "opened a non-regular file": () => ({ isFile: () => false }),
+    "opened a different device": ({ dev }) => ({ dev: dev + 1 }),
+    "opened a different inode": ({ ino }) => ({ ino: ino + 1 }),
+  };
+  const finalMetadata: Partial<Record<string, ChangedMetadata>> = {
+    "path becomes non-regular": () => ({ isFile: () => false }),
+    "path changes device": ({ dev }) => ({ dev: dev + 1 }),
+    "path changes inode": ({ ino }) => ({ ino: ino + 1 }),
+    "path changes size": ({ size }) => ({ size: size + 1 }),
+    "path changes modification time": ({ mtimeMs }) => ({ mtimeMs: mtimeMs + 1 }),
+    "path gains execute permission": ({ mode }) => ({ mode: mode | 0o100 }),
+  };
+  const refused = { point: "before setup", expectedSetup: 0, expectedWorker: 0 } as const;
   const cases = [
-    { change: "none", point: "accepted", expectedSetup: 1, expectedWorker: 1 },
-    { change: "overlay bytes", point: "before setup", expectedSetup: 0, expectedWorker: 0 },
-    { change: "aliased parent", point: "before setup", expectedSetup: 0, expectedWorker: 0 },
-    { change: "executable file", point: "before setup", expectedSetup: 0, expectedWorker: 0 },
-    { change: "missing file", point: "before setup", expectedSetup: 0, expectedWorker: 0 },
-    { change: "setup bytes", point: "after setup", expectedSetup: 1, expectedWorker: 0 },
-    { change: "setup HEAD", point: "after setup", expectedSetup: 1, expectedWorker: 0 },
-    { change: "worker bytes", point: "after worker", expectedSetup: 1, expectedWorker: 1 },
-    { change: "replacement at the size limit", point: "accepted", expectedSetup: 1, expectedWorker: 1, bytes: 512 * 1024 },
-    { change: "replacement one byte over the size limit", point: "before setup", expectedSetup: 0, expectedWorker: 0, bytes: 512 * 1024 + 1 },
+    { change: "none", point: "accepted", expectedSetup: 1, expectedWorker: 1, reads: 6, opens: 3 },
+    { change: "overlay bytes", ...refused, reads: 2, opens: 1 },
+    { change: "aliased parent", ...refused, reads: 0, opens: 0 },
+    { change: "directory in place of material", ...refused, reads: 0, opens: 0 },
+    { change: "unsupported declared material mode", ...refused, reads: 0, opens: 0 },
+    { change: "executable file", ...refused, reads: 0, opens: 1 },
+    { change: "missing file", ...refused, reads: 0, opens: 0 },
+    { change: "setup bytes", point: "after setup", expectedSetup: 1, expectedWorker: 0, reads: 4, opens: 2 },
+    { change: "setup HEAD", point: "after setup", expectedSetup: 1, expectedWorker: 0, reads: 2, opens: 1 },
+    { change: "worker bytes", point: "after worker", expectedSetup: 1, expectedWorker: 1, reads: 6, opens: 3 },
+    { change: "replacement at the size limit", point: "accepted", expectedSetup: 1, expectedWorker: 1, bytes: 512 * 1024, reads: 6, opens: 3 },
+    { change: "replacement one byte over the size limit", ...refused, bytes: 512 * 1024 + 1, reads: 0, opens: 1 },
+    ...Object.keys(openedMetadata).map((change) => ({ change, ...refused, reads: 0, opens: 1 })),
+    ...Object.keys(finalMetadata).map((change) => ({ change, ...refused, reads: 2, opens: 1 })),
+    { change: "path becomes an alias after reading", ...refused, reads: 2, opens: 1 },
+    { change: "material grows into the extra byte", ...refused, reads: 1, opens: 1 },
+    { change: "material is truncated during read", ...refused, reads: 1, opens: 1 },
   ] as const;
 
   it.each(cases)("$change yields $point", async (testCase) => {
@@ -468,7 +495,7 @@ describe("material used by a projected fix", () => {
     const destination = join(worktree, path);
     const original = "bytes" in testCase ? `${"x".repeat(testCase.bytes - 1)}\n` : "reviewed\n";
     const different = "modified\n";
-    const sha256 = createHash("sha256").update(original).digest("hex");
+    const sha256 = createHash("sha256").update(change === "material is truncated during read" ? "" : original).digest("hex");
     const blob = createHash("sha1").update(`blob ${String(Buffer.byteLength(original))}\0`).update(original).digest("hex");
     const overlay = "b".repeat(40);
     let worktreeHead = revision;
@@ -496,7 +523,8 @@ describe("material used by a projected fix", () => {
           } else {
             mkdirSync(dirname(destination), { recursive: true });
           }
-          if (change !== "missing file") writeFileSync(destination, original, { mode: 0o600 });
+          if (change === "directory in place of material") mkdirSync(destination);
+          else if (change !== "missing file") writeFileSync(destination, original, { mode: 0o600 });
           if (change === "executable file") chmodSync(destination, 0o700);
         } else if (args[1] === "remove") {
           rmSync(worktree, { recursive: true });
@@ -512,13 +540,28 @@ describe("material used by a projected fix", () => {
           return "";
         }
         if (args.join(" ") !== "rev-parse --verify HEAD") throw new Error("expected an exact HEAD query");
+        const opened = openedMetadata[change];
+        const atPath = finalMetadata[change];
+        if (opened !== undefined) {
+          const stats = statSync(destination);
+          vi.mocked(fstatSync).mockReturnValueOnce(Object.assign(stats, opened(stats)));
+        }
+        if (atPath !== undefined) {
+          const stats = statSync(destination);
+          vi.mocked(lstatSync).mockReturnValueOnce(statSync(destination)).mockReturnValueOnce(Object.assign(stats, atPath(stats)));
+        }
+        if (change === "path becomes an alias after reading") {
+          vi.mocked(realpathSync).mockReturnValueOnce(destination).mockReturnValueOnce(`${destination}.alias`);
+        }
+        if (change === "material grows into the extra byte") vi.mocked(readSync).mockReturnValueOnce(Buffer.byteLength(original) + 1);
+        if (change === "material is truncated during read") vi.mocked(readSync).mockReturnValueOnce(0);
         return `${worktreeHead}\n`;
       },
     };
     const request: Check = {
       ...check, mode: "fix", expected: red.assertions, replay,
       ...(change === "overlay bytes" ? { overlay } : {}),
-      resolvedFixPaths: [{ path, file: "reviewed-progress.txt", mode: "100644", blob, sha256 }],
+      resolvedFixPaths: [{ path, file: "reviewed-progress.txt", mode: change === "unsupported declared material mode" ? "100755" : "100644", blob, sha256 }],
     };
     const input = storyEvidenceKey({ coldReplay: replay.identity, key });
     const cachedPath = join(scratch, "reports", "story-evidence", `${input}.json`);
@@ -526,6 +569,7 @@ describe("material used by a projected fix", () => {
     records.set(cachedPath, seeded);
 
     try {
+      vi.clearAllMocks();
       const result = await runCheck(request, setup, {
         ...tools, root: scratch, tempDir: () => worktreeParent,
         exists: (file) => file === worktree ? existsSync(file) : records.has(file),
@@ -550,7 +594,13 @@ describe("material used by a projected fix", () => {
       expect(events.some(({ operation }) => operation === "rename")).toBe(false);
       expect(records.get(cachedPath)).toBe(seeded);
       expect(existsSync(worktree)).toBe(false);
+      const descriptors = vi.mocked(openSync).mock.results.filter(({ type }) => type === "return").map(({ value }) => [value]);
+      const readFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+      expect(vi.mocked(openSync).mock.calls.filter(([file, flags]) => file === destination && flags === readFlags)).toHaveLength(testCase.opens);
+      expect(vi.mocked(readSync)).toHaveBeenCalledTimes(testCase.reads);
+      expect(vi.mocked(closeSync).mock.calls).toEqual(descriptors);
     } finally {
+      vi.resetAllMocks();
       rmSync(scratch, { force: true, recursive: true });
     }
   });
