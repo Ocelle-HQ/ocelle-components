@@ -607,6 +607,36 @@ describe("Actions direct job log outcomes", () => {
     ]);
   });
 
+  it("follows an allowed job log redirect at HTTP 300", async () => {
+    const test = fixture();
+    test.routes.set(logPath, () => new Response(null, { status: 300, headers: { location: logBlob } }));
+
+    expect(await test.collect()).toEqual({
+      ok: true, run: 55, attempt: 2, job: 999, artifact: 444,
+      artifactDigest: test.artifact.digest, receipt: test.receipt,
+    });
+    expect(test.requests.map(({ path }) => path)).toEqual([
+      ...requestsThroughLog, logBlob, artifactPath + "/zip", zipBlob, runPath,
+    ]);
+  });
+
+  it("does not follow a job log Location at HTTP 400", async () => {
+    const test = fixture();
+    test.routes.set(logPath, () => new Response(null, { status: 400, headers: { location: logBlob } }));
+
+    expect(await test.collect()).toEqual({ ok: false, reason: "log" });
+    expect(test.requests.map(({ path }) => path)).toEqual(requestsThroughLog);
+  });
+
+  it("does not follow a redirect for repository metadata", async () => {
+    const test = fixture();
+    test.routes.set(root, () => Response.redirect(logBlob));
+    test.routes.set(logBlob, () => Response.json(test.repository));
+
+    expect(await test.collect()).toEqual({ ok: false, reason: "repository" });
+    expect(test.requests.map(({ path }) => path)).toEqual([root]);
+  });
+
   it.each([400, 503])("reports direct job log HTTP %i", async (status) => {
     const test = fixture();
     test.routes.set(logPath, () => new Response(null, { status }));
