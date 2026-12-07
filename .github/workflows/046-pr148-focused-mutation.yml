@@ -1,0 +1,181 @@
+name: PR 148 focused stock Mutation evidence
+on:
+  push:
+    branches:
+      - evidence/046-pr148-focused-faee
+permissions:
+  contents: read
+concurrency:
+  group: 046-pr148-focused-faee
+  cancel-in-progress: false
+
+jobs:
+  focused-stock:
+    if: >-
+      github.repository == 'Ocelle-HQ/ocelle-components' &&
+      github.run_attempt == 1 &&
+      github.actor == 'MOES-Media' &&
+      github.event.created == true
+    name: Focused native Mutation shard ${{ matrix.shard.ordinal }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - ordinal: 19
+            files: gates/lib/mutation/first-use-provenance.ts:151-180
+          - ordinal: 20
+            files: gates/lib/mutation/first-use-provenance.ts:181-210
+    env:
+      SUBJECT: 52fc74d8055b0e059dabe78eb8f6f3dd40ee4f26
+      SUBJECT_TREE: ed74c4580767f45218bc04413e79e53bc35f080a
+      SOURCE_HEAD: faeeadd754510868a3776cfd08b02888be502fe1
+      BASE: 2960e21623555391c151d3d39ec382b2e0da8580
+      PR_HEAD: ff85c561dcadc90aaa6da6cfc3d3cda8c63e882e
+      PR_REF: refs/heads/codex/40-a2-stdin-verifier
+      PLAN_SHA256: ee5e6d94b39961e082a80d7061771654565456db56a1b4bf898c9c5e082f03a3
+      CARRIER_REF: refs/heads/evidence/046-pr148-focused-faee
+      WORKFLOW: .github/workflows/046-pr148-focused-mutation.yml
+      ORDINAL: ${{ matrix.shard.ordinal }}
+      FILES: ${{ matrix.shard.files }}
+    steps:
+      - name: Admit the dedicated first-push event
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REPOSITORY_ID" = 1442951599
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_ACTOR" = MOES-Media
+          test "$GITHUB_ACTOR_ID" = 34285209
+          test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$WORKFLOW@$CARRIER_REF"
+          jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+            .after == $sha and .ref == $ref and .created == true and .deleted == false and .forced == false
+            and .before == "0000000000000000000000000000000000000000"
+            and .repository.full_name == "Ocelle-HQ/ocelle-components" and .repository.id == 1442951599
+            and .sender.login == "MOES-Media" and .sender.id == 34285209
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+          case "$ORDINAL:$FILES" in
+            19:gates/lib/mutation/first-use-provenance.ts:151-180) ;;
+            20:gates/lib/mutation/first-use-provenance.ts:181-210) ;;
+            *) exit 2 ;;
+          esac
+      - name: Check out the workflow revision for provenance
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind the workflow revision and the single added file
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_WORKFLOW_SHA $SUBJECT"
+          test "$(git diff-tree -r --no-commit-id --name-status HEAD)" = "$(printf 'A\t%s' "$WORKFLOW")"
+          blob=$(git rev-parse --verify "HEAD:$WORKFLOW")
+          test "$blob" = "$(git hash-object --no-filters -- "$WORKFLOW")"
+          receipt="$RUNNER_TEMP/focused-mutation-receipt"
+          mkdir -m 700 "$receipt"
+          umask 077
+          printf '%s\n' "$blob" > "$receipt/workflow-blob"
+          printf '%s\n' "focused Mutation workflow carrier=$GITHUB_WORKFLOW_SHA blob=$blob"
+      - name: Check out the exact integrated candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 52fc74d8055b0e059dabe78eb8f6f3dd40ee4f26
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the exact subject and live refs before setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/focused-mutation-receipt"
+          test "$(git rev-list --parents -1 HEAD)" = "$SUBJECT $BASE $SOURCE_HEAD"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(git rev-parse "$SOURCE_HEAD~4")" = "$PR_HEAD"
+          test "$(git merge-tree --write-tree "$BASE" "$SOURCE_HEAD")" = "$SUBJECT_TREE"
+          printf '%s\t%s\n' "$BASE" refs/heads/main "$PR_HEAD" "$PR_REF" "$GITHUB_WORKFLOW_SHA" "$CARRIER_REF" \
+            | LC_ALL=C sort > "$receipt/live-expected.tsv"
+          git ls-remote origin refs/heads/main "$PR_REF" "$CARRIER_REF" | LC_ALL=C sort > "$receipt/live-before.tsv"
+          cmp "$receipt/live-expected.tsv" "$receipt/live-before.tsv"
+      - name: Provision stock pinned tools and dependencies
+        uses: ./.github/actions/setup
+      - name: Generate the raw stock Mutation plan for the exact base
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/focused-mutation-receipt"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$receipt/plan.json" 2> "$receipt/plan.stderr"
+          printf '%s  %s\n' "$PLAN_SHA256" plan.json | (cd "$receipt" && sha256sum --check)
+          jq -e --arg files "$FILES" --argjson ordinal "$ORDINAL" '
+            length == 22 and .[$ordinal - 1].files == $files and (map(select(.files == $files)) | length == 1)
+          ' "$receipt/plan.json" >/dev/null
+          printf 'Focused stock Mutation subject=%s tree=%s base=%s ordinal=%s files=%s plan=%s\n' \
+            "$SUBJECT" "$SUBJECT_TREE" "$BASE" "$ORDINAL" "$FILES" "$PLAN_SHA256"
+          cat "$receipt/plan.stderr"
+      - name: Run stock Mutation for the exact selected shard
+        id: stock
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/focused-mutation-receipt"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          status=0
+          pnpm run gate:mutation -- --base "$BASE" --files "$FILES" > "$receipt/mutation.stdout" 2> "$receipt/mutation.stderr" || status=$?
+          cat "$receipt/mutation.stdout"
+          cat "$receipt/mutation.stderr" >&2
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          git ls-remote origin refs/heads/main "$PR_REF" "$CARRIER_REF" | LC_ALL=C sort > "$receipt/live-after.tsv"
+          # The checkout and admitted base are immutable. A merge to main may finish while this diagnostic runs.
+          test "$(awk -F '\t' -v ref="$CARRIER_REF" '$2 == ref { print $1 }' "$receipt/live-after.tsv")" = "$GITHUB_WORKFLOW_SHA"
+          test "$(awk -F '\t' -v ref="$PR_REF" '$2 == ref { print $1 }' "$receipt/live-after.tsv")" = "$PR_HEAD"
+          main_now=$(awk -F '\t' '$2 == "refs/heads/main" { print $1 }' "$receipt/live-after.tsv")
+          [[ "$main_now" =~ ^[0-9a-f]{40}$ ]]
+          case "$status" in 0|1|2) ;; *) exit "$status" ;; esac
+          jq -n --arg repo "$GITHUB_REPOSITORY" --arg carrier "$GITHUB_WORKFLOW_SHA" --arg subject "$SUBJECT" \
+            --arg tree "$SUBJECT_TREE" --arg source "$SOURCE_HEAD" --arg base "$BASE" --arg files "$FILES" \
+            --arg mainNow "$main_now" \
+            --arg plan "$PLAN_SHA256" --argjson ordinal "$ORDINAL" --argjson run "$GITHUB_RUN_ID" \
+            --argjson attempt "$GITHUB_RUN_ATTEMPT" --argjson exit "$status" '
+            {repository:$repo, carrier:$carrier, subject:$subject, tree:$tree, source:$source, base:$base,
+             mainRefAtSealing:$mainNow, mainAdvanced:($mainNow != $base),
+             ordinal:$ordinal, files:$files, planSha256:$plan, run:$run, attempt:$attempt, nativeExit:$exit}' > "$receipt/identity.json"
+          (cd "$receipt" && sha256sum identity.json live-expected.tsv live-before.tsv live-after.tsv mutation.stderr \
+            mutation.stdout plan.json plan.stderr workflow-blob > SHA256SUMS && sha256sum --check SHA256SUMS)
+          printf 'completed=true\n' >> "$GITHUB_OUTPUT"
+          printf 'native_exit=%s\n' "$status" >> "$GITHUB_OUTPUT"
+      - name: Upload the exact stock receipt and raw plan
+        id: receipt
+        if: always() && steps.stock.outputs.completed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pr148-focused-native-mutation-${{ matrix.shard.ordinal }}
+          path: ${{ runner.temp }}/focused-mutation-receipt
+          if-no-files-found: error
+          retention-days: 7
+      - name: Report the native status and provider artifact identity
+        if: always() && steps.stock.outputs.completed == 'true' && steps.receipt.outcome == 'success'
+        shell: bash
+        env:
+          NATIVE_EXIT: ${{ steps.stock.outputs.native_exit }}
+          ARTIFACT_ID: ${{ steps.receipt.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.receipt.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ ]]
+          printf 'Focused native Mutation ordinal=%s exit=%s artifact=%s sha256=%s\n' \
+            "$ORDINAL" "$NATIVE_EXIT" "$ARTIFACT_ID" "$ARTIFACT_DIGEST"
+          case "$NATIVE_EXIT" in 0|1|2) exit "$NATIVE_EXIT" ;; *) exit 2 ;; esac
