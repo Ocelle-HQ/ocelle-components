@@ -11,6 +11,7 @@ import { storyEvidenceKey } from "../lib/test-evidence.ts";
 
 type AdmissionCase = "admit" | "stale stage" | "changed material" | "moved live main"
   | "wrong replacement digest" | "wrong resolved tree" | "untracked protected scope" | "stale live tracking ref"
+  | "moved live source HEAD"
   | "uncontrolled source objects" | "uncontrolled source attributes" | "ordinary without declaration"
   | "missing Git search path" | "empty Git search path" | "relative Git search path"
   | "Git unavailable on the search path" | "inherited Git index override" | "private object directory write fails"
@@ -125,7 +126,9 @@ function exerciseAdmission(
       writeFile(progress, contents);
       if (second !== undefined) writeFile(second.path, secondaryContents);
     };
-    const writeReviewedPaths = () => writeConflictPaths(replacement, second?.contents ?? "");
+    const writeReviewedPaths = () => {
+      writeConflictPaths(replacement, second?.contents ?? "");
+    };
 
     mkdirSync(historySource);
     runGit("init", "--quiet", "--object-format=" + objectFormat, "--initial-branch=feature", "--template=");
@@ -618,6 +621,21 @@ function exerciseAdmission(
           (revision) => ["check-attr", `--source=${revision}`, "--all", "-z", "--", path],
         )));
       }
+      if (admissionCase === "moved live source HEAD") {
+        const admittedTree = git("rev-parse", `${head}^{tree}`);
+        const movedHead = git("commit-tree", admittedTree, "-p", head, "-m", "move the live source HEAD");
+        git("update-ref", "HEAD", movedHead, head);
+        try {
+          expect(gitAt(origin, "rev-parse", "refs/heads/main")).toBe(upstream);
+          expect(git("rev-parse", "refs/remotes/origin/main")).toBe(upstream);
+          expect(git("rev-parse", "HEAD")).toBe(movedHead);
+          expect(git("rev-parse", "HEAD^{tree}")).toBe(admittedTree);
+          expect(replay.git(["rev-parse", "HEAD"]).trim()).toBe(head);
+          expect(() => { replay.assertLive(); }).toThrow("replay resolutions must match the live origin main and exact source HEAD");
+        } finally {
+          git("update-ref", "HEAD", head, movedHead);
+        }
+      }
       if (admissionCase === "stale live tracking ref") {
         git("update-ref", "refs/remotes/origin/main", base, upstream);
         try {
@@ -712,6 +730,10 @@ it("rejects a declared path that keeps its raw bytes despite matching the expect
 
 it("rejects untracked protected test scope alongside the committed resolution", () => {
   expect(existsSync(exerciseAdmission("untracked protected scope"))).toBe(false);
+}, 15_000);
+
+it("rejects source HEAD drift after admission while the tracking ref and live bare main still match", () => {
+  expect(existsSync(exerciseAdmission("moved live source HEAD"))).toBe(false);
 }, 15_000);
 
 it("rejects tracking ref drift after admission while source HEAD and live bare main still match", () => {
