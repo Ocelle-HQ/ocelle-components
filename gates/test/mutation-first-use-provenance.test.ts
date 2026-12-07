@@ -313,6 +313,57 @@ describe("first-use producer ZIP integrity", () => {
     expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
   });
 
+  it("rejects an incorrect declared central-directory size despite valid individual records", () => {
+    const archive = zip(receipt);
+    incrementWord(archive, archive.length - 22 + 12);
+    expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
+  });
+
+  it("requires the platform marker for the regular-file mode entry", () => {
+    const archive = zip(receipt);
+    archive.writeUInt8(0, centralOffset(archive) + 5);
+    expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
+  });
+
+  it("recognizes an empty member as a valid archive with an invalid receipt", () => {
+    expect(checkFirstUseProducer(pins, fixture(zip(Buffer.alloc(0))))).toEqual({ ok: false, reason: "receipt" });
+  });
+
+  it.each([false, true])("accepts the UTF-8 filename flag with deflated content %j", (deflated) => {
+    const archive = zip(receipt, "receipt.json", 0o100644, deflated);
+    const central = centralOffset(archive);
+    const flags = archive.readUInt16LE(6) | 0x800;
+    archive.writeUInt16LE(flags, 6);
+    archive.writeUInt16LE(flags, central + 8);
+    expect(checkFirstUseProducer(pins, fixture(archive))).toMatchObject({ ok: true, artifact: artifactId });
+  });
+
+  it.each([
+    { field: "flag", local: 6, central: 8, value: 2, deflated: false },
+    { field: "compression method", local: 8, central: 10, value: 9, deflated: true },
+  ])("rejects an unsupported $field even when both headers agree", ({ local, central, value, deflated }) => {
+    const archive = zip(receipt, "receipt.json", 0o100644, deflated);
+    archive.writeUInt16LE(value, local);
+    archive.writeUInt16LE(value, centralOffset(archive) + central);
+    expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
+  });
+
+  it.each([
+    { field: "flags", local: 6, value: 0x800 },
+    { field: "compression method", local: 8, value: 8 },
+  ])("requires the local $field to match the central directory", ({ local, value }) => {
+    const archive = zip(receipt);
+    archive.writeUInt16LE(value, local);
+    expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
+  });
+
+  it("accepts expanded receipt content at the inclusive archive member limit", () => {
+    const content = Buffer.alloc(2 * 1024 * 1024, 0x20);
+    receipt.copy(content);
+    const archive = zip(content, "receipt.json", 0o100644, true);
+    expect(checkFirstUseProducer(pins, fixture(archive))).toMatchObject({ ok: true, artifact: artifactId });
+  });
+
   it.each([
     { field: "signature", offset: 0 },
     { field: "CRC", offset: 4 },
@@ -357,6 +408,14 @@ describe("first-use producer ZIP integrity", () => {
 
   it("rejects a gap between a stored payload and its central directory", () => {
     const archive = zip(receipt);
+    const central = centralOffset(archive);
+    const gapped = Buffer.concat([archive.subarray(0, central), Buffer.from([0]), archive.subarray(central)]);
+    gapped.writeUInt32LE(central + 1, gapped.length - 6);
+    expect(checkFirstUseProducer(pins, fixture(gapped))).toEqual({ ok: false, reason: "archive" });
+  });
+
+  it("rejects padding between a deflated member's descriptor and its central directory", () => {
+    const archive = zip(receipt, "receipt.json", 0o100644, true);
     const central = centralOffset(archive);
     const gapped = Buffer.concat([archive.subarray(0, central), Buffer.from([0]), archive.subarray(central)]);
     gapped.writeUInt32LE(central + 1, gapped.length - 6);
