@@ -1,0 +1,95 @@
+name: Tooltip readiness focused native verification
+
+'on':
+  push:
+    branches: [ci/064-readiness-native-59c5cc7]
+
+permissions:
+  contents: read
+
+jobs:
+  readiness:
+    name: Tooltip readiness focused Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      CANDIDATE: 59c5cc738c39453e98a14bfb2055ff3d8a77f8e9
+      CANDIDATE_TREE: aa2122e4cd54e8d7c7589f43c5a1c0a309510ff0
+      PREVIOUS: 6a3847d98d447eb6837491189f2136891d8bc2cf
+      TEST_PATH: packages/elements/test/tooltip.test.ts
+      TEST_BLOB: 784ec8dc477a1d47ed61e14798b0556a9a87025e
+      CASE: notifies on changed capability, native control or authored root and stops a released observer
+      WORKFLOW_PATH: .github/workflows/064-readiness-native-59c5cc7.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 59c5cc738c39453e98a14bfb2055ff3d8a77f8e9
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Admit exact test-only candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-readiness"
+          mkdir -p "$receipts"
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/ci/064-readiness-native-59c5cc7
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test "$(git rev-list --parents -n1 "$CANDIDATE")" = "$CANDIDATE $PREVIOUS"
+          test "$(git rev-list --parents -n1 "$GITHUB_SHA")" = "$GITHUB_SHA $CANDIDATE"
+          test "$(git diff --name-status "$CANDIDATE" "$GITHUB_SHA")" = "$(printf 'A\t%s' "$WORKFLOW_PATH")"
+          test "$(git diff --name-status "$PREVIOUS" "$CANDIDATE")" = "$(printf 'M\t%s' "$TEST_PATH")"
+          test "$(git rev-parse "$CANDIDATE:$TEST_PATH")" = "$TEST_BLOB"
+          test -z "$(git status --porcelain)"
+          printf '%s\t%s\n' candidate "$CANDIDATE" tree "$CANDIDATE_TREE" previous "$PREVIOUS" test "$TEST_PATH" test_blob "$TEST_BLOB" case "$CASE" workflow "$GITHUB_SHA" run "$GITHUB_RUN_ID" attempt "$GITHUB_RUN_ATTEMPT" > "$receipts/identity.tsv"
+
+      - uses: ./.github/actions/setup
+
+      - name: Run the single named readiness case in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-readiness"
+          test "$(node --version)" = "v$(cat .node-version)"
+          test "$(pnpm --version)" = "$(node --print 'require("./package.json").packageManager.split("@")[1]')"
+          test -z "${OCELLE_CHROMIUM_PATH:-}"
+          pnpm exec playwright --version | tee "$receipts/playwright-version.txt"
+          pnpm exec vitest run --project elements "$TEST_PATH" --testNamePattern "$CASE$" --reporter=default --reporter=json --outputFile.json="$receipts/vitest.json" | tee "$receipts/vitest.log"
+          jq -e --arg title "$CASE" --arg path "$TEST_PATH" '
+            .success == true and .numPassedTests == 1 and .numFailedTests == 0
+            and ([.testResults[] | select(.name | endswith($path)) | .assertionResults[] | select(.status == "passed") | .title] == [$title])
+          ' "$receipts/vitest.json"
+
+      - name: Lint the changed test with the repository test configuration
+        if: success() || failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-readiness"
+          test -s "$receipts/identity.tsv"
+          pnpm exec eslint --config eslint.test.config.ts "$TEST_PATH" 2>&1 | tee "$receipts/test-lint.log"
+          printf '%s\n' 'Scoped test lint passed.' >> "$receipts/test-lint.log"
+
+      - name: Seal the available focused evidence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipts="$RUNNER_TEMP/tooltip-readiness"
+          mkdir -p "$receipts"
+          printf '%s\n' "$(git rev-parse HEAD)" > "$receipts/final-head.txt"
+          git status --porcelain > "$receipts/final-status.txt"
+          printf '%s\n' 'Focused test and lint only. This run does not satisfy phase or required PR gates.' > "$receipts/scope.txt"
+          cd "$receipts"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          test ! -s final-status.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tooltip-064-readiness-native
+          path: ${{ runner.temp }}/tooltip-readiness
+          if-no-files-found: error
