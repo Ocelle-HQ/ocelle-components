@@ -285,6 +285,13 @@ describe("authenticated first-use Actions acquisition", () => {
     expect(await test.collect()).toEqual({ ok: false, reason: "jobs" });
   });
 
+  it.each([null, [], 1])("rejects a job inventory row that is not an object (%j)", async (entry) => {
+    const test = fixture();
+    test.routes.set(jobsPath + "1", () => Response.json({ total_count: 2, jobs: [test.job, entry] }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "jobs" });
+    expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1"]);
+  });
+
   it.each([
     { name: "another producer" }, { run_attempt: 1 }, { run_id: 54 }, { conclusion: "cancelled" },
   ])("rejects a missing, stale or unsuccessful expected producer (%j) before fetching an upload", async (change) => {
@@ -315,7 +322,20 @@ describe("authenticated first-use Actions acquisition", () => {
   });
 
   it.each([
-    { expired: true }, { digest: `sha256:${"f".repeat(64)}` }, { size_in_bytes: 0 },
+    { expired: true },
+    { size_in_bytes: 0 },
+    { size_in_bytes: 2 * 1024 * 1024 + 1 },
+    { digest: ` sha256:${"a".repeat(64)}` },
+    { digest: `sha256:${"a".repeat(64)} ` },
+  ])("rejects invalid current-attempt artifact metadata before reading its detail (%j)", async (change) => {
+    const test = fixture();
+    test.routes.set(artifactsPath + "1", () => Response.json({ total_count: 1, artifacts: [{ ...test.artifact, ...change }] }));
+    expect(await test.collect()).toEqual({ ok: false, reason: "artifact" });
+    expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1", artifactsPath + "1"]);
+  });
+
+  it.each([
+    { expired: true }, { digest: `sha256:${"f".repeat(64)}` }, { size_in_bytes: 0 }, { name: "other artifact" },
     { workflow_run: { id: 40, head_sha: pins.prHead, repository_id: pins.repositoryId, head_repository_id: pins.repositoryId } },
   ])("refuses independently fetched immutable artifact metadata that disagrees with inventory (%j)", async (change) => {
     const test = fixture();
@@ -559,6 +579,13 @@ describe("Actions job inventory pagination bounds", () => {
       total_count: 1, jobs: [test.job, { ...test.job, id: 888, name: "unrelated job" }],
     }));
 
+    expect(await test.collect()).toEqual({ ok: false, reason: "jobs" });
+    expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1"]);
+  });
+
+  it.each([1.5, -1, 2001])("rejects an invalid job inventory total (%j)", async (totalCount) => {
+    const test = fixture();
+    test.routes.set(jobsPath + "1", () => Response.json({ total_count: totalCount, jobs: [test.job] }));
     expect(await test.collect()).toEqual({ ok: false, reason: "jobs" });
     expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1"]);
   });
