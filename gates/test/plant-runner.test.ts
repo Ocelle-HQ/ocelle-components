@@ -1039,14 +1039,14 @@ describe("affectedPlants: audited local inputs (op 059)", () => {
     const root = { name: "ocelle-components", private: true, type: "module", scripts: { test: "run test" } };
     const metadata = entry(JSON.stringify(root), JSON.stringify({ ...root, description: "Data records" }), rootManifest);
     const formatting = entry(JSON.stringify(elements), JSON.stringify(elements, null, 2));
+    expect([select([rootManifest], { manifestChanges: metadata }), select([elementsManifest], { manifestChanges: formatting })]).toEqual([{ plants: [] }, { plants: [] }]);
     const storybookPath = "storybook/package.json";
     const storybook = { name: "@ocelle/storybook", version: "0.0.0", type: "module" };
     const storybookMetadata = entry(JSON.stringify(storybook), JSON.stringify({ ...storybook, description: "Storybook text" }), storybookPath);
     expect([
-      select([rootManifest], { manifestChanges: metadata }), select([elementsManifest], { manifestChanges: formatting }),
       select([rootManifest], { manifestChanges: metadata, release: true }),
       select([storybookPath], { manifestChanges: storybookMetadata, release: true }),
-    ]).toEqual([{ plants: [] }, { plants: [] }, { plants: [] }, { plants: [] }]);
+    ]).toEqual([{ plants: [] }, { plants: [] }]);
   });
 
   it("selects the exact export readers for the five interleaved PR #82 entries and adds release Pack contents when registered", () => {
