@@ -1,0 +1,330 @@
+name: PR 148 response and attempt proof
+on:
+  push:
+    branches:
+      - evidence/046-pr148-draft-response-proof
+permissions:
+  contents: read
+concurrency:
+  group: 046-pr148-draft-response-proof
+  cancel-in-progress: false
+
+env:
+  BASE: f13d1024bc9dd61992de98ef982a340116954dee
+  DRAFT: 419ee902eca190370239c7c1589ae82e913929ad
+  PREVIOUS_CHECKOUT: 6c714b253f93bf951d005c4d056d2b023eee887c
+  PREVIOUS_TREE: c3bffe1a5bcd8af217b5e7713954bbfc0fbb58e7
+  SOURCE: 6f37a882d80c687e2be6be51abdc1a66a86b6c2c
+  SUBJECT: bf1be2579a2ac2606a982070d1fec13be6632a77
+  SUBJECT_TREE: a03fd09db1c8e3b00fe1888e1c73733a66905207
+  PLAN_SHA256: 6e2c6d69aed26ff57c4ec5260de01edb3ef7a2285afd91b91e31c7214db9c906
+  RESPONSE_PATH: gates/test/mutation-first-use-actions.test.ts
+  RESPONSE_BLOB: f17dd43315be26776bc8365b412d4cc3b5c4d960
+  ATTEMPT_PATH: gates/lib/mutation/first-use-attempt.ts
+  ATTEMPT_BLOB: 4f4be1935779c7ff6aa41f8b54aefa62d8365b27
+  WORKFLOW: .github/workflows/046-pr148-draft-response-proof.yml
+  CARRIER_REF: refs/heads/evidence/046-pr148-draft-response-proof
+
+jobs:
+  focused:
+    if: >-
+      github.repository == 'Ocelle-HQ/ocelle-components' &&
+      github.run_attempt == 1 &&
+      github.actor == 'MOES-Media' &&
+      github.event.created == true
+    name: Native owned tests and full lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Admit the dedicated first-push event
+        id: carrier
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ocelle-HQ/ocelle-components
+          test "$GITHUB_REPOSITORY_ID" = 1442951599
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_ACTOR" = MOES-Media
+          test "$GITHUB_ACTOR_ID" = 34285209
+          test "$GITHUB_TRIGGERING_ACTOR" = MOES-Media
+          test "$GITHUB_REF" = "$CARRIER_REF"
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/$WORKFLOW@$CARRIER_REF"
+          jq -e --arg sha "$GITHUB_SHA" --arg ref "$CARRIER_REF" '
+            .after == $sha and .ref == $ref and .created == true and .deleted == false and .forced == false
+            and .before == "0000000000000000000000000000000000000000"
+            and .repository.full_name == "Ocelle-HQ/ocelle-components" and .repository.id == 1442951599
+            and .sender.login == "MOES-Media" and .sender.id == 34285209
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+          test "$(git rev-list --parents -1 HEAD)" = "$GITHUB_WORKFLOW_SHA $SUBJECT"
+          test "$(git diff-tree -r --no-commit-id --name-status HEAD)" = "$(printf 'A\t%s' "$WORKFLOW")"
+          workflow_blob=$(git rev-parse --verify "HEAD:$WORKFLOW")
+          test "$workflow_blob" = "$(git hash-object --no-filters -- "$WORKFLOW")"
+          receipt="$RUNNER_TEMP/pr148-draft-response-focused"
+          mkdir -m 700 "$receipt"
+          printf '%s\n' "$workflow_blob" > "$receipt/workflow-blob"
+          printf 'Carrier %s workflow blob %s\n' "$GITHUB_WORKFLOW_SHA" "$workflow_blob"
+      - name: Check out the exact recovery diagnostic
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: bf1be2579a2ac2606a982070d1fec13be6632a77
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the exact proof candidate and its two-path scope
+        id: bound
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-draft-response-focused"
+          test "$(git rev-parse "$SOURCE~2")" = "$DRAFT"
+          git fetch --no-tags --no-recurse-submodules origin "$PREVIOUS_CHECKOUT"
+          test "$(git rev-parse "$PREVIOUS_CHECKOUT^{tree}")" = "$PREVIOUS_TREE"
+          test "$(git rev-list --parents -1 "$PREVIOUS_CHECKOUT")" = "$PREVIOUS_CHECKOUT $BASE $DRAFT"
+          git diff --name-only "$PREVIOUS_CHECKOUT" HEAD > "$receipt/scope.txt"
+          printf '%s\n' "$ATTEMPT_PATH" "$RESPONSE_PATH" | cmp - "$receipt/scope.txt"
+          test "$(git rev-list --parents -1 HEAD)" = "$SUBJECT $SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test "$(git merge-tree --write-tree "$BASE" "$SOURCE")" = "$SUBJECT_TREE"
+          test "$(git hash-object --no-filters -- "$ATTEMPT_PATH")" = "$ATTEMPT_BLOB"
+          test "$(git hash-object --no-filters -- "$RESPONSE_PATH")" = "$RESPONSE_BLOB"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          jq -n --arg carrier "$GITHUB_WORKFLOW_SHA" --arg source "$SOURCE" \
+            --arg subject "$SUBJECT" --arg tree "$SUBJECT_TREE" --arg base "$BASE" \
+            '{carrier:$carrier,source:$source,subject:$subject,tree:$tree,base:$base}' > "$receipt/identity.json"
+          printf 'Proof candidate %s tree %s base %s source %s\n' "$SUBJECT" "$SUBJECT_TREE" "$BASE" "$SOURCE"
+      - name: Provision stock pinned tools and dependencies
+        uses: ./.github/actions/setup
+      - name: Run owned suites and complete repository lint
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-draft-response-focused"
+          check() {
+            local name=$1 status=0
+            shift
+            "$@" > "$receipt/$name.log" 2>&1 || status=$?
+            cat "$receipt/$name.log"
+            printf '%s\t%s\n' "$name" "$status" | tee -a "$receipt/status.tsv"
+          }
+          check owned-unit pnpm exec vitest run --maxWorkers=2 --config vitest.mutation.config.ts \
+            gates/test/mutation-first-use-acquire.test.ts "$RESPONSE_PATH" \
+            gates/test/mutation-first-use-attempt.test.ts gates/test/mutation-first-use-provenance.test.ts
+          check owner-entry pnpm exec vitest run --maxWorkers=2 --config vitest.config.ts --project gates-integration \
+            gates/test/integration/mutation-first-use-acquire-entry.test.ts
+          check code-lint pnpm run gate:lint
+          check test-lint pnpm run gate:test-lint
+      - name: Seal the preflight result
+        if: always() && steps.bound.outcome == 'success'
+        id: receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          cd "$RUNNER_TEMP/pr148-draft-response-focused"
+          files=(identity.json workflow-blob scope.txt)
+          for file in status.tsv owned-unit.log owner-entry.log code-lint.log test-lint.log; do
+            if test -f "$file"; then files+=("$file"); fi
+          done
+          sha256sum "${files[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Upload the exact preflight receipt
+        if: always() && steps.receipt.outcome == 'success'
+        id: artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pr148-draft-response-preflight
+          path: ${{ runner.temp }}/pr148-draft-response-focused/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Admit stock only after all four native exits are zero
+        if: always() && steps.artifact.outcome == 'success'
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.artifact.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.artifact.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ ]]
+          printf 'Preflight artifact %s digest %s\n' "$ARTIFACT_ID" "$ARTIFACT_DIGEST"
+          awk -F '\t' 'NF != 2 || $2 != 0 { bad=1 } END { exit bad || NR != 4 }' \
+            "$RUNNER_TEMP/pr148-draft-response-focused/status.tsv"
+
+  stock:
+    needs: focused
+    name: Targeted stock Mutation ${{ matrix.shard.ordinal }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - ordinal: 4
+            planned: gates/lib/mutation/first-use-actions.ts:91-120
+            files: gates/lib/mutation/first-use-actions.ts:91-120
+          - ordinal: 14
+            planned: gates/lib/mutation/first-use-attempt.ts:151-174,gates/lib/mutation/first-use-provenance.ts:1-30
+            files: gates/lib/mutation/first-use-attempt.ts:151-174
+    env:
+      ORDINAL: ${{ matrix.shard.ordinal }}
+      PLANNED: ${{ matrix.shard.planned }}
+      FILES: ${{ matrix.shard.files }}
+    steps:
+      - name: Check out the exact preflight-approved candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: bf1be2579a2ac2606a982070d1fec13be6632a77
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the exact subject before stock setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-list --parents -1 HEAD)" = "$SUBJECT $SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test "$(git merge-tree --write-tree "$BASE" "$SOURCE")" = "$SUBJECT_TREE"
+          test "$(git hash-object --no-filters -- "$ATTEMPT_PATH")" = "$ATTEMPT_BLOB"
+          test "$(git hash-object --no-filters -- "$RESPONSE_PATH")" = "$RESPONSE_BLOB"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          case "$ORDINAL:$FILES" in
+            4:gates/lib/mutation/first-use-actions.ts:91-120) ;;
+            14:gates/lib/mutation/first-use-attempt.ts:151-174) ;;
+            *) exit 2 ;;
+          esac
+          receipt="$RUNNER_TEMP/pr148-draft-response-stock"
+          mkdir -m 700 "$receipt"
+          jq -n --arg carrier "$GITHUB_WORKFLOW_SHA" --arg subject "$SUBJECT" --arg tree "$SUBJECT_TREE" \
+            --arg base "$BASE" --arg plan "$PLAN_SHA256" --arg files "$FILES" --argjson ordinal "$ORDINAL" \
+            '{carrier:$carrier,subject:$subject,tree:$tree,base:$base,planSha256:$plan,selector:$files,ordinal:$ordinal}' \
+            > "$receipt/identity.json"
+      - name: Provision stock pinned tools and dependencies
+        uses: ./.github/actions/setup
+      - name: Recompute and verify the full stock plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-draft-response-stock"
+          pnpm --silent run gate:mutation -- --base "$BASE" --plan > "$receipt/plan.json" 2> "$receipt/plan.stderr"
+          printf '%s  %s\n' "$PLAN_SHA256" plan.json | (cd "$receipt" && sha256sum --check)
+          jq -e --arg expected "$PLANNED" --arg selector "$FILES" --argjson ordinal "$ORDINAL" '
+            length == 22 and .[$ordinal - 1].files == $expected
+            and (map(select(.files == $expected)) | length == 1)
+            and (.[$ordinal - 1].files | split(",") | index($selector) != null)
+          ' "$receipt/plan.json" >/dev/null
+          printf 'Stock plan %s subject %s base %s ordinal %s selector %s\n' "$PLAN_SHA256" "$SUBJECT" "$BASE" "$ORDINAL" "$FILES"
+          cat "$receipt/plan.stderr"
+      - name: Run stock Mutation for the exact recovered source range
+        id: stock
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-draft-response-stock"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          status=0
+          timeout --signal=TERM --kill-after=20s 9m \
+            pnpm run gate:mutation -- --base "$BASE" --files "$FILES" \
+            > "$receipt/mutation.stdout" 2> "$receipt/mutation.stderr" || status=$?
+          cat "$receipt/mutation.stdout"
+          cat "$receipt/mutation.stderr" >&2
+          printf '%s\n' "$status" > "$receipt/native-exit"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test "$(git rev-parse HEAD^{tree})" = "$SUBJECT_TREE"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          printf 'ran=true\n' >> "$GITHUB_OUTPUT"
+          printf 'native_exit=%s\n' "$status" >> "$GITHUB_OUTPUT"
+      - name: Normalize native findings without changing the verdict
+        if: always() && steps.stock.outputs.ran == 'true'
+        id: normalized
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/pr148-draft-response-stock"
+          node --input-type=module - "$receipt" "$FILES" "$ORDINAL" "$PLAN_SHA256" <<'JS'
+          import { readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const [receipt, selector, ordinal, planSha256] = process.argv.slice(2);
+          const read = (file) => readFileSync(join(receipt, file), "utf8");
+          const write = (file, value) => writeFileSync(join(receipt, file), JSON.stringify(value, null, 2) + "\n");
+          const selected = /^([^:]+):(\d+)-(\d+)$/u.exec(selector);
+          if (!selected) throw new Error("Missing exact physical source window");
+          const [, path, start, end] = selected;
+          const nativeExit = Number(read("native-exit").trim());
+          if (!Number.isInteger(nativeExit) || nativeExit < 0 || nativeExit > 255) throw new Error("Invalid native exit");
+          const lines = [read("mutation.stdout"), read("mutation.stderr")]
+            .flatMap((text) => text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/gu, "").split(/\r?\n/u));
+          const findings = [];
+          const undecided = [];
+          for (const line of lines) {
+            const row = /^([^:]+):(\d+): mutation: ([^:]+): (.*)$/u.exec(line);
+            if (!row) continue;
+            const [, file, number, kind, message] = row;
+            const finding = /^(Survived|NoCoverage): replaced by (.*)$/u.exec(message);
+            const unsure = /^(.*?): replaced by (.*)$/u.exec(message);
+            if (!finding && !(unsure && (kind === "timeout" || kind === "compile-error"))) continue;
+            if (file !== path || Number(number) < Number(start) || Number(number) > Number(end)) {
+              throw new Error("Native row lies outside the selected source window");
+            }
+            if (finding) {
+              findings.push({ path:file, line:Number(number), mutator:kind, status:finding[1], replacement:finding[2] });
+            } else {
+              undecided.push({ path:file, line:Number(number), status:kind, mutator:unsure[1], replacement:unsure[2] });
+            }
+          }
+          const summary = lines.filter((line) => /^mutation: \d+ (?:findings?|mutants?) (?:in|on) /u.test(line));
+          const coherent = nativeExit === 0 ? summary.length === 1 && findings.length === 0
+            : nativeExit === 1 ? summary.length === 1 && Number(/^mutation: (\d+) finding/u.exec(summary[0])?.[1]) === findings.length
+            : true;
+          write("verdict.json", { ordinal:Number(ordinal), selector, planSha256, nativeExit, coherent, capSeconds:540,
+            capped:nativeExit === 124 || nativeExit === 137, summary, findings, undecided });
+          console.log(JSON.stringify({ ordinal:Number(ordinal), nativeExit, coherent,
+            findings:findings.length, undecided:undecided.length, summary }));
+          if (!coherent) process.exitCode = 2;
+          JS
+      - name: Seal the raw plan and scoped native findings
+        if: always() && steps.stock.outputs.ran == 'true'
+        id: sealed
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/pr148-draft-response-stock"
+          files=(identity.json plan.json plan.stderr mutation.stdout mutation.stderr native-exit)
+          if test -f verdict.json; then files+=(verdict.json); fi
+          sha256sum "${files[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Upload the exact native Mutation diagnostic receipt
+        if: always() && steps.sealed.outcome == 'success'
+        id: artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pr148-draft-response-stock-ordinal-${{ matrix.shard.ordinal }}
+          path: ${{ runner.temp }}/pr148-draft-response-stock/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Report the stock verdict and provider receipt
+        if: always() && steps.artifact.outcome == 'success'
+        shell: bash
+        env:
+          NATIVE_EXIT: ${{ steps.stock.outputs.native_exit }}
+          NORMALIZED: ${{ steps.normalized.outcome }}
+          ARTIFACT_ID: ${{ steps.artifact.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.artifact.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ ]]
+          printf 'Draft response stock Mutation ordinal=%s exit=%s artifact=%s sha256=%s\n' \
+            "$ORDINAL" "$NATIVE_EXIT" "$ARTIFACT_ID" "$ARTIFACT_DIGEST"
+          test "$NORMALIZED" = success
+          case "$NATIVE_EXIT" in 0|1|2) exit "$NATIVE_EXIT" ;; *) exit 2 ;; esac
