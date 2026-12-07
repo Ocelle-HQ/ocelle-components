@@ -1,7 +1,7 @@
 // Focused red/green evidence for the repository's installed and source Spec Kit story extension.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { accessSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -9,6 +9,15 @@ import type { Vitest } from "vitest/node";
 import { runTool } from "../lib/spawn.ts";
 import type { ToolRun } from "../lib/spawn.ts";
 import { browserIdentity, checkKey as phaseCacheKey, testHelperIdentities } from "../lib/story-cache.ts";
+import {
+  decodeReplayDeclaration,
+  matchesReplayLiveMainRecord,
+  requireCommittedReplayBlob,
+  requireCommittedReplayBlobSize,
+  requireReplayConflictTranscript,
+  requireReplayHttpsOrigin,
+} from "../lib/story-replay-resolution.ts";
+import type { FixReplacement, FixResolution } from "../lib/story-replay-resolution.ts";
 import { collateralTestIdentity, exactStoryCases, plannedStoryResults, selectStoryTests } from "../lib/story-selection.ts";
 import type { StoryMode } from "../lib/story-selection.ts";
 import type { TestHelperDeclaration, TestHelperOverlay, TestHelperOverlayIdentity } from "../lib/story-test-overlay.ts";
@@ -32,6 +41,7 @@ interface Check {
   readonly testHelperDescriptor?: string;
   readonly testHelperParserVersion?: string;
   readonly exactProducerRevision?: boolean;
+  readonly resolvedFixPaths?: readonly FixReplacement[];
   readonly replay?: {
     readonly identity: string;
     readonly git: PhaseTools["git"];
@@ -323,6 +333,48 @@ function canReuse(check: Check, evidence: StoryEvidence): boolean {
     : evidence.status === "red" || (check.mode === "base" && check.testHelperOverlays === undefined && evidence.status === "missing-module");
 }
 
+function matchesResolvedFixFile(filename: string, replacement: FixReplacement): boolean {
+  const working = lstatSync(filename);
+  if (!working.isFile() || replacement.mode !== "100644" || realpathSync(filename) !== filename) return false;
+
+  const descriptor = openSync(filename, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const opened = fstatSync(descriptor);
+    if (!opened.isFile() || opened.dev !== working.dev || opened.ino !== working.ino
+      || (opened.mode & 0o111) !== 0 || opened.size > replacementLimit) return false;
+    const bytes = Buffer.alloc(opened.size + 1);
+    let used = 0;
+    while (used < bytes.length) {
+      const count = readSync(descriptor, bytes, used, bytes.length - used, used);
+      if (count === 0) break;
+      used += count;
+    }
+    const current = lstatSync(filename);
+    return current.isFile() && current.dev === opened.dev && current.ino === opened.ino
+      && current.size === opened.size && current.mtimeMs === opened.mtimeMs
+      && (current.mode & 0o111) === 0 && realpathSync(filename) === filename
+      && used === opened.size && digest(bytes.subarray(0, used)) === replacement.sha256;
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+function verifyResolvedFix(check: Check, tested: string, boundary: "before setup" | "after setup" | "after worker"): void {
+  if (check.resolvedFixPaths === undefined) return;
+  if (check.replay?.workerGit(["rev-parse", "--verify", "HEAD"], tested).trim() !== check.revision) {
+    throw new Error(`declared resolved fix snapshot changed ${boundary}`);
+  }
+  for (const replacement of check.resolvedFixPaths) {
+    let matches: boolean;
+    try {
+      matches = matchesResolvedFixFile(join(tested, replacement.path), replacement);
+    } catch {
+      matches = false;
+    }
+    if (!matches) throw new Error(`declared resolved file ${replacement.path} changed ${boundary}`);
+  }
+}
+
 export async function runCheck(check: Check, setup: string, tools: CheckTools): Promise<CheckResult> {
   const { root, git, readJson, writeJson } = tools;
   const started = tools.now();
@@ -379,12 +431,14 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
       for (const deleted of check.selection.deleted) tools.remove(join(tested, deleted));
     }
     if (helperReplay !== undefined) helperReplay.files.materializeTestHelpers(tested, helperReplay.overlays);
+    verifyResolvedFix(check, tested, "before setup");
     const workerEnvironment = check.replay?.workerEnvironment;
     const setupRun = workerEnvironment === undefined ? await tools.setup(setup, tested) : await tools.setup(setup, tested, workerEnvironment);
     if (setupRun.exitCode !== 0) {
       evidence = invalid("worktree setup failed");
       log = setupRun.stdout + setupRun.stderr;
     } else {
+      verifyResolvedFix(check, tested, "after setup");
       if (helperReplay !== undefined) helperReplay.files.verifyMaterializedTestHelpers(tested, helperReplay.overlays);
       const pending = join(temporary, "selection.json");
       const report = join(temporary, "result.json");
@@ -392,6 +446,7 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
       const ran = workerEnvironment === undefined
         ? await tools.worker(tested, pending, report) : await tools.worker(tested, pending, report, workerEnvironment);
       log = ran.stdout + ran.stderr;
+      verifyResolvedFix(check, tested, "after worker");
       if (helperReplay !== undefined) helperReplay.files.verifyMaterializedTestHelpers(tested, helperReplay.overlays);
       if (ran.exitCode !== 0 || !tools.exists(report)) {
         evidence = invalid(`focused Vitest worker failed (exit ${String(ran.exitCode)})`);
@@ -518,19 +573,7 @@ const redLedgerName = "red-commits";
 const fixReplayFile = "replay-resolutions.json";
 const fixReplayLimit = 128 * 1024;
 const replacementLimit = 512 * 1024;
-const literalReplayPath = /^(?:[A-Za-z0-9_][A-Za-z0-9._-]*\/)*[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 
-interface FixStage { readonly mode: string; readonly blob: string; readonly stage: number; readonly path: string }
-interface FixReplacement { readonly mode: string; readonly blob: string; readonly sha256: string; readonly path: string; readonly file: string }
-interface FixResolution {
-  readonly label: string;
-  readonly producer: string;
-  readonly original: string;
-  readonly rawTree: string;
-  readonly resolvedTree: string;
-  readonly stages: readonly FixStage[];
-  readonly replacements: readonly FixReplacement[];
-}
 interface FixReplay {
   readonly git: PhaseTools["git"];
   readonly context: NonNullable<Check["replay"]>;
@@ -542,46 +585,6 @@ interface FixReplay {
   };
   readonly assertLive: () => void;
   readonly dispose: () => void;
-}
-
-function fixedFields<T extends object>(value: unknown, fields: readonly (keyof T)[]): T {
-  if (typeof value !== "object" || value === null || Array.isArray(value)
-    || Object.keys(value).length !== fields.length || !fields.every((field) => Object.hasOwn(value, field))) {
-    throw new Error("unexpected replay resolution fields");
-  }
-  return value as T;
-}
-
-function parseFixResolution(value: unknown, oid: RegExp, dir: string): FixResolution {
-  const fix = fixedFields<FixResolution>(value, ["label", "producer", "original", "rawTree", "resolvedTree", "stages", "replacements"]);
-  if (typeof fix.label !== "string" || !/^fix-[1-9][0-9]*$/.test(fix.label)
-    || ![fix.producer, fix.original, fix.rawTree, fix.resolvedTree].every((id) => typeof id === "string" && oid.test(id))
-    || !Array.isArray(fix.replacements) || fix.replacements.length === 0 || fix.replacements.length > 4
-    || !Array.isArray(fix.stages) || fix.stages.length !== fix.replacements.length * 3) {
-    throw new Error("invalid replay resolution pair");
-  }
-  const paths = new Set<string>();
-  const files = new Set<string>();
-  for (const value of fix.replacements as readonly unknown[]) {
-    const replacement = fixedFields<FixReplacement>(value, ["mode", "blob", "sha256", "path", "file"]);
-    const { mode, blob, sha256, path, file } = replacement;
-    if (mode !== "100644" || typeof blob !== "string" || !oid.test(blob) || typeof sha256 !== "string" || !/^[a-f0-9]{64}$/.test(sha256)
-      || typeof path !== "string" || !literalReplayPath.test(path) || paths.has(path)
-      || typeof file !== "string" || !literalReplayPath.test(file) || !file.startsWith(`${dir}/replay-resolution-files/`) || files.has(file)) {
-      throw new Error("invalid or duplicate replay resolution replacement");
-    }
-    paths.add(path);
-    files.add(file);
-  }
-  const seen = new Set<string>();
-  for (const value of fix.stages as readonly unknown[]) {
-    const { mode, blob, stage, path } = fixedFields<FixStage>(value, ["mode", "blob", "stage", "path"]);
-    const key = `${path}\t${String(stage)}`;
-    if (mode !== "100644" || typeof blob !== "string" || !oid.test(blob) || ![1, 2, 3].includes(stage)
-      || !paths.has(path) || seen.has(key)) throw new Error("invalid or duplicate replay resolution stage");
-    seen.add(key);
-  }
-  return fix;
 }
 
 function replayGitExecutable(): string {
@@ -609,18 +612,6 @@ function replayGitEnvironment(): NodeJS.ProcessEnv {
   return { PATH: process.env.PATH, LC_ALL: "C", ...safe };
 }
 
-function canonicalReplayJson(text: string): unknown {
-  const value = JSON.parse(text) as unknown;
-  if (text !== `${JSON.stringify(value)}\n`) throw new Error("replay resolutions require canonical UTF-8 JSON with no repeated keys");
-  return value;
-}
-
-function gitRecord(output: Buffer): string[] {
-  const text = output.toString("utf8");
-  if (!Buffer.from(text).equals(output) || !text.endsWith("\0")) throw new Error("invalid Git NUL record");
-  return text.slice(0, -1).split("\0");
-}
-
 function digest(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
@@ -644,14 +635,10 @@ function projectionGit(executable: string, cwd: string, env: NodeJS.ProcessEnv):
 }
 
 function committedReplayBytes(tools: ProjectionGit, revision: string, path: string, limit: number, expectedBlob?: string): Buffer {
-  const [entry, surplus] = gitRecord(tools.bytes(["ls-tree", "--full-tree", "-z", revision, "--", `:(literal)${path}`]));
-  const match = /^(100644) blob ([a-f0-9]+)\t(.+)$/.exec(entry ?? "");
-  const blob = match?.[2];
-  if (surplus !== undefined || match?.[3] !== path || blob === undefined || (expectedBlob !== undefined && blob !== expectedBlob)) {
-    throw new Error("replay resolution input must be an exact committed regular file");
-  }
-  const size = Number(tools.git(["cat-file", "-s", blob]).trim());
-  if (!Number.isSafeInteger(size) || size < 0 || size > limit) throw new Error("replay resolution input exceeds byte limit");
+  const blob = requireCommittedReplayBlob(
+    tools.bytes(["ls-tree", "--full-tree", "-z", revision, "--", `:(literal)${path}`]), path, expectedBlob,
+  );
+  requireCommittedReplayBlobSize(tools.git(["cat-file", "-s", blob]), limit);
   return tools.bytes(["cat-file", "blob", blob]);
 }
 
@@ -675,12 +662,7 @@ function verifyReplayTree(
     }
   }
   const transcript = tools.execute(["merge-tree", "--write-tree", "--no-messages", "-z", original, upstream], 1);
-  if (transcript.length > 64 * 1024) throw new Error("raw merge transcript exceeds byte limit");
-  const [observedTree, ...observedStages] = gitRecord(transcript);
-  if (rawTree !== observedTree || stages.length !== observedStages.length
-    || !stages.every(({ mode, blob, stage, path }, index) => observedStages[index] === `${mode} ${blob} ${String(stage)}\t${path}`)) {
-    throw new Error("declared raw merge tree or exact conflict stages disagree");
-  }
+  requireReplayConflictTranscript(transcript, rawTree, stages);
   const index = join(dir, "index");
   tools.execute(["read-tree", rawTree], 0, undefined, index);
   for (const { path, file, mode, blob, sha256 } of replacements) {
@@ -696,7 +678,7 @@ function verifyReplayTree(
   return { snapshot: replaySnapshot(tools.git, tree, original, upstream), conflict: { exit: 1, sha256: digest(transcript) } };
 }
 
-function openFixReplay(cwd: string, dir: string, current: string): FixReplay | undefined {
+export function openFixReplay(cwd: string, dir: string, current: string): FixReplay | undefined {
   const path = relative(cwd, join(dir, fixReplayFile));
   const filename = join(cwd, path);
   // Preserve the ordinary route and its existing Git behavior when there is no declaration.
@@ -707,7 +689,6 @@ function openFixReplay(cwd: string, dir: string, current: string): FixReplay | u
   const source = projectionGit(executable, cwd, env);
   if (head(source.git) !== current) throw new Error("replay resolution HEAD does not match the controlled Git context");
   const objectFormat = source.git(["rev-parse", "--show-object-format"]).trim();
-  const oid = objectFormat === "sha1" ? /^[a-f0-9]{40}$/ : /^[a-f0-9]{64}$/;
   if (objectFormat !== "sha1" && objectFormat !== "sha256") throw new Error("unsupported repository object format");
   const sourcePath = (name: string) => source.git(["rev-parse", "--path-format=absolute", "--git-path", name]).trim();
   const objects = sourcePath("objects");
@@ -721,18 +702,7 @@ function openFixReplay(cwd: string, dir: string, current: string): FixReplay | u
     )) throw new Error("uncontrolled source Git object or merge configuration");
   const committed = committedReplayBytes(source, current, path, fixReplayLimit);
   matchingWorkingReplay(cwd, path, committed);
-  const text = committed.toString("utf8");
-  if (!Buffer.from(text).equals(committed)) throw new Error("replay resolutions must be UTF-8");
-  const manifest = fixedFields<{ version: number; upstream: string; fixes: readonly unknown[] }>(canonicalReplayJson(text), ["version", "upstream", "fixes"]);
-  const { upstream } = manifest;
-  if (manifest.version !== 1 || typeof upstream !== "string" || !oid.test(upstream)
-    || !Array.isArray(manifest.fixes) || manifest.fixes.length === 0 || manifest.fixes.length > 3) {
-    throw new Error("invalid replay resolution manifest");
-  }
-  const fixes = manifest.fixes.map((entry) => parseFixResolution(entry, oid, relative(cwd, dir)));
-  if (new Set(fixes.map(({ label }) => label)).size !== fixes.length
-    || new Set(fixes.map(({ original }) => original)).size !== fixes.length
-    || new Set(fixes.map(({ producer }) => producer)).size !== fixes.length) throw new Error("duplicate replay resolution pair");
+  const { upstream, fixes } = decodeReplayDeclaration(committed, objectFormat, relative(cwd, dir));
   if (source.git(["rev-parse", "refs/remotes/origin/main"]).trim() !== upstream
     || !matchesSharedMain(source.git, upstream)) throw new Error("replay resolutions must pin current main integrated into HEAD");
   for (const name of ["base.sha", "scaffold.sha", helperScopeName, redLedgerName, "replay-upstream.sha", helperDescriptorName]) {
@@ -751,15 +721,12 @@ function openFixReplay(cwd: string, dir: string, current: string): FixReplay | u
       throw new Error("local replay origin must be a distinct bare repository");
     }
   } else {
-    const url = new URL(origin);
-    if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
-      throw new Error("replay resolutions require an HTTPS or exact local origin");
-    }
+    requireReplayHttpsOrigin(origin);
   }
   const assertLive = (): void => {
     const ref = source.git(["-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "protocol.file.allow=always",
       "-c", "http.followRedirects=false", "ls-remote", "--refs", "--exit-code", origin, "refs/heads/main"]);
-    if (ref !== `${upstream}\trefs/heads/main\n` || head(source.git) !== current
+    if (!matchesReplayLiveMainRecord(ref, upstream) || head(source.git) !== current
       || source.git(["rev-parse", "refs/remotes/origin/main"]).trim() !== upstream) {
       throw new Error("replay resolutions must match the live origin main and exact source HEAD");
     }
@@ -1077,11 +1044,15 @@ async function checkReplayPhase(
   const headSelection = ciOnly.length === 0 ? finalSelection : { ...finalSelection, ciOnly };
   const expected = [...discovered.values()];
   const missingModules = replayScaffold === undefined ? [] : trackedDiff(git, replayBase, replayScaffold, "A");
-  const settled = async (kind: Check["mode"], tested: string, name: string, assertions: readonly Assertion[], redLabel?: string): Promise<CheckResult> => {
+  const settled = async (
+    kind: Check["mode"], tested: string, name: string, assertions: readonly Assertion[], redLabel?: string,
+    resolvedFixPaths?: readonly FixReplacement[],
+  ): Promise<CheckResult> => {
     let check: Check = {
       mode: kind, revision: tested, overlay: kind === "head" ? undefined : current,
       selection: kind === "head" ? headSelection : finalSelection, expected: assertions,
       missingModules, ...cold, log: join(dir, name),
+      ...(resolvedFixPaths === undefined ? {} : { resolvedFixPaths }),
     };
     if (helpers !== undefined && redLabel !== undefined) {
       try {
@@ -1104,8 +1075,9 @@ async function checkReplayPhase(
   const onScaffold = replayScaffold === undefined ? undefined : await settled("scaffold", replayScaffold, "check-final-tests-on-scaffold.log", initialAssertions);
   const fixes = [];
   for (const proof of fixProofs) {
-    const tested = replayResolutions?.find(({ label }) => label === proof.label)?.snapshot ?? replayRevision(git, proof.base, upstream);
-    const result = await settled("fix", tested, `check-final-tests-on-${proof.label}-base.log`, proof.expected, proof.label);
+    const resolved = replayResolutions?.find(({ label }) => label === proof.label);
+    const tested = resolved?.snapshot ?? replayRevision(git, proof.base, upstream);
+    const result = await settled("fix", tested, `check-final-tests-on-${proof.label}-base.log`, proof.expected, proof.label, resolved?.replacements);
     if (expectedStatus(result) !== 1) problems.push(`final tests on ${proof.label} base: ${result.evidence.problem ?? "no failing assertion"}`);
     fixes.push({ label: proof.label, base: proof.base, ...result });
   }
