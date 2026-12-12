@@ -250,8 +250,12 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
       ...input.expected.map((assertion) => assertion.helper?.file),
       ...tested.files.flatMap((file) => file.tests.flatMap((test) => test.errors.map(({ helperFile }) => helperFile))),
     ].filter((file) => file !== undefined);
-    const consumers = input.causal ? input.expected.map(({ file }) => file) : [];
-    const sources = [...new Set([...changedTests, ...consumers, ...knownHelpers])].flatMap((file) => {
+    const sourceFiles = new Set(changedTests);
+    if (input.causal) {
+      for (const { file } of input.expected) sourceFiles.add(file);
+    }
+    for (const helper of knownHelpers) sourceFiles.add(helper);
+    const sources = [...sourceFiles].flatMap((file) => {
       const path = resolve(root, file);
       if (!path.startsWith(`${root}/`) || !storyFiles.exists(path)) return [];
       return [[file, storyFiles.read(path).split(/\r?\n/)] as const];
