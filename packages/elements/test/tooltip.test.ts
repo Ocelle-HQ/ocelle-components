@@ -887,3 +887,96 @@ describe("ocelle-tooltip managed description refresh and release", () => {
     expect(descriptionIds(updated)).not.toContain(span.id);
   });
 });
+
+describe("ocelle-tooltip live ownership guards", () => {
+  function readiness(button: OcelleButton) {
+    return Reflect.get(button, Symbol.for("ocelle.tooltip.button")) as
+      { callbacks: Set<() => void>; capability: TooltipButton } | undefined;
+  }
+
+  it("ignores a released observer for the same trigger and removes a mis-slotted span on live refresh", async () => {
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup())));
+    const before = await read();
+    const button = document.getElementById(buttonId);
+    const owner = document.getElementById(tooltipId);
+    if (!(button instanceof OcelleButton) || !(owner instanceof OcelleTooltip)) throw new Error("Missing mounted trigger or tooltip");
+    const state = readiness(button);
+    expect(state, "the connected trigger has a readiness handoff").toBeDefined();
+    if (state === undefined) return;
+
+    // Publication snapshots observers. A release can occur before a snapshotted callback runs.
+    const [released] = [...state.callbacks];
+    expect(released).toBeTypeOf("function");
+    owner.describes = false;
+    await owner.updateComplete;
+    await button.updateComplete;
+    expect(state.callbacks.size).toBe(0);
+    owner.describes = true;
+    await owner.updateComplete;
+    await button.updateComplete;
+    const span = owner.querySelector<HTMLSpanElement>('span[slot="description"]');
+    if (span === null || released === undefined) throw new Error("Missing restored description or original observer");
+    expect(state.callbacks.has(released)).toBe(false);
+    expect(state.callbacks.size).toBe(1);
+    expect(span.id).not.toBe(ownedObject(before)?.id);
+    const native = state.capability.control;
+    if (!(native instanceof HTMLButtonElement)) throw new Error("Missing restored native control");
+    const references = authoredIds.split(" ").map((id) => document.getElementById(id));
+    expectDescriptionReferences(native, [...references, span]);
+
+    span.slot = "unrelated";
+    released();
+    expect(span.parentElement, "an obsolete notification cannot release the current span").toBe(owner);
+    expectDescriptionReferences(native, [...references, span]);
+
+    owner.text = "Updated project details";
+    await owner.updateComplete;
+    await button.updateComplete;
+    expect(span.isConnected, "a live refresh removes the exact mis-slotted object").toBe(false);
+    expect(state.callbacks.size).toBe(0);
+    expectDescriptionReferences(native, references);
+    expect(axDescription(await read())).toEqual(customButton(authored));
+  });
+
+  it("releases a button description when readiness points into another live button shadow and accepts the original again", async () => {
+    const modules = import.meta.glob<typeof import("../src/tooltip-button.ts")>("../src/tooltip-button.ts", { eager: true });
+    const handoff = modules["../src/tooltip-button.ts"];
+    expect(handoff).toBeDefined();
+    if (handoff === undefined) return;
+
+    const otherId = "other-control-host";
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup()) + buttonMarkup('aria-label="Other action"', otherId)));
+    const button = document.getElementById(buttonId);
+    const other = document.getElementById(otherId);
+    const owner = document.getElementById(tooltipId);
+    if (!(button instanceof OcelleButton) || !(other instanceof OcelleButton) || !(owner instanceof OcelleTooltip)) {
+      throw new Error("Missing mounted buttons or tooltip");
+    }
+    const original = handoff.tooltipButton(button);
+    const foreign = handoff.tooltipButton(other);
+    const span = owner.querySelector<HTMLSpanElement>('span[slot="description"]');
+    if (!(original?.control instanceof HTMLButtonElement) || !(foreign?.control instanceof HTMLButtonElement) || span === null) {
+      throw new Error("Missing native button descriptions");
+    }
+    const native = original.control;
+    const references = authoredIds.split(" ").map((id) => document.getElementById(id));
+    expect(foreign.control.isConnected).toBe(true);
+    expect(foreign.control.getRootNode()).toBe(other.shadowRoot);
+    expectDescriptionReferences(native, [...references, span]);
+    expect(button.isUpdatePending).toBe(false);
+
+    handoff.publishTooltipButton(button, foreign);
+    expect(span.isConnected, "a connected foreign control cannot keep the managed description").toBe(false);
+    expect(button.isUpdatePending, "the previous capability releases its exact contribution").toBe(true);
+    expect(other.isUpdatePending).toBe(false);
+    expect(owner.querySelector('span[slot="description"]')).toBeNull();
+
+    handoff.publishTooltipButton(button, original);
+    await button.updateComplete;
+    const restored = owner.querySelector<HTMLSpanElement>('span[slot="description"]');
+    expect(restored).not.toBeNull();
+    expect(restored).not.toBe(span);
+    expectDescriptionReferences(native, [...references, restored]);
+    expect(axDescription(await read())).toEqual(customButton(`${authored} ${tooltipText}`));
+  });
+});
