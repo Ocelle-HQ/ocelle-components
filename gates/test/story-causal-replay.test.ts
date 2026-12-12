@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -187,6 +187,30 @@ describe("in-place causal fixture restoration", () => {
     const blob = (input: string) => execFileSync("git", ["hash-object", "-w", "--stdin"], { input, cwd, encoding: "utf8" }).trim();
     return { cwd, blob, newBlob: blob(updated) };
   }
+
+  it("releases the fixture descriptor after replacement and after refusing a hard link", () => {
+    const { cwd, blob, newBlob } = checkout();
+    const target = join(cwd, fixturePath);
+    const change = { path: fixturePath, oldBlob: blob(original), newBlob };
+    const { dev, ino } = statSync(target);
+    const openFixture = () => readdirSync("/dev/fd").some((name) => {
+      // The directory descriptor used to list /dev/fd may already be closed.
+      const info = statSync(join("/dev/fd", name), { throwIfNoEntry: false });
+      return info?.dev === dev && info.ino === ino;
+    });
+    const witness = openSync(target, "r");
+    try {
+      expect(openFixture()).toBe(true);
+    } finally {
+      closeSync(witness);
+    }
+    expect(openFixture()).toBe(false);
+    story.swapCausalFixture(cwd, change);
+    expect(openFixture()).toBe(false);
+    linkSync(target, join(cwd, "other.json"));
+    expect(() => { story.swapCausalFixture(cwd, change); }).toThrow("cannot substitute an aliased fixture");
+    expect(openFixture()).toBe(false);
+  });
 
   it("writes the complete control blob when it exceeds the usual process output buffer", () => {
     const { cwd, blob, newBlob } = checkout();
