@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { constants, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
@@ -42,13 +42,13 @@ function json(path: string): unknown {
   return JSON.parse(readFileSync(path, "utf8")) as unknown;
 }
 
-function fixture(): string {
+function fixture(dependencies = join(repository, "node_modules")): string {
   const root = mkdtempSync(join(tmpdir(), "ocelle-verification-fixture-"));
   git(root, "init", "--quiet");
   git(root, "config", "user.name", "Verification Fixture");
   git(root, "config", "user.email", "verification-fixture@example.com");
   git(root, "config", "commit.gpgsign", "false");
-  symlinkSync(join(repository, "node_modules"), join(root, "node_modules"), "dir");
+  symlinkSync(dependencies, join(root, "node_modules"), "dir");
   write(root, ".gitignore", "node_modules\n/reports/\n/specs/\n");
   write(root, "package.json", '{"type":"module"}\n');
   write(root, "vitest.config.mjs", 'export default { test: {name:"fixture", include:["test/**/*.test.ts"]} };\n');
@@ -1028,9 +1028,26 @@ type CausalFixtureKind = "fixture-only" | "mixed" | "coincident" | "unknown-cons
   | "tainted-setup" | "checkout-profile" | "generated-input" | "generated-consumer" | "generated-helper"
   | "generated-timestamp" | "held-candidate-timestamp" | "held-control-timestamp";
 
+// Enclosing workers write their own caches during replay. Give both arms the same cold,
+// physically private pnpm graph, including the relative targets of workspace aliases.
+function causalDependencies(snapshot: string): string {
+  const installed = realpathSync(join(repository, "node_modules"));
+  const modules = join(snapshot, "node_modules");
+  const caches = new Set([".vite", ".vite-temp", ".vitest-cache"].map((name) => join(installed, name)));
+  cpSync(installed, modules, {
+    recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE,
+    filter: (path) => !caches.has(path),
+  });
+  for (const workspace of ["packages/elements", "packages/styles", "packages/tokens", "storybook"]) {
+    const metadata = join(workspace, "package.json");
+    write(snapshot, metadata, readFileSync(join(repository, metadata), "utf8"));
+  }
+  return modules;
+}
+
 function captureCausalRed(kind: CausalFixtureKind) {
   const snapshot = realpathSync(tempDir("causal-deps"));
-  const root = fixture();
+  const root = fixture(causalDependencies(snapshot));
   try {
     const modules = realpathSync(join(root, "node_modules"));
     const vitest = realpathSync(createRequire(join(root, "package.json")).resolve("vitest/node"));
@@ -1121,7 +1138,7 @@ function captureCausalRed(kind: CausalFixtureKind) {
     write(root, scope, `shared-test-input phase ${data}\n${consumers}\n`);
     git(root, "add", "-f", "--", scope);
     const red = commit(root, isMixed ? "mixed tests-only fixture edit" : "data-only fixture edit");
-    const install = `ln -s "${join(repository, "node_modules")}" node_modules`;
+    const install = `ln -s "${modules}" node_modules`;
     const profile = "printf expected > generated-profile.txt && chmod 644 generated-profile.txt";
     const equalizedProfile = `${profile} && touch -m -d @1700000000 generated-profile.txt`;
     const generatedSetup: Partial<Record<CausalFixtureKind, string>> = {
