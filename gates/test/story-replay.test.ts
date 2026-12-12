@@ -485,6 +485,17 @@ describe("causal worker discovery and observation", () => {
     }
   }
 
+  it("requires a changed consumer for direct head proof even when the scope includes its file", async () => {
+    const source = { line: 2, occurrence: 1, text: "expect(parsed).toBe(expected);" };
+    const expected = [{ ...inventory[0], test: "reads the fixture", source }];
+    const direct = (file: string) => replay({ mode: "head", causal: false, expected, changed: [file] }, false);
+    expect((await direct(inventory[0].file)).result).toEqual({ evidence: green, selected: inventory });
+    expect((await direct(inventory[1].file)).result).toEqual({
+      evidence: { status: "invalid", assertions: [], problem: "expected assertion test or source missing or ambiguous in the replay" },
+      selected: inventory,
+    });
+  });
+
   it("reads a helper outside the changed and expected consumer paths before accepting head", async () => {
     const source = { line: 2, occurrence: 1, text: "expect(parsed).toBe(expected);" };
     const assertion = { ...inventory[0], test: "reads the fixture", source };
