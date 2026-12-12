@@ -840,11 +840,11 @@ describe("final shared-data replay", () => {
   });
 
   const removedHelper = "test/obsolete-helper.ts";
-  type Recreation = {
+  interface Recreation {
     stage: "setup" | "discovery" | "observation";
     path: string;
     link: boolean;
-  };
+  }
 
   async function replayOverlay(mode: "base" | "scaffold" | "fix", replaced: boolean, recreate?: Recreation) {
     const { verifiedWorkingBlob, swapCausalFixture } = await import("../bin/story-evidence.ts");
