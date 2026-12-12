@@ -18,4 +18,4 @@ Let the stock focused story runner reproduce an exact, independently reviewable 
 - The configured stock route identifies exact original and upstream objects, full conflict stages and resolved snapshot, declared replacement bytes, completed case inventories and cold evidence. Missing, mismatched and redundant resolution data fail closed. Normal no-manifest behavior and clean merge remain covered.
 - Independent phase and landing review, a linear evidence-preserving fold and required CI still apply. A committed resolution manifest is data supplied by the candidate, and may be incorrect or hostile. Mechanical verification of that data cannot grant operator authorization, a phase approval or a landing verdict. [Constitution](../../.specify/memory/constitution.md)
 
-The stock runner write window with #61 and the second independent plan decision are pending. The op setup supplies no implementation authority.
+At setup, the stock runner write window with #61 and the second independent plan decision were pending. The [T001 handoff](plan.md#t001-resumption-on-2026-12-12) records approval to resume on 2026-12-12.

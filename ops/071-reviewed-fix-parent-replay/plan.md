@@ -2,7 +2,18 @@
 
 ## Pins and ownership
 
-The proposed first linear parent is actual main `bba4a28db59585c8eebb9ee4ab8c306666359428`. Live #111 consumer `6a47b304bb67e51dbebdc7e2847b7bbf1e2e4749`, its private integration `09aa13c7ded447eb1af5079857f1898f8ff4c313`, #61 consumer `1387e580b987f4c4dbfa6b0099fabd6f21cf490e`, and op 069 `35289e3389099623d27069a7ef06ad5ae9c49d79` are coordination pins only. Recheck all live refs before any write window or execution. One owner will hold `gates/bin/story-evidence.ts`. Reserve that window with #111's T014 owner and #61's op 069 owner. Keep #61's shared cache, README and legacy scheduling writes outside this plan. Both the write window and second independent plan approval remain due.
+The proposed first linear parent is actual main `bba4a28db59585c8eebb9ee4ab8c306666359428`. Live #111 consumer `6a47b304bb67e51dbebdc7e2847b7bbf1e2e4749`, its private integration `09aa13c7ded447eb1af5079857f1898f8ff4c313`, #61 consumer `1387e580b987f4c4dbfa6b0099fabd6f21cf490e`, and op 069 `35289e3389099623d27069a7ef06ad5ae9c49d79` are coordination pins only. Recheck all live refs before any write window or execution. One owner will hold `gates/bin/story-evidence.ts`. Reserve that window with #111's T014 owner and #61's op 069 owner. Keep #61's shared cache, README and legacy scheduling writes outside this plan. At setup, the write window and second independent plan approval remained due.
+
+### T001 resumption on 2026-12-12
+
+Independent GPT reviewer `plan071` approved resuming the concrete plan at #149 head `3286f04cb9439415a8c962acbc5fd597806b0820`. The reviewer verified the signed phase base `83cc294991d90013517966ae59a42c777e1c53dc` and both fixture-only red commits. The dedicated scope remains `gates/test/integration/story-fix-parent-resolution.test.ts`. This decision applies only to the current resumption. The private reservation recorded in [T002](reviews/phase-1/t002-native-first-red.md) cannot establish earlier plan approval.
+
+The orchestrator checked remote heads with `git ls-remote`. The owner pins above still match. Main advanced to `f13d1024bc9dd61992de98ef982a340116954dee` without overlapping the op's files. Under the operator's one-PR-at-a-time instruction, #149 holds the exclusive runner window. Pause #136 (#111 T014), #139 (#61) and Op 069 during this window.
+
+- #136 shares `gates/bin/story-evidence.ts`, `gates/test/integration/test-workflow-evidence.test.ts`, `gates/test/story-phase.test.ts` and `gates/test/story-replay.test.ts`. Reconcile its changes against landed main when #136 resumes.
+- #139 has no overlapping files. Op 069 shares the runner. Leave legacy scheduling, README and shared cache work with #61.
+
+Recheck the pins and overlapping paths if any owner advances. Independent phase and landing approval remain separate.
 
 ## Native test-first witness
 
