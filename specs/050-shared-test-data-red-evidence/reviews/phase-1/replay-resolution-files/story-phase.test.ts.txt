@@ -1234,7 +1234,7 @@ describe("independent replay of shared-data checkpoints", () => {
   };
   const observed = { ...result("red", [first]), input: "5".repeat(64), causal: proof };
 
-  function history(options: { integrated?: boolean; label?: "phase" | "fix-1"; headBlob?: string; committed?: string } = {}) {
+  function history(options: { integrated?: boolean; label?: "phase" | "fix-1"; headBlob?: string; committed?: string; mixed?: boolean } = {}) {
     const base = options.integrated === true ? pinnedFixture() : fixture();
     const isFix = options.label === "fix-1";
     const producer = isFix ? fix : initial;
@@ -1275,6 +1275,7 @@ describe("independent replay of shared-data checkpoints", () => {
       if (args[0] === "merge-tree") return mergedTree;
       if (args[0] === "hash-object") return input?.includes(`parent ${scaffold}`) === true ? virtualScaffold : virtualBase;
       if (args.includes("--diff-filter=AMT")) {
+        if (options.mixed === true && (args.includes(producer) || args.includes(head))) return `${data}\0${file}\0`;
         if (args.includes(producer)) return data + "\0";
         if (args.includes(head)) return isFix ? `${data}\0${file}\0` : data + "\0";
       }
@@ -1366,5 +1367,148 @@ describe("independent replay of shared-data checkpoints", () => {
     await phase.run();
     expect(phase.outputs).toMatchObject([{ filename: verdict, output: { status: "fail" } }]);
     expect(phase.outputs[0]?.output).toHaveProperty("problems", expect.arrayContaining([expect.stringMatching(/head|consumer|selection|inventory/i)]));
+  });
+
+  function mixedHistory(line: number) {
+    const phase = history({ mixed: true });
+    const direct = { ...first, source: { text: "expect(value).toBe(answer);", occurrence: 1, line } };
+    const repeated = {
+      ...observed, evidence: { ...observed.evidence, assertions: [direct] },
+      causal: { ...proof, snapshots: [candidate, { ...control, cases: candidate.cases }] },
+    };
+    phase.statuses.set(`red:${initial}`, repeated);
+    phase.statuses.set(`base:${anchor}`, repeated);
+    phase.statuses.set(`scaffold:${scaffold}`, repeated);
+    return phase;
+  }
+
+  it.each([3, 4, 7])("retains a direct assertion at historical hunk boundary %i even when the control fails there", async (line) => {
+    const phase = mixedHistory(line);
+    await phase.run();
+    expect(phase.outputs).toMatchObject([{ filename: verdict, output: { status: "pass", problems: [],
+      red_commits: [{ evidence: { assertions: [{ source: { line } }] } }], final_tests_on_base_exit: 1, final_tests_on_scaffold_exit: 1,
+    } }]);
+  });
+
+  it.each([2, 5, 8])("requires a passing control for an assertion at line %i outside all historical hunks", async (line) => {
+    const phase = mixedHistory(line);
+    await phase.run();
+    expect(phase.outputs).toMatchObject([{ filename: verdict, output: { status: "fail", problems: [
+      "red commit phase: unverified causal assertion", "shared fixture declaration differs for phase",
+    ] } }]);
+  });
+
+  const both = `shared-test-input phase ${data}\n${file}\n${later.file}\n`;
+
+  it("reconciles all historical consumers even when the control reports them in the reverse order", async () => {
+    const phase = history({ committed: both });
+    const companion = { ...later, cases: [{ ...passed, name: "checks the same fixture" }] };
+    phase.statuses.set(`red:${initial}`, {
+      ...observed, selected: [later, consumer], causal: { ...proof, snapshots: [
+        { ...candidate, cases: [...candidate.cases, companion] }, { ...control, cases: [companion, ...control.cases] },
+      ] },
+    });
+    await phase.run();
+    expect(phase.outputs).toMatchObject([{ filename: verdict, output: { status: "pass", problems: [] } }]);
+    expect(phase.checks[0]?.check.selection.extra).toEqual([file, later.file]);
+  });
+
+  it("refuses a matched pair of observations that silently drops one historical consumer", async () => {
+    const phase = history({ committed: both });
+    await phase.run();
+    expect(phase.outputs).toMatchObject([{ filename: verdict, output: { status: "fail", problems: [
+      "red commit phase: missing historical consumer", "shared fixture declaration differs for phase",
+    ] } }]);
+  });
+
+  it("rejects a replacement fixture declaration in the current scope independently of the original proof", async () => {
+    const phase = history();
+    phase.files.set(join(dir, "test-scope.txt"), `shared-test-input phase gates/test/fixtures/registry/ci.yml\n${later.file}\n`);
+    await phase.run();
+    expect(phase.outputs).toMatchObject([{ filename: verdict, output: {
+      status: "fail", problems: ["shared fixture declaration differs for phase"], head_exit: 0,
+      red_commits: [{ causal: proof, selected: [consumer] }],
+    } }]);
+  });
+
+  it("rejects an overlay assertion substitution in the same case despite a passing control", async () => {
+    const phase = history();
+    const forged = { ...first, source: { text: "expect(value).toBe(other);", occurrence: 1, line: 4 } };
+    phase.statuses.set(`base:${anchor}`, { ...observed, evidence: { ...observed.evidence, assertions: [forged] } });
+    await phase.run();
+    expect(phase.outputs).toMatchObject([{ filename: verdict, output: {
+      status: "fail", problems: ["causal base: causal overlay assertion identities differ"], final_tests_on_base_exit: 1,
+    } }]);
+  });
+
+  it("does not grant direct credit when a data-only failure persists in the scaffold control", async () => {
+    const phase = history();
+    phase.statuses.set(`scaffold:${scaffold}`, {
+      ...observed, causal: { ...proof, snapshots: [candidate, { ...control, cases: candidate.cases }] },
+    });
+    await phase.run();
+    expect(phase.outputs).toMatchObject([{ filename: verdict, output: {
+      status: "fail", problems: ["causal scaffold: unverified causal assertion"], final_tests_on_scaffold_exit: 1,
+    } }]);
+  });
+
+  it("reports an unexpected green overlay as a missing failure without demanding a red comparison", async () => {
+    const phase = history();
+    phase.statuses.set(`base:${anchor}`, result("green"));
+    await phase.run();
+    expect(phase.outputs).toMatchObject([{ filename: verdict, output: {
+      status: "fail", problems: ["final tests on base: no failing assertion"], final_tests_on_base_exit: 0,
+    } }]);
+  });
+
+  it("requires the historical consumer on head in its original project even if the file still runs", async () => {
+    const phase = history();
+    phase.statuses.set(`head:${head}`, { ...result("green"), selected: [later, { ...consumer, project: "other" }] });
+    await phase.run();
+    expect(phase.outputs).toMatchObject([{ filename: verdict, output: {
+      status: "fail", problems: ["HEAD omitted a historical causal consumer"], head_exit: 0,
+    } }]);
+  });
+
+  it("rejects a red comparison with no observed assertion despite complete candidate and control snapshots", async () => {
+    const phase = history();
+    phase.statuses.set(`red:${initial}`, { ...observed, evidence: { status: "red", assertions: [] } });
+    await phase.run();
+    expect(phase.outputs).toMatchObject([{ filename: verdict, output: { status: "fail", problems: [
+      "red commit phase: missing or stale causal fixture comparison", "shared fixture declaration differs for phase",
+    ] } }]);
+  });
+
+  it.each([
+    { label: "a mislabeled candidate", snapshots: [{ ...candidate, arm: "control" }, control] },
+    { label: "a mislabeled control", snapshots: [candidate, { ...control, arm: "candidate" }] },
+    { label: "a third observation", snapshots: [candidate, control, candidate] },
+    { label: "a missing candidate file", snapshots: [{ ...candidate, cases: [] }, control] },
+    { label: "a missing control file", snapshots: [candidate, { ...control, cases: [] }] },
+  ])("diagnoses $label before comparing test cases", async ({ snapshots }) => {
+    const phase = history();
+    phase.statuses.set(`red:${initial}`, { ...observed, causal: { ...proof, snapshots } });
+    await phase.run();
+    expect(phase.outputs).toMatchObject([{ filename: verdict, output: { status: "fail", problems: [
+      "red commit phase: incomplete causal snapshot inventory", "shared fixture declaration differs for phase",
+    ] } }]);
+  });
+
+  const otherCase = { ...passed, name: "checks the result twice", startLine: 10 };
+  it.each([
+    { label: "a duplicate candidate name", redCases: [failed, failed], controlCases: [passed, otherCase] },
+    { label: "a duplicate control name", redCases: [failed, otherCase], controlCases: [passed, passed] },
+    { label: "a renamed companion case", redCases: [failed, otherCase], controlCases: [passed, { ...otherCase, name: "unrelated" }] },
+    { label: "an extra control case", redCases: [failed], controlCases: [passed, otherCase] },
+    { label: "a missing location in both arms", redCases: [{ ...failed, startLine: undefined }], controlCases: [{ ...passed, startLine: undefined }] },
+  ])("refuses an ambiguous comparison with $label", async ({ redCases, controlCases }) => {
+    const phase = history();
+    phase.statuses.set(`red:${initial}`, { ...observed, causal: { ...proof, snapshots: [
+      { ...candidate, cases: [{ ...consumer, cases: redCases }] }, { ...control, cases: [{ ...consumer, cases: controlCases }] },
+    ] } });
+    await phase.run();
+    expect(phase.outputs).toMatchObject([{ filename: verdict, output: { status: "fail", problems: [
+      "red commit phase: causal control case inventory differs", "shared fixture declaration differs for phase",
+    ] } }]);
   });
 });
