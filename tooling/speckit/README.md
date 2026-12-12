@@ -49,7 +49,15 @@ follows the matching command file, so both runners share one procedure. Read-onl
   for each phase being replayed. Commit `replay-upstream.sha` with the review evidence. The replay compares the
   final head to the phase base with that exact main revision integrated, and replays the original red commits on
   their historical revisions. The synthesized base, scaffold and fix-parent snapshots live locally. A conflicting
-  snapshot is a replay failure that needs to be resolved before review.
+  snapshot stops replay by default.
+- For an ordinary fix whose parent conflicts with the pinned main, a reviewer can check an explicit resolution
+  in the phase directory. Commit `replay-resolutions.json` and the proposed bytes in `replay-resolution-files/`.
+  The [decoder](../../gates/lib/story-replay-resolution.ts) defines the exact fields. Use compact UTF-8 JSON with
+  one final newline. Pin the upstream commit, signed producer, original parent, raw and resolved trees, conflict
+  stages and replacement hashes. See the [native fixture](../../gates/test/integration/story-fix-parent-resolution.test.ts)
+  for an example. The runner checks each declared conflict against Git, disables the replay cache for the phase,
+  reproduces the original failing assertions and tests the committed head separately. Review the replacement
+  bytes for changes to pre-fix behavior before approving. A passing replay alone cannot establish that intent.
 - `bin/scope-check.sh <role> <base>`: after each delegated step, the files changed since `<base>` must be ones the
   role may touch (for example a review only under `reviews/phase-N/`); `/ocelle-run` redoes a step that strays.
   Exit 0 allows the step, exit 1 reports out-of-scope paths in JSON, and exit 2 means the check could not run.
@@ -320,3 +328,7 @@ project record. A rerun of `ocelle-implement` skips phases that are done and app
 - Phases run one after another (`max_concurrency: 1`): later phases build on earlier ones.
 - Rounds per batch (3) and the batch cap (5) are literals in `ocelle-story`; change them there.
 - The scripts are bash only.
+
+### Mission design stage commits
+
+For a mission, `/ocelle-run` folds each approved design stage into its own signed-off commit: triage, spec, plan and tasks. Each fold preserves the exact tree, and the corresponding archived pre-fold tip retains the intermediate commits referenced by review records. Phase 1 starts from the folded tasks commit.
