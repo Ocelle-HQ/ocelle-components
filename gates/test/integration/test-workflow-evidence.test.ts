@@ -1,9 +1,13 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { constants, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { expect, it } from "vitest";
+import { dirname, join, resolve, sep } from "node:path";
+import { afterEach, expect, it } from "vitest";
 import type { Assertion, ShardResult } from "../../lib/test-evidence.ts";
+import { cleanUp, tempDir } from "./workspace.ts";
+
+afterEach(cleanUp);
 
 const repository = resolve(import.meta.dirname, "../../..");
 const redactor = "tooling/speckit/bin/redact-sandbox-paths.sh";
@@ -38,13 +42,13 @@ function json(path: string): unknown {
   return JSON.parse(readFileSync(path, "utf8")) as unknown;
 }
 
-function fixture(): string {
+function fixture(dependencies = join(repository, "node_modules")): string {
   const root = mkdtempSync(join(tmpdir(), "ocelle-verification-fixture-"));
   git(root, "init", "--quiet");
   git(root, "config", "user.name", "Verification Fixture");
   git(root, "config", "user.email", "verification-fixture@example.com");
   git(root, "config", "commit.gpgsign", "false");
-  symlinkSync(join(repository, "node_modules"), join(root, "node_modules"), "dir");
+  symlinkSync(dependencies, join(root, "node_modules"), "dir");
   write(root, ".gitignore", "node_modules\n/reports/\n/specs/\n");
   write(root, "package.json", '{"type":"module"}\n');
   write(root, "vitest.config.mjs", 'export default { test: {name:"fixture", include:["test/**/*.test.ts"]} };\n');
@@ -1017,3 +1021,312 @@ it("rejects overlapping path ownership in a group of worktree returns", () => {
     }
   });
 });
+
+const causalFixtureFile = "gates/test/fixtures/registry/gates.json";
+
+type CausalFixtureKind = "fixture-only" | "mixed" | "coincident" | "unknown-consumer" | "invalid-fixture"
+  | "tainted-setup" | "checkout-profile" | "generated-input" | "generated-consumer" | "generated-helper"
+  | "generated-timestamp" | "held-candidate-timestamp" | "held-control-timestamp";
+
+// Enclosing workers write their own caches during replay. Give both arms the same cold,
+// physically private pnpm graph, including the relative targets of workspace aliases.
+function causalDependencies(snapshot: string): string {
+  const installed = realpathSync(join(repository, "node_modules"));
+  const modules = join(snapshot, "node_modules");
+  const caches = new Set([".vite", ".vite-temp", ".vitest-cache"].map((name) => join(installed, name)));
+  cpSync(installed, modules, {
+    recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE,
+    filter: (path) => !caches.has(path),
+  });
+  for (const workspace of ["packages/elements", "packages/styles", "packages/tokens", "storybook"]) {
+    const metadata = join(workspace, "package.json");
+    write(snapshot, metadata, readFileSync(join(repository, metadata), "utf8"));
+  }
+  return modules;
+}
+
+function captureCausalRed(kind: CausalFixtureKind) {
+  const snapshot = realpathSync(tempDir("causal-deps"));
+  const root = fixture(causalDependencies(snapshot));
+  try {
+    const modules = realpathSync(join(root, "node_modules"));
+    const vitest = realpathSync(createRequire(join(root, "package.json")).resolve("vitest/node"));
+    const installed = statSync(createRequire(join(repository, "package.json")).resolve("vitest/node"));
+    const local = statSync(vitest);
+    expect([local.dev, local.ino]).not.toEqual([installed.dev, installed.ino]);
+    expect(modules).toBe(join(snapshot, "node_modules"));
+    expect(vitest.startsWith(modules + sep)).toBe(true);
+    expect(realpathSync(join(modules, ".pnpm/node_modules/@ocelle/elements"))).toBe(join(snapshot, "packages/elements"));
+    for (const file of storyFiles) {
+      const path = join(root, file);
+      mkdirSync(dirname(path), { recursive: true });
+      copyFileSync(join(repository, file), path);
+    }
+    const feature = "specs/050-causal-fixture";
+    const scope = `${feature}/reviews/phase-1/test-scope.txt`;
+    const consumer = "test/registry.test.ts";
+    const related = "test/related.test.ts";
+    const forbidden = "gates/test/fixtures/setup-offline/with-dependency/package.json";
+    const isMixed = kind === "mixed" || kind === "coincident";
+    write(root, causalFixtureFile, '{"expected":"old"}\n');
+    write(root, forbidden, '{"name":"fixture"}\n');
+    write(root, "answer.ts", 'export const answer = "old";\n');
+    write(root, related, 'import { expect, it } from "vitest";\nimport { answer } from "../answer.ts";\nit("keeps source behavior", () => { expect(answer).toBe("old"); });\n');
+    const registryTest = [
+      'import { readFileSync } from "node:fs";',
+      'import { expect, it } from "vitest";',
+      'import { answer } from "../answer.ts";',
+      `const data = JSON.parse(readFileSync(new URL("../${causalFixtureFile}", import.meta.url), "utf8"));`,
+      'it("matches the shared registry", () => {',
+      '  expect(answer).toBe(data.expected);',
+      '});',
+    ].join("\n");
+    const generatedProfileTest = [
+      'import { readFileSync } from "node:fs";',
+      'import { expect, it } from "vitest";',
+      'it("accepts the generated workspace profile", () => {',
+      '  const profile = readFileSync(new URL("../generated-profile.txt", import.meta.url), "utf8");',
+      '  expect(profile).toBe("expected");',
+      '});',
+    ].join("\n");
+    const timestampTest = [
+      'import { statSync } from "node:fs";',
+      'import { expect, it } from "vitest";',
+      'it("reads the generated profile timestamp", () => {',
+      '  const profile = new URL("../generated-profile.txt", import.meta.url);',
+      '  expect(statSync(profile).mtimeMs).toBe(1700000000000);',
+      '});',
+    ].join("\n");
+    const heldProfileTest = registryTest.replace('import { readFileSync }', 'import { readFileSync, utimesSync }')
+      .replace('  expect(answer)', [
+        `  if (data.expected === ${JSON.stringify(kind === "held-candidate-timestamp" ? "new" : "old")}) {`,
+        '    utimesSync(new URL("../generated-profile.txt", import.meta.url), 1700000001, 1700000001);',
+        '  }',
+        '  expect(answer)',
+      ].join("\n"));
+    const helperTest = [
+      'import { it } from "vitest";',
+      'import { check } from "./generated-helper.ts";',
+      'it("checks the registry through its helper", () => { check(); });',
+    ].join("\n");
+    if (kind === "generated-consumer") write(root, "registry-template.ts", registryTest);
+    else if (kind === "generated-helper") {
+      write(root, consumer, helperTest);
+      write(root, "registry-template.ts", registryTest.replace('import { expect, it } from "vitest";', 'import { expect } from "vitest";')
+        .replace('it("matches the shared registry", () => {', 'export function check() {').replace('});', '}'));
+    } else if (kind === "generated-timestamp") write(root, consumer, timestampTest);
+    else if (kind === "held-candidate-timestamp" || kind === "held-control-timestamp") write(root, consumer, heldProfileTest);
+    else write(root, consumer, kind === "checkout-profile" || kind === "generated-input" ? generatedProfileTest : registryTest);
+    commit(root, "base fixture and consumers");
+    write(root, causalFixtureFile, '{"expected":"new"}\n');
+    write(root, forbidden, '{"name":"ignored-fixture"}\n');
+    if (kind === "mixed") {
+      write(root, related, readFileSync(join(root, related), "utf8").replace('"old");', '"new");'));
+    }
+    if (kind === "coincident") {
+      write(root, related, 'import { expect, it } from "vitest";\nimport { answer } from "../answer.ts";\nconst wanted = "wrong";\nit("keeps source behavior", () => { expect(answer).toBe(wanted); });\n');
+      const legacy = git(root, "show", `HEAD:${related}`);
+      const withSameAssertion = legacy.replace('it("keeps source behavior", () => { expect(answer).toBe("old"); });',
+        'const wanted = "old";\nit("keeps source behavior", () => { expect(answer).toBe(wanted); });');
+      write(root, related, withSameAssertion + "\n");
+      git(root, "add", "--", related);
+      git(root, "commit", "-s", "-m", "baseline unrelated test with a data variable");
+      write(root, related, withSameAssertion.replace('wanted = "old"', 'wanted = "wrong"') + "\n");
+    }
+    const data = kind === "invalid-fixture" ? forbidden : causalFixtureFile;
+    const consumers = kind === "unknown-consumer" ? `${consumer}\ntest/not-found.test.ts` : consumer;
+    write(root, scope, `shared-test-input phase ${data}\n${consumers}\n`);
+    git(root, "add", "-f", "--", scope);
+    const red = commit(root, isMixed ? "mixed tests-only fixture edit" : "data-only fixture edit");
+    const install = `ln -s "${modules}" node_modules`;
+    const profile = "printf expected > generated-profile.txt && chmod 644 generated-profile.txt";
+    const equalizedProfile = `${profile} && touch -m -d @1700000000 generated-profile.txt`;
+    const generatedSetup: Partial<Record<CausalFixtureKind, string>> = {
+      "generated-timestamp": `${profile} && if grep -q '"new"' ${causalFixtureFile}; then ` +
+        "touch -m -d @1700000001 generated-profile.txt; else touch -m -d @1700000000 generated-profile.txt; fi",
+      "held-candidate-timestamp": equalizedProfile,
+      "held-control-timestamp": equalizedProfile,
+      "tainted-setup": "printf 'tracked change\\n' >> answer.ts",
+      "checkout-profile": 'case "$PWD" in */candidate) printf unexpected ;; *) printf expected ;; esac > generated-profile.txt',
+      "generated-input": `if grep -q '"new"' ${causalFixtureFile}; then printf unexpected; else printf expected; fi > generated-profile.txt`,
+      "generated-consumer": `cp registry-template.ts ${consumer}`,
+      "generated-helper": "cp registry-template.ts test/generated-helper.ts",
+    };
+    const recorded = join(root, feature, "reviews/phase-1/red-commits");
+    const run = (workspaceSetup: string | undefined) => {
+      const setup = [install, workspaceSetup].filter((command) => command !== undefined).join(" && ");
+      const result = node(root, join(root, "gates/bin/story-evidence.ts"), "red", feature, "1", setup,
+        ":(glob)**/*.test.ts :(glob)**/test/**", "phase");
+      const logPath = join(root, feature, "reviews/phase-1/red-phase.log");
+      return { result, record: existsSync(recorded) ? readFileSync(recorded, "utf8").trim() : null,
+        log: existsSync(logPath) ? readFileSync(logPath, "utf8") : "" };
+    };
+    const capture = run(generatedSetup[kind]);
+    if (kind !== "generated-timestamp") return { ...capture, red, equalized: undefined };
+    rmSync(recorded, { force: true });
+    return { ...capture, red, equalized: run(equalizedProfile) };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const causalSignals = new Set(["SIGTERM", "SIGKILL", "SIGINT", "SIGABRT", "SIGSEGV"]);
+const causalSpawnErrors = new Set(["ETIMEDOUT", "ENOENT", "EACCES", "EAGAIN", "EINVAL", "ENOBUFS"]);
+const causalProblemKinds = [
+  [/^causal generated setup inputs differ at /, "generated-input-drift"],
+  [/^causal held inputs differ at /, "held-input-drift"],
+  [/^causal replay (candidate|control) setup failed$/, "setup-failed"],
+  [/^causal replay (candidate|control) (discovery|observation) did not complete$/, "worker-incomplete"],
+  [/^causal discovery candidate and control inventories differ$/, "inventory-drift"],
+  [/^causal replay tracked snapshot differs at /, "tracked-input-drift"],
+] as const;
+
+function causalReportDiagnostic(stdout: unknown): CausalReportDiagnostic {
+  if (typeof stdout !== "string" || stdout === "") return causalReport("missing");
+  if (stdout.length > 65_536) return causalReport("oversize");
+  try {
+    const report = JSON.parse(stdout) as (Partial<RedResult> & { problem?: unknown }) | null;
+    if (report === null || typeof report !== "object" || Array.isArray(report)) return causalReport("malformed");
+    const problem = report.problem ?? report.evidence?.problem;
+    if (typeof problem === "string") return causalProblemDiagnostic(problem);
+    const status = report.evidence?.status;
+    if (status === "red" || status === "green" || status === "invalid" || status === "missing-module") return causalReport(status);
+    return causalReport("unrecognized");
+  } catch {
+    return causalReport("malformed");
+  }
+}
+
+function causalCheckpointFailure(result: ReturnType<typeof node>, record: string | null, expectedRecord: string): string {
+  const { status, signal } = result;
+  const code = (result.error as NodeJS.ErrnoException | undefined)?.code;
+  return `Causal checkpoint equality failed ${JSON.stringify({
+    childStatus: status !== null && Number.isInteger(status) && status >= 0 && status <= 255 ? status : null,
+    childSignal: signal === null || causalSignals.has(signal) ? signal : "other",
+    childError: result.error === undefined ? null : code !== undefined && causalSpawnErrors.has(code) ? code : "other",
+    stderrPresent: typeof result.stderr === "string" && result.stderr.length > 0,
+    ...causalReportDiagnostic(result.stdout),
+    recordPresent: record !== null,
+    recordMatches: record === expectedRecord,
+  })}`;
+}
+
+it.each(["fixture-only", "mixed"] as const)("records a real %s causal red checkpoint with exact located assertions", (kind) => {
+  const { result, red, record } = captureCausalRed(kind);
+  try {
+    expect({ status: result.status, stderr: result.stderr, record }).toEqual({ status: 0, stderr: "", record: `phase ${red}` });
+  } catch (error) {
+    // The Unit shard encoder keeps the error message, not the expected and received operands.
+    if (error instanceof Error) error.message = causalCheckpointFailure(result, record, `phase ${red}`);
+    throw error;
+  }
+  const report = JSON.parse(result.stdout) as RedResult;
+  expect(report).toMatchObject({ recorded: true, evidence: { status: "red" } });
+  const located = report.evidence.assertions.find(({ file }) => file === "test/registry.test.ts");
+  expect(located).toMatchObject({
+    project: "fixture", file: "test/registry.test.ts", test: "matches the shared registry",
+    source: { text: "expect(answer).toBe(data.expected);", line: 6, occurrence: 1 },
+  });
+  expect(located?.diagnostic).toContain("new");
+}, 60_000);
+
+it.each([
+  { kind: "coincident", problem: /causal control.*unchanged assertion/i },
+  { kind: "unknown-consumer", problem: /causal scope names an absent test file/i },
+  { kind: "invalid-fixture", problem: /unaudited shared test input/i },
+  { kind: "tainted-setup", problem: /tracked snapshot/i },
+] as const)("rejects $kind without recording a causal checkpoint", ({ kind, problem }) => {
+  const { result, record } = captureCausalRed(kind);
+  const report = JSON.parse(result.stdout) as { recorded: boolean; problem?: string; evidence?: { problem?: string } };
+  expect({ recorded: report.recorded, record }).toEqual({ recorded: false, record: null });
+  expect(report.problem ?? report.evidence?.problem).toMatch(problem);
+}, 60_000);
+
+it("uses the same checkout for both causal arms when setup reads its working directory", () => {
+  const { result, record } = captureCausalRed("checkout-profile");
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+    record: null, report: { recorded: false, evidence: { status: "green", assertions: [] } },
+  });
+}, 60_000);
+
+it.each([
+  { kind: "generated-input", problem: /generated setup inputs differ/i },
+  { kind: "generated-consumer", problem: /consumer.*test\/registry\.test\.ts.*tracked/i },
+  { kind: "generated-helper", problem: /assertion source.*test\/generated-helper\.ts.*tracked/i },
+] as const)("rejects $kind as causal red evidence", ({ kind, problem }) => {
+  const { result, record } = captureCausalRed(kind);
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+    record: null, report: { recorded: false, evidence: { status: "invalid", assertions: [], problem: expect.stringMatching(problem) as unknown } },
+  });
+}, 60_000);
+
+
+it("rejects a generated timestamp difference with the same fixture diff that passes after equalizing the timestamp", () => {
+  const { result, record, log, equalized, red } = captureCausalRed("generated-timestamp");
+  expect({ status: equalized?.result.status, stderr: equalized?.result.stderr, record: equalized?.record }).toEqual({
+    status: 0, stderr: "", record: null,
+  });
+  expect(JSON.parse(equalized?.result.stdout ?? "null") as unknown).toMatchObject({
+    sha: red, recorded: false, evidence: { status: "green", assertions: [] },
+  });
+  expect(result.status).toBe(0);
+  expect(result.stderr).toBe("");
+  expect(log).toContain("observation (candidate)");
+  expect(log).toContain("observation (control)");
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+    record: null, report: { sha: red, recorded: false, evidence: { assertions: [] } },
+  });
+}, 80_000);
+
+it.each(["candidate", "control"] as const)("rejects a timestamp-only write to a held generated file by the %s worker", (arm) => {
+  const { result, record, log } = captureCausalRed(arm === "candidate" ? "held-candidate-timestamp" : "held-control-timestamp");
+  expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: "" });
+  expect(log).toContain(`observation (${arm})`);
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+    record: null, report: { recorded: false, evidence: { status: "invalid", assertions: [],
+      problem: expect.stringMatching(/held.*generated-profile\.txt/i) as unknown } },
+  });
+}, 60_000);
+
+type HeldInputLocation = "checkout-root" | "git-marker" | "approved-fixture" | "checkout-dependency"
+  | "shared-dependency-root" | "shared-dependency-cache" | "shared-dependency"
+  | "shared-workspace-packages" | "shared-workspace-storybook" | "checkout-other" | "unknown";
+
+interface CausalReportDiagnostic {
+  readonly reportKind: string;
+  readonly heldInputLocation: HeldInputLocation | null;
+}
+
+const heldInputDriftPrefix = "causal held inputs differ at ";
+const sharedDependencyCaches = new Set([".vite", ".vite-temp", ".vitest", ".vitest-cache"]);
+
+function causalReport(reportKind: string, heldInputLocation: HeldInputLocation | null = null): CausalReportDiagnostic {
+  return { reportKind, heldInputLocation };
+}
+
+function causalProblemDiagnostic(problem: string): CausalReportDiagnostic {
+  const kind = causalProblemKinds.find(([pattern]) => pattern.test(problem))?.[1] ?? "unrecognized-problem";
+  if (!problem.startsWith(heldInputDriftPrefix)) return causalReport(kind);
+  return causalReport(kind, classifyHeldInputLocation(problem.slice(heldInputDriftPrefix.length)));
+}
+
+function classifyHeldInputLocation(path: string): HeldInputLocation {
+  if (path === ".") return "checkout-root";
+  const parts = path.split("/");
+  if (parts.some((part) => part === "" || part === "." || part === "..") || path.includes("\\") || /^[a-z]:/i.test(path)) return "unknown";
+  for (const character of path) {
+    if (character < " " || character === "\x7f") return "unknown";
+  }
+
+  const [root, child] = parts;
+  if (root === ".git") return "git-marker";
+  if (path === causalFixtureFile || path === "gates/test/fixtures/registry/ci.yml") return "approved-fixture";
+  if (root === "node_modules") return "checkout-dependency";
+  if (root === "<installed dependencies>") {
+    if (child === undefined) return "shared-dependency-root";
+    return sharedDependencyCaches.has(child) ? "shared-dependency-cache" : "shared-dependency";
+  }
+  if (root === "<installed workspace packages>" && child !== undefined) return "shared-workspace-packages";
+  if (root === "<installed workspace storybook>") return "shared-workspace-storybook";
+  return path.startsWith("<") ? "unknown" : "checkout-other";
+}
