@@ -1,9 +1,13 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { expect, it } from "vitest";
+import { dirname, join, resolve, sep } from "node:path";
+import { afterEach, expect, it } from "vitest";
 import type { Assertion, ShardResult } from "../../lib/test-evidence.ts";
+import { cleanUp, tempDir } from "./workspace.ts";
+
+afterEach(cleanUp);
 
 const repository = resolve(import.meta.dirname, "../../..");
 const redactor = "tooling/speckit/bin/redact-sandbox-paths.sh";
@@ -1025,8 +1029,17 @@ type CausalFixtureKind = "fixture-only" | "mixed" | "coincident" | "unknown-cons
   | "generated-timestamp" | "held-candidate-timestamp" | "held-control-timestamp";
 
 function captureCausalRed(kind: CausalFixtureKind) {
+  const snapshot = realpathSync(tempDir("causal-deps"));
   const root = fixture();
   try {
+    const modules = realpathSync(join(root, "node_modules"));
+    const vitest = realpathSync(createRequire(join(root, "package.json")).resolve("vitest/node"));
+    const installed = statSync(createRequire(join(repository, "package.json")).resolve("vitest/node"));
+    const local = statSync(vitest);
+    expect([local.dev, local.ino]).not.toEqual([installed.dev, installed.ino]);
+    expect(modules).toBe(join(snapshot, "node_modules"));
+    expect(vitest.startsWith(modules + sep)).toBe(true);
+    expect(realpathSync(join(modules, ".pnpm/node_modules/@ocelle/elements"))).toBe(join(snapshot, "packages/elements"));
     for (const file of storyFiles) {
       const path = join(root, file);
       mkdirSync(dirname(path), { recursive: true });
