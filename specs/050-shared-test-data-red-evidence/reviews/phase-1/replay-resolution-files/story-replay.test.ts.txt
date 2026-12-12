@@ -793,3 +793,141 @@ describe("material used by a projected fix", () => {
     }
   });
 });
+
+describe("final shared-data replay", () => {
+  const data = "gates/test/fixtures/registry/gates.json";
+  const assertionText = "expect(answer).toBe(value);";
+  const testSource = `it("keeps the answer", () => {\n  const answer = readAnswer();\n  const value = readFixture();\n  ${assertionText}\n});\n`;
+
+  it("verifies the unchanged consumer source on head without classifying it as a changed test", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "story-causal-green-"));
+    try {
+      const pending = join(directory, "input.json");
+      const output = join(directory, "result.json");
+      const path = join(directory, changed);
+      mkdirSync(dirname(path));
+      writeFileSync(pending, JSON.stringify({
+        mode: "head", expected: red.assertions, missingModules: [], changed: [data], extra: [changed],
+        causal: true, changedLines: {}, deleted: [],
+      }));
+      const spec = { moduleId: path, project: { name: answerFile.project } };
+      type Runner = Parameters<typeof replayStoryWorker>[3];
+      type Context = Parameters<Parameters<Runner>[1]>[0];
+      const runner: Runner = (_cwd, operation) => operation({
+        globTestSpecifications: () => Promise.resolve([spec]),
+        runTestSpecifications: (picked: readonly TestSpecification[]) => Promise.resolve({
+          testModules: picked.map(({ project, moduleId }) => ({
+            project, moduleId, state: () => "passed", errors: () => [],
+            children: { allTests: () => [{
+              fullName: "keeps the answer", location: { line: 1 }, result: () => ({ state: "passed" }), diagnostic: () => ({ duration: 1 }),
+            }] },
+          })),
+          unhandledErrors: [],
+        }),
+      } as unknown as Context);
+      const verify = async (contents: string): Promise<unknown> => {
+        writeFileSync(path, contents);
+        await replayStoryWorker(directory, pending, output, runner);
+        return JSON.parse(readFileSync(output, "utf8")) as unknown;
+      };
+      expect(await verify(testSource.replace(assertionText, "return;"))).toMatchObject({
+        selected, evidence: { status: "invalid", assertions: [], problem: /source/i },
+      });
+      expect(await verify(testSource)).toEqual({ selected, evidence: green });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  async function replayOverlay(mode: "base" | "scaffold" | "fix", replaced: boolean) {
+    const { verifiedWorkingBlob, swapCausalFixture } = await import("../bin/story-evidence.ts");
+    const scratch = mkdtempSync(join(tmpdir(), "story-causal-overlay-"));
+    try {
+      const repository = join(scratch, "repository");
+      const attempt = join(scratch, "attempt");
+      const git: CheckTools["git"] = (args, cwd = repository) => execFileSync("git", [
+        "-c", "user.name=Replay fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgSign=false", ...args,
+      ], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      const write = (file: string, text: string) => {
+        mkdirSync(dirname(join(repository, file)), { recursive: true });
+        writeFileSync(join(repository, file), text);
+      };
+      const commit = (title: string) => {
+        git(["add", "-A"]);
+        git(["commit", "-qsm", title]);
+        return git(["rev-parse", "HEAD"]).trim();
+      };
+      mkdirSync(attempt);
+      mkdirSync(repository);
+      git(["init", "-q"]);
+      write("answer.ts", "old implementation");
+      write(data, "A");
+      write(changed, testSource.replace("readAnswer()", "readOriginalAnswer()"));
+      write(deleted, "obsolete");
+      const comparator = commit("before fixture change");
+      write(data, "B");
+      write(changed, testSource);
+      rmSync(join(repository, deleted));
+      const producer = commit("historical tests");
+      write("answer.ts", "new implementation");
+      if (replaced) write(data, "C");
+      const overlay = commit("final implementation");
+      const oldBlob = git(["rev-parse", `${comparator}:${data}`]).trim();
+      const newBlob = git(["rev-parse", `${producer}:${data}`]).trim();
+      const { tools, records } = fixture({ reusable: false });
+      const inputs: object[] = [];
+      const read = (cwd: string, file: string) => readFileSync(join(cwd, file), "utf8");
+      const observe = (cwd: string) => {
+        inputs.push({ fixture: read(cwd, data), consumer: read(cwd, changed), obsolete: existsSync(join(cwd, deleted)), implementation: read(cwd, "answer.ts") });
+      };
+      const request: Check = {
+        ...check, mode, revision: replaced ? producer : comparator, overlay, expected: red.assertions,
+        selection: { changed: [data, changed], deleted: [deleted], extra: [], causal: true, changedLines: { [changed]: [{ start: 2, end: 2 }] } },
+        causal: { comparator, fixtures: [{ path: data, oldBlob, newBlob }] },
+      };
+      const result = await runCheck(request, setup, {
+        ...tools, git, root: repository, tempDir: () => attempt,
+        exists: (path) => existsSync(path) || records.has(path),
+        remove: (path, recursive) => {
+          records.delete(path);
+          rmSync(path, { force: true, recursive: recursive === true });
+        },
+        workingBlob: verifiedWorkingBlob, swapFixture: swapCausalFixture, generatedInputs: () => new Map(),
+        setup: (_command, cwd) => { observe(cwd); return Promise.resolve(outcome()); },
+        worker: (cwd, pending, output) => {
+          const { capture } = records.get(pending) as { capture: string };
+          if (capture === "discovery") records.set(output, { selected, evidence: green });
+          else {
+            observe(cwd);
+            const state = read(cwd, data) === "B" ? "failed" : "passed";
+            const errors = state === "failed" ? [{ name: "AssertionError", message: "expected old value to be the answer", line: 4 }] : [];
+            const tests = [{ name: "keeps the answer", state, errors, startLine: 1 }];
+            const files = [{ ...answerFile, state, tests, errors: [], durationMs: 1 }];
+            records.set(output, { selected, sources: {}, run: { errors: [], files } });
+          }
+          return Promise.resolve(outcome());
+        },
+      });
+      return { result, inputs, current: read(repository, data), status: git(["status", "--porcelain"]) };
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }
+
+  it.each(["base", "scaffold", "fix"] as const)("preserves final test edits and deletions on the %s implementation in both arms", async (mode) => {
+    const replay = await replayOverlay(mode, false);
+    expect(replay.result.evidence).toEqual(red);
+    expect(replay.result.selected).toEqual(selected);
+    expect(replay.inputs).toEqual(["A", "B", "B", "A"].map((fixture) => ({
+      fixture, consumer: testSource, obsolete: false, implementation: "old implementation",
+    })));
+    expect({ fixture: replay.current, status: replay.status }).toEqual({ fixture: "B", status: "" });
+  });
+
+  it("rejects a substituted final fixture even if the replay revision still contains the proven bytes", async () => {
+    const replay = await replayOverlay("base", true);
+    expect(replay.result.evidence).toMatchObject({ status: "invalid", assertions: [], problem: /fixture|shared test input/i });
+    expect(replay.inputs).toEqual([]);
+    expect({ fixture: replay.current, status: replay.status }).toEqual({ fixture: "C", status: "" });
+  });
+});
