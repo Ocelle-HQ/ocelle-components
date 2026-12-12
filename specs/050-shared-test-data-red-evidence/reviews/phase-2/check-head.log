@@ -1,8 +1,8 @@
-{"mode":"head","revision":"abbae19cb759b947457164765d4f32cb3625ca62","input":"bc37c76a85ccb78032f4c654e31233cdb5051cf0babf831d25af7baeef357f1e","selected":[{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"},{"project":"gates","file":"gates/test/story-runner-options.test.ts"},{"project":"gates","file":"gates/test/test-evidence.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":626.316}
-fatal: path 'specs/001-answer/reviews/phase-1/test-scope.txt' does not exist in '703040bc16d9e4af5b39c000dbdc6a64b34fbd47'
+{"mode":"head","revision":"93f50cf6995c1a8ea3bc9ea3d39ea443ac02373f","input":"b8aaef328b34e83b3db4ec242d6559aae0e79c1918367452befa7b87954d1729","selected":[{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"},{"project":"gates","file":"gates/test/story-runner-options.test.ts"},{"project":"gates","file":"gates/test/test-evidence.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":547.982}
+fatal: path 'specs/001-answer/reviews/phase-1/test-scope.txt' does not exist in '9024c28f7f386c1047a237449a7bb8d741bcf1dd'
 Switched to a new branch 'feature'
 Switched to a new branch 'upstream'
 Switched to branch 'feature'
 Switched to a new branch 'future-main'
-HEAD is now at 86df806 advance the shared main history
-HEAD is now at 4989cd1 local criss-cross merge
+HEAD is now at 8800b3e advance the shared main history
+HEAD is now at d5451c6 local criss-cross merge
