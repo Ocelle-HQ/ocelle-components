@@ -1040,6 +1040,13 @@ describe("affectedPlants: audited local inputs (op 059)", () => {
     const metadata = entry(JSON.stringify(root), JSON.stringify({ ...root, description: "Data records" }), rootManifest);
     const formatting = entry(JSON.stringify(elements), JSON.stringify(elements, null, 2));
     expect([select([rootManifest], { manifestChanges: metadata }), select([elementsManifest], { manifestChanges: formatting })]).toEqual([{ plants: [] }, { plants: [] }]);
+    const storybookPath = "storybook/package.json";
+    const storybook = { name: "@ocelle/storybook", version: "0.0.0", type: "module" };
+    const storybookMetadata = entry(JSON.stringify(storybook), JSON.stringify({ ...storybook, description: "Storybook text" }), storybookPath);
+    expect([
+      select([rootManifest], { manifestChanges: metadata, release: true }),
+      select([storybookPath], { manifestChanges: storybookMetadata, release: true }),
+    ]).toEqual([{ plants: [] }, { plants: [] }]);
   });
 
   it("selects the exact export readers for the five interleaved PR #82 entries and adds release Pack contents when registered", () => {
@@ -1087,6 +1094,38 @@ describe("affectedPlants: audited local inputs (op 059)", () => {
     ]).toEqual([
       { plants: by(packagePath, "pack-contents") }, { plants: by(readmePath, "pack-contents") },
       { plants: by(changelogPath, "pack-contents", "release-readiness") }, { plants: [] },
+    ]);
+  });
+
+  it("keeps a nested changelog and a changelog template out of release selection", () => {
+    const nested = "storybook/stories/packages/tokens/CHANGELOG.md";
+    const template = "packages/tokens/CHANGELOG.md.template";
+    expect([select([nested], { release: true }), select([template], { release: true })]).toEqual([
+      { plants: by(nested, "manifest", "storybook-build", "visual", "axe") },
+      { plants: by(template, "contrast", "manifest", "storybook-build", "visual", "axe") },
+    ]);
+  });
+
+  it("falls back for the first path with an applicable registered release family missing from the inventory", () => {
+    const changelogPath = "packages/elements/CHANGELOG.md";
+    const readmePath = "packages/elements/README.md";
+    const registered = [...gates, ...release];
+    const unit = { name: "unit-tests/pass-repository" };
+    const pack = { name: "pack-contents/pass-repository" };
+    const readiness = { name: "release-readiness/pass-repository" };
+    const base = JSON.stringify(elements);
+    const metadata = entry(base, JSON.stringify({ ...elements, description: "Package text" }));
+    const addedExports = entry(base, JSON.stringify({ ...elements, exports: nextExports }));
+    expect([
+      affectedPlants({ plants: [unit, pack], gates: registered, changed: [vitest, changelogPath], rootVitestModified: true }),
+      affectedPlants({ plants: [unit, readiness], gates: registered, changed: [readmePath] }),
+      affectedPlants({ plants: [unit, readiness], gates: registered, changed: [elementsManifest], manifestChanges: metadata }),
+      affectedPlants({ plants: [unit, readiness], gates: registered, changed: [elementsManifest], manifestChanges: addedExports }),
+    ]).toEqual([
+      { full: { path: changelogPath, reason: "not mapped" } },
+      { full: { path: readmePath, reason: "not mapped" } },
+      { full: { path: elementsManifest, reason: "not mapped" } },
+      { full: { path: elementsManifest, reason: "not mapped" } },
     ]);
   });
 
@@ -1192,6 +1231,8 @@ describe("affectedPlants: element, token and imported gate entry paths (op 016, 
   it("matches element and token paths from the start of the path", () => {
     const paths = ["packages/styles/src/elements/custom-elements.json", "packages/styles/src/packages/tokens/a.ts", "packages/elements-x/src/a.ts", "storybook/stories/packages/elements/src/a.ts"];
     expect(paths.map((path) => select([path]))).toEqual(paths.map(contentOnly));
+    const lookalike = "packages/elements/custom-elements.json.template";
+    expect(select([lookalike])).toEqual({ full: { path: lookalike, reason: "not mapped" } });
   });
 
   it("scenario 14: gates/bin/prefix.ts selects every prefix plant and every brand-rules plant, whose entry imports it; gates/bin/brand-rules.ts only brand-rules", () => {
@@ -1310,6 +1351,29 @@ describe("gateEntryImports and the cross-import pin (op 016, operator round 3)",
   it("scenario 15: lists exactly the pairs of registered gate entries that import one another, sorted, today prefix imported by brand-rules", () => {
     expect(pairs()).toEqual(gateEntryImports);
     expect(gateEntryImports).toEqual([{ entry: "prefix", importer: "brand-rules" }]);
+  });
+});
+
+describe("op 059 empty selector contributions", () => {
+  it("returns zero Plants for validated local-only edits and maps actual release families separately", () => {
+    const root = "package.json";
+    const readme = "packages/tokens/README.md";
+    const changelog = "packages/tokens/CHANGELOG.md";
+    const rootBase = '{"name":"ocelle-components","type":"module"}';
+    const cases = [{ name: "unit-tests/pass" }, { name: "pack-contents/pass" }, { name: "release-readiness/pass" }];
+    const select = (changed: readonly string[]) => affectedPlants({
+      plants: cases, gates: ["unit-tests", "pack-contents", "release-readiness"], changed,
+      manifestChanges: new Map([[root, { base: rootBase, current: rootBase.replace("}", ',"description":"Records"}') }]]),
+    });
+    expect([
+      select([root, "README.md", "gates/test/selector.test.ts"]),
+      select([readme]),
+      select([changelog]),
+    ]).toEqual([
+      { plants: new Map() },
+      { plants: new Map([["pack-contents/pass", readme]]) },
+      { plants: new Map([["pack-contents/pass", changelog], ["release-readiness/pass", changelog]]) },
+    ]);
   });
 });
 
