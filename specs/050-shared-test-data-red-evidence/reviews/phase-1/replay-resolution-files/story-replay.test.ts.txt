@@ -485,6 +485,19 @@ describe("causal worker discovery and observation", () => {
     }
   }
 
+  it("reads a helper outside the changed and expected consumer paths before accepting head", async () => {
+    const source = { line: 2, occurrence: 1, text: "expect(parsed).toBe(expected);" };
+    const assertion = { ...inventory[0], test: "reads the fixture", source };
+    const helper = { ...source, file: inventory[1].file };
+    const verify = async (text: string) => (await replay({
+      mode: "head", expected: [{ ...assertion, helper: { ...helper, text } }],
+    }, true)).result;
+    expect(await verify(source.text)).toEqual({ evidence: green, selected: inventory });
+    expect(await verify("expect(parsed).toBe(other);")).toMatchObject({
+      evidence: { status: "invalid", problem: /source/i },
+    });
+  });
+
   it("discovers the exact inventory without dispatching any test and supplies the private cache", async () => {
     const { result, dispatched, options, directory, cache } = await replay({ capture: "discovery" }, true);
     expect(result).toEqual({ evidence: green, selected: inventory });
