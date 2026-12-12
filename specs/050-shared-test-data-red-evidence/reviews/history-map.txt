@@ -1,0 +1,3 @@
+# History fold phase-1 of codex/111-shared-red-evidence: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/codex/111-shared-red-evidence, d95830506804f9912cf74f867d09b62a5d662feb).
+d22e952e19e24f05b59ada387d314ea039f7f686 881a047f48a4b79916dc7745c6e1803edcd16d96
+d95830506804f9912cf74f867d09b62a5d662feb 031d905ff6df5417c24960a881ba0e4d40aca569
