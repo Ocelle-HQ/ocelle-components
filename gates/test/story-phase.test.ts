@@ -1289,6 +1289,7 @@ describe("independent replay of shared-data checkpoints", () => {
     await checkPhase(request, direct.tools);
     expect(direct.outputs).toMatchObject([{ output: { status: "pass", final_tests_on_base_exit: 1, head_exit: 0 } }]);
     expect(direct.checks.map(({ check }) => check.causal)).toEqual([undefined, undefined, undefined]);
+    expect(direct.checks.map(({ check }) => check.selection.causal)).toEqual([undefined, undefined, undefined]);
 
     const phase = history({ integrated });
     await phase.run();
