@@ -839,7 +839,14 @@ describe("final shared-data replay", () => {
     }
   });
 
-  async function replayOverlay(mode: "base" | "scaffold" | "fix", replaced: boolean) {
+  const removedHelper = "test/obsolete-helper.ts";
+  type Recreation = {
+    stage: "setup" | "discovery" | "observation";
+    path: string;
+    link: boolean;
+  };
+
+  async function replayOverlay(mode: "base" | "scaffold" | "fix", replaced: boolean, recreate?: Recreation) {
     const { verifiedWorkingBlob, swapCausalFixture } = await import("../bin/story-evidence.ts");
     const scratch = mkdtempSync(join(tmpdir(), "story-causal-overlay-"));
     try {
@@ -880,9 +887,15 @@ describe("final shared-data replay", () => {
       const observe = (cwd: string) => {
         inputs.push({ fixture: read(cwd, data), consumer: read(cwd, changed), obsolete: existsSync(join(cwd, deleted)), implementation: read(cwd, "answer.ts") });
       };
+      const revive = (stage: Recreation["stage"], cwd: string) => {
+        if (recreate?.stage !== stage) return;
+        const path = join(cwd, recreate.path);
+        if (recreate.link) symlinkSync("absent-target", path);
+        else writeFileSync(path, "unexpected test input");
+      };
       const request: Check = {
         ...check, mode, revision: replaced ? producer : comparator, overlay, expected: red.assertions,
-        selection: { changed: [data, changed], deleted: [deleted], extra: [], causal: true, changedLines: { [changed]: [{ start: 2, end: 2 }] } },
+        selection: { changed: [data, changed], deleted: recreate === undefined ? [deleted] : [deleted, removedHelper], extra: [], causal: true, changedLines: { [changed]: [{ start: 2, end: 2 }] } },
         causal: { comparator, fixtures: [{ path: data, oldBlob, newBlob }] },
       };
       const result = await runCheck(request, setup, {
@@ -893,9 +906,9 @@ describe("final shared-data replay", () => {
           rmSync(path, { force: true, recursive: recursive === true });
         },
         workingBlob: verifiedWorkingBlob, swapFixture: swapCausalFixture, generatedInputs: () => new Map(),
-        setup: (_command, cwd) => { observe(cwd); return Promise.resolve(outcome()); },
+        setup: (_command, cwd) => { observe(cwd); revive("setup", cwd); return Promise.resolve(outcome()); },
         worker: (cwd, pending, output) => {
-          const { capture } = records.get(pending) as { capture: string };
+          const { capture } = records.get(pending) as { capture: "discovery" | "observation" };
           if (capture === "discovery") records.set(output, { selected, evidence: green });
           else {
             observe(cwd);
@@ -905,6 +918,7 @@ describe("final shared-data replay", () => {
             const files = [{ ...answerFile, state, tests, errors: [], durationMs: 1 }];
             records.set(output, { selected, sources: {}, run: { errors: [], files } });
           }
+          if (capture === "discovery" || read(cwd, data) === "A") revive(capture, cwd);
           return Promise.resolve(outcome());
         },
       });
@@ -921,6 +935,19 @@ describe("final shared-data replay", () => {
     expect(replay.inputs).toEqual(["A", "B", "B", "A"].map((fixture) => ({
       fixture, consumer: testSource, obsolete: false, implementation: "old implementation",
     })));
+    expect({ fixture: replay.current, status: replay.status }).toEqual({ fixture: "B", status: "" });
+  });
+
+  it.each([
+    { stage: "setup", path: deleted, link: false, observed: 1 },
+    { stage: "setup", path: removedHelper, link: true, observed: 1 },
+    { stage: "discovery", path: deleted, link: true, observed: 1 },
+    { stage: "observation", path: removedHelper, link: false, observed: 4 },
+  ] as const)("rejects $stage recreating deleted overlay input $path despite equal generated inputs", async (fault) => {
+    const replay = await replayOverlay("fix", false, fault);
+    expect(replay.result.evidence).toEqual({ status: "invalid", assertions: [],
+      problem: `causal replay deleted path reappeared: ${fault.path}` });
+    expect(replay.inputs).toHaveLength(fault.observed);
     expect({ fixture: replay.current, status: replay.status }).toEqual({ fixture: "B", status: "" });
   });
 
