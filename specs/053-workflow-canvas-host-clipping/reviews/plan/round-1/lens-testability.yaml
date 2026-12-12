@@ -1,0 +1,51 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: testability
+findings:
+  - id: PLAN-TESTABILITY-1-001
+    severity: 3
+    title: "Keep an independently failing witness for named placement in phase 2"
+    evidence:
+      - artifact: "plan.md lines 37 and 40–44 assign the viewport proposal for a positioned target with unverified map geometry to both phases."
+      - artifact: "spec.md lines 26–27 and 37–42 place Reveal and Follow acceptance in both stories."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts lines 1948–1976 already shares measured containment and one emit path between Reveal and Follow."
+    claim: |
+      Implementing phase 1 as written can satisfy the proposed phase 2 red tests simply by updating shared eligibility and ensuring that unverified map geometry does not prevent a proposal. An intended phase 2 behavior must remain observably missing on the phase 1 candidate. Otherwise the phase can begin with passing tests, even though all its cases fail on the original main.
+    remedies:
+      - "Assign named eligibility and discovery controls to the first phase and reserve the provisional or bounded placement change for the second. Specify a positioned fixture whose native eligibility is correctly withheld after phase 1 but whose named request is missing or proposes a location that demonstrably cannot expose the action until phase 2. Tie the phase 2 red to that precise request and a verified host acceptance."
+
+  - id: PLAN-TESTABILITY-1-002
+    severity: 3
+    title: "Assign in-process mutation witnesses to each new clipping behavior"
+    evidence:
+      - artifact: "plan.md lines 24–27 and 52–55 list both harnesses, assign trusted input and idle refresh to the built harness, and give no case-by-case retained mutation assignments."
+      - code: "vitest.mutation.elements.config.ts lines 1–12 keeps only elements and elements-touch. vitest.config.ts lines 249–259 puts packages/elements/test/browser suites in the excluded elements-browser project."
+    claim: |
+      A parser, SVG source invalidation or provisional proposal branch may be correct in the built strict-CSP test yet be uncovered by the required mutation gate. Listing both harnesses does not establish that the retained suites exercise effective winding, work-cap rejection, an SVG d edit under an unchanged reference, the current input guard, or the one-request fallback.
+    remedies:
+      - "Name the retained viewport and canvas test files and assign each new source seam a mutation-reachable observable witness. Include the enclosed hole and filled nested contour, exhausted proof budget, actual reference replacement or d edit before input, synchronous availability, and provisional named request or withheld focus. Keep the built tests as separate strict-CSP and raw AX evidence. Require a retained case to fail against a representative missing guard or invalidation."
+
+  - id: PLAN-TESTABILITY-1-003
+    severity: 2
+    title: "Prove the trusted capture input actually reached the affected native action"
+    evidence:
+      - artifact: "plan.md lines 52–54 requires trusted input and full requests but does not require the input-target witness or evidence that the clip changed after targeting."
+      - code: "packages/elements/test/browser/workflow-canvas.test.ts lines 1034–1077 first proves eligible activation, then captures event.isTrusted, native composedPath membership, the prior intersection ratio and before/after painted hits."
+    claim: |
+      A regression test that only expects no request after a trusted click may pass because the browser retargeted an already-clipped pointer or never delivered the action event. It then does not distinguish the missing synchronous guard from ordinary browser clipping. A focus or AX check after idle reconciliation cannot repair that gap.
+    remedies:
+      - "Reuse the established before/after capture proof. Assert a request from the unclipped control, assert that the trusted event's composed path includes the original action before the host changes the clip, and record an interior paint witness lost in that same callback while its relevant bounds and previous intersection are unchanged. Only then assert zero additional selection, the recovered focus and the later AX state."
+
+  - id: PLAN-TESTABILITY-1-004
+    severity: 2
+    title: "Give the performance work a reproducible baseline and an honest red boundary"
+    evidence:
+      - artifact: "plan.md lines 46–48 labels benchmark recording as a separate phase, includes optional sample counts and says to apply focused work in hot paths without naming a behavior expected to fail before that work."
+      - artifact: "spec.md lines 44–53 and 88 require the matched measurement record and strict-CSP evidence. They specify no performance threshold."
+      - code: "specs/029-workflow-canvas/verification.md lines 5–28 records old build SHAs, exact measured operations, warmup and runtime variation. Its elapsed times include scheduling and are historical context, not a reproducible red oracle for this phase."
+    claim: |
+      Timing alone can be recorded before and after implementation without a failing behavior assertion. A separate implementation phase could manufacture a red from shared runner noise or quietly omit a measurement under the optional sample wording. The currently described report is a verification deliverable and should not be treated as behavioral red evidence.
+    remedies:
+      - "Make the matched benchmark a verification task tied to a named baseline revision and candidate, with a concrete reproducible command, fixed comparisons, operation success witnesses and effective sample counts. If phase 3 introduces an actual optimization, first name a deterministic operation/work bound and record a test that violates it on the previous phase. Report wall time separately."

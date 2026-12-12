@@ -5,6 +5,8 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
+**Workflow Canvas respects custom host clips (#95, PATCH).** Curved and nonconvex CSS paths and supported local SVG clips now govern native action visibility and focus. Named Reveal and Follow keep focus on a verified named control until the host exposes the original action.
+
 **Shipped module paths in the manifest (#27, MINOR).** The manifest names the files the package ships: every module `path` and module
 reference in `custom-elements.json` is now the shipped `dist/<name>.js` file instead of the source `src/<name>.ts`, and
 each element has a `custom-element-definition` export for its tag, after the module's other exports. A reference to a source that does not

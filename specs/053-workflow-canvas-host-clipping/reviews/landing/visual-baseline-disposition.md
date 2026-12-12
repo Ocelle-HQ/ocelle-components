@@ -1,0 +1,39 @@
+# T026 hosted Visual observation plan
+
+State is proposed. All 24 image dispositions remain open. This plan is based on `c9f4c0c25e95d573134490425bedd436f2b88805` and the signed scope in [T026](../../tasks.md) and the [round 2 plan](../phase-1/round-2-fix-plan.md#visual-disposition). The [artifact comparison](visual-artifact-comparison.md) identifies the affected images and authenticates the historical captures. Begin hosted observation after exact T024 integrated replay and independent Phase 1 approval. Record the approved product head, upstream, tested merge SHA, tree and ordered parents before capture. Any later change to the tested tree requires a fresh identity check and candidate capture.
+
+## Stock capture and controls
+
+Use the approved candidate's unmodified Storybook build, strict-CSP server and normal capture helpers. Record the lockfile and checked-in pin digests, built file inventory and digest, runner architecture, browser executable/version, Node and pnpm versions, container image ID and digest, and engine version. The archived Visual pin is Playwright `v1.64.1-noble`, digest `sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0`, `linux/amd64`, Node `26.13.0` and `chromium_headless_shell-1248`. Verify those pins against the approved checkout and collect independent Docker and Podman inspect evidence and raw results. Keep their output directories and receipts distinct. Use the same built bundle and stock settings in both engines, with exact layout observations collected inside each pinned image.
+
+For each story/theme, first collect the stock no-injection screenshots in both engines with the ordinary focused capture helper. Compare with the exact tracked baseline blob. Use a fresh page and context for every diagnostic arm and hold story args, theme, viewport, DPR, font readiness, pointer, scroll, reduced-motion state, camera, selected state and settle routine fixed. On the unchanged build, the `current` diagnostic arm performs stock setup with no CSS change and must reproduce the corresponding stock PNG byte for byte before attributing any differences.
+
+| Arm | Disposable CSSOM change on the same served bundle |
+| --- | --- |
+| `navigator` | Restore `.navigator` block padding to `var(--ocelle-space-2)`. |
+| `zoom-dock` | Restore `.zoom-dock` block-end padding to `var(--ocelle-space-1)`. |
+| `relationships` | Restore `.relationships` block padding to `var(--ocelle-space-1)`. |
+| `all` | Apply the three declarations together. |
+
+The counterfactuals change only focus-room layout. Keep host clip paths and filter behavior, element tree, interaction handlers, content and token defaults intact. Record every applied selector count, actual computed value and host identity. An absent control in a story needs evidence of absence and no layout attribution. Compare tracked baseline to stock, stock to each single treatment and `all`, then `all` to baseline. Keep per-channel pixel comparisons and changed-pixel counts, bounds, dimensions and residual regions. Treat overlapping single-treatment regions as interactions requiring explanation. Record no observed effect when the dock's computed padding and pixels agree.
+
+Under ordinary pre-input capture and after native Tab reaches each affected present control, record host, canvas, map, navigator, dock and relationship rectangles, computed block-side padding, relevant clipping ancestors and transformed paint area, viewport containment, focused identity, computed outline width/offset/style and screenshot. On representative focused cases, capture at the default tokens and the already established larger-outline witness, clearly distinguishing the larger-outline witness from stock image comparison. Expected navigator 8 to 9 px per block side, relationship list +2 px per block side, and zoom-dock clearance of 5 px by default and 8 px with a larger outline are hypotheses to verify. Use focused pixels and clip evidence alongside geometry to confirm the full painted ring. An outline estimate alone cannot establish visible paint. Check that the corresponding controls still receive focus and that the clip/filter state, story and input identities match between arms.
+
+## Image inventory and evidence
+
+Use both light and dark for each of the 12 exact entries below. Begin with arranging, narrow-focus, combined-state and the three journey controls. Expand the same observations to the remaining entries before any per-path approval.
+
+| Category | Exact story IDs |
+| --- | --- |
+| Workflow Canvas | `elements-ocelle-workflow-canvas--arranging`, `elements-ocelle-workflow-canvas--branching`, `elements-ocelle-workflow-canvas--combined-state`, `elements-ocelle-workflow-canvas--empty`, `elements-ocelle-workflow-canvas--named-connections`, `elements-ocelle-workflow-canvas--narrow-focus`, `elements-ocelle-workflow-canvas--read-only`, `elements-ocelle-workflow-canvas--reduced-motion`, `elements-ocelle-workflow-canvas--rejected-connection` |
+| Workflow Studio | `workflow-studio-authoring--journey`, `workflow-studio-run-inspection--journey`, `workflow-studio-software-delivery--journey` |
+
+For each `storybook/baselines/<story>.<theme>.png`, pair the tracked Git blob and its SHA-256 with Docker and Podman stock image SHA-256 values, historical candidate digest, and both engines' CSSOM evidence. Include dimensions, treatments, applied node counts, pre-input and focused PNG digests, layout JSON digests, difference bounds, residual classification and candidate disposition. Publish a manifest binding output files and their SHA-256 hashes to engine, arm, story/theme, candidate, server and build identifiers. Independently download the run artifacts, verify service archive digests and manifest entries, and confirm the hosted checkout SHA and pins from runner records. Keep direct references to the run, job and separate engine artifacts. Preserve raw payloads for review.
+
+Use a historical proposed image only when the exact current candidate produces those same bytes in both engines and the reviewed layout explanation accounts for the changed regions. If current bytes differ from the historical proposal, only authenticated current stock captures from both engines can support a replacement. A diagnostic screenshot never supplies baseline bytes. Missing engine, unmatched capture, absent relevant focus evidence, unaccounted differences or incomplete provenance leaves the affected path open. Independent review owns the per-path disposition before any baseline write.
+
+## Prepared inputs and limits
+
+The existing scratch `capture-focused.mjs` (SHA-256 `e6d41b0ada675ddcfbf5e36df683bde09ec44e1c9a9d718ac0582e9699cd9682`) calls the stock two-engine helper, validates the container pin and writes engine-labelled per-image hashes. `observe-layout.mjs` (SHA-256 `07520c0b41ae1d86ea23bd94752b22187d886bafdd10bb19468ff198ec49be2e`) prepares fresh CSSOM arms and records pre-input pixels and geometry. Its diagnostic output currently estimates the ring box, captures only the pre-input PNG, and attempts only the first visible matching control. For review, supplement those gaps with trusted input to each applicable control, focused screenshot payloads, and matching clip/paint evidence inside the corresponding stock engine. Host-enforced image identity and pinned executable evidence are required as well as the script's environment check. Preserve the scripts and record the exact support inputs actually used.
+
+This plan authorizes no hosted execution or workflow changes. No files outside this disposition were adjusted. Keep ordinary required Visual, Unit, Mutation, Accessibility and Plants checks, the Visual inventory and byte comparison, the seeded Plant expectations, and all baseline files intact during observation. The final candidate requires the complete required hosted verdicts.
