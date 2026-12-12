@@ -250,7 +250,8 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
       ...input.expected.map((assertion) => assertion.helper?.file),
       ...tested.files.flatMap((file) => file.tests.flatMap((test) => test.errors.map(({ helperFile }) => helperFile))),
     ].filter((file) => file !== undefined);
-    const sources = [...new Set([...changedTests, ...knownHelpers])].flatMap((file) => {
+    const consumers = input.causal ? input.expected.map(({ file }) => file) : [];
+    const sources = [...new Set([...changedTests, ...consumers, ...knownHelpers])].flatMap((file) => {
       const path = resolve(root, file);
       if (!path.startsWith(`${root}/`) || !storyFiles.exists(path)) return [];
       return [[file, storyFiles.read(path).split(/\r?\n/)] as const];
@@ -324,15 +325,22 @@ function scope(dir: string, tools: PhaseTools): PhaseScope {
   return parseScope(tools.exists(filename) ? tools.read(filename) : undefined);
 }
 
-function redScope(dir: string, current: string, workingScope: PhaseScope, tools: PhaseTools): PhaseScope {
+function committedScope(dir: string, revision: string, tools: PhaseTools): PhaseScope {
+  const file = relative(tools.root, join(dir, helperScopeName));
+  const present = tools.hasCommittedHelperFile?.(revision, file);
+  if (present === false) return parseScope(undefined);
   let recorded: string;
   try {
-    recorded = tools.git(["show", `${current}:${relative(tools.root, join(dir, "test-scope.txt"))}`]);
-  } catch {
-    if (workingScope.shared.size !== 0) throw new Error("red requires committed causal scope");
-    return workingScope;
+    recorded = tools.git(["show", `${revision}:${file}`]);
+  } catch (error) {
+    if (present === true) throw error;
+    return parseScope(undefined);
   }
-  const committed = parseScope(recorded);
+  return parseScope(recorded);
+}
+
+function redScope(dir: string, current: string, workingScope: PhaseScope, tools: PhaseTools): PhaseScope {
+  const committed = committedScope(dir, current, tools);
   if (workingScope.shared.size !== 0 && committed.shared.size === 0) throw new Error("red requires committed causal scope");
   return committed.shared.size === 0 ? workingScope : committed;
 }
@@ -596,6 +604,10 @@ export function swapCausalFixture(cwd: string, fixture: FixtureChange): void {
   }
 }
 
+function changedFixture(final: TrackedTree, causal: CausalCheck): string | undefined {
+  return causal.fixtures.find(({ path, newBlob }) => !sameBlob(final.get(path), { mode: "100644", oid: newBlob }))?.path;
+}
+
 function controlTree(candidate: TrackedTree, parent: TrackedTree, causal: CausalCheck): TrackedTree {
   if (causal.fixtures.length === 0) throw new Error("causal replay has no shared test inputs");
   const control = new Map(candidate);
@@ -642,9 +654,13 @@ function observedCases(observation: StoryObservation) {
   }));
 }
 
-async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, tools: CheckTools): Promise<CheckResult> {
+async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, supplied: CheckTools): Promise<CheckResult> {
+  const { replay } = check;
+  const tools: CheckTools = replay === undefined ? supplied : {
+    ...supplied, git: (args, cwd) => cwd === undefined ? replay.git(args) : replay.workerGit(args, cwd),
+  };
   const started = tools.now();
-  const input = storyEvidenceKey({ revision: check.revision, selection: check.selection, causal, setup });
+  const input = storyEvidenceKey({ revision: check.revision, overlay: check.overlay, selection: check.selection, causal, setup });
   const temporary = tools.tempDir();
   const cwd = join(temporary, "checkout");
   const pending = join(temporary, "selection.json");
@@ -658,7 +674,19 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
     tools.git(["worktree", "remove", "--force", cwd]);
   };
   try {
-    const candidate = trackedTree(tools.git, check.revision);
+    const index = trackedTree(tools.git, check.revision);
+    const candidate = new Map(index);
+    if (check.overlay !== undefined) {
+      const final = trackedTree(tools.git, check.overlay);
+      const mismatch = changedFixture(final, causal);
+      if (mismatch !== undefined) throw new Error(`overlay changed shared fixture ${mismatch}`);
+      for (const file of check.selection.changed) {
+        const blob = final.get(file);
+        if (blob === undefined) throw new Error(`missing causal overlay path ${file}`);
+        candidate.set(file, blob);
+      }
+      for (const file of check.selection.deleted) candidate.delete(file);
+    }
     const comparator = trackedTree(tools.git, causal.comparator);
     const control = controlTree(candidate, comparator, causal);
     const tracked = new Set(candidate.keys());
@@ -669,7 +697,7 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
       return inputs;
     };
     const heldManifest = (tree: TrackedTree): InputManifest => {
-      verifyTrackedInput(tools, cwd, candidate, tree);
+      verifyTrackedInput(tools, cwd, index, tree);
       return manifest(true);
     };
     const verifyHeld = (before: InputManifest, after: InputManifest, swapped?: ReadonlySet<string>): void => {
@@ -687,7 +715,8 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
         ...(expectedInventory === undefined ? {} : { expectedInventory }),
       };
       tools.writeJson(pending, workerInput);
-      const ran = await tools.worker(cwd, pending, report);
+      const ran = await tools.worker(cwd, pending, report, replay?.workerEnvironment);
+      verifyResolvedFix(check, cwd, "after worker");
       transcript.push(`${capture} (${name})\n${ran.stdout}${ran.stderr}`);
       if (ran.exitCode !== 0 || !tools.exists(report)) throw new Error(`causal replay ${name} ${capture} did not complete`);
       return tools.readJson(report);
@@ -695,16 +724,22 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
 
     const prepare = async (name: "candidate" | "control", tree: TrackedTree) => {
       tools.git(["worktree", "add", "--quiet", "--detach", cwd, check.revision]);
+      if (check.overlay !== undefined) {
+        const paths = [...check.selection.changed, ...check.selection.deleted.filter((file) => index.has(file))];
+        if (paths.length > 0) tools.git(["--literal-pathspecs", "restore", `--source=${check.overlay}`, "--worktree", "--", ...paths], cwd);
+      }
       if (name === "control") {
         tools.git(["--literal-pathspecs", "restore", `--source=${causal.comparator}`, "--worktree", "--", ...causal.fixtures.map(({ path }) => path)], cwd);
       }
-      verifyTrackedInput(tools, cwd, candidate, tree);
-      const prepared = await tools.setup(setup, cwd);
+      verifyTrackedInput(tools, cwd, index, tree);
+      verifyResolvedFix(check, cwd, "before setup");
+      const prepared = await tools.setup(setup, cwd, replay?.workerEnvironment);
+      verifyResolvedFix(check, cwd, "after setup");
       transcript.push(`setup (${name})\n${prepared.stdout}${prepared.stderr}`);
       if (prepared.exitCode !== 0) throw new Error(`causal replay ${name} setup failed`);
-      verifyTrackedInput(tools, cwd, candidate, tree);
+      verifyTrackedInput(tools, cwd, index, tree);
       const result = decodeWorkerResult(await worker(name, "discovery"));
-      verifyTrackedInput(tools, cwd, candidate, tree);
+      verifyTrackedInput(tools, cwd, index, tree);
       if (result?.evidence.status !== "green") throw new Error(result?.evidence.problem ?? "causal discovery did not produce a selection");
       for (const { file } of result.selected) trackedSource(tree, file, "consumer");
       return { selected: result.selected, generated: manifest(false) };
@@ -833,7 +868,7 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
   };
   const { key, reusable: ordinaryCache } = tools.key(check, setup);
   const input = check.replay === undefined ? key : storyEvidenceKey({ coldReplay: check.replay.identity, key });
-  const reusable = check.replay === undefined && ordinaryCache;
+  const reusable = check.replay === undefined && !check.selection.causal && ordinaryCache;
   const worktreeGit = check.replay?.git ?? git;
   const cache = join(root, "reports/story-evidence", `${input}.json`);
   try {
@@ -886,6 +921,8 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
       evidence = invalid("worktree setup failed");
       log = setupRun.stdout + setupRun.stderr;
     } else {
+      const headTree = check.selection.causal ? trackedTree(git, check.revision) : undefined;
+      if (headTree !== undefined) verifyTrackedInput(tools, tested, headTree, headTree);
       verifyResolvedFix(check, tested, "after setup");
       if (helperReplay !== undefined) helperReplay.files.verifyMaterializedTestHelpers(tested, helperReplay.overlays);
       const pending = join(temporary, "selection.json");
@@ -894,6 +931,7 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
       const ran = workerEnvironment === undefined
         ? await tools.worker(tested, pending, report) : await tools.worker(tested, pending, report, workerEnvironment);
       log = ran.stdout + ran.stderr;
+      if (headTree !== undefined) verifyTrackedInput(tools, tested, headTree, headTree);
       verifyResolvedFix(check, tested, "after worker");
       if (helperReplay !== undefined) helperReplay.files.verifyMaterializedTestHelpers(tested, helperReplay.overlays);
       if (ran.exitCode !== 0 || !tools.exists(report)) {
@@ -1413,6 +1451,36 @@ function checkFixProducerRoles(
   }
 }
 
+// A fresh comparison must account for both observations of every selected case.
+// Directly changed assertions may also fail in the control, unlike data-only failures.
+function verifyComparison(result: CheckResult, causal: CausalCheck, direct: ReadonlySet<string>): void {
+  const proof = result.causal;
+  if (result.resumed || result.evidence.assertions.length === 0 || proof?.comparator !== causal.comparator || !isDeepStrictEqual(proof.fixtures, causal.fixtures)) {
+    throw new Error("missing or stale causal fixture comparison");
+  }
+  const [candidate, control] = proof.snapshots;
+  if (candidate?.arm !== "candidate" || control?.arm !== "control" || proof.snapshots.length !== 2
+    || !sameInventory(result.selected, candidate.cases) || !sameInventory(result.selected, control.cases)) {
+    throw new Error("incomplete causal snapshot inventory");
+  }
+  const cases = (files: ReturnType<typeof observedCases>) => files.flatMap(({ project, file, cases }) =>
+    cases.map(({ name, startLine, state }) => ({ project, file, test: name, startLine, state })));
+  const tested = cases(candidate.cases);
+  const compared = cases(control.cases);
+  const identity = ({ project, file, test }: Assertion) => assertionKey({ project, file, test });
+  const candidateCases = new Map(tested.map((row) => [identity(row), row]));
+  const controlCases = new Map(compared.map((row) => [identity(row), row]));
+  if (tested.length !== compared.length || tested.length !== candidateCases.size || compared.length !== controlCases.size
+    || tested.some((row) => row.startLine === undefined || controlCases.get(identity(row))?.startLine !== row.startLine)) {
+    throw new Error("causal control case inventory differs");
+  }
+  for (const assertion of result.evidence.assertions) {
+    const key = identity(assertion);
+    if (candidateCases.get(key)?.state !== "failed"
+      || (!direct.has(assertionKey(assertion)) && controlCases.get(key)?.state !== "passed")) throw new Error("unverified causal assertion");
+  }
+}
+
 async function checkReplayPhase(
   { phase, feature, setup, patterns }: PhaseRequest, tools: PhaseTools, dir: string, current: string, replay: FixReplay | undefined,
 ): Promise<void> {
@@ -1461,6 +1529,8 @@ async function checkReplayPhase(
   let phaseAssertions: readonly Assertion[] = [];
   const discovered = new Map<string, Assertion>();
   const producers = new Map<string, HelperProducer>();
+  const comparisons = new Map<string, { causal: CausalCheck; direct: Set<string> }>();
+  const consumers: TestFile[] = [];
   for (const { name, sha } of redRecords) {
     let red: string;
     try {
@@ -1490,18 +1560,40 @@ async function checkReplayPhase(
         continue;
       }
     }
+    const historical = suppliesHelper ? producerScope : committedScope(dir, red, tools);
+    const paths = historical.shared.get(name);
+    const causal = paths === undefined ? undefined : causalInput(paths, old, red, git);
+    if (causal !== undefined) producerScope = historical;
     const changedStory = changedImplementationStory(git, old, red, producerScope.implementationStories);
     if (changedStory !== undefined) {
       problems.push(`red commit ${name} changes a declared implementation story: ${changedStory}`);
       continue;
     }
     const redSelection = selection(old, red, patterns, producerScope, tools);
-    const result = await runCheck({ mode: "red", revision: red, selection: redSelection,
+    const result = await runCheck({ mode: "red", revision: red,
+      selection: causal === undefined ? redSelection : { ...redSelection, causal: true },
+      ...(causal === undefined ? {} : { causal }),
       ...cold, ...(suppliesHelper ? { exactProducerRevision: true } : {}),
       expected: [], missingModules: [], log: join(dir, `check-red-${name}.log`) }, setup);
     const code = expectedStatus(result);
     if (code !== 1) problems.push(`red commit ${name}: ${result.evidence.problem ?? "no failing assertion"}`);
     else if (helperScopeMatches) producers.set(name, { revision: red, selection: redSelection, result });
+    else if (causal !== undefined) {
+      try {
+        // An overlay hunk cannot turn a historical data-only failure into a direct one.
+        const direct = new Set(result.evidence.assertions.filter(({ file, source }) =>
+          source !== undefined && redSelection.changedLines[file]?.some(({ start, end }) =>
+            source.line >= start && source.line <= end)).map(assertionKey));
+        verifyComparison(result, causal, direct);
+        if (redSelection.extra.some((path) => !result.selected.some(({ file }) => file === path))) {
+          throw new Error("missing historical consumer");
+        }
+        comparisons.set(name, { causal, direct });
+        consumers.push(...result.selected);
+      } catch (error) {
+        problems.push(`red commit ${name}: ${errorMessage(error)}`);
+      }
+    }
     const assertions = result.evidence.assertions;
     if (name === "phase") phaseAssertions = assertions;
     else fixProofs.push({ label: name, producer: red, base: git(["rev-parse", `${red}^`]).trim(), expected: assertions, verified: code === 1 });
@@ -1519,16 +1611,31 @@ async function checkReplayPhase(
   const replayBase = replayRevision(git, base, upstream);
   const replayScaffold = scaffold === undefined ? undefined : replayRevision(git, scaffold, upstream);
   const finalSelection = selection(replayBase, current, patterns, phaseScope, tools);
-  const headSelection = ciOnly.length === 0 ? finalSelection : { ...finalSelection, ciOnly };
+  for (const [label, declared] of phaseScope.shared) {
+    const committed = comparisons.get(label)?.causal.fixtures.map(({ path }) => path);
+    if (!isDeepStrictEqual(new Set(committed), new Set(declared))) problems.push(`shared fixture declaration differs for ${label}`);
+  }
+  let headSelection: Selection = ciOnly.length === 0 ? finalSelection : { ...finalSelection, ciOnly };
+  if (comparisons.size > 0) {
+    const final = trackedTree(git, current);
+    for (const { causal } of comparisons.values()) {
+      const mismatch = changedFixture(final, causal);
+      if (mismatch !== undefined) problems.push(`HEAD changed shared fixture ${mismatch}`);
+    }
+    headSelection = { ...headSelection, causal: true,
+      extra: [...new Set([...finalSelection.extra, ...consumers.map(({ file }) => file)])] };
+  }
   const expected = [...discovered.values()];
   const missingModules = replayScaffold === undefined ? [] : trackedDiff(git, replayBase, replayScaffold, "A");
   const settled = async (
     kind: Check["mode"], tested: string, name: string, assertions: readonly Assertion[], redLabel?: string,
     resolvedFixPaths?: readonly FixReplacement[],
   ): Promise<CheckResult> => {
+    const comparison = comparisons.get(kind === "scaffold" ? "phase" : redLabel ?? kind);
     let check: Check = {
       mode: kind, revision: tested, overlay: kind === "head" ? undefined : current,
       selection: kind === "head" ? headSelection : finalSelection, expected: assertions,
+      ...(comparison === undefined ? {} : { causal: comparison.causal, selection: { ...finalSelection, causal: true } }),
       missingModules, ...cold, log: join(dir, name),
       ...(resolvedFixPaths === undefined ? {} : { resolvedFixPaths }),
     };
@@ -1546,7 +1653,18 @@ async function checkReplayPhase(
         return result;
       }
     }
-    return runCheck(check, setup);
+    const result = await runCheck(check, setup);
+    if (comparison !== undefined && result.evidence.status === "red") {
+      try {
+        verifyComparison(result, comparison.causal, comparison.direct);
+        if (!isDeepStrictEqual(new Set(result.evidence.assertions.map(assertionKey)), new Set(assertions.map(assertionKey)))) {
+          throw new Error("causal overlay assertion identities differ");
+        }
+      } catch (error) {
+        problems.push(`causal ${kind}: ${errorMessage(error)}`);
+      }
+    }
+    return result;
   };
   const initialAssertions = phaseAssertions.length > 0 ? phaseAssertions : expected;
   const onBase = await settled("base", replayBase, "check-final-tests-on-base.log", initialAssertions, "phase");
@@ -1560,6 +1678,9 @@ async function checkReplayPhase(
     fixes.push({ label: proof.label, base: proof.base, ...result });
   }
   const atHead = await settled("head", current, "check-head.log", expected);
+  if (consumers.some(({ project, file }) => !atHead.selected.some((entry) => entry.project === project && entry.file === file))) {
+    problems.push("HEAD omitted a historical causal consumer");
+  }
   const baseExit = expectedStatus(onBase);
   const scaffoldExit = onScaffold === undefined ? null : expectedStatus(onScaffold);
   const headExit = expectedStatus(atHead);
