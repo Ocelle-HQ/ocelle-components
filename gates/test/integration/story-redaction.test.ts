@@ -298,7 +298,7 @@ describe.each([".specify/extensions/story", "tooling/speckit/extensions/story"])
 // a checkout path, so both reach the logs and the JSON evidence. Every sandbox path is built at run time.
 const focusedTimeout = 300_000;
 const runner = "gates/bin/story-evidence.ts";
-const runnerFiles = [runner, "gates/lib/story-cache.ts", "gates/lib/test-evidence.ts", "gates/lib/story-selection.ts", "gates/lib/vitest-run.ts", "gates/lib/spawn.ts"];
+const runnerFiles = [runner, "gates/lib/story-cache.ts", "gates/lib/story-replay-resolution.ts", "gates/lib/test-evidence.ts", "gates/lib/story-selection.ts", "gates/lib/vitest-run.ts", "gates/lib/spawn.ts"];
 const setup = "bash setup.sh";
 const pathspec = ":(glob)**/*.test.ts";
 const focusedConfig = [`test_command: "pnpm test"`, `focused_runner: "${runner}"`, `setup_command: "${setup}"`, `test_pathspec: "${pathspec}"`, ""].join("\n");
