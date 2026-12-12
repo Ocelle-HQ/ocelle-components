@@ -504,6 +504,28 @@ describe("causal assertion evidence with a matched control", () => {
     });
   });
 
+  it.each(["file", "case"])("refuses an unrecognized runtime state on a control %s", (level) => {
+    // Exercise the classifier directly with malformed worker data before observation decoding.
+    const cancelled = "cancelled" as TestCaseResult["state"];
+    const passed = locate(file(input));
+    const entry = level === "file" ? { ...passed, state: cancelled }
+      : { ...passed, tests: passed.tests.map((test) => ({ ...test, state: cancelled })) };
+    expect(classifyStoryEvidence({ ...candidate, control: { ...control, run: { errors: [], files: [entry] } } })).toEqual({
+      status: "invalid", assertions: [], problem: `causal assertion in ${input.file}:2: ${assertion.test} has no matching passing control case`,
+    });
+  });
+
+  it.each(["another case", assertion.test])("requires the exact row in the matching file when a repeated selection starts with %s", (name) => {
+    const sibling = { ...file(input), tests: [{ name, state: "passed" as const, errors: [], startLine: 2 }] };
+    const selected = [input, input];
+    expect(classifyStoryEvidence({
+      ...candidate, selected, run: { errors: [], files: [...candidate.run.files, sibling] },
+      control: { ...control, selected, run: { errors: [], files: [sibling, ...control.run.files] } },
+    })).toEqual({
+      status: "invalid", assertions: [], problem: `causal assertion in ${input.file}:2: ${assertion.test} has no matching passing control case`,
+    });
+  });
+
   it("rejects a passing control row that still reports an error", () => {
     const passed = locate(file(input, failure));
     expect(classifyStoryEvidence({ ...candidate, control: { ...control, run: { errors: [], files: [passed] } } })).toEqual({
@@ -542,6 +564,24 @@ describe("causal assertion evidence with a matched control", () => {
       ...candidate, run: { errors: [], files: [{ ...observed, tests: [...observed.tests, extra, extra] }] },
       control: { ...control, run: { errors: [], files: [{ ...passed, tests: [...passed.tests, extra, extra] }] } },
     })).toEqual({ status: "invalid", assertions: [], problem: "causal control case inventory differs from the candidate" });
+  });
+
+  it("rejects a missing scaffold module even when a repeated selection supplies all causal cases", () => {
+    const module = "packages/elements/src/ocelle-form-textarea.ts";
+    const message = `Cannot find module '${module}'`;
+    const missing: TestFileResult = { ...file(input), state: "failed", tests: [], errors: [{ name: "Error", message }] };
+    const passed = locate(file(input));
+    const second = { ...file(input), tests: [composed] };
+    const combined = { ...passed, tests: [...passed.tests, ...second.tests] };
+    const selected = [input, input];
+    const evidence = {
+      ...candidate, selected, run: { errors: [], files: [missing, combined] },
+      changedTests: [input.file], allowMissingModule: true, missingModules: [module],
+    };
+    expect(classifyStoryEvidence(evidence)).toEqual({ status: "missing-module", assertions: [] });
+    expect(classifyStoryEvidence({
+      ...evidence, control: { ...control, selected, run: { errors: [], files: [passed, second] } },
+    })).toEqual({ status: "invalid", assertions: [], problem: `file error in ${input.file}: ${message}` });
   });
 
   it("preserves the ordinary scaffold-only exception while rejecting the same collection failure in either causal arm", () => {
