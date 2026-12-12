@@ -1,6 +1,6 @@
 # Plants of phase 2
 
-- base: 79332c974383ea90fbbbec684709cd66e4b934d4
+- base: 6f1dd91cf703d089f3188d32a0d40de9835be9b8
 - command: pnpm run gate:plants -- --affected 79332c974383ea90fbbbec684709cd66e4b934d4 --list
 - exit: 0
 
