@@ -987,6 +987,7 @@ describe("final shared-data replay", () => {
 
   it("rejects a substituted final fixture even if the replay revision still contains the proven bytes", async () => {
     const replay = await replayOverlay("base", "substituted");
+    expect(replay.result.evidence).toMatchObject({ status: "invalid", assertions: [], problem: /fixture|shared test input/i });
     expect(replay.result.evidence).toEqual({ status: "invalid", assertions: [], problem: `overlay changed shared fixture ${data}` });
     expect(replay.inputs).toEqual([]);
     expect({ fixture: replay.current, status: replay.status }).toEqual({ fixture: "C", status: "" });
