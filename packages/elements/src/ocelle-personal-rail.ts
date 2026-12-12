@@ -17,8 +17,9 @@
 // or grid container alike (operator decision at the phase-1 spike); a page rule on the host's `align-self` wins. One
 // layout column (`flex: 1 0 auto`, `--ocelle-space-1` gaps) holds the primary group, the divider and the bottom group,
 // which `margin-block-start: auto` keeps at the block end: the divider follows the primary group and the free space
-// lies between it and the bottom group. Each group is a column of items centred across the rail, `--ocelle-space-1`
-// apart. Horizontal: the host fills its container's inline size, padded `--ocelle-space-2`; the layout is a row, the
+// lies between it and the bottom group. With `divider-at-end`, the visible divider takes that free space before
+// itself and sits one gap above the bottom group. Each group is a column of items centred across the rail,
+// `--ocelle-space-1` apart. Horizontal: the host fills its container's inline size, padded `--ocelle-space-2`; the layout is a row, the
 // primary group takes the rest of the inline size and wraps, the bottom group sits at the inline end of the first row,
 // at most half the content box wide, and the divider runs over the layout's whole block size. The rail styles no
 // item: the items take the chrome ink only when they inherit colour (FR-027). Each slot's wrapper is `display: none`
@@ -44,6 +45,7 @@ export class OcellePersonalRail extends LitElement {
     // Stryker disable next-line ObjectLiteral: equivalent, {} gives Lit's default options, which are type String's (attribute "label", the default converter, not reflected)
     label: { type: String },
     orientation: { type: String, reflect: true },
+    dividerAtEnd: { type: Boolean, reflect: true, attribute: "divider-at-end" },
   };
 
   static override styles = css`
@@ -82,6 +84,14 @@ export class OcellePersonalRail extends LitElement {
 
     .divider {
       border-block-start: var(--ocelle-border-width) solid var(--ocelle-color-chrome-muted);
+    }
+
+    :host([divider-at-end]:not([orientation="horizontal"])) .divider:not(.empty) {
+      margin-block-start: auto;
+    }
+
+    :host([divider-at-end]:not([orientation="horizontal"])) .divider:not(.empty) + .bottom {
+      margin-block-start: 0;
     }
 
     .empty {
@@ -144,6 +154,14 @@ export class OcellePersonalRail extends LitElement {
   declare orientation: "vertical" | "horizontal" | undefined;
 
   /**
+   * Places the divider one item gap before the bottom group when both groups are present in a vertical rail.
+   * Reflected as `divider-at-end`.
+   *
+   * @default false
+   */
+  declare dividerAtEnd: boolean;
+
+  /**
    * The element's internals, which carry its `navigation` role and its name, under a symbol axe's role computation
    * reads.
    *
@@ -152,6 +170,11 @@ export class OcellePersonalRail extends LitElement {
   readonly [internalsKey] = this.attachInternals();
 
   readonly #slots = new SlotState(this);
+
+  constructor() {
+    super();
+    this.dividerAtEnd = false;
+  }
 
   /**
    * The landmark in the internals: the `navigation` role, and as its name the trimmed `label`, or none; a host
