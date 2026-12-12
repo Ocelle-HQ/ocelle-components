@@ -16,3 +16,7 @@ Ten inherited main merges precede the final fixes. The stock tool folded the 19 
 ## Phase 2
 
 The [tests-only red checkpoint](reviews/phase-2/red-phase.log) at `6846040c` recorded 31 failures. The 28 in-process assertions cover original consumer selection, comparator and observation identity, effective overlays and completed head cases. Three native tests reached the data-only replay failure after recording their original causal evidence. The attached fold changed both the red and parent IDs and preserved their trees.
+
+Independent review found a deletion gap. Identical setup output could recreate a deleted helper on both sides. The [second checkpoint](reviews/phase-2/red-fix-1.log) at `5cb233b8` reproduced four cases with recreated regular files or dangling links during setup and execution. The runner now checks deleted paths at the tracked verification boundaries.
+
+The [cold replay](reviews/phase-2/tdd-check.json) at `af05c4b0` matched all 31 phase assertion keys and four correction keys on the final overlays and passed all four selected files at head. All 831 in-process tests passed, as did Typecheck, scoped Code and Test lint and the three native cases. The native tests verify rederived scope, stale-record rejection, both remapped trees and the separate follow-up after the first fixture version lands. The [Plants selector](reviews/phase-2/plants.md) returned all 335 plants.
