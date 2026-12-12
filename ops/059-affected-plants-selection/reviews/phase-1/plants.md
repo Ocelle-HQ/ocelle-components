@@ -1,5 +1,37 @@
 # Plants of phase 1
 
+## Current T010 verification on 12 December 2026
+
+- base: 110917f2e4ab12cfffe6e85923480518a1dd0548
+- command: pnpm run gate:plants -- --affected 110917f2e4ab12cfffe6e85923480518a1dd0548 --list
+- exit: 0
+
+```text
+note: affected: every plant, by .github/workflows/mutation-compact-shadow.yml (not mapped)
+plants: affected since 110917f2e4ab12cfffe6e85923480518a1dd0548: 335 of 335 plants selected, none judged (--list)
+```
+
+The [stock replay](tdd-check.json) passed on `9df624a911df3c8b8eb5cb8baddfad6fcc618dd5` with main pinned to `92203a6ed4991ddb18da3c2dabe4665206ca152e`. The replay used a distinct bare origin cloned from main. The orchestrator checked that pin against GitHub before and after the run. All five steps ran cold. I compared project, file, full test name, assertion text and occurrence between each producer and the final tests on its historical implementation. All eight phase assertions and three fix assertions matched. The [resolution](fix-1-resolution.md) preserved both historical source files. Seven files passed at the committed head.
+
+Local verification passed 442 tests in six files, Code lint on 825 files, Test lint on 631 files and Typecheck. The passing Plants and registry suites include controls that reject `--affected` in required CI. In an isolated checkout of the replay head, the only change was an untracked `probe.txt` under `gates/plants/unit-tests/pass-affected-selector-consumers/`. The ordinary `node gates/bin/plants.ts --root "$PWD" --affected HEAD` selected and judged exactly this one Plant in 4.6 seconds and exited 0.
+
+The ten ordinary Mutation selectors match the successful jobs in the [earlier required run](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47842603948). The three production files still match `b4bcda76`. The earlier results apply to that candidate only. Fresh required checks, hosted Plants, all Mutation shards and SonarCloud remain due after independent review.
+
+| Selector | Changed lines | Previous passing job |
+| --- | ---: | --- |
+| `gates/bin/plants.ts:11-677` | 30 | [146710333494](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47842603948/job/146710333494) |
+| `gates/bin/plants.ts:678-707` | 30 | [146710333620](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47842603948/job/146710333620) |
+| `gates/bin/plants.ts:708-737` | 30 | [146710333633](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47842603948/job/146710333633) |
+| `gates/bin/plants.ts:738-767` | 30 | [146710333577](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47842603948/job/146710333577) |
+| `gates/bin/plants.ts:768-833,gates/lib/affected-manifests.ts:1-30` | 34 | [146710333583](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47842603948/job/146710333583) |
+| `gates/lib/affected-manifests.ts:31-60` | 30 | [146710333743](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47842603948/job/146710333743) |
+| `gates/lib/affected-manifests.ts:61-90` | 30 | [146710333516](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47842603948/job/146710333516) |
+| `gates/lib/affected-manifests.ts:91-120` | 30 | [146710333563](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47842603948/job/146710333563) |
+| `gates/lib/affected-manifests.ts:121-134,gates/lib/plant-runner.ts:7-445` | 44 | [146710333459](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47842603948/job/146710333459) |
+| `gates/lib/plant-runner.ts:446-465` | 3 | [146710333581](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47842603948/job/146710333581) |
+
+## Earlier phase evidence
+
 - Base `110917f2e4ab12cfffe6e85923480518a1dd0548`
 - Signed test-only red `a0ede4e6e6670ea0ff28005a7ac2fe4f6289a404`. The canonical red command recorded eight intended assertions across the pure selector and the real CLI. [Recorded red](red-phase.log)
 - `node gates/bin/plants.ts --affected 110917f2e4ab12cfffe6e85923480518a1dd0548 --list` exited 0. It selected all 327 Plants because `gates/bin/plants.ts` is shared gate source. It judged zero. The required hosted Plants run still judges the full inventory with both engines. [Standing CI-first decision](../../../022-focus-trap-details-icon-name/operator-decisions.md#after-the-t008-stop-condition-f5b0bdf)
