@@ -168,7 +168,7 @@ export const storyFiles = {
 
 function git(args: readonly string[], cwd = root, input?: string): string {
   // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "runs real clean-worktree red, base and green checks and refuses malformed cache reuse"
-  return execFileSync("git", args, { cwd, encoding: "utf8", input, maxBuffer: 32 * 1024 * 1024, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
+  return execFileSync("/usr/bin/git", args, { cwd, encoding: "utf8", input, maxBuffer: 32 * 1024 * 1024, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
 }
 
 /** The repository's redaction script (op 023, FR-007): the one copy of the sandbox-path rule's redaction. */
@@ -576,7 +576,7 @@ export function swapCausalFixture(cwd: string, fixture: FixtureChange): void {
   if (!path.startsWith(`${cwd}/`) || realpathSync(dirname(path)) !== dirname(path)) {
     throw new Error(`causal replay cannot substitute an aliased fixture: ${fixture.path}`);
   }
-  const bytes = execFileSync("git", ["--no-replace-objects", "cat-file", "blob", fixture.oldBlob], {
+  const bytes = execFileSync("/usr/bin/git", ["--no-replace-objects", "cat-file", "blob", fixture.oldBlob], {
     cwd, maxBuffer: 32 * 1024 * 1024,
   });
   const fd = openSync(path, constants.O_WRONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
