@@ -846,7 +846,9 @@ describe("final shared-data replay", () => {
     link: boolean;
   }
 
-  async function replayOverlay(mode: "base" | "scaffold" | "fix", replaced: boolean, recreate?: Recreation) {
+  async function replayOverlay(
+    mode: "base" | "scaffold" | "fix", overlayCase: "changed" | "substituted" | "missing" | "already applied", recreate?: Recreation,
+  ) {
     const { verifiedWorkingBlob, swapCausalFixture } = await import("../bin/story-evidence.ts");
     const scratch = mkdtempSync(join(tmpdir(), "story-causal-overlay-"));
     try {
@@ -877,7 +879,8 @@ describe("final shared-data replay", () => {
       rmSync(join(repository, deleted));
       const producer = commit("historical tests");
       write("answer.ts", "new implementation");
-      if (replaced) write(data, "C");
+      if (overlayCase === "substituted") write(data, "C");
+      if (overlayCase === "missing") rmSync(join(repository, changed));
       const overlay = commit("final implementation");
       const oldBlob = git(["rev-parse", `${comparator}:${data}`]).trim();
       const newBlob = git(["rev-parse", `${producer}:${data}`]).trim();
@@ -893,9 +896,13 @@ describe("final shared-data replay", () => {
         if (recreate.link) symlinkSync("absent-target", path);
         else writeFileSync(path, "unexpected test input");
       };
+      const alreadyApplied = overlayCase === "already applied";
       const request: Check = {
-        ...check, mode, revision: replaced ? producer : comparator, overlay, expected: red.assertions,
-        selection: { changed: [data, changed], deleted: recreate === undefined ? [deleted] : [deleted, removedHelper], extra: [], causal: true, changedLines: { [changed]: [{ start: 2, end: 2 }] } },
+        ...check, mode, revision: alreadyApplied || overlayCase === "substituted" ? producer : comparator, overlay, expected: red.assertions,
+        selection: {
+          changed: alreadyApplied ? [] : [data, changed], deleted: recreate === undefined ? [deleted] : [deleted, removedHelper],
+          extra: alreadyApplied ? [changed] : [], causal: true, changedLines: alreadyApplied ? {} : { [changed]: [{ start: 2, end: 2 }] },
+        },
         causal: { comparator, fixtures: [{ path: data, oldBlob, newBlob }] },
       };
       const result = await runCheck(request, setup, {
@@ -929,7 +936,7 @@ describe("final shared-data replay", () => {
   }
 
   it.each(["base", "scaffold", "fix"] as const)("preserves final test edits and deletions on the %s implementation in both arms", async (mode) => {
-    const replay = await replayOverlay(mode, false);
+    const replay = await replayOverlay(mode, "changed");
     expect(replay.result.evidence).toEqual(red);
     expect(replay.result.selected).toEqual(selected);
     expect(replay.inputs).toEqual(["A", "B", "B", "A"].map((fixture) => ({
@@ -944,16 +951,30 @@ describe("final shared-data replay", () => {
     { stage: "discovery", path: deleted, link: true, observed: 1 },
     { stage: "observation", path: removedHelper, link: false, observed: 4 },
   ] as const)("rejects $stage recreating deleted overlay input $path despite equal generated inputs", async (fault) => {
-    const replay = await replayOverlay("fix", false, fault);
+    const replay = await replayOverlay("fix", "changed", fault);
     expect(replay.result.evidence).toEqual({ status: "invalid", assertions: [],
       problem: `causal replay deleted path reappeared: ${fault.path}` });
     expect(replay.inputs).toHaveLength(fault.observed);
     expect({ fixture: replay.current, status: replay.status }).toEqual({ fixture: "B", status: "" });
   });
 
+  it("rejects a missing changed consumer in the final overlay before setup", async () => {
+    const replay = await replayOverlay("base", "missing");
+    expect(replay.result.evidence).toEqual({ status: "invalid", assertions: [], problem: `missing causal overlay path ${changed}` });
+    expect(replay.inputs).toEqual([]);
+  });
+
+  it("replays both arms without restoring any paths when the only overlay deletion is already absent", async () => {
+    const replay = await replayOverlay("fix", "already applied");
+    expect(replay.result.evidence).toEqual(red);
+    expect(replay.inputs).toEqual(["A", "B", "B", "A"].map((fixture) => ({
+      fixture, consumer: testSource, obsolete: false, implementation: "old implementation",
+    })));
+  });
+
   it("rejects a substituted final fixture even if the replay revision still contains the proven bytes", async () => {
-    const replay = await replayOverlay("base", true);
-    expect(replay.result.evidence).toMatchObject({ status: "invalid", assertions: [], problem: /fixture|shared test input/i });
+    const replay = await replayOverlay("base", "substituted");
+    expect(replay.result.evidence).toEqual({ status: "invalid", assertions: [], problem: `overlay changed shared fixture ${data}` });
     expect(replay.inputs).toEqual([]);
     expect({ fixture: replay.current, status: replay.status }).toEqual({ fixture: "C", status: "" });
   });
