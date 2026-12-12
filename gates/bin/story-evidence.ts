@@ -1478,7 +1478,7 @@ function verifyComparison(result: CheckResult, causal: CausalCheck, direct: Read
   const identity = ({ project, file, test }: Assertion) => assertionKey({ project, file, test });
   const candidateCases = new Map(tested.map((row) => [identity(row), row]));
   const controlCases = new Map(compared.map((row) => [identity(row), row]));
-  if (tested.length !== compared.length || tested.length !== candidateCases.size || compared.length !== controlCases.size
+  if (tested.length !== compared.length || tested.length !== candidateCases.size
     || tested.some((row) => row.startLine === undefined || controlCases.get(identity(row))?.startLine !== row.startLine)) {
     throw new Error("causal control case inventory differs");
   }
