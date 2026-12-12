@@ -1,0 +1,5 @@
+gates/test/mutation-first-use-actions.test.ts
+gates/test/mutation-first-use-attempt.test.ts
+gates/test/mutation-first-use-provenance.test.ts
+gates/test/mutation-first-use-acquire.test.ts
+gates/test/integration/mutation-first-use-acquire-entry.test.ts

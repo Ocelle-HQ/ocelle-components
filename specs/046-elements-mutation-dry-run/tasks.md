@@ -77,3 +77,11 @@ Land advisory comparison tooling and diagnostic reporting after review and requi
 
 - [X] T034 [US1] Test the advisory ledger with pinned plan and hosted evidence. Cover omitted eligibility and unchanged work, paid evidence, job and artifact identity, failed dependency, and candidate savings that disappear when all acquisition work is counted.
 - [X] T035 [US1] Implement the read-only ledger and document its input contract. Count complete standard and candidate arms independently, including shared jobs and dependent workflow work. Establish assertion-level red/green replay and independent review. Required CI selection and the separately hosted #55 button measurement stay outside this increment.
+
+## Phase 4: User Story 1 - Verify one completed advisory producer
+
+The [A2-only motion](reviews/a2-partial-triage-motion.md) defines this bounded delivery. Preserve the A1 ledger and the #40 issue's open state.
+
+- [ ] T036 [US1] Reconstruct the archived A2 red witnesses on the current linear base and record the manual entry red. The verifier owns the canonical phase evidence.
+- [ ] T037 [US1] Preserve the three deployed A2 modules and expose one read-only manual verifier for a checked producer manifest. Retain the verified exact-attempt archive and immutable artifact boundary.
+- [ ] T038 [US1] Obtain independent phase review, scoped checks, and exact required CI for the A2-only PR. Reference #40 without closing it.
