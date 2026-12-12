@@ -1558,7 +1558,6 @@ async function checkReplayPhase(
       continue;
     }
     let producerScope = phaseScope;
-    // Stryker disable next-line BooleanLiteral: equivalent, only labels with a helper entry read the map, and their scope comparison overwrites this value.
     let helperScopeMatches = false;
     const suppliesHelper = helpers?.entries.some((entry) => entry.label === name) === true;
     if (suppliesHelper) {
