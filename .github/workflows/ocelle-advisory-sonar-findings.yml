@@ -1,0 +1,33 @@
+name: PR 136 public Sonar findings
+on:
+  push:
+    branches: [ci/111-sonar-136-public]
+permissions: {}
+jobs:
+  lookup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Read public dashboard and current issues
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error
+          for path in [
+              "dashboard?id=Ocelle-HQ_ocelle-components&pullRequest=136",
+              "project/issues?id=Ocelle-HQ_ocelle-components&pullRequest=136&issueStatuses=OPEN,CONFIRMED&sinceLeakPeriod=true",
+              "api/qualitygates/project_status?projectKey=Ocelle-HQ_ocelle-components&pullRequest=136",
+              "api/issues/search?componentKeys=Ocelle-HQ_ocelle-components&pullRequest=136&resolved=false&ps=100",
+          ]:
+              try:
+                  with urllib.request.urlopen("https://sonarcloud.io/" + path, timeout=15) as result:
+                      print(path, result.status)
+                      if path.startswith("api/"):
+                          data=json.load(result)
+                          for condition in data.get("projectStatus",{}).get("conditions",[]):
+                              if condition["status"]=="ERROR":
+                                  print(json.dumps(condition))
+                          for issue in data.get("issues",[]):
+                              print(json.dumps({key:issue.get(key) for key in ["key","rule","component","line","status","message"]}))
+              except urllib.error.HTTPError as error:
+                  print(path,error.code)
+          PY
