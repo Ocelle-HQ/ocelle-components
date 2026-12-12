@@ -5,6 +5,11 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
+**Shipped module paths in the manifest (#27, MINOR).** The manifest names the files the package ships: every module `path` and module
+reference in `custom-elements.json` is now the shipped `dist/<name>.js` file instead of the source `src/<name>.ts`, and
+each element has a `custom-element-definition` export for its tag, after the module's other exports. A reference to a source that does not
+exist makes the manifest generator fail.
+
 **Form-select submits before its first render (#59, PATCH).** Forms read the selected value immediately after
 connecting or resetting a named `ocelle-form-select` with its options already present.
 
@@ -124,6 +129,13 @@ An enabled interactive `ocelle-pill-tag` truncates a text that does not fit with
   coordinate Tab order with `selectionTabIndex`. Selected, waiting and invalid states can appear together.
   The optional `status` slot adds readable context for read-only run inspection.
   `@ocelle/elements/ocelle-workflow-node.js` registers the element as a standalone MINOR addition.
+
+- **App frame brand accessory (#109).** The optional `brand-accessory` slot in `ocelle-top-bar` and
+  `ocelle-app-shell` adds a host-owned badge beside the product name. Empty accessories reserve no space,
+  and the full product name remains available to assistive technology when visually truncated.
+
+- **Personal rail divider placement (#109).** The optional `divider-at-end` attribute and reflected
+  `dividerAtEnd` property place the divider one item gap above the bottom group in a populated vertical rail.
 
 - **Workflow reviewers can enter multiline decisions (#74).** `ocelle-form-textarea` supports native editing and
   validation, submits before its first render, and exposes accessible help and errors. Import
@@ -429,6 +441,9 @@ An enabled interactive `ocelle-pill-tag` truncates a text that does not fit with
   `@ocelle/elements/ocelle-evidence-step.js` (defines `ocelle-evidence-step` only).
 
 ### Fixed
+
+- **App frame chrome (#109).** The default top bar no longer draws a lower divider. Applications can draw
+  their own pane separators through the shell's public CSS parts.
 
 - **Selection control accessible names (#70).** Decorative SVG titles and images stay out of the accessibility
   tree for options, tabs and segments. Selected tab panels inherit the corrected name.

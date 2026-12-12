@@ -12,6 +12,7 @@ const storyFiles = [
   "gates/bin/story-evidence.ts",
   ...(existsSync(join(repository, testHelperCompanion)) ? [testHelperCompanion] : []),
   "gates/lib/story-cache.ts",
+  "gates/lib/story-replay-resolution.ts",
   "gates/lib/test-evidence.ts",
   "gates/lib/story-selection.ts",
   "gates/lib/vitest-run.ts",

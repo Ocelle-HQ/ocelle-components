@@ -1,0 +1,19 @@
+# Phase 1 landing correction for changed-path order
+
+Resolve L1-01 from the preserved landing review on approved correction head `35c4bae427300b602e4f9c49e979779244b23d61`. Published head `b1faa6428d4ab8b336c1ee2dac3ef0aa7afcca48` failed the SonarCloud check with its sole annotation at the implicit sort in `gates/bin/plants.ts:713`. The annotated source blob and the correction base are both `627dd331eb2dbd5f6ad087a9ed189459046e8d25`. This is a static finding on behavior that already meets the path-order contract. [Operator authorization](operator-round-3.md) · [Landing finding](../landing/round-1.md) · [Hosted Sonar check](https://github.com/Ocelle-HQ/ocelle-components/runs/144835954535)
+
+## Record the existing behavior
+
+Append a focused control to `gates/test/integration/plants.test.ts` using the existing ordinary disposable checkout and real `--affected <base> --list` entry point. Preserve the eight phase and three fix-1 assertion identities, including exact source text and occurrence.
+
+- Start with a tracked `a-order-probe.txt` and a clean fixture commit. Edit the tracked file and create untracked `Z-order-probe.txt`. The tracked diff supplies the lowercase path before the untracked scan supplies the uppercase path. Default JavaScript string ordering puts the uppercase path first. Require exit 0, the full fixture inventory with none judged, and precisely `note: affected: every plant, by Z-order-probe.txt (not mapped)`. Record the same exact result before and after the correction.
+- Retain the ordinary root Vitest positive for the exact four reader families and first selecting path. Exercise the clean capability control and the existing benign unavailable descriptor observation independently. In a mixed fixture with a changed `vitest.config.ts` and later untracked `zz-order-probe.txt`, native proof makes the later unknown path the first full-fallback cause. Without descriptor proof, the exact cause is `vitest.config.ts (not mapped)`. Require complete ordered stderr and successful list-only output in both cases. Keep any unavailable observation process-local and leave fixture paths and state intact.
+- Compare the proposed comparator directly with the original default sort on representative exact strings. Include case, punctuation and prefixes, composed and decomposed text, and a supplementary character paired with a later UTF-16 BMP code unit. Record agreement on distinct ordering and equality. Use the ordinary ASCII Git fixture as the executable CLI assertion. A comparison ordering by locale or moving paths in intake order must give the wrong selecting path for that witness.
+
+Record the baseline equivalence pass and the hosted annotation separately. The new behavior control is expected to pass on the old and corrected source. Keep the original red commits and ledger as the test-first evidence for the phase.
+
+## Make the scoped correction
+
+At the existing changed-path sort in `gates/bin/plants.ts`, make the comparison explicit with exact string equality and relational string order. ECMAScript relational ordering between two strings matches the default sort's UTF-16 code-unit order. Use an existing helper only if it has that exact contract and is available without crossing the gate's dependency boundary. Keep deduplication, Git scan errors, the original base pin, descriptor and read requirements, release-family handling, and the mode and first-reason output unchanged.
+
+Run the existing focused suite and verify the exact affected listing from the phase base, current plan and normal fallback controls. Record local Typecheck and applicable lint. Carry the canonical five-file phase replay through the integrated head with all eight phase and three prior fix-1 reds and a green head. Keep required hosted Plants, Mutation, Code lint and Sonar on the final exact candidate. Retain the prior landing review and record the correction and equivalence evidence for the follow-up verdict.

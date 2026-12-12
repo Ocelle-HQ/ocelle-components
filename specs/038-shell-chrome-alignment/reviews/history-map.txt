@@ -1,0 +1,17 @@
+# History fold phase-1 of 038-shell-chrome-alignment: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/038-shell-chrome-alignment, 3abdf1154997fdadfef91e1d32586950143c0f4a).
+17db64cf6789969b9a1baeec5e7b17c38543afdd c637d6bf9fb6d60debde4390084e73a825fe67ae
+66bcdcac20e1b3bce9e6a233f25bb1080b254616 24d43db8ae703c4b409b6257bf2dcb22023fb43e
+be87feddf8b96ba15319340ca7dce144cb9d6ad6 2de5394ad4e744cfee57dd27d4f2230293891539
+3abdf1154997fdadfef91e1d32586950143c0f4a 0de8dcf905162dbe53f1ff7e4665d699717de680
+
+# History fold phase-2 of 038-shell-chrome-alignment: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-2/038-shell-chrome-alignment, 13c58cae0d1c0cb8f81d8c83130b966caeec7061).
+dc1028234733773ff2b9faee26164d052920407b 2a8f34d132687511c2d0b85cb75810c58f160ba8
+407fcd26178a61031a4dd77d63422bfe107a26eb 5f2dce342987d115babf04179d171b5e41499ab3
+057f2f0a40366a8afd4231564781a06c269d3ba3 7b72fcc01044be0b0b26b8cc337fc241f3649f0b
+13c58cae0d1c0cb8f81d8c83130b966caeec7061 f7bafedf6d080e78e3fd1097c226deb901fa3664
+
+# History fold phase-3 of 038-shell-chrome-alignment: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-3/038-shell-chrome-alignment, f3407c1abb41759154d75f110a68c5a6bd18adb6).
+63a175e470887ef2de4bd5c54182853967d54e98 518c7814ad88e3c392bdb4598f50a54af8aa55bd
+d3bedd16b89dbe2aea7c60f890028e2c1402113b a60b541b3b20b272224ccbd0d66002403bcfd513
+ffcf9bd6461748cf7beb887c9a798b44ff78f5c5 eb597196ae10e448a0a1dcd7730e14999efcd3ce
+f3407c1abb41759154d75f110a68c5a6bd18adb6 0c4335baf6bc9d0748de72d2f32ce318695362d9
