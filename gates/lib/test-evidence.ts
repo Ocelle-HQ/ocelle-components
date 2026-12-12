@@ -268,7 +268,13 @@ export function verifyTestShards(plan: unknown, results: unknown, revision: stri
   return { files: plan.inventory.length, tests };
 }
 
-function invalid(problem: string): StoryEvidence {
+// Every invalid classification carries its diagnostic, even when it comes from the control.
+type ClassifiedEvidence = StoryEvidence & (
+  | { readonly status: "invalid"; readonly problem: string }
+  | { readonly status: Exclude<StoryEvidence["status"], "invalid"> }
+);
+
+function invalid(problem: string): ClassifiedEvidence {
   return { status: "invalid", assertions: [], problem };
 }
 
@@ -367,12 +373,12 @@ function caseInventory(run: TestRun): string[] {
     JSON.stringify([entry.project, entry.file, name, startLine])));
 }
 
-function classifyControl(input: StoryEvidenceInput, control: StoryObservation): StoryEvidence {
+function classifyControl(input: StoryEvidenceInput, control: StoryObservation): ClassifiedEvidence {
   if (!sameInventory(control.selected, input.selected)) return invalid("causal control inventory differs from the candidate");
   const comparison = classifyStoryEvidence({
     ...input, ...control, control: undefined, allowMissingModule: false,
   });
-  if (comparison.status === "invalid") return invalid(`causal control: ${comparison.problem ?? "invalid result"}`);
+  if (comparison.status === "invalid") return invalid(`causal control: ${comparison.problem}`);
   const cases = caseInventory(input.run);
   const controlCases = caseInventory(control.run);
   if (new Set(cases).size !== cases.length || cases.length !== controlCases.length || unmatchedKeys(cases, controlCases).length !== 0) {
@@ -381,7 +387,7 @@ function classifyControl(input: StoryEvidenceInput, control: StoryObservation): 
   return comparison;
 }
 
-export function classifyStoryEvidence(input: StoryEvidenceInput): StoryEvidence {
+export function classifyStoryEvidence(input: StoryEvidenceInput): ClassifiedEvidence {
   const { run, selected, changedTests, expected, allowMissingModule, missingModules } = input;
   const [runError] = run.errors;
   if (runError !== undefined) return invalid(`run error: ${runError.message}`);
