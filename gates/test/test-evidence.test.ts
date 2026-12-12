@@ -551,6 +551,10 @@ describe("causal assertion evidence with a matched control", () => {
     const allowance = { changedTests: [input.file], allowMissingModule: true, missingModules: ["packages/elements/src/ocelle-form-textarea.ts"] };
     const absent = { ...candidate, ...allowance, run: { errors: [], files: [collection] } };
     expect(classifyStoryEvidence(absent)).toEqual({ status: "missing-module", assertions: [] });
+    const collected = { ...absent, run: { errors: [], files: [{ ...collection, tests: locate(file(input)).tests }] } };
+    expect(classifyStoryEvidence({ ...collected, control })).toEqual({
+      status: "invalid", assertions: [], problem: `file error in ${input.file}: ${message}`,
+    });
     expect(classifyStoryEvidence({ ...absent, control })).toEqual({
       status: "invalid", assertions: [], problem: "causal control case inventory differs from the candidate",
     });

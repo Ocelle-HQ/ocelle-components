@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -173,5 +174,123 @@ describe("causal replay over real tracked and generated inputs", () => {
     expect(readFileSync(fixture.log, "utf8")).toContain(problem);
     expect({ checkout: existsSync(fixture.checkout), attempt: existsSync(fixture.attempt), status: fixture.git(["status", "--porcelain"]) })
       .toEqual({ checkout: false, attempt: false, status: "" });
+  });
+});
+
+describe("in-place causal fixture restoration", () => {
+  function checkout() {
+    const parent = mkdtempSync(join(tmpdir(), "ocelle-causal-swap-"));
+    roots.push(parent);
+    const cwd = join(parent, "checkout");
+    write(join(cwd, fixturePath), updated);
+    execFileSync("git", ["init", "-q"], { cwd });
+    const blob = (input: string) => execFileSync("git", ["hash-object", "-w", "--stdin"], { input, cwd, encoding: "utf8" }).trim();
+    return { cwd, blob, newBlob: blob(updated) };
+  }
+
+  it("writes the complete control blob when it exceeds the usual process output buffer", () => {
+    const { cwd, blob, newBlob } = checkout();
+    const contents = JSON.stringify({ fixture: "x".repeat(1024 * 1024) });
+    const target = join(cwd, fixturePath);
+    const inode = statSync(target).ino;
+    story.swapCausalFixture(cwd, { path: fixturePath, oldBlob: blob(contents), newBlob });
+    expect(statSync(target).ino).toBe(inode);
+    expect(readFileSync(target, "utf8")).toBe(contents);
+  });
+
+  it("leaves all bytes intact when a fixture has an aliased parent, an escaping path or an extra hard link", () => {
+    const { cwd, blob, newBlob } = checkout();
+    const oldBlob = blob(original);
+    const target = join(cwd, fixturePath);
+    const outside = "../external.json";
+    write(join(cwd, outside), updated);
+    symlinkSync(dirname(target), join(cwd, "alias"));
+    const swap = (path: string) => { story.swapCausalFixture(cwd, { path, oldBlob, newBlob }); };
+    expect(() => { swap(outside); }).toThrow(`causal replay cannot substitute an aliased fixture: ${outside}`);
+    expect(readFileSync(join(cwd, outside), "utf8")).toBe(updated);
+    expect(() => { swap("alias/gates.json"); }).toThrow("causal replay cannot substitute an aliased fixture: alias/gates.json");
+    expect(readFileSync(target, "utf8")).toBe(updated);
+    const linked = join(cwd, "linked.json");
+    linkSync(target, linked);
+    expect(() => { swap(fixturePath); }).toThrow(`causal replay cannot substitute an aliased fixture: ${fixturePath}`);
+    expect(readFileSync(linked, "utf8")).toBe(updated);
+  });
+});
+
+describe("setup clock fingerprint boundaries", () => {
+  const modules = "node_modules/.modules.yaml";
+  const workspace = "node_modules/.pnpm-workspace-state-v1.json";
+  const nested = '    "recordedAtNs": ';
+  const timestamp = '  "lastValidatedTimestamp": ';
+  const pruned = '  "prunedAt": ';
+  it("keeps each normalized clock field and its key in the setup digest", () => {
+    const root = mkdtempSync(join(tmpdir(), "ocelle-setup-digest-"));
+    roots.push(root);
+    write(join(root, modules), `${pruned}"today"\n`);
+    write(join(root, workspace), `${timestamp}1234,\n${nested}5678\n`);
+    const inputs = story.generatedInputManifest(root, new Set(), join(root, "absent"), false);
+    const digest = (text: string) => createHash("sha256").update(text).digest("hex");
+    expect(inputs.get(modules)?.fingerprint).toContain(digest(`${pruned}"<clock>"\n`));
+    expect(inputs.get(workspace)?.fingerprint).toContain(digest(`${timestamp}0,\n${nested}0\n`));
+  });
+
+  it.each([
+    { file: modules, text: `${pruned}"100"`, ignored: true },
+    { file: modules, text: `  ${pruned}"100"`, ignored: false },
+    { file: modules, text: `${pruned}"100" # annotation`, ignored: false },
+    { file: workspace, text: `${timestamp}100`, ignored: true },
+    { file: workspace, text: `  ${timestamp}100`, ignored: false },
+    { file: workspace, text: `${timestamp}100.5`, ignored: false },
+    { file: workspace, text: `${nested}100,`, ignored: true },
+    { file: workspace, text: `  ${nested}100,`, ignored: false },
+    { file: workspace, text: `${nested}100.5`, ignored: false },
+    { file: "node_modules/other.json", text: `${timestamp}100`, ignored: false },
+  ])("restricts clock normalization in $file for '$text'", ({ file, text, ignored }) => {
+    const root = mkdtempSync(join(tmpdir(), "ocelle-setup-clock-"));
+    roots.push(root);
+    const snapshot = (value: string) => {
+      write(join(root, file), value);
+      return story.generatedInputManifest(root, new Set(), join(root, "absent"), false);
+    };
+    expect(story.changedInput(snapshot(text), snapshot(text.replace("100", "200")))).toBe(ignored ? undefined : file);
+  });
+});
+
+describe("generated setup input types", () => {
+  it("refuses a named pipe before reading any bytes from it", () => {
+    const root = mkdtempSync(join(tmpdir(), "ocelle-setup-pipe-"));
+    roots.push(root);
+    execFileSync("mkfifo", [join(root, "fifo")]);
+    expect(() => story.generatedInputManifest(root, new Set(["fifo"]), join(root, "absent"), false))
+      .toThrow("causal generated setup input is not a regular file, directory, or link: fifo");
+  });
+
+  it("records the link to an absent installed workspace without traversing it", () => {
+    const root = mkdtempSync(join(tmpdir(), "ocelle-setup-absent-"));
+    roots.push(root);
+    const checkout = join(root, "checkout");
+    const modules = join(root, "node_modules");
+    mkdirSync(checkout);
+    mkdirSync(modules);
+    symlinkSync(join(root, "packages", "absent"), join(checkout, "workspace"));
+    const inputs = story.generatedInputManifest(checkout, new Set(), modules, false);
+    expect([...inputs.keys()]).toEqual([".", "workspace"]);
+  });
+
+  it("fingerprints shared dependency bytes independently of a similarly named tracked path", () => {
+    const root = mkdtempSync(join(tmpdir(), "ocelle-setup-shared-"));
+    roots.push(root);
+    const checkout = join(root, "checkout");
+    const modules = join(root, "node_modules");
+    const name = "<installed dependencies>/data";
+    mkdirSync(checkout);
+    write(join(modules, "data"), "original");
+    symlinkSync(modules, join(checkout, "node_modules"));
+    const snapshot = () => story.generatedInputManifest(checkout, new Set([name]), modules, false);
+    const before = snapshot();
+    write(join(modules, "data"), "modified");
+    expect(story.changedInput(before, snapshot())).toBe(name);
+    expect(before.get("<installed dependencies>")?.fingerprint).toContain('"directory"');
+    expect(before.get(name)?.fingerprint).toContain('"file"');
   });
 });
