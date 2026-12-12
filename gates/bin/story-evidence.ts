@@ -168,7 +168,7 @@ export const storyFiles = {
 
 function git(args: readonly string[], cwd = root, input?: string): string {
   // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "runs real clean-worktree red, base and green checks and refuses malformed cache reuse"
-  return execFileSync("git", args, { cwd, encoding: "utf8", input, maxBuffer: 32 * 1024 * 1024, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
+  return execFileSync("/usr/bin/git", args, { cwd, encoding: "utf8", input, maxBuffer: 32 * 1024 * 1024, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
 }
 
 /** The repository's redaction script (op 023, FR-007): the one copy of the sandbox-path rule's redaction. */
@@ -428,11 +428,13 @@ function trackedEntries(output: string, index = false): TrackedTree {
     const pattern = index
       ? /^(100644|100755|120000) ([a-f0-9]{40}|[a-f0-9]{64}) 0$/
       : /^(100644|100755|120000) blob ([a-f0-9]{40}|[a-f0-9]{64})$/;
-    const [, mode, oid] = pattern.exec(metadata) ?? [];
-    if (separator === -1 || mode === undefined || oid === undefined || path === "" || isAbsolute(path)
+    const match = pattern.exec(metadata);
+    if (separator === -1 || match === null || isAbsolute(path)
       || path.split("/").some((part) => part === "." || part === ".." || part === "") || entries.has(path)) {
       throw new Error("invalid tracked snapshot entry");
     }
+    // Both Git record formats require exactly two non-optional captures.
+    const [, mode, oid] = match as RegExpExecArray & [string, string, string];
     entries.set(path, { mode, oid });
   }
   return entries;
@@ -508,6 +510,10 @@ export function changedInput(before: InputManifest, after: InputManifest, swappe
   });
 }
 
+export function repositoryInputs(repository: string, cwd: string, tracked: ReadonlySet<string>, held: boolean): InputManifest {
+  return generatedInputManifest(cwd, tracked, join(repository, "node_modules"), held);
+}
+
 export function generatedInputManifest(cwd: string, tracked: ReadonlySet<string>, installedModules: string, held: boolean): InputManifest {
   const dependencies = existsSync(installedModules) ? realpathSync(installedModules) : undefined;
   const workspacePackages = dependencies === undefined ? undefined : join(dirname(dependencies), "packages");
@@ -576,7 +582,7 @@ export function swapCausalFixture(cwd: string, fixture: FixtureChange): void {
   if (!path.startsWith(`${cwd}/`) || realpathSync(dirname(path)) !== dirname(path)) {
     throw new Error(`causal replay cannot substitute an aliased fixture: ${fixture.path}`);
   }
-  const bytes = execFileSync("git", ["--no-replace-objects", "cat-file", "blob", fixture.oldBlob], {
+  const bytes = execFileSync("/usr/bin/git", ["--no-replace-objects", "cat-file", "blob", fixture.oldBlob], {
     cwd, maxBuffer: 32 * 1024 * 1024,
   });
   const fd = openSync(path, constants.O_WRONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -595,9 +601,10 @@ function controlTree(candidate: TrackedTree, parent: TrackedTree, causal: Causal
   const control = new Map(candidate);
   for (const { path, oldBlob, newBlob } of causal.fixtures) {
     const before = parent.get(path);
-    const after = candidate.get(path);
+    // A repeated path sees the already restored parent blob and fails the new-blob check.
+    const after = control.get(path);
     if (!auditedInputs.has(path) || oldBlob === newBlob || before?.mode !== "100644" || after?.mode !== "100644"
-      || before.oid !== oldBlob || after.oid !== newBlob || control.get(path)?.oid !== newBlob) {
+      || before.oid !== oldBlob || after.oid !== newBlob) {
       throw new Error(`causal replay fixture object identity differs at ${path}`);
     }
     control.set(path, before);
@@ -737,7 +744,8 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
     evidence = classifyStoryEvidence({
       ...red,
       control: baseline,
-      changedTests: check.selection.changed.filter((path) => selected.some(({ file }) => file === path)),
+      // Classification checks membership only for files in the verified selection.
+      changedTests: check.selection.changed,
       changedLines: check.selection.changedLines,
       expected: check.expected,
     });
@@ -763,7 +771,7 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
     tools.remove(temporary, true);
   }
   const seconds = (tools.now() - started) / 1000;
-  const fields = { evidence, input, seconds, resumed: false, selected, ...(proof === undefined ? {} : { causal: proof }) };
+  const fields = { evidence, input, seconds, resumed: false, selected, causal: proof };
   const safe = JSON.parse(safeLog(JSON.stringify(fields), temporary, tools.root)) as CheckResult;
   tools.writeLog(check.log, `${JSON.stringify({ mode: check.mode, revision: check.revision, ...safe })}\n${safeLog(transcript.join("\n"), temporary, tools.root)}`);
   return safe;
@@ -1605,7 +1613,7 @@ export async function runStoryCommand(args: readonly string[], tools: StoryComma
 if (import.meta.main) {
   const checkTools: CheckTools = {
     ...storyFiles, root, pid: process.pid, now: Date.now, key: checkKey, git, readJson, writeJson, rename: renameSync, workingBlob: verifiedWorkingBlob,
-    generatedInputs: (cwd, tracked, held) => generatedInputManifest(cwd, tracked, join(root, "node_modules"), held),
+    generatedInputs: (cwd, tracked, held) => repositoryInputs(root, cwd, tracked, held),
     swapFixture: swapCausalFixture,
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/story-redaction.test.ts "tdd-check.sh 1 after a green commit writes every check log and tdd-check.json, and prints it, with the placeholders and no line that matches the rule"
     writeLog: (filename, log) => { storyFiles.write(filename, redact(log)); },

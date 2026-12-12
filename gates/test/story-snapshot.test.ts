@@ -61,6 +61,16 @@ describe("tracked replay snapshot routes", () => {
 });
 
 describe("generated replay snapshot routes", () => {
+  it("binds the checkout root to its directory type and reports a root-only permission change", () => {
+    const root = fixture();
+    const snapshot = () => story.generatedInputManifest(root, new Set(), join(root, "absent-deps"), false);
+    chmodSync(root, 0o700);
+    const before = snapshot();
+    expect(before.get(".")).toEqual({ fingerprint: JSON.stringify([0o700, "directory", null]) });
+    chmodSync(root, 0o750);
+    expect(story.changedInput(before, snapshot())).toBe(".");
+  });
+
   it("keeps local links and all three installed roots distinct", () => {
     const root = fixture();
     const checkout = join(root, "checkout");
@@ -79,7 +89,7 @@ describe("generated replay snapshot routes", () => {
     symlinkSync(packages, join(checkout, "workspace-element"));
     symlinkSync(storybook, join(checkout, "workspace-storybook"));
 
-    const manifest = story.generatedInputManifest(checkout, new Set(), modules, false);
+    const manifest = story.repositoryInputs(installed, checkout, new Set(), false);
     expect([...manifest.keys()]).toEqual([
       ".", "local", "local/data.txt", "local-child", "local-root", "modules", "one-module", "workspace-element", "workspace-storybook",
       "<installed dependencies>", "<installed dependencies>/dependency.txt",
