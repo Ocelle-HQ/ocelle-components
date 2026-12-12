@@ -232,6 +232,17 @@ passes in the control. Both runs keep the same executable tests. The comparison 
 cases and outcomes and does not reuse the direct replay cache. The ordinary red flow continues to handle direct
 test changes.
 
+For review, run `.specify/extensions/story/scripts/tdd-check.sh 1` for phase 1, replacing `1` with the phase
+under review. Check the report's `status` and `problems`. Replay reads the historical declaration and consumer
+paths from the red commit and restores the old data from its parent for the control. A later scope edit can add
+coverage. It cannot replace a historical consumer. The final tests must reproduce the failures on the appropriate
+base, scaffold or fix parent, and the proven cases must pass on the current head.
+
+After a fold, use the remapped `red-commits` and run the check again. Keep each proven fixture version on the
+common PR head. For example, if the first phase proved a change from A to B, replacing B with C in a later phase
+invalidates that earlier proof even when the assertion text stays the same. Land B first, then prove B to C in
+a separate PR based on that revision.
+
 If a final test file has corrected a same-file helper that its historical assertions depend on, commit
 `reviews/phase-N/replay-test-helpers.json` with `version` set to `1` and an `entries` array. Each entry has a
 `label` (`phase` or the matching `fix-N`), a repository-relative `path` to the changed `.test.ts` or `.spec.ts` file,
