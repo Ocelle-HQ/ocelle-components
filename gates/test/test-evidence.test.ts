@@ -42,6 +42,13 @@ describe("phase evidence", () => {
     expect(classifyStoryEvidence(story([file(input)]))).toEqual({ status: "green", assertions: [] });
   });
 
+  it("reports the exact replay error when an expected passing case still carries failures", () => {
+    const replay = story([file(input, [assertionError], "passed")], { expected: [assertion] });
+    expect(classifyStoryEvidence(replay)).toEqual({
+      status: "invalid", assertions: [], problem: "expected passing case reported errors",
+    });
+  });
+
   it("rejects a failure in a different test file during a wider replay", () => {
     const outcome = classifyStoryEvidence(story([file(input), file(other, [assertionError], "failed")], { selected: [input, other] }));
     expect(outcome).toMatchObject({ status: "invalid", problem: /unrelated/i });

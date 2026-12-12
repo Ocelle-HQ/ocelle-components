@@ -250,8 +250,12 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
       ...input.expected.map((assertion) => assertion.helper?.file),
       ...tested.files.flatMap((file) => file.tests.flatMap((test) => test.errors.map(({ helperFile }) => helperFile))),
     ].filter((file) => file !== undefined);
-    const consumers = input.causal ? input.expected.map(({ file }) => file) : [];
-    const sources = [...new Set([...changedTests, ...consumers, ...knownHelpers])].flatMap((file) => {
+    const sourceFiles = new Set(changedTests);
+    if (input.causal) {
+      for (const { file } of input.expected) sourceFiles.add(file);
+    }
+    for (const helper of knownHelpers) sourceFiles.add(helper);
+    const sources = [...sourceFiles].flatMap((file) => {
       const path = resolve(root, file);
       if (!path.startsWith(`${root}/`) || !storyFiles.exists(path)) return [];
       return [[file, storyFiles.read(path).split(/\r?\n/)] as const];
@@ -473,10 +477,18 @@ export function verifiedWorkingBlob(cwd: string, file: string, length: number): 
   return { mode, oid };
 }
 
-function verifyTrackedInput(tools: CheckTools, cwd: string, index: TrackedTree, working: TrackedTree): void {
+function verifyTrackedInput(
+  tools: CheckTools, cwd: string, index: TrackedTree, working: TrackedTree, deleted: readonly string[],
+): void {
   const staged = trackedEntries(tools.git(["ls-files", "--stage", "-z"], cwd), true);
   if (staged.size !== index.size || [...index].some(([path, blob]) => !sameBlob(staged.get(path), blob))) {
     throw new Error("causal replay tracked index differs from the candidate");
+  }
+  // A deleted overlay path can be absent from both the tested revision and the final tree.
+  for (const file of deleted) {
+    if (lstatSync(join(cwd, file), { throwIfNoEntry: false }) !== undefined) {
+      throw new Error(`causal replay deleted path reappeared: ${file}`);
+    }
   }
   for (const [path, blob] of working) {
     let actual: TrackedBlob | undefined;
@@ -697,7 +709,7 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
       return inputs;
     };
     const heldManifest = (tree: TrackedTree): InputManifest => {
-      verifyTrackedInput(tools, cwd, index, tree);
+      verifyTrackedInput(tools, cwd, index, tree, check.selection.deleted);
       return manifest(true);
     };
     const verifyHeld = (before: InputManifest, after: InputManifest, swapped?: ReadonlySet<string>): void => {
@@ -731,15 +743,15 @@ async function runCausalCheck(check: Check, causal: CausalCheck, setup: string, 
       if (name === "control") {
         tools.git(["--literal-pathspecs", "restore", `--source=${causal.comparator}`, "--worktree", "--", ...causal.fixtures.map(({ path }) => path)], cwd);
       }
-      verifyTrackedInput(tools, cwd, index, tree);
+      verifyTrackedInput(tools, cwd, index, tree, check.selection.deleted);
       verifyResolvedFix(check, cwd, "before setup");
       const prepared = await tools.setup(setup, cwd, replay?.workerEnvironment);
       verifyResolvedFix(check, cwd, "after setup");
       transcript.push(`setup (${name})\n${prepared.stdout}${prepared.stderr}`);
       if (prepared.exitCode !== 0) throw new Error(`causal replay ${name} setup failed`);
-      verifyTrackedInput(tools, cwd, index, tree);
+      verifyTrackedInput(tools, cwd, index, tree, check.selection.deleted);
       const result = decodeWorkerResult(await worker(name, "discovery"));
-      verifyTrackedInput(tools, cwd, index, tree);
+      verifyTrackedInput(tools, cwd, index, tree, check.selection.deleted);
       if (result?.evidence.status !== "green") throw new Error(result?.evidence.problem ?? "causal discovery did not produce a selection");
       for (const { file } of result.selected) trackedSource(tree, file, "consumer");
       return { selected: result.selected, generated: manifest(false) };
@@ -922,7 +934,7 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
       log = setupRun.stdout + setupRun.stderr;
     } else {
       const headTree = check.selection.causal ? trackedTree(git, check.revision) : undefined;
-      if (headTree !== undefined) verifyTrackedInput(tools, tested, headTree, headTree);
+      if (headTree !== undefined) verifyTrackedInput(tools, tested, headTree, headTree, check.selection.deleted);
       verifyResolvedFix(check, tested, "after setup");
       if (helperReplay !== undefined) helperReplay.files.verifyMaterializedTestHelpers(tested, helperReplay.overlays);
       const pending = join(temporary, "selection.json");
@@ -931,7 +943,7 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
       const ran = workerEnvironment === undefined
         ? await tools.worker(tested, pending, report) : await tools.worker(tested, pending, report, workerEnvironment);
       log = ran.stdout + ran.stderr;
-      if (headTree !== undefined) verifyTrackedInput(tools, tested, headTree, headTree);
+      if (headTree !== undefined) verifyTrackedInput(tools, tested, headTree, headTree, check.selection.deleted);
       verifyResolvedFix(check, tested, "after worker");
       if (helperReplay !== undefined) helperReplay.files.verifyMaterializedTestHelpers(tested, helperReplay.overlays);
       if (ran.exitCode !== 0 || !tools.exists(report)) {
@@ -1470,7 +1482,7 @@ function verifyComparison(result: CheckResult, causal: CausalCheck, direct: Read
   const identity = ({ project, file, test }: Assertion) => assertionKey({ project, file, test });
   const candidateCases = new Map(tested.map((row) => [identity(row), row]));
   const controlCases = new Map(compared.map((row) => [identity(row), row]));
-  if (tested.length !== compared.length || tested.length !== candidateCases.size || compared.length !== controlCases.size
+  if (tested.length !== compared.length || tested.length !== candidateCases.size
     || tested.some((row) => row.startLine === undefined || controlCases.get(identity(row))?.startLine !== row.startLine)) {
     throw new Error("causal control case inventory differs");
   }

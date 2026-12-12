@@ -138,6 +138,37 @@ describe("story runner selection by committed red label", () => {
     return { tools, checks, writes, outputs };
   }
 
+  it("skips the Git read when the producer tree has no scope and retains ordinary working selections", async () => {
+    const { tools, checks } = fixture(file, []);
+    const probes: string[] = [];
+    const reads: (readonly string[])[] = [];
+    await checkPhase(red, {
+      ...tools,
+      hasCommittedHelperFile: (revision, path) => { probes.push(`${revision}:${path}`); return false; },
+      git: (args) => {
+        if (args[0] === "show") reads.push(args);
+        return tools.git(args);
+      },
+    });
+    expect(probes).toEqual([`${head}:${request.feature}/reviews/phase-1/test-scope.txt`]);
+    expect(reads).toEqual([]);
+    expect(checks.map(({ selection }) => selection.extra)).toEqual([[file]]);
+  });
+
+  it("propagates the read failure for an existing committed scope before dispatch or recording", async () => {
+    const { tools, checks, writes, outputs } = fixture(file, []);
+    const failure = new Error("committed scope object unavailable");
+    await expect(checkPhase(red, {
+      ...tools,
+      hasCommittedHelperFile: () => true,
+      git: (args) => {
+        if (args[0] === "show" && args[1] === `${head}:${request.feature}/reviews/phase-1/test-scope.txt`) throw failure;
+        return tools.git(args);
+      },
+    })).rejects.toBe(failure);
+    expect({ checks, writes, outputs }).toEqual({ checks: [], writes: [], outputs: [] });
+  });
+
   it("keeps an ordinary red on its normal runner even with a helper for that label", async () => {
     const { tools, checks } = fixture(file, ["phase"]);
     await checkPhase(red, tools);
