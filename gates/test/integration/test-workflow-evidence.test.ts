@@ -1330,3 +1330,251 @@ function classifyHeldInputLocation(path: string): HeldInputLocation {
   if (root === "<installed workspace storybook>") return "shared-workspace-storybook";
   return path.startsWith("<") ? "unknown" : "checkout-other";
 }
+
+// Follow the installed pnpm links from the native test tools. Copy complete package
+// slots, leaving the enclosing workers' mutable caches and unrelated tools outside.
+function historyModules(): string {
+  const modules = join(realpathSync(tempDir("history-deps")), "node_modules");
+  const installed = realpathSync(join(repository, "node_modules"));
+  const slots = new Set(["vitest", "vite", "playwright"]);
+  const links = new Set<string>();
+  for (const slot of slots) {
+    cpSync(join(installed, slot), join(modules, slot), {
+      recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE,
+      filter: (path) => {
+        const target = realpathSync(path);
+        if (target !== path) {
+          if (!target.startsWith(join(installed, ".pnpm") + sep)) throw new Error("unexpected external package link");
+          slots.add(target.slice(installed.length + 1).split(sep).slice(0, 2).join(sep));
+          links.add(path.slice(installed.length + 1));
+        }
+        return true;
+      },
+    });
+  }
+  expect([...links].every((link) => realpathSync(join(modules, link)).startsWith(modules + sep))).toBe(true);
+  const local = statSync(createRequire(join(dirname(modules), "package.json")).resolve("vitest/node"));
+  const outer = statSync(createRequire(join(repository, "package.json")).resolve("vitest/node"));
+  expect([local.dev, local.ino]).not.toEqual([outer.dev, outer.ino]);
+  return modules;
+}
+
+const historyFeature = "specs/050-history";
+const historyFold = "tooling/speckit/bin/fold-history.sh";
+const historyPhase = { path: causalFixtureFile, file: "test/registry.test.ts", module: "answer.ts", test: "reads the registry" };
+const historyFix = { path: "gates/test/fixtures/registry/ci.yml", file: "test/workflow.test.ts", module: "workflow.ts", test: "reads the workflow" };
+
+function historyConsumer(input: typeof historyPhase): string {
+  return [
+    'import { readFileSync } from "node:fs";',
+    'import { expect, it } from "vitest";',
+    `import { answer } from "../${input.module}";`,
+    `const data = JSON.parse(readFileSync(new URL("../${input.path}", import.meta.url), "utf8"));`,
+    `it("${input.test}", () => {`,
+    '  expect(answer).toBe(data.expected);',
+    '});',
+  ].join("\n");
+}
+
+function historyFixture(root: string) {
+  git(root, "branch", "-M", "main");
+  write(root, ".gitignore", "node_modules\n/reports/\n");
+  for (const file of [...storyFiles, historyFold, ".specify/extensions/story/scripts/scaffold.sh",
+    ".specify/scripts/bash/check-prerequisites.sh", ".specify/scripts/bash/common.sh"]) {
+    cpSync(join(repository, file), join(root, file));
+  }
+  const config = ".specify/extensions/story/story-config.yml";
+  write(root, config, readFileSync(join(root, config), "utf8").replace(/^setup_command:.*$/m,
+    'setup_command: "ln -s "$OCELLE_EVIDENCE_MODULES" node_modules"'));
+  for (const input of [historyPhase, historyFix]) {
+    write(root, input.path, '{"expected":"A"}\n');
+    write(root, input.file, historyConsumer(input));
+    write(root, input.module, 'export const answer = "A";\n');
+  }
+  const base = commit(root, "install the workflow and both existing consumers");
+  git(root, "switch", "-q", "-c", "050-history");
+  return base;
+}
+
+function historyLane(root: string, phase: string, feature = historyFeature) {
+  const dir = `${feature}/reviews/phase-${phase}`;
+  const scope = `${dir}/test-scope.txt`;
+  const records = `${dir}/red-commits`;
+  const run = (script: string, ...args: string[]) => {
+    const command = spawnSync("bash", [`.specify/extensions/story/scripts/${script}.sh`, phase, ...args], {
+      cwd: root, encoding: "utf8", timeout: 60_000,
+      env: { ...process.env, SPECIFY_FEATURE_DIRECTORY: feature, SPECIFY_FEATURE_NO_PERSIST: "1",
+        OCELLE_EVIDENCE_MODULES: realpathSync(join(root, "node_modules")) },
+    });
+    expect([command.status, command.stderr]).toEqual([0, ""]);
+    return JSON.parse(command.stdout) as unknown;
+  };
+  write(root, `${feature}/plan.md`, "# Registry proof\n");
+  write(root, `${feature}/tasks.md`, "## Phase 1: Registry\n## Phase 2: Update\n");
+  const base = git(root, "rev-parse", "HEAD");
+  expect(run("base")).toMatchObject({ base });
+  const record = (value: string, label = "phase", input = historyPhase) => {
+    const prior = existsSync(join(root, scope)) ? readFileSync(join(root, scope), "utf8") : "";
+    write(root, scope, `${prior}shared-test-input ${label} ${input.path}\n${input.file}\n`);
+    write(root, input.path, JSON.stringify({ expected: value }) + "\n");
+    const sha = commit(root, `record ${label} expectation ${value}`);
+    const report = run("red", label);
+    expect(report).toMatchObject({ tests_only: true, red: true, recorded: true, ...historyProof(root, sha, label, input) });
+    return sha;
+  };
+  const implement = (value: string, input = historyPhase) => {
+    write(root, input.module, `export const answer = "${value}";\n`);
+    return commit(root, `implement ${input.test} ${value}`);
+  };
+  const check = () => {
+    const report = run("tdd-check");
+    expect(json(join(root, dir, "tdd-check.json"))).toEqual(report);
+    return report as PhaseResult;
+  };
+  return { base, dir, scope, records, record, implement, run, check };
+}
+
+function historyEvidence({ file, test }: typeof historyPhase) {
+  return { status: "red", assertions: [{ project: "fixture", file, test,
+    source: { text: "expect(answer).toBe(data.expected);", line: 6, occurrence: 1 } }] };
+}
+
+function historyIdentity(root: string, sha: string, path: string) {
+  const comparator = git(root, "rev-parse", `${sha}^`);
+  const oldBlob = git(root, "rev-parse", `${comparator}:${path}`);
+  const newBlob = git(root, "rev-parse", `${sha}:${path}`);
+  return { comparator, fixtures: [{ path, oldBlob, newBlob }] };
+}
+
+function historyProof(root: string, sha: string, label = "phase", input = historyPhase) {
+  const observed = ({ file, test }: typeof historyPhase, state: string) => ({
+    project: "fixture", file, cases: [{ name: test, startLine: 5, state }],
+  });
+  const cases = (state: string): unknown => label === "phase" ? [observed(input, state)]
+    : expect.arrayContaining([observed(historyPhase, "passed"), observed(input, state)]);
+  return { label, sha, exit_code: 1, resumed: false, evidence: historyEvidence(input),
+    causal: { ...historyIdentity(root, sha, input.path), snapshots: [
+      { arm: "candidate", cases: cases("failed") }, { arm: "control", cases: cases("passed") },
+    ] } };
+}
+
+const greenHistory = { evidence: { status: "green", assertions: [] } };
+const passingHistory = { status: "pass", problems: [], final_tests_on_base_exit: 1, head_exit: 0 };
+
+it("replays data-only assertions on base, scaffold, independent fix parent and implemented head", () => {
+  const root = fixture(historyModules());
+  try {
+    const base = historyFixture(root);
+    const lane = historyLane(root, "1");
+    write(root, "adapter.ts", "export const adapter = () => null;\n");
+    const scaffold = commit(root, "scaffold the adapter without implementing the expected data");
+    expect(lane.run("scaffold")).toMatchObject({ sha: scaffold, recorded: true });
+    const first = lane.record("B");
+    const fixBase = lane.implement("B");
+    const fix = lane.record("B", "fix-1", historyFix);
+    const head = lane.implement("B", historyFix);
+    expect(git(root, "show", `HEAD:${lane.records}`)).toBe(`phase ${first}\nfix-1 ${fix}`);
+    expect(lane.check()).toMatchObject({
+      ...passingHistory, base, head, final_tests_on_scaffold_exit: 1,
+      red_commits: [historyProof(root, first), historyProof(root, fix, "fix-1", historyFix)],
+      focused: {
+        base: { evidence: historyEvidence(historyPhase) }, scaffold: { evidence: historyEvidence(historyPhase) },
+        fixes: [{ label: "fix-1", base: fixBase, evidence: historyEvidence(historyFix) }],
+        head: greenHistory,
+      },
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
+it("recomputes the original consumer after an attached fold and refuses a stale red SHA or renamed case", () => {
+  const root = fixture(historyModules());
+  try {
+    const base = historyFixture(root);
+    const lane = historyLane(root, "1");
+    const unkept = commit(root, "start the registry review");
+    write(root, "README.md", "Registry history fixture\n");
+    const parent = commit(root, "document the unchanged consumer");
+    const red = lane.record("B");
+    write(root, lane.scope, readFileSync(join(root, lane.scope), "utf8") + historyFix.file + "\n");
+    const green = lane.implement("B");
+    const before = lane.check();
+    const oldHead = commit(root, "track review evidence before folding");
+    expect(git(root, "show", `HEAD:${lane.records}`)).toBe(`phase ${red}`);
+    expect(git(root, "rev-parse", "main")).toBe(base);
+    const fold = execFileSync("bash", [historyFold, base, historyFeature, "phase-1"], { cwd: root, encoding: "utf8" });
+    const head = git(root, "rev-parse", "HEAD");
+    expect(JSON.parse(fold) as unknown).toMatchObject({ ok: true, old_head: oldHead, new_head: head, problems: [] });
+    expect(git(root, "branch", "--show-current")).toBe("050-history");
+    const map = git(root, "show", `HEAD:${historyFeature}/reviews/history-map.txt`).split("\n");
+    const ledger = git(root, "show", `HEAD:${lane.records}`);
+    const mapped = ledger.slice("phase ".length);
+    expect(ledger).toMatch(/^phase [a-f0-9]{40,64}$/);
+    const mappedParent = git(root, "rev-parse", `${mapped}^`);
+    expect(git(root, "rev-parse", `${mappedParent}^`)).toBe(base);
+    expect(git(root, "rev-list", `${base}..HEAD`).split("\n")).not.toContain(unkept);
+    for (const [prior, next] of [[red, mapped], [parent, mappedParent]] as const) {
+      expect(next).not.toBe(prior);
+      expect(map).toContain(`${prior} ${next}`);
+      expect(git(root, "rev-parse", `${next}^{tree}`)).toBe(git(root, "rev-parse", `${prior}^{tree}`));
+    }
+    const after = lane.check();
+    write(root, lane.records, `phase ${red}\n`);
+    const obsolete = commit(root, "substitute an obsolete producer");
+    const stale = lane.check();
+    write(root, lane.records, ledger + "\n");
+    write(root, historyPhase.file, historyConsumer({ ...historyPhase, test: "renamed registry case" }));
+    const renamed = commit(root, "keep the same assertion under another case identity");
+    const mismatch = lane.check();
+    const coverage = [historyPhase, historyFix].map(({ file }) => ({ project: "fixture", file }));
+    const focused = { base: { evidence: historyEvidence(historyPhase) },
+      head: { ...greenHistory, selected: expect.arrayContaining(coverage) as unknown } };
+    expect(before).toMatchObject({ ...passingHistory, base, head: green, red_commits: [historyProof(root, red)], focused });
+    expect(after).toMatchObject({ ...passingHistory, base, head, red_commits: [historyProof(root, mapped)], focused });
+    expect(stale).toMatchObject({ status: "fail", head: obsolete });
+    expect(stale.problems.join("\n")).toMatch(/red commit phase.*outside HEAD/i);
+    expect(mismatch).toMatchObject({ status: "fail", head: renamed, red_commits: [historyProof(root, mapped)] });
+    expect(mismatch.problems.join("\n")).toMatch(/case|assertion/i);
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
+it("rejects a later proven fixture at the common head and accepts its fresh proof from landed B", () => {
+  const root = fixture(historyModules());
+  try {
+    const base = historyFixture(root);
+    const first = historyLane(root, "1");
+    const aToB = first.record("B");
+    const landed = first.implement("B");
+    const original = first.check();
+    const later = historyLane(root, "2");
+    const bToC = later.record("C");
+    const common = later.implement("C");
+    const second = later.check();
+    const replaced = first.check();
+    expect(git(root, "rev-parse", "HEAD")).toBe(common);
+    expect(git(root, "rev-parse", `${aToB}:${historyPhase.file}`)).toBe(git(root, "rev-parse", `${common}:${historyPhase.file}`));
+    commit(root, "save both reviews on the common branch");
+    git(root, "switch", "-q", "main");
+    git(root, "merge", "--ff-only", landed);
+    git(root, "switch", "-q", "-c", "051-follow-up");
+    const follow = historyLane(root, "1", "specs/051-follow-up");
+    expect(follow.base).toBe(landed);
+    expect(existsSync(join(root, follow.records))).toBe(false);
+    const fresh = follow.record("C");
+    const next = follow.implement("C");
+    const separate = follow.check();
+    expect(fresh).not.toBe(bToC);
+    expect(historyIdentity(root, fresh, historyPhase.path)).toEqual(historyIdentity(root, bToC, historyPhase.path));
+    const focused = { base: { evidence: historyEvidence(historyPhase) }, head: greenHistory };
+    expect(original).toMatchObject({ ...passingHistory, base, head: landed, red_commits: [historyProof(root, aToB)], focused });
+    expect(second).toMatchObject({ ...passingHistory, base: landed, head: common, red_commits: [historyProof(root, bToC)], focused });
+    expect(replaced).toMatchObject({ status: "fail", head: common, red_commits: [historyProof(root, aToB)] });
+    expect(replaced.problems.join("\n")).toContain(historyPhase.path);
+    expect(separate).toMatchObject({ ...passingHistory, base: landed, head: next, red_commits: [historyProof(root, fresh)], focused });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);

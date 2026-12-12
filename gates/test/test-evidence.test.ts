@@ -627,3 +627,21 @@ describe("causal observation payload", () => {
     expect(decodeStoryObservation({ ...observation, ...change })).toBeUndefined();
   });
 });
+
+describe("completed replay of a proven shared-data assertion", () => {
+  const text = "expect(registry).toEqual(expected);";
+  const expected = [{ ...assertion, source: { text, line: 2, occurrence: 1 }, diagnostic: assertionError.message }];
+  const observed = (errors: readonly Failure[]): StoryEvidenceInput => story([{
+    ...file(input), tests: [{ name: assertion.test, state: "passed", startLine: 1, errors }],
+  }], { expected, sources: { [input.file]: ["it('registry', () => {", text, "});"] }, changedTests: [], changedLines: {} });
+
+  it.each([
+    { label: "assertion diagnostic", error: { ...assertionError, line: 2 } },
+    { label: "interrupted worker", error: { name: "Error", message: "worker lost its connection" } },
+  ])("rejects a nominally passed historical case with a retained $label", ({ error }) => {
+    expect(classifyStoryEvidence(observed([]))).toEqual({ status: "green", assertions: [] });
+    expect(classifyStoryEvidence(observed([error]))).toMatchObject({
+      status: "invalid", assertions: [], problem: /error|pass|complet|expected assertion/i,
+    });
+  });
+});
