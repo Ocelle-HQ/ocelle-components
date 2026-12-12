@@ -376,7 +376,7 @@ function caseInventory(run: TestRun): string[] {
 function classifyControl(input: StoryEvidenceInput, control: StoryObservation): ClassifiedEvidence {
   if (!sameInventory(control.selected, input.selected)) return invalid("causal control inventory differs from the candidate");
   const comparison = classifyStoryEvidence({
-    ...input, ...control, control: undefined, allowMissingModule: false,
+    ...input, ...control, expected: [], control: undefined, allowMissingModule: false,
   });
   if (comparison.status === "invalid") return invalid(`causal control: ${comparison.problem}`);
   const cases = caseInventory(input.run);
@@ -431,6 +431,7 @@ export function classifyStoryEvidence(input: StoryEvidenceInput): ClassifiedEvid
     if (entry === undefined) return invalid(mismatch);
     const [test, duplicate] = entry.tests.filter((test) => test.name === assertion.test);
     if (test === undefined || duplicate !== undefined || !sourceExists(test, entry, assertion, input.sources)) return invalid(mismatch);
+    if (test.state === "passed" && test.errors.length !== 0) return invalid("expected passing case reported errors");
   }
   const expectedKeys = new Set(verification.map(assertionKey));
   if ((expected?.length ?? 0) > 0 && actual.length > 0
