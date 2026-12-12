@@ -21,7 +21,9 @@ const discovery = { selected: [consumer], evidence: { status: "green", assertion
 const tree = (oid: string) => [`100644 blob ${oid}\t${data}`, `100644 blob ${source}\t${consumer.file}`, ""].join("\0");
 const index = [`100644 ${newBlob} 0\t${data}`, `100644 ${source} 0\t${consumer.file}`, ""].join("\0");
 
-function harness(commonFailure = false) {
+function harness(commonFailure = false, additionalFile?: string) {
+  const additional = additionalFile === undefined ? [] : [{ project: consumer.project, file: additionalFile }];
+  const selected = [consumer, ...additional];
   const calls: string[] = [];
   const records = new Map<string, unknown>();
   let working = newBlob;
@@ -31,8 +33,10 @@ function harness(commonFailure = false) {
     root: "/repository", pid: 7, tempDir: () => "/attempt", now: () => { time += 125; return time; },
     key: () => { throw new Error("ordinary cache key"); },
     git: (args) => {
-      if (args[0] === "ls-tree") return tree(args.includes(comparator) ? oldBlob : newBlob);
-      if (args[0] === "ls-files") return index;
+      if (args[0] === "ls-tree") {
+        return tree(args.includes(comparator) ? oldBlob : newBlob) + additional.map(({ file }) => `100644 blob ${source}\t${file}\0`).join("");
+      }
+      if (args[0] === "ls-files") return index + additional.map(({ file }) => `100644 ${source} 0\t${file}\0`).join("");
       if (args[0] === "cat-file") return "it('registry', () => {\n  expect(registry).toEqual(values);\n});";
       if (args[0] === "worktree") {
         checkout = args[1] === "add";
@@ -59,7 +63,10 @@ function harness(commonFailure = false) {
       const state = errors.length === 0 ? "passed" : "failed";
       const tests = [{ name: "registry", startLine: 1, state, errors }];
       const files = [{ ...consumer, tests, state, durationMs: 1, errors: [] }];
-      records.set(output, capture === "discovery" ? discovery : { selected: [consumer], sources: {}, run: { files, errors: [] } });
+      for (const file of additional) {
+        files.push({ ...file, state: "passed", durationMs: 1, errors: [], tests: [{ name: "registry", startLine: 1, state: "passed", errors: [] }] });
+      }
+      records.set(output, capture === "discovery" ? { ...discovery, selected } : { selected, sources: {}, run: { files, errors: [] } });
       return Promise.resolve(success);
     },
   };
@@ -104,6 +111,40 @@ describe("tracked causal snapshot parsing", () => {
     expect(result.evidence).toEqual(invalid);
   });
 
+  it.each([
+    { label: "comparator", mismatch: { ...fixture, oldBlob: source } },
+    { label: "candidate", mismatch: { ...fixture, newBlob: source } },
+  ])("rejects a mismatched $label object without creating or removing a checkout", async ({ mismatch }) => {
+    const { tools, records } = harness();
+    const commands: string[][] = [];
+    const result = await runCheck({ ...request, causal: { comparator, fixtures: [mismatch] } }, "setup", {
+      ...tools,
+      git: (args, cwd) => {
+        if (args[0] === "worktree") commands.push([...args]);
+        return tools.git(args, cwd);
+      },
+    });
+    expect(result.evidence).toEqual({ status: "invalid", assertions: [], problem: `causal replay fixture object identity differs at ${data}` });
+    expect(commands).toEqual([]);
+    expect(result).not.toHaveProperty("causal");
+    expect(records.get(request.log)).toBe(`${JSON.stringify({ mode: "red", revision, ...result })}\n`);
+  });
+
+  it("accepts a tracked executable consumer and binds its assertion to the tracked source", async () => {
+    const { tools } = harness();
+    const result = await runCheck(request, "setup", {
+      ...tools,
+      git: (args, cwd) => tools.git(args, cwd)
+        .replace(`100644 blob ${source}`, `100755 blob ${source}`)
+        .replace(`100644 ${source}`, `100755 ${source}`),
+      workingBlob: (cwd, file, length) => file === consumer.file ? { mode: "100755", oid: source } : tools.workingBlob?.(cwd, file, length),
+    });
+    expect(result.evidence).toEqual({ status: "red", assertions: [{
+      ...consumer, test: "registry", diagnostic: "registry changed",
+      source: { line: 2, text: "expect(registry).toEqual(values);", occurrence: 1 },
+    }] });
+  });
+
   it("detects one changed index object without a change in entry count", async () => {
     const { tools } = harness();
     const result = await runCheck(request, "setup", {
@@ -140,6 +181,7 @@ describe("causal worker boundaries", () => {
       [data, { mode: "100644", oid }], [consumer.file, { mode: "100644", oid: source }],
     ]);
     expect(result).toMatchObject({
+      input: storyEvidenceKey({ revision, selection: request.selection, causal: request.causal, setup: "setup" }),
       seconds: 0.125, selected: [consumer], evidence: { status: "red" },
       causal: {
         generatedInputs: storyEvidenceKey([["profile", { fingerprint: "setup" }]]),
@@ -156,7 +198,11 @@ describe("causal worker boundaries", () => {
       ...request.selection, mode: "red", expected: [], missingModules: [], capture: "observation",
       expectedInventory: [consumer], cacheDir: "/attempt/cache",
     });
-    expect(records.get(request.log)).toContain("setup (control)\n\ndiscovery (control)\n\nsetup (candidate)");
+    expect(records.get(request.log)).toBe([
+      JSON.stringify({ mode: "red", revision, ...result }),
+      "setup (control)", "", "discovery (control)", "", "setup (candidate)", "", "discovery (candidate)", "",
+      "observation (candidate)", "", "observation (control)", "",
+    ].join("\n"));
   });
 
   it.each([
@@ -229,6 +275,20 @@ describe("causal worker boundaries", () => {
     }] });
   });
 
+  it("keeps a direct failure when only one of two selected files has a changed assertion", async () => {
+    const other = "test/other.test.ts";
+    const { tools } = harness(true, other);
+    const selection = {
+      ...request.selection, changed: [data, consumer.file], extra: [other], changedLines: { [consumer.file]: [{ start: 2, end: 2 }] },
+    };
+    const result = await runCheck({ ...request, selection }, "setup", tools);
+    expect(result.selected).toEqual([consumer, { project: consumer.project, file: other }]);
+    expect(result.evidence).toEqual({ status: "red", assertions: [{
+      ...consumer, test: "registry", diagnostic: "registry changed",
+      source: { line: 2, text: "expect(registry).toEqual(values);", occurrence: 1 },
+    }] });
+  });
+
   it("rejects a nonzero worker even when it leaves a valid report", async () => {
     const { tools } = harness();
     const result = await runCheck(request, "setup", {
@@ -243,6 +303,11 @@ describe("causal worker boundaries", () => {
     let changed = stage === "checkout";
     const result = await runCheck(request, "setup", {
       ...tools,
+      // A detached checkout starts clean. Writes in the control checkout disappear when it is removed.
+      git: (args, cwd) => {
+        if (args[0] === "worktree" && args[1] === "remove") changed = false;
+        return tools.git(args, cwd);
+      },
       workingBlob: (...args) => changed ? undefined : tools.workingBlob?.(...args),
       setup: (...args) => { changed = stage === "setup"; return tools.setup(...args); },
       worker: (...args) => { changed = true; return tools.worker(...args); },
@@ -251,6 +316,26 @@ describe("causal worker boundaries", () => {
     expect(calls.filter((call) => !call.startsWith("remove"))).toEqual(
       { checkout: [], setup: ["setup"], discovery: ["setup", "discovery"] }[stage],
     );
+  });
+
+  it("rejects a tracked source edit during observation even if generated inputs remain identical", async () => {
+    const { tools, calls, records } = harness();
+    let edited = false;
+    const result = await runCheck(request, "setup", {
+      ...tools,
+      worker: async (cwd, input, output) => {
+        const run = await tools.worker(cwd, input, output);
+        if ((records.get(input) as { capture: string }).capture === "observation") edited = true;
+        return run;
+      },
+      workingBlob: (cwd, file, length) => edited && file === consumer.file
+        ? { mode: "100644", oid: oldBlob } : tools.workingBlob?.(cwd, file, length),
+    });
+    expect(result.evidence).toEqual({
+      status: "invalid", assertions: [], problem: `causal replay tracked snapshot differs at ${consumer.file}`,
+    });
+    expect(calls.filter((call) => call === "observation")).toHaveLength(1);
+    expect(result).not.toHaveProperty("causal");
   });
 
   it("checks held metadata again before dispatch when a generated input changes after discovery", async () => {
