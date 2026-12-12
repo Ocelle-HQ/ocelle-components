@@ -25,6 +25,6 @@
 
 The [control](reviews/phase-1/round-7-manifest-control.md) identified the static field-registration cost. The bounded invocation-time change retained the five-manifest behavior and throughput controls. The [matched rerun](reviews/phase-1/round-7-manifest-proof.md#complete-exact-equivalence-rerun) reconciled all 76 family and 83 boundary rows and passed both stock selectors under unchanged caps.
 
-- [ ] Obtain independent phase review of the integrated evidence. The reviewer owns the new phase review file.
+- [X] Obtain independent phase review of the integrated evidence. The reviewer owns the new phase review file.
 - [ ] Obtain independent landing review of the changes since the prior approval. The reviewer owns the new landing review file.
 - [ ] Verify fresh SonarCloud and an exact green required matrix on the landing candidate, including all Mutation shards and the complete hosted Plants inventory. Keep cancelled Mutation jobs distinct from reached findings.
