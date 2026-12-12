@@ -24,7 +24,7 @@
 // tooltip `tip` (and `tip2`), its trigger `trg` (and `trg2`), `before` a page button before the trigger in tree order,
 // the bubble part `tip[div]` in `topLayer()`; the bubble part is `[part="bubble"]` and its painted box the part's only
 // element child, `[part="bubble"] > *`.
-import type { Driver, RecordedEvent } from "./driver.ts";
+import type { AxNode, AxState, Driver, Point, RecordedEvent } from "./driver.ts";
 import { act, events, inspect, pause, row, sheetDark, state } from "./dialog.ts";
 import type { DialogScenario, Inspected } from "./dialog.ts";
 
@@ -49,7 +49,78 @@ export type TipCommand =
   | { readonly op: "watchModal"; readonly id: string }
   | { readonly op: "modalLog" }
   | { readonly op: "keep"; readonly id: string }
-  | { readonly op: "kept"; readonly id: string; readonly name: string };
+  | { readonly op: "kept"; readonly id: string; readonly name: string }
+  | { readonly op: "composition"; readonly command: CompositionFixtureCommand | CompositionRead };
+
+/** A fixture element by exact author root, or a retained object even after it moves or detaches. */
+export type CompositionElement = { readonly id: string; readonly root?: string } | { readonly held: string };
+
+export type CompositionFixtureCommand =
+  | { readonly action: "root"; readonly host: CompositionElement; readonly name: string; readonly mode: ShadowRootMode; readonly markup: string }
+  | { readonly action: "hold"; readonly name: string; readonly element: CompositionElement }
+  | { readonly action: "move"; readonly element: CompositionElement; readonly to: CompositionElement | null }
+  | { readonly action: "attribute"; readonly element: CompositionElement; readonly name: string; readonly value: string | null }
+  | { readonly action: "children"; readonly element: CompositionElement; readonly markup: string }
+  | { readonly action: "watchSlot"; readonly tooltip: CompositionElement; readonly blockDelivery: boolean }
+  | { readonly action: "unwatchSlot"; readonly tooltip: CompositionElement };
+
+interface CompositionRead {
+  readonly action: "read";
+  readonly trigger: CompositionElement;
+  readonly tooltip?: CompositionElement;
+  readonly authors?: readonly CompositionElement[];
+  readonly icon?: CompositionElement;
+}
+
+export interface CompositionNode {
+  readonly identity: number;
+  readonly root: number;
+  readonly connected: boolean;
+  readonly id: string;
+}
+
+interface CompositionReference extends CompositionNode {
+  readonly text: string | null;
+}
+
+interface CompositionSlotEvent {
+  readonly trusted: boolean;
+  readonly blocked: boolean;
+  readonly assigned: readonly CompositionNode[];
+}
+
+interface CompositionHost extends CompositionNode {
+  readonly constructorIdentity: number;
+  readonly defined: boolean;
+}
+
+interface CompositionSnapshot {
+  readonly trigger: CompositionHost;
+  readonly raw: string | null;
+  readonly mirror: string | null;
+  readonly native: (CompositionNode & {
+    readonly tag: string;
+    readonly title: string | null;
+    readonly href: string | null;
+    readonly raw: string | null;
+    readonly refs: readonly CompositionReference[];
+    readonly focused: boolean;
+    readonly center: Point;
+  }) | null;
+  readonly authors: readonly CompositionReference[];
+  readonly tooltip: (CompositionHost & {
+    readonly managed: readonly CompositionReference[];
+    readonly assigned: readonly CompositionNode[];
+    readonly bubble: { readonly open: boolean; readonly painted: boolean; readonly text: string | null };
+    readonly slotEvents: readonly CompositionSlotEvent[];
+  }) | null;
+  readonly icon: (CompositionNode & { readonly title: string | null; readonly painted: boolean }) | null;
+}
+
+export interface TooltipComposition extends CompositionSnapshot {
+  readonly ax: AxState | null;
+  readonly subtree: readonly AxNode[] | null;
+}
 
 /** One sample of `track`: its time in milliseconds, the tracked tooltips whose bubble is shown, the animations. */
 export interface Frame {
@@ -116,6 +187,7 @@ export interface Described {
  *   attribute `name` after it left the document;
  * - `describedBy`: the trigger's `aria-describedby`, and each `span[slot="description"]` child of the tooltip host with
  *   its id, role, `hidden`, slot, text, element children and how many elements of the trigger's root have its id.
+ * - `composition`: operates on the fixture's authored roots and observes actual nodes and ordered references there.
  */
 export function defineTooltipStandIns(): void {
   if (customElements.get("ocelle-test-tip") !== undefined) return;
@@ -212,8 +284,150 @@ export function defineTooltipStandIns(): void {
     template.innerHTML = markup;
     return [...template.content.childNodes];
   };
-  const run = (command: Command): unknown => {
+
+  // Each mounted stand-in owns its roots, retained objects and observer state. Node keys are assigned only to the
+  // objects observed in the page, so equal markup, text or IDs cannot stand in for an earlier node.
+  const createComposition = () => {
+    const roots = new Map<string, ShadowRoot>();
+    const retained = new Map<string, Element>();
+    const identities = new WeakMap<object, number>();
+    const slotWatches = new WeakMap<Element, { readonly controller: AbortController; readonly events: CompositionSlotEvent[] }>();
+    let nextIdentity = 0;
+
+    const identity = (value: object): number => {
+      const previous = identities.get(value);
+      if (previous !== undefined) return previous;
+      const key = ++nextIdentity;
+      identities.set(value, key);
+      return key;
+    };
+    const element = (target: CompositionElement): Element => {
+      if ("held" in target) {
+        const found = retained.get(target.held);
+        if (found === undefined) throw new Error(`no retained composition element ${target.held}`);
+        return found;
+      }
+      const root = target.root === undefined ? document : roots.get(target.root);
+      if (root === undefined) throw new Error(`no composition root ${String(target.root)}`);
+      const found = root.getElementById(target.id);
+      if (found === null) throw new Error(`no #${target.id} in composition root ${target.root ?? "document"}`);
+      return found;
+    };
+    const node = (value: Element): CompositionNode => ({
+      identity: identity(value),
+      root: identity(value.getRootNode()),
+      connected: value.isConnected,
+      id: value.id,
+    });
+    const host = (value: Element): CompositionHost => ({ ...node(value), constructorIdentity: identity(value.constructor), defined: value.matches(":defined") });
+    const reference = (value: Element): CompositionReference => ({ ...node(value), text: value.textContent });
+    const slotOf = (tooltip: Element): HTMLSlotElement | null => tooltip.shadowRoot?.querySelector("slot:not([name])") ?? null;
+    const active = (root: Node): Element | null => (root instanceof Document || root instanceof ShadowRoot ? root.activeElement : null);
+    const painted = (value: Element | null): boolean => {
+      if (!value?.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) return false;
+      const { width, height, top, right, bottom, left } = value.getBoundingClientRect();
+      return width > 0 && height > 0 && right > 0 && bottom > 0 && top < window.innerHeight && left < window.innerWidth;
+    };
+    const describe = "aria-describedby";
+    const read = (command: CompositionRead): CompositionSnapshot => {
+      const trigger = element(command.trigger);
+      const control = trigger instanceof HTMLButtonElement || trigger instanceof HTMLAnchorElement ? trigger : trigger.shadowRoot?.querySelector('[part="control"]');
+      const tooltip = command.tooltip === undefined ? null : element(command.tooltip);
+      const bubble = tooltip?.shadowRoot?.querySelector('[part="bubble"]') ?? null;
+      const box = bubble?.firstElementChild ?? null;
+      const slot = tooltip === null ? null : slotOf(tooltip);
+      const icon = command.icon === undefined ? null : element(command.icon);
+      const rect = control?.getBoundingClientRect();
+      const open = bubble?.matches(":popover-open") === true;
+      return {
+        trigger: host(trigger),
+        raw: trigger.getAttribute(describe),
+        mirror: trigger.getAttribute("data-ocelle-moved-aria-describedby"),
+        native: control == null || rect === undefined ? null : {
+          ...node(control),
+          tag: control.localName,
+          title: control.getAttribute("title"),
+          href: control.getAttribute("href"),
+          raw: control.getAttribute(describe),
+          refs: (control.ariaDescribedByElements ?? []).map(reference),
+          focused: active(control.getRootNode()) === control,
+          center: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
+        },
+        authors: (command.authors ?? []).map((author) => reference(element(author))),
+        tooltip: tooltip === null ? null : {
+          ...host(tooltip),
+          managed: [...tooltip.children].filter((child) => child.getAttribute("slot") === "description").map(reference),
+          assigned: (slot?.assignedElements() ?? []).map(node),
+          bubble: { open, painted: open && painted(box), text: box?.textContent ?? null },
+          slotEvents: slotWatches.get(tooltip)?.events ?? [],
+        },
+        icon: icon === null ? null : { ...node(icon), title: icon.querySelector("title")?.textContent ?? null, painted: painted(icon) },
+      };
+    };
+
+    return (command: CompositionFixtureCommand | CompositionRead): CompositionSnapshot | null => {
+      switch (command.action) {
+        case "read":
+          return read(command);
+        case "root": {
+          if (roots.has(command.name)) throw new Error(`composition root ${command.name} already exists`);
+          const root = element(command.host).attachShadow({ mode: command.mode });
+          roots.set(command.name, root);
+          root.append(...parse(command.markup));
+          break;
+        }
+        case "hold":
+          if (retained.has(command.name)) throw new Error(`composition element ${command.name} is already retained`);
+          retained.set(command.name, element(command.element));
+          break;
+        case "move": {
+          const moving = element(command.element);
+          if (command.to === null) moving.remove();
+          else element(command.to).append(moving);
+          break;
+        }
+        case "attribute": {
+          const target = element(command.element);
+          if (command.value === null) target.removeAttribute(command.name);
+          else target.setAttribute(command.name, command.value);
+          break;
+        }
+        case "children":
+          element(command.element).replaceChildren(...parse(command.markup));
+          break;
+        case "watchSlot": {
+          const tooltip = element(command.tooltip);
+          const slot = slotOf(tooltip);
+          if (slot === null) throw new Error("composition tooltip has no rendered default slot");
+          slotWatches.get(tooltip)?.controller.abort();
+          const controller = new AbortController();
+          const events: CompositionSlotEvent[] = [];
+          slotWatches.set(tooltip, { controller, events });
+          // Observe the actual event on this slot, before the component's listener. The component and its update
+          // remain live. End the deferral with unwatchSlot, without manufacturing a replacement slotchange event.
+          slot.addEventListener("slotchange", (event) => {
+            if (event.target !== slot) return;
+            events.push({ trusted: event.isTrusted, blocked: command.blockDelivery, assigned: slot.assignedElements().map(node) });
+            if (command.blockDelivery) event.stopImmediatePropagation();
+          }, { capture: true, signal: controller.signal });
+          break;
+        }
+        case "unwatchSlot":
+          slotWatches.get(element(command.tooltip))?.controller.abort();
+          break;
+      }
+      return null;
+    };
+  };
+  const compositions = new WeakMap<HTMLElement, ReturnType<typeof createComposition>>();
+
+  const run = (command: Command, standIn: HTMLElement): unknown => {
     switch (command.op) {
+      case "composition": {
+        const composition = compositions.get(standIn) ?? createComposition();
+        compositions.set(standIn, composition);
+        return composition(command.command as CompositionFixtureCommand | CompositionRead);
+      }
       case "track":
         tracked = [...(command.ids as string[])];
         samples = [];
@@ -317,7 +531,7 @@ export function defineTooltipStandIns(): void {
       attributeChangedCallback(_name: string, _old: string | null, value: string | null): void {
         if (value === null) return;
         try {
-          this.setAttribute("data-result", JSON.stringify({ result: run(JSON.parse(value) as Command) ?? null }));
+          this.setAttribute("data-result", JSON.stringify({ result: run(JSON.parse(value) as Command, this) ?? null }));
         } catch (error) {
           this.setAttribute("data-result", JSON.stringify({ error: String(error) }));
         }
@@ -335,6 +549,24 @@ export async function tip(driver: Driver, command: TipCommand): Promise<unknown>
   const parsed = JSON.parse(text ?? '{"error":"no result"}') as { result?: unknown; error?: string };
   if (parsed.error !== undefined) throw new Error(`stand-in command ${command.op}: ${parsed.error}`);
   return parsed.result;
+}
+
+/** Drives a real fixture mutation or records actual slot events using the existing tooltip stand-in. */
+export async function tooltipFixture(driver: Driver, command: CompositionFixtureCommand): Promise<void> {
+  await tip(driver, { op: "composition", command });
+}
+
+/** Reads live DOM identity and paint, then the actual Chromium AX target and optional enclosing subtree. */
+export async function readTooltipComposition(driver: Driver, options: Omit<CompositionRead, "action"> & {
+  /** The unique ID of an enclosing fixture node with a known exposed text peer. */
+  readonly subtree?: string;
+}): Promise<TooltipComposition> {
+  const { subtree, ...targets } = options;
+  const snapshot = await tip(driver, { op: "composition", command: { action: "read", ...targets } }) as CompositionSnapshot;
+  const { trigger, native } = snapshot;
+  // CDP pierces the authored shadow roots. Use a unique trigger ID so it resolves the same node as the fixture.
+  const ax = native?.connected ? await driver.axState(trigger.id, native.identity === trigger.identity ? undefined : '[part="control"]') : null;
+  return { ...snapshot, ax, subtree: subtree === undefined ? null : await driver.axSubtree(subtree) };
 }
 
 export const track = (driver: Driver, ids: readonly string[] = ["tip"]): Promise<unknown> => tip(driver, { op: "track", ids });

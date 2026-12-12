@@ -15,5 +15,6 @@ describe("importing src/ocelle-tooltip.ts", () => {
       mark: customElements.get("ocelle-brand-mark"),
     }).toEqual({ tooltip: true, icon: undefined, dialog: undefined, drawer: undefined, mark: undefined });
     expect(OcelleTooltip).toBeTypeOf("function");
+    expect(customElements.get("ocelle-button")).toBeUndefined();
   });
 });

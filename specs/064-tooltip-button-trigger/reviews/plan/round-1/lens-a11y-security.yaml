@@ -1,0 +1,46 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: a11y-security
+findings:
+  - id: PLAN-A11Y-SECURITY-1-001
+    severity: 3
+    title: "Preserve authored descriptions through a late button upgrade"
+    evidence:
+      - artifact: "plan.md:34–36 retains the native ID-writing path, proposes capability-based routing and asks for connection or render order without specifying the unupgraded trigger state."
+      - code: "packages/elements/src/ocelle-tooltip.ts:216–219,386–395,404–431 writes the current trigger's raw ID list. A slot assignment compares element identity. packages/elements/src/ocelle-button.ts:554–565 and packages/elements/src/control.ts:90–98,163–172 consume and mirror a present host attribute on upgrade."
+    claim: |
+      When the tooltip upgrades and gets its first slot assignment before the button definition loads, that same ocelle-button element has no registered capability. Treating the missing capability as a native-trigger fallback puts the tooltip ID in the raw author list before the button can consume it. Upgrade preserves node identity and does not itself assign another slot node. Merely noticing a later connected or rendered button may leave a stale tooltip ID in its held author value, and later raw removal does not clear that value.
+    remedies:
+      - "Define a pending state for a selected ocelle-button before its capability is ready. Reserve the existing raw-ID write path for eligible native controls. On readiness, revalidate the current slot owner, root and mode and apply one supplemental reference without a host or mirror write. Verify tooltip-first upgrade of the same already-slotted button with independently authored IDs, followed by real AX and obsolete-reference checks after unlink in both harnesses."
+  - id: PLAN-A11Y-SECURITY-1-002
+    severity: 3
+    title: "Verify focus from the composition's actual authored root"
+    evidence:
+      - artifact: "spec.md:36–37,53 allows same-tree shadow compositions. plan.md:34 mentions an unsupported-root control without defining it, and plan.md:40–42 keeps the existing real focus handling."
+      - code: "packages/elements/src/ocelle-tooltip.ts:279–284 checks deepActive() against the trigger. packages/elements/src/focusable.ts:222–226 starts from document.activeElement and descends only through readable shadowRoot properties. packages/elements/src/control.ts:176–187 resolves authored IDs from the control host's own root."
+    claim: |
+      A tooltip and its direct button can share an authored shadow root and pass the description boundary while keyboard focus retargets to an enclosing shadow host. In a closed authored root, the document-based focus walk stops at the enclosing host even though the tooltip itself can obtain its own root. Document-only and unsupported cross-tree witnesses therefore leave a same-tree composition unproved. The claimed root support and focus behavior need the same boundary.
+    remedies:
+      - "Specify which authored-root compositions retain pointer and keyboard support, and include a positive same-tree shadow fixture with authored reference elements in that root in both harnesses. For a supported enclosed root, bind focus to its actual inner button from the tooltip's own tree or the proven direct-trigger capability. Record any existing closed-root limit explicitly and keep the cross-tree negative separate."
+  - id: PLAN-A11Y-SECURITY-1-003
+    severity: 3
+    title: "Prove refused opens release Escape ownership"
+    evidence:
+      - artifact: "plan.md:40–42 checks a shown Escape path and hidden disabled outcomes, but does not exercise Escape after a refused or immediately closed open. packages/elements/README.md:690–697 defines Escape ownership while the bubble is shown and its handoff to the containing overlay."
+      - code: "packages/elements/src/ocelle-tooltip.ts:292–324 shows the bubble, calls follow synchronously and then adds the window keydown listener. At :333–338 follow can hide in that call for a disabled or missing trigger. Hide removes the listener before show resumes and attaches it, and the handler does not check shown state."
+    claim: |
+      A rejected show can leave the bubble hidden and still leave a global Escape listener installed. The existing show/follow ordering already has that path when follow hides during its first call. The planned disabled assertions can pass on visibility and focus without noticing that a later Escape is prevented or stops before the actual dialog or drawer can use it.
+    remedies:
+      - "Require Escape ownership only while the bubble is actually shown, including a disabled refusal before show and a synchronous close during show/follow. Verify with a trusted Escape that a hidden initially disabled or delay-then-disabled trigger leaves Escape to the existing recorder or containing overlay, while a real shown bubble still takes exactly its prescribed first Escape."
+  - id: PLAN-A11Y-SECURITY-1-004
+    severity: 2
+    title: "Keep native disablement separate from button busy state"
+    evidence:
+      - artifact: "plan.md:41–42 calls for a busy control but names the new suppression predicate button-mode availability. The state model in data-model.md:5–8 keeps description ownership independent of visible activity."
+      - code: "packages/elements/src/control.ts:52–59 treats busy as unavailable. packages/elements/src/ocelle-button.ts:22–25,573–575,615–628 keeps the busy native button focused and tabbable, sets aria-disabled and aria-busy, and reserves actual disabled for the disabled input."
+    claim: |
+      Checking button availability or reflected aria-disabled would fold busy into the new native disabled suppression. That can close or suppress the tooltip on a still-focused button, and a shared predicate can also inadvertently drop its valid description. The plan's busy control does not state which semantics the tooltip must retain.
+    remedies:
+      - "Specify native disabled as the tooltip suppression condition for this capability and keep supplemental description eligibility independent of that visibility condition. Add a real busy button witness that remains tabbable and exposes its existing ARIA and activation behavior, with its eligible description intact. Compare it with actual disabled suppression and closure."

@@ -12,5 +12,6 @@ describe("importing src/ocelle-button.ts", () => {
       mark: undefined,
     });
     expect(OcelleButton).toBeTypeOf("function");
+    expect(customElements.get("ocelle-tooltip")).toBeUndefined();
   });
 });
