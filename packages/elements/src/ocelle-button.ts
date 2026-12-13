@@ -37,6 +37,7 @@
 // (review round 1, R1-01).
 // Importing this module defines `ocelle-button` and no other element.
 import { LitElement, css, html, nothing } from "lit";
+import { ButtonDescription, validSupplement } from "./button-description.ts";
 import { MovedAttributes, controlState, controlStyles, guardHost, linkHref, resolveIds } from "./control.ts";
 import type { ControlState } from "./control.ts";
 import { define } from "./define.ts";
@@ -507,7 +508,7 @@ export class OcelleButton extends LitElement {
   readonly #resolved: Record<(typeof references)[number][0], Element[]> = { "aria-controls": [], "aria-labelledby": [], "aria-describedby": [] };
 
   #supplement: { readonly owner: Element; readonly node: Element } | undefined;
-  #titleDescription: HTMLSpanElement | undefined;
+  #description: ButtonDescription | undefined;
   readonly #tooltipButton = this.#makeTooltipButton();
 
   /** The custom states (`expanded`, `pressed`, `current`). */
@@ -593,7 +594,7 @@ export class OcelleButton extends LitElement {
         return control();
       },
       describe: (owner, node) => {
-        if (!this.#validSupplement(this.#control(), owner, node)) return;
+        if (!validSupplement(this, this.#control(), owner, node)) return;
         if (this.#supplement?.owner === owner && this.#supplement.node === node) return;
         this.#supplement = { owner, node };
         this.requestUpdate();
@@ -604,13 +605,6 @@ export class OcelleButton extends LitElement {
         this.requestUpdate();
       },
     };
-  }
-
-  #validSupplement(control: TooltipButton["control"], owner: Element, node: Element): boolean {
-    const root = this.getRootNode();
-    return control instanceof HTMLButtonElement && control.isConnected && owner.localName === "ocelle-tooltip" && this.parentElement === owner
-      && owner.getRootNode() === root && node.parentElement === owner && node.getRootNode() === root
-      && node.getAttribute("slot") === "description" && node.textContent !== "";
   }
 
   /**
@@ -673,30 +667,18 @@ export class OcelleButton extends LitElement {
     return this.#iconed && this.#name() === undefined ? [...this.renderRoot.querySelectorAll(".label")] : null;
   }
 
-  #describedBy(inner: HTMLButtonElement | HTMLAnchorElement, authored: Element[]): Element[] | null {
+  #describedBy(inner: Element, authored: Element[]): Element[] {
     const supplement = this.#supplement;
-    if (supplement === undefined || !this.#validSupplement(inner, supplement.owner, supplement.node)) {
+    if (supplement === undefined || !validSupplement(this, inner, supplement.owner, supplement.node)) {
       this.#supplement = undefined;
-      this.#titleDescription?.remove();
-      return authored.length === 0 ? null : authored;
+      this.#description?.clear();
+      return authored;
     }
 
-    if (authored.length > 0) {
-      this.#titleDescription?.remove();
-      return [...authored.filter((node) => node !== supplement.node), supplement.node];
-    }
-
-    // A reflected description takes precedence over title. Carry the existing fallback only for a named control.
-    const title = this.#moved.get("title");
-    if (title === undefined || !(this.#resolved["aria-labelledby"].length > 0 || this.#name() !== undefined || this.#labelled)) {
-      this.#titleDescription?.remove();
-      return [supplement.node];
-    }
-    const reference = this.#titleDescription ??= this.ownerDocument.createElement("span");
-    reference.hidden = true;
-    if (reference.textContent !== title) reference.textContent = title;
-    if (reference.parentElement !== inner) inner.append(reference);
-    return [reference, supplement.node];
+    // A title that supplies the name cannot also supply the description.
+    const named = this.#resolved["aria-labelledby"].length > 0 || this.#name() !== undefined || this.#labelled;
+    this.#description ??= new ButtonDescription();
+    return this.#description.compose(inner, authored, supplement.node, named ? this.#moved.get("title") : undefined);
   }
 
   /**
@@ -707,10 +689,9 @@ export class OcelleButton extends LitElement {
     const inner = this.#control();
     if (inner !== null) {
       for (const [name, property] of references) {
-        const found = this.#resolved[name];
-        if (name === "aria-labelledby") inner.ariaLabelledByElements = this.#labelledBy(found);
-        else if (name === "aria-describedby") inner.ariaDescribedByElements = this.#describedBy(inner, found);
-        else inner[property] = found.length === 0 ? null : found;
+        const authored = this.#resolved[name];
+        const found = name === "aria-describedby" ? this.#describedBy(inner, authored) : authored;
+        inner[property] = name === "aria-labelledby" ? this.#labelledBy(found) : found.length === 0 ? null : found;
       }
     }
     const states: readonly (readonly [string, boolean])[] = [
