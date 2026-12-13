@@ -1,14 +1,10 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
-import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
+import { syncBuiltinESMExports } from "node:module";
+import zlib, { crc32, deflateRawSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { checkFirstUseProducer } from "../lib/mutation/first-use-provenance.ts";
 import type { FirstUseProducerPins } from "../lib/mutation/first-use-provenance.ts";
-
-vi.mock("node:zlib", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:zlib")>();
-  return { ...actual, inflateRawSync: vi.fn(actual.inflateRawSync) };
-});
 
 const pins: FirstUseProducerPins = {
   repository: "fixture/components", repositoryId: 31, workflowId: 42, workflow: ".github/workflows/compare.yml",
@@ -108,6 +104,18 @@ describe("first-use producer provenance", () => {
       ok: true, run: pins.run, attempt: pins.attempt, job: jobId, artifact: artifactId,
       artifactDigest: evidence.artifact.digest, receipt: { arm: pins.arm, pins: receiptPins },
     });
+  });
+
+  it("rejects a callable carrying all expected run fields", () => {
+    const evidence = fixture();
+    const run = Object.assign(() => undefined, evidence.run);
+    expect(checkFirstUseProducer(pins, { ...evidence, run })).toEqual({ ok: false, reason: "run" });
+  });
+
+  it("rejects an array carrying all expected run fields", () => {
+    const evidence = fixture();
+    const run = Object.assign([], evidence.run);
+    expect(checkFirstUseProducer(pins, { ...evidence, run })).toEqual({ ok: false, reason: "run" });
   });
 
   it("rejects a null run record as malformed run data", () => {
@@ -377,10 +385,15 @@ describe("first-use producer ZIP integrity", () => {
     const content = Buffer.alloc(2 * 1024 * 1024, 0x20);
     receipt.copy(content);
     const archive = zip(content, "receipt.json", 0o100644, true);
-    const inflater = vi.mocked(inflateRawSync);
-    inflater.mockClear();
-    expect(checkFirstUseProducer(pins, fixture(archive))).toMatchObject({ ok: true, artifact: artifactId });
-    expect(inflater).toHaveBeenCalledWith(expect.any(Buffer), { maxOutputLength: content.length });
+    const inflater = vi.spyOn(zlib, "inflateRawSync");
+    syncBuiltinESMExports();
+    try {
+      expect(checkFirstUseProducer(pins, fixture(archive))).toMatchObject({ ok: true, artifact: artifactId });
+      expect(inflater).toHaveBeenCalledWith(expect.any(Buffer), { maxOutputLength: content.length });
+    } finally {
+      inflater.mockRestore();
+      syncBuiltinESMExports();
+    }
   });
 
   it("checks the declared expanded size before calling the inflater", () => {
@@ -389,11 +402,15 @@ describe("first-use producer ZIP integrity", () => {
     const expandedLimit = 2 * 1024 * 1024;
     archive.writeUInt32LE(expandedLimit + 1, offset + 24);
     archive.writeUInt32LE(expandedLimit + 1, offset - 4);
-    const inflater = vi.mocked(inflateRawSync);
-    inflater.mockClear();
-
-    expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
-    expect(inflater).not.toHaveBeenCalled();
+    const inflater = vi.spyOn(zlib, "inflateRawSync");
+    syncBuiltinESMExports();
+    try {
+      expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
+      expect(inflater).not.toHaveBeenCalled();
+    } finally {
+      inflater.mockRestore();
+      syncBuiltinESMExports();
+    }
   });
 
   it.each([
@@ -678,6 +695,18 @@ describe("first-use upload log grammar", () => {
 });
 
 describe("first-use producer upload chronology", () => {
+  it("rejects a reversed upload interval even when both endpoints are inside the job", () => {
+    const evidence = fixture();
+    const steps = evidence.job.steps.map((step) => ({ ...step, started_at: stamp(23), completed_at: stamp(21) }));
+    const readLog = vi.fn(() => evidence.uploadLog);
+    const result = checkFirstUseProducer(pins, {
+      ...evidence, job: { ...evidence.job, steps },
+      get uploadLog() { return readLog(); },
+    });
+    expect(result).toEqual({ ok: false, reason: "upload" });
+    expect(readLog).not.toHaveBeenCalled();
+  });
+
   it.each([
     {
       label: "the upload shares both job boundaries",

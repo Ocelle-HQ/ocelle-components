@@ -47,12 +47,13 @@ const logLimit = 4 * 1024 * 1024;
 const zipLimit = 2 * 1024 * 1024;
 const memberName = Buffer.from("receipt.json");
 
-function row(value: unknown): Row | undefined {
+/** Accept the same metadata records during Actions acquisition and offline verification. */
+export function producerRow(value: unknown): Row | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Row : undefined;
 }
 
 function hasFields(value: unknown, expected: Row): boolean {
-  const present = row(value);
+  const present = producerRow(value);
   return present !== undefined && Object.entries(expected).every(([key, match]) => Object.hasOwn(present, key) && present[key] === match);
 }
 
@@ -67,7 +68,7 @@ function timestamp(value: unknown): number {
 }
 
 function matchesRun(pins: FirstUseProducerPins, value: unknown): boolean {
-  const run = row(value);
+  const run = producerRow(value);
   if (run === undefined || !hasFields(run, { id: pins.run, workflow_id: pins.workflowId, path: pins.workflow,
     run_attempt: pins.attempt, event: "pull_request", status: "completed", head_sha: pins.prHead })) return false;
   const repository = { id: pins.repositoryId, full_name: pins.repository };
@@ -76,7 +77,7 @@ function matchesRun(pins: FirstUseProducerPins, value: unknown): boolean {
 }
 
 function matchesCheckout(pins: FirstUseProducerPins, value: unknown): boolean {
-  const proof = row(value);
+  const proof = producerRow(value);
   if (proof === undefined || !hasFields(proof, { workflowBlob: pins.workflowBlob, pr: pins.pr,
     ref: `refs/pull/${String(pins.pr)}/merge`, merge: pins.merge, mergeTree: pins.mergeTree,
     sourceHead: pins.sourceHead, sourceBase: pins.sourceBase, sourceTree: pins.sourceTree, sourceBaseIsAncestor: true })) return false;
@@ -95,7 +96,7 @@ interface Job extends Window {
 }
 
 function readJob(pins: FirstUseProducerPins, value: unknown, run: Row): Job | undefined {
-  const job = row(value);
+  const job = producerRow(value);
   if (job === undefined || !isId(job.id) || !hasFields(job, { run_id: pins.run, run_attempt: pins.attempt, name: pins.jobName,
     head_sha: pins.prHead, status: "completed", conclusion: "success" })) return undefined;
   const queued = timestamp(job.created_at);
@@ -107,7 +108,7 @@ function readJob(pins: FirstUseProducerPins, value: unknown, run: Row): Job | un
 
 function uploadWindow(pins: FirstUseProducerPins, job: Job): Window | undefined {
   if (!Array.isArray(job.steps)) return undefined;
-  const steps = job.steps.map(row);
+  const steps = job.steps.map(producerRow);
   const matches = steps.filter((step) => step?.number === pins.uploadStep || step?.name === `Run ${pins.uploadAction}`);
   const [step] = matches;
   if (matches.length !== 1 || step === undefined || !hasFields(step, { number: pins.uploadStep,
@@ -171,7 +172,7 @@ function readUpload(pins: FirstUseProducerPins, window: Window, log: string): Up
 }
 
 function matchesArtifact(pins: FirstUseProducerPins, value: unknown, job: Job, window: Window, upload: Upload): boolean {
-  const artifact = row(value);
+  const artifact = producerRow(value);
   if (artifact === undefined || !hasFields(artifact, { id: upload.id, name: pins.artifactName, digest: upload.digest,
     size_in_bytes: upload.bytes, expired: false }) || !inUpload(timestamp(artifact.created_at), window)) return false;
   if (artifact.run_attempt !== undefined && artifact.run_attempt !== pins.attempt) return false;
@@ -232,22 +233,23 @@ function archiveMember(value: Uint8Array, upload: Upload): Buffer | undefined {
 function readReceipt(pins: FirstUseProducerPins, member: Buffer): Row | undefined {
   try {
     const text = new TextDecoder("utf-8", { fatal: true }).decode(member);
-    const receipt = row(JSON.parse(text) as unknown);
+    const receipt = producerRow(JSON.parse(text) as unknown);
     return receipt?.arm === pins.arm && hasFields(receipt.pins, {
       repository: pins.repository, workflow: pins.workflow, runId: String(pins.run), attempt: pins.attempt, prNumber: pins.pr,
       prHead: pins.prHead, prBase: pins.prBase, merge: pins.merge, sourceHead: pins.sourceHead,
       sourceBase: pins.sourceBase, sourceTree: pins.sourceTree, runtime: pins.runtime,
     }) ? receipt : undefined;
   } catch {
-    return undefined;
+    // Invalid UTF-8 and JSON yield no receipt.
   }
+  return undefined;
 }
 
 const reject = (reason: Reason): FirstUseProducerResult => ({ ok: false, reason });
 
 /** Check one producer from caller-authenticated Actions, Git and log resources. This function performs no retrieval. */
 export function checkFirstUseProducer(pins: FirstUseProducerPins, evidence: FirstUseProducerEvidence): FirstUseProducerResult {
-  const run = row(evidence.run);
+  const run = producerRow(evidence.run);
   if (run === undefined || !matchesRun(pins, run)) return reject("run");
   if (!matchesCheckout(pins, evidence.checkout)) return reject("checkout");
   const job = readJob(pins, evidence.job, run);

@@ -57,38 +57,42 @@ function supportedName(name: string): boolean {
 
 /** This private parser admits only the retained classic, single-disk Actions archive shape. */
 function entries(archive: Buffer): Entry[] | undefined {
+  // Buffer reads outside a record throw and the public reader rejects the archive.
   const end = archive.length - 22;
-  if (end < 0 || archive.readUInt32LE(end) !== 0x06054b50 || archive.readUInt32LE(end + 4) !== 0 ||
+  if (archive.readUInt32LE(end) !== 0x06054b50 || archive.readUInt32LE(end + 4) !== 0 ||
     archive.readUInt16LE(end + 20) !== 0) return undefined;
   const count = archive.readUInt16LE(end + 10);
   const start = archive.readUInt32LE(end + 16);
-  if (count === 0 || count > entryLimit || count !== archive.readUInt16LE(end + 8) ||
+  if (count > entryLimit || count !== archive.readUInt16LE(end + 8) ||
     start + archive.readUInt32LE(end + 12) !== end) return undefined;
 
+  // Header reads stop at the directory boundary. The final cursor check also
+  // rejects a filename whose declared length extends past that boundary.
+  const directory = archive.subarray(start, end);
   const seen = new Set<string>();
   const result: Entry[] = [];
-  let central = start;
+  let central = 0;
   for (let index = 0; index < count; index++) {
-    if (central + 46 > end || archive.readUInt32LE(central) !== 0x02014b50 ||
-      archive.readUInt16LE(central + 8) !== 8 || archive.readUInt16LE(central + 10) !== 8 ||
-      archive.readUInt32LE(central + 30) !== 0 || archive.readUInt16LE(central + 34) !== 0 ||
-      archive.readUInt32LE(central + 38) !== 0) return undefined;
-    const nameSize = archive.readUInt16LE(central + 28);
+    if (directory.readUInt32LE(central) !== 0x02014b50 ||
+      directory.readUInt16LE(central + 8) !== 8 || directory.readUInt16LE(central + 10) !== 8 ||
+      directory.readUInt32LE(central + 30) !== 0 || directory.readUInt16LE(central + 34) !== 0 ||
+      directory.readUInt32LE(central + 38) !== 0) return undefined;
+    const nameSize = directory.readUInt16LE(central + 28);
     const next = central + 46 + nameSize;
-    if (nameSize === 0 || nameSize > nameLimit || next > end) return undefined;
-    const name = text.decode(archive.subarray(central + 46, next));
-    const compressed = archive.readUInt32LE(central + 20);
-    const size = archive.readUInt32LE(central + 24);
+    if (nameSize > nameLimit) return undefined;
+    const name = text.decode(directory.subarray(central + 46, next));
+    const compressed = directory.readUInt32LE(central + 20);
+    const size = directory.readUInt32LE(central + 24);
     if (!supportedName(name) || seen.has(name) || compressed === 0 || size > memberLimit) return undefined;
     seen.add(name);
-    result.push({ name, offset: archive.readUInt32LE(central + 42), compressed, size, crc: archive.readUInt32LE(central + 16) });
+    result.push({ name, offset: directory.readUInt32LE(central + 42), compressed, size, crc: directory.readUInt32LE(central + 16) });
     central = next;
   }
-  return central === end ? result : undefined;
+  return central === directory.length ? result : undefined;
 }
 
 function readLogMember(archive: Buffer, selected: readonly Entry[], name: string): Buffer | undefined {
-  const central = archive.readUInt32LE(archive.length - 6);
+  const locals = archive.subarray(0, archive.readUInt32LE(archive.length - 6));
   let next = 0;
   let member: Buffer | undefined;
   for (const entry of selected.toSorted((left, right) => left.offset - right.offset)) {
@@ -96,38 +100,37 @@ function readLogMember(archive: Buffer, selected: readonly Entry[], name: string
     const filename = Buffer.from(entry.name);
     const payload = offset + 30 + filename.length;
     const descriptor = payload + compressed;
-    if (offset !== next || descriptor + 16 > central || archive.readUInt32LE(offset) !== 0x04034b50 ||
-      archive.readUInt16LE(offset + 6) !== 8 || archive.readUInt16LE(offset + 8) !== 8 ||
-      archive.readUInt16LE(offset + 26) !== filename.length || archive.readUInt16LE(offset + 28) !== 0 ||
-      !archive.subarray(offset + 30, payload).equals(filename) ||
-      archive.readUInt32LE(descriptor) !== 0x08074b50 || archive.readUInt32LE(descriptor + 4) !== crc ||
-      archive.readUInt32LE(descriptor + 8) !== compressed || archive.readUInt32LE(descriptor + 12) !== size) return undefined;
+    if (offset !== next || locals.readUInt32LE(offset) !== 0x04034b50 ||
+      locals.readUInt16LE(offset + 6) !== 8 || locals.readUInt16LE(offset + 8) !== 8 ||
+      locals.readUInt16LE(offset + 26) !== filename.length || locals.readUInt16LE(offset + 28) !== 0 ||
+      !locals.subarray(offset + 30, payload).equals(filename) ||
+      locals.readUInt32LE(descriptor) !== 0x08074b50 || locals.readUInt32LE(descriptor + 4) !== crc ||
+      locals.readUInt32LE(descriptor + 8) !== compressed || locals.readUInt32LE(descriptor + 12) !== size) return undefined;
     next = descriptor + 16;
     if (entry.name === name) {
-      const inflated: unknown = inflateRawSync(archive.subarray(payload, descriptor), { maxOutputLength: memberLimit, info: true });
+      const inflated: unknown = inflateRawSync(locals.subarray(payload, descriptor), { maxOutputLength: memberLimit, info: true });
       if (typeof inflated !== "object" || inflated === null || !("buffer" in inflated) || !Buffer.isBuffer(inflated.buffer) ||
         !("engine" in inflated) || typeof inflated.engine !== "object" || inflated.engine === null || !("bytesWritten" in inflated.engine) ||
         inflated.engine.bytesWritten !== compressed || inflated.buffer.length !== size || crc32(inflated.buffer) !== crc) return undefined;
       member = inflated.buffer;
     }
   }
-  return next === central ? member : undefined;
+  return next === locals.length ? member : undefined;
 }
 
 function matchesJobLog(log: string, expected: ExpectedJob): boolean {
   const start = Date.parse(expected.started);
   const end = Date.parse(expected.completed);
   if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) return false;
-  const lines = log.trimEnd().split(/\r?\n/);
-  const messages: string[] = [];
+  const messages = log.trimEnd().split(/\r?\n/);
   let previous = start;
-  for (const line of lines) {
+  for (const [index, line] of messages.entries()) {
     const match = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z) (.*)$/.exec(line);
     if (match === null) return false;
-    const time = Date.parse(match[1] ?? "");
+    const time = Date.parse(String(match[1]));
     if (!Number.isFinite(time) || time < previous || Math.floor(time / 1000) * 1000 > end) return false;
     previous = time;
-    messages.push(match[2] ?? "");
+    messages[index] = String(match[2]);
   }
   const names = messages.filter((message) => message.startsWith("Complete job name: "));
   const checkouts = messages.flatMap((message, index) => message === "[command]/usr/bin/git log -1 --format=%H" ? [messages[index + 1]] : []);
