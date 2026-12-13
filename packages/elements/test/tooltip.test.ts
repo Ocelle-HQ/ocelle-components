@@ -1036,10 +1036,53 @@ describe("ocelle-tooltip managed description refresh and release", () => {
 });
 
 describe("ocelle-tooltip live ownership guards", () => {
+  const bridges = import.meta.glob<typeof import("../src/tooltip-button.ts")>("../src/tooltip-button.ts", { eager: true });
+  const handoff = bridges["../src/tooltip-button.ts"];
+
   function readiness(button: OcelleButton) {
     return Reflect.get(button, Symbol.for("ocelle.tooltip.button")) as
       { callbacks: Set<() => void>; capability: TooltipButton } | undefined;
   }
+
+  it("requires the exact live span in the original authored root after writing its text", () => {
+    const modules = import.meta.glob<typeof import("../src/tooltip-description.ts")>("../src/tooltip-description.ts", { eager: true });
+    const validation = modules["../src/tooltip-description.ts"];
+    expect(validation).toBeDefined();
+    if (validation === undefined) return;
+
+    const container = document.createElement("div");
+    const root = container.attachShadow({ mode: "closed" });
+    const owner = document.createElement("ocelle-tooltip");
+    const span = document.createElement("span");
+    span.slot = "description";
+    span.textContent = tooltipText;
+    owner.append(span);
+    root.append(owner);
+    const valid = () => validation.ownsDescription(owner, root, span, span);
+    expect(valid(), "the entire author tree is detached").toBe(false);
+    document.body.append(container);
+    try {
+      expect(valid()).toBe(true);
+      const replacement = span.cloneNode(true) as HTMLSpanElement;
+      owner.append(replacement);
+      expect(validation.ownsDescription(owner, root, replacement, span), "the owner now retains a different node").toBe(false);
+      root.append(span);
+      expect(valid(), "a sibling is in the right root but has the wrong parent").toBe(false);
+      owner.append(span);
+      container.append(owner);
+      expect(valid(), "the pair moved together to the document").toBe(false);
+      root.append(owner);
+      span.slot = "other";
+      expect(valid()).toBe(false);
+      span.slot = "description";
+      span.textContent = "";
+      expect(valid()).toBe(false);
+      span.textContent = tooltipText;
+      expect(valid()).toBe(true);
+    } finally {
+      container.remove();
+    }
+  });
 
   it("ignores a released observer for the same trigger and removes a mis-slotted span on live refresh", async () => {
     await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup())));
@@ -1085,9 +1128,35 @@ describe("ocelle-tooltip live ownership guards", () => {
     expect(axDescription(await read())).toEqual(customButton(authored));
   });
 
+  it("releases only a replaced capability when the native button and exact span stay the same", async () => {
+    expect(handoff).toBeDefined();
+    if (handoff === undefined) return;
+
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup())));
+    const button = document.getElementById(buttonId);
+    const owner = document.getElementById(tooltipId);
+    if (!(button instanceof OcelleButton) || !(owner instanceof OcelleTooltip)) throw new Error("Missing mounted trigger or tooltip");
+    const state = readiness(button);
+    const span = owner.querySelector<HTMLSpanElement>('span[slot="description"]');
+    const native = state?.capability.control;
+    if (state === undefined || span === null || !(native instanceof HTMLButtonElement)) throw new Error("Missing native description");
+    const references = [...authoredIds.split(" ").map((id) => document.getElementById(id)), span];
+    expectDescriptionReferences(native, references);
+    const [refresh] = state.callbacks;
+    if (refresh === undefined) throw new Error("Missing active subscription");
+    refresh();
+    expect(button.isUpdatePending, "refreshing the same capability retains its exact contribution").toBe(false);
+
+    // Re-offering the same pair alone is a no-op. Only a release of the original pair schedules the first update.
+    handoff.publishTooltipButton(button, { ...state.capability });
+    expect(button.isUpdatePending, "a different capability releases the previous pair").toBe(true);
+    await button.updateComplete;
+    expect(owner.querySelector('span[slot="description"]')).toBe(span);
+    expectDescriptionReferences(native, references);
+    expect(axDescription(await read())).toEqual(customButton(`${authored} ${tooltipText}`));
+  });
+
   it("releases a button description when readiness points into another live button shadow and accepts the original again", async () => {
-    const modules = import.meta.glob<typeof import("../src/tooltip-button.ts")>("../src/tooltip-button.ts", { eager: true });
-    const handoff = modules["../src/tooltip-button.ts"];
     expect(handoff).toBeDefined();
     if (handoff === undefined) return;
 
