@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+* Recurred (first: 2026-11-27). In mission 036 even the original base and scaffold conflicted after the prerequisite squash. A [second test-first series](../../specs/036-anchored-popover/reviews/main-integration.md) on main preserved the signed pilot and let all three phases replay with the existing checks.
 * A file-wide mock changed how Vitest reported a missing scaffold import in mission 046. Keep the import static and observe the inflater only inside the cases that measure it. The [phase 4 replay](../../specs/046-elements-mutation-dry-run/reviews/phase-4/round-1-fixes.md) then recognized the base and matched all 140 scaffold assertions.
 * Check the [uncut producer files](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49095629037) against the phase base as well as the [required shards](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49095603421). The uncut check classified 29 additional mutants at the same revision.
 * For op 061, the original two tests needed their original observer. The current checkout needed six files, including a separate Dialog control. Keep the signed historical scope separate from the current controls. [Round 2](../../ops/061-overlay-motion-test/reviews/phase-1/round-2.md)
