@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import { OcelleWorkflowCanvas } from "../src/ocelle-workflow-canvas.ts";
+import { canvasControlOutline, canvasRevealViewport } from "../src/workflow-canvas-viewport.ts";
 import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry, WorkflowCanvasMode, WorkflowCanvasViewportRequestDetail } from "../src/workflow-canvas-types.ts";
 import { inProcessDriver } from "./in-process.ts";
 
@@ -451,4 +452,134 @@ it.each([
   expect(corners(projected).every(Boolean), "the accepted projection proves the complete ring only in the wider pocket").toBe(fits);
   expect(root.activeElement).toBe(fits ? target : trigger);
   expect(target.shadowRoot?.activeElement ?? null).toBe(fits ? action : null);
+});
+
+it("keeps the preferred Reveal center when the curved pocket also offers an off-center fit", async () => {
+  const { root, target, action, mapBounds, corners, measureOutline, accept } = await customRevealFixture(195, 722);
+  const centerX = mapBounds.x + mapBounds.width / 2;
+  const centerY = mapBounds.y + mapBounds.height / 2;
+  const { width, height } = measureOutline();
+  const preferred = new DOMRect(centerX - width / 2, centerY - height / 2, width, height);
+  expect(corners(preferred)).toEqual([true, true, true, true]);
+  await accept("Reveal");
+  const projected = measureOutline();
+  expect(projected.x).toBeCloseTo(preferred.x, 3);
+  expect(projected.y).toBeCloseTo(preferred.y, 3);
+  expect(root.activeElement).toBe(target);
+  expect(target.shadowRoot?.activeElement).toBe(action);
+});
+
+// Use the unmeasured viewport entry with a real SVG action. Its 144 by 64 outline
+// leaves 600 by 320 CSS pixels for placement, independent of label metrics.
+function revealSurface(path: string) {
+  const host = document.createElement("div");
+  host.style.cssText = "position:absolute;left:16px;top:16px;width:744px;height:384px;overflow:hidden";
+  const pane = document.createElement("div");
+  pane.style.cssText = "width:100%;height:100%";
+  pane.style.clipPath = `path("${path}")`;
+  const ns = "http://www.w3.org/2000/svg";
+  const map = document.createElementNS(ns, "svg");
+  map.style.cssText = "display:block;width:100%;height:100%";
+  const face = document.createElementNS(ns, "foreignObject");
+  face.setAttribute("x", "1044");
+  face.setAttribute("y", "60");
+  face.setAttribute("width", "136");
+  face.setAttribute("height", "56");
+  const action = document.createElement("button");
+  action.type = "button";
+  action.textContent = "Publish";
+  action.style.cssText = "display:block;box-sizing:border-box;width:100%;height:100%;margin:0;--ocelle-focus-offset:2px;--ocelle-focus-width:2px";
+  face.append(action);
+  map.append(face);
+  pane.append(map);
+  host.append(pane);
+  document.body.append(host);
+  const box = map.getBoundingClientRect();
+  const button = action.getBoundingClientRect();
+  expect([box.width, box.height, button.width, button.height]).toEqual([744, 384, 136, 56]);
+  expect(getComputedStyle(pane).clipPath).toMatch(/^path\(/);
+  const place = (seeds: readonly DOMRect[] = []) => {
+    const proposal = canvasRevealViewport({ x: 0, y: 0, scale: 1 }, map, action, undefined, seeds);
+    if (proposal === null) throw new Error("The rendered map needs a finite viewport proposal");
+    expect(proposal.scale).toBe(1);
+    return {
+      x: button.left + button.width / 2 - box.left + proposal.x,
+      y: button.top + button.height / 2 - box.top + proposal.y,
+    };
+  };
+  const painted = (x: number, y: number) => document.elementFromPoint(box.left + x, box.top + y) === map;
+  return { host, box, place, painted };
+}
+
+it("takes the first usable Reveal seed before sampling the custom fill", () => {
+  const { box, place, painted } = revealSurface("M -40 0 H 330 V 384 H -40 Z");
+  const seed = (x: number) => new DOMRect(box.left + x - 20, box.top + 100, 40, 40);
+  expect([painted(50, 120), painted(170, 120), painted(372, 192)]).toEqual([true, true, false]);
+  // The first visible action is small enough to fit, but centering Publish
+  // there would take its left edge 22 pixels outside the map.
+  expect(place([seed(50), seed(170), seed(220)])).toEqual({ x: 170, y: 120 });
+  expect(place([seed(220), seed(170)])).toEqual({ x: 220, y: 120 });
+  const leading = Array.from({ length: 12 }, (_, index) => seed(30 + index * 3));
+  expect(place([...leading, seed(220)])).toEqual({ x: 197, y: 192 });
+});
+
+it.each([
+  { first: 0, row: 192 },
+  { first: 295, row: 332 },
+])("uses the final open Reveal run below y=$first before trying refinement", ({ first, row }) => {
+  const { place, painted } = revealSurface(`M 420 ${String(first)} H 744 V 384 H 420 Z`);
+  // The rightmost five sample columns span 447..647. Their midpoint is
+  // viable both in the middle row and in the pocket confined to the last row.
+  expect([painted(475, row - 32), painted(619, row + 32), painted(372, row)]).toEqual([true, true, false]);
+  expect(place()).toEqual({ x: 547, y: row });
+});
+
+it("refines a Reveal pocket that extends through the map edge", () => {
+  const { place, painted } = revealSurface("M -4 -4 H 151 V 388 H -4 Z");
+  expect([painted(3, 160), painted(147, 224), painted(169, 192)]).toEqual([true, true, false]);
+  const projected = place();
+  expect(projected.x).toBeCloseTo(75.5, 0);
+  expect(projected.y).toBe(192);
+});
+
+it.each(["inset(0px)", "polygon(0 0, 100% 0, 100% 100%, 0 100%)"])(
+  "keeps unmeasured Reveal provisional when a custom pocket is composed with %s", (clip) => {
+    const { host, place, painted } = revealSurface("M 420 0 H 744 V 384 H 420 Z");
+    expect(place()).toEqual({ x: 547, y: 192 });
+    host.style.clipPath = clip;
+    expect([painted(547, 192), painted(372, 192)]).toEqual([true, false]);
+    expect(place()).toEqual({ x: 372, y: 192 });
+  },
+);
+
+function namedControl() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Reveal";
+  button.style.cssText = `
+    position:absolute;left:100px;top:80px;width:100px;height:40px;padding:0;border:0;margin:0;
+    appearance:none;transform-origin:top left;transform:scale(2,3);
+    --ocelle-focus-width:12.25px;--ocelle-focus-offset:.75px;
+  `;
+  document.body.append(button);
+  return button;
+}
+
+it("projects the named Reveal control outline on both scaled axes", () => {
+  const button = namedControl();
+  expect(canvasControlOutline(button)).toEqual({ left: 74, top: 41, right: 326, bottom: 239 });
+  button.style.setProperty("--ocelle-focus-offset", "-13px");
+  expect(canvasControlOutline(button)).toEqual({ left: 100, top: 80, right: 300, bottom: 200 });
+  button.remove();
+  expect(canvasControlOutline(button)).toBeUndefined();
+});
+
+it.each([
+  "visibility:hidden", "opacity:0", "width:0", "height:0", "transform:rotate(5deg)",
+  "--ocelle-focus-offset:1em", "--ocelle-focus-width:thin",
+  "--ocelle-focus-width:2px 3px", "--ocelle-focus-offset:1px solid",
+])("withholds the named Reveal control outline for %s", (declaration) => {
+  const button = namedControl();
+  button.style.cssText += `; ${declaration};`;
+  expect(canvasControlOutline(button)).toBeUndefined();
 });
