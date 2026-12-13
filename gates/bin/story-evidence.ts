@@ -239,18 +239,22 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
     const inventory = specs.map((spec) => ({ ...testFile(root, spec), spec }));
     const plan = selectStoryTests(inventory, input);
     if ("problem" in plan) return { evidence: invalid(plan.problem), selected: [] };
-    const selected = plan.files.map(({ test: { project, file } }) => ({ project, file }));
+    // Vitest discovers projects concurrently. Dispatch both historical runs in committed witness order.
+    const paths = input.legacyWitnessPaths;
+    const ordered = paths === undefined ? plan.files : [...plan.files].sort((first, second) =>
+      paths.indexOf(first.test.file) - paths.indexOf(second.test.file));
+    const selected = ordered.map(({ test: { project, file } }) => ({ project, file }));
     if (input.capture === "discovery") return { evidence: { status: "green", assertions: [] }, selected };
     if (input.expectedInventory !== undefined && !sameInventory(input.expectedInventory, selected)) {
       return { evidence: invalid("causal observation inventory differs from discovery"), selected: [] };
     }
     const runnable = input.capture === "observation" ? [...plan.files].sort((first, second) =>
-      first.test.project.localeCompare(second.test.project) || first.test.file.localeCompare(second.test.file)) : plan.files;
+      first.test.project.localeCompare(second.test.project) || first.test.file.localeCompare(second.test.file)) : ordered;
     const selectedSpecs = runnable.map(({ test, cases }) => {
       if (cases !== undefined) test.spec.testNamePattern = exactStoryCases(cases);
       return test.spec;
     });
-    if (input.legacyWitnessPaths !== undefined && !exactLegacyFiles(selected, input.legacyWitnessPaths)) {
+    if (paths !== undefined && !exactLegacyFiles(selected, paths)) {
       return { evidence: invalid("legacy registered test inventory differs from the committed scope"), selected };
     }
     const run = await context.runTestSpecifications(selectedSpecs);

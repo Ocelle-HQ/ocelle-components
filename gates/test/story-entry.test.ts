@@ -252,7 +252,10 @@ describe("Isolated story worker", () => {
     await workingTree(async (root) => {
       storyFiles.write(join(root, otherFile), storyFiles.read(join(root, file)));
       const passed = report(root, { state: "passed", errors: undefined });
-      const second = { ...passed, moduleId: join(root, otherFile), project: { name: otherProject } } as unknown as TestModule;
+      const second = {
+        moduleId: join(root, otherFile), project: { name: otherProject },
+        children: passed.children, state: () => passed.state(), errors: () => passed.errors(),
+      } as unknown as TestModule;
       const { input, output, run, runner, discover, spec, other } = workerFixture(root, {
         mode, changed: witnesses, legacyWitnessPaths: witnesses,
         expected: entries.map((entry) => ({ ...assertion, ...entry })),
