@@ -1,2 +1,7 @@
 packages/elements/test/anchored-popover-placement.test.ts
 packages/elements/test/browser/anchored-popover.test.ts
+implementation-story storybook/stories/anchored-popover.stories.ts
+ci-only gates/test/integration/axe.test.ts
+ci-only gates/test/integration/visual.test.ts
+ci-only gates/test/integration/visual-capture.test.ts
+ci-only gates/test/integration/visual-findings.test.ts
