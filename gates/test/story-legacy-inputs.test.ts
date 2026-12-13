@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,6 +8,7 @@ import { checkPhase, runCheck, runStoryCommand } from "../bin/story-evidence.ts"
 import type { CheckTools, PhaseTools } from "../bin/story-evidence.ts";
 import { checkKey } from "../lib/story-cache.ts";
 import type { StoryCacheRuntime } from "../lib/story-cache.ts";
+import { storyEvidenceKey } from "../lib/test-evidence.ts";
 import type { Assertion, TestFile } from "../lib/test-evidence.ts";
 
 const feature = "ops/001-legacy-observer-proof";
@@ -235,5 +237,231 @@ describe("committed legacy replay inputs", () => {
       { mode: "head", selected: finalScope, support: replay.support.map(({ finalBlob }) => finalBlob) },
     ]);
     expect(replay.outputs).toMatchObject([{ status: "pass" }]);
+  });
+});
+
+const legacyDescriptor = "replay-legacy-inputs.json";
+const upstreamPin = "replay-upstream.sha";
+
+type CheckOverrides = Partial<Record<Check["mode"], Partial<Awaited<ReturnType<PhaseTools["runCheck"]>>>>>;
+
+function phaseFixture() {
+  // Keep these admission probes independent of worker execution. The real Git
+  // fixture above exercises the worktrees, file restoration and cache keys.
+  const root = "/repository";
+  const dir = join(root, phase);
+  const base = "a".repeat(40);
+  const producer = "b".repeat(40);
+  const candidate = "c".repeat(40);
+  const blobs = new Map<string, string>();
+  const files = new Map<string, string>();
+  const working = new Map<string, string>();
+  const history = new Set([`${base}:${producer}`, `${producer}:${candidate}`]);
+  const tracked = (revision: string, name: string, text: string) => {
+    const id = createHash("sha1").update(`blob ${String(Buffer.byteLength(text))}\0${text}`).digest("hex");
+    blobs.set(id, text);
+    files.set(`${revision}:${name}`, id);
+    return id;
+  };
+  const set = (name: string, text: string) => {
+    tracked(candidate, `${phase}/${name}`, text);
+    working.set(join(dir, name), text);
+  };
+  const scopeText = (tests: readonly TestFile[]) => tests.map(({ file }) => file).join("\n");
+  const support = supportPaths.map((path) => ({
+    path, producerBlob: tracked(producer, path, path), finalBlob: tracked(candidate, path, `fixed ${path}`),
+  }));
+  tracked(base, scenario, scenario);
+  for (const { file } of witnesses) {
+    tracked(producer, file, assertionText);
+    tracked(candidate, file, assertionText);
+  }
+  tracked(producer, scope, scopeText(witnesses));
+  set("base.sha", base);
+  set("red-commits", `phase ${producer}`);
+  set(legacyDescriptor, JSON.stringify({ version: 1, support }));
+  set("test-scope.txt", scopeText(finalScope));
+  const state = { main: base, nonTest: "" };
+  const logs = new Map<string, string>();
+  const outputs: { value: object; path?: string }[] = [];
+  const checks: Check[] = [];
+  const run = async (overrides: CheckOverrides = {}) => {
+    await checkPhase({ mode: "check", feature, phase: "1", setup, patterns: patterns.split(" ") }, {
+      root, mkdir: () => undefined, write: () => undefined, exists: (name) => working.has(name),
+      read: (name) => working.get(name) ?? "",
+      hasCommittedHelperFile: (at, path) => files.has(`${at}:${path}`),
+      git: (args) => {
+        const [command, flag, first = "", second = ""] = args;
+        if (command === "rev-parse") {
+          if (flag === "HEAD") return candidate;
+          if (first === `${producer}^`) return base;
+          return first.replace(/\^\{commit\}$/, "");
+        }
+        if (command === "merge-base") {
+          if (flag === "--all") return state.main;
+          if (first === second || history.has(`${first}:${second}`)) return "";
+          throw new Error("not an ancestor");
+        }
+        if (command === "diff") return args.includes("--diff-filter=ACDMRTUXB") ? state.nonTest : "";
+        if (command === "ls-tree") {
+          const path = args.at(-1)?.replace(/^:\(literal\)/, "") ?? "";
+          const id = files.get(`${second}:${path}`);
+          return id === undefined ? "" : `100644 blob ${id}\t${path}\0`;
+        }
+        if (command === "cat-file") return blobs.get(first) ?? "";
+        throw new Error(`unexpected fixture command ${args.join(" ")}`);
+      },
+      writeCheckLog: (file, log) => { logs.set(file, log); },
+      emit: (value, path) => { outputs.push({ value, ...(path === undefined ? {} : { path }) }); },
+      runCheck: (check) => {
+        checks.push(check);
+        const head = check.mode === "head";
+        return Promise.resolve({
+          input: check.mode, seconds: 1, resumed: false,
+          selected: head ? finalScope : witnesses,
+          evidence: head ? { status: "green", assertions: [] } : { status: "red", assertions },
+          ...overrides[check.mode],
+        });
+      },
+    });
+    expect(outputs.map(({ path }) => path)).toEqual([join(dir, "tdd-check.json")]);
+    return outputs[0]?.value;
+  };
+  return { dir, set, base, producer, candidate, run, logs, checks, working, files, state, history, scopeText };
+}
+
+describe("legacy phase admission", () => {
+  it("binds an uncommitted descriptor rejection to the current revision and keeps the independent head", async () => {
+    const replay = phaseFixture();
+    replay.working.set(join(replay.dir, legacyDescriptor), "{}");
+    const problem = `${legacyDescriptor}: working ${legacyDescriptor} differs from the committed candidate`;
+    const failure = {
+      evidence: { status: "invalid", assertions: [], problem },
+      input: storyEvidenceKey({ current: replay.candidate, phase: "1", problem }), seconds: 0, resumed: false, selected: [],
+    };
+    const result = await replay.run();
+    expect(result).toMatchObject({ status: "fail", problems: [`final tests on base: ${problem}`], red_commits: [],
+      final_tests_on_base_exit: 2, head_exit: 0, focused: { base: failure, fixes: [] } });
+    expect(result).not.toHaveProperty("replay_upstream");
+    expect(replay.logs.get(join(replay.dir, "check-final-tests-on-base.log"))).toBe(
+      `${JSON.stringify({ mode: "base", ...failure })}\n`);
+    expect(replay.checks.map(({ mode }) => mode)).toEqual(["head"]);
+  });
+
+  it("runs all head files without a changed-line claim when the committed base is missing", async () => {
+    const replay = phaseFixture();
+    replay.files.delete(`${replay.candidate}:${phase}/base.sha`);
+    expect(await replay.run()).toMatchObject({ status: "fail", head_exit: 0,
+      problems: [`final tests on base: ${legacyDescriptor}: expected committed base.sha`] });
+    const files = finalScope.map(({ file }) => file);
+    expect(replay.checks.map(({ selection }) => selection)).toEqual([{ changed: files, deleted: [], changedLines: {}, extra: files }]);
+  });
+
+  it("reports the integrated pin and effective replay base, alongside exact check logs", async () => {
+    const replay = phaseFixture();
+    replay.set(upstreamPin, `${replay.base}\n`);
+    const head = replay.candidate;
+    expect(await replay.run()).toMatchObject({ status: "pass", replay_upstream: replay.base, replay_base: replay.base,
+      head, red_commits: [{ label: "phase", sha: replay.producer, exit_code: 1 }], focused: { fixes: [] } });
+    expect(replay.checks.map(({ log }) => log)).toEqual(["check-red-phase.log", "check-final-tests-on-base.log", "check-head.log"]
+      .map((name) => join(replay.dir, name)));
+    expect(replay.checks.map(({ expected, missingModules }) => ({ expected, missingModules }))).toEqual([
+      { expected: [], missingModules: [] }, { expected: assertions, missingModules: [] }, { expected: [], missingModules: [] },
+    ]);
+    expect(replay.checks[1]).toMatchObject({ expected: assertions, overlay: head,
+      legacy: { selected: witnesses }, selection: { extra: witnesses.map(({ file }) => file) } });
+  });
+});
+
+describe("ordinary legacy proof boundaries", () => {
+  const overlap = `final tests on base: ${legacyDescriptor}: legacy replay requires ordinary scope without overlapping replay declarations`;
+  const invalidProducer = `final tests on base: ${legacyDescriptor}: legacy producer must be a tests-only red between the original base and candidate`;
+
+  it.each(["replay-test-helpers.json", "replay-resolutions.json"])("rejects committed %s even after checkout deletion", async (file) => {
+    const replay = phaseFixture();
+    replay.set(file, "{}");
+    replay.working.delete(join(replay.dir, file));
+    expect(await replay.run()).toMatchObject({ status: "fail", problems: [overlap], head_exit: 0 });
+  });
+
+  it.each(["shared-test-input phase gates/test/fixtures/registry/gates.json", "ci-only other.test.ts",
+    "implementation-story storybook/stories/example.stories.ts"])("rejects mixed scope with %s", async (directive) => {
+    const replay = phaseFixture();
+    replay.set("test-scope.txt", `${replay.scopeText(finalScope)}\n${directive}\n`);
+    expect(await replay.run()).toMatchObject({ status: "fail", problems: [overlap], head_exit: 0 });
+  });
+
+  it.each(["scaffold.sha", "tdd-exempt.md"])("rejects a legacy phase with %s", async (name) => {
+    const replay = phaseFixture();
+    replay.set(name, replay.base);
+    expect(await replay.run()).toMatchObject({ status: "fail", problems: [
+      `final tests on base: ${legacyDescriptor}: legacy replay requires an ordinary phase without a scaffold or exemption`,
+    ] });
+  });
+
+  it.each([["fix-1"], ["phase", "fix-1"]])("rejects a non-ordinary ledger starting with %s", async (...labels) => {
+    const replay = phaseFixture();
+    replay.set("red-commits", labels.map((label) => `${label} ${replay.producer}`).join("\n"));
+    expect(await replay.run()).toMatchObject({ status: "fail",
+      problems: [`final tests on base: ${legacyDescriptor}: expected one ordinary phase red record`] });
+  });
+
+  it.each(["producer", "candidate"] as const)("rejects a base pinned to the %s", async (revision) => {
+    const replay = phaseFixture();
+    replay.set("base.sha", replay[revision]);
+    expect(await replay.run()).toMatchObject({ status: "fail", problems: [invalidProducer] });
+  });
+
+  it("rejects a tests-only producer on an unrelated branch", async () => {
+    const replay = phaseFixture();
+    replay.history.delete(`${replay.producer}:${replay.candidate}`);
+    expect(await replay.run()).toMatchObject({ status: "fail", problems: [invalidProducer] });
+  });
+
+  it("rejects a producer that also changed implementation code", async () => {
+    const replay = phaseFixture();
+    replay.state.nonTest = "packages/elements/src/dialog.ts\0";
+    expect(await replay.run()).toMatchObject({ status: "fail", problems: [invalidProducer] });
+  });
+
+  it.each(["base", "producer"] as const)("rejects an invalid upstream at the %s when main includes the red", async (pin) => {
+    const replay = phaseFixture();
+    replay.state.main = replay.producer;
+    replay.set(upstreamPin, replay[pin]);
+    expect(await replay.run()).toMatchObject({ status: "fail", problems: [
+      `final tests on base: ${legacyDescriptor}: replay-upstream.sha must pin main integrated into HEAD without the phase's red commits`,
+    ] });
+  });
+
+  it("requires both original witnesses in the final declaration", async () => {
+    const replay = phaseFixture();
+    const replaced = [...finalScope.slice(1), { file: `${testRoot}/other.test.ts`, project: "elements (chromium)" }];
+    replay.set("test-scope.txt", replay.scopeText(replaced));
+    expect(await replay.run({ head: { selected: replaced } })).toMatchObject({ status: "fail",
+      problems: [`final tests on base: ${legacyDescriptor}: committed head test-scope.txt omits a producer witness`] });
+  });
+
+  it("reports missing producer assertions before attempting any base overlay", async () => {
+    const replay = phaseFixture();
+    expect(await replay.run({ red: { evidence: { status: "red", assertions: assertions.slice(1) } } })).toMatchObject({
+      status: "fail", problems: [`final tests on base: ${legacyDescriptor}: producer did not reach all four assertions in the committed scope`],
+    });
+    expect(replay.checks.map(({ mode }) => mode)).toEqual(["red", "head"]);
+  });
+
+  it("reports independent base and head failures when the expected outcomes are reversed", async () => {
+    const replay = phaseFixture();
+    expect(await replay.run({ base: { evidence: { status: "green", assertions: [] } },
+      head: { evidence: { status: "red", assertions }, selected: witnesses } })).toMatchObject({
+      status: "fail", final_tests_on_base_exit: 0, head_exit: 1,
+      problems: ["final tests on base: no failing assertion", "final tests on HEAD: tests failed"],
+    });
+  });
+
+  it.each([5, 6])("rejects five completed files under a declaration of %i", async (size) => {
+    const replay = phaseFixture();
+    replay.set("test-scope.txt", replay.scopeText(finalScope.slice(0, size)));
+    expect(await replay.run({ head: { selected: finalScope.slice(0, 5) } })).toMatchObject({ status: "fail",
+      final_tests_on_base_exit: 1, head_exit: 2, problems: ["final tests on HEAD: HEAD did not complete all six committed test-scope.txt entries"] });
   });
 });

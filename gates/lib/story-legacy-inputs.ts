@@ -55,21 +55,39 @@ export interface LegacyCheckIdentity {
   readonly selected?: readonly TestFile[];
 }
 
-const gitObjectId = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
-const literalPath = /^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$/u;
-const packageTestRoot = /^packages\/[A-Za-z0-9_-][A-Za-z0-9._-]*\/test\//u;
-const runnableTest = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
-const scriptModule = /\.[cm]?[jt]sx?$/u;
+function isGitObjectId(id: string): boolean {
+  return /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(id);
+}
+
+function isLiteralPath(path: string): boolean {
+  return /^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$/u.test(path);
+}
+
+function packageTestRoot(path: string): string | undefined {
+  return /^packages\/[A-Za-z0-9_-][A-Za-z0-9._-]*\/test\//u.exec(path)?.[0];
+}
+
+function isRunnableTest(path: string): boolean {
+  return /\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(path);
+}
+
+function isScriptModule(path: string): boolean {
+  return /\.[cm]?[jt]sx?$/u.test(path);
+}
 
 function committedBlob(git: Git, revision: string, path: string): CommittedBlob | undefined {
-  if (!gitObjectId.test(revision) || !literalPath.test(path)) throw new Error("expected an exact revision and repository-relative file");
+  if (!isGitObjectId(revision) || !isLiteralPath(path)) throw new Error("expected an exact revision and repository-relative file");
   const entry = git(["ls-tree", "--full-tree", "-z", revision, "--", `:(literal)${path}`]);
   if (entry === "") return undefined;
-  const [record, end, extra] = entry.split("\0");
-  const [header, filename] = record?.split("\t") ?? [];
-  const [, mode, id] = /^(100644|100755) blob ([a-f0-9]+)$/u.exec(header ?? "") ?? [];
-  if ((mode !== "100644" && mode !== "100755") || id === undefined || !gitObjectId.test(id)
-    || filename !== path || end !== "" || extra !== undefined) throw new Error(`expected a committed regular file at ${path}`);
+  // A literal separator with no limit always produces at least one field.
+  const [record, end, extra] = entry.split("\0") as [string, ...string[]];
+  const [header, filename] = record.split("\t") as [string, ...string[]];
+  const match = /^(100644|100755) blob ([a-f0-9]+)$/u.exec(header);
+  const problem = `expected a committed regular file at ${path}`;
+  if (match === null || filename !== path || end !== "" || extra !== undefined) throw new Error(problem);
+  // Both captures are mandatory and the first is restricted to regular file modes.
+  const [, mode, id] = match as RegExpExecArray & [string, RegularFileMode, string];
+  if (!isGitObjectId(id)) throw new Error(problem);
   return { id, mode };
 }
 
@@ -86,13 +104,14 @@ export function committedLegacyFile(git: Git, revision: string, path: string): C
 }
 
 function object(input: unknown): input is Record<string, unknown> {
-  return typeof input === "object" && input !== null && !Array.isArray(input);
+  // JSON input cannot override Symbol.toStringTag.
+  return Object.prototype.toString.call(input) === "[object Object]";
 }
 
 function supportEntry(input: unknown): input is DeclaredSupport {
-  return object(input) && Object.keys(input).length === 3 && typeof input.path === "string" && literalPath.test(input.path)
-    && typeof input.producerBlob === "string" && gitObjectId.test(input.producerBlob)
-    && typeof input.finalBlob === "string" && gitObjectId.test(input.finalBlob);
+  return object(input) && Object.keys(input).length === 3 && typeof input.path === "string" && isLiteralPath(input.path)
+    && typeof input.producerBlob === "string" && isGitObjectId(input.producerBlob)
+    && typeof input.finalBlob === "string" && isGitObjectId(input.finalBlob);
 }
 
 function declaredSupport(text: string): readonly [DeclaredSupport, DeclaredSupport] {
@@ -116,9 +135,9 @@ function declaredSupport(text: string): readonly [DeclaredSupport, DeclaredSuppo
 function witnessScope(text: string): { readonly paths: readonly [string, string]; readonly testRoot: string } {
   const files = text.split(/\r?\n/u).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#"));
   const [first, second] = files;
-  const root = first === undefined ? undefined : packageTestRoot.exec(first)?.[0];
+  const root = first === undefined ? undefined : packageTestRoot(first);
   if (files.length !== 2 || first === undefined || second === undefined || first === second || root === undefined
-    || !second.startsWith(root) || files.some((path) => !literalPath.test(path) || !runnableTest.test(path))) {
+    || !second.startsWith(root) || files.some((path) => !isLiteralPath(path) || !isRunnableTest(path))) {
     throw new Error("test-scope.txt must name exactly two distinct ordinary test files in the same package");
   }
   return { paths: [first, second], testRoot: root };
@@ -131,7 +150,7 @@ export function resolveLegacyInputs(
   const { paths, testRoot } = witnessScope(producerScope.contents);
   const resolveSupport = (entry: DeclaredSupport): LegacySupport => {
     const { path } = entry;
-    if (!path.startsWith(`${testRoot}scenarios/`) || !scriptModule.test(path) || runnableTest.test(path)) {
+    if (!path.startsWith(`${testRoot}scenarios/`) || !isScriptModule(path) || isRunnableTest(path)) {
       throw new Error(`expected non-runnable scenario support in the witness package at ${path}`);
     }
     const producer = committedBlob(git, pins.producer, path);
@@ -181,7 +200,7 @@ export function legacyProducerWitnesses(git: Git, inputs: LegacyInputs): readonl
 }
 
 function replayPath(root: string, path: string, allowAbsent: boolean): string {
-  if (!literalPath.test(path) || !lstatSync(root).isDirectory()) throw new Error("expected a literal legacy replay path in the detached worktree");
+  if (!isLiteralPath(path) || !lstatSync(root).isDirectory()) throw new Error("expected a literal legacy replay path in the detached worktree");
   const parts = path.split("/");
   const target = join(root, path);
   let current = root;
