@@ -3,7 +3,7 @@ type: Run Summary
 title: op-061-overlay-motion-test
 description: Review rounds, findings and TDD checks per phase of op-061-overlay-motion-test, generated from its review files
 tags: [run, op-061-overlay-motion-test]
-generated: { by: process:story-summary, at: 2026-12-13T06:45:51Z }
+generated: { by: process:story-summary, at: 2026-12-13T07:13:51Z }
 sources:
   - id: p1-r1
     resource: ../../../ops/061-overlay-motion-test/reviews/phase-1/round-1.md
