@@ -538,8 +538,14 @@ it("refines a Reveal pocket that extends through the map edge", () => {
   const { place, painted } = revealSurface("M -4 -4 H 151 V 388 H -4 Z");
   expect([painted(3, 160), painted(147, 224), painted(169, 192)]).toEqual([true, true, false]);
   const projected = place();
-  expect(projected.x).toBeCloseTo(75.5, 0);
-  expect(projected.y).toBe(192);
+  // The painted columns at 97 and 147 seed x=122. The left edge reaches
+  // the map boundary. On the right, 23 of the 512 subdivisions from 122
+  // to 744 lie before the cut at 151. The next one crosses it.
+  const step = (744 - 122) / 512;
+  const edge = 122 + 23 * step;
+  expect([painted(edge, 192), painted(edge + step, 192)]).toEqual([true, false]);
+  expect(projected).toEqual({ x: edge / 2, y: 192 });
+  expect([painted(projected.x - 72, 160), painted(projected.x + 72, 224)]).toEqual([true, true]);
 });
 
 it.each(["inset(0px)", "polygon(0 0, 100% 0, 100% 100%, 0 100%)"])(
