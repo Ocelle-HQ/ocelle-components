@@ -477,11 +477,11 @@ describe("ordinary legacy proof boundaries", () => {
 
 describe("independent legacy head identity", () => {
   it.each(["setup", "worker"])("rejects a tracked observer substitution by the head %s", async (boundary) => {
-    const replace = (cwd: string) => write(join(cwd, scenario), "export const observed = 'substituted';");
+    const replace = (cwd: string) => { write(join(cwd, scenario), "export const observed = 'substituted';"); };
     const replay = replayFixture("valid", boundary === "setup" ? { headSetup: replace } : { headWorker: replace });
     await replay.run();
     expect(replay.outputs).toMatchObject([{ status: "fail", head_exit: 2, focused: { head: {
-      evidence: { status: "invalid", problem: expect.stringContaining(scenario) as unknown },
+      evidence: { status: "invalid", problem: `replay worktree failed: legacy replay tracked snapshot differs at ${scenario}` },
     } } }]);
     expect(replay.observations.map(({ mode }) => mode)).toEqual(boundary === "setup" ? ["red", "base"] : ["red", "base", "head"]);
   });
@@ -494,7 +494,7 @@ describe("independent legacy head identity", () => {
     await replay.run();
     await replay.run();
     expect(replay.outputs).toMatchObject([{ status: "pass", head_exit: 0 }, { status: "fail", head_exit: 2, focused: {
-      head: { resumed: false, evidence: { status: "invalid", problem: expect.stringContaining(adapter) as unknown } },
+      head: { resumed: false, evidence: { status: "invalid", problem: `replay worktree failed: legacy replay tracked snapshot differs at ${adapter}` } },
     } }]);
   });
 
@@ -518,6 +518,20 @@ describe("independent legacy head identity", () => {
     const selected = finalScope.map((row) => ({ ...row, project: "another" }));
     expect(await replay.run({ base: { evidence: { status: "green", assertions: [] } }, head: { selected } }))
       .toMatchObject({ status: "fail", final_tests_on_base_exit: 0, head_exit: 2 });
+  });
+
+  it("compares registered controls to the submitted scope even when the worker reports the intended files", async () => {
+    const replay = phaseFixture();
+    replay.set("test-scope.txt", replay.scopeText([...finalScope.slice(0, 5), { file: "alternate.test.ts", project: "another" }]));
+    expect(await replay.run()).toMatchObject({ status: "fail", final_tests_on_base_exit: 1, head_exit: 2 });
+  });
+
+  it("rejects a matching five-file report when no producer inventory could be verified", async () => {
+    const replay = phaseFixture();
+    replay.files.delete(`${replay.candidate}:${phase}/base.sha`);
+    const selected = finalScope.slice(0, 5);
+    replay.set("test-scope.txt", replay.scopeText(selected));
+    expect(await replay.run({ head: { selected } })).toMatchObject({ status: "fail", final_tests_on_base_exit: 2, head_exit: 2 });
   });
 
   it("accepts the registered head in a different discovery order", async () => {
