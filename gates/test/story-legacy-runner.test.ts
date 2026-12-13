@@ -6,12 +6,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { runCheck, type CheckTools } from "../bin/story-evidence.ts";
 import { checkKey, type StoryCacheRuntime } from "../lib/story-cache.ts";
 import type { LegacyCheckIdentity } from "../lib/story-legacy-inputs.ts";
-import type { StoryEvidence } from "../lib/test-evidence.ts";
+import type { StoryEvidence, TestFile } from "../lib/test-evidence.ts";
 
 const witnesses = ["dialog.test.ts", "drawer.test.ts"] as const;
 const dialog = { project: "elements", file: witnesses[0] };
 const drawer = { project: "browser", file: witnesses[1] };
-const selected = [dialog, drawer];
+const selected: TestFile[] = [dialog, drawer];
 const assertions = selected.flatMap((entry) => ["entry", "toggle"].map((test, index) => ({
   ...entry, test, diagnostic: "expected an active animation",
   source: { text: "expect(active).toBe(true);", occurrence: index + 1, line: index + 2 },
