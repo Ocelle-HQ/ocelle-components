@@ -200,6 +200,37 @@ describe("Actions attempt ZIP structure", () => {
     expect(read(bytes)).toBeUndefined();
   });
 
+  it("requires a complete end record and at least one identified member", () => {
+    const empty = zip([]);
+    expect(read(empty.subarray(1))).toBeUndefined();
+    expect(read(empty)).toBeUndefined();
+  });
+
+  it.each([45, 46, 47])("rejects a second directory record cut to %i bytes", (retained) => {
+    const bytes = zip([complete, system]);
+    const central = centralStart(bytes);
+    const end = bytes.length - 22;
+    const second = central + 46 + complete[0].length;
+    const cut = Buffer.concat([bytes.subarray(0, second + retained), bytes.subarray(end)]);
+    // Keep both counts and the directory size consistent with the shortened archive.
+    cut.writeUInt32LE(second + retained - central, cut.length - 10);
+    expect(read(cut)).toBeUndefined();
+  });
+
+  it("rejects a declared name that extends one byte past an otherwise complete directory", () => {
+    const bytes = zip([complete]);
+    bytes.writeUInt16LE(complete[0].length + 1, centralStart(bytes) + 28);
+    expect(read(bytes)).toBeUndefined();
+  });
+
+  it("rejects a truncated trailing descriptor even after reading the complete job", () => {
+    const bytes = zip([complete, system]);
+    const central = centralStart(bytes);
+    const cut = Buffer.concat([bytes.subarray(0, central - 1), bytes.subarray(central)]);
+    cut.writeUInt32LE(central - 1, cut.length - 6);
+    expect(read(cut)).toBeUndefined();
+  });
+
   it("rejects bytes omitted from the listed central directory records", () => {
     const bytes = zip([complete]);
     const end = bytes.length - 22;
@@ -281,6 +312,13 @@ describe("Actions attempt log framing", () => {
   it("keeps the original line endings and trailing whitespace when reading valid logs", () => {
     const log = `${jobLog.replace("05:29:51Z", "05:29:52.100Z")}\r\n \r\n`;
     expect(read(jobArchive(log))?.log).toBe(log);
+  });
+
+  it("retains an empty timestamped message and rejects a missing checkout value", () => {
+    const empty = at("17", "");
+    const diagnostic = jobLog.replace(at("17", merge), at("17", merge) + "\n" + empty);
+    expect(read(jobArchive(diagnostic))?.log).toBe(diagnostic);
+    expect(read(jobArchive(jobLog.replace(at("17", merge), empty)))).toBeUndefined();
   });
 
   it("rejects malformed UTF-8 in an otherwise identified job log", () => {
