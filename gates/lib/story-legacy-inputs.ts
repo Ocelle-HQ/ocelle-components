@@ -65,11 +65,15 @@ function committedBlob(git: Git, revision: string, path: string): CommittedBlob 
   if (!gitObjectId.test(revision) || !literalPath.test(path)) throw new Error("expected an exact revision and repository-relative file");
   const entry = git(["ls-tree", "--full-tree", "-z", revision, "--", `:(literal)${path}`]);
   if (entry === "") return undefined;
-  const [record, end, extra] = entry.split("\0");
-  const [header, filename] = record?.split("\t") ?? [];
-  const [, mode, id] = /^(100644|100755) blob ([a-f0-9]+)$/u.exec(header ?? "") ?? [];
-  if ((mode !== "100644" && mode !== "100755") || id === undefined || !gitObjectId.test(id)
-    || filename !== path || end !== "" || extra !== undefined) throw new Error(`expected a committed regular file at ${path}`);
+  // A literal separator with no limit always produces at least one field.
+  const [record, end, extra] = entry.split("\0") as [string, ...string[]];
+  const [header, filename] = record.split("\t") as [string, ...string[]];
+  const match = /^(100644|100755) blob ([a-f0-9]+)$/u.exec(header);
+  const problem = `expected a committed regular file at ${path}`;
+  if (match === null || filename !== path || end !== "" || extra !== undefined) throw new Error(problem);
+  // Both captures are mandatory and the first is restricted to regular file modes.
+  const [, mode, id] = match as RegExpExecArray & [string, RegularFileMode, string];
+  if (!gitObjectId.test(id)) throw new Error(problem);
   return { id, mode };
 }
 
@@ -86,7 +90,8 @@ export function committedLegacyFile(git: Git, revision: string, path: string): C
 }
 
 function object(input: unknown): input is Record<string, unknown> {
-  return typeof input === "object" && input !== null && !Array.isArray(input);
+  // JSON input cannot override Symbol.toStringTag.
+  return Object.prototype.toString.call(input) === "[object Object]";
 }
 
 function supportEntry(input: unknown): input is DeclaredSupport {
