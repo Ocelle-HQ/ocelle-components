@@ -927,6 +927,7 @@ describe("button-owned tooltip description capability in process", () => {
     await button.updateComplete;
     expectDescriptionReferences(native, [...authorElements, first]);
     capability.undescribe(foreign, first);
+    expect(button.isUpdatePending, "the new owner can still release the transferred node").toBe(true);
     await button.updateComplete;
     expectDescriptionReferences(native, authorElements);
   });
