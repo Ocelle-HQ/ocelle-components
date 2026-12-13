@@ -3,7 +3,7 @@ type: Run Summary
 title: op-069-overlay-legacy-replay
 description: Review rounds, findings and TDD checks per phase of op-069-overlay-legacy-replay, generated from its review files
 tags: [run, op-069-overlay-legacy-replay]
-generated: { by: process:story-summary, at: 2026-12-13T05:39:05Z }
+generated: { by: process:story-summary, at: 2026-12-13T05:41:08Z }
 sources:
   - id: p1-r1
     resource: ../../../ops/069-overlay-legacy-replay/reviews/phase-1/round-1.md
