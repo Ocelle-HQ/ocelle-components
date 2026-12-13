@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import { checkArchivedFirstUseProducer } from "./first-use-attempt.ts";
-import { checkFirstUseProducer } from "./first-use-provenance.ts";
+import { checkFirstUseProducer, producerRow } from "./first-use-provenance.ts";
 import type { FirstUseProducerPins, FirstUseProducerResult } from "./first-use-provenance.ts";
 
 export interface FirstUseActionsOptions {
@@ -26,12 +26,8 @@ const pageSize = 100;
 const pageLimit = 20;
 const deadlineMs = 30_000;
 
-function row(value: unknown): Row | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Row : undefined;
-}
-
 function fields(value: unknown, expected: Row): boolean {
-  const present = row(value);
+  const present = producerRow(value);
   return present !== undefined && Object.entries(expected).every(([key, match]) => Object.hasOwn(present, key) && present[key] === match);
 }
 
@@ -121,7 +117,7 @@ function makeReader(options: FirstUseActionsOptions) {
       const body = await bytes(path, textLimit, "metadata");
       if (!Buffer.isBuffer(body)) return undefined;
       try {
-        return row(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body)) as unknown);
+        return producerRow(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body)) as unknown);
       } catch {
         // Invalid UTF-8 or JSON yields no metadata.
       }
@@ -141,17 +137,18 @@ async function inventory(reader: Reader, path: string, key: "jobs" | "artifacts"
     const response = await reader.json(`${path}?per_page=${String(pageSize)}&page=${String(page)}`);
     const count = response?.total_count;
     const items = response?.[key];
-    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0 || count > pageLimit * pageSize
-      || (total !== undefined && count !== total) || !Array.isArray(items) || items.length > pageSize) return undefined;
+    if (typeof count !== "number" || !Number.isSafeInteger(count) || count > pageLimit * pageSize
+      || (total !== undefined && count !== total) || !Array.isArray(items) || items.length > pageSize
+      || all.length + items.length > count) return undefined;
     total = count;
     for (const item of items) {
-      const seen = row(item);
+      const seen = producerRow(item);
       if (seen === undefined || !isId(seen.id) || ids.has(seen.id)) return undefined;
       ids.add(seen.id);
       all.push(seen);
     }
     if (all.length === total) return all;
-    if (items.length === 0 || all.length > total) return undefined;
+    if (items.length === 0) return undefined;
   }
   return undefined;
 }
