@@ -5,12 +5,14 @@
 // - `stale`, at the committed manifest: one finding per differing member `<element>.<kind>.<name>` (kinds property,
 //   attribute, event, slot, css-part, css-property), per element that only one of the two manifests declares, or one
 //   whole-file finding when the manifests differ only outside the elements' members;
-// - `no-description`, at the element's module: one finding per public member of the six kinds that the generated
-//   manifest gives no non-empty description.
-// Exit 2: the committed manifest missing or not JSON, or no element module to analyse.
+// - `no-description`, at the element's source module, `packages/elements/src/<name>.ts` (the generated manifest names the
+//   shipped module `dist/<name>.js`; `sourcePath` of the generator gives the source, 045 FR-008a): one finding per public
+//   member of the six kinds that the generated manifest gives no non-empty description.
+// Exit 2: the committed manifest missing or not JSON, no element module to analyse, or a module reference that names no
+// existing `.ts` under src/ (`could not run: <module>: reference "<reference>" …`, 045 FR-003).
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
-import { generate } from "../../packages/elements/scripts/manifest.ts";
+import { generate, sourcePath } from "../../packages/elements/scripts/manifest.ts";
 import { main, parseArgs } from "../lib/cli.ts";
 import type { Io } from "../lib/cli.ts";
 import { emit, plural } from "../lib/findings.ts";
@@ -103,7 +105,8 @@ function descriptionFindings(generated: unknown): Finding[] {
         if (typeof entry.description !== "string" || entry.description.trim() === "") messages.push(`${element.name}.${kind}.${member} has no description`);
       }
     }
-    for (const message of messages.sort()) findings.push({ location: { path: `packages/elements/${element.path}` }, gate, rule: "no-description", message });
+    // Stryker disable next-line EqualityOperator: equivalent, `a < b` and `a <= b` differ only for equal strings, and a and b are never equal: membersOf keys the members by name in a Map (lines 65-67) and the six kinds (lines 27-34) are distinct and hold no dot, so within one element each message `<element>.<kind>.<member> has no description` decodes to exactly one (kind, member) pair
+    for (const message of messages.sort((a, b) => (a < b ? -1 : 1))) findings.push({ location: { path: `packages/elements/${sourcePath(element.path)}` }, gate, rule: "no-description", message });
   }
   return findings;
 }

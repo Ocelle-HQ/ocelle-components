@@ -28,6 +28,7 @@ Browse the [run summaries directory](./) on GitHub or open this directory in a l
 * [040-chrome-glyphs-initials](040-chrome-glyphs-initials.md) - Review rounds, findings and TDD checks per phase of 040-chrome-glyphs-initials, generated from its review files
 * [043-single-link-action-row](043-single-link-action-row.md) - Review rounds, findings and TDD checks per phase of 043-single-link-action-row, generated from its review files
 * [044-workflow-node-presentation](044-workflow-node-presentation.md) - Review rounds, findings and TDD checks per phase of 044-workflow-node-presentation, generated from its review files
+* [045-manifest-dist-paths](045-manifest-dist-paths.md) - Review rounds, findings and TDD checks per phase of 045-manifest-dist-paths, generated from its review files
 * [045-workflow-canvas-presentation](045-workflow-canvas-presentation.md) - Review rounds, findings and TDD checks per phase of 045-workflow-canvas-presentation, generated from its review files
 * [046-elements-mutation-dry-run](046-elements-mutation-dry-run.md) - Review rounds, findings and TDD checks per phase of 046-elements-mutation-dry-run, generated from its review files
 * [op-004-token-source-mutation](op-004-token-source-mutation.md) - Review rounds, findings and TDD checks per phase of op-004-token-source-mutation, generated from its review files

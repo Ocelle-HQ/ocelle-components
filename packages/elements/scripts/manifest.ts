@@ -11,7 +11,10 @@
 // that are not public are dropped, and so are the observed `aria-label`, `role`, `hidden`, `form`, `aria-invalid`,
 // `aria-required`, `aria-disabled` and `aria-description` attributes, standard attributes and not members (FR-034;
 // specs/010-feedback-forms FR-034), unless the element declares one with a description (012 research.md R-15: the
-// controls' moved attributes); every object's keys are sorted, so the file is stable. `node scripts/manifest.ts`
+// controls' moved attributes); every module path and module reference is the shipped file, `dist/<p>.js` for the source
+// `src/<p>.ts` (specs/045-manifest-dist-paths FR-001, FR-002), and each element declaration has one
+// `custom-element-definition` export (FR-004); a reference that names no existing `.ts` under src/ rejects the generator
+// (FR-003); every object's keys are sorted, so the file is stable. `node scripts/manifest.ts`
 // (the package's `manifest` script) writes custom-elements.json; the manifest gate (gates/bin/manifest.ts) generates the
 // same into memory and compares.
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -100,10 +103,87 @@ function byCodePoint(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
-export function normalise(raw: Manifest, names: readonly string[]): Manifest {
+/**
+ * The shipped path (`dist/<p>.js`) of the source module a reference names (specs/045-manifest-dist-paths FR-002, FR-003;
+ * contracts/manifest-paths.md; research.md R-02). `from` is the referring module's source path (`src/…`). The reference is
+ * normalised first, so `..` is resolved here and nowhere later: `./` and `../` against the directory of `from`, a leading
+ * `/` and any other path against the package root (the analyzer writes `src/p.ts`, `/src/p.ts` and `./p.ts`, and the stripped
+ * `p.ts` of `export * from "../p.ts"`); a normalised `src/<p>.js` is read as `src/<p>.ts`. Then, each with its own message
+ * and `exists` asked only after the first two: not under `src/`, not a `.ts` source, and a source that does not exist throw.
+ */
+export function shippedPath(reference: string, from: string, exists: (source: string) => boolean): string {
+  const resolved = /^\.{1,2}\//.test(reference) ? posix.join(posix.dirname(from), reference) : posix.normalize(reference.replace(/^\/+/, ""));
+  const source = resolved.startsWith("src/") && resolved.endsWith(".js") ? `${resolved.slice(0, -3)}.ts` : resolved;
+  if (!source.startsWith("src/")) throw new Error(`${from}: reference "${reference}" resolves outside src/`);
+  if (!source.endsWith(".ts")) throw new Error(`${from}: reference "${reference}" is not a .ts source`);
+  if (!exists(source)) throw new Error(`${from}: reference "${reference}" names ${source}, which does not exist`);
+  return `dist/${source.slice("src/".length, -".ts".length)}.js`;
+}
+
+/** The source path (`src/<p>.ts`) of a shipped path (`dist/<p>.js`), the inverse of `shippedPath`; throws for any other input. */
+export function sourcePath(shipped: string): string {
+  const match = /^dist\/(.+)\.js$/.exec(shipped);
+  if (match?.[1] === undefined) throw new Error(`${shipped} is not a shipped dist/<p>.js path`);
+  return `src/${match[1]}.ts`;
+}
+
+/** A named re-export's module that is a specifier of another package: not `./`, `../`, `/` or `src/` (research.md R-02, step 0). */
+const sourceReference = /^(?:\.{1,2}\/|\/|src\/)/;
+
+/**
+ * Moves the package specifier of every named re-export (an export whose own `name` is not `*`, not the declaration's, which
+ * is the alias of `export * as ns from`) from `declaration.module` to `declaration.package`, unchanged: the analyzer strips
+ * only the single quotes of a specifier, so a double-quoted one arrives as a module (research.md R-02a).
+ */
+function withPackages(exports: unknown): unknown {
+  if (!Array.isArray(exports)) return exports;
+  return exports.map((entry: unknown) => {
+    if (!isObject(entry) || typeof entry.name !== "string" || entry.name === "*" || !isObject(entry.declaration)) return entry;
+    const { module, ...rest } = entry.declaration;
+    if (typeof module !== "string" || typeof rest.package === "string" || sourceReference.test(module)) return entry;
+    return { ...entry, declaration: { ...rest, package: module } };
+  });
+}
+
+/** The same JSON with the `module` of every object that has a string `module` and no `package` made its shipped path (research.md R-01). */
+function shipped(value: unknown, from: string, exists: (source: string) => boolean): unknown {
+  if (Array.isArray(value)) return value.map((each: unknown) => shipped(each, from, exists));
+  if (!isObject(value)) return value;
+  const out = Object.fromEntries(Object.entries(value).map(([key, each]) => [key, shipped(each, from, exists)]));
+  if (typeof value.module === "string" && typeof value.package !== "string") out.module = shippedPath(value.module, from, exists);
+  return out;
+}
+
+/**
+ * A module with its path and references made shipped paths and one definition export per element declaration with a tag
+ * name, after its other exports and in declaration order; a definition export the analyzer already wrote for the tag is
+ * the one kept (FR-004, FR-006).
+ */
+function shippedModule(module: Json, exists: (source: string) => boolean): Json {
+  const from = module.path;
+  if (typeof from !== "string") return module;
+  const walked = shipped("exports" in module ? { ...module, exports: withPackages(module.exports) } : module, from, exists) as Json;
+  // The module is the one the analyzer read from src/, so its own path names a source that exists; a reference to it is asked about.
+  const path = shippedPath(from, from, () => true);
+  const exported = (Array.isArray(walked.exports) ? walked.exports : []) as unknown[];
+  const isDefinition = (entry: unknown): entry is Json => isObject(entry) && entry.kind === "custom-element-definition";
+  const kept = exported.filter(isDefinition);
+  const tagged = list(walked.declarations).filter((each) => each.customElement === true && typeof each.tagName === "string");
+  const definitions = tagged.map((each) => kept.find((entry) => entry.name === each.tagName) ?? { kind: "custom-element-definition", name: each.tagName, declaration: { name: each.name, module: shippedPath(from, from, exists) } });
+  if (!("exports" in walked) && definitions.length === 0) return { ...walked, path };
+  return { ...walked, path, exports: [...exported.filter((entry) => !isDefinition(entry)), ...definitions, ...kept.filter((entry) => !definitions.includes(entry))] };
+}
+
+/**
+ * The normalised manifest: the shapes above, with every module path and module reference its shipped `dist/<p>.js` (FR-001,
+ * FR-002; `exists` says whether a `src/…` source is there, once per source) and the definition exports (FR-004).
+ */
+export function normalise(raw: Manifest, names: readonly string[], exists: (source: string) => boolean): Manifest {
   const union = names.length === 0 ? undefined : names.map((name) => JSON.stringify(name)).join(" | ");
+  const known = new Map<string, boolean>();
+  const present = (source: string): boolean => known.get(source) ?? (known.set(source, exists(source)), known.get(source) === true);
   const modules = list(raw.modules)
-    .map((module): Json => ({ ...module, declarations: list(module.declarations).map((declaration) => normaliseDeclaration(declaration, union)) }))
+    .map((module): Json => shippedModule({ ...module, declarations: list(module.declarations).map((declaration) => normaliseDeclaration(declaration, union)) }, present))
     .sort((a, b) => byCodePoint(String(a.path), String(b.path)));
   return sorted({ ...raw, modules }) as Manifest;
 }
@@ -319,7 +399,7 @@ export function generate(root: string): Promise<Manifest> {
     const analysed = create({ modules: sources, plugins: [...litPlugin(), provenance] });
     const modules = list(analysed.modules).filter(({ path }) => isElementModule(path));
     const icons = join(pkg, "src", iconsFile);
-    return normalise({ ...analysed, modules }, existsSync(icons) ? iconNames(readFileSync(icons, "utf8")) : []);
+    return normalise({ ...analysed, modules }, existsSync(icons) ? iconNames(readFileSync(icons, "utf8")) : [], (source) => existsSync(join(pkg, source)));
   });
 }
 

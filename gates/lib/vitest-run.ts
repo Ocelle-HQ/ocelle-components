@@ -80,14 +80,20 @@ export function testRun(root: string, modules: readonly TestModule[], errors: re
 }
 
 // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "executes a complete configured inventory and compares it with the full Vitest run"
-export async function withVitest<T>(root: string, operation: (context: Vitest) => Promise<T>, includeTaskLocation = false): Promise<T> {
+export async function withVitest<T>(
+  root: string, operation: (context: Vitest) => Promise<T>, includeTaskLocation = false, isolatedCache?: string,
+): Promise<T> {
   // Resolve the runner from the tested checkout, even when this script was launched from another revision.
   // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "executes a complete configured inventory and compares it with the full Vitest run"
   const require = createRequire(join(root, "package.json"));
   // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "executes a complete configured inventory and compares it with the full Vitest run"
   const runner = await import(require.resolve("vitest/node")) as typeof import("vitest/node");
   // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "runs real clean-worktree red, base and green checks and refuses malformed cache reuse"
-  const context = await runner.createVitest({ root, run: true, watch: false, reporters: [], includeTaskLocation });
+  const context = await runner.createVitest({
+    root, run: true, watch: false, reporters: [], includeTaskLocation,
+    // The bundled config loader writes .vite-temp beside dependencies. The pinned Node can load the config in place.
+    ...(isolatedCache === undefined ? {} : { cache: false, fsModuleCache: false, configLoader: "native" }),
+  }, isolatedCache === undefined ? undefined : { cacheDir: isolatedCache });
   // Stryker disable next-line all: process boundary, covered by gates/test/integration/test-workflow-evidence.test.ts "executes a complete configured inventory and compares it with the full Vitest run"
   return Promise.resolve().then(() => operation(context)).finally(() => context.close());
 }

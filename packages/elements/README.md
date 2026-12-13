@@ -1010,7 +1010,10 @@ text in both themes.
   (horizontal).
 
 The items are `--ocelle-space-1` apart and centred across the rail. A `--ocelle-border-width` divider in
-`--ocelle-color-chrome-muted` lies between the two groups, `--ocelle-space-1` from each, only when both are filled.
+`--ocelle-color-chrome-muted` separates the groups when both are filled. In the default vertical layout, one item
+gap follows the primary group and any spare height follows the divider. With `divider-at-end`, the spare height
+precedes the divider and one item gap separates its lower edge from the bottom group. Both groups keep their positions.
+In the horizontal layout the divider keeps its normal gap before the bottom group.
 
 - `orientation` (attribute and property, reflected): `vertical` or `horizontal`. Not set, or any other value, draws
   vertical: a column `--ocelle-shell-rail-width` (52 px) wide, padded `--ocelle-space-2` in the block direction and
@@ -1018,6 +1021,8 @@ The items are `--ocelle-space-1` apart and centred across the rail. A `--ocelle-
   padded `--ocelle-space-2` that fills its container's inline size: the primary items wrap onto further rows from its
   inline start, the bottom group sits at the inline end of the first row, at most half the content box wide, and the
   divider runs over the rail's whole block size.
+- `divider-at-end` (boolean attribute, reflected `dividerAtEnd` property): moves the divider beside the bottom group
+  when both groups are filled in a vertical rail. It defaults to false and has no effect in a horizontal rail.
 - `label` (attribute and property, not reflected): the name of the rail's navigation landmark, trimmed. Not set, empty
   or whitespace-only, the landmark has no name; the rail is drawn the same either way.
 
@@ -1060,11 +1065,10 @@ element is assigned to it and every text assigned to it is whitespace; an assign
 when it is `hidden`, so remove an element from the slot rather than hide it. The layout follows the slots' content as
 it changes.
 
-A vertical rail fills its container's block size when its content is shorter, with the free space between the divider
-and the bottom group, and grows with its content when it is taller, the bottom group following the primary items;
-scrolling is the container's. This holds in a block, flex-row or grid container alike, because the host is
-`align-self: start`. A page rule on the host's `align-self` wins, so a page that sets it to `stretch` in a flex row or
-grid of definite block size keeps the rail at the container's size.
+A vertical rail fills its container's block size when its content is shorter and grows with its content when it is
+taller, the bottom group following the primary items. The container scrolls. This holds in a block, flex-row or grid
+container alike, because the host is `align-self: start`. A page rule on the host's `align-self` wins, so a page that
+sets it to `stretch` in a flex row or grid of definite block size keeps the rail at the container's size.
 
 The rail replaces the personal-rail `::part` overrides Kitty Desktop sets on its personal rail: the rail's width,
 padding, gap, divider and orientation are its own, and the items are the page's.
@@ -1981,9 +1985,14 @@ tokens, and on one line or on three lines axe reports nothing.
 
 Use `ocelle-app-shell` with `layout="mission"` for an optional rail and a sidebar, `layout="project"` for a project
 sidebar or `layout="personal"` for personal destinations. Supply primary content in its default slot, a skip
-control in `skip-link`, and application actions in `actions`. The shell owns its top bar and narrow navigation.
+control in `skip-link`, and application actions in `actions`. Put a short status badge such as
+`<span slot="brand-accessory">Beta</span>` in the shell to display it beside the product name in its top bar.
+The shell owns its top bar and narrow navigation.
 The `main` part marks its content region, and `navigation` marks each rendered navigation wrapper. Set
 `flush-block-end` and `flush-inline-end` independently to remove the corresponding main padding.
+
+The top bar has no lower divider. Use host CSS to add any pane separator the app needs, for example
+by styling the shell's `main` part.
 
 ### Named regions and keyboard navigation
 
@@ -2054,7 +2063,9 @@ Read `shell.tier` for the current tier. After a transition, the bubbling, compos
 
 ### Navigation controls
 
-- `ocelle-top-bar` shows a rosette and `product-name`, plus controls in `actions`. With `show-menu`, its
+- `ocelle-top-bar` shows a rosette and `product-name`, an optional `brand-accessory` immediately after the name,
+  and host-owned controls such as Settings in `actions`. An empty accessory reserves no space. At narrow widths,
+  the product name can visibly ellipsize while its full text remains available to assistive technology. With `show-menu`, its
   native button uses `menu-label` and reports `menu-expanded`. In standalone use, set `menuExpanded` from
   the bubbling, composed `ocelle-top-bar-menu-request` event's `detail.expanded` when handling the request.
   The shell handles this request from its own top bar.
@@ -3226,6 +3237,9 @@ properties, each list stated even when empty. An `--ocelle-*` token of `@ocelle/
 inheritance is not one of the element's CSS custom properties and is not in its manifest entry. This README names the
 tokens each element reads, and overriding a token is the way to change what the element takes from it. An element's
 own hook is a CSS custom property named `--ocelle-<element>-<property>`, which matches no token name.
+The module paths of the manifest are the shipped `dist/` files, such as `dist/ocelle-icon.js`, not the `src/` files, and
+each element has a `custom-element-definition` export for its tag; a `dist/<name>.js` element module is imported as
+`@ocelle/elements/<name>.js`.
 
 **One native element.** A container whose content is one native element is styled by `@ocelle/styles` rules scoped to
 it and assigns that element by manual slot assignment; other children are not shown. `ocelle-data-table` is the first.

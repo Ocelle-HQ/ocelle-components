@@ -236,3 +236,7 @@ pitfalls up front. Each entry names where it was found. New entries are added as
 
 - **Font-dependent pixel pins.** A pin that depends on line-box metrics, such as an icon-only pill's height and width, holds only where the real font loads. The in-process test page strips `@font-face`, so pin the pixels on the strict-CSP fixture and assert only token-derived facts in process (018 T044a).
 - **Stylesheet adoption across renders.** An extra update can hide an adoption bug: a sheet added on one render and removed on the next looks right when read at the wrong moment. Count the adopted sheets after every step, not only at the end (018 L-03).
+
+## Overlay entry tests 061
+
+- A browser round trip can outlast a short entry animation. Capture its frames in the page while the animation is running. Check object identity across the host update so a replacement with identical frames fails. Delay delivery until natural completion to prove that a later read loses the observation. [Dialog and Drawer controls](../../../ops/061-overlay-motion-test/reviews/phase-1/motion.md)

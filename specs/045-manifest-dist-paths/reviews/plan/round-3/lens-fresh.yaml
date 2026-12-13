@@ -1,0 +1,75 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 3
+lens: fresh
+# Checked: spec, plan, research, data model, contract and quickstart at 7d35e94 (round-3 base d398656), round 1 and 2
+# refute and verify files (settled findings not repeated), the round-2 fixes. Probes: the analyzer 0.11.0 `create` API
+# with its Lit plugin, run under Node 26.13.0 from a script in the session scratchpad (outside the repository) on an
+# in-memory `src/ocelle-plant.ts`; the analyzer's src/features/analyse-phase/exports.js and src/utils/index.js;
+# .specify/extensions/story/story-config.yml, scripts/red.sh and tooling/speckit/extensions/story/commands/
+# speckit.story.implement.md; gates/bin/manifest.ts, gates/test/manifest.test.ts, gates/lib/plant-repo.ts,
+# tooling/speckit/bin/component-preflight.ts; packages/elements/package.json and test/build/. Also checked and found
+# sound: the gate's `no-description` reads only the generated manifest, so `sourcePath` never sees a committed `src/`
+# path; plant trees overlay the full configuration set, so `break-outside-reference` has a committed manifest and
+# `packages/elements/outside.ts` is copied (treeProblems has no rule against it); `export * from "lit"` and
+# `export * as ns from "lit"` both get `package` because that branch strips both quote kinds; no `.d.ts`, `.js` or
+# subdirectory exists in packages/elements/src; every element module ends in a literal `define("<tag>", <Class>)`.
+findings:
+  - id: PLAN-FRESH-3-001
+    severity: 2
+    title: "The round-2 package-specifier rule keys on `declaration.name`, so `export * as ns from \"../x.ts\"` is published as a package instead of rejected as outside src/"
+    evidence:
+      - artifact: "contracts/manifest-paths.md § Package specifiers: \"The generator's walk first handles a named re-export (an `exports[].declaration` whose `name` is not `*`) whose `module` does not start with `./`, `../`, `/` or `src/` ... moves the value unchanged to `declaration.package`\"; research.md R-02 step 0 and data-model.md § Package specifier say \"a named re-export\" without saying which `name`"
+      - code: "analyzer src/features/analyse-phase/exports.js, `export *` branch: the export's own `name` is always \"*\", but `declaration.name` is `node?.exportClause?.name?.getText?.() ?? \"*\"`, i.e. the namespace name, and `module` is `new URL(specifier, file:///<path>).pathname.replace(/^\\/+/, \"\")`"
+      - code: "Probe (Node 26.13.0, analyzer `create` + Lit plugin on src/ocelle-plant.ts): `export * as ns from \"../outside2.ts\";` gives `{ kind: \"js\", name: \"*\", declaration: { name: \"ns\", module: \"outside2.ts\" } }`; `export * as icons from \"./icons.ts\";` gives `{ name: \"*\", declaration: { name: \"icons\", module: \"src/icons.ts\" } }`; `export * as litns from \"lit\";` gives `{ declaration: { name: \"litns\", package: \"lit\" } }`"
+    claim: |
+      The contract's discriminator for step 0 is the declaration's `name`. For a namespace re-export the declaration's
+      name is the namespace (`ns`), not `*`, and the analyzer has already resolved the path against the module and
+      stripped the leading slash, so a parent-relative target becomes `outside2.ts`. That value starts with none of
+      `./`, `../`, `/`, `src/`, so step 0 classes it as a package specifier and moves it to
+      `declaration.package: "outside2.ts"`. The reference never reaches `shippedPath`, so FR-003's "outside src/"
+      error is never raised, the gate passes, and FR-013's "every `{ module }` without `package` starts with
+      `dist/`" holds vacuously because the object now has `package`. The manifest then claims a dependency on an npm
+      package called `outside2.ts`. This is the same failure class round 2 fixed for plain `export *`
+      (PLAN-FRESH-2-003): the fix's own rule reopens it for `export * as`. No source does this today, but the plan's
+      fixtures (`outside2.ts` with an `export *` shape, plan.md Phase 1 red) would not catch it, because they use the
+      declaration name `*`. Package re-exports through `export *` / `export * as` never need step 0: that branch
+      strips both quote kinds and already writes `package`.
+    remedies:
+      - "Contract § Package specifiers, research R-02 step 0 and data-model § Package specifier: key step 0 on the export's own `name` (`exports[].name !== \"*\"`), which is `*` for both `export *` and `export * as`, not on `declaration.name`. Add a Phase 1 red fixture on the raw shape `{ name: \"*\", declaration: { name: \"ns\", module: \"outside2.ts\" } }` that is not moved and is rejected with the outside message, and one with `module: \"src/icons.ts\"` that maps to `dist/icons.js`."
+  - id: PLAN-FRESH-3-002
+    severity: 2
+    title: "The Phase 1 scaffold is placed in the red commit, which then is not tests-only and fails the red proof"
+    evidence:
+      - artifact: "plan.md § Phase 1 \"**Scaffold (in the red commit, with the tests).** ... The scaffold exports `shippedPath` and `sourcePath`, both throwing `not implemented`, and adds the ignored `exists` parameter to `normalise`.\""
+      - code: ".specify/memory/constitution.md:117-118 (Principle VIII): red tests are committed \"in a commit that changes only test files\""
+      - code: ".specify/extensions/story/story-config.yml: `test_pathspec: \":(glob)**/*.test.ts :(glob)**/*.spec.ts :(glob)**/test/** :(glob)**/*.stories.ts\"`; packages/elements/scripts/manifest.ts matches none. scripts/red.sh:23-29 sets `tests_only=false` for any other change and then records no red commit"
+      - code: "tooling/speckit/extensions/story/commands/speckit.story.implement.md:30-34, step 4: the scaffold is its own commit `chore(<feature>): phase <N> scaffold`, \"and no test file\", recorded by scaffold.sh, \"before the red commit\""
+    claim: |
+      Round 1 (PLAN-TESTABILITY-1-006) asked for a scaffold commit; the fix put the scaffold inside the red commit
+      instead. A red commit that also changes `packages/elements/scripts/manifest.ts` reports `tests_only: false`,
+      so `red.sh` refuses to record it and the phase cannot pass its red proof as planned, and Principle VIII's
+      "changes only test files" is broken in letter. It also leaves `scaffold.sha` unrecorded, which tdd-check and
+      fold-history (`tooling/speckit/bin/fold-history.sh:53`) use to run the final tests against the scaffold.
+    remedies:
+      - "plan.md § Phase 1: make the scaffold its own commit before the red commit (`chore(045-manifest-dist-paths): phase 1 scaffold`, no test file, recorded with `scaffold.sh 1`), and state that the red commit changes only paths under the story `test_pathspec`."
+  - id: PLAN-FRESH-3-003
+    severity: 2
+    title: "Phase 2 has no red that can fail for the right reason: its plants are not test files, and the gate behaviour they prove already landed in Phase 1"
+    evidence:
+      - artifact: "plan.md § Phase 2 Red: \"`fullManifestOverlays` (`:22-31`) gains `fail-source-path` and `fail-no-definition`\" and \"New plants (contract table) ... Their `plant.json` pins the exact causes\"; § Phase 2 Green: \"Write the new plants' trees (regenerated copy, then the one planted change) and `plant.json`\"; § Phase 1: \"Phase 1 already keeps the gate suite green\""
+      - code: "story-config.yml test_pathspec does not match `gates/plants/**`, so plant files in the red commit make it not tests-only (red.sh:26)"
+      - code: "gates/test/manifest.test.ts:155-163 and :166-170: the overlay `it.each` calls `manifestPlant(join(repo, manifestPlants, name))`, which does `readFileSync(join(plant, \"plant.json\"))`; with the name added but the plant absent it throws ENOENT, a setup error, not a missing behaviour"
+      - code: "research.md R-05: \"No gate change is needed for [stale]\"; the generator's rejection and definition exports are Phase 1 green, so once the plant files exist the overlay tests and plants pass at once"
+    claim: |
+      Read one way, the Phase 2 red commit holds the new plant directories, and `red.sh` reports `tests_only: false`.
+      Read the other way (plants written in green, as § Green says), the red commit adds two names to
+      `fullManifestOverlays` whose `plant.json` does not exist, so the red failure is an ENOENT from the test's own
+      setup, which Principle VIII names as the wrong reason; the 253 -> 256 count pin is the only assertion that
+      fails on substance, and it counts files, not behaviour. Either way the planned red evidence does not meet the
+      story workflow, and the plan does not say which reading it means. The underlying cause is that Phase 2 adds no
+      behaviour: the generator and gate behaviour that the plants prove are all Phase 1 green.
+    remedies:
+      - "Move the three plants, the `fullManifestOverlays` entries, the plant-count pin and the gates/README row into Phase 1 green (the behaviour they prove is Phase 1's), and drop Phase 2; the plants are then gate proofs run by `gate:plants` in that phase's plant run."
+      - "Keep Phase 2, but record it as a no-behaviour unit under Principle VIII's exemption (`reviews/phase-2/tdd-exempt.md`: the gate's behaviour is unchanged per R-05 and the generator's is Phase 1's, so no test can fail for it), and put the plants and the test-list and count changes in one commit."
