@@ -207,6 +207,8 @@ Use the existing worker-return check for the assigned files after workers return
 
 ## Focused phase verification and complete CI
 
+Install Git at `/usr/bin/git` before running a checkpoint. The focused runner calls that executable directly.
+
 The repository's story runner uses Vitest's configured project/file inventory. It runs the phase's changed test files
 at each red commit and the phase head. For the final proof, it runs the related cases with the final test files overlaid
 on the phase base, any scaffold, or the parent of a red review-fix commit. Red evidence records the changed assertion site
@@ -225,6 +227,10 @@ To record a red failure caused by shared registry data, commit the scope file wi
 `shared-test-input phase gates/test/fixtures/registry/gates.json`, or use the current `fix-N` label for a review fix.
 The other audited input is `gates/test/fixtures/registry/ci.yml`. List each runnable consumer on a separate line when it
 would not be selected from the changed tests. Data-only red checkpoints need that exact consumer list.
+
+Give each case a unique name within its file and project. A truncated `it.each` title can name two rows alike,
+even when both pass. The comparison rejects an ambiguous inventory. Include a stable row identifier or the
+Vitest row index (`%#`) in the title before recording the checkpoint.
 
 The red command verifies the candidate and a separate control after setup. It restores only the declared fixture data
 in the control and checks that each attributed assertion fails in the candidate while the exact case completes and

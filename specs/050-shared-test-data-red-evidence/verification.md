@@ -6,7 +6,7 @@
 - With causal recording implemented, all 308 tests in the focused selector, evidence, phase runner, replay and worker suites passed. The unchanged direct-record controls ran with them.
 - All six focused real Git causal cases passed. The runner records exact located fixture-only and mixed assertions and rejects coincident failures, missing consumers, unaudited inputs and tracked setup changes without recording a red checkpoint.
 - The repository typecheck, changed-file ESLint checks and implementation scope check passed.
-- The selected repository mutation command `pnpm run gate:mutation -- --base b8afb1dd604c7ae3d5db9d18e76ff8d0187738de --files gates/lib/story-selection.ts` returned exit 2. Stryker reported failed initial tests and wrote no mutation report. The lower-concurrency diagnostic attempts stopped before producing results to release the shared runner for another replay. The required hosted Mutation check is pending.
+- The selected repository mutation command `pnpm run gate:mutation -- --base b8afb1dd604c7ae3d5db9d18e76ff8d0187738de --files gates/lib/story-selection.ts` returned exit 2. Stryker reported failed initial tests and wrote no mutation report. The lower-concurrency diagnostic attempts stopped before producing results to release the shared runner for another replay. The later hosted Mutation run passed as recorded below.
 - The full affected Plants inventory contains 326 plants. The local affected list judged zero plants. [Plants receipt](reviews/phase-1/plants.md)
 
 The [round 4 review](reviews/phase-1/round-4.md) approved phase 1 after [all 125 jobs](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49002028189) passed. The full Unit run and six shards matched on 440 files and 15,212 tests. The [updated Plants record](reviews/phase-1/plants.md) covers 335 plants. The [hosted evidence](reviews/phase-1/round-3-hosted-evidence.md) distinguishes individual mutant timeouts from job outcomes.
@@ -50,3 +50,9 @@ All 130 jobs in [CI](https://github.com/Ocelle-HQ/ocelle-components/actions/runs
 All 24 [Mutation shards](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49029171012/job/150811306107) passed with no survivors among 1,363 mutants. Five individual mutations timed out. Direct substitutions at lines 441, 472, 570 (all five possible conditions), 752 and 1578 failed focused tests in every case. The unchanged runner passed 371 tests.
 
 A private clone used a local main mirror at the verified base. Phase 1 reran all five historical records, matched all 44 keys on fresh overlays and passed 11 final files. Phase 2 reused the unchanged historical results, matched 31 plus four keys on fresh overlays and passed all five final files. The hosted checks apply to this candidate only. A fold requires renewed proof.
+
+### Integrated replay after the phase folds
+
+On `65f684cfbe50bdff2740a03c1c32809096289e9c`, both phases used the integrated main revision `803de702c68f5e4383716117a34029ed8a254957`. The runner rebuilt all seven historical runs and all overlays without cache reuse. It matched 44 and 35 original assertions and passed 11 and five final files respectively. The [mapping](reviews/history-map.txt) preserves both red commits and both parents from phase 2.
+
+[CI](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49040031941) tested `7789367ac0a39c384e89f44c3aea6850aba46d5f`. All 24 Mutation jobs passed after removal of the obsolete exclusion. Four individual mutations timed out. Direct substitutions at lines 335, 441, 694 and 1577 failed one, 22, one and one tests respectively. All 380 passed on the unchanged source.

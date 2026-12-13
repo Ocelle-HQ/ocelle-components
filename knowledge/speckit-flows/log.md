@@ -1,5 +1,10 @@
 # Spec Kit Flows Diary
 
+## 2026-12-13
+
+* Recurred (first: 2026-11-27). Main conflicted with historical fix parents during mission 050. The [three explicit resolutions](../../specs/050-shared-test-data-red-evidence/reviews/phase-1/replay-resolutions.json) from #149 preserved pre-fix code and bound each test replacement to the final file. Keep verifying both kinds of content after any test edit. [Phase 1 review](../../specs/050-shared-test-data-red-evidence/reviews/phase-1/round-4.md)
+* A passing Mutation job can include an individual timeout. Directly testing each timed-out replacement exposed a gap in direct selection coverage. Keep the replacement, the failing control and the passing restored result together. [Mission 050 verification](../../specs/050-shared-test-data-red-evidence/verification.md)
+
 ## 2026-12-05
 
 * **Finding**: Recurred (first: 2026-11-27). Mission 045's replay pin (`base.sh 1 --with-main 4b43c84`) could not build the phase 1 replay base. The scaffold snapshot conflicted with #134 in `packages/elements/scripts/manifest.ts`. An unpinned replay was invalid and hung for 30 minutes before it was killed. The operator kept the pre-merge `tdd-check` records (phase 1, operator round 4). Follow-up candidate, seen in 2 missions. Flow (story extension). [Operator round 4](../../specs/045-manifest-dist-paths/reviews/phase-1/round-4.md)
