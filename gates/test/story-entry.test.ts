@@ -179,6 +179,7 @@ interface WorkerSelection {
   readonly expected?: readonly Assertion[];
   readonly missingModules?: readonly string[];
   readonly changed?: readonly string[];
+  readonly legacyWitnessPaths?: readonly string[];
 }
 
 const project = { name: "gates" };
@@ -242,6 +243,61 @@ function report(root: string, verdict: TestResult | undefined, message?: string,
 }
 
 describe("Isolated story worker", () => {
+  const otherFile = "test/other.test.ts";
+  const otherProject = "other-project";
+  const witnesses = [file, otherFile];
+  const entries = [...selected, { file: otherFile, project: otherProject }];
+
+  it.each(["red", "base"] as const)("dispatches and records legacy %s witnesses in committed order despite reversed discovery", async (mode) => {
+    await workingTree(async (root) => {
+      storyFiles.write(join(root, otherFile), storyFiles.read(join(root, file)));
+      const passed = report(root, { state: "passed", errors: undefined });
+      const second = { ...passed, moduleId: join(root, otherFile), project: { name: otherProject } } as unknown as TestModule;
+      const { input, output, run, runner, discover, spec, other } = workerFixture(root, {
+        mode, changed: witnesses, legacyWitnessPaths: witnesses,
+        expected: entries.map((entry) => ({ ...assertion, ...entry })),
+      }, [passed, second]);
+      discover.mockResolvedValueOnce([other, spec]);
+      await replayStoryWorker(root, input, output, runner);
+      expect({ dispatched: run.mock.calls, receipt: JSON.parse(storyFiles.read(output)) as unknown }).toEqual({
+        dispatched: [[[spec, other]]], receipt: { evidence: { status: "green", assertions: [] }, selected: entries },
+      });
+    });
+  });
+
+  it("follows a reversed declaration even when discovery is alphabetical", async () => {
+    await workingTree(async (root) => {
+      const { input, output, run, runner, discover, spec, other } = workerFixture(root, {
+        mode: "red", changed: witnesses, legacyWitnessPaths: [otherFile, file],
+      }, []);
+      discover.mockResolvedValueOnce([spec, other]);
+      await replayStoryWorker(root, input, output, runner);
+      expect(run).toHaveBeenCalledExactlyOnceWith([other, spec]);
+      expect(JSON.parse(storyFiles.read(output)) as unknown).toMatchObject({ selected: [...entries].reverse() });
+    });
+  });
+
+  it("preserves discovery order for ordinary runs without legacy witness paths", async () => {
+    await workingTree(async (root) => {
+      const { input, output, run, runner, discover, spec, other } = workerFixture(root, { mode: "red", changed: witnesses }, []);
+      discover.mockResolvedValueOnce([other, spec]);
+      await replayStoryWorker(root, input, output, runner);
+      expect(run).toHaveBeenCalledExactlyOnceWith([other, spec]);
+      expect(JSON.parse(storyFiles.read(output)) as unknown).toMatchObject({ selected: [...entries].reverse() });
+    });
+  });
+
+  it("refuses duplicate legacy registrations before dispatch", async () => {
+    await workingTree(async (root) => {
+      const { input, output, run, runner } = workerFixture(root, { mode: "red", changed: witnesses, legacyWitnessPaths: witnesses }, []);
+      await replayStoryWorker(root, input, output, runner);
+      expect(run).not.toHaveBeenCalled();
+      expect(JSON.parse(storyFiles.read(output)) as unknown).toMatchObject({
+        evidence: { status: "invalid", problem: "legacy registered test inventory differs from the committed scope" },
+      });
+    });
+  });
+
   it("writes invalid evidence without running when discovery misses a changed test", async () => {
     await workingTree(async (root) => {
       const changed = ["test/missing.test.ts"];
