@@ -9,3 +9,5 @@ The three phases use main at `00e8b860241994bb801b382bb45b1a931df6b295`. The [in
 | Executable stories | [609d1411d](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49122411013) | [Phase 3](reviews/phase-3/verification.md) binds the four deferred files to the Unit plan, the 904 captures to both engines, and the shared host to ordinary Mutation. |
 
 All three phase runs used the checked-in gate commands on the pinned sources. The optional Unit comparison was skipped. The [PR checks](https://github.com/Ocelle-HQ/ocelle-components/pull/108/checks) supply the final main-targeted run and Sonar verdict. Confirm the tested merge parents, head and tree again at merge time. Repository rules and permissions remain under maintainer control.
+
+The generated summary picks up the last nested status on each JSON line. Its Phase 1 red entry describes the expected failure on a fix parent. Use the top-level status in [Phase 1](reviews/phase-1/tdd-check.json), [Phase 2](reviews/phase-2/tdd-check.json) and [Phase 3](reviews/phase-3/tdd-check.json) for the actual verdict. All three passed.
