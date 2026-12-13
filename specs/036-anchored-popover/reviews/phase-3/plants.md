@@ -1,6 +1,6 @@
 # Phase 3 affected Plants
 
-- base: d6f35067855928847ae7e00f2ad0f9e5e98e851e
+- base: 6c241e11437cac351c9728ba9d3ec838d84872e0
 - candidate: 609d1411d4187b5adb88ad9180d13a1656200f1a
 - command: `pnpm run gate:plants -- --affected d6f35067855928847ae7e00f2ad0f9e5e98e851e --list`
 - exit: 0
