@@ -58,7 +58,7 @@ describe("the packed custom-elements.json names shipped modules (FR-013, SC-001)
     expect(names.filter((name) => !name.startsWith("dist/"))).toEqual([]);
   });
 
-  it("holds SC-001's counts: 52 paths, 52 own-class exports, 12 re-exports, 52 definitions, 75 inheritedFrom, 5 superclass, 47 lit unchanged", () => {
+  it("holds SC-001's counts: 53 paths, 53 own-class exports, 12 re-exports, 53 definitions, 75 inheritedFrom, 5 superclass, 48 lit unchanged", () => {
     const all = references();
     const exports = all.filter((reference) => reference.key === "declaration" && reference.kind === "js");
     const superclasses = ((manifest.modules ?? []) as Json[]).flatMap((module) => ((module.declarations ?? []) as Json[]).map((each) => each.superclass as Json | undefined));
@@ -70,7 +70,7 @@ describe("the packed custom-elements.json names shipped modules (FR-013, SC-001)
       inheritedFrom: all.filter((reference) => reference.key === "inheritedFrom").length,
       superclass: all.filter((reference) => reference.key === "superclass").length,
       lit: superclasses.filter((superclass) => superclass?.package === "lit" && superclass.module === undefined).length,
-    }).toEqual({ paths: 52, own: 52, reexports: 12, definitions: 52, inheritedFrom: 75, superclass: 5, lit: 47 });
+    }).toEqual({ paths: 53, own: 53, reexports: 12, definitions: 53, inheritedFrom: 75, superclass: 5, lit: 48 });
   });
 
   it("names, for every module path and module reference, a file in the packed list", () => {

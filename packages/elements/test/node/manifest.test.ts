@@ -558,12 +558,40 @@ async function declared(path: string, includeAttributeTypesAndDefaults = false):
 const moved = ["aria-expanded", "aria-controls", "aria-current", "aria-haspopup", "aria-pressed", "aria-label", "aria-labelledby", "aria-describedby", "title"];
 
 describe("generate(root) on the repository's element source", () => {
+  it("declares only the public class in the popover module", async () => {
+    const manifest = await generate(repo);
+    const module = (manifest.modules as Json[]).find((entry) => entry.path === "dist/ocelle-anchored-popover.js");
+    const declarations = (module?.declarations as Json[] | undefined)?.map(({ kind, name }) => ({ kind, name }));
+    expect(declarations).toEqual([{ kind: "class", name: "OcelleAnchoredPopover" }]);
+  });
+
+  it("describes the popover's exact public properties, close method, slots and parts", async () => {
+    expect(await declared("dist/ocelle-anchored-popover.js")).toMatchObject({
+      name: "OcelleAnchoredPopover",
+      tagName: "ocelle-anchored-popover",
+      members: [
+        { name: "close", described: true },
+        { name: "label", attribute: "label", described: true },
+        { name: "placement", attribute: "placement", default: '"below"', described: true },
+      ],
+      attributes: [
+        { name: "label", fieldName: "label", described: true },
+        { name: "placement", fieldName: "placement", described: true },
+      ],
+      slots: [{ name: "", described: true }, { name: "trigger", described: true }],
+      cssParts: [{ name: "surface", described: true }, { name: "trigger", described: true }],
+      events: [],
+      cssProperties: [],
+    });
+  });
+
   it("declares ocelle-icon with its tag name, class, name (the union of the eighteen names) and label with types, defaults and attributes, name reflected and label not, and no slot, event, part or CSS property (US1 scenario 11, US2 scenario 1)", async () => {
     const manifest = await generate(repo);
     const modules = manifest.modules as { path: string; declarations: Record<string, unknown>[] }[];
     expect(manifest.schemaVersion).toBe("1.0.0");
     expect(modules.map((module) => module.path), "ocelle-icon in the generated manifest, which now writes dist/ paths").toEqual([
       "dist/ocelle-action-row.js",
+      "dist/ocelle-anchored-popover.js",
       "dist/ocelle-app-shell.js",
       "dist/ocelle-brand-mark.js",
       "dist/ocelle-breadcrumbs.js",
@@ -2242,13 +2270,13 @@ function defineCall(text: string): { tag: string; name: string } | undefined {
 describe("generate(root) on the repository's element source: shipped paths and definition exports (specs/045-manifest-dist-paths)", () => {
   const sourceFile = (shipped: string): string => join(repo, "packages/elements", shipped.replace(/^dist\//, "src/").replace(/\.js$/, ".ts"));
 
-  it("lists 52 modules whose every path and every module reference is a dist/*.js with an existing src/*.ts", async () => {
+  it("lists 53 modules whose every path and every module reference is a dist/*.js with an existing src/*.ts", async () => {
     const manifest = await generate(repo);
     const modules = manifest.modules as GeneratedModule[];
     const found = references(manifest.modules).module;
     const names = [...modules.map((module) => module.path), ...found.map((object) => String(object.module))];
     const bad = names.filter((name) => !/^dist\/[\w./-]+\.js$/.test(name) || !existsSync(sourceFile(name)));
-    expect({ count: modules.length, bad: [...new Set(bad)] }).toEqual({ count: 52, bad: [] });
+    expect({ count: modules.length, bad: [...new Set(bad)] }).toEqual({ count: 53, bad: [] });
   });
 
   it("states one definition export per element, with no duplicate tag, each agreeing with the define(<tag>, <Class>) call of its source module", async () => {
@@ -2263,7 +2291,7 @@ describe("generate(root) on the repository's element source: shipped paths and d
     }
     expect(found.filter((each) => JSON.stringify(each.defined) !== JSON.stringify(each.call)).map((each) => each.path)).toEqual([]);
     expect(found.filter((each) => each.call === undefined).map((each) => each.path)).toEqual([]);
-    expect({ count: tags.length, duplicates: tags.filter((tag, index) => tags.indexOf(tag) !== index) }).toEqual({ count: 52, duplicates: [] });
+    expect({ count: tags.length, duplicates: tags.filter((tag, index) => tags.indexOf(tag) !== index) }).toEqual({ count: 53, duplicates: [] });
   });
 
   it("gives each element module the path of its package.json exports target ./dist/<name>.js, which it only reads", async () => {

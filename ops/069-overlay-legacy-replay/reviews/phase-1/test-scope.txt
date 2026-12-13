@@ -1,0 +1,3 @@
+# The ordinary fixture selects the signed historical lane and the complete committed head separately.
+gates/test/story-legacy-inputs.test.ts
+gates/test/integration/story-legacy-replay.test.ts

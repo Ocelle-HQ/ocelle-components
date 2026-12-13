@@ -10,6 +10,7 @@ export interface StoryScope {
   readonly extra: readonly string[];
   readonly expected: readonly Assertion[];
   readonly ciOnly?: readonly string[];
+  readonly causal?: true;
 }
 
 interface SelectionEntry<T extends TestFile> {
@@ -56,7 +57,16 @@ export function selectStoryTests<T extends TestFile>(inventory: readonly T[], sc
   const changedTests = scope.changed.filter((file) => available.has(file));
   const absent = scope.changed.find((file) => testName.test(file) && !available.has(file) && !file.startsWith("gates/plants/"));
   if (absent !== undefined) return { problem: `changed test was not discovered: ${absent}` };
-  if (changedTests.length === 0) return { problem: "the phase changed no runnable test file" };
+  if (scope.causal === true) {
+    const missing = scope.extra.find((file) => !available.has(file));
+    if (missing !== undefined) return { problem: `causal scope names an absent test file: ${missing}` };
+    if (scope.mode === "red" || scope.mode === "head") {
+      const local = changedTests.filter((file) => !deferred.has(file));
+      const chosen = new Set([...local, ...scope.extra]);
+      const files = inventory.filter((test) => chosen.has(test.file)).map((test) => ({ test }));
+      return files.length === 0 ? { problem: "causal scope selects no runnable test file" } : { changedTests: local, files };
+    }
+  } else if (changedTests.length === 0) return { problem: "the phase changed no runnable test file" };
 
   const extra = scope.extra.filter((file) => available.has(file));
   if (scope.mode === "head" && extra.length !== scope.extra.length) return { problem: "test-scope.txt names an absent test file" };

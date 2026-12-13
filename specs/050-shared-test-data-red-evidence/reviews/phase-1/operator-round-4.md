@@ -1,0 +1,7 @@
+# Phase 1 hosted inventory equality correction
+
+SonarCloud check `144972066570` finished with two failure annotations on draft PR #136 head `ed2e101469c59349f276448c08a7f06e8ccaed3d`. The associated pull request run pins main `7913a21c3ac49da8c07e4d90bf52d9529ae5ff97`. The failures identify the default string sorts in `inventoryIdentity` and `caseInventory`. The standing approval covers a scoped correction that preserves exact causal inventory equality. [Sonar check](https://github.com/Ocelle-HQ/ocelle-components/runs/144972066570) · [Required run](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47312209621)
+
+Two separate warning annotations identify Git executable lookup through `PATH` at `gates/bin/story-evidence.ts:144` and `:549`. Keep both calls under the existing process contract during this correction. Establish the supported runner environments and obtain separate evidence before changing Git resolution. [Sonar annotations](https://github.com/Ocelle-HQ/ocelle-components/runs/144972066570)
+
+The native diagnostic Unit shard 4 was still in progress when checked. The historical changed input and writer remain unqualified. Preserve the existing causal and held-input comparisons and leave the diagnostic and required matrix disposition to T013–T015. [Unit shard 4](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47312209621/job/144970378504) · [Diagnostic scope](round-4-diagnostic-review.md)
