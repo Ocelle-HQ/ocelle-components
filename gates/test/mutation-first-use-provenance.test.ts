@@ -110,6 +110,18 @@ describe("first-use producer provenance", () => {
     });
   });
 
+  it("rejects a callable carrying all expected run fields", () => {
+    const evidence = fixture();
+    const run = Object.assign(() => undefined, evidence.run);
+    expect(checkFirstUseProducer(pins, { ...evidence, run })).toEqual({ ok: false, reason: "run" });
+  });
+
+  it("rejects an array carrying all expected run fields", () => {
+    const evidence = fixture();
+    const run = Object.assign([], evidence.run);
+    expect(checkFirstUseProducer(pins, { ...evidence, run })).toEqual({ ok: false, reason: "run" });
+  });
+
   it("rejects a null run record as malformed run data", () => {
     const evidence = fixture();
     expect(checkFirstUseProducer(pins, { ...evidence, run: null })).toEqual({ ok: false, reason: "run" });
@@ -678,6 +690,13 @@ describe("first-use upload log grammar", () => {
 });
 
 describe("first-use producer upload chronology", () => {
+  it("rejects a reversed upload interval even when both endpoints are inside the job", () => {
+    const evidence = fixture();
+    const steps = evidence.job.steps.map((step) => ({ ...step, started_at: stamp(23), completed_at: stamp(21) }));
+    expect(checkFirstUseProducer(pins, { ...evidence, job: { ...evidence.job, steps } }))
+      .toEqual({ ok: false, reason: "upload" });
+  });
+
   it.each([
     {
       label: "the upload shares both job boundaries",

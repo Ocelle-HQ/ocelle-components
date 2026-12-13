@@ -586,6 +586,26 @@ describe("Actions job inventory pagination bounds", () => {
     expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1"]);
   });
 
+  it("rejects a smaller second-page total even when the accumulated inventory matches it", async () => {
+    const test = fixture();
+    const other = { ...test.job, id: 888, name: "unrelated job" };
+    test.routes.set(jobsPath + "1", () => Response.json({ total_count: 3, jobs: [other] }));
+    test.routes.set(jobsPath + "2", () => Response.json({ total_count: 2, jobs: [test.job] }));
+
+    expect(await test.collect()).toEqual({ ok: false, reason: "jobs" });
+    expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1", jobsPath + "2"]);
+  });
+
+  it("stops when two individually bounded pages together exceed their shared total", async () => {
+    const test = fixture();
+    const other = { ...test.job, id: 888, name: "unrelated job" };
+    test.routes.set(jobsPath + "1", () => Response.json({ total_count: 2, jobs: [other] }));
+    test.routes.set(jobsPath + "2", () => Response.json({ total_count: 2, jobs: [test.job, { ...other, id: 889 }] }));
+
+    expect(await test.collect()).toEqual({ ok: false, reason: "jobs" });
+    expect(test.requests.map(({ path }) => path)).toEqual([root, runPath, attempt, jobsPath + "1", jobsPath + "2"]);
+  });
+
   it("stops when a job page exceeds the declared total", async () => {
     const test = fixture();
     test.routes.set(jobsPath + "1", () => Response.json({
