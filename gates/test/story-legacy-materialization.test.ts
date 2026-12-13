@@ -38,7 +38,7 @@ const witnesses = [
   { path: browser, mode: "100755", blob: blob("browser") },
 ] as const;
 
-function history() {
+function history(producerParent = parent) {
   const entries = new Map<string, string>();
   function put(revision: string, path: string, text: string, mode = "100644"): void {
     entries.set(`${revision}:${path}`, `${mode} blob ${blob(text)}\t${path}\0`);
@@ -52,7 +52,7 @@ function history() {
     put(revision, browser, "browser", "100755");
   }
   const git = (args: readonly string[]): string => {
-    if (args.join(" ") === `rev-parse --verify ${pins.producer}^`) return `${parent}\n`;
+    if (args.join(" ") === `rev-parse --verify ${pins.producer}^`) return `${producerParent}\n`;
     if (args[0] !== "ls-tree" || args[3] === undefined || args[5] === undefined) throw new Error("unexpected tree lookup");
     return entries.get(`${args[3]}:${args[5].slice(":(literal)".length)}`) ?? "";
   };
@@ -85,8 +85,8 @@ describe("legacy scenario provenance", () => {
     expect(() => resolve(support)).toThrow(`legacy support differs from the original or integrated base at ${scenario}`);
   });
 
-  it("uses one consistent base lookup per support path when the replay base is unchanged", () => {
-    const { git } = history();
+  it.each([parent, pins.base])("reads each base path once with producer parent %s", (producerParent) => {
+    const { git } = history(producerParent);
     const lookedUp = new Set<string>();
     const inputs = resolveLegacyInputs((args) => {
       const key = args.join(" ");
