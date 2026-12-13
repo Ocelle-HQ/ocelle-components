@@ -223,6 +223,16 @@ change without a list triggers the full suite for that sub-check. Completed, mat
 local `reports/story-evidence/` directory. The check logs say which project and files ran, which inputs were tested, and
 whether evidence was reused. Remove that local directory for a fresh execution.
 
+An approved legacy scenario replay can attach a committed `replay-legacy-inputs.json` to the ordinary phase. The
+version 1 declaration lists exactly two scenario support paths with their producer and final Git blob IDs. The runner
+reads the two historical witness paths from the recorded producer's committed `test-scope.txt`. It runs that producer
+fresh, then uses the unchanged final witness files and both verified historical support blobs for the base proof. The
+independent head run takes all six entries from the candidate's committed scope and uses its current support files.
+A historical failure blocks the phase even when the independent head passes. The base cache and check receipt bind
+the committed scope, selected projects and files, assertion identities and effective blobs. The runner repeats the
+base check when the cached receipt fails validation. Same-file helpers, shared test inputs and fix-parent resolutions
+cannot be combined with this replay.
+
 To record a red failure caused by shared registry data, commit the scope file with the red checkpoint. Add
 `shared-test-input phase gates/test/fixtures/registry/gates.json`, or use the current `fix-N` label for a review fix.
 The other audited input is `gates/test/fixtures/registry/ci.yml`. List each runnable consumer on a separate line when it

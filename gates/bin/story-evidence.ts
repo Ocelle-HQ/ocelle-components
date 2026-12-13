@@ -11,6 +11,7 @@ import type { Vitest } from "vitest/node";
 import { runTool } from "../lib/spawn.ts";
 import type { ToolRun } from "../lib/spawn.ts";
 import { browserIdentity, checkKey as phaseCacheKey, testHelperIdentities } from "../lib/story-cache.ts";
+import type { LegacyCheckIdentity } from "../lib/story-legacy-inputs.ts";
 import {
   decodeReplayDeclaration,
   matchesReplayLiveMainRecord,
@@ -66,6 +67,8 @@ interface Check {
   readonly missingModules: readonly string[];
   readonly selection: Selection;
   readonly log: string;
+  readonly legacy?: LegacyCheckIdentity;
+  readonly trackedHead?: "legacy";
   readonly causal?: CausalCheck;
 }
 
@@ -76,6 +79,7 @@ interface WorkerInput extends Selection {
   readonly cacheDir?: string;
   readonly expected: readonly Assertion[];
   readonly missingModules: readonly string[];
+  readonly legacyWitnessPaths?: readonly string[];
 }
 
 interface CheckResult {
@@ -85,6 +89,7 @@ interface CheckResult {
   readonly resumed: boolean;
   readonly testHelperOverlays?: readonly TestHelperOverlayIdentity[];
   readonly selected: readonly TestFile[];
+  readonly legacy?: LegacyCheckIdentity;
   readonly causal?: {
     readonly comparator: string;
     readonly fixtures: readonly FixtureChange[];
@@ -156,6 +161,7 @@ export function storyEnvironment(inherited: NodeJS.ProcessEnv): NodeJS.ProcessEn
 const root = process.cwd();
 const path = import.meta.filename;
 const environment = storyEnvironment(process.env);
+const legacyInputsName = "replay-legacy-inputs.json";
 
 export const storyFiles = {
   exists: existsSync,
@@ -223,6 +229,10 @@ function invalid(problem: string): StoryEvidence {
   return { status: "invalid", assertions: [], problem };
 }
 
+function exactLegacyFiles(files: readonly TestFile[], paths: readonly string[]): boolean {
+  return files.length === paths.length && paths.every((path) => files.filter(({ file }) => file === path).length === 1);
+}
+
 export async function replayStoryWorker(root: string, inputPath: string, outputPath: string, runVitest: WorkerRunner): Promise<void> {
   const input = readJson(inputPath) as WorkerInput;
   const result = await runVitest(root, async (context) => {
@@ -230,17 +240,24 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
     const inventory = specs.map((spec) => ({ ...testFile(root, spec), spec }));
     const plan = selectStoryTests(inventory, input);
     if ("problem" in plan) return { evidence: invalid(plan.problem), selected: [] };
-    const selected = plan.files.map(({ test: { project, file } }) => ({ project, file }));
+    // Vitest discovers projects concurrently. Dispatch both historical runs in committed witness order.
+    const paths = input.legacyWitnessPaths;
+    const ordered = paths === undefined ? plan.files : [...plan.files].sort((first, second) =>
+      paths.indexOf(first.test.file) - paths.indexOf(second.test.file));
+    const selected = ordered.map(({ test: { project, file } }) => ({ project, file }));
     if (input.capture === "discovery") return { evidence: { status: "green", assertions: [] }, selected };
     if (input.expectedInventory !== undefined && !sameInventory(input.expectedInventory, selected)) {
       return { evidence: invalid("causal observation inventory differs from discovery"), selected: [] };
     }
     const runnable = input.capture === "observation" ? [...plan.files].sort((first, second) =>
-      first.test.project.localeCompare(second.test.project) || first.test.file.localeCompare(second.test.file)) : plan.files;
+      first.test.project.localeCompare(second.test.project) || first.test.file.localeCompare(second.test.file)) : ordered;
     const selectedSpecs = runnable.map(({ test, cases }) => {
       if (cases !== undefined) test.spec.testNamePattern = exactStoryCases(cases);
       return test.spec;
     });
+    if (paths !== undefined && !exactLegacyFiles(selected, paths)) {
+      return { evidence: invalid("legacy registered test inventory differs from the committed scope"), selected };
+    }
     const run = await context.runTestSpecifications(selectedSpecs);
     const reported = testRun(root, run.testModules, run.unhandledErrors, true);
     const tested = plannedStoryResults(reported, plan.files);
@@ -479,15 +496,16 @@ export function verifiedWorkingBlob(cwd: string, file: string, length: number): 
 
 function verifyTrackedInput(
   tools: CheckTools, cwd: string, index: TrackedTree, working: TrackedTree, deleted: readonly string[],
+  kind: "causal" | "legacy" = "causal",
 ): void {
   const staged = trackedEntries(tools.git(["ls-files", "--stage", "-z"], cwd), true);
   if (staged.size !== index.size || [...index].some(([path, blob]) => !sameBlob(staged.get(path), blob))) {
-    throw new Error("causal replay tracked index differs from the candidate");
+    throw new Error(`${kind} replay tracked index differs from the candidate`);
   }
   // A deleted overlay path can be absent from both the tested revision and the final tree.
   for (const file of deleted) {
     if (lstatSync(join(cwd, file), { throwIfNoEntry: false }) !== undefined) {
-      throw new Error(`causal replay deleted path reappeared: ${file}`);
+      throw new Error(`${kind} replay deleted path reappeared: ${file}`);
     }
   }
   for (const [path, blob] of working) {
@@ -495,9 +513,9 @@ function verifyTrackedInput(
     try {
       actual = tools.workingBlob?.(cwd, path, blob.oid.length);
     } catch {
-      throw new Error(`cannot verify causal replay tracked snapshot: ${path}`);
+      throw new Error(`cannot verify ${kind} replay tracked snapshot: ${path}`);
     }
-    if (!sameBlob(actual, blob)) throw new Error(`causal replay tracked snapshot differs at ${path}`);
+    if (!sameBlob(actual, blob)) throw new Error(`${kind} replay tracked snapshot differs at ${path}`);
   }
 }
 
@@ -866,6 +884,27 @@ function verifyResolvedFix(check: Check, tested: string, boundary: "before setup
   }
 }
 
+function exactLegacyProof(identity: LegacyCheckIdentity, evidence: StoryEvidence, selected: readonly TestFile[], expected: readonly Assertion[]): boolean {
+  // The committed scope has two distinct witnesses. Require each selected project/file pair twice,
+  // so the inventory comparison also proves the total of four assertions.
+  if (evidence.status !== "red" || !exactLegacyFiles(selected, identity.inputs.witnessPaths)
+    || !sameInventory([...selected, ...selected], evidence.assertions)) {
+    return false;
+  }
+  if (identity.selected === undefined) return true;
+  const keys = new Set(evidence.assertions.map(assertionKey));
+  return JSON.stringify(selected) === JSON.stringify(identity.selected) && keys.size === expected.length
+    && expected.every((assertion) => keys.has(assertionKey(assertion)));
+}
+
+function cachedLegacyProof(check: Check, record: Pick<CheckResult, "selected" | "legacy"> & { log: string }, evidence: StoryEvidence): boolean {
+  if (check.legacy === undefined) return true;
+  const header = JSON.parse(record.log.split("\n", 1)[0] ?? "") as { mode?: unknown; revision?: unknown; legacy?: unknown };
+  const identity = JSON.stringify(check.legacy);
+  return header.mode === check.mode && header.revision === check.revision && identity === JSON.stringify(header.legacy)
+    && identity === JSON.stringify(record.legacy) && exactLegacyProof(check.legacy, evidence, record.selected, check.expected);
+}
+
 export async function runCheck(check: Check, setup: string, tools: CheckTools): Promise<CheckResult> {
   if (check.causal !== undefined) {
     if (check.testHelperOverlays !== undefined) throw new Error("a replay lane cannot combine causal inputs and historical test helpers");
@@ -874,13 +913,20 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
   const { root, git, readJson, writeJson } = tools;
   const started = tools.now();
   const helpers = check.testHelperOverlays;
-  const receipt = helpers === undefined ? {} : { testHelperOverlays: testHelperIdentities(helpers) };
+  const { legacy } = check;
+  const legacyReplay = legacy === undefined ? undefined : { identity: legacy, files: await import("../lib/story-legacy-inputs.ts") };
+  const receipt = {
+    ...(helpers === undefined ? {} : { testHelperOverlays: testHelperIdentities(helpers) }),
+    ...(legacy === undefined ? {} : { legacy }),
+  };
   const helperReplay = helpers === undefined ? undefined : {
     overlays: helpers, files: await import("../lib/story-test-overlay.ts"),
   };
   const { key, reusable: ordinaryCache } = tools.key(check, setup);
   const input = check.replay === undefined ? key : storyEvidenceKey({ coldReplay: check.replay.identity, key });
-  const reusable = check.replay === undefined && !check.selection.causal && ordinaryCache;
+  // Discover the legacy producer's project names and assertion keys before reusing any base receipt.
+  const verifyHead = check.selection.causal ?? (check.trackedHead !== undefined);
+  const reusable = check.replay === undefined && !verifyHead && ordinaryCache && (legacy === undefined || check.mode === "base");
   const worktreeGit = check.replay?.git ?? git;
   const cache = join(root, "reports/story-evidence", `${input}.json`);
   try {
@@ -888,7 +934,9 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
     const evidence = decodeCachedEvidence(record, input);
     if (evidence !== undefined && canReuse(check, evidence)) {
       // The decoder validates both fields before returning evidence.
-      const { log, selected } = record as Pick<CheckResult, "selected"> & { log: string };
+      const cached = record as Pick<CheckResult, "selected" | "legacy"> & { log: string };
+      if (!cachedLegacyProof(check, cached, evidence)) throw new Error();
+      const { log, selected } = cached;
       if (helpers !== undefined || check.exactProducerRevision === true) {
         const header = JSON.parse(log.split("\n", 1)[0] ?? "") as
           Pick<Check, "revision" | "overlay" | "mode"> & Pick<CheckResult, "testHelperOverlays">;
@@ -917,7 +965,10 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
   let log = "";
   try {
     worktreeGit(["worktree", "add", "--quiet", "--detach", tested, check.revision]);
-    if (check.overlay !== undefined) {
+    if (legacyReplay !== undefined) {
+      if (check.mode === "base") legacyReplay.files.restoreLegacyInputs(tested, (args) => git(args, tested), legacyReplay.identity);
+      legacyReplay.files.verifyLegacyInputs(tested, legacyReplay.identity);
+    } else if (check.overlay !== undefined) {
       const changed = helpers === undefined ? check.selection.changed : check.selection.changed.map((file) => `:(literal)${file}`);
       if (changed.length > 0) {
         const restore = check.replay?.workerGit ?? git;
@@ -933,25 +984,31 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
       evidence = invalid("worktree setup failed");
       log = setupRun.stdout + setupRun.stderr;
     } else {
-      const headTree = check.selection.causal ? trackedTree(git, check.revision) : undefined;
-      if (headTree !== undefined) verifyTrackedInput(tools, tested, headTree, headTree, check.selection.deleted);
+      const headTree = verifyHead ? trackedTree(git, check.revision) : undefined;
+      if (headTree !== undefined) verifyTrackedInput(tools, tested, headTree, headTree, check.selection.deleted, check.trackedHead);
       verifyResolvedFix(check, tested, "after setup");
       if (helperReplay !== undefined) helperReplay.files.verifyMaterializedTestHelpers(tested, helperReplay.overlays);
+      if (legacyReplay !== undefined) legacyReplay.files.verifyLegacyInputs(tested, legacyReplay.identity);
       const pending = join(temporary, "selection.json");
       const report = join(temporary, "result.json");
-      writeJson(pending, { ...check.selection, mode: check.mode, expected: check.expected, missingModules: check.missingModules });
+      writeJson(pending, { ...check.selection, mode: check.mode, expected: check.expected, missingModules: check.missingModules,
+        ...(legacy === undefined ? {} : { legacyWitnessPaths: legacy.inputs.witnessPaths }) });
       const ran = workerEnvironment === undefined
         ? await tools.worker(tested, pending, report) : await tools.worker(tested, pending, report, workerEnvironment);
       log = ran.stdout + ran.stderr;
-      if (headTree !== undefined) verifyTrackedInput(tools, tested, headTree, headTree, check.selection.deleted);
+      if (headTree !== undefined) verifyTrackedInput(tools, tested, headTree, headTree, check.selection.deleted, check.trackedHead);
       verifyResolvedFix(check, tested, "after worker");
       if (helperReplay !== undefined) helperReplay.files.verifyMaterializedTestHelpers(tested, helperReplay.overlays);
+      if (legacyReplay !== undefined) legacyReplay.files.verifyLegacyInputs(tested, legacyReplay.identity);
       if (ran.exitCode !== 0 || !tools.exists(report)) {
         evidence = invalid(`focused Vitest worker failed (exit ${String(ran.exitCode)})`);
       } else {
         const result = decodeWorkerResult(readJson(report));
         if (result === undefined) evidence = invalid("focused Vitest worker returned incomplete evidence");
         else ({ evidence, selected } = result);
+        if (legacy !== undefined && evidence.status === "red" && !exactLegacyProof(legacy, evidence, selected, check.expected)) {
+          evidence = invalid("legacy registered test or assertion inventory differs from the committed proof");
+        }
       }
     }
   } catch (error) {
@@ -970,10 +1027,10 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
   evidence = JSON.parse(safeLog(JSON.stringify(evidence), tested, root)) as StoryEvidence;
   log = `${JSON.stringify({ mode: check.mode, revision: check.revision, overlay: check.overlay, input, selected, evidence, seconds, ...receipt })}\n${safeLog(log, tested, root)}`;
   tools.writeLog(check.log, log);
-  if (reusable && canReuse(check, evidence)) {
+  if (reusable && canReuse(check, evidence) && (legacy === undefined || evidence.status === "red")) {
     tools.mkdir(dirname(cache));
     const pending = `${cache}.${String(tools.pid)}.tmp`;
-    writeJson(pending, { key: input, evidence, log, selected });
+    writeJson(pending, { key: input, evidence, log, selected, ...(legacy === undefined ? {} : { legacy }) });
     tools.rename(pending, cache);
   }
   return { evidence, input, seconds, resumed: false, selected, ...receipt };
@@ -1384,6 +1441,115 @@ export function emitStoryReport(value: object, filename: string | undefined, pri
   print(text);
 }
 
+function legacyPhaseFileExists(tools: PhaseTools, current: string, dir: string, name: string): boolean {
+  const filename = join(dir, name);
+  return tools.exists(filename) || tools.hasCommittedHelperFile?.(current, relative(tools.root, filename)) === true;
+}
+
+async function checkLegacyPhase(request: PhaseRequest, current: string, dir: string, tools: PhaseTools): Promise<void> {
+  const { feature, phase, setup, patterns } = request;
+  const { root, git, runCheck, emit } = tools;
+  const { committedLegacyFile, legacyProducerWitnesses, resolveLegacyInputs, resolveLegacyWitnesses } = await import("../lib/story-legacy-inputs.ts");
+  const phaseFile = (name: string, at = current) => committedLegacyFile(git, at, join(relative(root, dir), name));
+  const committed = (name: string, at = current) => {
+    const file = phaseFile(name, at);
+    if (file === undefined) throw new Error(`expected committed ${name}`);
+    return file;
+  };
+  const matchesCheckout = (name: string, contents: string | undefined) => {
+    const file = join(dir, name);
+    if ((tools.exists(file) ? tools.read(file) : undefined) !== contents) throw new Error(`working ${name} differs from the committed candidate`);
+  };
+  const rejected = (problem: string): CheckResult => ({ evidence: invalid(problem), input: storyEvidenceKey({ current, phase, problem }),
+    seconds: 0, resumed: false, selected: [] });
+  const scopeText = committed("test-scope.txt").contents;
+  const headScope = parseScope(scopeText);
+  const problems: string[] = [];
+  let base: string | undefined;
+  let upstream: string | undefined;
+  let replayBase: string | undefined;
+  const reds: (CheckResult & { label: string; sha: string; exit_code: number })[] = [];
+  let onBase: CheckResult;
+  let registeredHead: readonly TestFile[] | undefined;
+
+  try {
+    const baseText = committed("base.sha").contents;
+    base = revision(git, baseText.trim());
+    matchesCheckout("base.sha", baseText);
+    matchesCheckout("test-scope.txt", scopeText);
+    const descriptor = committed(legacyInputsName);
+    matchesCheckout(legacyInputsName, descriptor.contents);
+    if (legacyPhaseFileExists(tools, current, dir, helperDescriptorName) || legacyPhaseFileExists(tools, current, dir, fixReplayFile)
+      || headScope.shared.size !== 0
+      || headScope.ciOnly.length !== 0 || headScope.implementationStories.size !== 0) {
+      throw new Error("legacy replay requires ordinary scope without overlapping replay declarations");
+    }
+    if (legacyPhaseFileExists(tools, current, dir, "scaffold.sha") || legacyPhaseFileExists(tools, current, dir, "tdd-exempt.md")) {
+      throw new Error("legacy replay requires an ordinary phase without a scaffold or exemption");
+    }
+    const history = committed("red-commits").contents;
+    matchesCheckout("red-commits", history);
+    const redRecords = parseRecords(history);
+    const [record] = redRecords;
+    if (redRecords.length !== 1 || record?.name !== "phase") throw new Error("expected one ordinary phase red record");
+    const red = revision(git, record.sha);
+    const old = `${red}^`;
+    if (base === red || !ancestor(git, base, red) || !ancestor(git, red, current) || !testsOnly(git, old, red, patterns, feature)) {
+      throw new Error("legacy producer must be a tests-only red between the original base and candidate");
+    }
+    const pin = phaseFile("replay-upstream.sha")?.contents;
+    matchesCheckout("replay-upstream.sha", pin);
+    if (pin !== undefined) {
+      upstream = revision(git, pin.trim());
+      if (!matchesSharedMain(git, upstream) || ancestor(git, red, upstream)) {
+        throw new Error("replay-upstream.sha must pin main integrated into HEAD without the phase's red commits");
+      }
+    }
+    replayBase = replayRevision(git, base, upstream);
+    const inputs = resolveLegacyInputs(git, { producer: red, candidate: current, base, replayBase, upstream }, descriptor, committed("test-scope.txt", red));
+    if (!inputs.witnessPaths.every((path) => headScope.extra.includes(path))) throw new Error("committed head test-scope.txt omits a producer witness");
+    const producerScope: PhaseScope = { ...headScope, extra: inputs.witnessPaths };
+    const legacy = { inputs, witnesses: legacyProducerWitnesses(git, inputs) };
+    const result = await runCheck({ mode: "red", revision: red, selection: selection(old, red, patterns, producerScope, tools),
+      expected: [], missingModules: [], log: join(dir, "check-red-phase.log"), legacy }, setup);
+    reds.push({ label: "phase", sha: red, exit_code: expectedStatus(result), ...result });
+    if (!exactLegacyProof(legacy, result.evidence, result.selected, [])) {
+      throw new Error(result.evidence.problem ?? "producer did not reach all four assertions in the committed scope");
+    }
+    // Each signed witness fixes the project and directory of its two overlay controls.
+    registeredHead = result.selected.flatMap(({ project, file }) => [
+      { project, file },
+      { project, file: join(dirname(file), "dialog.test.ts") },
+      { project, file: join(dirname(file), "drawer.test.ts") },
+    ]);
+    const witnesses = resolveLegacyWitnesses(git, inputs);
+    const scopedPaths = inputs.witnessPaths.map((path) => `:(literal)${path}`);
+    onBase = await runCheck({ mode: "base", revision: replayBase, overlay: current, selection: selection(replayBase, current, scopedPaths, producerScope, tools),
+      expected: result.evidence.assertions, missingModules: [], log: join(dir, "check-final-tests-on-base.log"),
+      legacy: { inputs, witnesses, selected: result.selected } }, setup);
+  } catch (error) {
+    onBase = rejected(`${legacyInputsName}: ${errorMessage(error)}`);
+    tools.writeCheckLog?.(join(dir, "check-final-tests-on-base.log"), `${JSON.stringify({ mode: "base", revision: replayBase, ...onBase })}\n`);
+  }
+  const finalPaths = headScope.extra.map((path) => `:(literal)${path}`);
+  const headSelection = base === undefined ? { changed: headScope.extra, deleted: [], changedLines: {}, extra: headScope.extra }
+    : selection(base, current, finalPaths, headScope, tools);
+  const head = await runCheck({ mode: "head", revision: current, selection: headSelection, trackedHead: "legacy",
+    expected: [], missingModules: [], log: join(dir, "check-head.log") }, setup);
+  const atHead = head.evidence.status === "green" && (headScope.extra.length !== 6 || !exactLegacyFiles(head.selected, headScope.extra)
+    || (registeredHead !== undefined && !sameInventory(registeredHead, head.selected)))
+    ? { ...head, evidence: invalid("HEAD did not complete all six committed test-scope.txt entries") } : head;
+  const baseExit = expectedStatus(onBase);
+  const headExit = expectedStatus(atHead);
+  if (baseExit !== 1) problems.push(`final tests on base: ${onBase.evidence.problem ?? "no failing assertion"}`);
+  if (headExit !== 0) problems.push(`final tests on HEAD: ${atHead.evidence.problem ?? "tests failed"}`);
+  emit({ phase, status: problems.length === 0 ? "pass" : "fail", base, head: current, red_commits: reds,
+    ...(upstream === undefined ? {} : { replay_upstream: upstream, replay_base: replayBase }),
+    final_tests_on_base_exit: baseExit, final_tests_on_scaffold_exit: null, head_exit: headExit, problems,
+    focused: { base: onBase, scaffold: null, head: atHead, fixes: [] },
+  }, join(dir, "tdd-check.json"));
+}
+
 export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Promise<void> {
   const { mode, feature, phase, setup, patterns, label } = request;
   const { root, git, emit, runCheck } = tools;
@@ -1435,6 +1601,10 @@ export async function checkPhase(request: PhaseRequest, tools: PhaseTools): Prom
     return;
   }
 
+  if (legacyPhaseFileExists(tools, current, dir, legacyInputsName)) {
+    await checkLegacyPhase(request, current, dir, tools);
+    return;
+  }
   const replay = tools.openFixReplay?.(root, dir, current);
   try {
     await checkReplayPhase(request, replay === undefined ? tools : { ...tools, git: replay.git }, dir, current, replay);

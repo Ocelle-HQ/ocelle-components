@@ -1,0 +1,10 @@
+# Phase 1 review round 1 fixes
+
+| ID | Resolution | Red test | Where |
+| --- | --- | --- | --- |
+| R1-01 | fixed | Setup replaced the committed observer or close control and hid real failures. Direct checks also reproduced worker drift and reuse of a previous green result. | [Head verification](../../../../gates/bin/story-evidence.ts#L928) bypasses cached legacy head evidence and checks the tracked index and file identities after setup and again after execution. [Native substitutions](../../../../gates/test/integration/story-legacy-replay.test.ts#L505) and [worker checks](../../../../gates/test/story-legacy-inputs.test.ts#L478) require a rejected result. |
+| R1-02 | fixed | A passing sibling replaced the built Dialog close control. Direct cases replaced each control or reassigned any of the six files to a different project. | [Head inventory](../../../../gates/bin/story-evidence.ts#L1519) derives the Dialog and Drawer siblings from the two proven witness registrations and compares the exact project and file pairs independently of discovery order. The head still runs when historical admission fails. [Native comparison](../../../../gates/test/integration/story-legacy-replay.test.ts#L530) and [inventory checks](../../../../gates/test/story-legacy-inputs.test.ts#L501) cover equal-size substitutions. |
+
+The ordering regression already owns `fix-1`. The [ledger](red-commits) retains it and records this review under [fix-2](red-fix-2.log). The stock runner recorded 17 located assertion failures at `ba1204fc27be7fd65b6ea03cffc8a228d6025319`, including the three native reproductions. Their source lines and prior matching occurrences remain unchanged. The direct observer and cache checks now also require the exact tracked-file diagnostic.
+
+All 924 tests in the 27 in-process story suites and 14 native legacy replay tests passed. Typecheck and both scoped ESLint configurations passed. The [affected Plants list](plants.md) matched all 335 entries and the existing trigger. The standing decision leaves full judgment to hosted Plants.
