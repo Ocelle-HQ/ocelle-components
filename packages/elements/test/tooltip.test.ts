@@ -829,7 +829,7 @@ describe("button-owned tooltip description capability in process", () => {
     const { button, owner, first, capability } = mounted;
     button.href = "/settings";
     await button.updateComplete;
-    expect(await eventually(async () => !button.isUpdatePending)).toBe(true);
+    expect(await eventually(() => Promise.resolve(!button.isUpdatePending))).toBe(true);
     expect(capability.control).toBeInstanceOf(HTMLAnchorElement);
     capability.describe(owner, first);
     expect(button.isUpdatePending).toBe(false);
@@ -896,7 +896,7 @@ describe("button-owned tooltip description capability in process", () => {
     expect(title.isConnected).toBe(false);
 
     button.append("Show details");
-    expect(await eventually(async () => title.isConnected)).toBe(true);
+    expect(await eventually(() => Promise.resolve(title.isConnected))).toBe(true);
     expectDescriptionReferences(native, [title, first]);
     button.setAttribute(descriptionAttribute, authoredIds);
     await button.updateComplete;
@@ -911,6 +911,24 @@ describe("button-owned tooltip description capability in process", () => {
     expect(title.isConnected).toBe(false);
     expect(native.ariaDescribedByElements).toBeNull();
     expect(native.title).toBe("Updated details");
+  });
+
+  it("accepts the same node from its new owner before the next button render", async () => {
+    const mounted = await mountButtonDescriptionCapability();
+    if (mounted === undefined) return;
+    const { button, owner, foreign, first, capability, native, authorElements } = mounted;
+    capability.describe(owner, first);
+    await button.updateComplete;
+    expectDescriptionReferences(native, [...authorElements, first]);
+
+    foreign.append(button, first);
+    capability.describe(foreign, first);
+    capability.undescribe(owner, first);
+    await button.updateComplete;
+    expectDescriptionReferences(native, [...authorElements, first]);
+    capability.undescribe(foreign, first);
+    await button.updateComplete;
+    expectDescriptionReferences(native, authorElements);
   });
 
   it("refuses stale cleanup and refreshes the native references on an exact release", async () => {
