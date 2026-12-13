@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+* For op 061, the original two tests needed their original observer. The current checkout needed six files, including a separate Dialog control. Keep the signed historical scope separate from the current controls. [Round 2](../../ops/061-overlay-motion-test/reviews/phase-1/round-2.md)
+* Comparing with integrated main selected no plants. The [op 061 phase base](../../ops/061-overlay-motion-test/reviews/phase-1/plants.md) selected all 335. Record both comparisons when a prerequisite changes main.
 * Recurred (first: 2026-11-26). The [op 069 summary](runs/op-069-overlay-legacy-replay.md) reports a nested red status despite the [passing replay](../../ops/069-overlay-legacy-replay/reviews/phase-1/tdd-check.json). Follow-up candidate, seen in at least two missions.
 * Equal file counts hid a substituted control in op 069. Keep a passing sibling file in the native fixture and compare the full project and path inventory. [Phase 1 review](../../ops/069-overlay-legacy-replay/reviews/phase-1/round-1.md)
 * Two runs cancelled the same validation shard. Moving the expressions inside the functions that use them let Stryker identify the relevant tests. Keep the normal timeout and compare behavior before moving a pattern. [Replay verification](../../ops/069-overlay-legacy-replay/reviews/phase-1/verification.md)
