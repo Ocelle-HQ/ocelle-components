@@ -53,3 +53,9 @@ The isolated consumer check used #139 at `1387e580`, main `8049ea1f`, declaratio
 [Unit shard 2](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49066281760/job/150929392022) reported the exact 74 planned files. The only failure was a ten-second cleanup hook timeout in the native dependency isolation test. It passed unchanged locally before a targeted retry.
 
 The [targeted retry](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49066281760/job/150938542929) and [Unit aggregate](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49066281760/job/150945759672) passed. All seven current archive digests matched. The repository verifier accepted the six shards against the tested merge, 446 files and 15,449 tests. All 19 required checks and [Sonar](https://github.com/Ocelle-HQ/ocelle-components/runs/150929601333) passed. The optional full comparison was skipped.
+
+### Landing evidence
+
+[Phase review](round-2.md) and [independent landing review](../landing/round-1.md) approved the runner. The [phase archive](https://github.com/Ocelle-HQ/ocelle-components/tree/archive/codex/61-op069-resume-prefold-phase-1) retains the original commits. Every [mapped tree](../history-map.txt) and both remapped test parents matched. On `bf840cd1`, all three red runs and their overlays ran fresh, matching 13, three and 17 assertion identities. All seven current files passed. The reviewer confirmed this proof at `10822fbe`.
+
+The hosted evidence above covers the implementation. [Post-fold CI](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49072483538) tests merge `4be5ba8c` on the same main revision. Each later update requires its own checks before merge. The PR records the final candidate. The consumer still needs its own integrated replay on #139.
