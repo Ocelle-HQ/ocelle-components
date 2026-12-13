@@ -1,0 +1,14 @@
+# History fold phase-1 of codex/111-shared-red-evidence: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/codex/111-shared-red-evidence, d95830506804f9912cf74f867d09b62a5d662feb).
+d22e952e19e24f05b59ada387d314ea039f7f686 881a047f48a4b79916dc7745c6e1803edcd16d96
+d95830506804f9912cf74f867d09b62a5d662feb 031d905ff6df5417c24960a881ba0e4d40aca569
+
+# History fold phase-2 of codex/111-shared-red-evidence: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-2/codex/111-shared-red-evidence, e640ba2f228ed746637df9fe43e175e6d4ec9d04).
+79332c974383ea90fbbbec684709cd66e4b934d4 6f1dd91cf703d089f3188d32a0d40de9835be9b8
+f6600679927b2506dbe7a1f3877174ab19694ee7 aa206a3015e1101fc78ee5fe8f0317894d8c0f2d
+6846040c5db5f139b0ba994b0c2d91acff9e770e f2917e730ed5d8ff0d4e98f6773d2989b4fa6032
+67a1569b6958ce46ac946a447de664092c53d34c 3fd845e9a717f904751a35fa3c6a68d0017ad3dc
+5cb233b8dc9ed9930eb1973830a2d7b7913e4c78 640b52cca61765672c0c0c8998110d0950dc040f
+e640ba2f228ed746637df9fe43e175e6d4ec9d04 f974d899aebf2688cf608110bec33382699aa9f7
+
+# History fold landing of codex/111-shared-red-evidence: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/landing/codex/111-shared-red-evidence, 714f9c27943dc1e650917de7b0d8c3a239f0a522).
+714f9c27943dc1e650917de7b0d8c3a239f0a522 53a2aba8341b75806f31a6a285ab6d800f3e00f1
