@@ -1,0 +1,506 @@
+name: Popover main integration phase 2
+on:
+  push:
+    branches: ['ci/036-main-phase-2-f42466963']
+env:
+  OCELLE_PROOF_HEAD: f42466963ffbf7171bff1e736cda375963cc488c
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:typecheck
+  lint:
+    name: Code lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:lint
+  style-lint:
+    name: Style lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:style-lint
+  unit-tests-plan:
+    name: Unit test inventory
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - id: plan
+        run: |
+          shards="$(node gates/bin/test-shards.ts plan "$RUNNER_TEMP/unit-test-plan.json" 6)"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-test-plan
+          path: ${{ runner.temp }}/unit-test-plan.json
+          if-no-files-found: error
+  unit-tests-shard:
+    name: Unit test shard
+    needs: unit-tests-plan
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.unit-tests-plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unit-test-plan
+          path: ${{ runner.temp }}
+      - env:
+          SHARD: ${{ matrix.shard }}
+        run: node gates/bin/test-shards.ts run "$RUNNER_TEMP/unit-test-plan.json" "$SHARD" "$RUNNER_TEMP/result.json"
+      - name: Observe Unit Chromium text rasterization
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && matrix.shard == 0 && contains(github.event.pull_request.body, '<!-- verify-pixel-text-profile -->')
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          OCELLE_PIXEL_TEXT_SHARD: ${{ matrix.shard }}
+        run: node tooling/speckit/bin/pixel-text.ts observe
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-test-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/result.json
+          if-no-files-found: error
+  unit-tests-full:
+    # Same-repository PRs can opt in to comparing the stock full gate with the matrix.
+    name: Unit tests full suite comparison
+    if: github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '<!-- verify-unit-test-parity -->')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - env:
+          OCELLE_TEST_REPORT: ${{ runner.temp }}/full-result.json
+        run: pnpm run gate:unit-tests --reporter=./gates/reporters/unit-test-inventory.ts
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-test-full
+          path: ${{ runner.temp }}/full-result.json
+          if-no-files-found: error
+  unit-tests:
+    name: Unit tests
+    needs: [unit-tests-plan, unit-tests-shard, unit-tests-full]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          PLAN: ${{ needs.unit-tests-plan.result }}
+          SHARDS: ${{ needs.unit-tests-shard.result }}
+          FULL: ${{ needs.unit-tests-full.result }}
+          COMPARE: ${{ github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '<!-- verify-unit-test-parity -->') }}
+        run: |
+          test "$PLAN" = success
+          test "$SHARDS" = success
+          if [[ "$COMPARE" == true ]]; then test "$FULL" = success; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unit-test-plan
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: unit-test-shard-*
+          path: ${{ runner.temp }}/unit-test-results
+      - if: needs.unit-tests-full.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unit-test-full
+          path: ${{ runner.temp }}
+      - env:
+          COMPARE: ${{ github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '<!-- verify-unit-test-parity -->') }}
+        run: |
+          args=()
+          if [[ "$COMPARE" == true ]]; then args+=("$RUNNER_TEMP/full-result.json"); fi
+          node gates/bin/test-shards.ts verify "$RUNNER_TEMP/unit-test-plan.json" "$RUNNER_TEMP/unit-test-results" "${args[@]}"
+  test-lint:
+    name: Test lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:test-lint
+  # Mutation testing (research.md R-08): the plan job prints the shards of the changed lines as JSON, one shard job
+  # runs per entry (at most 75 minutes for a shard with packages/elements/src/ entries, 10 minutes for any other,
+  # FR-013, op 015 and 010 operator rounds 6 and 8), and the verdict job is the check the ruleset requires.
+  # elementSource(path) in gates/bin/mutation.ts uses a case-sensitive packages/elements/src/ prefix.
+  # The timeout uses case-insensitive contains() on the comma-joined entries. Every element source path gets
+  # the longer job limit, and a substring overmatch can only extend the limit for an otherwise general-only shard.
+  mutation-plan:
+    name: Mutation plan
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - id: plan
+        env:
+          BASE: a0fdb367912b3be63066e34902d373a39354ebd1
+        run: |
+          shards="$(pnpm --silent run gate:mutation -- --base "$BASE" --plan)"
+          echo "$shards"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+  mutation-shard:
+    name: Mutation shard
+    needs: mutation-plan
+    if: needs.mutation-plan.outputs.shards != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ contains(matrix.shard.files, 'packages/elements/src/') && 75 || 10 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.mutation-plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      # Values reach the script through the environment, never pasted into it (a shard's file list comes from the pull request).
+      - env:
+          BASE: a0fdb367912b3be63066e34902d373a39354ebd1
+          FILES: ${{ matrix.shard.files }}
+        run: pnpm run gate:mutation -- --base "$BASE" --files "$FILES"
+  mutation:
+    name: Mutation testing
+    needs: [mutation-plan, mutation-shard]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Passes only when the plan succeeded and the shards succeeded, or were skipped because the plan had none.
+      - env:
+          PLAN: ${{ needs.mutation-plan.result }}
+          SHARDS: ${{ needs.mutation-shard.result }}
+          PLANNED: ${{ needs.mutation-plan.outputs.shards }}
+        run: |
+          echo "mutation-plan: $PLAN; mutation-shard: $SHARDS; shards: $PLANNED"
+          test "$PLAN" = success
+          test "$SHARDS" = success || { test "$SHARDS" = skipped && test "$PLANNED" = "[]"; }
+  csp:
+    name: Content security
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter "./packages/*" -r build && pnpm run gate:csp
+  prefix:
+    name: Prefix
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm -r build && pnpm run gate:prefix
+  config-copies:
+    name: Story config copies
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:config-copies
+  pins:
+    name: Install and pins
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:pins
+  signoff:
+    name: Sign-off
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - env:
+          BASE: a0fdb367912b3be63066e34902d373a39354ebd1
+          HEAD: f42466963ffbf7171bff1e736cda375963cc488c
+        run: pnpm run gate:signoff -- --range "$BASE..$HEAD"
+  contrast:
+    name: Contrast
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:contrast
+  brand-rules:
+    name: Brand rules
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:brand-rules
+  manifest:
+    name: Custom-elements manifest
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:manifest
+  storybook-build:
+    name: Storybook build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:storybook-build
+  visual:
+    name: Visual regression
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Observe Visual tools before capture
+        id: visual-runtime-before
+        continue-on-error: true
+        run: VISUAL_RUNTIME_PNPM="$(command -v pnpm)" pnpm exec node tooling/speckit/bin/record-visual-runtime.ts "$RUNNER_TEMP/visual-tools-before.json"
+      - run: pnpm run gate:visual -- --engine both --remove-docker-image
+      - run: |
+          reference="$(node -p 'const pin = require("./storybook/visual/container.json"); `${pin.image}@${pin.digest}`')"
+          tag="$(node -p 'const pin = require("./storybook/visual/container.json"); `${pin.image}:${pin.tag}`')"
+          record="$RUNNER_TEMP/pin-record"
+          mkdir -p "$record"
+          skopeo --version > "$record/skopeo-version.txt"
+          skopeo inspect --raw "docker://$reference" > "$record/skopeo-inspect-raw-manifest.json"
+          podman image inspect "$reference" > "$record/podman-inspect.json"
+          skopeo inspect --raw "docker://$tag" > "$record/skopeo-inspect-raw-index.json"
+      - name: Verify Visual tools after capture
+        if: steps.visual-runtime-before.outcome == 'success'
+        continue-on-error: true
+        run: VISUAL_RUNTIME_PNPM="$(command -v pnpm)" pnpm exec node tooling/speckit/bin/record-visual-runtime.ts "$RUNNER_TEMP/pin-record/executed-tools.json" "$RUNNER_TEMP/visual-tools-before.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pin-record
+          path: ${{ runner.temp }}/pin-record/
+      - if: always()
+        run: df -h /
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual
+          path: storybook/.visual/
+          include-hidden-files: true
+  axe:
+    name: Accessibility
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:axe
+  sandbox-paths:
+    name: Sandbox paths
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:sandbox-paths
+  plants-plan:
+    name: Plants plan
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - id: plan
+        run: |
+          shards="$(pnpm --silent run gate:plants -- --plan)"
+          echo "$shards"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+  plants-shard:
+    name: Plants shard
+    needs: plants-plan
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plants-plan.outputs.shards) }}
+    steps:
+      - run: df -h /
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+      - run: df -h /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - env:
+          OCELLE_VISUAL_ENGINE: both
+          SHARD: ${{ matrix.shard }}
+        run: pnpm run gate:plants -- --shard "$SHARD"
+      - if: always()
+        run: df -h /
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plant-shard-${{ matrix.shard }}
+          path: storybook/.visual/plant-shards/
+          include-hidden-files: true
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plants-${{ matrix.shard }}
+          path: storybook/.visual/plants/
+          include-hidden-files: true
+  plants:
+    name: Plants
+    needs: [plants-plan, plants-shard]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f42466963ffbf7171bff1e736cda375963cc488c
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: plant-shard-*
+          path: storybook/.visual/plant-shards/
+          merge-multiple: true
+      - run: pnpm run gate:plants -- --verdict storybook/.visual/plant-shards
+
+  browser-floors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.OCELLE_PROOF_HEAD }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Run both exact browsers against the same strict fixture
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/ocelle-browser-proof"
+          chrome="$RUNNER_TEMP/ocelle-chrome-floor"
+          webkit="$RUNNER_TEMP/ocelle-webkit-floor"
+          mkdir "$receipt" "$chrome" "$webkit"
+          test "$(git rev-parse HEAD)" = "$OCELLE_PROOF_HEAD"
+          printf 'head=%s\ntree=%s\nrun=%s\nattempt=%s\nrunner=%s\n' "$OCELLE_PROOF_HEAD" \
+            "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$ImageVersion" \
+            | tee "$receipt/identity.txt"
+          curl -fLsS --retry 2 --max-time 60 \
+            https://storage.googleapis.com/chrome-for-testing-public/135.0.7049.114/linux64/chrome-headless-shell-linux64.zip \
+            -o "$chrome/chromium.zip"
+          printf 'edc2f6118c68f3c369f0dde3c2c31e400806308ab02ba3e2901e742212246e2e  %s\n' "$chrome/chromium.zip" | sha256sum -c
+          unzip -q "$chrome/chromium.zip" -d "$chrome"
+          npm --prefix "$webkit" install --ignore-scripts --no-audit --no-fund --no-package-lock playwright@1.43.1
+          entry="packages/elements/test/browser/anchored-popover-compat"
+          cp "$entry.mjs" "$webkit/"
+          node "$entry-host.ts" > "$receipt/fixture.log" 2>&1 &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+          fixture_url=
+          for attempt in {1..60}; do
+            fixture_url=$(sed -n '/^http:\/\/127\.0\.0\.1:[0-9][0-9]*\/anchored-popover\.html$/p' "$receipt/fixture.log")
+            [[ -z "$fixture_url" ]] || break
+            kill -0 "$fixture_pid"
+            sleep 1
+          done
+          test -n "$fixture_url"
+          node "$entry.mjs" chromium "$fixture_url" "$chrome/chrome-headless-shell-linux64/chrome-headless-shell" \
+            | tee "$receipt/chromium.json"
+          image='mcr.microsoft.com/playwright@sha256:1df0e51224b46d872a4185e6c8d6f4b40c22eada49316bb3fd2ade18d0af9536'
+          printf '%s\n' "$image" > "$receipt/webkit-image.txt"
+          docker run --rm --network host --platform linux/amd64 \
+            --mount "type=bind,source=$webkit,target=/compat,readonly" "$image" \
+            node /compat/anchored-popover-compat.mjs webkit "$fixture_url" | tee "$receipt/webkit.json"
+          jq -se 'map([.engine,.version,.client,.result]) == [["chromium","135.0.7049.114","1.64.1","pass"],["webkit","17.4","1.43.1","pass"]]' \
+            "$receipt/chromium.json" "$receipt/webkit.json"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ocelle-browser-floors-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ocelle-browser-proof
+          if-no-files-found: error
