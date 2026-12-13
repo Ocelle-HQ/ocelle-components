@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,8 @@ const manifestPath = "packages/elements/custom-elements.json";
 const manifestPlants = "gates/plants/manifest";
 const fullManifestOverlays = [
   "fail-lost-attribute",
+  "fail-no-definition",
+  "fail-source-path",
   "fail-undescribed-attribute",
   "fail-undescribed-css-part",
   "fail-undescribed-css-property",
@@ -66,7 +68,7 @@ function root(changes: Readonly<Record<string, string | null>> = {}): string {
 }
 
 type Json = Record<string, unknown>;
-const committed = (): Json => (existsSync(join(repo, manifestPath)) ? (JSON.parse(readFileSync(join(repo, manifestPath), "utf8")) as Json) : { modules: [{ path: "src/ocelle-icon.ts", declarations: [{}] }] });
+const committed = (): Json => (existsSync(join(repo, manifestPath)) ? (JSON.parse(readFileSync(join(repo, manifestPath), "utf8")) as Json) : { modules: [{ path: "dist/ocelle-icon.js", declarations: [{}] }] });
 
 /** The first element declaration of a manifest. */
 function element(manifest: Json): Json {
@@ -76,10 +78,10 @@ function element(manifest: Json): Json {
 }
 
 /** The `ocelle-icon` declaration of a manifest (since 005 phase 5 the manifest declares `ocelle-brand-mark` first). */
-function iconOf(manifest: Json): Json {
-  const found = ((manifest.modules as Json[] | undefined)?.find((module) => module.path === "src/ocelle-icon.ts")?.declarations as Json[] | undefined)?.[0];
-  if (found === undefined) throw new Error("the manifest has no ocelle-icon declaration");
-  return found;
+function iconOf(manifest: Json, which: string): Json {
+  const found = ((manifest.modules as Json[] | undefined)?.find((module) => module.path === "dist/ocelle-icon.js")?.declarations as Json[] | undefined)?.[0];
+  expect(found, `${which} has an ocelle-icon declaration at dist/ocelle-icon.js (the generator now writes dist/ paths)`).toBeDefined();
+  return found ?? {};
 }
 
 /** The same JSON with the keys of every object in reverse order. */
@@ -105,7 +107,7 @@ describe("manifest gate on a root", () => {
 
   it("reports the label attribute lost from the committed manifest as one stale finding naming ocelle-icon and the attribute (fail-lost-attribute)", async () => {
     const manifest = committed();
-    const icon = iconOf(manifest);
+    const icon = iconOf(manifest, "the committed manifest");
     icon.attributes = (icon.attributes as Json[]).filter((attribute) => attribute.name !== "label");
     const dir = root({ [manifestPath]: `${JSON.stringify(manifest, null, 2)}\n` });
     expect(await gate(dir)).toEqual({
@@ -196,7 +198,12 @@ describe("component preflight manifest overlays", () => {
     const overlays = [...fullManifestOverlays, newOverlay].sort().map((name) => {
       const plant = `${manifestPlants}/${name}`;
       const { spec, findings } = manifestPlant(join(into, plant));
-      const locations = new Set([manifestPath, ...(spec.findings ?? []).map(({ location }) => location)]);
+      // The plant's own element source in its tree (a fail plant of 045 holds a fully described src/ocelle-plant.ts beside its manifest copy), read from the plant directory.
+      const sourceDir = join(into, plant, "tree/packages/elements/src");
+      const sources = (existsSync(sourceDir) ? readdirSync(sourceDir, { recursive: true, withFileTypes: true }) : [])
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name).slice(join(into, plant, "tree/").length));
+      const locations = new Set([manifestPath, ...(spec.findings ?? []).map(({ location }) => location), ...sources]);
       return {
         descriptor: `${plant}/plant.json`,
         fixturePaths: [...locations].sort().map((path) => `${plant}/tree/${path}`),
@@ -213,7 +220,7 @@ describe("component preflight manifest overlays", () => {
     const plant = `${manifestPlants}/fail-lost-attribute`;
     const snapshot = `${plant}/tree/${manifestPath}`;
     const manifest = JSON.parse(readFileSync(join(into, snapshot), "utf8")) as Json;
-    const icon = iconOf(manifest);
+    const icon = iconOf(manifest, "the plant snapshot");
     icon.attributes = (icon.attributes as Json[]).filter((attribute) => attribute.name !== "name");
     writeFileSync(join(into, snapshot), `${JSON.stringify(manifest, null, 2)}\n`);
 
@@ -262,7 +269,7 @@ describe("manifestFindings(committed, generated)", () => {
       modules: [
         {
           kind: "javascript-module",
-          path: "src/ocelle-plant.ts",
+          path: "dist/ocelle-plant.js",
           declarations: [
             {
               kind: "class",
@@ -285,7 +292,7 @@ describe("manifestFindings(committed, generated)", () => {
 
   it("reports one no-description finding at the element's module per undescribed public member of each of the six kinds, and none when each is described", () => {
     const at = (message: string): Finding => ({ location: { path: "packages/elements/src/ocelle-plant.ts" }, gate: "manifest", rule: "no-description", message });
-    expect({ undescribed: manifestFindings(manifest(undescribed), manifest(undescribed)), described: manifestFindings(manifest(described), manifest(described)) }).toEqual({
+    expect({ undescribed: manifestFindings(manifest(undescribed), manifest(undescribed)), described: manifestFindings(manifest(described), manifest(described)) }, "the no-description location is the source module (the generator now writes dist/ paths)").toEqual({
       undescribed: [
         at("ocelle-plant.attribute.tone has no description"),
         at("ocelle-plant.css-part.drawing has no description"),
@@ -298,12 +305,72 @@ describe("manifestFindings(committed, generated)", () => {
     });
   });
 
+  // specs/045-manifest-dist-paths FR-008a: the generator now writes dist/ paths, so the location of a finding is the
+  // element's source module, `packages/elements/src/<name>.ts`, read back from the shipped path. A hand-built manifest,
+  // not a regeneration: at red the scaffold still writes src/ paths, so a regenerating test would pass vacuously.
+  it("locates a no-description finding of a module dist/ocelle-plant.js at packages/elements/src/ocelle-plant.ts", () => {
+    const generated: Json = {
+      schemaVersion: "1.0.0",
+      readme: "",
+      modules: [
+        {
+          kind: "javascript-module",
+          path: "dist/ocelle-plant.js",
+          declarations: [{ kind: "class", name: "OcellePlant", tagName: "ocelle-plant", customElement: true, members: [{ kind: "field", privacy: "public", name: "tone" }], attributes: [], events: [], slots: [], cssParts: [], cssProperties: [] }],
+          exports: [],
+        },
+      ],
+    };
+    expect(manifestFindings(generated, generated)).toEqual([
+      { location: { path: "packages/elements/src/ocelle-plant.ts" }, gate: "manifest", rule: "no-description", message: "ocelle-plant.property.tone has no description" },
+    ]);
+  });
+
+  // Phase 1 operator round 6 (O6-01): the no-description findings of one element are ordered by UTF-16 code unit, as the
+  // default sort does (SonarCloud S2871 asks for an explicit compare), not by locale: "Zed" comes before "alpha".
+  it("orders the no-description findings of one element by code unit, upper case before lower case, not by locale", () => {
+    const generated: Json = {
+      schemaVersion: "1.0.0",
+      readme: "",
+      modules: [
+        {
+          kind: "javascript-module",
+          path: "dist/ocelle-plant.js",
+          declarations: [{ kind: "class", name: "OcellePlant", tagName: "ocelle-plant", customElement: true, members: [{ kind: "field", privacy: "public", name: "alpha" }, { kind: "field", privacy: "public", name: "Zed" }], attributes: [], events: [], slots: [], cssParts: [], cssProperties: [] }],
+          exports: [],
+        },
+      ],
+    };
+    const at = (message: string): Finding => ({ location: { path: "packages/elements/src/ocelle-plant.ts" }, gate: "manifest", rule: "no-description", message });
+    expect(manifestFindings(generated, generated)).toEqual([at("ocelle-plant.property.Zed has no description"), at("ocelle-plant.property.alpha has no description")]);
+  });
+
+  it.each([
+    ["ascending", ["Beta", "Zed", "alpha", "mid"]],
+    ["descending", ["mid", "alpha", "Zed", "Beta"]],
+    ["scrambled", ["alpha", "Beta", "mid", "Zed"]],
+  ])("orders four no-description findings by code unit whatever the order the members come in (%s)", (_order, names) => {
+    const generated: Json = {
+      schemaVersion: "1.0.0",
+      readme: "",
+      modules: [
+        {
+          kind: "javascript-module",
+          path: "dist/ocelle-plant.js",
+          declarations: [{ kind: "class", name: "OcellePlant", tagName: "ocelle-plant", customElement: true, members: names.map((name) => ({ kind: "field", privacy: "public", name })), attributes: [], events: [], slots: [], cssParts: [], cssProperties: [] }],
+          exports: [],
+        },
+      ],
+    };
+    expect(manifestFindings(generated, generated).map(({ message }) => message)).toEqual(["Beta", "Zed", "alpha", "mid"].map((name) => `ocelle-plant.property.${name} has no description`));
+  });
+
   it("counts a blank description as none, and a private member not at all", () => {
     const generated = manifest(described);
     const plant = element(generated);
     plant.slots = [{ name: "icon", description: "  " }];
     plant.members = [{ kind: "field", name: "tone", privacy: "public", description: "The tone." }, { kind: "field", name: "#internals", privacy: "private" }];
-    expect(manifestFindings(generated, generated)).toEqual([
+    expect(manifestFindings(generated, generated), "the no-description location is the source module (the generator now writes dist/ paths)").toEqual([
       { location: { path: "packages/elements/src/ocelle-plant.ts" }, gate: "manifest", rule: "no-description", message: "ocelle-plant.slot.icon has no description" },
     ]);
   });
@@ -327,7 +394,7 @@ describe("manifestFindings(committed, generated)", () => {
   it("reads only custom-element declarations of object entries: other entries and declarations are not elements", () => {
     const generated = manifest(described);
     element(generated).members = ["tone", 3, [], null, { kind: "field", privacy: "public", name: "tone", description: "The tone." }, { kind: "field", privacy: "protected", name: "cache" }];
-    (generated.modules as unknown[]).unshift(null, "module", [], { path: "src/helper.ts", declarations: [null, 3, [], { kind: "function", name: "helper", members: [{ kind: "field", name: "x" }] }] });
+    (generated.modules as unknown[]).unshift(null, "module", [], { path: "dist/helper.js", declarations: [null, 3, [], { kind: "function", name: "helper", members: [{ kind: "field", name: "x" }] }] });
     expect(manifestFindings(generated, generated)).toEqual([]);
   });
 
@@ -344,7 +411,7 @@ describe("manifestFindings(committed, generated)", () => {
     const plant = element(generated);
     delete plant.tagName;
     for (const key of ["members", "attributes", "events", "cssParts", "cssProperties"]) plant[key] = [];
-    expect(manifestFindings(generated, generated)).toEqual([
+    expect(manifestFindings(generated, generated), "the no-description location is the source module (the generator now writes dist/ paths)").toEqual([
       { location: { path: "packages/elements/src/ocelle-plant.ts" }, gate: "manifest", rule: "no-description", message: "OcellePlant.slot.icon has no description" },
     ]);
   });

@@ -49,7 +49,15 @@ follows the matching command file, so both runners share one procedure. Read-onl
   for each phase being replayed. Commit `replay-upstream.sha` with the review evidence. The replay compares the
   final head to the phase base with that exact main revision integrated, and replays the original red commits on
   their historical revisions. The synthesized base, scaffold and fix-parent snapshots live locally. A conflicting
-  snapshot is a replay failure that needs to be resolved before review.
+  snapshot stops replay by default.
+- For an ordinary fix whose parent conflicts with the pinned main, a reviewer can check an explicit resolution
+  in the phase directory. Commit `replay-resolutions.json` and the proposed bytes in `replay-resolution-files/`.
+  The [decoder](../../gates/lib/story-replay-resolution.ts) defines the exact fields. Use compact UTF-8 JSON with
+  one final newline. Pin the upstream commit, signed producer, original parent, raw and resolved trees, conflict
+  stages and replacement hashes. See the [native fixture](../../gates/test/integration/story-fix-parent-resolution.test.ts)
+  for an example. The runner checks each declared conflict against Git, disables the replay cache for the phase,
+  reproduces the original failing assertions and tests the committed head separately. Review the replacement
+  bytes for changes to pre-fix behavior before approving. A passing replay alone cannot establish that intent.
 - `bin/scope-check.sh <role> <base>`: after each delegated step, the files changed since `<base>` must be ones the
   role may touch (for example a review only under `reviews/phase-N/`); `/ocelle-run` redoes a step that strays.
   Exit 0 allows the step, exit 1 reports out-of-scope paths in JSON, and exit 2 means the check could not run.
@@ -199,6 +207,8 @@ Use the existing worker-return check for the assigned files after workers return
 
 ## Focused phase verification and complete CI
 
+Install Git at `/usr/bin/git` before running a checkpoint. The focused runner calls that executable directly.
+
 The repository's story runner uses Vitest's configured project/file inventory. It runs the phase's changed test files
 at each red commit and the phase head. For the final proof, it runs the related cases with the final test files overlaid
 on the phase base, any scaffold, or the parent of a red review-fix commit. Red evidence records the changed assertion site
@@ -220,8 +230,49 @@ fresh, then uses the unchanged final witness files and both verified historical 
 independent head run takes all six entries from the candidate's committed scope and uses its current support files.
 A historical failure blocks the phase even when the independent head passes. The base cache and check receipt bind
 the committed scope, selected projects and files, assertion identities and effective blobs. The runner repeats the
-base check when the cached receipt fails validation. Same-file helper and causal input declarations cannot be combined
-with this replay.
+base check when the cached receipt fails validation. Same-file helpers, shared test inputs and fix-parent resolutions
+cannot be combined with this replay.
+
+To record a red failure caused by shared registry data, commit the scope file with the red checkpoint. Add
+`shared-test-input phase gates/test/fixtures/registry/gates.json`, or use the current `fix-N` label for a review fix.
+The other audited input is `gates/test/fixtures/registry/ci.yml`. List each runnable consumer on a separate line when it
+would not be selected from the changed tests. Data-only red checkpoints need that exact consumer list.
+
+Give each case a unique name within its file and project. A truncated `it.each` title can name two rows alike,
+even when both pass. The comparison rejects an ambiguous inventory. Include a stable row identifier or the
+Vitest row index (`%#`) in the title before recording the checkpoint.
+
+The red command verifies the candidate and a separate control after setup. It restores only the declared fixture data
+in the control and checks that each attributed assertion fails in the candidate while the exact case completes and
+passes in the control. Both runs keep the same executable tests. The comparison records the fixture blobs, selected
+cases and outcomes and does not reuse the direct replay cache. The ordinary red flow continues to handle direct
+test changes.
+
+For review, run `.specify/extensions/story/scripts/tdd-check.sh 1` for phase 1, replacing `1` with the phase
+under review. Check the report's `status` and `problems`. Replay reads the historical declaration and consumer
+paths from the red commit and restores the old data from its parent for the control. A later scope edit can add
+coverage. It cannot replace a historical consumer. The final tests must reproduce the failures on the appropriate
+base, scaffold or fix parent, and the proven cases must pass on the current head.
+
+After a fold, use the remapped `red-commits` and run the check again. Keep each proven fixture version on the
+common PR head. For example, if the first phase proved a change from A to B, replacing B with C in a later phase
+invalidates that earlier proof even when the assertion text stays the same. Land B first, then prove B to C in
+a separate PR based on that revision.
+
+If a final test file has corrected a same-file helper that its historical assertions depend on, commit
+`reviews/phase-N/replay-test-helpers.json` with `version` set to `1` and an `entries` array. Each entry has a
+`label` (`phase` or the matching `fix-N`), a repository-relative `path` to the changed `.test.ts` or `.spec.ts` file,
+a `helpers` array of distinct top-level function names, and the full Git blob IDs `producerBlob`, `finalBlob` and
+`effectiveBlob`. The committed red ledger identifies the producer. Its committed `test-scope.txt` must match the
+candidate's scope, including when both omit the file. The ordinary producer proof must reach the assertions for
+that test file.
+
+The historical base or matching fix replay restores the committed final file, then copies only the verified helper
+bodies from the producer. The declaration headers and recorded assertion sites are protected. The runner verifies
+the effective blob before accepting the historical proof and records the overlay identities in the check receipt
+and cache key. An invalid declaration or incomplete historical proof blocks approval. The full committed-head test
+selection runs independently and must pass.
+A single replay label must use at most one of the shared causal input and historical helper declarations.
 
 When a Storybook story implements the requested behavior, add a reviewed `implementation-story <path>`
 line to the same file. For example, `implementation-story storybook/stories/change-list-plan.stories.ts`
@@ -316,3 +367,7 @@ project record. A rerun of `ocelle-implement` skips phases that are done and app
 - Phases run one after another (`max_concurrency: 1`): later phases build on earlier ones.
 - Rounds per batch (3) and the batch cap (5) are literals in `ocelle-story`; change them there.
 - The scripts are bash only.
+
+### Mission design stage commits
+
+For a mission, `/ocelle-run` folds each approved design stage into its own signed-off commit: triage, spec, plan and tasks. Each fold preserves the exact tree, and the corresponding archived pre-fold tip retains the intermediate commits referenced by review records. Phase 1 starts from the folded tasks commit.

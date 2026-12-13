@@ -98,6 +98,13 @@ jobs:
     name: Sandbox paths
     steps:
       - run: pnpm run gate:sandbox-paths
+  plants-plan:
+    steps:
+      - run: pnpm run gate:plants -- --plan
+  plants-shard:
+    needs: plants-plan
+    steps:
+      - run: pnpm run gate:plants -- --shard 1
   plants:
     name: Plants
     steps:

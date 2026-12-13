@@ -118,7 +118,7 @@ function copyRunner(root: string): void {
     ".specify/scripts/bash/common.sh",
     "tooling/speckit/bin/redact-sandbox-paths.sh",
   ];
-  for (const companion of ["gates/lib/story-legacy-inputs.ts", "gates/lib/story-test-overlay.ts"]) {
+  for (const companion of ["gates/lib/story-legacy-inputs.ts", "gates/lib/story-test-overlay.ts", "gates/lib/story-replay-resolution.ts"]) {
     if (existsSync(join(repository, companion))) paths.push(companion);
   }
   for (const path of paths) {

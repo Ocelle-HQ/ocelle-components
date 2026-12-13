@@ -1,0 +1,7 @@
+{"mode":"head","revision":"a21b81e3cbc04ee189ecd508df026d2a3c8b67b9","input":"df36d1c865fc3e856b75805769d39015ce6c85cd815d221ed06f2251d7db4b60","selected":[{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-cache.test.ts"},{"project":"gates","file":"gates/test/story-helper-assertion-binding.test.ts"},{"project":"gates","file":"gates/test/story-helper-cache-coverage.test.ts"},{"project":"gates","file":"gates/test/story-helper-cli-coverage.test.ts"},{"project":"gates","file":"gates/test/story-helper-committed-file-coverage.test.ts"},{"project":"gates","file":"gates/test/story-helper-compose-coverage.test.ts"},{"project":"gates","file":"gates/test/story-helper-coverage.test.ts"},{"project":"gates","file":"gates/test/story-helper-descriptor-coverage.test.ts"},{"project":"gates","file":"gates/test/story-helper-producer-coverage.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":131.564}
+Switched to a new branch 'feature'
+Switched to a new branch 'upstream'
+Switched to branch 'feature'
+Switched to a new branch 'future-main'
+HEAD is now at dc54937 advance the shared main history
+HEAD is now at 7f7c899 local criss-cross merge

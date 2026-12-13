@@ -1,0 +1,38 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: correctness
+findings:
+  - id: PLAN-CORRECTNESS-1-001
+    severity: 4
+    title: "Required adoption has no exact-input eligibility rule"
+    evidence:
+      - artifact: "plan.md Design Phase 1 steps 1 and 5 define shape eligibility and a one-time hosted promotion, while spec.md FR-004 and Story 1 scenario 2 require exact-input evidence or the full control when the required gate runs."
+      - code: ".github/workflows/ci.yml:160–198 regenerates the plan from every PR base and checked-out merge, then uses its matrix. Nothing in that input or the proposed planner's shape checks ties a later pair to the source, test suite and runner from its comparison."
+    claim: |
+      The plan says to keep the standard choice on ineligible input, but its only defined eligibility concerns shard shape. A future PR with a compatible shape and different tests, configuration or pinned toolchain would still compact after a global promotion on historical samples. Instrumentation and per-test coverage can change on that new input. The advisory experiment is sound as an experiment, but the stated promotion does not meet the spec's fallback contract.
+    remedies:
+      - "Keep the advisory experiment independent and define a separate conditional promotion checkpoint. State the exact evidence and run-input eligibility checked before a required candidate can replace its controls, plus what missing, stale or mismatched evidence does. If exact-input eligibility cannot be established, leave the required planner on the standard path and keep #40 open."
+
+  - id: PLAN-CORRECTNESS-1-002
+    severity: 3
+    title: "The planned receipts cannot show that the required coverage cases ran"
+    evidence:
+      - artifact: "plan.md Design Phase 1 steps 2–4 records stable identity and status and says to verify case coverage before running. data-model.md Comparison has no field for the coverage that qualifies a representative case under spec.md FR-003."
+      - code: "gates/lib/mutation/report.ts:202–216 retains location, mutator, replacement and status, but drops static and coveredBy. vitest.mutation.elements.config.ts:1–12 distinguishes ordinary and touch browser projects. Pinned Stryker 10.1.1 mutant-test-planner.js:91–98 and 109–138 records static behavior and covering tests separately, and mutation-test-report-helper.js:254–261 carries those fields into the report."
+    claim: |
+      Matching statuses can establish parity for the sampled mutants without establishing that any sampled mutant exercised static behavior or was covered by the intended indirect browser test. The repository's current shadow inventory does not expose that distinction. Preselecting a plausible source range or naming a fixture does not establish how Stryker resolved it on the hosted run.
+    remedies:
+      - "Define a separate coverage witness for each required sample category and verify it against the completed pinned report or an equally direct observation. Include an actually classified static mutant and an indirect mutant covered by the intended browser test, with enough project or test identity to tie each witness to the comparison. Reject a sample that loses a required witness. Keep the outcome multiset comparison unchanged."
+
+  - id: PLAN-CORRECTNESS-1-003
+    severity: 2
+    title: "Button headroom needs the unsuccessful and cancelled job records"
+    evidence:
+      - artifact: "plan.md Verification asks for the slowest observed passing relevant job. spec.md SC-005 permits closing #55 only if all measured attempts on the required path pass and the 1.5× margin fits."
+      - code: ".github/workflows/mutation-shadow.yml:73–90 tests exit 0 before producing the normal receipt. .github/workflows/mutation-config-shadow.yml:139–147 and 185–205 has a separate hosted job history collection keyed by run and attempt."
+    claim: |
+      A successful receipt alone cannot establish that all scheduled required-path button jobs passed. A timed-out job may leave no receipt and has to count against closure, even when two other recorded pairs pass and have headroom. Relying on receipt-producing jobs silently weakens the success criterion.
+    remedies:
+      - "Specify the expected button arm jobs in each matched attempt and collect their authoritative hosted conclusion and full elapsed time independently of receipts. Require every measured required-path job to pass before applying 1.5× to the longest one, and report missing, cancelled or failed jobs while keeping #55 open."

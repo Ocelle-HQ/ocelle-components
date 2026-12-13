@@ -1,0 +1,3 @@
+# History fold phase-1 of codex/30-run-summary-catalog: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/codex/30-run-summary-catalog, 3314218da1c0b6d0771c1a2648e6b0c0317d9705).
+24c4fe172df41b4bd90faac434e2b9fa7277d123 a36080572bcc9f0b89d877dbaddc9801629d7c0c
+3314218da1c0b6d0771c1a2648e6b0c0317d9705 61cbc03d322cb1202382c9af350a8eccd1e701ef

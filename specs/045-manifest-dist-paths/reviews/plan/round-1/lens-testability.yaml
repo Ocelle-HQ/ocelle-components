@@ -1,0 +1,150 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: testability
+# Checked against base f39fdb9 (reviews/plan/round-1/base.sha). node_modules is not installed in this checkout, so the
+# analyzer could not be run; every claim below is from reading the repository and the planning artefacts.
+findings:
+  - id: PLAN-TESTABILITY-1-001
+    severity: 3
+    title: "The FR-013 packed-package test passes vacuously on main, so it cannot be red and does not prove SC-001"
+    evidence:
+      - artifact: "plan.md § Phase 1 Red: \"build, `pnpm pack --dry-run --json`, then every `dist/` path of the committed manifest is in the packed list. It fails on main because the committed manifest names `src/`.\" research.md § R-07 says the same."
+      - code: "grep -c '\"dist/' packages/elements/custom-elements.json -> 0. On main the set of `dist/` paths is empty, so \"every dist/ path is in the packed list\" holds trivially and the test passes."
+      - artifact: "spec.md § SC-001: \"52 modules, 64 existing exports, 75 `inheritedFrom` references and 5 superclass references today ... A test over the built package shows it.\""
+    claim: |
+      As planned, the test only checks the `dist/` paths it finds. On main it finds none, so it passes. The plan's red
+      claim is false, and Principle VIII's "proven against the old code" check (tdd-check.sh step 2) would report that
+      the phase's final tests pass on the base. The test would also stay green if a later regression wrote `src/` or
+      `./x.ts` references again, because it never looks at references outside `dist/`. That is the drift FR-013 exists
+      to stop. Nor can it show SC-001's counts, which the spec says this test shows.
+    remedies:
+      - "Change the FR-013 test to collect every module path and every `{ module }` reference without `package` from the committed manifest. Assert that each one starts with `dist/` and is in the packed list. Pin the counts: 52 module paths, 52 own-class exports, 12 re-exports, 52 definition exports, 75 `inheritedFrom`, 5 superclass, and 47 `lit` package references unchanged. On main this fails on the first assertion because of the missing behaviour. Correct the red claim in plan.md and research.md R-07 to match."
+
+  - id: PLAN-TESTABILITY-1-002
+    severity: 3
+    title: "The plan does not list the existing tests keyed on `src/` paths. Some will break, and some will pass vacuously"
+    evidence:
+      - code: "packages/elements/test/node/manifest.test.ts:1287-1304 \"publishes no src/overlay.ts module\" filters `path === \"src/overlay.ts\"` and expects []. After FR-001 no path is `src/…`, so that half of the test passes whatever the generator does with the internal base, even if `dist/overlay.js` were published."
+      - code: "packages/elements/test/node/manifest.test.ts: 162 lines mention `src/`. Examples: the `declared(path)` helper at :437 finds modules by path, the generate tests at :263-400 assert `paths: [\"src/ocelle-alpha.ts\", …]` and `superclass: { module: \"/src/form-control.ts\" }`, the 52-path list starts at :476, :1688 asserts `exported: eventModule?.exports?.map(name)`, which gains the definition export, and :189-203 pins that inheritedFrom and superclass are kept \"as given\". That last test is the opposite of FR-002."
+      - code: "gates/test/manifest.test.ts:80 `iconOf` finds `path === \"src/ocelle-icon.ts\"`, so it throws after regeneration. :255-280 `manifestFindings` fixtures use `path: \"src/ocelle-plant.ts\"`, so the contract's throwing `sourcePath` breaks every no-description expectation. :22-31 `fullManifestOverlays` must gain `fail-source-path` and `fail-no-definition`, or the `toEqual` on the preflight receipt at :190-208 fails because two new full overlays have appeared."
+      - code: "packages/elements/test/node/readme.test.ts:1145 finds `path === \"src/ocelle-step-indicator.ts\"` in the committed manifest."
+      - artifact: "plan.md § Project structure lists gates/test/manifest.test.ts as \"gate unit test (changed)\" with one new test, and says nothing of readme.test.ts. plan.md § Phase 1 lists only new tests."
+    claim: |
+      Principle VIII lets a pinned test change only when it is replaced by a stricter one, with the reason recorded. The
+      plan has no inventory of the existing assertions that FR-001, FR-002 and FR-004 invalidate. Two risks follow.
+      Negative assertions keyed on `src/` paths, such as the overlay-exclusion test, become vacuous with no failure to
+      prompt a fix, so the internal-base exclusion would lose its only repository-level proof. The many lookups that
+      break will be "fixed" ad hoc in the red commit. In those fixes it is easy to loosen an assertion, for example to
+      a `?.` lookup that yields undefined, or to supply `exists = () => true` everywhere. Nobody would see the change,
+      because the plan never says what each test asserts afterwards.
+    remedies:
+      - "Add an inventory to plan.md Phase 1 and Phase 2. For each existing test or helper keyed on a `src/` path or an exact exports list, give the file:line, its new expected value (`dist/…`, definition export appended), and the recorded reason for the change. Make negative assertions form-independent: no module whose path maps to an internal base, in either `src/overlay.ts` or `dist/overlay.js` form, and no declaration `OcelleOverlay`. Add `fail-source-path` and `fail-no-definition` to `fullManifestOverlays` in gates/test/manifest.test.ts, so the fast `manifest Plant overlays` test also proves them. List readme.test.ts:1145 as changed."
+
+  - id: PLAN-TESTABILITY-1-003
+    severity: 3
+    title: "The planned shippedPath error tests cannot tell its rejection branches apart, so mutants in the outside and non-.ts checks survive"
+    evidence:
+      - artifact: "plan.md § Phase 1 Red: \"errors for `../outside.ts`, a missing source and a non-`.ts` reference, each message naming the reference and its module\". contracts/manifest-paths.md: throws \"`Error` with a message that names `reference` and `from`\". There is one message shape for all three causes."
+      - artifact: "research.md § R-02: the three rejection rules (not under `src/`, not `.ts`, source missing) all reach the same `Error`. Existence comes from an injected predicate."
+      - artifact: "plan.md § Phase 1 Red: subdirectory case \"`./sub/x.ts` from `src/a.ts` → `dist/sub/x.js`\". plan.md § Risks names only \"the `./` handling when `from` is at the root\"."
+    claim: |
+      Take a fixture predicate that answers false for `outside.ts` and for `src/x.js`, which is the natural fixture. A
+      mutant that removes the outside-`src/` check, or the `.ts` check, still throws, now from the existence check, with
+      a message that also names the reference and module. The test passes. Each surviving mutant blocks the review under
+      Principle VIII. The same holds in reverse for the existence check if the outside fixture is tested first.
+      Separately, every planned `./` fixture has `from` directly in `src/`, so `dirname(from)` and the constant `src`
+      give the same result. FR-002's "resolved against the referring module's directory" is not distinguished by any
+      test, and the plan's own risk note is left unaddressed.
+    remedies:
+      - "Give each rejection cause its own message, for example \"… resolves outside packages/elements/src\", \"… is not a .ts source\" and \"… names no source file\", and say so in the contract. In the outside and non-`.ts` unit tests, use a predicate that answers true for every path, so only the rule under test can reject. Assert the exact message. Add a fixture with `from` in a subdirectory (`./x.ts` from `src/sub/a.ts` → `dist/sub/x.js`, and `../b.ts` from `src/sub/a.ts` → `dist/b.js`) so that resolving against `src/` instead of `dirname(from)` is killed."
+
+  - id: PLAN-TESTABILITY-1-004
+    severity: 2
+    title: "The new plants are under-specified: break-outside-reference has two causes at once and no pinned cause, and the fail plants name a module that does not exist"
+    evidence:
+      - artifact: "contracts/manifest-paths.md § Plants: `break-outside-reference` | error: \"cause names the reference\" | \"`src/ocelle-plant.ts` re-exports a type from `../outside.ts`\". The tree is not said to contain `packages/elements/outside.ts`."
+      - code: "gates/lib/plant-judge.ts:333-334: an error plant passes when any stderr line `includes(cause)`. A short cause such as `manifest: could not run` or `../outside.ts` is matched by other exit-2 paths, including a missing-source message that echoes the reference."
+      - artifact: "contracts/manifest-paths.md: `fail-source-path` tree \"regenerated copy with one module path put back to `src/ocelle-plant.ts`\". `fail-no-definition`: \"its definition export removed\"."
+      - code: "packages/elements/src/ocelle-plant.ts does not exist, and `grep -c ocelle-plant packages/elements/custom-elements.json` gives 0. Only plants that add `tree/packages/elements/src/ocelle-plant.ts` (the fail-undescribed-* plants) have that module."
+    claim: |
+      With no `outside.ts` in the tree, `../outside.ts` is both outside `src/` and missing. The plant then passes whichever
+      check fires, and an implementation that drops the outside rule entirely still passes the plant. The cause is not
+      written down, so the plant may prove only "some exit 2", which is the vacuous-gate pattern the plant is meant to
+      exclude. The two fail plants refer to an `ocelle-plant` module that their trees, as described, do not supply.
+    remedies:
+      - "Contract table: the `break-outside-reference` tree adds `packages/elements/outside.ts`, which exists, so only the outside rule can fire. Its plant.json `cause` is the full line `manifest: could not run: <exact outside-rule message naming ../outside.ts and src/ocelle-plant.ts>`. `fail-source-path` and `fail-no-definition` each either add `src/ocelle-plant.ts` to their tree or name a real module (for example `dist/ocelle-icon.js` → `src/ocelle-icon.ts`), and the contract says which."
+
+  - id: PLAN-TESTABILITY-1-005
+    severity: 2
+    title: "No test runs the real generate() wiring for a missing source file, and the contract's \"rejects the promise\" is not true of today's generate()"
+    evidence:
+      - artifact: "contracts/manifest-paths.md: \"`generate(root)` passes `exists = (source) => existsSync(join(root, \"packages/elements\", source))`. A thrown mapping error rejects the promise.\" plan.md Phase 1 tests the missing case only through `shippedPath` with a fixture predicate. The only plant for FR-003 is the outside case."
+      - code: "packages/elements/scripts/manifest.ts:132-143: `generate` is not `async`, and `normalise` runs inside `Promise.resolve(normalise(...))`, so a throw from `normalise` escapes synchronously instead of rejecting. `await expect(generate(root)).rejects…` would then fail with the thrown error, not on the assertion."
+    claim: |
+      FR-003's missing-file rule depends on the real predicate in `generate()`. A wiring slip passes every planned test:
+      a wrong base directory that still finds the repository files, or a predicate that never fails. Every real
+      reference exists, and the unit tests inject their own predicate. The contract also states promise rejection,
+      which the current function shape does not give and no planned test checks.
+    remedies:
+      - "Add a generate() temp-tree test in test/node/manifest.test.ts, using the existing `root()` helper. An element re-exports a type from `./missing.ts`, which is absent from the tree, and the test asserts `await expect(generate(dir)).rejects.toThrow(<exact missing-source message>)`. A twin test with `missing.ts` present must resolve to `dist/missing.js`. State in the contract that generate() is async, or catches, so the error is a rejection."
+
+  - id: PLAN-TESTABILITY-1-006
+    severity: 2
+    title: "The red step relies on missing exports and a missing parameter, the wrong reason under the story workflow, and the plan has no scaffold"
+    evidence:
+      - artifact: "plan.md § Phase 1 Red: \"All of these fail on main: the functions are missing, or paths are `src/`.\" The red tests call `shippedPath`, `sourcePath` and `normalise(raw, names, exists)`, none of which exist."
+      - code: "tooling/speckit/extensions/story/commands/speckit.story.implement.md:31-35, step 4: a scaffold with exported signatures and no behaviour comes before the red commit, because \"Without it, red tests would fail on a missing module, which is the wrong reason.\" tdd-check.sh step 3 runs the final tests against the scaffold to show they test behaviour."
+      - artifact: "constitution.md § VIII: \"the failure MUST be the missing behaviour, not a syntax, import or setup error\"."
+    claim: |
+      On main, the new unit tests fail with \"shippedPath is not a function\" or a type error, not on an assertion. That
+      does not show that the tests can catch wrong behaviour. A test that called the function and asserted nothing
+      useful would be \"red\" in the same way. The plan names no scaffold commit, so tdd-check step 3 has nothing to run
+      against.
+    remedies:
+      - "Add a Phase 1 scaffold commit to the plan. In `scripts/manifest.ts`, export `shippedPath` and `sourcePath` with the contract signatures, each throwing `not implemented`, and give `normalise` the `exists` parameter, ignored. Nothing else is wired. The red tests then fail on their assertions against the scaffold and the base. Change the red claim to say so."
+
+  - id: PLAN-TESTABILITY-1-007
+    severity: 2
+    title: "The byte-identity repository test, and the 52-module count, cannot fail on main, yet the plan lists them as red"
+    evidence:
+      - artifact: "plan.md § Phase 1 Red, repository tests: \"52 modules …\" and \"two runs serialise byte-identically\", followed by \"All of these fail on main\"."
+      - code: "packages/elements/scripts/manifest.ts:105-115: main's output is already deterministic, with modules sorted by code point and keys sorted, and main already has 52 modules (manifest.test.ts:476-527 pins them). Two in-process runs are identical on main, so the test passes before the change."
+      - artifact: "spec.md US2 scenario 3: byte-identical \"including the order of each module's exports\". FR-006 places definition exports after the analyzer's exports."
+    claim: |
+      As planned, the determinism test passes before and after the change. It is not red and it does not check the new
+      ordering rule. If it is counted among the phase's red tests, the red evidence overstates what was proven, and the
+      FR-006 export order on the real source has no test that can fail.
+    remedies:
+      - "Keep the two-run comparison, but record it as an existing characterisation that is not red, with the reason. Add a repository assertion that fails on main: the exact exports of `dist/ocelle-icon.js` in order, `[js OcelleIcon, js IconName → dist/icons.js, custom-element-definition ocelle-icon]`, and the same for `dist/ocelle-workflow-canvas.js` with its 11 type re-exports before the definition export."
+
+  - id: PLAN-TESTABILITY-1-008
+    severity: 2
+    title: "Phase 3 claims a no-behaviour exemption, but the repository pins changelog and README statements with tests"
+    evidence:
+      - artifact: "plan.md § Phase 3: \"Documentation (no behaviour; exemption stated in its review)\". The README test is updated only \"if `test/node/readme.test.ts` pins that paragraph ... in the same commit\"."
+      - code: "packages/elements/test/node/changelog.test.ts:21-30 asserts statements under `## Unreleased` with `toContain(flat(statement))`. packages/elements/test/node/readme.test.ts:66-85 pins README statements one by one, including the Manifest statement at :83."
+      - artifact: "constitution.md § VIII Exemption: a unit may skip red \"only if its review states why no test could fail for it\"."
+    claim: |
+      A test can fail here, and the repository already writes such tests for changelog and README surface statements. So
+      the exemption's condition is not met. FR-011 states specific content: MINOR, definition exports, `dist/` paths.
+      Without a red test, that content is unchecked. Updating a pinned expectation \"in the same commit\" as the README
+      edit would also break the tests-only red commit rule.
+    remedies:
+      - "Make Phase 3 test-first. A red commit adds the FR-011 changelog statement to changelog.test.ts and the new Manifest sentence to readme.test.ts. A green commit then edits CHANGELOG.md and README.md. Remove the exemption wording."
+
+  - id: PLAN-TESTABILITY-1-009
+    severity: 1
+    title: "Plant inventory and quickstart facts that do not match the repository"
+    evidence:
+      - code: "ls -d gates/plants/manifest/fail-undescribed-* | wc -l gives 6 (attribute, css-part, css-property, event, property, slot). spec.md:92, spec.md:144 and research.md:45 say \"seven\"."
+      - code: "find gates/plants -path '*packages/elements/custom-elements.json': there is no copy in `manifest/fail-stale-property`, and there is one in `manifest/break-not-json`, which is deliberately not JSON. research.md § R-06 lists fail-stale-property among the plants whose planted difference is re-applied to a regenerated copy, and counts break-not-json among the \"9 copies\" to regenerate."
+      - code: "gates/bin/plants.ts:260-273 accepts `--affected`, `--list`, `--plan`, `--shard`, `--verdict` and `--skip-container`, and has no `--only`. quickstart.md step 5 uses `gate:plants -- --only manifest/`."
+    claim: |
+      These wrong counts and names point the implementer and reviewer at the wrong plants. Regenerating break-not-json's
+      copy would break that plant. Looking for a fail-stale-property copy that does not exist wastes a step. A reviewer
+      who checks \"seven\" location-pinned plants will find six. The quickstart step runs every plant, or fails, instead
+      of selecting the manifest ones.
+    remedies:
+      - "Correct \"seven\" to \"six\" in spec.md and research.md. In R-06, list the 8 manifest copies to regenerate (excluding break-not-json, which stays non-JSON) and drop fail-stale-property from the re-apply list. In quickstart step 5, use `pnpm run gate:plants -- --affected <base> --list` or name the real selection mechanism."

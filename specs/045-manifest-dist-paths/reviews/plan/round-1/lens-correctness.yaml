@@ -1,0 +1,97 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: correctness
+findings:
+  - id: PLAN-CORRECTNESS-1-001
+    severity: 3
+    title: "Regenerating the three style-lint plant manifests from their trees would destroy their planted declarations and flip their outcomes"
+    evidence:
+      - artifact: "research.md § R-06: \"Each copy is regenerated from its own plant tree with the new generator ... The `style-lint` gate reads only `cssProperties` ..., so those copies are refreshed only for consistency\"; plan.md § Phase 2 Green: \"Regenerate each plant's manifest copy from its own tree ... That covers 9 `manifest` copies and 3 `style-lint` copies.\""
+      - code: "gates/plants/style-lint/{pass-element-property,fail-element-property-misspelt,element-property-clash}/tree/packages/elements/custom-elements.json are hand-written fixtures (schemaVersion \"2.1.0\", one module \"src/button.ts\", class OcelleButton) whose trees hold no element source (only src/x.css). pass-element-property and fail-element-property-misspelt depend on the declared `--ocelle-button-gap`; element-property-clash depends on the declared `--ocelle-space-2`."
+      - code: "probe: grep -c '\"--ocelle-space-2\"\\|\"--ocelle-button-gap\"' packages/elements/custom-elements.json -> 0. A regeneration from those trees yields the real 52-module manifest, which declares neither name."
+    claim: |
+      Following the plan would replace each fixture with the real manifest. pass-element-property would then fail
+      with an unknown-token finding. fail-element-property-misspelt would get its finding for a different reason or
+      lose it. element-property-clash would no longer error. That breaks FR-009 and SC-004. The spec's FR-009 limits
+      refreshing to plants "whose copy of the manifest must agree with a regeneration". These three never agree with
+      one: their `path` (`src/button.ts`) is not a real module, and the style-lint gate reads only `cssProperties`.
+      Their `src/` path is no defect for that gate.
+    remedies:
+      - "Strike the three style-lint copies from R-06 and plan.md § Phase 2 Green. State that they are synthetic fixtures for token-lists.ts, are left unchanged and are not regenerated. If a uniform shape is wanted, at most hand-edit `path` to `dist/button.js`. Keep their plant.json outcomes as the check."
+  - id: PLAN-CORRECTNESS-1-002
+    severity: 3
+    title: "The plan omits the existing tests that pin `src/` paths, the two-argument `normalise` and the overlay list; they break on green or on the new plants"
+    evidence:
+      - artifact: "plan.md § Phase 1 Red lists only new tests. § Phase 2 Red: \"`gates/test/manifest.test.ts`: a generated manifest with `dist/` paths gives the `no-description` location ...\". contracts/manifest-paths.md: \"`sourcePath(shipped)` ... throws for any other input\"; \"`normalise(raw, names, exists)` gains the `exists` predicate\"."
+      - code: "packages/elements/test/node/manifest.test.ts:116-133, 155-157, 190-201, 276-283 assert `src/…` module paths and `inheritedFrom`/`superclass` modules in the output of normalise() and generate(), and call normalise(raw, []) with two arguments."
+      - code: "gates/test/manifest.test.ts:79-83 iconOf() finds the module `src/ocelle-icon.ts` in the committed manifest (committed(), line 69), and the tests at lines 105-108 and 216 use it. After the regeneration the path is `dist/ocelle-icon.js`, so iconOf throws \"the manifest has no ocelle-icon declaration\"."
+      - code: "gates/test/manifest.test.ts:255-355 manifest() fixture has generated `path: \"src/ocelle-plant.ts\"` and expects the no-description location `packages/elements/src/ocelle-plant.ts`. With the gate calling sourcePath(element.path) and sourcePath throwing for non-`dist/` input, manifestFindings throws on all six of those tests."
+      - code: "gates/test/manifest.test.ts:22-31 pins `fullManifestOverlays` (8 names). The test at line 181 compares it with what tooling/speckit/bin/component-preflight.ts discovers: every non-error plant with tree/packages/elements/custom-elements.json (component-preflight.ts:71-77, 150-156). The new `fail-source-path` and `fail-no-definition` are such overlays, so that test fails unless the list gains them."
+    claim: |
+      The project-structure list says gates/test/manifest.test.ts changes, but the plan only adds one test to it.
+      About a dozen existing assertions in the two test files contradict the new contract and must be rewritten. The
+      plan does not say which commit rewrites them. Constitution VIII needs that stated. If the red commit does not
+      update them, the green commit must change the meaning of existing tests, which VIII forbids ("Green, without
+      touching the tests' meaning"). If the plan leaves them out, the green run fails. The `fullManifestOverlays`
+      pin is a second count pin, like the plant-runner pin the plan does name. Leaving it out makes Phase 2 red for
+      the wrong reason.
+    remedies:
+      - "Add to Phase 1 Red: rewrite the existing normalise/generate assertions in packages/elements/test/node/manifest.test.ts to the `dist/` form and the three-argument normalise, in the tests-only red commit. Add to Phase 2 Red: move gates/test/manifest.test.ts fixtures and iconOf() to `dist/` paths, and add `fail-source-path` and `fail-no-definition` to `fullManifestOverlays`. List both files under Project structure as changed beyond the new tests."
+      - "Alternatively, make sourcePath() pass a non-`dist/` path through unchanged instead of throwing, so that the gate's fixture tests keep `src/` input. Record that in the contract, but iconOf() and `fullManifestOverlays` still need the edits above."
+  - id: PLAN-CORRECTNESS-1-003
+    severity: 2
+    title: "The plant inventory in research R-06 and the contract does not match the repository"
+    evidence:
+      - artifact: "contracts/manifest-paths.md § Plants: \"existing 13 | unchanged | copies regenerated\"; research.md § R-06: \"(9 copies) ... re-applied where the plant plants one (`pass-reordered`, `fail-lost-attribute`, `fail-stale-property`)\"; plan.md: \"That covers 9 `manifest` copies\"."
+      - code: "ls gates/plants/manifest -> 12 plants, not 13 (break-missing, break-not-json, fail-lost-attribute, fail-stale-property, six fail-undescribed-*, pass-reordered, pass-repository)."
+      - code: "Of the 9 tree copies, break-not-json/tree/packages/elements/custom-elements.json is the 2-byte text `{\\n`, which must stay invalid JSON and cannot be regenerated. fail-stale-property has no manifest copy: its tree holds only src/ocelle-icon.ts, and it relies on the configuration set's committed manifest."
+    claim: |
+      An implementer who follows R-06 literally would regenerate break-not-json into valid JSON, which turns its
+      `error` plant into a pass. They would also look for a planted difference in a copy that fail-stale-property
+      does not have. The plants that really need a regenerated copy are 8 overlays: fail-lost-attribute, the six
+      fail-undescribed-*, and pass-reordered. The repository also has a tool for exactly this:
+      `tooling/speckit/bin/component-preflight.ts manifest`. It reports each overlay's unexpected and missing
+      findings ("Update the overlay against the candidate while preserving its intended defect"). The plan does not
+      use it.
+    remedies:
+      - "Correct R-06, the contract and Phase 2 to: 12 existing plants; 8 full overlays regenerated (fail-lost-attribute and pass-reordered with their planted difference re-applied, and the six fail-undescribed-* from their own tree); break-not-json and the three copy-less plants unchanged. Name the component-preflight `manifest` run as the check that each overlay keeps only its intended finding."
+  - id: PLAN-CORRECTNESS-1-004
+    severity: 2
+    title: "The spec and research count seven fail-undescribed-* plants; the repository has six"
+    evidence:
+      - artifact: "spec.md US3 scenario 5 and FR-008a: \"The seven `fail-undescribed-*` plants keep their expected location unchanged\"; research.md § R-04: \"The seven `fail-undescribed-*` plants' `plant.json` stay unchanged.\""
+      - code: "ls -d gates/plants/manifest/fail-undescribed-* | wc -l -> 6 (attribute, css-part, css-property, event, property, slot), matching the six kinds in gates/bin/manifest.ts:20-27."
+    claim: |
+      A requirement and an acceptance scenario state a count the repository contradicts. A reviewer or a
+      verification step that checks "seven" will either look for a plant that does not exist or conclude one was
+      deleted.
+    remedies:
+      - "Change \"seven\" to \"six\" in spec.md (US3 scenario 5, FR-008a) and research.md R-04."
+  - id: PLAN-CORRECTNESS-1-005
+    severity: 2
+    title: "The trees of the new `fail-source-path` and `fail-no-definition` plants are underspecified; read literally, they give extra findings or point at a module that does not exist"
+    evidence:
+      - artifact: "contracts/manifest-paths.md § Plants: \"fail-source-path ... fail: one `stale` ... regenerated copy with one module path put back to `src/ocelle-plant.ts`\"; \"fail-no-definition ... regenerated copy with its definition export removed\"."
+      - code: "The configuration set copies packages/elements/src from the repository (gates/lib/plant-repo.ts:63-73), and the repository has no src/ocelle-plant.ts. The only plants that add one are the fail-undescribed-* plants, whose ocelle-plant.ts has undescribed members (e.g. fail-undescribed-slot's `@slot icon` with no description) and so yields a no-description finding."
+    claim: |
+      The plant's expected outcome is exactly one `stale` finding. That needs the tree to add an ocelle-plant.ts
+      whose members are all described, or else to rewrite a real module's path. The contract says neither, and
+      "its definition export" has no referent. If a fail-undescribed tree is reused, the result is one stale plus
+      a no-description finding, and the plant fails its expectation. If no ocelle-plant.ts is added, the
+      regenerated copy has no `src/ocelle-plant.ts` module to put back.
+    remedies:
+      - "State each tree: either (a) the full regenerated repository manifest with one real module (e.g. `dist/ocelle-icon.js`) rewritten to `src/ocelle-icon.ts`, and the `ocelle-icon` definition export removed, with no source file; or (b) a fully described `src/ocelle-plant.ts` plus its regenerated copy, then the one planted change. Give the exact expected finding message, \"the committed manifest differs from the generated manifest\"."
+  - id: PLAN-CORRECTNESS-1-006
+    severity: 1
+    title: "The contract says a mapping error rejects generate()'s promise, but generate() is not async, so a throw from normalise() escapes synchronously"
+    evidence:
+      - artifact: "contracts/manifest-paths.md: \"`generate(root)` passes `exists = ...`. A thrown mapping error rejects the promise.\""
+      - code: "packages/elements/scripts/manifest.ts generate() is a plain function that ends `return Promise.resolve(normalise(raw, ...))`. A throw inside normalise() is thrown by generate() itself before any promise exists."
+    claim: |
+      The gate is unaffected because it awaits inside a try. A unit test written to the contract, such as
+      `await expect(generate(root)).rejects.toThrow(...)`, would instead error with an uncaught throw. The plan
+      should name the change that makes the contract hold.
+    remedies:
+      - "Add to the contract: generate() becomes `async`, or wraps normalise() so a mapping Error becomes a rejection, and a unit test asserts the rejection over a temporary root."

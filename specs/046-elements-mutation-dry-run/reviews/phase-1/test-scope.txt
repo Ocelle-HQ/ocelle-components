@@ -1,0 +1,2 @@
+# The hosted fixture and pinned diff headers are consumed only by this comparator suite.
+gates/test/mutation-compact-shadow.test.ts

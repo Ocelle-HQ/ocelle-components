@@ -1,6 +1,9 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { judgePlant, parsePlant, plantArgs, plants } from "../bin/plants.ts";
+import { judgePlant, parsePlant, plantArgs, plants, run } from "../bin/plants.ts";
 import type { Plant, PlantRun, PlantTools } from "../bin/plants.ts";
 import type { Context, Io } from "../lib/cli.ts";
 import type { Gate } from "../lib/registry.ts";
@@ -12,6 +15,8 @@ import type { Gate } from "../lib/registry.ts";
 // gate runs are recorded results. The tests assert the job's exit code and output.
 const registryText = readFileSync(new URL("fixtures/registry/gates.json", import.meta.url), "utf8");
 const workflow = readFileSync(new URL("fixtures/registry/ci.yml", import.meta.url), "utf8");
+const contract = readFileSync(new URL("fixtures/registry/ci-checks.md", import.meta.url), "utf8");
+const contractPath = "specs/001-repository-foundation/contracts/ci-checks.md";
 const gateIds = (JSON.parse(registryText) as { id: string }[]).map((gate) => gate.id);
 
 const failPlant = (location: string, rule: string, message?: string): string =>
@@ -25,6 +30,7 @@ function world(): Map<string, string> {
   const files = new Map<string, string>([
     ["gates/gates.json", registryText],
     [".github/workflows/ci.yml", workflow],
+    [contractPath, contract],
   ]);
   for (const id of gateIds) {
     files.set(`gates/plants/${id}/fail-basic/plant.json`, failPlant("packages/tokens/src/x.ts:1", "rule-a", "planted"));
@@ -41,6 +47,8 @@ function world(): Map<string, string> {
   files.set("gates/plants/plants/matching/plant.json", passPlant);
   files.set("gates/plants/plants/matching/gates.json", registryText);
   files.set("gates/plants/plants/matching/ci.yml", workflow);
+  files.set("gates/plants/plants/matching/ci-checks.md", contract);
+  files.set("gates/plants/plants/pass-matching/ci-checks.md", contract);
   return files;
 }
 
@@ -1029,6 +1037,26 @@ describe("plants: plant times and shards (plan decisions 23 and 24)", () => {
     });
   });
 
+  it("--verdict rejects a stale live contract even with complete passing reports", async () => {
+    const files = sharded();
+    files.set(contractPath, contract.replace("Required check names: 19", "Required check names: 15"));
+    const run = await shardJob(files, ["--verdict", "dir"], { reports: reports(...complete()) });
+    expect({ code: run.code, out: run.out, err: run.err, ran: run.ran, read: run.read }).toEqual({
+      code: 1,
+      out: [`${contractPath}: plants: contract-required-count: Required check names is 15, expected 19`, "plants: 1 problem in 62 plants"],
+      err: [], ran: [], read: ["dir"],
+    });
+  });
+
+  it("--verdict reports exit 2 for an unreadable live contract and runs no plant", async () => {
+    const files = sharded();
+    files.delete(contractPath);
+    const run = await shardJob(files, ["--verdict", "dir"], { reports: reports(...complete()) });
+    expect({ code: run.code, out: run.out, err: run.err, ran: run.ran }).toEqual({
+      code: 2, out: [], err: [`plants: could not run: ${contractPath} is missing; restore it from git`], ran: [],
+    });
+  });
+
   it("--verdict exits 2 naming a shard with no report", async () => {
     const run = await shardJob(sharded(), ["--verdict", "dir"], { reports: reports(...complete().filter((one) => one.shard !== 3)) });
     expect({ code: run.code, out: run.out, err: run.err }).toEqual({ code: 2, out: [], err: ["plants: could not run: shard 3 of 13 reported no result"] });
@@ -1321,4 +1349,67 @@ describe("plants: --affected <base> (op 016)", () => {
     expect(await affectedJob(world(), ["--affected", "no-such-ref"], { cause })).toEqual({ code: 2, out: [], err: [`plants: could not run: ${cause}`], ran: [], asked: ["no-such-ref"] });
     expect(await affectedJob(world(), ["--affected", "abc123"], undefined)).toEqual({ code: 2, out: [], err: ["plants: could not run: --affected needs git to read the changed paths"], ran: [], asked: [] });
   });
+});
+
+it("op 059 lists actual regular-file comparisons and conservatively falls back through the native entry", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ocelle-affected-in-process-"));
+  const file = (path: string, data: string): void => {
+    const full = join(root, path);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, data);
+  };
+  const git = (...args: string[]): string => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: root, encoding: "utf8" });
+  const listing = async (base: string) => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await run(["--root", root, "--affected", base, "--list"], { cwd: root, env: process.env, out: (line) => out.push(line), err: (line) => err.push(line) });
+    return { code, out, err };
+  };
+  const listed = (selected: number, err: string[] = []) => ({
+    code: 0, out: [`plants: affected since phase-base: ${String(selected)} of 56 plants selected, none judged (--list)`], err,
+  });
+  const full = (path: string) => listed(56, [`note: affected: every plant, by ${path} (not mapped)`]);
+  try {
+    for (const [path, data] of world()) file(path, data);
+    const manifest = '{"name":"ocelle-components","type":"module"}';
+    file("package.json", manifest);
+    file("vitest.config.ts", "export default {};\n");
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-qm", "affected input baseline");
+    git("tag", "phase-base");
+    expect(await listing("phase-base")).toEqual(listed(0));
+
+    file("package.json", '{"name":"ocelle-components","type":"module","description":"Library metadata"}');
+    git("add", "package.json");
+    file("vitest.config.ts", "export default {};\n// tracked configuration edit\n");
+    file("README.md", "Independent untracked documentation\n");
+    const canLocate = (path: string): boolean => {
+      if (process.platform !== "linux") return false;
+      const descriptor = openSync(join(root, path), "r");
+      try {
+        return readlinkSync(`/proc/self/fd/${String(descriptor)}`) === realpathSync(join(root, path));
+      } catch {
+        return false;
+      } finally {
+        closeSync(descriptor);
+      }
+    };
+    const hasManifest = canLocate("package.json");
+    const hasVitest = canLocate("vitest.config.ts");
+    const readers = ["typecheck", "lint", "unit-tests", "mutation"].flatMap((gate) => ["error", "fail", "pass"].map((kind) =>
+      `note: affected: ${gate}/${kind}-basic, by vitest.config.ts`));
+    const expected = !hasManifest ? full("package.json") : hasVitest ? listed(readers.length, readers) : full("vitest.config.ts");
+    expect(await listing("phase-base")).toEqual(expected);
+
+    rmSync(join(root, "vitest.config.ts"));
+    expect(await listing("phase-base")).toEqual(full(hasManifest ? "vitest.config.ts" : "package.json"));
+    file("package.json", "{incomplete json");
+    expect(await listing("phase-base")).toEqual(full("package.json"));
+    expect(await listing("missing-base")).toEqual({
+      code: 2, out: [], err: ["plants: could not run: --affected missing-base does not resolve to a commit; pass the phase's base.sha"],
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

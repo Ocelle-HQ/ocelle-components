@@ -23,9 +23,14 @@ describe("manifest gate in a plant tree", () => {
   );
 });
 
-const grandOrigin = { module: "src/chain/grand.ts", name: "Grand" };
+// The analyzer writes `src/` and `/src/` module references (the raw CLI tests below); the generator now writes the shipped
+// `dist/` files, which the committed manifest of the gate carries (specs/045-manifest-dist-paths; the generator now writes
+// dist/ paths), and a `custom-element-definition` export per element.
+const rawModules = { chainGrand: "src/chain/grand.ts", formControl: "src/form-control.ts", formControlSuperclass: "/src/form-control.ts", helpersGrand: "src/helpers/grand.ts" };
+const shippedModules = { chainGrand: "dist/chain/grand.js", formControl: "dist/form-control.js", formControlSuperclass: "dist/form-control.js", helpersGrand: "dist/helpers/grand.js" };
 
-function expectedDeclaration() {
+function expectedDeclaration(modules = shippedModules) {
+  const grandOrigin = { module: modules.chainGrand, name: "Grand" };
   const grand = { name: "grand", description: "The grand property.", type: { text: "string" }, inheritedFrom: grandOrigin };
   return {
     name: "Chain",
@@ -33,10 +38,10 @@ function expectedDeclaration() {
     tagName: "ocelle-chain",
     customElement: true,
     description: "The chain.",
-    superclass: { module: "/src/form-control.ts", name: "Middle" },
+    superclass: { module: modules.formControlSuperclass, name: "Middle" },
     attributes: [{ ...grand, fieldName: "grand" }],
     members: [
-      { name: "middle", kind: "field", description: "The middle property.", type: { text: "string" }, inheritedFrom: { module: "src/form-control.ts", name: "Middle" } },
+      { name: "middle", kind: "field", description: "The middle property.", type: { text: "string" }, inheritedFrom: { module: modules.formControl, name: "Middle" } },
       { ...grand, kind: "field", privacy: "public", attribute: "grand", reflects: true },
     ],
     events: [{ name: "grand-changed", description: "The grand event.", type: { text: "CustomEvent<string>" }, inheritedFrom: grandOrigin }],
@@ -77,7 +82,7 @@ export class Grand extends LitElement {
 }
 
 function writeExpected(root: string, declaration: { readonly name: string; readonly tagName: string } & Record<string, unknown>): void {
-  const path = `src/${declaration.tagName}.ts`;
+  const path = `dist/${declaration.tagName}.js`;
   const expected = {
     schemaVersion: "1.0.0",
     readme: "",
@@ -85,7 +90,10 @@ function writeExpected(root: string, declaration: { readonly name: string; reado
       kind: "javascript-module",
       path,
       declarations: [declaration],
-      exports: [{ kind: "js", name: declaration.name, declaration: { name: declaration.name, module: path } }],
+      exports: [
+        { kind: "js", name: declaration.name, declaration: { name: declaration.name, module: path } },
+        { kind: "custom-element-definition", name: declaration.tagName, declaration: { name: declaration.name, module: path } },
+      ],
     }],
   };
   writeFileSync(join(root, "packages/elements/custom-elements.json"), JSON.stringify(expected));
@@ -150,7 +158,7 @@ describe("manifest gate with two internal superclass levels", () => {
   it("records the same transitive origins through the configured raw analyzer CLI", async () => {
     const root = chainRoot();
     const raw = await analyseRaw(root);
-    const expected = expectedDeclaration();
+    const expected = expectedDeclaration(rawModules);
     expect(raw.modules.find(({ path }) => path === "src/ocelle-chain.ts")?.declarations[0]).toMatchObject({
       members: expected.members,
       attributes: expected.attributes,
@@ -182,7 +190,7 @@ export class Middle extends Grand {
   label: string = "far";
 }
 `);
-  const path = "src/ocelle-review.ts";
+  const path = "dist/ocelle-review.js";
   writeFileSync(join(pkg, "custom-elements.json"), JSON.stringify({
     schemaVersion: "1.0.0",
     readme: "",
@@ -195,7 +203,7 @@ export class Middle extends Grand {
         tagName: "ocelle-review",
         customElement: true,
         description: "Review element.",
-        superclass: { name: "Middle", module: "/src/form-control.ts" },
+        superclass: { name: "Middle", module: shippedModules.formControlSuperclass },
         members: [{
           name: "label",
           kind: "field",
@@ -210,7 +218,10 @@ export class Middle extends Grand {
         cssParts: [],
         cssProperties: [],
       }],
-      exports: [{ kind: "js", name: "Review", declaration: { name: "Review", module: path } }],
+      exports: [
+        { kind: "js", name: "Review", declaration: { name: "Review", module: path } },
+        { kind: "custom-element-definition", name: "ocelle-review", declaration: { name: "Review", module: path } },
+      ],
     }],
   }));
   return root;
@@ -218,12 +229,12 @@ export class Middle extends Grand {
 
 describe("manifest gate with an overridden inherited field", () => {
   it("accepts an override attributed to the nearest class", async () => {
-    const fixture = overrideRoot({ name: "Middle", module: "src/form-control.ts" });
+    const fixture = overrideRoot({ name: "Middle", module: shippedModules.formControl });
     expect(await checkChain(fixture)).toEqual({ code: 0, stdout: ["manifest: 1 element checked, no finding"], stderr: [] });
   });
 
   it("reports the stale property when only the override's origin is wrong", async () => {
-    const fixture = overrideRoot({ name: "Grand", module: "src/helpers/grand.ts" });
+    const fixture = overrideRoot({ name: "Grand", module: shippedModules.helpersGrand });
     const checked = await checkChain(fixture);
     expect(checked).toEqual({
       code: 1,
@@ -236,8 +247,8 @@ describe("manifest gate with an overridden inherited field", () => {
   });
 });
 
-const middleOwner = { name: "Middle", module: "src/form-control.ts" };
-const deeperOwner = { name: "Grand", module: "src/helpers/grand.ts" };
+const middleOwner = { name: "Middle", module: shippedModules.formControl };
+const deeperOwner = { name: "Grand", module: shippedModules.helpersGrand };
 
 function documentedOverrideRoot(): string {
   const source = tempDir("manifest-documented-override");
@@ -271,17 +282,17 @@ export class Grand {
   return source;
 }
 
-function expectedDocumentedOverride(documentationOwner = middleOwner) {
+function expectedDocumentedOverride(documentationOwner = middleOwner, middle = middleOwner, superclassModule = shippedModules.formControlSuperclass) {
   return {
     name: "Review",
     kind: "class",
     tagName: "ocelle-review",
     customElement: true,
     description: "Review element.",
-    superclass: { name: "Middle", module: "/src/form-control.ts" },
+    superclass: { name: "Middle", module: superclassModule },
     members: [{
       kind: "field", name: "label", description: "The nearest field.", type: { text: "string" },
-      default: '"near"', inheritedFrom: middleOwner,
+      default: '"near"', inheritedFrom: middle,
     }],
     attributes: [{ name: "display-label", description: "The nearest attribute.", type: { text: "string" }, inheritedFrom: documentationOwner }],
     events: [{ name: "label-changed", description: "The nearest event.", type: { text: "CustomEvent<string>" }, inheritedFrom: documentationOwner }],
@@ -306,7 +317,8 @@ describe("manifest provenance when internal bases document the same names", () =
 
   it("retains the internal modules and resolves all three rows through the configured raw CLI", async () => {
     const raw = await analyseRaw(documentedOverrideRoot());
-    const { members, attributes, events, superclass } = expectedDocumentedOverride();
+    const rawMiddle = { name: "Middle", module: rawModules.formControl };
+    const { members, attributes, events, superclass } = expectedDocumentedOverride(rawMiddle, rawMiddle, rawModules.formControlSuperclass);
     expect(raw.modules.map(({ path }) => path).sort()).toEqual([
       "src/form-control.ts", "src/helpers/grand.ts", "src/ocelle-review.ts",
     ]);

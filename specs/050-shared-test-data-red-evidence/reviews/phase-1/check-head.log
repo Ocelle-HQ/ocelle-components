@@ -1,0 +1,8 @@
+{"mode":"head","revision":"4841ac5ecba3b1e6149b39df63d40c79da220303","input":"f9a8be8904bb75b2460072d7d59dee3b987c50f774114a205c0f605aa7ace061","selected":[{"project":"gates-integration","file":"gates/test/integration/story-replay-setup.test.ts"},{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-causal-boundaries.test.ts"},{"project":"gates","file":"gates/test/story-causal-replay.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"},{"project":"gates","file":"gates/test/story-runner-options.test.ts"},{"project":"gates","file":"gates/test/story-selection.test.ts"},{"project":"gates","file":"gates/test/story-snapshot.test.ts"},{"project":"gates","file":"gates/test/story-system-git.test.ts"},{"project":"gates","file":"gates/test/test-evidence.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":494.741}
+fatal: path 'specs/001-answer/reviews/phase-1/test-scope.txt' does not exist in '8607c0afc96517a59c3b39f936ec4193b7e74b7e'
+Switched to a new branch 'feature'
+Switched to a new branch 'upstream'
+Switched to branch 'feature'
+Switched to a new branch 'future-main'
+HEAD is now at e609ae2 advance the shared main history
+HEAD is now at f27423e local criss-cross merge

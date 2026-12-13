@@ -1,0 +1,12 @@
+packages/elements/test/top-bar.test.ts
+packages/elements/test/app-shell-actions.test.ts
+packages/elements/test/app-shell-reflow.test.ts
+packages/elements/test/browser/app-shell.test.ts
+implementation-story storybook/stories/top-bar.stories.ts
+implementation-story storybook/stories/app-shell.stories.ts
+gates/test/integration/axe.test.ts
+gates/test/integration/plant-repo.test.ts
+gates/test/integration/storybook-build.test.ts
+gates/test/integration/visual-capture.test.ts
+gates/test/integration/visual-findings.test.ts
+gates/test/integration/visual.test.ts
