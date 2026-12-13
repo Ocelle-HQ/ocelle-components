@@ -60,27 +60,34 @@ function hex(rgb: string): string {
 }
 
 async function expectReadableFocus(button: Locator, panel: Locator): Promise<void> {
-  const control = await button.evaluate((element) => {
+  // Placement runs on the first frame after opening. Sample both rectangles in that same layout.
+  const { control, sheet } = await button.evaluate(async (element, surface) => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const style = getComputedStyle(element);
     const width = Number.parseFloat(style.outlineWidth);
     const outset = Math.max(0, width + Number.parseFloat(style.outlineOffset));
     const { left, right, top, bottom } = element.getBoundingClientRect();
+    const bounds = surface.getBoundingClientRect();
     return {
-      focused: element.matches("button:focus-visible"),
-      outline: style.outlineStyle !== "none" && width > 0,
-      foreground: style.color,
-      background: style.backgroundColor,
-      ring: style.outlineColor,
-      edges: { left: left - outset, right: right + outset, top: top - outset, bottom: bottom + outset },
+      control: {
+        focused: element.matches("button:focus-visible"),
+        outline: style.outlineStyle !== "none" && width > 0,
+        foreground: style.color,
+        background: style.backgroundColor,
+        ring: style.outlineColor,
+        edges: { left: left - outset, right: right + outset, top: top - outset, bottom: bottom + outset },
+      },
+      sheet: {
+        background: getComputedStyle(surface).backgroundColor,
+        edges: {
+          left: Math.max(0, bounds.left),
+          right: Math.min(innerWidth, bounds.right),
+          top: Math.max(0, bounds.top),
+          bottom: Math.min(innerHeight, bounds.bottom),
+        },
+      },
     };
-  });
-  const sheet = await panel.evaluate((element) => {
-    const { left, right, top, bottom } = element.getBoundingClientRect();
-    return {
-      background: getComputedStyle(element).backgroundColor,
-      edges: { left: Math.max(0, left), right: Math.min(innerWidth, right), top: Math.max(0, top), bottom: Math.min(innerHeight, bottom) },
-    };
-  });
+  }, await panel.elementHandle());
   const background = control.background === "rgba(0, 0, 0, 0)" ? sheet.background : control.background;
   expect(control.focused, "native Tab reaches the visible action").toBe(true);
   expect(control.outline, "the focused action has an outline with positive width").toBe(true);
