@@ -583,3 +583,20 @@ it.each([
   button.style.cssText += `; ${declaration};`;
   expect(canvasControlOutline(button)).toBeUndefined();
 });
+
+it.each([
+  { stripTop: 60, spent: 7, exposed: true },
+  { stripTop: 40, spent: 8, exposed: false },
+])("bounds Reveal refinement after $spent earlier unworkable runs", ({ stripTop, exposed }) => {
+  // A thin strip crosses every earlier row except the one at y=52 in
+  // the shorter variant. The last row needs refinement in either clip.
+  const strip = `M 90 ${String(stripTop)} H 104 V 315 H 90 Z`;
+  const { place, painted } = revealSurface(`${strip} M 403 296 H 555 V 368 H 403 Z`);
+  expect(painted(97, 52)).toBe(!exposed);
+  expect([painted(407, 300), painted(551, 364), painted(569, 332)]).toEqual([true, true, false]);
+  const projected = place();
+  const expected = exposed ? { x: 479, y: 332 } : { x: 372, y: 192 };
+  const tolerance = exposed ? 1 : 0.01;
+  expect(Math.abs(projected.x - expected.x)).toBeLessThan(tolerance);
+  expect(Math.abs(projected.y - expected.y)).toBeLessThan(tolerance);
+});
