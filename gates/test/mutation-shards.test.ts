@@ -1132,3 +1132,123 @@ describe("mutation gate: the report of undecided mutants and zero-mutant entries
     });
   });
 });
+
+describe("mutation compaction advisory plan", () => {
+  async function compactPlan(changes: Readonly<Record<string, number>>) {
+    const { io, out, err } = capture();
+    const tools = { git: fakeGit(newFilesDiff(changes)), ...fakeRepo({}) };
+    const code = await mutation(context(["--base", base, "--plan", "--shadow-compact-elements"]), tools, io);
+    return { code, out, err };
+  }
+
+  it("pairs compatible whole shards in stable order without joining ranges or changing mixed work", async () => {
+    const first = "packages/elements/src/a.ts";
+    const second = "packages/elements/src/b.ts";
+    const mixed = "storybook/scripts/script.ts";
+    const standalone = "gates/lib/large.ts";
+    const { code, out, err } = await compactPlan({
+      [first]: 90, [second]: 90, [mixed]: 1, [standalone]: 60,
+    });
+    expect(code).toBe(0);
+    expect(JSON.parse(out.join(""))).toEqual([
+      { files: `${standalone}:1-30`, lines: 30 },
+      { files: `${standalone}:31-60,${first}:1-30`, lines: 60 },
+      { files: `${first}:31-60,${second}:31-60`, lines: 60 },
+      { files: `${first}:61-90,${second}:1-30`, lines: 60 },
+      { files: `${second}:61-90,${mixed}`, lines: 31 },
+    ]);
+    expect(err).toContain("mutation compact shadow: plan: 5 shards, 5 cuts within files");
+  });
+
+  it("leaves overlapping paths in separate jobs regardless of spare capacity", async () => {
+    const path = "packages/elements/src/a.ts";
+    const { code, out } = await compactPlan({ [path]: 60 });
+    expect(code).toBe(0);
+    expect(JSON.parse(out.join(""))).toEqual([
+      { files: `${path}:1-30`, lines: 30 }, { files: `${path}:31-60`, lines: 30 },
+    ]);
+  });
+
+  it.each([
+    [11, 1, 10, 1],
+    [9, 30, 8, 1],
+  ])("keeps a plan of %i files under both combined shard bounds", async (count, lines, firstCount, lastCount) => {
+    const paths = Array.from({ length: count }, (_value, index) => `packages/elements/src/f${String(index).padStart(2, "0")}.ts`);
+    const { code, out } = await compactPlan(Object.fromEntries(paths.map((path) => [path, lines])));
+    expect(code).toBe(0);
+    const shards = JSON.parse(out.join("")) as { readonly files: string; readonly lines: number }[];
+    expect(shards.map((shard) => shard.files.split(",").length)).toEqual([firstCount, lastCount]);
+    expect(shards.map((shard) => shard.lines)).toEqual([firstCount * lines, lastCount * lines]);
+  });
+
+  it.each([
+    { label: "exactly ten entries", tailLines: Array<number>(9).fill(1), pairs: true },
+    { label: "eleven entries", tailLines: Array<number>(10).fill(1), pairs: false },
+    { label: "exactly 250 changed lines", tailLines: [...Array<number>(7).fill(30), 10], pairs: true },
+    { label: "251 changed lines", tailLines: [...Array<number>(7).fill(30), 11], pairs: false },
+  ])("respects the pairing boundary at $label after repeated-path shards", async ({ tailLines, pairs }) => {
+    const head = "packages/elements/src/a.ts";
+    const filler = Array.from({ length: 9 }, (_, index) => `packages/elements/src/b${String(index)}.ts`);
+    const tail = tailLines.map((_, index) => `packages/elements/src/c${String(index)}.ts`);
+    const changes = {
+      [head]: 61,
+      ...Object.fromEntries(filler.map((path) => [path, 1])),
+      ...Object.fromEntries(tail.map((path, index) => [path, tailLines[index] ?? 0])),
+    };
+    const last = { files: tail.join(","), lines: tailLines.reduce((sum, lines) => sum + lines, 0) };
+    const { code, out } = await compactPlan(changes);
+    expect(code).toBe(0);
+    expect(JSON.parse(out.join(""))).toEqual([
+      pairs ? { files: `${head}:1-30,${last.files}`, lines: 30 + last.lines } : { files: `${head}:1-30`, lines: 30 },
+      { files: `${head}:31-60`, lines: 30 },
+      { files: [`${head}:61-61`, ...filler].join(","), lines: 10 },
+      ...(pairs ? [] : [last]),
+    ]);
+  });
+
+  it("uses the first compatible later shard and never pairs backward to an earlier emitted one", async () => {
+    const a = "packages/elements/src/a.ts";
+    const b = "packages/elements/src/b.ts";
+    const c = "packages/elements/src/c.ts";
+    const d = "packages/elements/src/d.ts";
+    const { code, out, err } = await compactPlan({ [a]: 31, [b]: 31, [c]: 31, [d]: 31 });
+    expect(code).toBe(0);
+    expect(JSON.parse(out.join(""))).toEqual([
+      { files: `${a}:1-30,${b}:31-31,${c}:1-30`, lines: 61 },
+      { files: `${a}:31-31,${b}:1-30,${c}:31-31,${d}:1-30`, lines: 62 },
+      { files: `${d}:31-31`, lines: 1 },
+    ]);
+    expect(err).toEqual(["mutation compact shadow: plan: 3 shards, 4 cuts within files"]);
+  });
+
+  it("leaves a later mixed shard alone despite spare capacity and no shared paths", async () => {
+    const a = "packages/elements/src/a.ts";
+    const b = "packages/elements/src/b.ts";
+    const ordinary = "packages/tokens/src/z.ts";
+    const { code, out } = await compactPlan({ [a]: 60, [b]: 31, [ordinary]: 1 });
+    expect(code).toBe(0);
+    expect(JSON.parse(out.join(""))).toEqual([
+      { files: `${a}:1-30`, lines: 30 },
+      { files: `${a}:31-60,${b}:1-30`, lines: 60 },
+      { files: `${b}:31-31,${ordinary}`, lines: 2 },
+    ]);
+  });
+
+  it("keeps an embedded colon and range-like directory in effective compact selectors", async () => {
+    const nested = "packages/elements/src/namespace.ts:4-9/widget.ts";
+    const other = "packages/elements/src/z.ts";
+    const changes = { [nested]: 31, [other]: 31 };
+    const { code, out } = await compactPlan(changes);
+    expect(code).toBe(0);
+    expect(JSON.parse(out.join(""))).toEqual([
+      { files: `${nested}:1-30,${other}:31-31`, lines: 31 },
+      { files: `${nested}:31-31,${other}:1-30`, lines: 31 },
+    ]);
+    expect(selectFiles(changedFiles(newFilesDiff(changes)), `${nested}:1-30,${other}:31-31`)).toEqual({
+      files: [
+        { path: nested, entry: `${nested}:1-30`, ranges: [{ start: 1, end: 30 }], lines: 30 },
+        { path: other, entry: `${other}:31-31`, ranges: [{ start: 31, end: 31 }], lines: 1 },
+      ],
+    });
+  });
+});

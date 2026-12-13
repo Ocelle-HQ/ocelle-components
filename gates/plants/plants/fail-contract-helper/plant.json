@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "A helper declared by the fixture registry is missing from the documented inventory.",
+  "findings": [
+    {
+      "location": "ci-checks.md",
+      "rule": "contract-missing-helper",
+      "message": "helper row for mutation-plan is missing"
+    }
+  ]
+}

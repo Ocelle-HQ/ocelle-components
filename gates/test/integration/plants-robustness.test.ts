@@ -17,16 +17,22 @@ import { baseEnv, cleanUp, repo, runGate, storybookInputs, tempDir } from "./wor
 const timeout = 600_000;
 const sourcePath = "packages/tokens/src/source.ts";
 const pairsPath = "packages/tokens/contrast/pairs.json";
+const registryCases = [
+  "fail-affected-in-plant-check", "fail-gate-without-entry", "fail-gate-without-job",
+  "fail-shard-in-plant-check", "fail-skip-container-in-ci", "fail-skip-container-in-shard",
+  "pass-matching", "pass-split-plant-jobs",
+];
 const copied = [
   "gates/gates.json",
   ".github/workflows/ci.yml",
+  "specs/001-repository-foundation/contracts/ci-checks.md",
   "gates/bin",
   "gates/lib",
   "gates/eslint",
   "gates/stylelint",
   "gates/plants/contrast",
   "gates/plants/brand-rules",
-  "gates/plants/plants",
+  ...registryCases.map((name) => `gates/plants/plants/${name}`),
   "package.json",
   "pnpm-workspace.yaml",
   "tsconfig.base.json",
@@ -155,11 +161,12 @@ const otherGates = (JSON.parse(readFileSync(join(repo, "gates/gates.json"), "utf
 const missing = otherGates.flatMap((id) => ["fail", "pass", "error"].map((kind) => `gates/plants/${id}: plants: missing-plant: gate ${id} has no ${kind} plant`));
 /** The plant directories of the two gates and of the registry, as `<gate>/<case>`. */
 function plantNames(): string[] {
-  return ["contrast", "brand-rules", "plants"].flatMap((dir) =>
+  const names = ["contrast", "brand-rules"].flatMap((dir) =>
     readdirSync(join(repo, "gates/plants", dir), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => `${dir}/${entry.name}`),
   );
+  return [...names, ...registryCases.map((name) => `plants/${name}`)];
 }
 
 /** The number of plant directories of the two gates and of the registry. */

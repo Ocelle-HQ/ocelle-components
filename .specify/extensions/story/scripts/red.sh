@@ -2,7 +2,7 @@
 # Records a red commit and proves it is red. Usage: red.sh <phase> <label>
 #   label: "phase" for the phase's tests, "fix-<round>" for a review fix's tests.
 # Run right after committing the failing tests (tests only). Runs the tests at that commit (the log redacted, op 023) and,
-# only when the commit is tests-only AND red, appends "<label> <sha>" to reviews/phase-N/red-commits.
+# only when the commit is tests-only and the test command exits 1, appends "<label> <sha>" to reviews/phase-N/red-commits.
 # A commit that is not red is not recorded: strengthen the tests, amend, and run again. Prints
 #   {"phase":"N","label":"...","sha":"...","tests_only":true,"red":true,"log":"..."}
 # "red" must be true: tests that pass before the implementation exist prove nothing.
@@ -24,7 +24,7 @@ non_test=$(story_non_test_changes "$sha^" "$sha" "$feature_rel")
 log="$dir/red-$label.log"
 code=$(story_run_tests_at "$sha" "$log" "")
 tests_only=true; [[ -z "$non_test" ]] || tests_only=false
-red=false; (( code != 0 )) && red=true
+red=false; (( code == 1 )) && red=true
 recorded=false
 if [[ "$tests_only" == true && "$red" == true ]]; then
   sed -i "/^$label /d" "$dir/red-commits" 2>/dev/null || true

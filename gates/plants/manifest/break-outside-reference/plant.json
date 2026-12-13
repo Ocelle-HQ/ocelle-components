@@ -1,0 +1,5 @@
+{
+  "expect": "error",
+  "why": "ocelle-plant re-exports a type from ../outside.ts, a file that exists outside src/ (045 FR-003): the generator cannot name a shipped module for it and the gate cannot run (exit 2).",
+  "cause": "manifest: could not run: src/ocelle-plant.ts: reference \"../outside.ts\" resolves outside src/"
+}

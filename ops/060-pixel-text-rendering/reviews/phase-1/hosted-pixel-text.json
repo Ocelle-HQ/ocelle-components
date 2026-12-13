@@ -1,0 +1,145 @@
+{
+  "schema": "ocelle-pixel-text/v1",
+  "kind": "hosted-unit",
+  "host": {
+    "repository": "Ocelle-HQ/ocelle-components",
+    "run": "47262878553",
+    "attempt": "1",
+    "job": "unit-tests-shard",
+    "shard": "0",
+    "revision": "4c7d2beb3dbc163f00a38c8018910102fb0d786c",
+    "image": "ubuntu24",
+    "imageVersion": "20261129.29.1",
+    "platform": "linux",
+    "architecture": "x64",
+    "kernel": "7.0.0-1020-azure",
+    "jobId": "144806577402"
+  },
+  "mode": "rgb",
+  "observations": [
+    {
+      "route": "source",
+      "normal": {
+        "pixels": {
+          "width": 400,
+          "height": 66,
+          "black": 235,
+          "white": 24220,
+          "grayscaleEdges": 152,
+          "coloredEdges": 1793,
+          "rgbEdges": 1793,
+          "bgrEdges": 0
+        },
+        "mode": "rgb",
+        "font": {
+          "familyName": "Liberation Sans",
+          "postScriptName": "LiberationSans",
+          "isCustomFont": false,
+          "glyphCount": 24
+        },
+        "digest": "2858607aa86b7cce5e4739109feeaa86ea2d6da7a3cf79b09cb34c3c8627c80d"
+      },
+      "pinned": {
+        "pixels": {
+          "width": 400,
+          "height": 66,
+          "black": 512,
+          "white": 23822,
+          "grayscaleEdges": 344,
+          "coloredEdges": 1722,
+          "rgbEdges": 1722,
+          "bgrEdges": 0
+        },
+        "mode": "rgb",
+        "font": {
+          "familyName": "Schibsted Grotesk",
+          "postScriptName": "SchibstedGrotesk-Regular",
+          "isCustomFont": true,
+          "glyphCount": 24
+        },
+        "digest": "b9174a3831fc78e0988b55ae6dc1948501c2b1148eec6d9e66da1fe1669daea2"
+      },
+      "scale": 1,
+      "mode": "rgb",
+      "browser": {
+        "flavor": "chromium-headless-shell",
+        "revision": "1248",
+        "version": "156.0.8078.4",
+        "digest": "4fa61f0ba0b4f89b7bec242c32ca16d3bccf69dbfef0651924a9ba8fede5f9d6",
+        "rasterArgs": [
+          "--force-color-profile=srgb",
+          "--headless"
+        ]
+      },
+      "fontDigest": "8b77a34cdd59455aa3434e949597e99346204d40357905fd918df20ed1139ac1",
+      "sampleDigest": "2711fdf452c599c081ad149cf229e50ee44066336aa1e3d98cf77b997eb76e53",
+      "fontconfig": {
+        "match": "LiberationSans|1|1|1",
+        "digest": "4659bc0c58c5028dd488ec928d41d9265db43d9b669fc14ca8b0832daca7b144",
+        "settingsDigest": "93a23ba073996edb8b42d6c89ebc2ec5fd2101ce82cb65ba0db358dabf55ca22"
+      }
+    },
+    {
+      "route": "fixture",
+      "normal": {
+        "pixels": {
+          "width": 400,
+          "height": 66,
+          "black": 235,
+          "white": 24220,
+          "grayscaleEdges": 152,
+          "coloredEdges": 1793,
+          "rgbEdges": 1793,
+          "bgrEdges": 0
+        },
+        "mode": "rgb",
+        "font": {
+          "familyName": "Liberation Sans",
+          "postScriptName": "LiberationSans",
+          "isCustomFont": false,
+          "glyphCount": 24
+        },
+        "digest": "2858607aa86b7cce5e4739109feeaa86ea2d6da7a3cf79b09cb34c3c8627c80d"
+      },
+      "pinned": {
+        "pixels": {
+          "width": 400,
+          "height": 66,
+          "black": 512,
+          "white": 23822,
+          "grayscaleEdges": 344,
+          "coloredEdges": 1722,
+          "rgbEdges": 1722,
+          "bgrEdges": 0
+        },
+        "mode": "rgb",
+        "font": {
+          "familyName": "Schibsted Grotesk",
+          "postScriptName": "SchibstedGrotesk-Regular",
+          "isCustomFont": true,
+          "glyphCount": 24
+        },
+        "digest": "b9174a3831fc78e0988b55ae6dc1948501c2b1148eec6d9e66da1fe1669daea2"
+      },
+      "scale": 1,
+      "mode": "rgb",
+      "browser": {
+        "flavor": "chromium-headless-shell",
+        "revision": "1248",
+        "version": "156.0.8078.4",
+        "digest": "4fa61f0ba0b4f89b7bec242c32ca16d3bccf69dbfef0651924a9ba8fede5f9d6",
+        "rasterArgs": [
+          "--force-color-profile=srgb",
+          "--headless"
+        ]
+      },
+      "fontDigest": "8b77a34cdd59455aa3434e949597e99346204d40357905fd918df20ed1139ac1",
+      "sampleDigest": "2711fdf452c599c081ad149cf229e50ee44066336aa1e3d98cf77b997eb76e53",
+      "fontconfig": {
+        "match": "LiberationSans|1|1|1",
+        "digest": "4659bc0c58c5028dd488ec928d41d9265db43d9b669fc14ca8b0832daca7b144",
+        "settingsDigest": "93a23ba073996edb8b42d6c89ebc2ec5fd2101ce82cb65ba0db358dabf55ca22"
+      }
+    }
+  ]
+}

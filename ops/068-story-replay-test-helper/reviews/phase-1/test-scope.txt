@@ -1,0 +1,5 @@
+# Ordinary story workflow and exact replay or cache consumers.
+gates/test/integration/test-workflow-evidence.test.ts
+gates/test/story-cache.test.ts
+gates/test/story-phase.test.ts
+gates/test/story-replay.test.ts

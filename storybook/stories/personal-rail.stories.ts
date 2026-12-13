@@ -27,6 +27,14 @@ const rail = (attributes: string, inner: string): string => `<div data-story="ra
 
 export const Vertical: StoryObj = { render: () => rail(' label="Personal"', primary + account) };
 
+export const DividerAtEnd: StoryObj = {
+  render: () => `<div data-story="rail-items"><div data-story="rail-tall">
+    <ocelle-personal-rail label="Personal" divider-at-end>${primary}
+      <a href="#settings" slot="bottom">Settings</a>
+    </ocelle-personal-rail>
+  </div></div>`,
+};
+
 export const Horizontal: StoryObj = { render: () => rail(' label="Personal strip" orientation="horizontal"', primary + account) };
 
 export const NoBottom: StoryObj = { name: "No bottom", render: () => rail(' label="Personal links"', primary) };

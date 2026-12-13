@@ -1,0 +1,13 @@
+# Squad round 1 fixes 1
+
+| ID | Resolution | Where |
+|----|------------|-------|
+| PLAN-A11Y-SECURITY-1-001 | fixed | Plan Phase 1 step 1 and Verification define the two audited registry inputs and require rejection of fixture setup configuration before execution. The spec, research, contract and quickstart record the boundary and its negative case. |
+| PLAN-A11Y-SECURITY-1-002 | fixed | Plan Phase 1 step 3 and Verification require effective tracked paths, modes and bytes to match after setup in both arms. Spec US1 scenario 10 and the contract distinguish tracked edits from normal generated setup output. |
+| PLAN-CORRECTNESS-1-001 | fixed | Plan Project Structure and Phase 1 step 2 assign a validated causal selection route to the existing selector for all replay modes. Its integration test covers red, base and head with no changed runnable file. The contract and quickstart document the behavior. |
+| PLAN-CORRECTNESS-1-002 | fixed | Plan Phase 1 step 4 and the contract require verified source for eligible unchanged consumers and recorded assertion files and helpers in both arms and head, separately from direct attribution. Verification covers missing unchanged-case source. |
+| PLAN-CORRECTNESS-1-003 | fixed | Plan Phase 2 step 2, spec FR-005 and US2 scenario 5, and the contract bind final proof to the original fixture blobs. A changed expectation requires independent red proof in its own phase. The integration negative preserves the assertion identity while substituting data. |
+| PLAN-CORRECTNESS-1-004 | fixed | Plan Phase 1 step 1 and Phase 2 step 1 bind historical declarations and complete runnable scope to the recorded red tree. Spec US2 scenario 4, the data model and Verification cover a later scope edit without replacing historical cases. |
+| PLAN-TESTABILITY-1-001 | fixed | Plan Project Structure and Verification assign separate selector, phase runner, orchestration and classifier cases in the retained gates project with the standard mutation check. Real Git and process integration stays in the integration suite. |
+| PLAN-TESTABILITY-1-002 | fixed | Plan Phase 1 step 2, spec FR-004 and Verification require every exact declared consumer to resolve before either arm runs tests. The mixed missing-consumer integration case demonstrates rejection even when other suites are available. |
+| PLAN-TESTABILITY-1-003 | fixed | Plan Phase 2 step 3 and Verification, spec US2 scenario 3 and SC-003, and the quickstart require tracked attached-branch evidence, changed red and parent SHAs with preserved trees, the history map, recomputed successful replay, and rejection of an obsolete SHA. |

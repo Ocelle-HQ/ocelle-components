@@ -1,15 +1,22 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { constants, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { expect, it } from "vitest";
+import { dirname, join, resolve, sep } from "node:path";
+import { afterEach, expect, it } from "vitest";
 import type { Assertion, ShardResult } from "../../lib/test-evidence.ts";
+import { cleanUp, tempDir } from "./workspace.ts";
+
+afterEach(cleanUp);
 
 const repository = resolve(import.meta.dirname, "../../..");
 const redactor = "tooling/speckit/bin/redact-sandbox-paths.sh";
+const testHelperCompanion = "gates/lib/story-test-overlay.ts";
 const storyFiles = [
   "gates/bin/story-evidence.ts",
+  ...(existsSync(join(repository, testHelperCompanion)) ? [testHelperCompanion] : []),
   "gates/lib/story-cache.ts",
+  "gates/lib/story-replay-resolution.ts",
   "gates/lib/test-evidence.ts",
   "gates/lib/story-selection.ts",
   "gates/lib/vitest-run.ts",
@@ -35,13 +42,13 @@ function json(path: string): unknown {
   return JSON.parse(readFileSync(path, "utf8")) as unknown;
 }
 
-function fixture(): string {
+function fixture(dependencies = join(repository, "node_modules")): string {
   const root = mkdtempSync(join(tmpdir(), "ocelle-verification-fixture-"));
   git(root, "init", "--quiet");
   git(root, "config", "user.name", "Verification Fixture");
   git(root, "config", "user.email", "verification-fixture@example.com");
   git(root, "config", "commit.gpgsign", "false");
-  symlinkSync(join(repository, "node_modules"), join(root, "node_modules"), "dir");
+  symlinkSync(dependencies, join(root, "node_modules"), "dir");
   write(root, ".gitignore", "node_modules\n/reports/\n/specs/\n");
   write(root, "package.json", '{"type":"module"}\n');
   write(root, "vitest.config.mjs", 'export default { test: {name:"fixture", include:["test/**/*.test.ts"]} };\n');
@@ -656,6 +663,231 @@ it("prints invalid red labels and sends invalid worker commands to stderr with e
 
 const returnCheck = join(repository, "tooling/speckit/bin/worktree-return-check.sh");
 
+const helperTest = "test/helper-history.test.ts";
+const helperScope = `${storyReviews}/test-scope.txt`;
+const helperDescriptor = `${storyReviews}/replay-test-helpers.json`;
+const helperNames = ["settledOffset", "reportField"] as const;
+const helperWitnesses = [
+  ["the phase observes settled movement", "expect(settledOffset().phase).toBe(80);"],
+  ["the phase reports the exact field", 'expect(reportField().phase).toBe("outline-width");'],
+  ["the fix observes its own settled movement", "expect(settledOffset().fix).toBe(90);"],
+  ["the fix reports its own exact field", 'expect(reportField().fix).toBe("accessible-name");'],
+] as const;
+
+interface HelperValues {
+  readonly phase: readonly [number, string];
+  readonly fix: readonly [number, string];
+}
+
+const phaseValues: HelperValues = { phase: [0, "scroll"], fix: [0, "none"] };
+const fixValues: HelperValues = { phase: [80, "outline-width"], fix: [12, "unknown"] };
+const finalValues: HelperValues = { phase: [80, "outline-width"], fix: [90, "accessible-name"] };
+
+function helperSource(values: HelperValues, witnessCount: 2 | 4, marker?: { path: string; value: string }): string {
+  return [
+    'import { expect, it } from "vitest";',
+    ...(marker === undefined ? [] : ['import { appendFileSync } from "node:fs";']),
+    "function settledOffset(): { readonly phase: number; readonly fix: number } {",
+    `  return { phase: ${String(values.phase[0])}, fix: ${String(values.fix[0])} };`,
+    "}",
+    "function reportField(): { readonly phase: string; readonly fix: string } {",
+    `  return { phase: ${JSON.stringify(values.phase[1])}, fix: ${JSON.stringify(values.fix[1])} };`,
+    "}",
+    ...helperWitnesses.slice(0, witnessCount).flatMap(([name, assertion]) => [
+      `it(${JSON.stringify(name)}, () => {`, `  ${assertion}`, "});",
+    ]),
+    ...(marker === undefined ? [] : [
+      'it("independently checks the extra committed-head case", () => {',
+      `  const observed = ${JSON.stringify(marker.value)};`,
+      `  appendFileSync(${JSON.stringify(marker.path)}, observed + "\\n");`,
+      '  expect(observed).toBe("committed");',
+      "});",
+    ]),
+    "",
+  ].join("\n");
+}
+
+function helperAssertion(file: string, test: string, text: string) {
+  return { project: "fixture", file, test, source: { text, occurrence: 1 } };
+}
+
+const phaseAssertions = helperWitnesses.slice(0, 2).map(([name, text]) => helperAssertion(helperTest, name, text));
+const fixAssertions = helperWitnesses.slice(2).map(([name, text]) => helperAssertion(helperTest, name, text));
+
+function blob(root: string, source: string): string {
+  return execFileSync("git", ["hash-object", "--stdin"], { cwd: root, encoding: "utf8", input: source }).trim();
+}
+
+function helperFixture(root: string) {
+  // The actual descriptor, original selection and red ledger are tracked in this disposable repository.
+  write(root, ".gitignore", "node_modules\n/reports/\n");
+  const base = prepareStoryWrappers(root);
+  write(root, helperScope, `${helperTest}\n`);
+  write(root, helperTest, helperSource(phaseValues, 2));
+  const phaseProducer = commit(root, "record the same-file phase witnesses");
+  const first = storyWrapper(root, "red", "phase");
+
+  write(root, helperTest, helperSource(fixValues, 2));
+  const fixBase = commit(root, "correct the phase helpers before the separate fix");
+  write(root, helperTest, helperSource(fixValues, 4));
+  const fixProducer = commit(root, "record the independent same-file fix witnesses");
+  const second = storyWrapper(root, "red", "fix-1");
+  const marker = join(root, "reports", "head-only.txt");
+  mkdirSync(dirname(marker), { recursive: true });
+  const finish = (value: string, render: (source: string) => string = (source) => source) => {
+    const observation = { path: marker, value };
+    const final = render(helperSource(finalValues, 4, observation));
+    const entry = (label: string, producer: string, historical: HelperValues) => ({
+      label, path: helperTest, helpers: helperNames,
+      producerBlob: git(root, "rev-parse", `${producer}:${helperTest}`),
+      finalBlob: blob(root, final), effectiveBlob: blob(root, render(helperSource(historical, 4, observation))),
+    });
+    const entries = [entry("phase", phaseProducer, phaseValues), entry("fix-1", fixProducer, fixValues)] as const;
+    write(root, helperTest, final);
+    write(root, helperDescriptor, JSON.stringify({ version: 1, entries }) + "\n");
+    const head = commit(root, `record the final candidate with head control ${value}`);
+    return { head, entries };
+  };
+  return { base, first, phaseProducer, fixBase, second, fixProducer, marker, finish };
+}
+
+function requireHelperProducers(fixture: ReturnType<typeof helperFixture>): void {
+  expect([fixture.first.status, fixture.second.status]).toEqual([0, 0]);
+  expect(JSON.parse(fixture.first.stdout) as unknown).toMatchObject({ sha: fixture.phaseProducer, tests_only: true, red: true, recorded: true,
+    evidence: { status: "red", assertions: phaseAssertions },
+  });
+  expect(JSON.parse(fixture.second.stdout) as unknown).toMatchObject({ sha: fixture.fixProducer, tests_only: true, red: true, recorded: true,
+    evidence: { status: "red", assertions: fixAssertions },
+  });
+}
+
+it("runs the configured phase and fix replays with their own same-file helper bodies", () => {
+  const root = fixture();
+  try {
+    const prepared = helperFixture(root);
+    const { head, entries } = prepared.finish("committed");
+    const checked = storyWrapper(root, "tdd-check");
+    expect([checked.status, checked.stderr]).toEqual([0, ""]);
+    requireHelperProducers(prepared);
+    expect(readFileSync(prepared.marker, "utf8")).toBe("committed\n");
+    const result = JSON.parse(checked.stdout) as { readonly focused: { readonly head: unknown } };
+    expect(result.focused.head).not.toHaveProperty("testHelperOverlays");
+    expect(result).toMatchObject({ status: "pass", base: prepared.base, head,
+      final_tests_on_base_exit: 1, head_exit: 0, problems: [],
+      focused: {
+        base: { evidence: { status: "red", assertions: phaseAssertions },
+          testHelperOverlays: [{ ...entries[0], producer: prepared.phaseProducer }] },
+        fixes: [{ label: "fix-1", base: prepared.fixBase, evidence: { status: "red", assertions: fixAssertions },
+          testHelperOverlays: [{ ...entries[1], producer: prepared.fixProducer }] }],
+        head: { evidence: { status: "green", assertions: [] }, selected: [{ project: "fixture", file: helperTest }] },
+      },
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
+it("blocks a matching historical helper replay when the independent head-only assertion fails", () => {
+  const root = fixture();
+  try {
+    const prepared = helperFixture(root);
+    const { head } = prepared.finish("wrong committed value");
+    const checked = storyWrapper(root, "tdd-check");
+    expect([checked.status, checked.stderr]).toEqual([0, ""]);
+    requireHelperProducers(prepared);
+    expect(readFileSync(prepared.marker, "utf8")).toBe("wrong committed value\n");
+    expect(JSON.parse(checked.stdout) as unknown).toMatchObject({ status: "fail", head, final_tests_on_base_exit: 1,
+      focused: {
+        base: { evidence: { status: "red", assertions: phaseAssertions } },
+        fixes: [{ label: "fix-1", evidence: { status: "red", assertions: fixAssertions } }],
+        head: { evidence: { status: "invalid", problem: "expected assertion failures did not match replayed failures" } },
+      },
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
+it.each([
+  { name: "settledOffset", historical: { phase: [0, "outline-width"], fix: [0, "accessible-name"] } },
+  { name: "reportField", historical: { phase: [80, "scroll"], fix: [90, "none"] } },
+] as const)("requires both replayed assertion failures when only $name is declared", ({ name, historical }) => {
+  const root = fixture();
+  try {
+    const prepared = helperFixture(root);
+    const { entries } = prepared.finish("committed");
+    const phase = { ...entries[0], helpers: [name],
+      effectiveBlob: blob(root, helperSource(historical, 4, { path: prepared.marker, value: "committed" })),
+    };
+    write(root, helperDescriptor, JSON.stringify({ version: 1, entries: [phase, entries[1]] }) + "\n");
+    const head = commit(root, `declare only ${name} for historical phase replay`);
+    const checked = storyWrapper(root, "tdd-check");
+    expect([checked.status, checked.stderr]).toEqual([0, ""]);
+    requireHelperProducers(prepared);
+    expect(readFileSync(prepared.marker, "utf8")).toBe("committed\n");
+    expect(JSON.parse(checked.stdout) as unknown).toMatchObject({ status: "fail", head, final_tests_on_base_exit: 2, head_exit: 0,
+      focused: {
+        base: { evidence: { status: "invalid", problem: "expected assertion failures did not match replayed failures" } },
+        fixes: [{ label: "fix-1", evidence: { status: "red", assertions: fixAssertions } }],
+      },
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
+it.each([
+  { reason: "different producer", edit: (phase: { producerBlob: string }, fix: { producerBlob: string }) => ({ ...phase, producerBlob: fix.producerBlob }) },
+  { reason: "different candidate blob", edit: (phase: { producerBlob: string }) => ({ ...phase, finalBlob: phase.producerBlob }) },
+  { reason: "different effective blob", edit: (phase: { finalBlob: string }) => ({ ...phase, effectiveBlob: phase.finalBlob }) },
+  { reason: "duplicate helper declaration", edit: (phase: { helpers: readonly string[] }) => ({ ...phase, helpers: [phase.helpers[0], phase.helpers[0]] }) },
+  { reason: "nested fixture path traversal", edit: (phase: { path: string }) => ({ ...phase, path: "test/../test/helper-history.test.ts" }) },
+  { reason: "pathspec magic", edit: (phase: { path: string }) => ({ ...phase, path: `:(literal)${phase.path}` }) },
+])("invalidates a committed helper entry with a $reason", ({ reason, edit }) => {
+  const root = fixture();
+  try {
+    const prepared = helperFixture(root);
+    const { entries } = prepared.finish("committed");
+    write(root, helperDescriptor, JSON.stringify({ version: 1, entries: [{ ...entries[0], ...edit(entries[0], entries[1]) }, entries[1]] }) + "\n");
+    const head = commit(root, `commit a declared helper entry with ${reason}`);
+    const checked = storyWrapper(root, "tdd-check");
+    expect([checked.status, checked.stderr]).toEqual([0, ""]);
+    requireHelperProducers(prepared);
+    expect(readFileSync(prepared.marker, "utf8")).toBe("committed\n");
+    expect(JSON.parse(checked.stdout) as unknown).toMatchObject({ status: "fail", head, final_tests_on_base_exit: 2, head_exit: 0,
+      focused: { base: { evidence: { status: "invalid", assertions: [] } }, head: { evidence: { status: "green" } } },
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
+it.each([
+  { reason: "a changed declaration signature", render: (text: string) => text.replace(
+    "readonly phase: number; readonly fix: number", "readonly phase: number; readonly fix: number; readonly optional?: true",
+  ) },
+  { reason: "a nested declaration", render: (text: string) => text.replace(
+    /function reportField\(\)[^}]+\} \{\n[^\n]*\n\}/u,
+    (functionSource) => `const reportField = (() => {\n${functionSource}\nreturn reportField;\n})();`,
+  ) },
+])("invalidates an otherwise exact overlay with $reason", ({ render }) => {
+  const root = fixture();
+  try {
+    const prepared = helperFixture(root);
+    const { head } = prepared.finish("committed", render);
+    expect(render(helperSource(finalValues, 4))).not.toBe(helperSource(finalValues, 4));
+    const checked = storyWrapper(root, "tdd-check");
+    expect([checked.status, checked.stderr]).toEqual([0, ""]);
+    requireHelperProducers(prepared);
+    expect(readFileSync(prepared.marker, "utf8")).toBe("committed\n");
+    expect(JSON.parse(checked.stdout) as unknown).toMatchObject({ status: "fail", head, final_tests_on_base_exit: 2, head_exit: 0,
+      focused: { base: { evidence: { status: "invalid", assertions: [] } }, head: { evidence: { status: "green" } } },
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
 function returnedWorktree(verify: (root: string, base: string, worker: string) => void): void {
   expect(existsSync(returnCheck), "the worktree return checker is available").toBe(true);
   const root = fixture();
@@ -789,3 +1021,560 @@ it("rejects overlapping path ownership in a group of worktree returns", () => {
     }
   });
 });
+
+const causalFixtureFile = "gates/test/fixtures/registry/gates.json";
+
+type CausalFixtureKind = "fixture-only" | "mixed" | "coincident" | "unknown-consumer" | "invalid-fixture"
+  | "tainted-setup" | "checkout-profile" | "generated-input" | "generated-consumer" | "generated-helper"
+  | "generated-timestamp" | "held-candidate-timestamp" | "held-control-timestamp";
+
+// Enclosing workers write their own caches during replay. Give both arms the same cold,
+// physically private pnpm graph, including the relative targets of workspace aliases.
+function causalDependencies(snapshot: string): string {
+  const installed = realpathSync(join(repository, "node_modules"));
+  const modules = join(snapshot, "node_modules");
+  const caches = new Set([".vite", ".vite-temp", ".vitest-cache"].map((name) => join(installed, name)));
+  cpSync(installed, modules, {
+    recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE,
+    filter: (path) => !caches.has(path),
+  });
+  for (const workspace of ["packages/elements", "packages/styles", "packages/tokens", "storybook"]) {
+    const metadata = join(workspace, "package.json");
+    write(snapshot, metadata, readFileSync(join(repository, metadata), "utf8"));
+  }
+  return modules;
+}
+
+function captureCausalRed(kind: CausalFixtureKind) {
+  const snapshot = realpathSync(tempDir("causal-deps"));
+  const root = fixture(causalDependencies(snapshot));
+  try {
+    const modules = realpathSync(join(root, "node_modules"));
+    const vitest = realpathSync(createRequire(join(root, "package.json")).resolve("vitest/node"));
+    const installed = statSync(createRequire(join(repository, "package.json")).resolve("vitest/node"));
+    const local = statSync(vitest);
+    expect([local.dev, local.ino]).not.toEqual([installed.dev, installed.ino]);
+    expect(modules).toBe(join(snapshot, "node_modules"));
+    expect(vitest.startsWith(modules + sep)).toBe(true);
+    expect(realpathSync(join(modules, ".pnpm/node_modules/@ocelle/elements"))).toBe(join(snapshot, "packages/elements"));
+    for (const file of storyFiles) {
+      const path = join(root, file);
+      mkdirSync(dirname(path), { recursive: true });
+      copyFileSync(join(repository, file), path);
+    }
+    const feature = "specs/050-causal-fixture";
+    const scope = `${feature}/reviews/phase-1/test-scope.txt`;
+    const consumer = "test/registry.test.ts";
+    const related = "test/related.test.ts";
+    const forbidden = "gates/test/fixtures/setup-offline/with-dependency/package.json";
+    const isMixed = kind === "mixed" || kind === "coincident";
+    write(root, causalFixtureFile, '{"expected":"old"}\n');
+    write(root, forbidden, '{"name":"fixture"}\n');
+    write(root, "answer.ts", 'export const answer = "old";\n');
+    write(root, related, 'import { expect, it } from "vitest";\nimport { answer } from "../answer.ts";\nit("keeps source behavior", () => { expect(answer).toBe("old"); });\n');
+    const registryTest = [
+      'import { readFileSync } from "node:fs";',
+      'import { expect, it } from "vitest";',
+      'import { answer } from "../answer.ts";',
+      `const data = JSON.parse(readFileSync(new URL("../${causalFixtureFile}", import.meta.url), "utf8"));`,
+      'it("matches the shared registry", () => {',
+      '  expect(answer).toBe(data.expected);',
+      '});',
+    ].join("\n");
+    const generatedProfileTest = [
+      'import { readFileSync } from "node:fs";',
+      'import { expect, it } from "vitest";',
+      'it("accepts the generated workspace profile", () => {',
+      '  const profile = readFileSync(new URL("../generated-profile.txt", import.meta.url), "utf8");',
+      '  expect(profile).toBe("expected");',
+      '});',
+    ].join("\n");
+    const timestampTest = [
+      'import { statSync } from "node:fs";',
+      'import { expect, it } from "vitest";',
+      'it("reads the generated profile timestamp", () => {',
+      '  const profile = new URL("../generated-profile.txt", import.meta.url);',
+      '  expect(statSync(profile).mtimeMs).toBe(1700000000000);',
+      '});',
+    ].join("\n");
+    const heldProfileTest = registryTest.replace('import { readFileSync }', 'import { readFileSync, utimesSync }')
+      .replace('  expect(answer)', [
+        `  if (data.expected === ${JSON.stringify(kind === "held-candidate-timestamp" ? "new" : "old")}) {`,
+        '    utimesSync(new URL("../generated-profile.txt", import.meta.url), 1700000001, 1700000001);',
+        '  }',
+        '  expect(answer)',
+      ].join("\n"));
+    const helperTest = [
+      'import { it } from "vitest";',
+      'import { check } from "./generated-helper.ts";',
+      'it("checks the registry through its helper", () => { check(); });',
+    ].join("\n");
+    if (kind === "generated-consumer") write(root, "registry-template.ts", registryTest);
+    else if (kind === "generated-helper") {
+      write(root, consumer, helperTest);
+      write(root, "registry-template.ts", registryTest.replace('import { expect, it } from "vitest";', 'import { expect } from "vitest";')
+        .replace('it("matches the shared registry", () => {', 'export function check() {').replace('});', '}'));
+    } else if (kind === "generated-timestamp") write(root, consumer, timestampTest);
+    else if (kind === "held-candidate-timestamp" || kind === "held-control-timestamp") write(root, consumer, heldProfileTest);
+    else write(root, consumer, kind === "checkout-profile" || kind === "generated-input" ? generatedProfileTest : registryTest);
+    commit(root, "base fixture and consumers");
+    write(root, causalFixtureFile, '{"expected":"new"}\n');
+    write(root, forbidden, '{"name":"ignored-fixture"}\n');
+    if (kind === "mixed") {
+      write(root, related, readFileSync(join(root, related), "utf8").replace('"old");', '"new");'));
+    }
+    if (kind === "coincident") {
+      write(root, related, 'import { expect, it } from "vitest";\nimport { answer } from "../answer.ts";\nconst wanted = "wrong";\nit("keeps source behavior", () => { expect(answer).toBe(wanted); });\n');
+      const legacy = git(root, "show", `HEAD:${related}`);
+      const withSameAssertion = legacy.replace('it("keeps source behavior", () => { expect(answer).toBe("old"); });',
+        'const wanted = "old";\nit("keeps source behavior", () => { expect(answer).toBe(wanted); });');
+      write(root, related, withSameAssertion + "\n");
+      git(root, "add", "--", related);
+      git(root, "commit", "-s", "-m", "baseline unrelated test with a data variable");
+      write(root, related, withSameAssertion.replace('wanted = "old"', 'wanted = "wrong"') + "\n");
+    }
+    const data = kind === "invalid-fixture" ? forbidden : causalFixtureFile;
+    const consumers = kind === "unknown-consumer" ? `${consumer}\ntest/not-found.test.ts` : consumer;
+    write(root, scope, `shared-test-input phase ${data}\n${consumers}\n`);
+    git(root, "add", "-f", "--", scope);
+    const red = commit(root, isMixed ? "mixed tests-only fixture edit" : "data-only fixture edit");
+    const install = `ln -s "${modules}" node_modules`;
+    const profile = "printf expected > generated-profile.txt && chmod 644 generated-profile.txt";
+    const equalizedProfile = `${profile} && touch -m -d @1700000000 generated-profile.txt`;
+    const generatedSetup: Partial<Record<CausalFixtureKind, string>> = {
+      "generated-timestamp": `${profile} && if grep -q '"new"' ${causalFixtureFile}; then ` +
+        "touch -m -d @1700000001 generated-profile.txt; else touch -m -d @1700000000 generated-profile.txt; fi",
+      "held-candidate-timestamp": equalizedProfile,
+      "held-control-timestamp": equalizedProfile,
+      "tainted-setup": "printf 'tracked change\\n' >> answer.ts",
+      "checkout-profile": 'case "$PWD" in */candidate) printf unexpected ;; *) printf expected ;; esac > generated-profile.txt',
+      "generated-input": `if grep -q '"new"' ${causalFixtureFile}; then printf unexpected; else printf expected; fi > generated-profile.txt`,
+      "generated-consumer": `cp registry-template.ts ${consumer}`,
+      "generated-helper": "cp registry-template.ts test/generated-helper.ts",
+    };
+    const recorded = join(root, feature, "reviews/phase-1/red-commits");
+    const run = (workspaceSetup: string | undefined) => {
+      const setup = [install, workspaceSetup].filter((command) => command !== undefined).join(" && ");
+      const result = node(root, join(root, "gates/bin/story-evidence.ts"), "red", feature, "1", setup,
+        ":(glob)**/*.test.ts :(glob)**/test/**", "phase");
+      const logPath = join(root, feature, "reviews/phase-1/red-phase.log");
+      return { result, record: existsSync(recorded) ? readFileSync(recorded, "utf8").trim() : null,
+        log: existsSync(logPath) ? readFileSync(logPath, "utf8") : "" };
+    };
+    const capture = run(generatedSetup[kind]);
+    if (kind !== "generated-timestamp") return { ...capture, red, equalized: undefined };
+    rmSync(recorded, { force: true });
+    return { ...capture, red, equalized: run(equalizedProfile) };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const causalSignals = new Set(["SIGTERM", "SIGKILL", "SIGINT", "SIGABRT", "SIGSEGV"]);
+const causalSpawnErrors = new Set(["ETIMEDOUT", "ENOENT", "EACCES", "EAGAIN", "EINVAL", "ENOBUFS"]);
+const causalProblemKinds = [
+  [/^causal generated setup inputs differ at /, "generated-input-drift"],
+  [/^causal held inputs differ at /, "held-input-drift"],
+  [/^causal replay (candidate|control) setup failed$/, "setup-failed"],
+  [/^causal replay (candidate|control) (discovery|observation) did not complete$/, "worker-incomplete"],
+  [/^causal discovery candidate and control inventories differ$/, "inventory-drift"],
+  [/^causal replay tracked snapshot differs at /, "tracked-input-drift"],
+] as const;
+
+function causalReportDiagnostic(stdout: unknown): CausalReportDiagnostic {
+  if (typeof stdout !== "string" || stdout === "") return causalReport("missing");
+  if (stdout.length > 65_536) return causalReport("oversize");
+  try {
+    const report = JSON.parse(stdout) as (Partial<RedResult> & { problem?: unknown }) | null;
+    if (report === null || typeof report !== "object" || Array.isArray(report)) return causalReport("malformed");
+    const problem = report.problem ?? report.evidence?.problem;
+    if (typeof problem === "string") return causalProblemDiagnostic(problem);
+    const status = report.evidence?.status;
+    if (status === "red" || status === "green" || status === "invalid" || status === "missing-module") return causalReport(status);
+    return causalReport("unrecognized");
+  } catch {
+    return causalReport("malformed");
+  }
+}
+
+function causalCheckpointFailure(result: ReturnType<typeof node>, record: string | null, expectedRecord: string): string {
+  const { status, signal } = result;
+  const code = (result.error as NodeJS.ErrnoException | undefined)?.code;
+  return `Causal checkpoint equality failed ${JSON.stringify({
+    childStatus: status !== null && Number.isInteger(status) && status >= 0 && status <= 255 ? status : null,
+    childSignal: signal === null || causalSignals.has(signal) ? signal : "other",
+    childError: result.error === undefined ? null : code !== undefined && causalSpawnErrors.has(code) ? code : "other",
+    stderrPresent: typeof result.stderr === "string" && result.stderr.length > 0,
+    ...causalReportDiagnostic(result.stdout),
+    recordPresent: record !== null,
+    recordMatches: record === expectedRecord,
+  })}`;
+}
+
+it.each(["fixture-only", "mixed"] as const)("records a real %s causal red checkpoint with exact located assertions", (kind) => {
+  const { result, red, record } = captureCausalRed(kind);
+  try {
+    expect({ status: result.status, stderr: result.stderr, record }).toEqual({ status: 0, stderr: "", record: `phase ${red}` });
+  } catch (error) {
+    // The Unit shard encoder keeps the error message, not the expected and received operands.
+    if (error instanceof Error) error.message = causalCheckpointFailure(result, record, `phase ${red}`);
+    throw error;
+  }
+  const report = JSON.parse(result.stdout) as RedResult;
+  expect(report).toMatchObject({ recorded: true, evidence: { status: "red" } });
+  const located = report.evidence.assertions.find(({ file }) => file === "test/registry.test.ts");
+  expect(located).toMatchObject({
+    project: "fixture", file: "test/registry.test.ts", test: "matches the shared registry",
+    source: { text: "expect(answer).toBe(data.expected);", line: 6, occurrence: 1 },
+  });
+  expect(located?.diagnostic).toContain("new");
+}, 60_000);
+
+it.each([
+  { kind: "coincident", problem: /causal control.*unchanged assertion/i },
+  { kind: "unknown-consumer", problem: /causal scope names an absent test file/i },
+  { kind: "invalid-fixture", problem: /unaudited shared test input/i },
+  { kind: "tainted-setup", problem: /tracked snapshot/i },
+] as const)("rejects $kind without recording a causal checkpoint", ({ kind, problem }) => {
+  const { result, record } = captureCausalRed(kind);
+  const report = JSON.parse(result.stdout) as { recorded: boolean; problem?: string; evidence?: { problem?: string } };
+  expect({ recorded: report.recorded, record }).toEqual({ recorded: false, record: null });
+  expect(report.problem ?? report.evidence?.problem).toMatch(problem);
+}, 60_000);
+
+it("uses the same checkout for both causal arms when setup reads its working directory", () => {
+  const { result, record } = captureCausalRed("checkout-profile");
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+    record: null, report: { recorded: false, evidence: { status: "green", assertions: [] } },
+  });
+}, 60_000);
+
+it.each([
+  { kind: "generated-input", problem: /generated setup inputs differ/i },
+  { kind: "generated-consumer", problem: /consumer.*test\/registry\.test\.ts.*tracked/i },
+  { kind: "generated-helper", problem: /assertion source.*test\/generated-helper\.ts.*tracked/i },
+] as const)("rejects $kind as causal red evidence", ({ kind, problem }) => {
+  const { result, record } = captureCausalRed(kind);
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+    record: null, report: { recorded: false, evidence: { status: "invalid", assertions: [], problem: expect.stringMatching(problem) as unknown } },
+  });
+}, 60_000);
+
+
+it("rejects a generated timestamp difference with the same fixture diff that passes after equalizing the timestamp", () => {
+  const { result, record, log, equalized, red } = captureCausalRed("generated-timestamp");
+  expect({ status: equalized?.result.status, stderr: equalized?.result.stderr, record: equalized?.record }).toEqual({
+    status: 0, stderr: "", record: null,
+  });
+  expect(JSON.parse(equalized?.result.stdout ?? "null") as unknown).toMatchObject({
+    sha: red, recorded: false, evidence: { status: "green", assertions: [] },
+  });
+  expect(result.status).toBe(0);
+  expect(result.stderr).toBe("");
+  expect(log).toContain("observation (candidate)");
+  expect(log).toContain("observation (control)");
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+    record: null, report: { sha: red, recorded: false, evidence: { assertions: [] } },
+  });
+}, 80_000);
+
+it.each(["candidate", "control"] as const)("rejects a timestamp-only write to a held generated file by the %s worker", (arm) => {
+  const { result, record, log } = captureCausalRed(arm === "candidate" ? "held-candidate-timestamp" : "held-control-timestamp");
+  expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: "" });
+  expect(log).toContain(`observation (${arm})`);
+  expect({ report: JSON.parse(result.stdout) as unknown, record }).toMatchObject({
+    record: null, report: { recorded: false, evidence: { status: "invalid", assertions: [],
+      problem: expect.stringMatching(/held.*generated-profile\.txt/i) as unknown } },
+  });
+}, 60_000);
+
+type HeldInputLocation = "checkout-root" | "git-marker" | "approved-fixture" | "checkout-dependency"
+  | "shared-dependency-root" | "shared-dependency-cache" | "shared-dependency"
+  | "shared-workspace-packages" | "shared-workspace-storybook" | "checkout-other" | "unknown";
+
+interface CausalReportDiagnostic {
+  readonly reportKind: string;
+  readonly heldInputLocation: HeldInputLocation | null;
+}
+
+const heldInputDriftPrefix = "causal held inputs differ at ";
+const sharedDependencyCaches = new Set([".vite", ".vite-temp", ".vitest", ".vitest-cache"]);
+
+function causalReport(reportKind: string, heldInputLocation: HeldInputLocation | null = null): CausalReportDiagnostic {
+  return { reportKind, heldInputLocation };
+}
+
+function causalProblemDiagnostic(problem: string): CausalReportDiagnostic {
+  const kind = causalProblemKinds.find(([pattern]) => pattern.test(problem))?.[1] ?? "unrecognized-problem";
+  if (!problem.startsWith(heldInputDriftPrefix)) return causalReport(kind);
+  return causalReport(kind, classifyHeldInputLocation(problem.slice(heldInputDriftPrefix.length)));
+}
+
+function classifyHeldInputLocation(path: string): HeldInputLocation {
+  if (path === ".") return "checkout-root";
+  const parts = path.split("/");
+  if (parts.some((part) => part === "" || part === "." || part === "..") || path.includes("\\") || /^[a-z]:/i.test(path)) return "unknown";
+  for (const character of path) {
+    if (character < " " || character === "\x7f") return "unknown";
+  }
+
+  const [root, child] = parts;
+  if (root === ".git") return "git-marker";
+  if (path === causalFixtureFile || path === "gates/test/fixtures/registry/ci.yml") return "approved-fixture";
+  if (root === "node_modules") return "checkout-dependency";
+  if (root === "<installed dependencies>") {
+    if (child === undefined) return "shared-dependency-root";
+    return sharedDependencyCaches.has(child) ? "shared-dependency-cache" : "shared-dependency";
+  }
+  if (root === "<installed workspace packages>" && child !== undefined) return "shared-workspace-packages";
+  if (root === "<installed workspace storybook>") return "shared-workspace-storybook";
+  return path.startsWith("<") ? "unknown" : "checkout-other";
+}
+
+// Follow the installed pnpm links from the native test tools. Copy complete package
+// slots, leaving the enclosing workers' mutable caches and unrelated tools outside.
+function historyModules(): string {
+  const modules = join(realpathSync(tempDir("history-deps")), "node_modules");
+  const installed = realpathSync(join(repository, "node_modules"));
+  const slots = new Set(["vitest", "vite", "playwright"]);
+  const links = new Set<string>();
+  for (const slot of slots) {
+    cpSync(join(installed, slot), join(modules, slot), {
+      recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE,
+      filter: (path) => {
+        const target = realpathSync(path);
+        if (target !== path) {
+          if (!target.startsWith(join(installed, ".pnpm") + sep)) throw new Error("unexpected external package link");
+          slots.add(target.slice(installed.length + 1).split(sep).slice(0, 2).join(sep));
+          links.add(path.slice(installed.length + 1));
+        }
+        return true;
+      },
+    });
+  }
+  expect([...links].every((link) => realpathSync(join(modules, link)).startsWith(modules + sep))).toBe(true);
+  const local = statSync(createRequire(join(dirname(modules), "package.json")).resolve("vitest/node"));
+  const outer = statSync(createRequire(join(repository, "package.json")).resolve("vitest/node"));
+  expect([local.dev, local.ino]).not.toEqual([outer.dev, outer.ino]);
+  return modules;
+}
+
+const historyFeature = "specs/050-history";
+const historyFold = "tooling/speckit/bin/fold-history.sh";
+const historyPhase = { path: causalFixtureFile, file: "test/registry.test.ts", module: "answer.ts", test: "reads the registry" };
+const historyFix = { path: "gates/test/fixtures/registry/ci.yml", file: "test/workflow.test.ts", module: "workflow.ts", test: "reads the workflow" };
+
+function historyConsumer(input: typeof historyPhase): string {
+  return [
+    'import { readFileSync } from "node:fs";',
+    'import { expect, it } from "vitest";',
+    `import { answer } from "../${input.module}";`,
+    `const data = JSON.parse(readFileSync(new URL("../${input.path}", import.meta.url), "utf8"));`,
+    `it("${input.test}", () => {`,
+    '  expect(answer).toBe(data.expected);',
+    '});',
+  ].join("\n");
+}
+
+function historyFixture(root: string) {
+  git(root, "branch", "-M", "main");
+  write(root, ".gitignore", "node_modules\n/reports/\n");
+  for (const file of [...storyFiles, historyFold, ".specify/extensions/story/scripts/scaffold.sh",
+    ".specify/scripts/bash/check-prerequisites.sh", ".specify/scripts/bash/common.sh"]) {
+    cpSync(join(repository, file), join(root, file));
+  }
+  const config = ".specify/extensions/story/story-config.yml";
+  write(root, config, readFileSync(join(root, config), "utf8").replace(/^setup_command:.*$/m,
+    'setup_command: "ln -s "$OCELLE_EVIDENCE_MODULES" node_modules"'));
+  for (const input of [historyPhase, historyFix]) {
+    write(root, input.path, '{"expected":"A"}\n');
+    write(root, input.file, historyConsumer(input));
+    write(root, input.module, 'export const answer = "A";\n');
+  }
+  const base = commit(root, "install the workflow and both existing consumers");
+  git(root, "switch", "-q", "-c", "050-history");
+  return base;
+}
+
+function historyLane(root: string, phase: string, feature = historyFeature) {
+  const dir = `${feature}/reviews/phase-${phase}`;
+  const scope = `${dir}/test-scope.txt`;
+  const records = `${dir}/red-commits`;
+  const run = (script: string, ...args: string[]) => {
+    const command = spawnSync("bash", [`.specify/extensions/story/scripts/${script}.sh`, phase, ...args], {
+      cwd: root, encoding: "utf8", timeout: 60_000,
+      env: { ...process.env, SPECIFY_FEATURE_DIRECTORY: feature, SPECIFY_FEATURE_NO_PERSIST: "1",
+        OCELLE_EVIDENCE_MODULES: realpathSync(join(root, "node_modules")) },
+    });
+    expect([command.status, command.stderr]).toEqual([0, ""]);
+    return JSON.parse(command.stdout) as unknown;
+  };
+  write(root, `${feature}/plan.md`, "# Registry proof\n");
+  write(root, `${feature}/tasks.md`, "## Phase 1: Registry\n## Phase 2: Update\n");
+  const base = git(root, "rev-parse", "HEAD");
+  expect(run("base")).toMatchObject({ base });
+  const record = (value: string, label = "phase", input = historyPhase) => {
+    const prior = existsSync(join(root, scope)) ? readFileSync(join(root, scope), "utf8") : "";
+    write(root, scope, `${prior}shared-test-input ${label} ${input.path}\n${input.file}\n`);
+    write(root, input.path, JSON.stringify({ expected: value }) + "\n");
+    const sha = commit(root, `record ${label} expectation ${value}`);
+    const report = run("red", label);
+    expect(report).toMatchObject({ tests_only: true, red: true, recorded: true, ...historyProof(root, sha, label, input) });
+    return sha;
+  };
+  const implement = (value: string, input = historyPhase) => {
+    write(root, input.module, `export const answer = "${value}";\n`);
+    return commit(root, `implement ${input.test} ${value}`);
+  };
+  const check = () => {
+    const report = run("tdd-check");
+    expect(json(join(root, dir, "tdd-check.json"))).toEqual(report);
+    return report as PhaseResult;
+  };
+  return { base, dir, scope, records, record, implement, run, check };
+}
+
+function historyEvidence({ file, test }: typeof historyPhase) {
+  return { status: "red", assertions: [{ project: "fixture", file, test,
+    source: { text: "expect(answer).toBe(data.expected);", line: 6, occurrence: 1 } }] };
+}
+
+function historyIdentity(root: string, sha: string, path: string) {
+  const comparator = git(root, "rev-parse", `${sha}^`);
+  const oldBlob = git(root, "rev-parse", `${comparator}:${path}`);
+  const newBlob = git(root, "rev-parse", `${sha}:${path}`);
+  return { comparator, fixtures: [{ path, oldBlob, newBlob }] };
+}
+
+function historyProof(root: string, sha: string, label = "phase", input = historyPhase) {
+  const observed = ({ file, test }: typeof historyPhase, state: string) => ({
+    project: "fixture", file, cases: [{ name: test, startLine: 5, state }],
+  });
+  const cases = (state: string): unknown => label === "phase" ? [observed(input, state)]
+    : expect.arrayContaining([observed(historyPhase, "passed"), observed(input, state)]);
+  return { label, sha, exit_code: 1, resumed: false, evidence: historyEvidence(input),
+    causal: { ...historyIdentity(root, sha, input.path), snapshots: [
+      { arm: "candidate", cases: cases("failed") }, { arm: "control", cases: cases("passed") },
+    ] } };
+}
+
+const greenHistory = { evidence: { status: "green", assertions: [] } };
+const passingHistory = { status: "pass", problems: [], final_tests_on_base_exit: 1, head_exit: 0 };
+
+it("replays data-only assertions on base, scaffold, independent fix parent and implemented head", () => {
+  const root = fixture(historyModules());
+  try {
+    const base = historyFixture(root);
+    const lane = historyLane(root, "1");
+    write(root, "adapter.ts", "export const adapter = () => null;\n");
+    const scaffold = commit(root, "scaffold the adapter without implementing the expected data");
+    expect(lane.run("scaffold")).toMatchObject({ sha: scaffold, recorded: true });
+    const first = lane.record("B");
+    const fixBase = lane.implement("B");
+    const fix = lane.record("B", "fix-1", historyFix);
+    const head = lane.implement("B", historyFix);
+    expect(git(root, "show", `HEAD:${lane.records}`)).toBe(`phase ${first}\nfix-1 ${fix}`);
+    expect(lane.check()).toMatchObject({
+      ...passingHistory, base, head, final_tests_on_scaffold_exit: 1,
+      red_commits: [historyProof(root, first), historyProof(root, fix, "fix-1", historyFix)],
+      focused: {
+        base: { evidence: historyEvidence(historyPhase) }, scaffold: { evidence: historyEvidence(historyPhase) },
+        fixes: [{ label: "fix-1", base: fixBase, evidence: historyEvidence(historyFix) }],
+        head: greenHistory,
+      },
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
+it("recomputes the original consumer after an attached fold and refuses a stale red SHA or renamed case", () => {
+  const root = fixture(historyModules());
+  try {
+    const base = historyFixture(root);
+    const lane = historyLane(root, "1");
+    const unkept = commit(root, "start the registry review");
+    write(root, "README.md", "Registry history fixture\n");
+    const parent = commit(root, "document the unchanged consumer");
+    const red = lane.record("B");
+    write(root, lane.scope, readFileSync(join(root, lane.scope), "utf8") + historyFix.file + "\n");
+    const green = lane.implement("B");
+    const before = lane.check();
+    const oldHead = commit(root, "track review evidence before folding");
+    expect(git(root, "show", `HEAD:${lane.records}`)).toBe(`phase ${red}`);
+    expect(git(root, "rev-parse", "main")).toBe(base);
+    const fold = execFileSync("bash", [historyFold, base, historyFeature, "phase-1"], { cwd: root, encoding: "utf8" });
+    const head = git(root, "rev-parse", "HEAD");
+    expect(JSON.parse(fold) as unknown).toMatchObject({ ok: true, old_head: oldHead, new_head: head, problems: [] });
+    expect(git(root, "branch", "--show-current")).toBe("050-history");
+    const map = git(root, "show", `HEAD:${historyFeature}/reviews/history-map.txt`).split("\n");
+    const ledger = git(root, "show", `HEAD:${lane.records}`);
+    const mapped = ledger.slice("phase ".length);
+    expect(ledger).toMatch(/^phase [a-f0-9]{40,64}$/);
+    const mappedParent = git(root, "rev-parse", `${mapped}^`);
+    expect(git(root, "rev-parse", `${mappedParent}^`)).toBe(base);
+    expect(git(root, "rev-list", `${base}..HEAD`).split("\n")).not.toContain(unkept);
+    for (const [prior, next] of [[red, mapped], [parent, mappedParent]] as const) {
+      expect(next).not.toBe(prior);
+      expect(map).toContain(`${prior} ${next}`);
+      expect(git(root, "rev-parse", `${next}^{tree}`)).toBe(git(root, "rev-parse", `${prior}^{tree}`));
+    }
+    const after = lane.check();
+    write(root, lane.records, `phase ${red}\n`);
+    const obsolete = commit(root, "substitute an obsolete producer");
+    const stale = lane.check();
+    write(root, lane.records, ledger + "\n");
+    write(root, historyPhase.file, historyConsumer({ ...historyPhase, test: "renamed registry case" }));
+    const renamed = commit(root, "keep the same assertion under another case identity");
+    const mismatch = lane.check();
+    const coverage = [historyPhase, historyFix].map(({ file }) => ({ project: "fixture", file }));
+    const focused = { base: { evidence: historyEvidence(historyPhase) },
+      head: { ...greenHistory, selected: expect.arrayContaining(coverage) as unknown } };
+    expect(before).toMatchObject({ ...passingHistory, base, head: green, red_commits: [historyProof(root, red)], focused });
+    expect(after).toMatchObject({ ...passingHistory, base, head, red_commits: [historyProof(root, mapped)], focused });
+    expect(stale).toMatchObject({ status: "fail", head: obsolete });
+    expect(stale.problems.join("\n")).toMatch(/red commit phase.*outside HEAD/i);
+    expect(mismatch).toMatchObject({ status: "fail", head: renamed, red_commits: [historyProof(root, mapped)] });
+    expect(mismatch.problems.join("\n")).toMatch(/case|assertion/i);
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);
+
+it("rejects a later proven fixture at the common head and accepts its fresh proof from landed B", () => {
+  const root = fixture(historyModules());
+  try {
+    const base = historyFixture(root);
+    const first = historyLane(root, "1");
+    const aToB = first.record("B");
+    const landed = first.implement("B");
+    const original = first.check();
+    const later = historyLane(root, "2");
+    const bToC = later.record("C");
+    const common = later.implement("C");
+    const second = later.check();
+    const replaced = first.check();
+    expect(git(root, "rev-parse", "HEAD")).toBe(common);
+    expect(git(root, "rev-parse", `${aToB}:${historyPhase.file}`)).toBe(git(root, "rev-parse", `${common}:${historyPhase.file}`));
+    commit(root, "save both reviews on the common branch");
+    git(root, "switch", "-q", "main");
+    git(root, "merge", "--ff-only", landed);
+    git(root, "switch", "-q", "-c", "051-follow-up");
+    const follow = historyLane(root, "1", "specs/051-follow-up");
+    expect(follow.base).toBe(landed);
+    expect(existsSync(join(root, follow.records))).toBe(false);
+    const fresh = follow.record("C");
+    const next = follow.implement("C");
+    const separate = follow.check();
+    expect(fresh).not.toBe(bToC);
+    expect(historyIdentity(root, fresh, historyPhase.path)).toEqual(historyIdentity(root, bToC, historyPhase.path));
+    const focused = { base: { evidence: historyEvidence(historyPhase) }, head: greenHistory };
+    expect(original).toMatchObject({ ...passingHistory, base, head: landed, red_commits: [historyProof(root, aToB)], focused });
+    expect(second).toMatchObject({ ...passingHistory, base: landed, head: common, red_commits: [historyProof(root, bToC)], focused });
+    expect(replaced).toMatchObject({ status: "fail", head: common, red_commits: [historyProof(root, aToB)] });
+    expect(replaced.problems.join("\n")).toContain(historyPhase.path);
+    expect(separate).toMatchObject({ ...passingHistory, base: landed, head: next, red_commits: [historyProof(root, fresh)], focused });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, 120_000);

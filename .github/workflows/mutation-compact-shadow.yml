@@ -1,0 +1,175 @@
+name: Exact element mutation compaction shadow
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+  PR_HEAD: ${{ github.event.pull_request.head.sha }}
+  PR_BASE: ${{ github.event.pull_request.base.sha }}
+  NODE_VERSION: '26.13.0'
+  PNPM_VERSION: '12.16.1'
+  PLAYWRIGHT_VERSION: '1.64.1'
+  STRYKER_VERSION: '10.1.1'
+
+jobs:
+  plan:
+    name: Plan the exact mutation shadow
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.repo.full_name == github.repository &&
+      contains(github.event.pull_request.body, '<!-- verify-mutation-compact-shadow -->') &&
+      (github.event.action != 'edited' ||
+      (github.event.changes.body.from != null &&
+      !contains(github.event.changes.body.from, '<!-- verify-mutation-compact-shadow -->')))
+    runs-on: ubuntu-24.04
+    outputs:
+      image: ${{ steps.select.outputs.image }}
+      arms: ${{ steps.select.outputs.arms }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - id: select
+        run: |
+          test "$ImageOS" = ubuntu24
+          test "$RUNNER_OS/$RUNNER_ARCH" = Linux/X64
+          [[ "$ImageVersion" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+          image="$ImageOS/$ImageVersion/$RUNNER_OS/$RUNNER_ARCH"
+          runtime="$image/Node-$NODE_VERSION/pnpm-$PNPM_VERSION/Playwright-$PLAYWRIGHT_VERSION/Stryker-$STRYKER_VERSION"
+          arms="$(node gates/bin/mutation-compact-shadow.ts matrix "$runtime")"
+          jq -e 'length == 8 and (map(.name) | unique | length) == 8' <<< "$arms"
+          {
+            echo "image=$image"
+            echo "arms=$arms"
+          } >> "$GITHUB_OUTPUT"
+
+  sample:
+    name: ${{ matrix.name }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.arms) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.head }}
+          path: mutation-sample-source
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check runtime and execute the full mutation selection
+        env:
+          ARM: ${{ matrix.name }}
+          IMAGE: ${{ needs.plan.outputs.image }}
+        run: |
+          test "$ImageOS/$ImageVersion/$RUNNER_OS/$RUNNER_ARCH" = "$IMAGE"
+          test "$(node --version)" = "v$NODE_VERSION"
+          test "$(pnpm --version)" = "$PNPM_VERSION"
+          source_root="$GITHUB_WORKSPACE/mutation-sample-source"
+          (
+            cd "$source_root"
+            test "$(cat .node-version)" = "$NODE_VERSION"
+            test "$(node -p 'require("./package.json").packageManager')" = "pnpm@$PNPM_VERSION"
+            pnpm run setup:online
+            test "$(pnpm exec playwright --version)" = "Version $PLAYWRIGHT_VERSION"
+            test "$(node -p 'require("./node_modules/@stryker-mutator/core/package.json").version')" = "$STRYKER_VERSION"
+          )
+          runtime="$IMAGE/Node-$NODE_VERSION/pnpm-$PNPM_VERSION/Playwright-$PLAYWRIGHT_VERSION/Stryker-$STRYKER_VERSION"
+          node gates/bin/mutation-compact-shadow.ts collect "$runtime" "$ARM" "$source_root" "$RUNNER_TEMP/receipt.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-compact-${{ matrix.name }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/receipt.json
+          if-no-files-found: error
+
+  compare:
+    name: Compare exact mutation shadow evidence
+    needs: [plan, sample]
+    if: always() && needs.plan.result == 'success'
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - id: metadata
+        name: Collect authoritative run, job, and artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARMS: ${{ needs.plan.outputs.arms }}
+        run: |
+          data="$RUNNER_TEMP/compact-shadow"
+          mkdir -p "$data/receipts"
+          api="/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh api "$api" > "$data/run.json"
+          for ((attempt=1; attempt<=GITHUB_RUN_ATTEMPT; attempt++)); do
+            gh api --paginate "$api/attempts/$attempt/jobs?per_page=100" |
+              jq -es '[.[].jobs[]]' > "$data/jobs-$attempt.json"
+          done
+          gh api --paginate "$api/artifacts?per_page=100" |
+            jq -es '[.[].artifacts[]]' > "$data/artifacts.json"
+          # Match names before fetching immutable IDs. Prior attempts of this run contribute only button evidence.
+          jq -r --argjson arms "$ARMS" --argjson current "$GITHUB_RUN_ATTEMPT" \
+            --arg run "$GITHUB_RUN_ID" --arg head "$PR_HEAD" '
+            [range(1; $current + 1) as $attempt | $arms[].name |
+              select($attempt == $current or startswith("button-")) |
+              "mutation-compact-" + . + "-" + ($attempt | tostring)] as $expected |
+            group_by(.name)[] | select(length == 1) | .[] |
+            select(.name as $name | $expected | index($name) != null) |
+            select(.expired == false and (.workflow_run.id | tostring) == $run and .workflow_run.head_sha == $head) |
+            select((.id | type) == "number" and (.id | tostring | test("^[1-9][0-9]*$"))) |
+            select((.digest | type) == "string" and (.digest | test("^sha256:[0-9a-f]{64}$"))) |
+            [.id, .name, .digest] | @tsv
+          ' "$data/artifacts.json" > "$data/downloads.tsv"
+          while IFS=$'\t' read -r id name digest; do
+            archive="$data/artifact-$id.zip"
+            receipt="$data/artifact-$id.json"
+            if gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$archive" &&
+              printf '%s  %s\n' "${digest#sha256:}" "$archive" | sha256sum --check --status &&
+              [[ "$(unzip -Z -1 "$archive")" == receipt.json ]] &&
+              unzip -p "$archive" receipt.json > "$receipt"; then
+              mkdir -p "$data/receipts/$name"
+              mv "$receipt" "$data/receipts/$name/receipt.json"
+            else
+              echo "::warning::Could not verify the receipt for $name (artifact $id)"
+            fi
+          done < "$data/downloads.tsv"
+      - name: Compare full mutation evidence
+        env:
+          IMAGE: ${{ needs.plan.outputs.image }}
+        run: |
+          runtime="$IMAGE/Node-$NODE_VERSION/pnpm-$PNPM_VERSION/Playwright-$PLAYWRIGHT_VERSION/Stryker-$STRYKER_VERSION"
+          node gates/bin/mutation-compact-shadow.ts compare "$runtime" "$RUNNER_TEMP/compact-shadow" |
+            tee "$RUNNER_TEMP/mutation-compact-comparison.json"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-compact-comparison-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mutation-compact-comparison.json
+          if-no-files-found: warn

@@ -1,0 +1,2 @@
+# History fold phase-1 of codex/39-mutation-budget-record: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/codex/39-mutation-budget-record, 1d4694f40138827b143c3f54b6499e9a7026246c).
+1d4694f40138827b143c3f54b6499e9a7026246c 1fa963715b2892f46ce4e6ce19a90838edcf0e27

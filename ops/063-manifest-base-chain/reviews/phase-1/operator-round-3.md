@@ -1,0 +1,3 @@
+# Hosted coverage for manifest origin checks
+
+The exact required run reported four surviving and ten uncovered mutants in the manifest writer. The standing approval covers retained test coverage for those reported branches. Start with existing generator and ordinary gate entry points, preserve the 18 signed historical assertions and the byte-identical current manifest, and record which variants the checks distinguish. Keep the existing Mutation configuration. Use a test-only red before correcting any actual behavior defect. [Required Mutation](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47278661308/job/144861888052)

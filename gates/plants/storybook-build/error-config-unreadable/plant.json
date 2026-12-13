@@ -1,5 +1,5 @@
 {
   "expect": "error",
-  "why": "storybook/.storybook/main.ts cannot be evaluated (Storybook's MainFileEvaluationError): the configuration is unreadable, so the gate could not run and names the file (FR-001; operator round specs/006-storybook-workbench/reviews/phase-2/round-2.md O2-02, choice (a)).",
-  "cause": "storybook-build: could not run: storybook/.storybook/main.ts cannot be evaluated"
+  "why": "The configuration error in storybook/.storybook/main.ts prevents the gate from running. The cause names the file and reports the original syntax error (FR-001, operator round specs/006-storybook-workbench/reviews/phase-2/round-2.md O2-02, and op 066).",
+  "cause": "storybook-build: could not run: storybook/.storybook/main.ts cannot be evaluated (Expected identifier but found \";\")"
 }

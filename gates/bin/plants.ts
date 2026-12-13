@@ -8,9 +8,16 @@
 // gates/lib/plant-judge.ts and the runner of gates/lib/plant-runner.ts; realTools() only hands it the file system, the
 // plant builders of gates/lib/plant-repo.ts and gate processes (the process boundary, run end to end by
 // gates/test/integration/plants.test.ts).
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { Buffer } from "node:buffer";
+import { constants } from "node:fs";
+import type { BigIntStats } from "node:fs";
+import { cp, lstat, mkdir, mkdtemp, open, readdir, readFile, readlink, realpath, rm, stat, writeFile } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { isAffectedManifest } from "../lib/affected-manifests.ts";
+import type { ManifestChange } from "../lib/affected-manifests.ts";
+import { checkCiContract, ciContractPath } from "../lib/ci-checks-contract.ts";
 import { main, parseArgs } from "../lib/cli.ts";
 import type { Context, Io } from "../lib/cli.ts";
 import { directoryNames, filePaths } from "../lib/entries.ts";
@@ -23,6 +30,7 @@ import type { RunnerTools, VisualCopyTools } from "../lib/plant-runner.ts";
 import { affectedInCiFindings, checkRegistry, ciJobs, parseRegistry, plantJob, shardInPlantCheckFindings, skipContainerFindings } from "../lib/registry.ts";
 import type { Gate } from "../lib/registry.ts";
 import { runTool } from "../lib/spawn.ts";
+import type { ToolRun } from "../lib/spawn.ts";
 import { parseIndex } from "../lib/storybook-index.ts";
 import { loadTokens } from "../lib/token-source.ts";
 import { captureRuns, engines, readPin } from "../lib/visual-host.ts";
@@ -30,17 +38,27 @@ import { ownStories } from "../lib/visual-verdict.ts";
 
 export { judgePlant, parsePlant, plantArgs } from "../lib/plant-judge.ts";
 export type { ExpectedFinding, ExpectedRecord, Plant, PlantRun } from "../lib/plant-judge.ts";
+export { changedInputs, comparableFile };
 
 const gateId = "plants";
 const registryPath = "gates/gates.json";
 const workflowPath = ".github/workflows/ci.yml";
 const plantsDir = "gates/plants";
 const kinds = ["fail", "pass", "error"] as const;
+type RegistryInput = string | undefined | { readonly cause: string };
+
+interface AffectedChanges {
+  readonly paths: readonly string[];
+  readonly manifestChanges?: ReadonlyMap<string, ManifestChange>;
+  readonly rootVitestModified?: boolean;
+}
 
 /** The tools the plant job uses, in the repository root. */
 export interface PlantTools {
   /** Reads a file (path relative to the root); undefined when it does not exist. */
   readonly read: (path: string) => Promise<string | undefined>;
+  /** Reads a registry fixture input, distinguishing an absent file from an unreadable entry. */
+  readonly readRegistryInput?: (path: string) => Promise<RegistryInput>;
   /** The names of the directories directly in a directory (path relative to the root); empty when it does not exist. */
   readonly dirs: (path: string) => Promise<readonly string[]>;
   /** Every file below a directory (path relative to the root), as paths relative to that directory. */
@@ -56,21 +74,52 @@ export interface PlantTools {
   /** The `.json` files of a report directory (as given to `--verdict`) by file name (plan decision 23). */
   readonly reports?: (dir: string) => Promise<ReadonlyMap<string, string>>;
   /** The paths changed since a base commit, POSIX and relative to the root, or the cause they cannot be read (op 016). */
-  readonly changed?: (base: string) => Promise<{ readonly paths: readonly string[] } | { readonly cause: string }>;
+  readonly changed?: (base: string) => Promise<AffectedChanges | { readonly cause: string }>;
 }
 
 /** The rule of a plant that did not do what it expects. */
 const missed = { fail: "not-caught", pass: "not-accepted", error: "not-reported-broken" } as const;
 
-/** The registry check on a registry plant's gates.json and ci.yml, as a gate run (exit 0, 1 or 2). */
-function registryRun(registryText: string | undefined, workflow: string | undefined): PlantRun {
+interface RegistryPaths {
+  readonly registryPath: string;
+  readonly workflowPath: string;
+  readonly contractPath: string;
+}
+
+const registryFixturePaths = { registryPath: "gates.json", workflowPath: "ci.yml", contractPath: "ci-checks.md" };
+const matchingRegistry = `${plantsDir}/${plantJob}/pass-matching`;
+
+function registryFindings(registry: readonly Gate[], workflow: string, contract: string, paths: RegistryPaths) {
+  const ids = checkRegistry({ registry, registryPath: paths.registryPath, jobs: ciJobs(workflow), workflowPath: paths.workflowPath });
+  return [
+    ...ids,
+    ...skipContainerFindings(workflow, paths.workflowPath),
+    ...shardInPlantCheckFindings(workflow, paths.workflowPath),
+    ...affectedInCiFindings(workflow, paths.workflowPath),
+    // Compare the documentation once the executable inputs agree on the gate identities.
+    ...(ids.length === 0 ? checkCiContract({ registry, workflow, contract, ...paths }) : []),
+  ];
+}
+
+/** The registry check on a plant's effective inputs, as a gate run (exit 0, 1 or 2). */
+async function registryRun(path: string, tools: PlantTools): Promise<PlantRun> {
   const broken = (cause: string): PlantRun => ({
     exit: 2,
     // Stryker disable next-line ArrayDeclaration: equivalent, the verdict reads a run's stdout only for lines of this gate, and any other text there is ignored
     stdout: [],
     stderr: [`${gateId}: could not run: ${cause}`],
   });
+  const { registryPath, workflowPath, contractPath } = registryFixturePaths;
+  const readInput = tools.readRegistryInput ?? tools.read;
+  const read = (dir: string, file: string): Promise<RegistryInput> => readInput(`${dir}/${file}`);
+  let [registryText, workflow, contract] = await Promise.all([read(path, registryPath), read(path, workflowPath), read(path, contractPath)]);
+  if (typeof contract === "object") return broken(contract.cause);
+  if (registryText === undefined && workflow === undefined && contract !== undefined) {
+    [registryText, workflow] = await Promise.all([read(matchingRegistry, registryPath), read(matchingRegistry, workflowPath)]);
+  }
+  if (typeof registryText === "object") return broken(registryText.cause);
   if (registryText === undefined) return broken("gates.json is missing");
+  if (typeof workflow === "object") return broken(workflow.cause);
   if (workflow === undefined) return broken("ci.yml is missing");
   let registry: readonly Gate[];
   try {
@@ -78,7 +127,10 @@ function registryRun(registryText: string | undefined, workflow: string | undefi
   } catch (error) {
     return broken(error instanceof Error ? error.message : String(error));
   }
-  const findings = [...checkRegistry({ registry, registryPath: "gates.json", jobs: ciJobs(workflow), workflowPath: "ci.yml" }), ...skipContainerFindings(workflow, "ci.yml"), ...shardInPlantCheckFindings(workflow, "ci.yml"), ...affectedInCiFindings(workflow, "ci.yml")];
+  contract ??= await read(matchingRegistry, contractPath);
+  if (typeof contract === "object") return broken(contract.cause);
+  if (contract === undefined) return broken("ci-checks.md is missing");
+  const findings = registryFindings(registry, workflow, contract, registryFixturePaths);
   return { exit: findings.length > 0 ? 1 : 0, stdout: findings.map(formatFinding), stderr: [] };
 }
 
@@ -139,7 +191,7 @@ interface PlantSet {
   readonly needed: readonly (typeof kinds)[number][];
   /**
    * Whether a case directory without plant.json is a plant (an invalid one). True for a gate's plants, whose cases
-   * hold their inputs in tree/, base/ and head/; false for the registry's plants, each a gates.json and ci.yml pair
+   * hold their inputs in tree/, base/ and head/; false for the registry's plants with fixture inputs at the case root
    * that its plant.json makes a plant.
    */
   readonly everyDir: boolean;
@@ -385,6 +437,8 @@ export async function plants(context: Context, tools: PlantTools, io: Io): Promi
     return 0;
   }
   if (mode.kind === "error") return fail(mode.cause);
+  const contract = mode.kind === "shard" ? undefined : await tools.read(ciContractPath);
+  if (mode.kind !== "shard" && contract === undefined) return fail(`${ciContractPath} is missing; restore it from git`);
   const k = mode.kind === "shard" ? mode.shard : undefined;
   let shard: readonly string[] | undefined;
   if (k !== undefined) {
@@ -399,10 +453,10 @@ export async function plants(context: Context, tools: PlantTools, io: Io): Promi
   if (mode.kind === "affected") {
     const changes = (await tools.changed?.(mode.base)) ?? { cause: "--affected needs git to read the changed paths" };
     if ("cause" in changes) return fail(changes.cause);
-    affected = await selection(all, registry, changes.paths, tools, io);
+    affected = await selection(all, registry, changes, tools, io);
   }
   const selected = affected === undefined ? undefined : mode.kind === "affected" && mode.list ? new Set<string>() : new Set(affected.map((plant) => `${plantsDir}/${plant}`));
-  const outcome = await judgeRun(context, tools, io, registry, workflow, { only, reported: reported === undefined ? undefined : lines, selected });
+  const outcome = await judgeRun(context, tools, io, registry, workflow, contract, { only, reported: reported === undefined ? undefined : lines, selected });
 
   if (shard !== undefined) {
     const report: ShardReport = { shard: Number(k), of: n, plants: outcome.plants, skipped: outcome.skipped.map(plantName), notRun: outcome.notRun.map(plantName) };
@@ -440,7 +494,7 @@ export async function plants(context: Context, tools: PlantTools, io: Io): Promi
  * The plants `--affected` selects among `all` (`<gate>/<case>`) for the changed paths (op 016, plan.md *The mode*),
  * after the note of each, or of the full set, on stderr.
  */
-async function selection(all: readonly string[], registry: readonly Gate[], changed: readonly string[], tools: PlantTools, io: Io): Promise<readonly string[]> {
+async function selection(all: readonly string[], registry: readonly Gate[], changes: AffectedChanges, tools: PlantTools, io: Io): Promise<readonly string[]> {
   const plants = await Promise.all(
     all.map(async (name) => {
       // A plant.json that is missing or does not parse names no baselinesOf; the structural checks report it anyway.
@@ -449,7 +503,8 @@ async function selection(all: readonly string[], registry: readonly Gate[], chan
       return { name, baselinesOf: typeof plant === "object" ? plant.baselinesOf : undefined };
     }),
   );
-  const affected = affectedPlants({ plants, gates: registry.map((gate) => gate.id), changed });
+  const { paths: changed, ...comparisons } = changes;
+  const affected = affectedPlants({ plants, gates: registry.map((gate) => gate.id), changed, ...comparisons });
   if ("full" in affected) {
     io.err(`note: affected: every plant, by ${affected.full.path} (${affected.full.reason})`);
     return all;
@@ -484,12 +539,12 @@ async function judgeRun(
   io: Io,
   registry: readonly Gate[],
   workflow: string,
+  contract: string | undefined,
   options: { readonly only: ReadonlySet<string> | undefined; readonly reported: ReadonlyMap<string, readonly string[]> | undefined; readonly selected?: ReadonlySet<string> | undefined },
 ): Promise<Outcome> {
   const { only, reported, selected } = options;
   const whole = only === undefined;
-  const registryFindings = whole ? [...checkRegistry({ registry, registryPath, jobs: ciJobs(workflow), workflowPath }), ...skipContainerFindings(workflow, workflowPath), ...shardInPlantCheckFindings(workflow, workflowPath), ...affectedInCiFindings(workflow, workflowPath)] : [];
-  const problems = registryFindings.map(formatFinding);
+  const problems = contract === undefined ? [] : registryFindings(registry, workflow, contract, { registryPath, workflowPath, contractPath: ciContractPath }).map(formatFinding);
   // 006 research.md R-07: --skip-container leaves out every visual plant; otherwise the engines the visual plants are
   // given are probed once, before the first plant that needs one, and a plant that needs a missing engine is not run.
   const skipContainer = context.args.includes("--skip-container");
@@ -516,7 +571,7 @@ async function judgeRun(
   const judgedSets: Judged[] = [];
   for (const gate of registry) judgedSets.push(await (together.get(gate.id) ?? judgeGate(gate, true)));
   judgedSets.push(
-    await judgeAll({ ...registrySet, only, reported, selected }, tools, async (plant, path) => judgePlant(gateId, plant, registryRun(await tools.read(`${path}/gates.json`), await tools.read(`${path}/ci.yml`))), note),
+    await judgeAll({ ...registrySet, only, reported, selected }, tools, async (plant, path) => judgePlant(gateId, plant, await registryRun(path, tools)), note),
   );
   return {
     count: judgedSets.reduce((sum, judged) => sum + judged.count, 0),
@@ -610,6 +665,126 @@ function runnerTools(root: string, io: Io): RunnerTools {
   };
 }
 
+type GitRun = (args: readonly string[]) => Promise<ToolRun>;
+
+interface CheckoutDirectory {
+  readonly at: string;
+  readonly info: BigIntStats;
+}
+
+async function checkoutDirectory(root: string): Promise<CheckoutDirectory | undefined> {
+  try {
+    const at = await realpath(root);
+    const info = await lstat(at, { bigint: true });
+    return info.isDirectory() ? { at, info } : undefined;
+  } catch {
+    // A checkout that could not be read cannot establish its identity.
+  }
+  return undefined;
+}
+
+const descriptorPath = (handle: FileHandle): string => `/proc/self/fd/${String(handle.fd)}`;
+const sameIdentity = (left: BigIntStats, right: BigIntStats): boolean => left.dev === right.dev && left.ino === right.ino;
+
+async function comparableFile(root: CheckoutDirectory | undefined, git: GitRun, base: string, path: string, readContents: boolean): Promise<ManifestChange | true | undefined> {
+  if (root === undefined || process.platform !== "linux") return undefined;
+  try {
+    const [from, staged] = await Promise.all([
+      git(["--literal-pathspecs", "ls-tree", "-z", base, "--", path]),
+      git(["--literal-pathspecs", "ls-files", "--stage", "-z", "--", path]),
+    ]);
+    const source = /^(100644|100755) blob ([\da-f]{40}|[\da-f]{64})\t([^\0]+)\0$/.exec(from.stdout);
+    const index = /^(100644|100755) [\da-f]+ 0\t([^\0]+)\0$/.exec(staged.stdout);
+    if (from.exitCode !== 0 || staged.exitCode !== 0 || source?.[3] !== path || index?.[2] !== path || source[1] !== index[1]) return undefined;
+
+    const opened: { readonly handle: FileHandle; readonly at: string }[] = [];
+    try {
+      const directoryFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_DIRECTORY;
+      let parent = await open(root.at, directoryFlags);
+      let at = root.at;
+      opened.push({ handle: parent, at });
+      if (!sameIdentity(root.info, await parent.stat({ bigint: true }))) return undefined;
+
+      // Each lookup starts at its held parent. Verify the resulting handles still name their checkout entries.
+      const parts = path.split("/").slice(0, -1);
+      const leaf = path.slice(path.lastIndexOf("/") + 1);
+      for (const part of parts) {
+        parent = await open(join(descriptorPath(parent), part), directoryFlags);
+        at = join(at, part);
+        opened.push({ handle: parent, at });
+      }
+      const candidate = join(descriptorPath(parent), leaf);
+      const before = await lstat(candidate, { bigint: true });
+      if (!before.isFile()) return undefined;
+      const file = await open(candidate, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      opened.push({ handle: file, at: join(at, leaf) });
+      const locations = await Promise.all(opened.map(({ handle, at }) => readlink(descriptorPath(handle)).then((location) => location === at)));
+      if (!locations.every(Boolean)) return undefined;
+
+      const info = await file.stat({ bigint: true });
+      const mode = (info.mode & 0o100n) === 0n ? "100644" : "100755";
+      if (!info.isFile() || !sameIdentity(before, info) || mode !== source[1]) return undefined;
+      if (!readContents) return true;
+      const bytes = await git(["cat-file", "blob", String(source[2])]);
+      if (bytes.exitCode !== 0 || bytes.stdout.includes("\uFFFD")) return undefined;
+      const current = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await file.readFile());
+      return { base: bytes.stdout, current };
+    } finally {
+      await Promise.all(opened.map(({ handle }) => handle.close()));
+    }
+  } catch {
+    // File comparison requires every descriptor observation to succeed.
+  }
+  return undefined;
+}
+
+async function changedInputs(root: string, base: string, env: Io["env"]): Promise<AffectedChanges | { readonly cause: string }> {
+  const checkout = await checkoutDirectory(root);
+  const git: GitRun = (args) => runTool("git", args, checkout?.at ?? root, env);
+  const resolved = await git(["rev-parse", "--verify", "--quiet", "--end-of-options", `${base}^{commit}`]);
+  const commit = resolved.stdout.trim();
+  if (resolved.exitCode !== 0 || !/^(?:[\da-f]{40}|[\da-f]{64})$/.test(commit)) {
+    return { cause: `--affected ${base} does not resolve to a commit; pass the phase's base.sha` };
+  }
+  // No renames, so a rename remains a deletion and an addition. Use one pinned revision for path and blob reads.
+  const runs = await Promise.all([
+    git(["diff", "--name-only", "--no-renames", "--no-ext-diff", "--relative", "-z", commit, "--"]),
+    git(["ls-files", "--others", "--exclude-standard", "-z"]),
+  ]);
+  const failed = runs.find((ran) => ran.exitCode !== 0);
+  if (failed !== undefined) return { cause: `git failed (${String(failed.stderr.trim().split("\n")[0])})` };
+  // Compare big-endian bytes to preserve the default string order by UTF-16 code unit.
+  const paths = [...new Set(runs.flatMap((ran) => ran.stdout.split("\0")).filter((path) => path !== ""))]
+    .map((path) => ({ path, sortKey: Buffer.from(path, "utf16le").swap16() }))
+    .sort((left, right) => Buffer.compare(left.sortKey, right.sortKey))
+    .map(({ path }) => path);
+  const manifestChanges = new Map<string, ManifestChange>();
+  await Promise.all(paths.filter(isAffectedManifest).map(async (path) => {
+    const comparison = await comparableFile(checkout, git, commit, path, true);
+    if (typeof comparison === "object") manifestChanges.set(path, comparison);
+  }));
+  const rootVitestModified = paths.includes("vitest.config.ts") && await comparableFile(checkout, git, commit, "vitest.config.ts", false) === true;
+  return { paths, manifestChanges, rootVitestModified };
+}
+
+/** Only a missing directory entry permits the registry fixture to borrow a shared input. */
+async function readRegistryInput(root: string, path: string): Promise<RegistryInput> {
+  const at = join(root, path);
+  const unreadable = { cause: `${path} cannot be read` };
+  let entry;
+  try {
+    entry = await lstat(at);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? undefined : unreadable;
+  }
+  try {
+    const target = entry.isSymbolicLink() ? await stat(at) : entry;
+    return target.isFile() ? await readFile(at, "utf8") : unreadable;
+  } catch {
+    return unreadable;
+  }
+}
+
 /** The file system and gate processes of the repository at `root`. */
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
 function realTools(root: string, io: Io): PlantTools {
@@ -621,6 +796,8 @@ function realTools(root: string, io: Io): PlantTools {
   return {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     read: (path) => readFile(join(root, path), "utf8").catch(() => undefined),
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected rejects a present but unreadable %s override without borrowing the shared contract"
+    readRegistryInput: (path) => readRegistryInput(root, path),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     dirs: async (path) => directoryNames(await readdir(join(root, path), { withFileTypes: true }).catch(() => [])),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
@@ -652,24 +829,8 @@ function realTools(root: string, io: Io): PlantTools {
       // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--verdict on an empty directory exits 2 naming every shard of the repository's plan"
       return new Map(await Promise.all(names.map(async (name) => [name, await readFile(join(at, name), "utf8")] as const)));
     },
-    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD judges only the plant whose plant.json changed since HEAD, and names HEAD in its summary"
-    changed: async (base) => {
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD judges only the plant whose plant.json changed since HEAD, and names HEAD in its summary"
-      const git = (args: readonly string[]): ReturnType<typeof runTool> => runTool("git", args, root, io.env);
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD judges only the plant whose plant.json changed since HEAD, and names HEAD in its summary"
-      const resolved = await git(["rev-parse", "--verify", "--quiet", `${base}^{commit}`]);
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD judges only the plant whose plant.json changed since HEAD, and names HEAD in its summary"
-      if (resolved.exitCode !== 0) return { cause: `--affected ${base} does not resolve to a commit; pass the phase's base.sha` };
-      // NUL-separated paths, so git quotes none; a rename is a deleted and an added path, and untracked files count.
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD judges only the plant whose plant.json changed since HEAD, and names HEAD in its summary" and gates/test/integration/plants.test.ts "--affected HEAD judges the plants that hold an untracked file that is not ignored, and not the plant that holds an ignored one"
-      const runs = [await git(["diff", "--name-only", "--no-renames", "--no-ext-diff", "--relative", "-z", base, "--"]), await git(["ls-files", "--others", "--exclude-standard", "-z"])];
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD exits 2 naming git's first stderr line when git diff fails, and judges no plant"
-      const failed = runs.find((ran) => ran.exitCode !== 0);
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD exits 2 naming git's first stderr line when git diff fails, and judges no plant"
-      if (failed !== undefined) return { cause: `git failed (${String(failed.stderr.trim().split("\n")[0])})` };
-      // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "--affected HEAD judges only the plant whose plant.json changed since HEAD, and names HEAD in its summary" and gates/test/integration/plants.test.ts "--affected HEAD judges the plants that hold an untracked file that is not ignored, and not the plant that holds an ignored one"
-      return { paths: [...new Set(runs.flatMap((ran) => ran.stdout.split("\0")).filter((path) => path !== ""))].sort() };
-    },
+    // Stryker disable next-line all: process boundary, covered by the real affected CLI cases in gates/test/integration/plants.test.ts
+    changed: (base) => changedInputs(root, base, io.env),
   };
 }
 

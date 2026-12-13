@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import { define } from "../src/define.ts";
 import { OcelleLink } from "../src/ocelle-link.ts";
+import sampleFont from "../../tokens/fonts/SchibstedGrotesk-wght.woff2?url";
 import { inProcessDriver } from "./in-process.ts";
+import { pixelTextCase, sampleMarkup, sampleRules } from "./pixel-text-sample.ts";
 import { linkScenarios } from "./scenarios/ocelle-link.ts";
 import type { Navigation } from "./scenarios/ocelle-link.ts";
 import type { InPage } from "./scenarios/driver.ts";
@@ -32,6 +34,13 @@ afterEach(async () => {
 });
 
 describe("ocelle-link, in process (US5)", () => {
+  it(pixelTextCase, async () => {
+    await driver.mount(sampleMarkup);
+    await driver.rules(`@font-face { font-family: "Schibsted Grotesk"; src: url("${sampleFont}") format("woff2"); font-weight: 100 900; } ${sampleRules}`);
+    expect(commands.observePixelText, "the stock source project registers the pixel observation command").toBeTypeOf("function");
+    expect(["rgb", "bgr", "grayscale"]).toContain(await commands.observePixelText());
+  });
+
   for (const { name, run, expected } of linkScenarios.filter((scenario) => !scenario.fixtureOnly)) {
     it(name, async () => {
       const observed = await run(driver, inPage, navigation);

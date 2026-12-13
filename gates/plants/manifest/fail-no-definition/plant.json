@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "The committed manifest lacks the custom-element-definition export of ocelle-plant (045 FR-004, FR-008): the members agree, so the one finding is the whole-file stale.",
+  "findings": [
+    {
+      "location": "packages/elements/custom-elements.json",
+      "rule": "stale",
+      "message": "the committed manifest differs from the generated manifest"
+    }
+  ]
+}

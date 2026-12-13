@@ -1,0 +1,4 @@
+# History fold phase-1 of codex/68-gate-tooling: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/codex/68-gate-tooling, fafbe3c17c786c0df06628c849b8573e6cafd8e9).
+0fa32b14564a2f28eacb4a0533a279fb05d74e56 a6c40f32a0d8cc8b77252e3ebab33d615c15f5fb
+52180bb10b5b685c7645173b59a44a64fe9bc1ea 9f4c9aa3ea31340cb735c6bbe7b7737835392673
+fafbe3c17c786c0df06628c849b8573e6cafd8e9 fe33eea9f0bd7cf24c9c24718ef2e6b05c26faf0

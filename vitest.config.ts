@@ -26,6 +26,7 @@ interface PathStep {
 }
 type ElementTarget = string | { readonly id: string; readonly inner: string };
 interface ElementCommands {
+  readonly observePixelText: (context: BrowserCommandContext) => Promise<"rgb" | "bgr" | "grayscale">;
   readonly axTree: (context: BrowserCommandContext, id: string, scope?: "element" | "subtree") => Promise<unknown>;
   readonly emulateForcedColors: (context: BrowserCommandContext, mode: "active" | "none", palette?: "light" | "dark") => Promise<void>;
   readonly scrollWidth: (context: BrowserCommandContext) => Promise<unknown>;
@@ -111,7 +112,8 @@ const seek: BrowserCommand<[id: string, inner: string | null, ms: number]> = asy
 };
 const settleLayout: BrowserCommand = async (context) => (await elementCommands()).settleLayout(context);
 const overflows: BrowserCommand<[target: ElementTarget]> = async (context, target) => (await elementCommands()).overflows(context, target);
-const elementBrowserCommands = { axTree, emulateForcedColors, scrollWidth, activeElement, textBoxes, emulateReducedMotion, press, hover, pointer, axState, axe, pointerPath, touchTap, liveStart, liveStop, axStates, axUpdatesStart, axUpdatesStop, animationStates, seek, settleLayout, overflows };
+const observePixelText: BrowserCommand = async (context) => (await elementCommands()).observePixelText(context);
+const elementBrowserCommands = { axTree, emulateForcedColors, scrollWidth, activeElement, textBoxes, emulateReducedMotion, press, hover, pointer, axState, axe, pointerPath, touchTap, liveStart, liveStop, axStates, axUpdatesStart, axUpdatesStop, animationStates, seek, settleLayout, overflows, observePixelText };
 
 // The element browser projects run at the fixture's 1280 × 800 (008 research.md R-14), the default one as a mouse
 // device and elements-touch as a touch device (`hasTouch`); both exclude the node, build and fixture suites.

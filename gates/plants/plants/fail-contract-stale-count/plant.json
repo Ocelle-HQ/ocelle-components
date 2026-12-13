@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "The required check count has drifted while every required row stays current.",
+  "findings": [
+    {
+      "location": "ci-checks.md",
+      "rule": "contract-required-count",
+      "message": "Required check names is 18, expected 19"
+    }
+  ]
+}

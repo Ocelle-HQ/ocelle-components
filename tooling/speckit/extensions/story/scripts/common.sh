@@ -81,11 +81,12 @@ story_test_changes() {
   git diff --name-only --diff-filter=d "$1" "$2" -- "${specs[@]}"
 }
 
-# Runs setup and tests in a detached worktree of a commit; prints the test exit code. The output goes to the log
-# through the redaction script (op 023).
+# Runs setup and tests in a detached worktree of a commit. Prints the test exit code, or 2 if preparation or log
+# capture fails. The output goes to the log through the redaction script (op 023).
 # $1 commit, $2 log file, $3 optional: commit whose versions of $4.. files are checked out on top.
 story_run_tests_at() {
-  local commit="$1" log="$2" overlay="${3:-}" wt code setup tests redactor
+  local commit="$1" log="$2" overlay="${3:-}" wt setup_code setup tests redactor
+  local -a statuses
   shift 3
   redactor=$(story_redactor)
   # Commands come from the current configuration, never from the commit being checked out: an old commit may
@@ -93,17 +94,31 @@ story_run_tests_at() {
   setup=$(story_config setup_command); tests=$(story_config test_command)
   [[ -n "$tests" ]] || { echo "story: test_command is not set" | "$redactor" > "$log"; echo 2; return; }
   wt=$(mktemp -d)
-  git worktree add --quiet --detach "$wt" "$commit" >/dev/null
-  if [[ -n "$overlay" && $# -gt 0 ]]; then (cd "$wt" && git checkout --quiet "$overlay" -- "$@"); fi
   set +e
   (
-    cd "$wt"
-    { [[ -z "$setup" ]] || bash -c "$setup"; } && bash -c "$tests"
+    git worktree add --quiet --detach "$wt" "$commit" >/dev/null || exit 2
+    cd "$wt" || exit 2
+    if [[ -n "$overlay" && $# -gt 0 ]]; then
+      git checkout --quiet "$overlay" -- "$@" || exit 2
+    fi
+    if [[ -n "$setup" ]]; then
+      bash -c "$setup" || {
+        setup_code=$?
+        printf 'story: setup failed (exit %d)\n' "$setup_code" >&2
+        exit 2
+      }
+    fi
+    bash -c "$tests"
   ) 2>&1 | "$redactor" > "$log"
-  code=${PIPESTATUS[0]}
+  statuses=("${PIPESTATUS[@]}")
   set -e
   git worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
-  echo "$code"
+  if (( statuses[1] != 0 )); then
+    printf 'story: test log redaction failed (exit %d)\n' "${statuses[1]}" >&2
+    echo 2
+    return
+  fi
+  echo "${statuses[0]}"
 }
 
 # Tab-separated "phase title open total" for every "## Phase N:" section of a tasks.md.
