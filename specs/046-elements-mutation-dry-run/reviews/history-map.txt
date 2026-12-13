@@ -28,3 +28,6 @@ a2e3e39ffc0c7df7cd874e12120928dee0af2c45 5a758baa240ab12794d9ba7d22fb62833eaa8df
 # History fold phase-4 of codex/40-a2-stdin-verifier: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-4/codex/40-a2-stdin-verifier, ddd4c6ca204f65f928ae35628f9664762f6ca2d3).
 fca9f44a2ebf924b2af57d779e65809a441cf08e 217f87913fe2c2e4c7efa03c4e367ff999c43c4d
 ddd4c6ca204f65f928ae35628f9664762f6ca2d3 74786f2181dd93b80bf2d31b8af115585e08db67
+
+# History fold landing of codex/40-a2-stdin-verifier: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/landing/codex/40-a2-stdin-verifier, e5957c5b87eb2e97d0875e507da59e0a576c4afb).
+e5957c5b87eb2e97d0875e507da59e0a576c4afb 813e226827f1e92b66ed0ef20f4249cdf6b56580
