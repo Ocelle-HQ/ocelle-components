@@ -340,6 +340,23 @@ The observer checks the Visual job, the pull-request entry point and workflow-wi
 
 After each pilot ticket, attach the control and pilot links to its retrospective. Record elapsed time from issue pickup, time to the first actionable failure and to verified green, runner minutes, failures and retries, verdict and coverage parity, and preflight misses or rework. Apply and verify any workflow adjustment on its own evidence before selecting the next eligible ticket. When no adjustment is warranted, record the observed results that support continuing.
 
+## Verify one advisory Mutation job
+
+To check a completed job from the compact Mutation comparison, use the repository's pinned Node version
+and an existing `GH_TOKEN` with read access to repository contents and Actions. Keep the token out of
+the manifest. Supply independently reviewed values for all [producer fields](../../gates/lib/mutation/first-use-provenance.ts)
+as one UTF-8 JSON object on standard input. The reader allows 64 KiB and five seconds.
+
+```sh
+node tooling/speckit/bin/mutation-first-use-acquire.ts --stdin < producer-manifest.json
+```
+
+The [command](bin/mutation-first-use-acquire.ts) checks the Git revisions, workflow, run attempt,
+job log and uploaded artifact. If the direct job log is unavailable, it can verify the corresponding
+member of the original attempt archive. Exit 0 prints a JSON receipt with the verified IDs and digests.
+Exit 2 reports the failure on standard error. A receipt authenticates one job. It does not establish
+first-use savings or change required CI selection.
+
 ## Configuration
 
 `.specify/extensions/story/story-config.yml` (source copy in `extensions/story/`): `test_command`,
