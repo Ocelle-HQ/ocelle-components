@@ -1,14 +1,10 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
-import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
+import { syncBuiltinESMExports } from "node:module";
+import zlib, { crc32, deflateRawSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { checkFirstUseProducer } from "../lib/mutation/first-use-provenance.ts";
 import type { FirstUseProducerPins } from "../lib/mutation/first-use-provenance.ts";
-
-vi.mock("node:zlib", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:zlib")>();
-  return { ...actual, inflateRawSync: vi.fn(actual.inflateRawSync) };
-});
 
 const pins: FirstUseProducerPins = {
   repository: "fixture/components", repositoryId: 31, workflowId: 42, workflow: ".github/workflows/compare.yml",
@@ -389,10 +385,15 @@ describe("first-use producer ZIP integrity", () => {
     const content = Buffer.alloc(2 * 1024 * 1024, 0x20);
     receipt.copy(content);
     const archive = zip(content, "receipt.json", 0o100644, true);
-    const inflater = vi.mocked(inflateRawSync);
-    inflater.mockClear();
-    expect(checkFirstUseProducer(pins, fixture(archive))).toMatchObject({ ok: true, artifact: artifactId });
-    expect(inflater).toHaveBeenCalledWith(expect.any(Buffer), { maxOutputLength: content.length });
+    const inflater = vi.spyOn(zlib, "inflateRawSync");
+    syncBuiltinESMExports();
+    try {
+      expect(checkFirstUseProducer(pins, fixture(archive))).toMatchObject({ ok: true, artifact: artifactId });
+      expect(inflater).toHaveBeenCalledWith(expect.any(Buffer), { maxOutputLength: content.length });
+    } finally {
+      inflater.mockRestore();
+      syncBuiltinESMExports();
+    }
   });
 
   it("checks the declared expanded size before calling the inflater", () => {
@@ -401,11 +402,15 @@ describe("first-use producer ZIP integrity", () => {
     const expandedLimit = 2 * 1024 * 1024;
     archive.writeUInt32LE(expandedLimit + 1, offset + 24);
     archive.writeUInt32LE(expandedLimit + 1, offset - 4);
-    const inflater = vi.mocked(inflateRawSync);
-    inflater.mockClear();
-
-    expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
-    expect(inflater).not.toHaveBeenCalled();
+    const inflater = vi.spyOn(zlib, "inflateRawSync");
+    syncBuiltinESMExports();
+    try {
+      expect(checkFirstUseProducer(pins, fixture(archive))).toEqual({ ok: false, reason: "archive" });
+      expect(inflater).not.toHaveBeenCalled();
+    } finally {
+      inflater.mockRestore();
+      syncBuiltinESMExports();
+    }
   });
 
   it.each([
