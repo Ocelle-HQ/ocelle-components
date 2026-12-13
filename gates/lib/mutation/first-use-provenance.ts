@@ -240,8 +240,9 @@ function readReceipt(pins: FirstUseProducerPins, member: Buffer): Row | undefine
       sourceBase: pins.sourceBase, sourceTree: pins.sourceTree, runtime: pins.runtime,
     }) ? receipt : undefined;
   } catch {
-    return undefined;
+    // Invalid UTF-8 and JSON yield no receipt.
   }
+  return undefined;
 }
 
 const reject = (reason: Reason): FirstUseProducerResult => ({ ok: false, reason });
