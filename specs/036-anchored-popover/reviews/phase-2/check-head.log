@@ -1,0 +1,4 @@
+{"mode":"head","revision":"f42466963ffbf7171bff1e736cda375963cc488c","input":"b01c987f7771357b51302b3412c7d667a1b47876c0d734b793fc24c21372b868","selected":[{"project":"elements-browser","file":"packages/elements/test/browser/anchored-popover.test.ts"},{"project":"elements (chromium)","file":"packages/elements/test/anchored-popover-placement.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":66.272}
+Failed to resolve dependency: lit/directives/class-map.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/if-defined.js, present in client 'optimizeDeps.include'
+Failed to resolve dependency: lit/directives/live.js, present in client 'optimizeDeps.include'
