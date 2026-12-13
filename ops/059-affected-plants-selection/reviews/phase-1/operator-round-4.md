@@ -1,0 +1,3 @@
+# Hosted Plants selector coverage
+
+The exact required run reported 46 surviving mutants, two uncovered mutants and ten suppression-form reports across its failed shards. The standing approval covers retained coverage for the selector, manifest and call-site behavior and corrections to the invalid suppression records. Preserve ordinary full and affected routing, exact proved scope and the conservative fallback, the 11 historical assertions, and all current required Mutation rules. Keep benign filesystem controls local. Use a test-only red before correcting any actual behavior defect. [Required Mutation](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47278207847/job/144861614429)

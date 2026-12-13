@@ -1,0 +1,4 @@
+# Round 1 corrections
+
+- R1-01. The original [invalid expanded run](https://github.com/Ocelle-HQ/ocelle-components/blob/1387e580b987f4c4dbfa6b0099fabd6f21cf490e/ops/061-overlay-motion-test/reviews/phase-1/check-red-phase.log) is preserved. The runner from #158 uses the original signed scope for the [historical replay](check-red-phase.log). The independent [head check](check-head.log) still runs all six files.
+- R1-02. The [new base run](check-final-tests-on-base.log) measured all four signed failures with the original scenario and witness. The [initial base run](https://github.com/Ocelle-HQ/ocelle-components/blob/1387e580b987f4c4dbfa6b0099fabd6f21cf490e/ops/061-overlay-motion-test/reviews/phase-1/check-final-tests-on-base.log) had measured none. The integration changed only the replay declaration and main pin. See [motion evidence](motion.md).

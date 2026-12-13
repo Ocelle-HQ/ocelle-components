@@ -754,7 +754,7 @@ describe("plantShards and shardSize (plan decision 23)", () => {
       visualAndAxe: shards.slice(otherShards),
     };
     expect(dealt).toEqual({
-      counts: { visual: 48, axe: 25, others: 261 },
+      counts: { visual: 48, axe: 25, others: 262 },
       shards: 4 + 48 + 25,
       otherSizes: [true, true, true, true],
       visualAndAxe: [...visualAndAxe.filter((plant) => plant.startsWith("visual/")).sort(), ...visualAndAxe.filter((plant) => plant.startsWith("axe/")).sort()].map((plant) => [plant]),
@@ -1016,6 +1016,141 @@ describe("affectedPlants (op 016)", () => {
 // Operator round 3 of phase 1 (reviews/phase-1/round-3.md, O3-01 "Widen by gate" and O3-05; spec.md scenarios 12 to
 // 14): element paths also select every manifest plant, token paths every contrast, brand-rules and style-lint plant,
 // and a gate entry the plants of the gates whose entry imports it. The lists are written here, each result whole.
+describe("affectedPlants: audited local inputs (op 059)", () => {
+  const rootManifest = "package.json";
+  const elementsManifest = "packages/elements/package.json";
+  const vitest = "vitest.config.ts";
+  const gates = ["typecheck", "lint", "unit-tests", "mutation", "contrast", "manifest", "storybook-build", "visual", "axe", "pins"];
+  const release = ["pack-contents", "release-readiness", "release-workflow"];
+  const plants = [...gates, ...release].map((gate) => ({ name: `${gate}/pass-repository` }));
+  const exports = { ".": "./dist/index.js", "./ocelle-icon.js": "./dist/ocelle-icon.js", "./browser.js": "./dist/browser/ocelle-elements.js" };
+  const elements = { name: "@ocelle/elements", version: "0.0.0", private: true, type: "module", exports, scripts: { build: "tsc" } };
+  const append = Object.fromEntries(["data-table", "event-timeline", "timeline-event", "evidence-chain", "evidence-step"].map((name) => [`./ocelle-${name}.js`, `./dist/ocelle-${name}.js`]));
+  const nextExports = { ".": "./dist/index.js", "./ocelle-icon.js": "./dist/ocelle-icon.js", ...append, "./browser.js": "./dist/browser/ocelle-elements.js" };
+  const docs = ["CHANGELOG.md", "README.md", "gates/test/a.test.ts", "packages/elements/CHANGELOG.md", "packages/elements/README.md", "packages/elements/test/a.test.ts"];
+  const entry = (base: string, current: string, path = elementsManifest) => new Map([[path, { base, current }]]);
+  const select = (changed: readonly string[], options: { readonly manifestChanges?: ReturnType<typeof entry>; readonly rootVitestModified?: boolean; readonly release?: boolean } = {}) => {
+    const result = affectedPlants({ plants: options.release === true ? plants : plants.slice(0, gates.length), gates: options.release === true ? [...gates, ...release] : gates, changed, ...options });
+    return "full" in result ? result : { plants: [...result.plants] };
+  };
+  const by = (path: string, ...families: string[]) => families.map((gate) => [`${gate}/pass-repository`, path]);
+
+  it("accepts ordered formatting and a validated description change without broad selection", () => {
+    const root = { name: "ocelle-components", private: true, type: "module", scripts: { test: "run test" } };
+    const metadata = entry(JSON.stringify(root), JSON.stringify({ ...root, description: "Data records" }), rootManifest);
+    const formatting = entry(JSON.stringify(elements), JSON.stringify(elements, null, 2));
+    expect([select([rootManifest], { manifestChanges: metadata }), select([elementsManifest], { manifestChanges: formatting })]).toEqual([{ plants: [] }, { plants: [] }]);
+    const storybookPath = "storybook/package.json";
+    const storybook = { name: "@ocelle/storybook", version: "0.0.0", type: "module" };
+    const storybookMetadata = entry(JSON.stringify(storybook), JSON.stringify({ ...storybook, description: "Storybook text" }), storybookPath);
+    expect([
+      select([rootManifest], { manifestChanges: metadata, release: true }),
+      select([storybookPath], { manifestChanges: storybookMetadata, release: true }),
+    ]).toEqual([{ plants: [] }, { plants: [] }]);
+  });
+
+  it("selects the exact export readers for the five interleaved PR #82 entries and adds release Pack contents when registered", () => {
+    const manifestChanges = entry(JSON.stringify(elements), JSON.stringify({ ...elements, exports: nextExports }));
+    const selected = by(elementsManifest, "typecheck", "lint", "unit-tests", "mutation", "manifest", "storybook-build", "visual", "axe");
+    expect([select([elementsManifest], { manifestChanges }), select([elementsManifest], { manifestChanges, release: true })]).toEqual([
+      { plants: selected }, { plants: [...selected, ...by(elementsManifest, "pack-contents")] },
+    ]);
+  });
+
+  it("keeps all root Vitest readers and reports the first contributor through narrow and full unions", () => {
+    const manifestChanges = entry(JSON.stringify(elements), JSON.stringify({ ...elements, description: "A metadata edit" }));
+    const input = { manifestChanges, rootVitestModified: true };
+    const source = "packages/elements/src/probe.ts";
+    expect([select([elementsManifest, vitest, source], input), select([elementsManifest, vitest, "pnpm-lock.yaml", source], input)]).toEqual([
+      { plants: [...by(vitest, "typecheck", "lint", "unit-tests", "mutation"), ...by(source, "manifest", "storybook-build", "visual", "axe")] },
+      { full: { path: "pnpm-lock.yaml", reason: "not mapped" } },
+    ]);
+  });
+
+  it("keeps independent prose and tests narrow and accounts for the exact registered release consumers", () => {
+    const rootDocs = docs.slice(0, 3);
+    const exportDoc = docs[4] ?? "";
+    const changelog = docs[3] ?? "";
+    const manifestChanges = entry(JSON.stringify(elements), JSON.stringify({ ...elements, description: "Packaged description" }));
+    expect([
+      select(docs), select(rootDocs, { release: true }), select([exportDoc], { release: true }),
+      select([changelog, exportDoc, elementsManifest], { release: true, manifestChanges }),
+    ]).toEqual([
+      { plants: [] }, { plants: [] }, { plants: by(exportDoc, "pack-contents") },
+      { plants: by(changelog, "pack-contents", "release-readiness") },
+    ]);
+  });
+
+  it.each(["elements", "tokens", "styles"])("routes only the audited packed metadata and docs for %s", (name) => {
+    const directory = `packages/${name}`;
+    const packagePath = `${directory}/package.json`;
+    const readmePath = `${directory}/README.md`;
+    const changelogPath = `${directory}/CHANGELOG.md`;
+    const data = { name: `@ocelle/${name}`, version: "1.0.0", type: "module" };
+    const manifestChanges = entry(JSON.stringify(data), JSON.stringify({ ...data, description: "Package text" }), packagePath);
+    expect([
+      select([packagePath], { manifestChanges, release: true }), select([readmePath], { release: true }),
+      select([changelogPath], { release: true }), select(["packages/other/README.md"], { release: true }),
+    ]).toEqual([
+      { plants: by(packagePath, "pack-contents") }, { plants: by(readmePath, "pack-contents") },
+      { plants: by(changelogPath, "pack-contents", "release-readiness") }, { plants: [] },
+    ]);
+  });
+
+  it("keeps a nested changelog and a changelog template out of release selection", () => {
+    const nested = "storybook/stories/packages/tokens/CHANGELOG.md";
+    const template = "packages/tokens/CHANGELOG.md.template";
+    expect([select([nested], { release: true }), select([template], { release: true })]).toEqual([
+      { plants: by(nested, "manifest", "storybook-build", "visual", "axe") },
+      { plants: by(template, "contrast", "manifest", "storybook-build", "visual", "axe") },
+    ]);
+  });
+
+  it("falls back for the first path with an applicable registered release family missing from the inventory", () => {
+    const changelogPath = "packages/elements/CHANGELOG.md";
+    const readmePath = "packages/elements/README.md";
+    const registered = [...gates, ...release];
+    const unit = { name: "unit-tests/pass-repository" };
+    const pack = { name: "pack-contents/pass-repository" };
+    const readiness = { name: "release-readiness/pass-repository" };
+    const base = JSON.stringify(elements);
+    const metadata = entry(base, JSON.stringify({ ...elements, description: "Package text" }));
+    const addedExports = entry(base, JSON.stringify({ ...elements, exports: nextExports }));
+    expect([
+      affectedPlants({ plants: [unit, pack], gates: registered, changed: [vitest, changelogPath], rootVitestModified: true }),
+      affectedPlants({ plants: [unit, readiness], gates: registered, changed: [readmePath] }),
+      affectedPlants({ plants: [unit, readiness], gates: registered, changed: [elementsManifest], manifestChanges: metadata }),
+      affectedPlants({ plants: [unit, readiness], gates: registered, changed: [elementsManifest], manifestChanges: addedExports }),
+    ]).toEqual([
+      { full: { path: changelogPath, reason: "not mapped" } },
+      { full: { path: readmePath, reason: "not mapped" } },
+      { full: { path: elementsManifest, reason: "not mapped" } },
+      { full: { path: elementsManifest, reason: "not mapped" } },
+    ]);
+  });
+
+  it("fails closed for malformed, ambiguous and material manifest changes", () => {
+    const base = JSON.stringify(elements);
+    const broken = [
+      "{", base.replace('"private":true', '"private":false,"private":true'), JSON.stringify({ ...elements, claim: "unknown" }),
+      JSON.stringify({ ...elements, description: 1 }), JSON.stringify({ ...elements, name: "other" }),
+      JSON.stringify({ ...elements, scripts: { build: "other" } }), JSON.stringify({ ...elements, dependencies: { lit: "10.0.0" } }),
+      JSON.stringify({ ...elements, exports: { ".": "./dist/index.js" } }),
+      JSON.stringify({ ...elements, exports: { ...exports, "./ocelle-icon.js": "./dist/other.js" } }),
+      JSON.stringify({ ...elements, exports: { "./browser.js": "./dist/browser/ocelle-elements.js", ".": "./dist/index.js", "./ocelle-icon.js": "./dist/ocelle-icon.js" } }),
+      JSON.stringify({ ...elements, exports: { ...exports, "./ocelle-*.js": "./dist/*.js" } }),
+      JSON.stringify({ ...elements, exports: { ...exports, "./ocelle-widget.js": "./dist/../widget.js" } }),
+      JSON.stringify({ ...elements, exports: { ...exports, "./ocelle-widget.js": { import: "./dist/ocelle-widget.js" } } }),
+    ];
+    const unknown = "packages/other/package.json";
+    const formatting = entry(base, JSON.stringify(elements, null, 2));
+    expect([select([elementsManifest], { manifestChanges: formatting }), ...broken.map((current) => select([elementsManifest], { manifestChanges: entry(base, current) })), select([elementsManifest]), select([unknown], { manifestChanges: entry(base, base, unknown) }), select([vitest])]).toEqual([
+      { plants: [] }, ...[...broken, "no input"].map(() => ({ full: { path: elementsManifest, reason: "not mapped" } })),
+      { full: { path: unknown, reason: "not mapped" } }, { full: { path: vitest, reason: "not mapped" } },
+    ]);
+  });
+});
+
 describe("affectedPlants: element, token and imported gate entry paths (op 016, operator round 3)", () => {
   const gates = ["prefix", "style-lint", "contrast", "brand-rules", "manifest", "storybook-build", "visual", "axe"];
   const plants = [
@@ -1096,6 +1231,8 @@ describe("affectedPlants: element, token and imported gate entry paths (op 016, 
   it("matches element and token paths from the start of the path", () => {
     const paths = ["packages/styles/src/elements/custom-elements.json", "packages/styles/src/packages/tokens/a.ts", "packages/elements-x/src/a.ts", "storybook/stories/packages/elements/src/a.ts"];
     expect(paths.map((path) => select([path]))).toEqual(paths.map(contentOnly));
+    const lookalike = "packages/elements/custom-elements.json.template";
+    expect(select([lookalike])).toEqual({ full: { path: lookalike, reason: "not mapped" } });
   });
 
   it("scenario 14: gates/bin/prefix.ts selects every prefix plant and every brand-rules plant, whose entry imports it; gates/bin/brand-rules.ts only brand-rules", () => {
@@ -1214,6 +1351,29 @@ describe("gateEntryImports and the cross-import pin (op 016, operator round 3)",
   it("scenario 15: lists exactly the pairs of registered gate entries that import one another, sorted, today prefix imported by brand-rules", () => {
     expect(pairs()).toEqual(gateEntryImports);
     expect(gateEntryImports).toEqual([{ entry: "prefix", importer: "brand-rules" }]);
+  });
+});
+
+describe("op 059 empty selector contributions", () => {
+  it("returns zero Plants for validated local-only edits and maps actual release families separately", () => {
+    const root = "package.json";
+    const readme = "packages/tokens/README.md";
+    const changelog = "packages/tokens/CHANGELOG.md";
+    const rootBase = '{"name":"ocelle-components","type":"module"}';
+    const cases = [{ name: "unit-tests/pass" }, { name: "pack-contents/pass" }, { name: "release-readiness/pass" }];
+    const select = (changed: readonly string[]) => affectedPlants({
+      plants: cases, gates: ["unit-tests", "pack-contents", "release-readiness"], changed,
+      manifestChanges: new Map([[root, { base: rootBase, current: rootBase.replace("}", ',"description":"Records"}') }]]),
+    });
+    expect([
+      select([root, "README.md", "gates/test/selector.test.ts"]),
+      select([readme]),
+      select([changelog]),
+    ]).toEqual([
+      { plants: new Map() },
+      { plants: new Map([["pack-contents/pass", readme]]) },
+      { plants: new Map([["pack-contents/pass", changelog], ["release-readiness/pass", changelog]]) },
+    ]);
   });
 });
 

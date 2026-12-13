@@ -1,0 +1,7 @@
+# T003 targeted native green
+
+Stock offline setup and one named gates-integration fixture ran on commit `6e8f61bba071ea4b6191d42e042d8e64e632a275`, tree `8da140b2db4481b834ec28b0da30ca5f43f7a542`, using independently approved launcher SHA-256 `3ebf692befa35215e90e759760b9f5b8e0fbcf2755338130d25473c7e379d122`. The named test, `replays one exact reviewed fix-parent conflict without altering the ordinary stock refusal`, passed in 15.432 seconds. One test and one suite passed with zero failed, pending, or todo. Both test and supervisor stderr were empty. The fixture checks ordinary refusal, reviewed reconstruction, independent HEAD, cold cache sentinels, and rejection of stale or aliased authority, duplicate JSON keys, prohibited paths, and an unsigned producer.
+
+The independent reviewer re-derived the fixture and runner hashes from the Git tree, matched live main and owner refs to the launcher, and verified the after-run pin, detached-child probe, drainage, private checkout census, and cleanup. The native JSON SHA-256 is `6bfb70d3d4e899fc942e8f4571e046de6ec14fd7fb9894cc5234541cf6f0ea84`. The setup log SHA-256 is `febbd1c5abf518e6ac39576a6551bd171d353c0ec3c26aedcdd4e09027087e92` and the post-cleanup checkout census SHA-256 is `c6c565486e712ed3cb2f1e81d2bc72acf4ee9de96919881965184cbed0fa3816`. The exact raw records are retained in the private run artifacts.
+
+This is targeted native evidence. T004 still requires the whole cold phase, ordinary/helper controls, required gates, and independent landing review.

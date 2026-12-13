@@ -1,5 +1,15 @@
 # Spec Kit Flows Diary
 
+## 2026-12-13
+
+* For op 061, the original two tests needed their original observer. The current checkout needed six files, including a separate Dialog control. Keep the signed historical scope separate from the current controls. [Round 2](../../ops/061-overlay-motion-test/reviews/phase-1/round-2.md)
+* Comparing with integrated main selected no plants. The [op 061 phase base](../../ops/061-overlay-motion-test/reviews/phase-1/plants.md) selected all 335. Record both comparisons when a prerequisite changes main.
+* Recurred (first: 2026-11-26). The [op 069 summary](runs/op-069-overlay-legacy-replay.md) reports a nested red status despite the [passing replay](../../ops/069-overlay-legacy-replay/reviews/phase-1/tdd-check.json). Follow-up candidate, seen in at least two missions.
+* Equal file counts hid a substituted control in op 069. Keep a passing sibling file in the native fixture and compare the full project and path inventory. [Phase 1 review](../../ops/069-overlay-legacy-replay/reviews/phase-1/round-1.md)
+* Two runs cancelled the same validation shard. Moving the expressions inside the functions that use them let Stryker identify the relevant tests. Keep the normal timeout and compare behavior before moving a pattern. [Replay verification](../../ops/069-overlay-legacy-replay/reviews/phase-1/verification.md)
+* Recurred (first: 2026-11-27). Main conflicted with historical fix parents during mission 050. The [three explicit resolutions](../../specs/050-shared-test-data-red-evidence/reviews/phase-1/replay-resolutions.json) from #149 preserved pre-fix code and bound each test replacement to the final file. Keep verifying both kinds of content after any test edit. [Phase 1 review](../../specs/050-shared-test-data-red-evidence/reviews/phase-1/round-4.md)
+* A passing Mutation job can include an individual timeout. Directly testing each timed-out replacement exposed a gap in direct selection coverage. Keep the replacement, the failing control and the passing restored result together. [Mission 050 verification](../../specs/050-shared-test-data-red-evidence/verification.md)
+
 ## 2026-12-05
 
 * **Finding**: Recurred (first: 2026-11-27). Mission 045's replay pin (`base.sh 1 --with-main 4b43c84`) could not build the phase 1 replay base. The scaffold snapshot conflicted with #134 in `packages/elements/scripts/manifest.ts`. An unpinned replay was invalid and hung for 30 minutes before it was killed. The operator kept the pre-merge `tdd-check` records (phase 1, operator round 4). Follow-up candidate, seen in 2 missions. Flow (story extension). [Operator round 4](../../specs/045-manifest-dist-paths/reviews/phase-1/round-4.md)
