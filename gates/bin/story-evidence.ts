@@ -883,8 +883,10 @@ function verifyResolvedFix(check: Check, tested: string, boundary: "before setup
 }
 
 function exactLegacyProof(identity: LegacyCheckIdentity, evidence: StoryEvidence, selected: readonly TestFile[], expected: readonly Assertion[]): boolean {
-  if (evidence.status !== "red" || !exactLegacyFiles(selected, identity.inputs.witnessPaths) || evidence.assertions.length !== 4
-    || !selected.every(({ file, project }) => evidence.assertions.filter((assertion) => assertion.file === file && assertion.project === project).length === 2)) {
+  // The committed scope has two distinct witnesses. Require each selected project/file pair twice,
+  // so the inventory comparison also proves the total of four assertions.
+  if (evidence.status !== "red" || !exactLegacyFiles(selected, identity.inputs.witnessPaths)
+    || !sameInventory([...selected, ...selected], evidence.assertions)) {
     return false;
   }
   if (identity.selected === undefined) return true;
