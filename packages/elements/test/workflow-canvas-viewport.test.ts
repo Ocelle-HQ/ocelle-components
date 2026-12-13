@@ -1292,6 +1292,26 @@ async function localShapeFixture() {
 }
 
 describe("local SVG clip geometry", () => {
+  it("cuts all four corner outlines when a square-edged SVG clip becomes rounded", async () => {
+    const { measure } = await localShapeFixture();
+    const rect = document.createElementNS(svg, "rect");
+    rect.setAttribute("x", "36");
+    rect.setAttribute("y", "24");
+    rect.setAttribute("width", "288");
+    rect.setAttribute("height", "192");
+    // Reflect the same 10px by 7px inset across each axis. All four probes
+    // start inside the box, but outside the quarter ellipses once rounded.
+    const probes = [[46, 31], [314, 31], [314, 209], [46, 209], [180, 120]] as const;
+    const full = [true, true, true, true, true];
+    expect(await measure(rect, probes)).toEqual({ paint: full, contained: full });
+
+    rect.setAttribute("rx", "60");
+    rect.setAttribute("ry", "40");
+    const rounded = await measure(rect, probes);
+    expect(rounded.paint).toEqual([false, false, false, false, true]);
+    expect(rounded.contained).toEqual([false, false, false, false, true]);
+  });
+
   it.each(["circle", "polygon", "polyline"] as const)(
     "maps a transformed %s and its clip in the same order as the browser", async (kind) => {
       const { clip, measure } = await localShapeFixture();
