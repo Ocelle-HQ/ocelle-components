@@ -3,7 +3,7 @@ type: Run Summary
 title: 036-anchored-popover
 description: Review rounds, findings and TDD checks per phase of 036-anchored-popover, generated from its review files
 tags: [run, 036-anchored-popover]
-generated: { by: process:story-summary, at: 2026-12-13T15:14:19Z }
+generated: { by: process:story-summary, at: 2026-12-13T15:29:38Z }
 sources:
   - id: p1-r1
     resource: ../../../specs/036-anchored-popover/reviews/phase-1/round-1.md
