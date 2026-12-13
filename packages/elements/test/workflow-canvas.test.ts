@@ -3218,6 +3218,8 @@ describe("workflow canvas in-process selection and navigation", () => {
       expect(clickOptions).toMatchObject({ capture: true, signal });
       expect(registered(canvas, "focusin")).toMatchObject({ capture: true, signal });
       expect(registered(canvas, "focusout")).toMatchObject({ signal });
+      expect(registered(canvas.renderRoot, "focusin")).toMatchObject({ capture: true, signal });
+      expect(registered(canvas.renderRoot, "focusout")).toMatchObject({ signal });
       expect(registered(canvas, "keydown")).toMatchObject({ signal });
       const windowSignals = listenOnWindow.mock.calls.map(([type, , options]) => [type, typeof options === "object" ? options.signal : undefined]);
       expect(windowSignals).toEqual(expect.arrayContaining([["resize", signal], ["scroll", signal]]));
@@ -3500,6 +3502,29 @@ describe("workflow canvas in-process selection and navigation", () => {
     await Promise.resolve();
     expect(active()).toBe(before);
     expect([review.tabIndex, publish.tabIndex]).toEqual([-1, 0]);
+    expect(requests).toEqual([]);
+  });
+
+  it("moves the tab stop before a local focus handler runs and restores it on a local blur", async () => {
+    const { canvas, requests } = await mount(true);
+    const { picker } = revealControls(canvas);
+    const review = action(canvas, "review");
+    const publish = action(canvas, "publish");
+    const stops = () => [review.tabIndex, publish.tabIndex];
+    const duringFocus: number[][] = [];
+    review.addEventListener("focusin", () => { duringFocus.push(stops()); }, { once: true });
+    picker.focus();
+    expect(active()).toBe(picker);
+    expect(stops()).toEqual([-1, 0]);
+
+    review.focus({ preventScroll: true });
+    expect(active()).toBe(review);
+    expect(duringFocus).toEqual([[0, -1]]);
+    expect(stops()).toEqual([0, -1]);
+    picker.focus();
+    await Promise.resolve();
+    expect(active()).toBe(picker);
+    expect(stops()).toEqual([-1, 0]);
     expect(requests).toEqual([]);
   });
 
@@ -7657,6 +7682,148 @@ describe("workflow canvas custom clipping retained evidence", () => {
     expect(face.inert).toBe(false);
     expect(action(canvas, "review")).toBe(button);
     expect(requests).toEqual([]);
+  });
+
+  it("tracks a renamed secondary clip even after switching between two missing fragment IDs", async () => {
+    const { canvas, pane, path, root, sheet, full, hole, button, after, requests } = await svgClippingFixture();
+    const dormant = clipDefinition(root, "unused-clip", full + hole);
+    dormant.path.setAttribute("clip-rule", "evenodd");
+    sheet.insertRule('.first-url { clip-path: url("#first-mask"); }');
+    sheet.insertRule('.next-url { clip-path: url("#next-mask"); }');
+    path.classList.add("first-url");
+    await settle(canvas);
+    const box = button.getBoundingClientRect();
+    const face = nativeFace(canvas, "review");
+    after.focus({ preventScroll: true });
+    expect(face.inert).toBe(false);
+
+    // The observed path and number of references stay the same. Only the watched ID changes.
+    path.classList.replace("first-url", "next-url");
+    await settle(canvas);
+    expect(getComputedStyle(path).clipPath).toBe('url("#next-mask")');
+    dormant.definition.id = "first-mask";
+    await settle(canvas);
+    expect(paintedActionSamples(pane, box)).toEqual(fullyPaintedAction);
+    expect(face.inert).toBe(false);
+
+    dormant.definition.id = "next-mask";
+    expect(paintedActionSamples(pane, box)).toEqual(holedPaintedAction);
+    await settle(canvas);
+    expect(face.inert, "renaming the secondary definition alone must remove eligibility").toBe(true);
+    expect(face.getAttribute("aria-hidden")).toBe("true");
+    button.focus({ preventScroll: true });
+    expect(active()).toBe(after);
+    dormant.definition.id = "unused-clip";
+    await settle(canvas);
+    expect(paintedActionSamples(pane, box)).toEqual(fullyPaintedAction);
+    expect(face.inert).toBe(false);
+    expect(face.getAttribute("aria-hidden")).toBeNull();
+    expect(active()).toBe(after);
+    expect(requests).toEqual([]);
+    await click(button);
+    expect(requests).toEqual([selectRequest("review")]);
+  });
+
+  it("coalesces clip edits without rebuilding unchanged observers or measuring unrelated metadata", async () => {
+    const { canvas, path, pane, root, full, hole, button, after, requests } = await svgClippingFixture();
+    const box = button.getBoundingClientRect();
+    const face = nativeFace(canvas, "review");
+    after.focus({ preventScroll: true });
+    await settle(canvas);
+    const measure = vi.spyOn(face, "getBoundingClientRect");
+    const watch = vi.spyOn(MutationObserver.prototype, "observe");
+    try {
+      // Deliver the two attribute records together, then allow their one idle refresh to run.
+      path.setAttribute("d", full + hole);
+      path.setAttribute("clip-rule", "evenodd");
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(measure).toHaveBeenCalledTimes(1);
+      expect(paintedActionSamples(pane, box)).toEqual(holedPaintedAction);
+      expect(face.inert).toBe(true);
+      expect(watch.mock.calls.map(([target]) => target)).not.toContain(path);
+
+      measure.mockClear();
+      const metadata = document.createElement("span");
+      metadata.hidden = true;
+      metadata.textContent = "Host metadata";
+      root.append(metadata);
+      expect(metadata.isConnected).toBe(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(measure).not.toHaveBeenCalled();
+      expect(face.inert).toBe(true);
+      expect(active()).toBe(after);
+      expect(requests).toEqual([]);
+    } finally {
+      measure.mockRestore();
+      watch.mockRestore();
+    }
+  });
+
+  it("abandons a queued clip measurement when the host reconnects before delivery", async () => {
+    const { canvas, frame, full, hole, path, after, requests } = await svgClippingFixture();
+    const face = nativeFace(canvas, "review");
+    after.focus({ preventScroll: true });
+    await settle(canvas);
+    expect(face.inert).toBe(false);
+    const measure = vi.spyOn(face, "getBoundingClientRect");
+    try {
+      path.setAttribute("clip-rule", "evenodd");
+      path.setAttribute("d", full + hole);
+      // The observer has received the edit. Its deferred measurement belongs to the old connection.
+      await Promise.resolve();
+      expect(measure).not.toHaveBeenCalled();
+      canvas.remove();
+      frame.append(canvas);
+      await Promise.resolve();
+      expect(measure).not.toHaveBeenCalled();
+      await settle(canvas);
+      expect(measure).toHaveBeenCalled();
+      expect(face.inert).toBe(true);
+      expect(active()).toBe(after);
+      expect(requests).toEqual([]);
+    } finally {
+      measure.mockRestore();
+    }
+  });
+
+  it("retires the previous clip subscription on replacement and on disconnect", async () => {
+    const watch = vi.spyOn(MutationObserver.prototype, "observe");
+    const release = vi.spyOn(MutationObserver.prototype, "disconnect");
+    try {
+      const { canvas, path, definition, root, frame, full, hole, after, requests } = await svgClippingFixture();
+      const face = nativeFace(canvas, "review");
+      const observer = watch.mock.contexts[watch.mock.calls.findIndex(([target]) => target === path)];
+      expect(observer).toBeInstanceOf(MutationObserver);
+      const options = (node: Node) => watch.mock.calls.findLast(([target], index) =>
+        target === node && watch.mock.contexts[index] === observer)?.[1];
+      expect(options(root)).toEqual({ subtree: true, childList: true, attributes: true, attributeFilter: ["id"] });
+      expect(options(document)).toEqual({ subtree: true, childList: true });
+      expect(options(definition)).toMatchObject({ attributes: true, childList: true });
+      after.focus({ preventScroll: true });
+      const replacement = path.cloneNode(false) as SVGPathElement;
+      replacement.setAttribute("clip-rule", "evenodd");
+      replacement.setAttribute("d", full + hole);
+      release.mockClear();
+      path.replaceWith(replacement);
+      await settle(canvas);
+      expect(face.inert).toBe(true);
+      expect(release.mock.contexts).toContain(observer);
+      expect(options(replacement)).toMatchObject({ attributes: true });
+      release.mockClear();
+      canvas.remove();
+      expect(release.mock.contexts).toContain(observer);
+      replacement.setAttribute("d", full);
+      frame.append(canvas);
+      await settle(canvas);
+      expect(face.inert).toBe(false);
+      expect(active()).toBe(after);
+      expect(requests).toEqual([]);
+    } finally {
+      watch.mockRestore();
+      release.mockRestore();
+    }
   });
 
   it("keeps native routes closed under an applied unsupported SVG silhouette", async () => {
