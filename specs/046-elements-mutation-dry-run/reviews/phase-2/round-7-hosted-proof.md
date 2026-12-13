@@ -1,0 +1,12 @@
+# Advisory Mutation findings and stock receipt witness
+
+The exact hosted merge `006b67d0afe3d96b748f41688f5fc4d3625f7b20` tested `7dd7d8a8e2782060fcf09a0f3a22b4f31bb19df2` against main `7913a21c3ac49da8c07e4d90bf52d9529ae5ff97`. Five advisory shards published ten findings. A separate stock shard published one whitespace receipt finding before its job cancellation. SonarCloud passed with zero annotations. [Hosted run](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47307596027) · [Cancelled stock shard](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47307596027/job/144954767172)
+
+| Scope | Verified disposition |
+| --- | --- |
+| Counted comparison | A strict candidate multiset superset and an extra observed first-use job reach the leftover-count rejection. The exact false acceptance replacement fails both new assertions. The accepted count implementation stays unchanged. |
+| Historical admission | The existing Git separator remains and the paired ordinary CLI rejects its absence. Removing the appended final newline preserves parser output. The admitted element selection retains its typed failure diagnostic. The first singleton and exact ordered compact pair establish the second singleton through the unique standard inventory. The current attempt terminates the prior-attempt scan, with the attempt-2 history and missing attempt-1 cases retained. |
+| Entry guard | The ordinary child process reports the exact missing-runtime diagnostic and exit 2. A physical false guard yields exit 0, no output and a reached assertion failure. A true guard fails the existing import-purity assertion. The instrumentation confirms the one process-boundary record covers these two guard replacements and leaves the call replacement active. |
+| Stock receipt | A padded two-selector request preserves normalized selector identity, affected ranges and successful verdict. Removing only trimming fails the padded receipt after the healthy controls. The stock source remains byte-identical in this PR. The separate #33 stock owner retains the shared source handoff. |
+
+Before and after the advisory changes, pinned syntax, scoped TypeScript and Code lint passed and the same 152 focused case identities passed. The exact instrumenter preserved the earlier five records, generated the expected four attempt-loop variants and left the entry call active. Both complete canonical replays and fresh required hosted checks remain due on the final current candidate. [Round 7 plan](round-7-hosted-plan.md)

@@ -25,8 +25,9 @@
 // `aria-labelledby`, `aria-describedby` and `title` are moved onto the inner control (src/control.ts
 // `MovedAttributes`, with their mirrors). The name is the host's `aria-labelledby`, then its `aria-label`, then
 // `label`, then the inner control's content, named from content with no internal reference: the control holds only the
-// icon (decorative) and the title, so its visible text is its name, and the description, the tags and the trailing
-// content, which are `aria-hidden` siblings of the control, never join it. The description is the host's
+// hidden decorative icon and the title, so its visible text is its name. Directly slotted artwork with its own
+// name needs its own `aria-hidden` to keep that name out of the native control's name (#69). The description, tags
+// and trailing content are `aria-hidden` siblings of the control, so they never join its name. The description is the host's
 // `aria-describedby` when it is set, else the elements assigned to the `description` slot followed by those of the
 // `tags` slot that hold non-whitespace text (none: no description, so a moved `title` describes the row).
 //
@@ -70,10 +71,114 @@ function texted(element: Element): boolean {
   return element.textContent.trim() !== "";
 }
 
+type NamingContext = "title" | "reference" | "hidden-reference";
+
+/** Changes to name sources that do not necessarily fire slotchange or alter text nodes. */
+const namingAttributes = ["hidden", "aria-hidden", "class", "style", "aria-label", "aria-labelledby", "alt", "title"];
+
+/** Deferred painting can leave text available to the native name. */
+function hiddenFromName(element: Element): boolean {
+  const { display, visibility } = getComputedStyle(element);
+  return element.ariaHidden === "true" || display === "none" || visibility !== "visible";
+}
+
+function hasNamingNode(node: Node, context: NamingContext, titleReferences?: Set<Element>): boolean {
+  if (node instanceof Text) return node.data.trim() !== "";
+  return node instanceof Element && (context === "hidden-reference" || !hiddenFromName(node))
+    && hasNamingContent(node, context, titleReferences);
+}
+
+/** Names can include rendered CSS strings, with any slash alternative replacing the visual content. */
+function hasGeneratedText(element: Element, pseudo: "::before" | "::after"): boolean {
+  const { content, display, visibility } = getComputedStyle(element, pseudo);
+  if (display === "none" || visibility !== "visible") return false;
+  const parts = Array.from(content.matchAll(/url\("(?:\\.|[^"\\])*"\)|"((?:\\.|[^"\\])*)"|(\/)/g));
+  const alternative = parts.findIndex(([, , slash]) => slash === "/");
+  return parts.slice(alternative + 1).some(([, text]) => Boolean(text?.trim()));
+}
+
+function hasNamingContent(element: Element, context: NamingContext, titleReferences?: Set<Element>): boolean {
+  // A slotted descendant may name itself by reference. In that traversal, the native name ignores
+  // further aria-labelledby attributes, so a self-reference or cycle cannot recurse indefinitely.
+  if (titleReferences !== undefined) {
+    const labels = resolveIds(element, element.getAttribute("aria-labelledby") ?? undefined);
+    for (const label of labels) titleReferences.add(label);
+    if (labels.some(hasReferenceText)) return true;
+  }
+  // Empty alt makes an image decorative; absence of alt allows its title as a fallback.
+  const alternative = element instanceof HTMLImageElement
+    ? (element.getAttribute("alt") ?? element.title)
+    : context === "title" ? "" : element.getAttribute("title");
+  // An ID reference normalizes whitespace even when a native slotted image does not.
+  const alternativeName = context === "title" ? alternative : alternative?.trim();
+  return Boolean(element.ariaLabel?.trim()) || Boolean(alternativeName)
+    || Array.from(element.childNodes).some((child) => hasNamingNode(child, context, titleReferences))
+    || (context !== "hidden-reference" && (hasGeneratedText(element, "::before") || hasGeneratedText(element, "::after")));
+}
+
+/** A directly referenced hidden root may supply its subtree's name despite its visibility. */
+function hasReferenceText(element: Element): boolean {
+  return hasNamingContent(element, hiddenFromName(element) ? "hidden-reference" : "reference");
+}
+
+interface IconVisibility {
+  owner: symbol;
+  authored: string | null;
+  readonly observer: MutationObserver;
+}
+
+// Transfer ownership if an icon moves directly to a different row before the old slot reports its removal.
+const iconVisibility = new WeakMap<Element, IconVisibility>();
+
+function rememberIconVisibility(icon: Element, visibility: IconVisibility, records: readonly MutationRecord[]): void {
+  if (records.some((record) => record.attributeName === "aria-hidden")) visibility.authored = icon.getAttribute("aria-hidden");
+}
+
+function writeIconVisibility(icon: Element, hidden: string | null): void {
+  if (icon.getAttribute("aria-hidden") === hidden) return;
+  if (hidden === null) icon.removeAttribute("aria-hidden");
+  else icon.setAttribute("aria-hidden", hidden);
+}
+
+function updateIconVisibility(icon: Element, visibility: IconVisibility): void {
+  const hidden = icon.matches("svg, img, ocelle-icon, [aria-label], [aria-labelledby], [title]") ? "true" : visibility.authored;
+  writeIconVisibility(icon, hidden);
+  visibility.observer.takeRecords();
+}
+
+function claimIcon(icon: Element, owner: symbol): void {
+  const previous = iconVisibility.get(icon);
+  if (previous !== undefined) {
+    previous.owner = owner;
+    return;
+  }
+  const visibility = {
+    owner,
+    authored: icon.getAttribute("aria-hidden"),
+    observer: new MutationObserver((records) => {
+      rememberIconVisibility(icon, visibility, records);
+      updateIconVisibility(icon, visibility);
+    }),
+  } satisfies IconVisibility;
+  iconVisibility.set(icon, visibility);
+  visibility.observer.observe(icon, { attributeFilter: ["aria-hidden", "aria-label", "aria-labelledby", "title"] });
+  updateIconVisibility(icon, visibility);
+}
+
+function releaseIcon(icon: Element, owner: symbol): void {
+  const visibility = iconVisibility.get(icon);
+  if (visibility?.owner !== owner) return;
+  rememberIconVisibility(icon, visibility, visibility.observer.takeRecords());
+  visibility.observer.disconnect();
+  writeIconVisibility(icon, visibility.authored);
+  iconVisibility.delete(icon);
+}
+
 /**
  * An activatable row: a leading icon, a title, a description, tags and a trailing icon, activated by pointer or
  * keyboard with one `ocelle-action-row-activate` event that carries the row's id; a row or a card, bordered or flush,
  * on the ground the host states, a link with `href`, the current item of a list and an unavailable item.
+ * A record link can also show plain end text and an unread mark with a localized description.
  *
  * @tagname ocelle-action-row
  * @attr {string} aria-label - Moved onto the inner control (the host keeps no copy): the row's accessible name, over
@@ -82,7 +187,7 @@ function texted(element: Element): boolean {
  * the row, resolved in the host's own tree when set and when the element is connected, over `aria-label`; an empty
  * value clears it.
  * @attr {string} aria-describedby - Moved onto the inner control: the ids, space-separated, of the elements that
- * describe the row, resolved in the host's own tree; it replaces the description and tags slots' description; an
+ * describe the row, resolved in the host's own tree; it replaces the supporting description; an
  * empty value clears it.
  * @attr {string} title - Moved onto the inner control: its native tooltip, and its description when nothing else
  * describes the row; an empty value clears it.
@@ -93,13 +198,14 @@ function texted(element: Element): boolean {
  * @attr {string} data-ocelle-moved-aria-describedby - Element-owned mirror of the moved `aria-describedby`; hosts do
  * not write or remove it.
  * @attr {string} data-ocelle-moved-title - Element-owned mirror of the moved `title`; hosts do not write or remove it.
- * @slot - The title: the row's accessible name; the description, the tags and the trailing content never join it.
+ * @slot - The title: the row's accessible name; supporting text and trailing artwork never join it.
  * @slot icon - One icon before the title (the slot convention): `--ocelle-icon-size` square, decorative.
  * @slot description - Elements whose text describes the row, after the title; an element without non-whitespace text
  * contributes nothing, and a slot with no such element takes no space.
  * @slot tags - Elements whose text describes the row after the description, laid out as one group with the trailing
  * icon; a slot with no element holding text takes no space.
  * @slot trailing - One icon at the end of the row (the slot convention), for example `arrow-end`.
+ * @slot trailing-text - Plain end-aligned record text. It follows the description and tags in the accessible description.
  * @csspart control - The row's icon-and-title control: the inner `<button>`, or the inner `<a>` in link mode. It is not
  * the row's surface: the description, tags and trailing content are beside it, and `::part(control)` styles do not
  * reach the row's surface or border.
@@ -126,6 +232,7 @@ export class OcelleActionRow extends LitElement {
     target: { type: String, reflect: true },
     rel: { type: String, reflect: true },
     current: { type: String, reflect: true },
+    unreadLabel: { type: String, reflect: true, attribute: "unread-label" },
     unavailable: { type: Boolean, reflect: true },
     busy: { type: Boolean, reflect: true },
   };
@@ -216,7 +323,7 @@ export class OcelleActionRow extends LitElement {
         border-radius: var(--ocelle-radius-row);
       }
 
-      :host([presentation="flush"]) .hit {
+      :host([presentation="flush"]) .hit:where(:not(.record .hit)) {
         border-style: none;
       }
 
@@ -297,6 +404,62 @@ export class OcelleActionRow extends LitElement {
         margin-inline-start: 0;
       }
 
+      .record {
+        min-inline-size: var(--ocelle-target-min);
+        padding-inline-start: calc(var(--ocelle-space-6) + var(--ocelle-space-1));
+      }
+
+      .record .lead {
+        flex: 1 1 min-content;
+        flex-wrap: wrap;
+        gap: var(--ocelle-space-1) var(--ocelle-space-2);
+        min-inline-size: 0;
+        align-items: baseline;
+      }
+
+      .record .description {
+        margin-inline-start: 0;
+      }
+
+      .record .end {
+        flex: 0 1 auto;
+        flex-wrap: wrap;
+        gap: var(--ocelle-space-1);
+        min-inline-size: 0;
+        max-inline-size: 100%;
+        margin-inline-start: auto;
+        align-items: baseline;
+        justify-content: end;
+      }
+
+      .record .end-text {
+        position: relative;
+        z-index: 1;
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+        text-align: end;
+      }
+
+      .record .control:is([aria-current="page"], [aria-current="true"]) .title {
+        font-weight: var(--ocelle-font-weight-strong);
+      }
+
+      .record .hit {
+        border-style: none;
+        border-block-end-style: solid;
+        border-radius: 0;
+      }
+
+      .unread-mark {
+        position: absolute;
+        inset-block-start: var(--ocelle-space-4);
+        inset-inline-start: var(--ocelle-space-4);
+        inline-size: var(--ocelle-space-2);
+        block-size: var(--ocelle-space-2);
+        border-radius: var(--ocelle-radius-2);
+        background-color: var(--ocelle-color-current);
+      }
+
       .bar {
         position: absolute;
         inset-block: 0;
@@ -320,7 +483,8 @@ export class OcelleActionRow extends LitElement {
         }
 
         :host .description,
-        :host .tags {
+        :host .tags,
+        :host .end-text {
           color: var(--ocelle-color-ink-soft);
         }
 
@@ -339,7 +503,8 @@ export class OcelleActionRow extends LitElement {
         }
 
         :host(:where([ground="chrome"])) .description,
-        :host(:where([ground="chrome"])) .tags {
+        :host(:where([ground="chrome"])) .tags,
+        :host(:where([ground="chrome"])) .end-text {
           color: var(--ocelle-color-chrome-muted);
         }
 
@@ -365,11 +530,11 @@ export class OcelleActionRow extends LitElement {
           background-color: var(--ocelle-color-chrome-hover);
         }
 
-        :host(:where([current="page"], [current="true"])) .control .hit {
+        :host(:where([current="page"], [current="true"])) .control:where(:not(.record [href])) .hit {
           background-color: var(--ocelle-color-accent-low);
         }
 
-        :host(:where([current="page"][ground="chrome"], [current="true"][ground="chrome"])) .control .hit {
+        :host(:where([current="page"][ground="chrome"], [current="true"][ground="chrome"])) .control:where(:not(.record [href])) .hit {
           background-color: var(--ocelle-color-chrome-hover);
         }
 
@@ -380,11 +545,13 @@ export class OcelleActionRow extends LitElement {
         :host(:where([unavailable])) .control,
         :host(:where([unavailable])) .description,
         :host(:where([unavailable])) .tags,
-        :host(:where([unavailable])) .trailing {
+        :host(:where([unavailable])) .trailing,
+        :host(:where([unavailable])) .end-text {
           color: var(--ocelle-color-disabled-ink);
         }
 
-        :host(:where([unavailable])) .bar {
+        :host(:where([unavailable])) .bar,
+        :host(:where([unavailable])) .unread-mark {
           background-color: var(--ocelle-color-disabled-ink);
         }
       }
@@ -405,7 +572,8 @@ export class OcelleActionRow extends LitElement {
         .layout.link .control,
         .layout.link .description,
         .layout.link .tags,
-        .layout.link .trailing {
+        .layout.link .trailing,
+        .layout.link .end-text {
           color: LinkText;
         }
 
@@ -421,7 +589,7 @@ export class OcelleActionRow extends LitElement {
           outline-color: Highlight;
         }
 
-        :host([presentation="flush"]:where(:not([unavailable]))) .control:where(:hover, :active) .hit {
+        :host([presentation="flush"]:where(:not([unavailable]))) .control:where(:hover, :active) .hit:where(:not(.record .hit)) {
           outline-style: dashed;
           outline-width: var(--ocelle-focus-width);
           outline-color: Highlight;
@@ -432,7 +600,19 @@ export class OcelleActionRow extends LitElement {
           outline-style: solid;
         }
 
-        .bar {
+        .record .control[href]:where(:hover, :active) .hit::before {
+          position: absolute;
+          inset: calc(var(--ocelle-focus-width) + 2 * var(--ocelle-focus-offset));
+          border-style: dashed;
+          border-width: var(--ocelle-border-width);
+          border-color: Highlight;
+          forced-color-adjust: none;
+          content: "";
+          pointer-events: none;
+        }
+
+        .bar,
+        .unread-mark {
           forced-color-adjust: none;
           background-color: Highlight;
         }
@@ -440,7 +620,8 @@ export class OcelleActionRow extends LitElement {
         :host([unavailable]) .control,
         :host([unavailable]) .description,
         :host([unavailable]) .tags,
-        :host([unavailable]) .trailing {
+        :host([unavailable]) .trailing,
+        :host([unavailable]) .end-text {
           color: GrayText;
         }
 
@@ -448,7 +629,8 @@ export class OcelleActionRow extends LitElement {
           border-color: GrayText;
         }
 
-        :host([unavailable]) .bar {
+        :host([unavailable]) .bar,
+        :host([unavailable]) .unread-mark {
           background-color: GrayText;
         }
       }
@@ -473,12 +655,12 @@ export class OcelleActionRow extends LitElement {
 
   /**
    * `row` (icon, title and description, then the tags and the trailing icon, on one line; the tags and the trailing
-   * icon move to a second line together when the line cannot hold them) or `card`; absent or any other value renders
-   * `row`. Reflected.
+   * icon move to a second line together when the line cannot hold them), `card`, or `record` for a valid link.
+   * Absent or any other value renders `row`. Reflected.
    *
    * @default undefined
    */
-  declare layout: "row" | "card" | undefined;
+  declare layout: "row" | "card" | "record" | undefined;
 
   /**
    * `default` (a bordered row on a surface) or `flush` (no border and no surface, the compact navigation density);
@@ -520,13 +702,20 @@ export class OcelleActionRow extends LitElement {
 
   /**
    * `page` or `true`: the row is the current item, reported as `aria-current` with that value on the inner control and
-   * drawn with the current mark (an `--ocelle-color-accent-low` surface, `--ocelle-color-chrome-hover` on chrome, and
-   * a bar in `--ocelle-color-current` at the inline start, apart from the focus ring), which stays on hover; absent or
-   * any other value is not current. Reflected.
+   * drawn with an inline-start bar in `--ocelle-color-current`. A record link also emphasizes the title and keeps the
+   * shared resting and hover surface. Other layouts use `--ocelle-color-accent-low`, or `--ocelle-color-chrome-hover`
+   * on chrome, for the current surface. Absent or any other value is not current. Reflected.
    *
    * @default undefined
    */
   declare current: "page" | "true" | undefined;
+
+  /**
+   * A nonblank localized description that shows the record link's unread mark. Reflected as `unread-label`.
+   *
+   * @default undefined
+   */
+  declare unreadLabel: string | undefined;
 
   /**
    * Unavailable: the row exists but cannot be used right now. Its inner control stays in the tab order, reports
@@ -557,13 +746,23 @@ export class OcelleActionRow extends LitElement {
   /** What the slots hold: whether an element is assigned to the icon and trailing slots, and the texted description and tags elements. */
   #slots: { readonly icon: boolean; readonly trailing: boolean; readonly description: readonly Element[]; readonly tags: readonly Element[] } = { icon: false, trailing: false, description: [], tags: [] };
 
+  /** Meaningful text in the record-only trailing slot. */
+  #endText: readonly Element[] = [];
+
+  readonly #iconOwner = Symbol();
+  #decorativeIcons = new Set<Element>();
+
   /**
-   * Reads the slots again when text or children inside the element change, which fire no `slotchange` (plan decision
-   * 25). It observes the element for its lifetime: an observer holds its target only weakly, so it needs no
-   * disconnecting.
+   * Reads the slots again when their text, descendants or title visibility change without firing `slotchange`.
+   * It observes the element for its lifetime: an observer holds its target only weakly.
    */
   readonly #text = new MutationObserver(() => {
     this.#readSlots();
+  });
+
+  /** A change to a resolved naming reference can change whether the tooltip is used for the name. */
+  readonly #referenceText = new MutationObserver(() => {
+    this.requestUpdate();
   });
 
   constructor() {
@@ -571,7 +770,9 @@ export class OcelleActionRow extends LitElement {
     this.unavailable = false;
     this.busy = false;
     guardHost(this, () => this.#control(), () => !this.unavailable);
-    this.#text.observe(this, { characterData: true, childList: true, subtree: true });
+    this.#text.observe(this, {
+      characterData: true, childList: true, subtree: true, attributeFilter: namingAttributes,
+    });
   }
 
   override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
@@ -584,8 +785,14 @@ export class OcelleActionRow extends LitElement {
     // The mirrors read back, and a later connection may put the element in another tree: the references are resolved
     // there (research.md R-04).
     this.#resolve();
-    this.requestUpdate();
     super.connectedCallback();
+    this.#readSlots();
+  }
+
+  override disconnectedCallback(): void {
+    this.#referenceText.disconnect();
+    this.#updateDecorativeIcons([]);
+    super.disconnectedCallback();
   }
 
   /** Resolves the moved ID references in the host's own tree (research.md R-04). */
@@ -593,16 +800,40 @@ export class OcelleActionRow extends LitElement {
     for (const name of references) this.#resolved[name] = resolveIds(this, this.#moved.get(name));
   }
 
+  /** Observes current host and slotted naming references without retaining external targets after disconnect. */
+  #watchNamingReferences(labelledBy: ReadonlySet<Element>): void {
+    this.#referenceText.disconnect();
+    if (!this.isConnected) return;
+    for (const reference of labelledBy) {
+      this.#referenceText.observe(reference, {
+        characterData: true, childList: true, subtree: true, attributeFilter: namingAttributes,
+      });
+    }
+  }
+
   /** Reads what each slot holds (FR-031, FR-034). */
   #readSlots(): void {
     const assigned = (name: string): Element[] => this.renderRoot.querySelector<HTMLSlotElement>(`slot[name="${name}"]`)?.assignedElements({ flatten: true }) ?? [];
+    const icons = assigned("icon");
     this.#slots = {
-      icon: assigned("icon").length > 0,
+      icon: icons.length > 0,
       trailing: assigned("trailing").length > 0,
       description: assigned("description").filter(texted),
       tags: assigned("tags").filter(texted),
     };
+    this.#endText = assigned("trailing-text").filter(texted);
+    this.#updateDecorativeIcons(this.isConnected ? icons : []);
     this.requestUpdate();
+  }
+
+  /** Hiding the wrapper alone does not exclude a directly slotted icon's own name in Chromium. */
+  #updateDecorativeIcons(icons: readonly Element[]): void {
+    const next = new Set(icons);
+    for (const icon of this.#decorativeIcons) {
+      if (!next.has(icon)) releaseIcon(icon, this.#iconOwner);
+    }
+    for (const icon of next) claimIcon(icon, this.#iconOwner);
+    this.#decorativeIcons = next;
   }
 
   /** The inner `<button>` or `<a>`, once rendered. */
@@ -638,31 +869,48 @@ export class OcelleActionRow extends LitElement {
     return this.#moved.get("aria-label") ?? (label === "" ? undefined : label);
   }
 
+  #isRecord(href: string | undefined): boolean {
+    return this.layout === "record" && href !== undefined;
+  }
+
+  #hasNameBeforeTitle(labelledBy: readonly Element[], titleReferences: Set<Element>): boolean {
+    if (this.#name() !== undefined || labelledBy.some(hasReferenceText)) return true;
+    const titleNodes = Array.from(this.renderRoot.querySelectorAll<HTMLSlotElement>(".title slot"))
+      .flatMap((slot) => slot.assignedNodes({ flatten: true }));
+    return Boolean(titleNodes.find((node) => hasNamingNode(node, "title", titleReferences)));
+  }
+
   protected override render(): unknown {
     const slots = this.#slots;
     const description = slots.description.length > 0;
     const tags = slots.tags.length > 0;
+    const href = linkHref(this.href, document.baseURI);
+    const record = this.#isRecord(href);
+    const endText = record && this.#endText.length > 0;
+    const unread = record ? this.unreadLabel?.trim() : undefined;
+    const unreadMark = unread ? html`<span class="unread-mark" aria-hidden="true"></span>` : nothing;
     const current = this.#current();
     const bar = current === undefined ? nothing : html`<span class="bar"></span>`;
-    const content = html`<span class="hit">${bar}</span><span class="icon-slot" ?hidden=${!slots.icon}><slot name="icon" @slotchange=${this.#readSlots}></slot></span><span part="title" class="title"><slot></slot></span>`;
+    const content = html`<span class="hit">${bar}${unreadMark}</span><span class="icon-slot" aria-hidden="true" ?hidden=${!slots.icon}><slot name="icon" @slotchange=${this.#readSlots}></slot></span><span part="title" class="title"><slot @slotchange=${this.#readSlots}></slot></span>`;
     const busy = this.busy ? "true" : nothing;
     const name = this.#name() ?? nothing;
     const title = this.#moved.get("title") ?? nothing;
     const available = controlState(false, this.unavailable) === "available";
     const disabled = available ? nothing : "true";
-    const href = linkHref(this.href, document.baseURI);
     const rel = this.rel ?? (this.target === "_blank" ? "noopener" : undefined);
+    const trailingText = record ? html`<span class="end-text" aria-hidden="true" aria-disabled=${disabled} ?hidden=${!endText}><slot name="trailing-text" @slotchange=${this.#readSlots}></slot></span>` : nothing;
+    const unreadDescription = unread ? html`<span class="title-description" hidden>${title}</span><span class="unread-description" hidden>${unread}</span>` : nothing;
     const control =
       href === undefined
         ? html`<button part="control" class="control" type="button" aria-disabled=${disabled} aria-busy=${busy} aria-current=${current ?? nothing} aria-label=${name} title=${title} @click=${this.#activate}>${content}</button>`
         : html`<a part="control" class="control" href=${available ? href : nothing} target=${available ? (this.target ?? nothing) : nothing} rel=${available ? (rel ?? nothing) : nothing} role=${available ? nothing : "link"} tabindex=${available ? nothing : "0"} aria-disabled=${disabled} aria-busy=${busy} aria-current=${current ?? nothing} aria-label=${name} title=${title} @click=${this.#activate}>${content}</a>`;
-    return html`<div class=${href === undefined ? "layout" : "layout link"}
+    return html`<div class=${record ? "layout link record" : href === undefined ? "layout" : "layout link"}
       ><span class="lead"
         >${control}<span part="description" class="description" aria-hidden="true" aria-disabled=${disabled} ?hidden=${!description}><slot name="description" @slotchange=${this.#readSlots}></slot></span></span
-      ><span class="end" ?hidden=${!tags && !slots.trailing}
+      ><span class="end" ?hidden=${!tags && !slots.trailing && !endText}
         ><span part="tags" class="tags" aria-hidden="true" aria-disabled=${disabled} ?hidden=${!tags}><slot name="tags" @slotchange=${this.#readSlots}></slot></span
-        ><span class="icon-slot trailing" aria-hidden="true" aria-disabled=${disabled} ?hidden=${!slots.trailing}><slot name="trailing" @slotchange=${this.#readSlots}></slot></span></span
-    ></div>`;
+        >${trailingText}<span class="icon-slot trailing" aria-hidden="true" aria-disabled=${disabled} ?hidden=${!slots.trailing}><slot name="trailing" @slotchange=${this.#readSlots}></slot></span></span
+      >${unreadDescription}</div>`;
   }
 
   /** Relates the inner control to its name and description elements (research.md R-04, R-05). */
@@ -670,10 +918,24 @@ export class OcelleActionRow extends LitElement {
     const inner = this.#control();
     if (inner === null) return;
     const labelledBy = this.#resolved["aria-labelledby"];
+    const namingReferences = new Set(labelledBy);
     inner.ariaLabelledByElements = labelledBy.length === 0 ? null : labelledBy;
-    const slotted = [...this.#slots.description, ...this.#slots.tags];
-    const describedBy = this.#moved.get("aria-describedby") === undefined ? slotted : this.#resolved["aria-describedby"];
-    inner.ariaDescribedByElements = describedBy.length === 0 ? null : [...describedBy];
+    const record = this.#isRecord(linkHref(this.href, document.baseURI));
+    const describedBy = this.#moved.get("aria-describedby") === undefined
+      ? [...this.#slots.description, ...this.#slots.tags, ...(record ? this.#endText : [])]
+      : [...this.#resolved["aria-describedby"]];
+    const unread = this.renderRoot.querySelector(".unread-description");
+    if (unread !== null) {
+      const title = this.renderRoot.querySelector(".title-description");
+      // Supplying unread creates a description relationship, which takes precedence over the native tooltip.
+      // Restore the tooltip's text in that relationship only when the tooltip did not provide the name.
+      if (describedBy.length === 0 && title !== null && title.textContent !== "" && this.#hasNameBeforeTitle(labelledBy, namingReferences)) {
+        describedBy.push(title);
+      }
+      describedBy.push(unread);
+    }
+    inner.ariaDescribedByElements = describedBy.length === 0 ? null : describedBy;
+    this.#watchNamingReferences(namingReferences);
   }
 }
 

@@ -16,6 +16,7 @@ pitfalls up front. Each entry names where it was found. New entries are added as
 
 # Efficiency signals (where effort went to rework)
 
+- **Op 043 selection icons.** Test release of an ordinary SVG with an absent visibility attribute and separately verify release of an explicitly authored value. Immediate transfer between two components with their own slot ownership can expose a different handoff order. [Landing review](../../../ops/043-slotted-selection-icon-names/reviews/landing/round-1.md)
 - **031 Storybook discovery**: the empty-index Plant and negative Axe fixture both depend on the story inventory. Updating them when adding the stories would have saved reruns. The negative fixture adds one story in both themes. [Verification](../../../specs/031-change-list-discovery/verification.md)
 - **003 spec checks**: 3 checks with 10, 2 and 1 blocking findings. Most of them were browser facts (`rem` rescaling
   under a compact root, colour-only links, grid track behaviour, tab stops in scroll boxes) that a pitfall list given
@@ -230,3 +231,16 @@ pitfalls up front. Each entry names where it was found. New entries are added as
   find them.
 - **Subpixel text in pixel tests.** CI's Chromium antialiases text in colour. A pixel sampled a few px from a glyph, under a translucent ring or overlay, can differ by one channel unit from the local grayscale render. Keep neighbouring glyphs clear of sampled bands, and run such tests once under a subpixel fontconfig.
 - **Elements composed into a container that picks focus at load.** A Lit element's first render is deferred, so a parent such as an `ocelle-dialog` open at load can look for a focus target before the child's shadow DOM exists. A child that must be focusable at that moment renders at connect (`performUpdate()` at the end of `connectedCallback`).
+
+## Status elements 018
+
+- **Font-dependent pixel pins.** A pin that depends on line-box metrics, such as an icon-only pill's height and width, holds only where the real font loads. The in-process test page strips `@font-face`, so pin the pixels on the strict-CSP fixture and assert only token-derived facts in process (018 T044a).
+- **Stylesheet adoption across renders.** An extra update can hide an adoption bug: a sheet added on one render and removed on the next looks right when read at the wrong moment. Count the adopted sheets after every step, not only at the end (018 L-03).
+
+## Overlay entry tests 061
+
+- A browser round trip can outlast a short entry animation. Capture its frames in the page while the animation is running. Check object identity across the host update so a replacement with identical frames fails. Delay delivery until natural completion to prove that a later read loses the observation. [Dialog and Drawer controls](../../../ops/061-overlay-motion-test/reviews/phase-1/motion.md)
+
+## Anchored popover 036
+
+- Give the inert element scaffold its tag metadata. Before adding behavior, check the exported definition and shipped module path in both the generated manifest and the packed manifest. This catches inventory drift before the first full browser replay.

@@ -53,3 +53,59 @@ describe("ocelle-app-shell top-bar actions", () => {
     expect(actionsVisible(shell)).toBe(false);
   });
 });
+
+describe("app shell projected brand accessory", () => {
+  it.each([1280, 320])("projects one badge and restores the empty top bar at %i CSS px", async (width) => {
+    const product = "Eine sehr lange Übersetzung des Produktnamens";
+    await driver.viewport(width, 800);
+    try {
+      await driver.mount(`<ocelle-app-shell id="shell" layout="project" product-name="${product}">
+        <a slot="sidebar" href="#work">Work</a>
+        <button slot="actions" type="button">Settings</button>
+      </ocelle-app-shell>`);
+      const host = required(document.querySelector("ocelle-app-shell"));
+      const top = required(host.shadowRoot?.querySelector("ocelle-top-bar"));
+      const brand = required(top.shadowRoot?.querySelector('[part="brand"]'));
+      const actions = required(top.shadowRoot?.querySelector('[part="actions"]'));
+      const layout = () => [brand.getBoundingClientRect().width, actions.getBoundingClientRect().x];
+      const emptyLayout = layout();
+      const empty = await driver.ariaSnapshot("shell", "ocelle-top-bar");
+      expect(empty).toContain(product);
+      expect(empty).not.toContain("Beta");
+
+      const badge = document.createElement("span");
+      badge.slot = "brand-accessory";
+      badge.textContent = "Beta";
+      host.append(badge);
+      await new Promise<void>((done) => requestAnimationFrame(() => { done(); }));
+      const bounds = badge.getBoundingClientRect();
+      expect(bounds.width, "the shell forwards the badge into its rendered top bar").toBeGreaterThan(0);
+      expect(bounds.height).toBeGreaterThan(0);
+      expect(bounds.right).toBeLessThanOrEqual(brand.getBoundingClientRect().right);
+      const populated = await driver.ariaSnapshot("shell", "ocelle-top-bar");
+      expect(populated).toContain(product);
+      expect(populated.match(/\bBeta\b/g)).toHaveLength(1);
+      expect(document.documentElement.clientWidth).toBe(width);
+      expect(document.documentElement.scrollWidth).toBe(width);
+
+      badge.remove();
+      await new Promise<void>((done) => requestAnimationFrame(() => { done(); }));
+      expect(layout()).toEqual(emptyLayout);
+      expect(await driver.ariaSnapshot("shell", "ocelle-top-bar")).toBe(empty);
+    } finally {
+      await driver.viewport(1280, 800);
+    }
+  });
+
+  it("shows a populated badge beside the product when another assigned accessory is empty", async () => {
+    await driver.mount(`<ocelle-app-shell id="shell" product-name="Kitty Dashboard">
+      <span slot="brand-accessory"></span><span id="badge" slot="brand-accessory">Beta</span>
+    </ocelle-app-shell>`);
+
+    const badge = required(document.getElementById("badge"));
+    expect(badge.getBoundingClientRect().width, "the populated accessory is visible beside an empty assignment").toBeGreaterThan(0);
+    const tree = await driver.ariaSnapshot("shell", "ocelle-top-bar");
+    expect(tree).toContain("Kitty Dashboard");
+    expect(tree.match(/\bBeta\b/g)).toHaveLength(1);
+  });
+});

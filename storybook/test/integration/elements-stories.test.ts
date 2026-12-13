@@ -9,6 +9,7 @@ import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { axeContext, ruleMeta, ruleOptions } from "../../../gates/lib/axe-rules.ts";
 import type { AxeRule } from "../../../gates/lib/axe-rules.ts";
+import { iconOf } from "../../../packages/elements/src/icons.ts";
 import { readScrollWidth, readTextBoxes } from "../../../packages/elements/test/commands.ts";
 
 // The element stories in the built Storybook (005 US1 scenario 13, FR-019; research.md R-14; analysis G4 and L14;
@@ -132,7 +133,7 @@ function observe(page: Page): Promise<unknown> {
 }
 
 /** The thirteen names of the set (spec US2 scenario 1), each drawn, unlabelled. */
-const theSet = ["chevron-start", "chevron-end", "chevron-up", "chevron-down", "arrow-start", "arrow-end", "menu", "close", "folder", "file", "search", "table", "copy"].map((name) => ({ name, label: null, drawn: true }));
+const theSet = ["chevron-start", "chevron-end", "chevron-up", "chevron-down", "arrow-start", "arrow-end", "menu", "close", "folder", "file", "search", "table", "copy", "inbox", "history", "settings", "notifications", "appearance"].map((name) => ({ name, label: null, drawn: true }));
 
 const stories = [
   { id: "elements-ocelle-icon--close", icons: [{ name: "close", label: null, drawn: true }] },
@@ -148,7 +149,7 @@ describe("the ocelle-icon stories in the built Storybook (US1-13, FR-019)", { ti
     for (const theme of ["light", "dark"] as const) {
       it(`${id} in ${theme}: renders its ocelle-icon with the story's name and label, with base.css applied and no request outside the origin`, async () => {
         const { page, outside } = await open(id, theme);
-        expect({ ...((await observe(page)) as object), outside }).toEqual({
+        expect({ ...((await observe(page)) as object), outside }).toStrictEqual({
           theme,
           base: { linked: true, scheme: theme },
           defined: true,
@@ -158,6 +159,27 @@ describe("the ocelle-icon stories in the built Storybook (US1-13, FR-019)", { ti
         await page.close();
       });
     }
+  }
+});
+
+describe("isolated chrome action stories", { timeout: 60_000 }, () => {
+  for (const label of ["Inbox", "History", "Settings", "Notifications", "Appearance"]) {
+    it(`renders the named ${label} action on chrome at 320 CSS px and twice the root text size`, async () => {
+      const { page } = await open(`elements-ocelle-icon--${label.toLowerCase()}-action`, "light", "ocelle-button");
+      try {
+        await page.setViewportSize({ width: 320, height: 800 });
+        await page.addStyleTag({ content: "html { font-size: 200%; }" });
+        const ground = page.locator('#storybook-root [data-token="color-chrome"]');
+        const button = ground.getByRole("button", { name: label, exact: true });
+        expect(await button.count()).toBe(1);
+        expect(await ground.locator(`ocelle-icon[name="${label.toLowerCase()}"] svg > *`).count()).toBeGreaterThan(0);
+        const rect = await button.boundingBox();
+        expect(rect?.height).toBe(88);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      } finally {
+        await page.close();
+      }
+    });
   }
 });
 
@@ -1655,6 +1677,412 @@ describe("the ocelle-progress stories in the built Storybook (013 US3, I3)", { t
   }
 });
 
+// 018 phase 2 (I3; research.md R-12; tasks.md T017): the `ocelle-status-indicator` stories, `Tones` (every tone, a row
+// without `pulse` and a row with it, each indicator beside text naming its state) and `Labelled` (every tone named by
+// `label`, the success one pulsing). Each renders its indicators in light and dark, defined, each with the story's
+// `tone`, `label` and `pulse` and its 8 px dot drawn, with base.css applied and no request outside the origin.
+
+/** What one story's indicator must show: its attributes, and its dot's drawn size. */
+interface Indicator {
+  readonly tone: string;
+  readonly label: string | null;
+  readonly pulse: boolean;
+  readonly dot: readonly [number, number];
+}
+
+const indicatorTones = ["info", "success", "warning", "danger", "neutral"] as const;
+const indicatorOf = (tone: string, pulse: boolean, label: string | null = null): Indicator => ({ tone, label, pulse, dot: [8, 8] });
+const indicatorLabels: Readonly<Record<string, string>> = { info: "Queued", success: "Running", warning: "Blocked", danger: "Failed", neutral: "Draft" };
+
+const indicatorStories: readonly { readonly id: string; readonly indicators: readonly Indicator[] }[] = [
+  { id: "elements-ocelle-status-indicator--tones", indicators: [...indicatorTones.map((tone) => indicatorOf(tone, false)), ...indicatorTones.map((tone) => indicatorOf(tone, true))] },
+  { id: "elements-ocelle-status-indicator--labelled", indicators: indicatorTones.map((tone) => indicatorOf(tone, tone === "success", indicatorLabels[tone] ?? null)) },
+];
+
+/** What a status indicator story's page shows: its theme, the base stylesheet and its indicators. */
+function observeIndicators(page: Page): Promise<unknown> {
+  return page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    base: {
+      linked: [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].some((link) => link.href.endsWith("/base.css") && link.sheet !== null),
+      scheme: getComputedStyle(document.documentElement).colorScheme,
+    },
+    defined: customElements.get("ocelle-status-indicator") !== undefined,
+    indicators: [...document.querySelectorAll("#storybook-root ocelle-status-indicator")].map((indicator) => {
+      const dot = indicator.shadowRoot?.querySelector('[part="dot"]')?.getBoundingClientRect();
+      return { tone: indicator.getAttribute("tone"), label: indicator.getAttribute("label"), pulse: indicator.hasAttribute("pulse"), dot: [dot?.width ?? 0, dot?.height ?? 0] };
+    }),
+  }));
+}
+
+describe("the ocelle-status-indicator stories in the built Storybook (018 US1, I3)", { timeout: 60_000 }, () => {
+  for (const { id, indicators } of indicatorStories) {
+    for (const theme of ["light", "dark"] as const) {
+      it(`${id} in ${theme}: renders its indicators with the story's tone, label and pulse and their dots drawn, with base.css applied and no request outside the origin`, async () => {
+        const { page, outside } = await open(id, theme, "ocelle-status-indicator");
+        expect({ ...((await observeIndicators(page)) as object), outside }).toEqual({ theme, base: { linked: true, scheme: theme }, defined: true, indicators, outside: [] });
+        await page.close();
+      });
+    }
+  }
+});
+
+// 018 phase 3 (I3; research.md R-12; tasks.md T029): the `ocelle-metric` stories, `Stack` (three metrics, label above
+// value), `Row` (the same three with `layout="row"`, label and value on one line) and `EmptyValue` (a metric with no
+// `display-value` and one with an empty one, stacked and in a row). Each renders its metrics in light and dark,
+// defined, each with the story's `label`, `display-value` and `layout`, its value shown as given and its label and
+// value arranged as its layout says, with base.css applied and no request outside the origin.
+
+/** What one story's metric must show: its attributes, its value's text and how its label and value sit. */
+interface Metric {
+  readonly label: string;
+  readonly displayValue: string | null;
+  readonly layout: string | null;
+  readonly value: string;
+  readonly arrangement: "stacked" | "row";
+}
+
+const metricFigures = [
+  ["Open missions", "12"],
+  ["Merged this week", "1,204"],
+  ["Median review time", "3 h 20 min"],
+] as const;
+
+const metricStories: readonly { readonly id: string; readonly metrics: readonly Metric[] }[] = [
+  { id: "elements-ocelle-metric--stack", metrics: metricFigures.map(([label, value]) => ({ label, displayValue: value, layout: null, value, arrangement: "stacked" })) },
+  { id: "elements-ocelle-metric--row", metrics: metricFigures.map(([label, value]) => ({ label, displayValue: value, layout: "row", value, arrangement: "row" })) },
+  {
+    id: "elements-ocelle-metric--empty-value",
+    metrics: [
+      { label: "Open missions", displayValue: null, layout: null, value: "", arrangement: "stacked" },
+      { label: "Open missions", displayValue: "", layout: "row", value: "", arrangement: "row" },
+    ],
+  },
+];
+
+/** What a metric story's page shows: its theme, the base stylesheet and its metrics. */
+function observeMetrics(page: Page): Promise<unknown> {
+  return page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    base: {
+      linked: [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].some((link) => link.href.endsWith("/base.css") && link.sheet !== null),
+      scheme: getComputedStyle(document.documentElement).colorScheme,
+    },
+    defined: customElements.get("ocelle-metric") !== undefined,
+    metrics: [...document.querySelectorAll("#storybook-root ocelle-metric")].map((metric) => {
+      const term = metric.shadowRoot?.querySelector('[part="label"]')?.getBoundingClientRect();
+      const definition = metric.shadowRoot?.querySelector('[part="value"]');
+      const box = definition?.getBoundingClientRect();
+      const stacked = term !== undefined && box !== undefined && box.top >= term.bottom - 0.5 && Math.abs(box.left - term.left) <= 0.5;
+      const row = term !== undefined && box !== undefined && box.top < term.bottom && term.top < box.bottom && term.right <= box.left + 0.5;
+      return {
+        label: metric.getAttribute("label"),
+        displayValue: metric.getAttribute("display-value"),
+        layout: metric.getAttribute("layout"),
+        value: definition?.textContent ?? "missing",
+        arrangement: stacked ? "stacked" : row ? "row" : "other",
+      };
+    }),
+  }));
+}
+
+describe("the ocelle-metric stories in the built Storybook (018 US2, I3)", { timeout: 60_000 }, () => {
+  for (const { id, metrics } of metricStories) {
+    for (const theme of ["light", "dark"] as const) {
+      it(`${id} in ${theme}: renders its metrics with the story's label, display-value and layout, the value as given and the label and value arranged by the layout, with base.css applied and no request outside the origin`, async () => {
+        const { page, outside } = await open(id, theme, "ocelle-metric");
+        expect({ ...((await observeMetrics(page)) as object), outside }).toEqual({ theme, base: { linked: true, scheme: theme }, defined: true, metrics, outside: [] });
+        await page.close();
+      });
+    }
+  }
+});
+
+// 018 phase 4 (I3; research.md R-12; tasks.md T039): the static `ocelle-pill-tag` stories, `Statuses` (one pill per
+// status of the vocabulary), `Badge` (one count badge per status), `Compact` (the five pills and the five badges in the
+// compact density), `WithIcon` (pills with a leading icon, a compact one and a badge among them) and `LongTextWraps`
+// (a long pill and a long compact badge in a narrow block, each wrapping onto further lines). Each renders its pills
+// in light and dark, defined, each with the story's `status`, `variant` and `density`, its text, its icon where the
+// story gives one, its `pill` part, and its text on one line or wrapped as the story says, none focusable, with
+// base.css applied and no request outside the origin.
+
+/** What one story's pill must show: its attributes, its text, whether it has an icon and how its text is laid out. */
+interface Pill {
+  readonly status: string;
+  readonly variant: string | null;
+  readonly density: string | null;
+  readonly text: string;
+  readonly icon: boolean;
+  readonly lines: "one" | "wrapped";
+}
+
+const pillLabels = [
+  ["info", "Running"],
+  ["success", "Done"],
+  ["warning", "Blocked"],
+  ["danger", "Failed"],
+  ["neutral", "Draft"],
+] as const;
+
+const badgeCounts = [
+  ["info", "3"],
+  ["success", "12"],
+  ["warning", "1"],
+  ["danger", "7"],
+  ["neutral", "128"],
+] as const;
+
+const pillOf = (status: string, text: string, rest: Partial<Pill> = {}): Pill => ({ status, variant: null, density: null, text, icon: false, lines: "one", ...rest });
+
+const pillStories: readonly { readonly id: string; readonly pills: readonly Pill[] }[] = [
+  { id: "elements-ocelle-pill-tag--statuses", pills: pillLabels.map(([status, text]) => pillOf(status, text)) },
+  { id: "elements-ocelle-pill-tag--badge", pills: badgeCounts.map(([status, text]) => pillOf(status, text, { variant: "badge" })) },
+  {
+    id: "elements-ocelle-pill-tag--compact",
+    pills: [...pillLabels.map(([status, text]) => pillOf(status, text, { density: "compact" })), ...badgeCounts.map(([status, text]) => pillOf(status, text, { variant: "badge", density: "compact" }))],
+  },
+  {
+    id: "elements-ocelle-pill-tag--with-icon",
+    pills: [...pillLabels.map(([status, text]) => pillOf(status, text, { icon: true })), pillOf("info", "Running", { density: "compact", icon: true }), pillOf("success", "12", { variant: "badge", icon: true })],
+  },
+  {
+    id: "elements-ocelle-pill-tag--long-text-wraps",
+    pills: [pillOf("warning", "Blocked by the review of the scheduler pipeline", { lines: "wrapped" }), pillOf("info", "Waiting for the nightly integration run", { variant: "badge", density: "compact", lines: "wrapped" })],
+  },
+];
+
+/** What a pill story's page shows: its theme, the base stylesheet, its pills and whether any of them takes focus. */
+function observePills(page: Page): Promise<unknown> {
+  return page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    base: {
+      linked: [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].some((link) => link.href.endsWith("/base.css") && link.sheet !== null),
+      scheme: getComputedStyle(document.documentElement).colorScheme,
+    },
+    defined: customElements.get("ocelle-pill-tag") !== undefined,
+    pills: [...document.querySelectorAll("#storybook-root ocelle-pill-tag")].map((pill) => {
+      const texts = [...pill.childNodes].filter((node): node is Text => node.nodeType === Node.TEXT_NODE && (node as Text).data.trim() !== "");
+      const range = document.createRange();
+      if (texts[0] !== undefined) range.selectNodeContents(texts[0]);
+      const lines = texts[0] === undefined ? 0 : new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      return {
+        status: pill.getAttribute("status"),
+        variant: pill.getAttribute("variant"),
+        density: pill.getAttribute("density"),
+        text: texts.map((node) => node.data.trim()).join(" "),
+        icon: pill.querySelector('[slot="icon"]') !== null,
+        lines: lines === 1 ? "one" : lines > 1 ? "wrapped" : "none",
+        part: pill.shadowRoot?.querySelector('[part="pill"]') !== null && pill.shadowRoot !== null,
+      };
+    }),
+    focusable: [...document.querySelectorAll("#storybook-root ocelle-pill-tag")].some((pill) => {
+      (pill as HTMLElement).focus();
+      return document.activeElement === pill;
+    }),
+  }));
+}
+
+describe("the ocelle-pill-tag stories in the built Storybook (018 US3, I3)", { timeout: 60_000 }, () => {
+  for (const { id, pills } of pillStories) {
+    for (const theme of ["light", "dark"] as const) {
+      it(`${id} in ${theme}: renders its pills with the story's status, variant, density, text and icon, each with its pill part and its text on one line or wrapped as the story says, none focusable, with base.css applied and no request outside the origin`, async () => {
+        const { page, outside } = await open(id, theme, "ocelle-pill-tag");
+        expect({ ...((await observePills(page)) as object), outside }).toEqual({
+          theme,
+          base: { linked: true, scheme: theme },
+          defined: true,
+          pills: pills.map((pill) => ({ ...pill, part: true })),
+          focusable: false,
+          outside: [],
+        });
+        await page.close();
+      });
+    }
+  }
+});
+
+// 018 phase 5 (I3; research.md R-12; plan decision 9; tasks.md T049): the interactive `ocelle-pill-tag` stories, `Button`
+// (one interactive pill per status and an interactive badge), `Pressed` (a pill and a badge with aria-pressed "true",
+// beside their "false" twins), `Link` (a link-mode pill and badge), `Disabled` (a disabled button-mode pill, link-mode
+// pill and badge), `Focus` (one pill focused by a wrapper that calls its plain `focus()` once it has rendered, as 012's
+// `Focused` does), and `PillHovered`, `BadgeHovered`, `PillActive` and `BadgeActive` (one pill each, hovered or pressed
+// by 006's pointer parameter). Each renders its pills in light and dark, defined, each with the story's attributes,
+// its inner control (`button`, or `a` in link mode) with the moved `aria-pressed` on it, its `pill` and `control` part,
+// with base.css applied and no request outside the origin; the focus story's one pill holds focus in its control.
+
+/** What one interactive story's pill must show: its attributes, its text and its inner control. */
+interface InteractivePill {
+  readonly status: string | null;
+  readonly variant: string | null;
+  readonly interactive: boolean;
+  readonly href: string | null;
+  readonly disabled: boolean;
+  readonly text: string;
+  readonly tag: string;
+  readonly pressed: string | null;
+}
+
+const interactivePill = (status: string, text: string, rest: Partial<InteractivePill> = {}): InteractivePill => ({ status, variant: null, interactive: true, href: null, disabled: false, text, tag: "button", pressed: null, ...rest });
+
+const interactivePillStories: readonly { readonly id: string; readonly pills: readonly InteractivePill[]; readonly focused?: number }[] = [
+  { id: "elements-ocelle-pill-tag--button", pills: [...pillLabels.map(([status, text]) => interactivePill(status, text)), interactivePill("info", "3", { variant: "badge" })] },
+  {
+    id: "elements-ocelle-pill-tag--pressed",
+    pills: [interactivePill("info", "Mine", { pressed: "true" }), interactivePill("info", "Mine", { pressed: "false" }), interactivePill("info", "3", { variant: "badge", pressed: "true" }), interactivePill("info", "3", { variant: "badge", pressed: "false" })],
+  },
+  { id: "elements-ocelle-pill-tag--link", pills: [interactivePill("warning", "Blocked", { interactive: false, href: "#blocked", tag: "a" }), interactivePill("warning", "1", { variant: "badge", interactive: false, href: "#blocked", tag: "a" })] },
+  {
+    id: "elements-ocelle-pill-tag--disabled",
+    pills: [interactivePill("info", "Mine", { disabled: true }), interactivePill("warning", "Blocked", { interactive: false, href: "#blocked", tag: "a", disabled: true }), interactivePill("info", "3", { variant: "badge", disabled: true })],
+  },
+  { id: "elements-ocelle-pill-tag--focus", pills: [interactivePill("info", "Mine")], focused: 1 },
+  { id: "elements-ocelle-pill-tag--pill-hovered", pills: [interactivePill("info", "Mine")] },
+  { id: "elements-ocelle-pill-tag--badge-hovered", pills: [interactivePill("info", "3", { variant: "badge" })] },
+  { id: "elements-ocelle-pill-tag--pill-active", pills: [interactivePill("info", "Mine")] },
+  { id: "elements-ocelle-pill-tag--badge-active", pills: [interactivePill("info", "3", { variant: "badge" })] },
+];
+
+/** What an interactive pill story's page shows: its theme, the base stylesheet, its pills and how many hold focus. */
+function observeInteractivePills(page: Page): Promise<unknown> {
+  return page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    base: {
+      linked: [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].some((link) => link.href.endsWith("/base.css") && link.sheet !== null),
+      scheme: getComputedStyle(document.documentElement).colorScheme,
+    },
+    defined: customElements.get("ocelle-pill-tag") !== undefined,
+    pills: [...document.querySelectorAll("#storybook-root ocelle-pill-tag")].map((pill) => {
+      const inner = pill.shadowRoot?.querySelectorAll('[part~="control"]') ?? [];
+      return {
+        status: pill.getAttribute("status"),
+        variant: pill.getAttribute("variant"),
+        interactive: pill.hasAttribute("interactive"),
+        href: pill.getAttribute("href"),
+        disabled: pill.hasAttribute("disabled"),
+        text: pill.textContent.trim(),
+        tag: inner.length === 1 && inner[0]?.getAttribute("part") === "pill control" ? inner[0].localName : `${String(inner.length)} controls`,
+        pressed: inner[0]?.getAttribute("aria-pressed") ?? null,
+      };
+    }),
+    focused: [...document.querySelectorAll("#storybook-root ocelle-pill-tag")].filter((pill) => pill.shadowRoot?.activeElement?.classList.contains("control") === true).length,
+  }));
+}
+
+describe("the interactive ocelle-pill-tag stories in the built Storybook (018 US4, I3)", { timeout: 60_000 }, () => {
+  for (const { id, pills, focused } of interactivePillStories) {
+    for (const theme of ["light", "dark"] as const) {
+      it(`${id} in ${theme}: renders its pills with the story's status, variant, mode, disabled state and text, each with one inner control carrying the parts pill and control and the moved aria-pressed, with base.css applied and no request outside the origin`, async () => {
+        const { page, outside } = await open(id, theme, "ocelle-pill-tag");
+        expect({ ...((await observeInteractivePills(page)) as object), outside }).toEqual({
+          theme,
+          base: { linked: true, scheme: theme },
+          defined: true,
+          pills,
+          focused: focused ?? 0,
+          outside: [],
+        });
+        await page.close();
+      });
+    }
+  }
+});
+
+// 018 phase 6 (I3; research.md R-12; plan decision 16; tasks.md T058): the truncation stories of `ocelle-pill-tag`,
+// `Truncated` (in a narrow block, enabled interactive pills in button and link mode, truncated and fitting, none
+// focused, and below them one truncated pill alone in a container that clips, focused by a wrapper that calls its plain
+// `focus()` once it has rendered) and `DisabledWraps` (a disabled button-mode pill and a disabled link-mode pill in the
+// narrow block, each wrapping its long text). Each renders its pills in light and dark, defined, with the story's
+// attributes and text, its inner control, its text truncated (passing its text span's inline end on one line) or not, on
+// one line or wrapped as the story says, with base.css applied and no request outside the origin. In `Truncated` the
+// focused pill's control matches `:focus-visible`, and neither theme shows an open `ocelle-tooltip` bubble once the
+// page has settled as 006's capture settles it (fonts, two frames) and a further 700 ms past the tooltip's delay: the
+// baseline shows the ring and no bubble (plan decision 16).
+
+/** What one truncation story's pill must show. */
+interface TruncationPill {
+  readonly status: string;
+  readonly href: string | null;
+  readonly disabled: boolean;
+  readonly text: string;
+  readonly tag: string;
+  readonly truncated: boolean;
+  readonly lines: "one" | "wrapped";
+}
+
+const truncationPill = (status: string, text: string, rest: Partial<TruncationPill> = {}): TruncationPill => ({ status, href: null, disabled: false, text, tag: "button", truncated: false, lines: "one", ...rest });
+
+const truncationStories: readonly { readonly id: string; readonly pills: readonly TruncationPill[]; readonly focused: number }[] = [
+  {
+    id: "elements-ocelle-pill-tag--truncated",
+    pills: [
+      truncationPill("warning", "Blocked by the review of the scheduler pipeline", { truncated: true }),
+      truncationPill("info", "Waiting for the nightly integration run", { href: "#waiting", tag: "a", truncated: true }),
+      truncationPill("success", "Done"),
+      truncationPill("danger", "Failed in the nightly integration run", { truncated: true }),
+    ],
+    focused: 1,
+  },
+  {
+    id: "elements-ocelle-pill-tag--disabled-wraps",
+    pills: [
+      truncationPill("info", "Waiting for the nightly integration run", { disabled: true, lines: "wrapped" }),
+      truncationPill("warning", "Blocked by the review of the scheduler pipeline", { href: "#blocked", tag: "a", disabled: true, lines: "wrapped" }),
+    ],
+    focused: 0,
+  },
+];
+
+/** What a truncation story's page shows once settled: its theme, the base stylesheet, its pills, focus and open bubbles. */
+async function observeTruncation(page: Page): Promise<unknown> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    for (let frame = 0; frame < 2; frame += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 700));
+  });
+  return page.evaluate(() => {
+    const pills = [...document.querySelectorAll("#storybook-root ocelle-pill-tag")];
+    return {
+      theme: document.documentElement.dataset.theme,
+      base: {
+        linked: [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].some((link) => link.href.endsWith("/base.css") && link.sheet !== null),
+        scheme: getComputedStyle(document.documentElement).colorScheme,
+      },
+      defined: customElements.get("ocelle-pill-tag") !== undefined && customElements.get("ocelle-tooltip") !== undefined,
+      pills: pills.map((pill) => {
+        const inner = pill.shadowRoot?.querySelectorAll('[part~="control"]') ?? [];
+        const span = pill.shadowRoot?.querySelector(".label");
+        const texts = [...pill.childNodes].filter((node): node is Text => node.nodeType === Node.TEXT_NODE && (node as Text).data.trim() !== "");
+        const range = document.createRange();
+        if (texts[0] !== undefined) range.selectNodeContents(texts[0]);
+        const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+        return {
+          status: pill.getAttribute("status"),
+          href: pill.getAttribute("href"),
+          disabled: pill.hasAttribute("disabled"),
+          text: texts.map((node) => node.data.trim()).join(" "),
+          tag: inner.length === 1 ? (inner[0]?.localName ?? "none") : `${String(inner.length)} controls`,
+          truncated: span !== null && span !== undefined && range.getBoundingClientRect().right - span.getBoundingClientRect().right > 0,
+          lines: lines === 1 ? "one" : lines > 1 ? "wrapped" : "none",
+        };
+      }),
+      focused: pills.filter((pill) => pill.shadowRoot?.activeElement?.matches(".control:focus-visible") === true).length,
+      bubbles: pills.flatMap((pill) => [...(pill.shadowRoot?.querySelectorAll("ocelle-tooltip") ?? [])]).filter((tooltip) => tooltip.shadowRoot?.querySelector(":popover-open") !== null && tooltip.shadowRoot !== null).length,
+    };
+  });
+}
+
+describe("the ocelle-pill-tag truncation stories in the built Storybook (018 US5, I3)", { timeout: 60_000 }, () => {
+  for (const { id, pills, focused } of truncationStories) {
+    for (const theme of ["light", "dark"] as const) {
+      it(`${id} in ${theme}: renders its pills with the story's attributes, text and inner control, each truncated or not and on one line or wrapped as the story says, ${String(focused)} focused with the focus ring, and no open tooltip bubble, with base.css applied and no request outside the origin`, async () => {
+        const { page, outside } = await open(id, theme, "ocelle-pill-tag");
+        expect({ ...((await observeTruncation(page)) as object), outside }).toEqual({ theme, base: { linked: true, scheme: theme }, defined: true, pills, focused, bubbles: 0, outside: [] });
+        await page.close();
+      });
+    }
+  }
+});
+
 /** A file of the repository, relative to storybook/, or "" when it does not exist. */
 function repositoryFile(path: string): string {
   const url = new URL(`../../${path}`, import.meta.url);
@@ -2929,3 +3357,190 @@ function readStories(file: string): string {
   const url = new URL(`../../stories/${file}`, import.meta.url);
   return existsSync(url) ? readFileSync(url, "utf8") : "";
 }
+
+describe("initials trigger stories", { timeout: 60_000 }, () => {
+  for (const id of ["elements-ocelle-button--initials-trigger", "elements-ocelle-personal-rail--initials-trigger", "elements-ocelle-button--initials-trigger-busy", "elements-ocelle-button--initials-trigger-disabled"]) {
+    it(`${id} renders its named state at narrow and enlarged sizes`, async () => {
+      const index = JSON.parse(readFileSync(join(built.out, "index.json"), "utf8")) as { entries: Record<string, unknown> };
+      expect(Object.hasOwn(index.entries, id), "built initials story").toBe(true);
+      const { page } = await open(id, "light", "ocelle-button[initials]");
+      try {
+        const trigger = page.locator("#storybook-root ocelle-button[initials]");
+        const native = trigger.getByRole("button", { name: /\S/ });
+        expect(await native.count()).toBe(1);
+        const busy = id.endsWith("-busy");
+        expect(await native.getAttribute("aria-busy")).toBe(busy ? "true" : null);
+        expect(await native.isDisabled()).toBe(busy || id.endsWith("-disabled"));
+        const picture = trigger.locator(busy ? ".spinner svg" : '[aria-hidden="true"] svg circle');
+        for (const [width, root] of [[320, 16], [1280, 32], [320, 32]] as const) {
+          await page.setViewportSize({ width, height: 800 });
+          await page.addStyleTag({ content: `html { font-size: ${String(root / 16 * 100)}%; }` });
+          expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${String(root)}px`);
+          expect(await picture.isVisible()).toBe(true);
+          const focusable = !busy && !id.endsWith("-disabled");
+          const observations = [];
+          if (focusable) {
+            await native.focus();
+            await page.keyboard.press("Shift+Tab");
+            await page.keyboard.press("Tab");
+            const geometry = await native.evaluate((button) => {
+              const host = button.getRootNode() as ShadowRoot;
+              const ink = host.querySelector(".initials-text");
+              const range = document.createRange();
+              range.selectNodeContents(ink ?? button);
+              const text = range.getBoundingClientRect();
+              const circle = host.querySelector("circle:not([stroke-dasharray])")?.getBoundingClientRect();
+              return {
+                focused: button.matches(":focus-visible") && Number.parseFloat(getComputedStyle(button).outlineWidth) > 0,
+                fits: circle !== undefined && text.width > 0 && text.left >= circle.left - 1 && text.right <= circle.right + 1 && text.top >= circle.top - 1 && text.bottom <= circle.bottom + 1,
+              };
+            });
+            observations.push(geometry);
+          }
+          expect(observations).toEqual(focusable ? [{ focused: true, fits: true }] : []);
+          expect((await native.boundingBox())?.height).toBe(root * 2.75);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        }
+      } finally {
+        await page.close();
+      }
+    });
+  }
+});
+
+const compactNodeStory = "elements-ocelle-workflow-node--compact-types";
+const compactNodeTypes = [
+  { title: "Feature request", type: "Trigger", icon: "inbox", tint: "info-bg" },
+  { title: "Plan feature", type: "Integration", icon: "search", tint: "accent-low" },
+  { title: "Ratify plan", type: "Governance", icon: "file", tint: "warning-bg" },
+  { title: "Implement changes", type: "Execution", icon: "settings", tint: "neutral-bg" },
+  { title: "Complete", type: "State", icon: "history", tint: "success-bg" },
+] as const;
+
+function observeCompactNodeActivations(page: Page) {
+  return page.locator("#storybook-root").evaluateHandle((root) => {
+    const clicks: { nodeId: string; input: string; trusted: boolean }[] = [];
+    const requests: { detail: unknown; bubbles: boolean; composed: boolean; cancelable: boolean }[] = [];
+    root.addEventListener("click", (event) => {
+      const button = event.composedPath().find((part) => part instanceof HTMLButtonElement);
+      const shadow = button?.getRootNode();
+      if (!(shadow instanceof ShadowRoot) || shadow.host.localName !== "ocelle-workflow-node" || !(event instanceof MouseEvent)) return;
+      const node = shadow.host as HTMLElementTagNameMap["ocelle-workflow-node"];
+      clicks.push({ nodeId: node.nodeId, input: event.detail === 0 ? "keyboard" : "pointer", trusted: event.isTrusted });
+    }, { capture: true });
+    root.addEventListener("ocelle-workflow-node-select", (event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail: unknown = event.detail;
+      requests.push({ detail, bubbles: event.bubbles, composed: event.composed, cancelable: event.cancelable });
+    });
+    return { clicks, requests };
+  });
+}
+
+it("renders and activates the five compact workflow types in the built preview", async () => {
+  const index = JSON.parse(readFileSync(join(built.out, "index.json"), "utf8")) as { entries: Record<string, unknown> };
+  expect(Object.hasOwn(index.entries, compactNodeStory), "the built index contains elements-ocelle-workflow-node--compact-types").toBe(true);
+
+  for (const theme of ["light", "dark"] as const) {
+    const { page, outside } = await open(compactNodeStory, theme, "ocelle-workflow-node");
+    try {
+      const cards = page.locator("#storybook-root ocelle-workflow-node");
+      expect(await cards.count()).toBe(compactNodeTypes.length);
+      expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+      expect((await focusableNodes(page)).filter(({ role }) => role === "button").map(({ name }) => name),
+        "the native actions expose the exact step titles").toEqual(compactNodeTypes.map(({ title }) => title));
+      const displayedTints: string[] = [];
+
+      for (const [position, { title, type, icon, tint }] of compactNodeTypes.entries()) {
+        const card = cards.nth(position);
+        const control = card.locator("button");
+        expect(await control.count()).toBe(1);
+
+        const typeText = card.getByText(new RegExp(`^${type}$`, "i")).filter({ visible: true });
+        const titleText = control.getByText(title, { exact: true });
+        expect(await typeText.innerText()).toBe(type.toUpperCase());
+        expect(await titleText.isVisible()).toBe(true);
+        expect((await typeText.boundingBox())?.y ?? Infinity).toBeLessThan((await titleText.boundingBox())?.y ?? -Infinity);
+
+        const target = await control.evaluate((button) => {
+          const shadow = button.getRootNode();
+          if (!(shadow instanceof ShadowRoot)) throw new Error("The card action must be in the node's shadow root");
+          const face = shadow.host.getBoundingClientRect();
+          const action = button.getBoundingClientRect();
+          const token = getComputedStyle(button).getPropertyValue("--ocelle-target-min").trim();
+          const minimum = Number.parseFloat(token) * (token.endsWith("rem") ? Number.parseFloat(getComputedStyle(document.documentElement).fontSize) : 1);
+          const delta = Math.max(Math.abs(action.left - face.left), Math.abs(action.right - face.right),
+            Math.abs(action.top - face.top), Math.abs(action.bottom - face.bottom));
+          return { native: button instanceof HTMLButtonElement, minimum, width: action.width, height: action.height, delta };
+        });
+        expect(target.native).toBe(true);
+        expect(target.minimum).toBeGreaterThan(0);
+        expect(target.width).toBeGreaterThanOrEqual(target.minimum);
+        expect(target.height).toBeGreaterThanOrEqual(target.minimum);
+        expect(target.delta, "the native hit area covers the full card").toBeLessThanOrEqual(0.5);
+
+        const glyph = control.locator('svg[aria-hidden="true"][focusable="false"]');
+        expect(await glyph.isVisible()).toBe(true);
+        const paint = await glyph.evaluate((svg, tintToken) => {
+          if (!(svg instanceof SVGSVGElement) || svg.parentElement === null) throw new Error("Expected a visible SVG inside its tinted square");
+          const square = svg.parentElement;
+          const style = getComputedStyle(square);
+          const context = document.createElement("canvas").getContext("2d");
+          const token = style.getPropertyValue(tintToken).trim();
+          if (context === null || token === "") throw new Error("Could not resolve the card's theme tint");
+          context.fillStyle = token;
+          const expected = context.fillStyle;
+          context.fillStyle = style.backgroundColor;
+          const { width, height } = svg.getBBox();
+          return {
+            drawn: width > 0 && height > 0,
+            tint: context.fillStyle,
+            expected,
+            shapes: [...svg.children].map((shape) => ({
+              kind: shape.localName,
+              geometry: Object.fromEntries(shape.getAttributeNames().map((name) => [name, shape.getAttribute(name)])),
+            })),
+          };
+        }, `--ocelle-color-${tint}`);
+        const drawing = iconOf(icon);
+        if (drawing === undefined) throw new Error(`The reference drawing ${icon} is missing from the icon registry`);
+        expect(paint.drawn).toBe(true);
+        expect(paint.shapes).toEqual(drawing.shapes.map(({ kind, ...geometry }) => ({
+          kind,
+          geometry: Object.fromEntries(Object.entries(geometry).map(([name, value]) => [name, String(value)])),
+        })));
+        expect(paint.tint).toBe(paint.expected);
+        displayedTints.push(paint.tint);
+      }
+
+      expect(new Set(displayedTints).size).toBe(compactNodeTypes.length);
+      const ids = await cards.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElementTagNameMap["ocelle-workflow-node"]).nodeId));
+      expect(ids.every((id) => id.trim() !== "")).toBe(true);
+      expect(new Set(ids).size).toBe(compactNodeTypes.length);
+      const observed = await observeCompactNodeActivations(page);
+      const first = cards.first();
+      await first.scrollIntoViewIfNeeded();
+      const face = await first.boundingBox();
+      if (face === null) throw new Error("The compact card did not have a painted face");
+      await page.mouse.click(face.x + face.width - 3, face.y + face.height / 2);
+      await page.keyboard.press("Tab");
+      const next = cards.nth(1).locator("button");
+      expect(await next.evaluate((button) => (button.getRootNode() as ShadowRoot).activeElement === button)).toBe(true);
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Space");
+      expect(await observed.jsonValue()).toEqual({
+        clicks: [
+          { nodeId: ids[0], input: "pointer", trusted: true },
+          { nodeId: ids[1], input: "keyboard", trusted: true },
+          { nodeId: ids[1], input: "keyboard", trusted: true },
+        ],
+        requests: [ids[0], ids[1], ids[1]].map((nodeId) => ({
+          detail: { nodeId }, bubbles: true, composed: true, cancelable: false,
+        })),
+      });
+      expect(outside, "the built compact specimen loads from the Storybook origin").toEqual([]);
+    } finally {
+      await page.close();
+    }
+  }
+}, 60_000);

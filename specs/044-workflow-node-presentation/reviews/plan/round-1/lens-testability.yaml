@@ -1,0 +1,50 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: testability
+findings:
+  - id: PLAN-TESTABILITY-1-001
+    severity: 3
+    title: "Pin the exact shipped story red and its real iframe assertions"
+    evidence:
+      - artifact: "plan.md:16–22 leaves the availability assertion optional and claims built index, real render and captures cover FR-008 and SC-001/005 without assigning a built-preview test."
+      - code: "storybook/stories/workflow-node.stories.ts:4 declares the existing Elements/ocelle-workflow-node title. storybook/test/integration/elements-stories.test.ts:66–114 can serve a built preview and reveals that the iframe route can swallow a missing element without first asserting the expected index ID."
+      - code: ".specify/extensions/story/story-config.yml:16 permits .stories.ts in tests-only history by glob. gates/bin/story-evidence.ts:214–231 and :453–459 reject a changed production CSF only when its exact implementation-story path is declared."
+    claim: |
+      A green full-build count or newly added capture cannot independently show that the named compact specimen contains five uniquely tinted/icon-bearing nodes, that each has one action, or that those actions actually work on the shipped preview. Opening a missing story first can fail as a timeout instead of at a recordable assertion. The existing test pathspec also lets the shipped CSF enter the red unless the plan explicitly pins it as an implementation story.
+    remedies:
+      - "Name the built Storybook integration test and predeclare implementation-story storybook/stories/workflow-node.stories.ts. Make the red assert the exact elements-ocelle-workflow-node--compact-types ID in the built index before navigation. Keep the CSF out of the tests-only commit. At green, open the real iframe and assert the five exact title/type pairs, one computed named action per card, actual visible icon identity and distinct computed token-backed tint, and representative trusted pointer and keyboard activation. Keep strict-CSP evidence in the existing packaged fixture."
+  - id: PLAN-TESTABILITY-1-002
+    severity: 3
+    title: "Assign observable compact branches to the ordinary Mutation project"
+    evidence:
+      - artifact: "plan.md:18–22 lists Chromium, packaged browser, Storybook and Mutation together and does not assign the independently varied optional inputs or compact property changes to a mutation-reachable test."
+      - artifact: "spec.md:20 and :32–36 require independent presentation, label, icon and tint fallbacks and preservation of the detailed behavior."
+      - code: "stryker.elements.config.json:4 and :7 use per-test coverage with vitest.mutation.elements.config.ts. vitest.mutation.elements.config.ts:1–10 restricts ordinary element Mutation to elements and elements-touch. vitest.config.ts:254–256 and :304–306 keep packaged and built-story browser checks in separate projects."
+    claim: |
+      The packaged tests and five-card specimen can pass while ordinary Mutation has no witness for compact eligibility, omitted versus blank type text, unsupported icon, neutral tint, precedence or compaction reset. These branches must remain independently observable in the in-process tests for Mutation to judge the changed source. Red should mount the existing element successfully even though its compact properties are not declared yet.
+    remedies:
+      - "Assign explicit branch fixtures to packages/elements/test/workflow-node.test.ts, using authored attributes so the red runs on the old element. Assert rendered visibility and text, actual glyph presence, omission of the wrapper and resolved fallback tint for independently varied supported/unsupported and blank/absent inputs. Add a live compact-to-detailed change and verify the prior detailed behavior. Reserve packaged and built tests for independent contract, trusted-input and delivery checks."
+  - id: PLAN-TESTABILITY-1-003
+    severity: 2
+    title: "Prove the compact action reaches the former host-only padding"
+    evidence:
+      - artifact: "plan.md:15 and :18 asks to measure the button and focus and click icon-side and trailing padding, but leaves the coordinate reference, narrow width and red failure site unspecified."
+      - code: "packages/elements/src/ocelle-workflow-node.ts:39–68 already gives the detailed host its own padding and the existing action a full-width inner box with minimum dimensions. packages/elements/test/browser/workflow-node.test.ts:87–108 already passes trusted pointer and keyboard selection on the inner button."
+      - code: "gates/lib/test-evidence.ts:312–315 rejects a non-assertion error in a failing changed test."
+    claim: |
+      Clicking padding relative to the old inner button and checking its minimum target would turn green on the detailed base. Clicking a compact-only icon locator instead would fail before the selection assertion. Neither proves the new whole-face target or gives good evidence against clipping and false delivery.
+    remedies:
+      - "Predeclare a narrow host width and placement in an actual constrained fixture. Measure visible face and native button edges, the resolved target token in both axes and focus bounds against the clipping ancestor and viewport. Drive coordinates relative to the host face in its icon-side and trailing padding and verify the composed hit and single stable-ID request. Use a host that exists on the base, so the former host-only padding fails at the reached selection or geometry assertion."
+  - id: PLAN-TESTABILITY-1-004
+    severity: 2
+    title: "Exercise the compact hidden-details context after actual host updates"
+    evidence:
+      - artifact: "plan.md:14 proposes a directly referenced hidden details subtree and only asks that the computed description includes the assigned status. plan.md:22 relies on existing detailed tests for compatibility."
+      - artifact: "spec.md:26 and :36 require existing host naming and description context, tab order and dynamic state behavior in either presentation."
+      - code: "packages/elements/src/ocelle-workflow-node.ts:209–235 currently renders unhidden #details with the status slot and joins it with the host descriptions on the native button. packages/elements/test/browser/workflow-node.test.ts:297–336 already exercises added, replaced, edited, emptied and hidden status in detailed mode."
+    claim: |
+      A compact test with one static status can pass even if the new hidden subtree includes a hidden status that should stay silent or leaves obsolete status in the description after slot or state changes. The unchanged detailed fixture cannot exercise that new tree boundary. Inspecting the ariaDescribedByElements array would still miss the actual computed result.
+    remedies:
+      - "Add a compact fixture that measures the real computed name and ordered description with host naming context, an explicit provider different from kind, and host description references alongside role, outcomes and combined states. Edit and clear or hide the status and verify its current text enters and leaves the computed description while the full title and host context remain. Also verify the documented explicit tab order and that focus does not move on these updates."

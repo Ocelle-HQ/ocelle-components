@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Io } from "../lib/cli.ts";
-import { formatFinding } from "../lib/findings.ts";
+import { emit, formatFinding } from "../lib/findings.ts";
 import type { GateResult } from "../lib/findings.ts";
 import { buildCommand, buildEnv, buildFindings, classifyBuild, cliProblem, storybookBuild } from "../lib/storybook-build.ts";
 import type { BuildRun, BuildTools } from "../lib/storybook-build.ts";
@@ -22,6 +22,9 @@ function recorded(name: string): BuildRun {
 
 const okIndex = text("ok", "index.json");
 const emptyIndex = text("empty-index", "index.json");
+const configFailure = "storybook-build: could not run: storybook/.storybook/main.ts cannot be evaluated";
+const evaluationWrapper = "SB_CORE-SERVER_0007 (MainFileEvaluationError): Storybook couldn't";
+const configSyntax = `${configFailure} (Expected identifier but found ";")`;
 
 /** A result as the lines the gate prints: findings and summary, or the cause. */
 function printed(result: GateResult): { exit: number; lines: string[] } {
@@ -228,15 +231,59 @@ describe("classifyBuild", () => {
 
   // Operator round reviews/phase-2/round-2.md O2-02 (landing L1-03, FR-001, operator choice (a)): a configuration
   // Storybook cannot evaluate, and a build ended by a signal, could not run (exit 2), before any finding.
-  const unreadable =
-    "storybook-build: could not run: storybook/.storybook/main.ts cannot be evaluated (SB_CORE-SERVER_0007 (MainFileEvaluationError): Storybook couldn't)";
-
   it.each(["config-unreadable", "config-unreadable-unicode"])("could not run when Storybook cannot evaluate storybook/.storybook/main.ts (%s)", (name) => {
     const run = recorded(name);
     const located: BuildRun = { ...run, stdout: `|  [PARSE_ERROR] Expected a semicolon\n|  ╭─[ stories/b.ts:2:1 ]\n${run.stdout}` };
-    expect([printed(classifyBuild(run, okIndex)), printed(classifyBuild(located, okIndex))]).toEqual([
-      { exit: 2, lines: [unreadable] },
-      { exit: 2, lines: [unreadable] },
+    expect([run, located].map((build) => printed(classifyBuild(build, okIndex)))).toEqual([
+      { exit: 2, lines: [configSyntax] },
+      { exit: 2, lines: [configSyntax] },
+    ]);
+  });
+
+  it("uses the original error itself or keeps the wrapper when the block has no actionable diagnostic", () => {
+    const evaluation = `x  ${evaluationWrapper}\n|  evaluate your .storybook/main.ts file.\n`;
+    const wrappedOnly = { exit: 2, lines: [`${configFailure} (${evaluationWrapper})`] };
+    const run = (stdout: string, stderr = ""): BuildRun => ({ exitCode: 1, stdout, stderr });
+    const original = "\n|  Original error:\n";
+    const generic = "|  Error: Transform failed with 1 error:\n";
+    const stack = "|  at failureErrorWithLog (/work/example/esbuild.js:2:7)\n";
+    const unrelated = "—  Storybook exited with an error\nOriginal error:\nError: An unrelated failure\n";
+    const direct = `${evaluation}${original}|  TypeError: Cannot read config settings\n${stack}`;
+    const detailed = { exit: 2, lines: [`${configFailure} (TypeError: Cannot read config settings)`] };
+    const inlineDetail = "Error: Transform failed with 1 error: cannot read config settings";
+    const transform = "|  <stdin>:12:16: ERROR: Expected identifier but found \";\"\n";
+    expect([
+      run(direct),
+      run("", direct),
+      run(`${evaluation}${original}|  Error: Transform failed with 12 errors:\n${transform}`),
+      run(`${evaluation}${original}|  ${inlineDetail}\n${transform}`),
+      run(`${evaluation}${unrelated}`),
+      run(`${evaluation}${original}|\n${unrelated}`),
+      run(`${evaluation}${original}${generic}${stack}|  Error: A line after the stack\n`),
+      run(evaluation, "Original error:\nError: An unrelated failure on stderr\n"),
+      run(`${evaluation}|  Extra context\n|  Error: An unrelated failure\n`),
+      run(`${evaluation}${original}|  Extra context before Error: Transform failed with 1 error:\n${transform}`),
+      run(`${evaluation}${original}${generic}|  Notes\u2028<stdin>:12:16: ERROR: Unrelated text\n`),
+      run(`${evaluation}${original}${generic}|  <stdin>:12:16: ERROR: Unrelated text\u2028notes\n`),
+      run(`${evaluation}${original}|  Notes before TypeError: An unrelated failure\n`),
+      run(`${evaluation}${original.trimEnd()}`),
+      run(`${evaluation}${original}${generic.trimEnd()}`),
+    ].map((build) => printed(classifyBuild(build, okIndex)))).toEqual([
+      detailed,
+      detailed,
+      { exit: 2, lines: [configSyntax] },
+      { exit: 2, lines: [`${configFailure} (${inlineDetail})`] },
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
+      wrappedOnly,
     ]);
   });
 
@@ -378,15 +425,51 @@ describe("storybookBuild (the gate on a root)", () => {
 
   it("could not run, and does not read the index, when Storybook cannot evaluate storybook/.storybook/main.ts", async () => {
     const { done, calls } = gate({ run: recorded("config-unreadable") });
-    expect(printed(await done)).toEqual({
-      exit: 2,
-      lines: ["storybook-build: could not run: storybook/.storybook/main.ts cannot be evaluated (SB_CORE-SERVER_0007 (MainFileEvaluationError): Storybook couldn't)"],
-    });
-    expect(calls.at(-1)?.startsWith("run ")).toBe(true);
+    expect([printed(await done), calls.at(-1)?.startsWith("run ")]).toEqual([{ exit: 2, lines: [configSyntax] }, true]);
   });
 
   it("fails a successful build of an empty index", async () => {
     const { done } = gate({ files: { "storybook/package.json": manifest, "storybook/dist/index.json": emptyIndex }, run: recorded("empty-index") });
     expect(printed(await done).lines[0]).toBe("storybook/dist/index.json: storybook-build: empty-index: the built index holds no story");
+  });
+});
+
+describe("one-line configuration diagnostics", () => {
+  const original = `x  ${evaluationWrapper}\n|  evaluate your .storybook/main.ts file.\n\n|  Original error:\n`;
+  const boundaries = [
+    { boundary: "LF", separator: "\n" },
+    { boundary: "CRLF", separator: "\r\n" },
+    { boundary: "bare CR", separator: "\r" },
+    { boundary: "U+2028", separator: "\u2028" },
+    { boundary: "U+2029", separator: "\u2029" },
+  ];
+
+  function output(log: string): { code: number; stdout: string[]; stderr: string[] } {
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const code = emit(
+      classifyBuild({ exitCode: 1, stdout: log, stderr: "" }, okIndex),
+      (line) => { stdout.push(line); },
+      (line) => { stderr.push(line); },
+    );
+    return { code, stdout, stderr };
+  }
+
+  const cause = (detail: string) => ({ code: 2, stdout: [], stderr: [`${configFailure} (${detail})`] });
+
+  it.each(boundaries)("emits only the direct detail before $boundary", ({ separator }) => {
+    const typed = `${original}|  TypeError: Broken settings \t${separator}Additional typed context\n`;
+    const ordinary = `${original}|  Error: Broken settings \t${separator}Additional ordinary context\n`;
+    expect([output(typed), output(ordinary)]).toEqual([cause("TypeError: Broken settings"), cause("Error: Broken settings")]);
+  });
+
+  it.each(boundaries)("keeps the wrapper for a generic transform summary before $boundary", ({ separator }) => {
+    const generic = `${original}|  Error: Transform failed with 1 error:${separator}Unrecognized continuation\n|  <stdin>:1:16: ERROR: Unrelated output\n`;
+    expect(output(generic)).toEqual(cause(evaluationWrapper));
+  });
+
+  it.each(boundaries)("keeps only the recognized wrapper line across $boundary", ({ separator }) => {
+    const wrapped = `Earlier context${separator}x  ${evaluationWrapper} \t${separator}Unrelated context\n`;
+    expect(output(wrapped)).toEqual(cause(evaluationWrapper));
   });
 });

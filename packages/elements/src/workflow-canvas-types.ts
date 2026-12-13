@@ -14,6 +14,12 @@ export interface WorkflowCanvasNode {
   readonly waiting?: boolean;
   readonly invalid?: boolean;
   readonly status?: string;
+  /** Opts this step into the compact card, with optional display metadata. */
+  readonly compact?: {
+    readonly typeLabel?: string | null;
+    readonly icon?: string | null;
+    readonly iconTint?: string | null;
+  };
 }
 
 export interface WorkflowCanvasConnection {

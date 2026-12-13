@@ -1,0 +1,47 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: a11y-security
+findings:
+  - id: PLAN-A11Y-SECURITY-1-001
+    severity: 3
+    title: "A hidden description root announces status that the host deliberately hides"
+    evidence:
+      - artifact: "plan.md § Phase 1, line 14, reuses the existing detail markup as a directly referenced hidden subtree and only calls for proving the assigned status is included."
+      - code: "packages/elements/src/ocelle-workflow-node.ts:213–235 puts the status slot inside the referenced details. packages/elements/test/browser/workflow-node.test.ts:319–330 requires hidden, revealed and rehidden status to be omitted, included and omitted respectively."
+      - code: "Chromium 156 full AX tree probe with the same shadow-local ariaDescribedByElements and slotted status arrangement. Visible details described 'Role Owner Current status'. Hiding the directly referenced detail root added 'Hidden previous status Hidden context' from hidden and aria-hidden assigned children. Changing the visible status text did not remove the two hidden entries. This matches the directly referenced hidden subtree traversal in AccName 1.2 §4.3.2."
+    claim: |
+      Hiding the existing referenced details changes the accessible-name computation's treatment of hidden descendants. The proposed route can announce stale or deliberately hidden status in compact mode even while a test that checks only inclusion of the visible status passes.
+    remedies:
+      - "Revise the compact description plan to keep host-hidden or accessibility-hidden status out of the referenced description while still including visible nonempty status and built-in context. Verify hidden, revealed, rehidden and updated status in the computed name and description in compact and detailed modes, retaining the existing host references."
+  - id: PLAN-A11Y-SECURITY-1-002
+    severity: 3
+    title: "The proposed hidden details can remove the only visible waiting and invalid cues"
+    evidence:
+      - artifact: "spec.md FR-006 and SC-003 require distinct selected and focused states and waiting and invalid information in light, dark and forced colors. plan.md § Phase 1, lines 14–15, hides details and only gives 'any visible waiting/invalid cues' a description equivalent."
+      - code: "packages/elements/src/ocelle-workflow-node.ts:213–222 renders Waiting and Invalid text only inside the detailed block. packages/elements/test/workflow-node.test.ts:221–236 currently proves that the visible state texts coexist with selected and focused, including under forced colors."
+    claim: |
+      The plan permits the compact face to show the title, provider, icon, selection and focus while waiting and invalid remain available only in the description. Hiding the detailed block removes the existing visual means of distinguishing either state and leaves no required compact replacement.
+    remedies:
+      - "Require independently visible waiting and invalid cues that do not depend on tint alone and retain both in the accessible description. Verify both together on a keyboard-focused and selected compact card in light, dark and forced colors and clear each independently after an update."
+  - id: PLAN-A11Y-SECURITY-1-003
+    severity: 2
+    title: "Compact paint has no rendered contrast proof for its new token combinations"
+    evidence:
+      - artifact: "plan.md § Technical context and § Phase 1 refer to existing contrast tokens and measure focus and target size, but do not require contrast checks on the actual compact title, type label, waiting or invalid cue, border and inset focus indicator. Existing detailed tests are listed as compatibility evidence."
+      - code: "gates/bin/contrast.ts:68–79 compares listed and declared token pairs without observing component paint. packages/elements/test/workflow-node.test.ts:166–179 measures the existing detailed action using effective paint, with 4.5:1 text and 3:1 control and focus thresholds."
+    claim: |
+      Changing the card ground, adding small uppercase text or placing the focus indicator inside a selected border can create combinations that pass the token ledger and pinned captures yet fail contrast on the rendered compact card.
+    remedies:
+      - "Extend the existing rendered contrast proof to the compact title, type label and visible state text, the visible control and selected boundaries, and the inset focus indicator against adjacent paint. Use the existing 4.5:1 text and 3:1 non-text criteria in both themes and verify distinct visible system-color cues with focus and selection present together in forced colors."
+  - id: PLAN-A11Y-SECURITY-1-004
+    severity: 2
+    title: "A live presentation change can replace the focused native action"
+    evidence:
+      - artifact: "spec.md FR-004 and the dynamic-state edge case preserve host focus, accepted selection and explicit tab order. plan.md § Phase 1 reuses the handler and focus forwarding and tests rename, but does not state that changing presentation keeps the focused native action."
+      - code: "packages/elements/src/ocelle-workflow-node.ts:193–195 forwards host focus to the rendered button and line 209 supplies host-managed tabindex. packages/elements/test/workflow-node.test.ts:194–218 asserts the same original native button and focus through host-managed navigation changes."
+    claim: |
+      A separate conditional template can render one native button in each mode and reuse the handler while still replacing the current button when the host changes presentation. That can drop deep focus or interrupt the host's roving tab order even though both static modes pass.
+    remedies:
+      - "Keep one stable native action per mounted step across presentation and optional compact input updates. Exercise both live mode directions while the action is keyboard-focused and host-managed, and check its element identity, deep focus, effective tabindex and zero selection requests during updates."

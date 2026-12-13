@@ -1,16 +1,22 @@
-# Plants of Phase 2
+# Phase 2 affected Plants
 
-- base: 18b33aecbbcf5ef85296c4bd8f0e328b762adb60
-- candidate: 3ff4e940ae544b0010d0b091602685c858b03823
-- selector: `pnpm run gate:plants -- --affected a6ef9048f9ca30f69a32dd9b55e7d4085f154104 --list`
-- selector exit: 0
+- base: 83df7163764c727f83ae2aead79e06b9386874a2
+- candidate: f42466963ffbf7171bff1e736cda375963cc488c
+- command: `pnpm run gate:plants -- --affected a0fdb367912b3be63066e34902d373a39354ebd1 --list`
+- exit: 0
+
+The full [Plants](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49117772525/job/151101034995) run on this candidate covered the selected cases. The local selector only lists cases.
 
 ```text
+$ node gates/bin/plants.ts -- --affected a0fdb367912b3be63066e34902d373a39354ebd1 --list
 note: affected: contrast/repository-values, by packages/elements/src/anchored-popover-placement.ts
 note: affected: brand-rules/repository-values, by packages/elements/src/anchored-popover-placement.ts
 note: affected: manifest/break-missing, by packages/elements/src/anchored-popover-placement.ts
 note: affected: manifest/break-not-json, by packages/elements/src/anchored-popover-placement.ts
+note: affected: manifest/break-outside-reference, by packages/elements/src/anchored-popover-placement.ts
 note: affected: manifest/fail-lost-attribute, by packages/elements/src/anchored-popover-placement.ts
+note: affected: manifest/fail-no-definition, by packages/elements/src/anchored-popover-placement.ts
+note: affected: manifest/fail-source-path, by packages/elements/src/anchored-popover-placement.ts
 note: affected: manifest/fail-stale-property, by packages/elements/src/anchored-popover-placement.ts
 note: affected: manifest/fail-undescribed-attribute, by packages/elements/src/anchored-popover-placement.ts
 note: affected: manifest/fail-undescribed-css-part, by packages/elements/src/anchored-popover-placement.ts
@@ -27,14 +33,5 @@ note: affected: visual/fail-same-pixels-other-bytes, by packages/elements/src/an
 note: affected: visual/fail-token-changed, by packages/elements/src/anchored-popover-placement.ts
 note: affected: visual/pass-repository, by packages/elements/src/anchored-popover-placement.ts
 note: affected: axe/pass-repository, by packages/elements/src/anchored-popover-placement.ts
-plants: affected since a6ef9048f9ca30f69a32dd9b55e7d4085f154104: 21 of 326 plants selected, none judged (--list)
-```
-
-All 77 standard Plants shards and their aggregate passed on the identical candidate. They judged the full pinned inventory, including every case above. Visual Plants used Docker and Podman. [Exact selector](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46162541866/job/141032858555) · [Exact aggregate](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46162541866/job/141038711232)
-
-- command: `pnpm run gate:plants -- --verdict storybook/.visual/plant-shards`
-- exit: 0
-
-```text
-plants: 326 plants of 18 gates and the registry judged, every plant as expected
+plants: affected since a0fdb367912b3be63066e34902d373a39354ebd1: 24 of 335 plants selected, none judged (--list)
 ```

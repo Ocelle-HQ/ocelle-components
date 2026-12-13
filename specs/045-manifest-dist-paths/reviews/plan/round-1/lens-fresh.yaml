@@ -1,0 +1,125 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: fresh
+findings:
+  - id: PLAN-FRESH-1-001
+    severity: 3
+    title: "The packed-package test as planned passes on main: there is no dist/ path to check"
+    evidence:
+      - artifact: "plan.md § Phase 1 Red: \"every `dist/` path of the committed manifest is in the packed list. It fails on main because the committed manifest names `src/`.\"; research.md R-07 \"asserts that every `dist/` path of the committed manifest is in the packed list\"; spec.md US1 scenario 1a and FR-013 \"every `dist/` path in the manifest ... is a file\""
+      - code: "packages/elements/custom-elements.json on main: a walk over every object with a string `module` finds 0 `dist/` references (52 `src/X.ts` declarations, 75 `src/X.ts` inheritedFrom, 5 `/src/X.ts` superclass, 12 `./X.ts` re-exports). Probe: node walk over the committed manifest, counts by key and form."
+    claim: |
+      As written, the test selects the manifest's `dist/` paths and checks each one is packed. On main that selection is
+      empty, so "every" holds and the test passes. It does not fail for the reason the plan gives. Principle VIII asks
+      for a red run that fails on the missing behaviour, and the automatic check against the old code would catch this.
+      Worse, the shipped guard (FR-013) would also pass if a later generator change wrote `src/` again, or dropped a
+      reference. That is the drift FR-013 is meant to stop. SC-001 gives the counts (52 / 64 / 75 / 5) that would make
+      the test non-vacuous, but neither the plan nor research carries them into the test.
+    remedies:
+      - "Have manifest-paths.test.ts first assert that every module path and every `{ module }` reference without `package` starts with `dist/`, with SC-001's counts (52 module paths, 64 non-definition exports, 75 inheritedFrom, 5 superclass, plus 52 definition exports). Only then check that each one is in the `pnpm pack --dry-run --json` file list. State in plan.md that on main the test fails at the form/count assertion."
+  - id: PLAN-FRESH-1-002
+    severity: 2
+    title: "The plan leaves out the many existing element tests that look up manifest modules by `src/` path"
+    evidence:
+      - artifact: "plan.md § Phase 1 Red lists only new tests; § Project structure names test/node/manifest.test.ts as 'unit and repository tests (changed)', and test/node/readme.test.ts only under Phase 3, conditionally ('If test/node/readme.test.ts pins that paragraph')"
+      - code: "packages/elements/test/node/manifest.test.ts:437-441 `declared(path)` runs `modules.find((module) => module.path === path)` and returns undefined when nothing matches. The file has 129 `src/ocelle-` literals (grep -c), for example lines 476-528 (the 52-path list) and 1287 ('publishes no src/overlay.ts module'). The ordering unit tests at lines 114-157 expect `src/...` output from normalise(raw, [])."
+      - code: "packages/elements/test/node/readme.test.ts:1143-1151 reads the committed custom-elements.json and finds `path === \"src/ocelle-step-indicator.ts\"`. After regeneration that is undefined, so toMatchObject fails. This is a Phase 1 breakage, not a Phase 3 one."
+    claim: |
+      After the Phase 1 green regenerates the manifest and gives normalise a new signature, dozens of existing
+      per-element tests fail. They fail because they look modules up by `src/` paths, not because behaviour regressed.
+      The README test about the step indicator fails too. The plan schedules none of these edits. If they are made in
+      the green commit, the green step changes existing tests' expected values, which Principle VIII forbids ("Green,
+      without touching the tests' meaning"). The plan's statement that test/node/readme.test.ts changes only in Phase 3,
+      and only if needed, is wrong. readme.test.ts is also one of the files #121 edits (research R-08), so the
+      conflict surface grows.
+    remedies:
+      - "Add to Phase 1 Red: rewrite the existing lookups in test/node/manifest.test.ts (the `declared()` callers, the 52-path list, the overlay test, the normalise ordering fixtures with an `exists` fixture) and readme.test.ts:1145 to the `dist/` paths, in the tests-only red commit. Record that they fail on main for the path reason. List readme.test.ts under Phase 1 in Project structure and in research R-08's #121 overlap."
+  - id: PLAN-FRESH-1-003
+    severity: 2
+    title: "The gate's unit tests and the manifest-preflight overlay test break on dist/ paths and on the two new full-overlay plants"
+    evidence:
+      - artifact: "plan.md § Phase 2 Red: gates/test/manifest.test.ts gets one new no-description test; contracts/manifest-paths.md: `sourcePath` \"throws for any other input\" and the gate uses it for the no-description location"
+      - code: "gates/test/manifest.test.ts:262-308,340-349: manifestFindings fixtures use `path: \"src/ocelle-plant.ts\"` and expect location `packages/elements/src/ocelle-plant.ts`. With `sourcePath(element.path)` they throw instead. Line 80 `iconOf` finds `module.path === \"src/ocelle-icon.ts\"`. The fail-lost-attribute gate test (105) and the preflight test (213) use it, and they throw 'the manifest has no ocelle-icon declaration' on the regenerated copy."
+      - code: "gates/test/manifest.test.ts:22-31 hard-codes `fullManifestOverlays` (8 plants). tooling/speckit/bin/component-preflight.ts:124-133 and checkManifest find every non-error manifest plant with a tree/ custom-elements.json. The new `fail-source-path` and `fail-no-definition` are such plants, so the test at line 194 ('checks all current full manifest overlays') no longer matches the receipt."
+    claim: |
+      Phase 2 is planned as one added gate test plus the count pin. Once the generator writes `dist/` and the new plants
+      exist, the gate's own test file breaks in at least three places. The fixtures carry `src/` paths, which the new
+      throwing `sourcePath` rejects. The `iconOf` helper looks the icon module up by `src/`. The overlay list the
+      preflight test compares against does not include the two new full-overlay plants. As in PLAN-FRESH-1-002, these
+      must be changed in the red commit, or the green commit edits tests. The plan also does not say whether the two new
+      plants should be added to `fullManifestOverlays`. They should, because then the per-plant raw-findings test covers
+      them too.
+    remedies:
+      - "Phase 2 Red: move the manifestFindings fixtures to `dist/ocelle-plant.js` (the expected location stays `packages/elements/src/ocelle-plant.ts`), switch `iconOf` and the `committed()` fallback to `dist/`, and add `fail-source-path` and `fail-no-definition` to `fullManifestOverlays`. Name gates/test/manifest.test.ts's full change set in Project structure."
+  - id: PLAN-FRESH-1-004
+    severity: 2
+    title: "The definition export is built from the JSDoc @tagname, not from the define() call it claims to record, and nothing lasting ties them"
+    evidence:
+      - artifact: "research.md R-03 'the generator adds one per declaration with `customElement: true` and a string `tagName`'; spec.md Assumptions 'Each of the 52 element modules defines one tag' (checked once by the spec check, SPEC-2-06); plan.md repository test 'one definition export per element, with no duplicate tag'"
+      - code: "Analyzer 0.11.0 source (npm pack, src/features/analyse-phase/custom-elements-define-calls.js) emits `custom-element-definition` only for `customElements.define(...)`. The tag of an analyzed class comes from `@tagname`. The registration is `define(\"<tag>\", <Class>)` in each module, for example packages/elements/src/ocelle-form-textarea.ts:166 `define(\"ocelle-form-textarea\" satisfies `ocelle-${string}`, OcelleFormTextarea)`. Probe: today all 52 `@tagname` values match their module's define() tag and class."
+    claim: |
+      A definition export asserts that this module registers this tag to this class. The plan writes it from the
+      `@tagname` comment, which is documentation. The planned repository test checks only that the manifest agrees with
+      itself (one per element, no duplicate tag), and nothing compares the published map with the real `define()` call.
+      A typo in `@tagname`, or a class registered under a different tag, would publish a wrong tag-to-class map. Every
+      gate would pass, because the manifest gate compares generated with committed and both are wrong the same way. The
+      issue names the tag-to-class map as the fix, so it needs a guard that holds. A smaller gap: if an element module
+      ever calls `customElements.define` directly, the analyzer emits a definition export and the generator adds a
+      second. No unit test covers that case, and US2-2's 'exactly one' would break.
+    remedies:
+      - "Add a repository test in test/node/manifest.test.ts that parses each src/ocelle-*.ts (TypeScript AST, unwrapping `satisfies`) for its `define(<tag>, <Class>)` call, and asserts the module's definition export has that tag and class. Add a generator unit test where the raw manifest already holds a definition export for the element, so the result is still exactly one."
+      - "Build the definition export from the `define()` call itself: a small analyzer plugin that recognises `define(\"<tag>\", <Class>)`, unwrapping `satisfies`. When the call is missing or disagrees with `@tagname`, the generator fails."
+  - id: PLAN-FRESH-1-005
+    severity: 1
+    title: "A `.js` relative specifier, valid TypeScript here, would make the generator and the gate exit 2"
+    evidence:
+      - artifact: "research.md R-02 and data-model.md: a result that 'does not end with `.ts`' is an error; plan.md unit test 'errors for ... a non-`.ts` reference'"
+      - code: "tsconfig.base.json sets `module`/`moduleResolution` `nodenext`, `allowImportingTsExtensions` and `rewriteRelativeImportExtensions`, so `export type { X } from \"./icons.js\"` compiles. Analyzer 0.11.0 src/features/analyse-phase/exports.js writes a named re-export's `module` verbatim from the specifier, so the manifest would get `./icons.js`, which the plan rejects."
+    claim: |
+      The repository uses `.ts` specifiers by convention. Under this tsconfig, though, a `.js` specifier is legal and
+      emits the same file. Under the planned mapping, one such re-export makes `generate()` throw, and the `manifest`
+      gate exits 2 on code that type-checks and builds. A contributor would see 'could not run' and not a finding. The
+      spec's edge cases do not mention it.
+    remedies:
+      - "Either map a relative `./<p>.js` reference to `src/<p>.ts` when that source exists (and unit-test it), or state in spec Edge Cases that `.js` specifiers are rejected and name the rule (lint or convention) that keeps them out of element modules."
+  - id: PLAN-FRESH-1-006
+    severity: 1
+    title: "The plant regeneration miscounts: break-not-json is not a manifest to regenerate, and fail-stale-property has no copy"
+    evidence:
+      - artifact: "plan.md § Phase 2 Green 'That covers 9 `manifest` copies'; research.md R-06 '(9 copies) ... the planted difference is re-applied where the plant plants one (`pass-reordered`, `fail-lost-attribute`, `fail-stale-property`)'; contracts table 'existing 13 | unchanged | copies regenerated'"
+      - code: "gates/plants/manifest/break-not-json/tree/packages/elements/custom-elements.json is the text `{` (a deliberate non-JSON plant). gates/plants/manifest/fail-stale-property/tree holds only packages/elements/src/ocelle-icon.ts and no manifest copy. There are 12 manifest plants, not 13 (ls gates/plants/manifest)."
+    claim: |
+      If the implementer follows the plan literally, regenerating all 9 copies turns break-not-json into valid JSON. The
+      plant would then pass instead of erroring. Only 8 copies can be regenerated. The list of planted differences names
+      a plant that has no copy, and leaves out the six fail-undescribed-* plants, which add `src/ocelle-plant.ts`. Their
+      copies must be regenerated over the overlaid tree, not over the repository alone. The contract also says there are
+      13 existing plants when there are 12.
+    remedies:
+      - "Correct research R-06 and the contract table: 8 regenerable copies (fail-lost-attribute, pass-reordered, six fail-undescribed-*), each regenerated over the repository plus the plant's tree; break-not-json left byte-for-byte; fail-stale-property has no copy; 12 existing plants."
+  - id: PLAN-FRESH-1-007
+    severity: 1
+    title: "Documentation follow-ons are missing: the gates README row, and pinning the README/CHANGELOG sentences red-first"
+    evidence:
+      - artifact: "plan.md § Phase 3 'Documentation (no behaviour; exemption stated in its review)'; Project structure has no gates/README.md"
+      - code: "gates/README.md:37 lists the manifest gate's detected defects and every plant by name (fail-stale-property ... break-missing), and gates/test/gates-readme.test.ts:64 asserts on that row. packages/elements/test/node/readme.test.ts:83 and test/node/changelog.test.ts pin README and CHANGELOG statements one by one under Unreleased."
+    claim: |
+      The three new plants, and the generator error the gate now reports as exit 2, belong in the gate's README row,
+      where every other manifest plant is listed. The plan does not touch it. The repository's practice is also to assert
+      each new README and CHANGELOG statement in readme.test.ts and changelog.test.ts. Claiming the documentation
+      exemption skips a red step that costs one line each.
+    remedies:
+      - "Add gates/README.md's manifest row (new plants, the unmappable-reference exit 2) to Phase 2. In Phase 3, add the README sentence to readme.test.ts and a changelog.test.ts statement for the #27 entry in a tests-only red commit, instead of the exemption."
+  - id: PLAN-FRESH-1-008
+    severity: 1
+    title: "The packed-package test can pass on stale dist/ files, because the build never cleans dist/"
+    evidence:
+      - artifact: "research.md R-07: the test packs 'the built package'"
+      - code: "packages/elements/package.json build script is `tsc -p tsconfig.json && vite build ...`. vite.browser.config.ts:22 has `emptyOutDir: false`, and tsc does not delete outputs. test/build/package-build.ts runs `pnpm run build` with no clean step."
+    claim: |
+      `pnpm pack` lists whatever is in dist/. Locally, a file left from an earlier build, such as a renamed or removed
+      module, stays packed. The FR-013 test could then pass for a manifest path the current source no longer emits. CI
+      starts from a clean checkout, so this affects local runs and red evidence, not CI.
+    remedies:
+      - "Have manifest-paths.test.ts remove packages/elements/dist before building, or note in research R-07 that the test is valid only from a clean dist/ and that the red and green evidence come from one."

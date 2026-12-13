@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canvasActionBounds,
   canvasBoundsOverlap,
+  canvasFitRooms,
   canvasRevealViewport,
   canvasViewport,
   canvasViewportPoint,
@@ -391,6 +392,28 @@ describe("workflow canvas viewport geometry", () => {
     expect(canvasBoundsOverlap(action, { ...below, top: 69 })).toBe(true);
     expect(canvasBoundsOverlap(action, below)).toBe(false);
     expect(canvasBoundsOverlap(below, action)).toBe(false);
+  });
+
+  it("keeps the original Fit bounds when the panel is absent, disjoint or merely touching", () => {
+    const available = { left: 20, top: 30, right: 180, bottom: 140 };
+    const touching = { left: 180, top: 70, right: 220, bottom: 110 };
+
+    expect(canvasFitRooms(available)).toEqual([available]);
+    expect(canvasFitRooms(available, touching)).toEqual([available]);
+    expect(canvasFitRooms(available, { ...touching, left: 195 })).toEqual([available]);
+  });
+
+  it("orders candidate Fit bounds after the original for a partially overlapping panel", () => {
+    const available = { left: 20, top: 30, right: 180, bottom: 140 };
+    const panel = { left: 125, top: 5, right: 165, bottom: 59 };
+
+    expect(canvasFitRooms(available, panel)).toEqual([
+      available,
+      { ...available, top: 59 },
+      { ...available, right: 125 },
+      { ...available, left: 165 },
+      { ...available, bottom: 5 },
+    ]);
   });
 
   it("expands each side of a native action by the scaled sum of its focus tokens", () => {

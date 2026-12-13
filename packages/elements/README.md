@@ -1,8 +1,8 @@
 # @ocelle/elements
 
 The Ocelle web components: standards-based custom elements (Lit 3) that work in any page, a server-rendered page
-under a strict Content Security Policy, a Svelte shell or a desktop webview. This release has forty-nine elements:
-`ocelle-icon`, with a set of thirteen icons, `ocelle-brand-mark`, the Ocelle rosette, `ocelle-notice`, a message box
+under a strict Content Security Policy, a Svelte shell or a desktop webview. This release has fifty-two elements:
+`ocelle-icon`, with a set of eighteen icons, `ocelle-brand-mark`, the Ocelle rosette, `ocelle-notice`, a message box
 that can announce itself, `ocelle-form-input`, a labelled text field that takes part in its form,
 `ocelle-form-select`, a labelled native select for closed choices that takes part in its form, `ocelle-form-textarea`,
 a labelled multiline field, `ocelle-scroller`, a horizontal strip that is a tab stop only while it overflows,
@@ -16,7 +16,9 @@ modal dialog, `ocelle-drawer`, a modal side drawer, `ocelle-tooltip`, a tooltip 
 trigger, the layout elements `ocelle-section-header`, `ocelle-card`, `ocelle-page-header`, `ocelle-context-sidebar`
 and `ocelle-personal-rail`, two controls that follow the control conventions below, `ocelle-button` and
 `ocelle-action-row`, `ocelle-facts` with its item `ocelle-fact`, a label and value sheet, `ocelle-empty-state`, an
-empty or loading panel, `ocelle-progress`, a progress bar, `ocelle-listbox` with its `ocelle-option` children,
+empty or loading panel, `ocelle-progress`, a progress bar, and the three status elements, `ocelle-status-indicator`, a
+status dot, `ocelle-metric`, a label and its value, and `ocelle-pill-tag`, a state pill or a count badge that can also
+be a toggle button or a link. It also has `ocelle-listbox` with its `ocelle-option` children,
 `ocelle-tabs` with its `ocelle-tab` and `ocelle-tab-panel` children, `ocelle-segmented-choice` with its
 `ocelle-segment` children, `ocelle-copy-field`, `ocelle-link`, `ocelle-disclosure`, `ocelle-code-block`, and the
 app-frame elements `ocelle-app-shell`,
@@ -86,6 +88,9 @@ of the host's own.
 | `@ocelle/elements/ocelle-skip-link.js` | `dist/ocelle-skip-link.js` | `ocelle-skip-link` only; for hosts with a bundler |
 | `@ocelle/elements/ocelle-disclosure.js` | `dist/ocelle-disclosure.js` | `ocelle-disclosure` and the `ocelle-icon` it renders; for hosts with a bundler |
 | `@ocelle/elements/ocelle-code-block.js` | `dist/ocelle-code-block.js` | `ocelle-code-block` only; for hosts with a bundler |
+| `@ocelle/elements/ocelle-status-indicator.js` | `dist/ocelle-status-indicator.js` | `ocelle-status-indicator` only; for hosts with a bundler |
+| `@ocelle/elements/ocelle-metric.js` | `dist/ocelle-metric.js` | `ocelle-metric` only; for hosts with a bundler |
+| `@ocelle/elements/ocelle-pill-tag.js` | `dist/ocelle-pill-tag.js` | `ocelle-pill-tag` and the `ocelle-tooltip` it renders; for hosts with a bundler |
 | `@ocelle/elements/browser.js` | `dist/browser/ocelle-elements.js` | every element, Lit inside; for hosts without a bundler |
 | `@ocelle/elements/custom-elements.json` | `custom-elements.json` | the manifest, also named by the `customElements` field |
 
@@ -163,6 +168,11 @@ part or CSS custom property.
 | `search` | no | kitty-mission-ui's Artifact Viewer, replacing its own magnifier glyph (spec-kitty-design#496) |
 | `table` | no | kitty-mission-ui's Artifact Viewer, replacing its own table glyph (spec-kitty-design#496) |
 | `copy` | no | the copy field's control (#14) |
+| `inbox` | no | opening the inbox |
+| `history` | no | reviewing recent activity |
+| `settings` | no | opening settings |
+| `notifications` | no | reading notifications |
+| `appearance` | no | choosing an appearance |
 
 Every drawing is the project's own, on a 24-unit grid with one stroke width, round caps and joins, painted only in
 `currentColor`. `chevron-start`, `chevron-end`, `arrow-start` and `arrow-end` follow the inline direction: under
@@ -1030,7 +1040,10 @@ text in both themes.
   (horizontal).
 
 The items are `--ocelle-space-1` apart and centred across the rail. A `--ocelle-border-width` divider in
-`--ocelle-color-chrome-muted` lies between the two groups, `--ocelle-space-1` from each, only when both are filled.
+`--ocelle-color-chrome-muted` separates the groups when both are filled. In the default vertical layout, one item
+gap follows the primary group and any spare height follows the divider. With `divider-at-end`, the spare height
+precedes the divider and one item gap separates its lower edge from the bottom group. Both groups keep their positions.
+In the horizontal layout the divider keeps its normal gap before the bottom group.
 
 - `orientation` (attribute and property, reflected): `vertical` or `horizontal`. Not set, or any other value, draws
   vertical: a column `--ocelle-shell-rail-width` (52 px) wide, padded `--ocelle-space-2` in the block direction and
@@ -1038,6 +1051,8 @@ The items are `--ocelle-space-1` apart and centred across the rail. A `--ocelle-
   padded `--ocelle-space-2` that fills its container's inline size: the primary items wrap onto further rows from its
   inline start, the bottom group sits at the inline end of the first row, at most half the content box wide, and the
   divider runs over the rail's whole block size.
+- `divider-at-end` (boolean attribute, reflected `dividerAtEnd` property): moves the divider beside the bottom group
+  when both groups are filled in a vertical rail. It defaults to false and has no effect in a horizontal rail.
 - `label` (attribute and property, not reflected): the name of the rail's navigation landmark, trimmed. Not set, empty
   or whitespace-only, the landmark has no name; the rail is drawn the same either way.
 
@@ -1080,11 +1095,10 @@ element is assigned to it and every text assigned to it is whitespace; an assign
 when it is `hidden`, so remove an element from the slot rather than hide it. The layout follows the slots' content as
 it changes.
 
-A vertical rail fills its container's block size when its content is shorter, with the free space between the divider
-and the bottom group, and grows with its content when it is taller, the bottom group following the primary items;
-scrolling is the container's. This holds in a block, flex-row or grid container alike, because the host is
-`align-self: start`. A page rule on the host's `align-self` wins, so a page that sets it to `stretch` in a flex row or
-grid of definite block size keeps the rail at the container's size.
+A vertical rail fills its container's block size when its content is shorter and grows with its content when it is
+taller, the bottom group following the primary items. The container scrolls. This holds in a block, flex-row or grid
+container alike, because the host is `align-self: start`. A page rule on the host's `align-self` wins, so a page that
+sets it to `stretch` in a flex row or grid of definite block size keeps the rail at the container's size.
 
 The rail replaces the personal-rail `::part` overrides Kitty Desktop sets on its personal rail: the rail's width,
 padding, gap, divider and orientation are its own, and the items are the page's.
@@ -1094,6 +1108,10 @@ In forced colours the rail's divider is drawn in a system colour, and a horizont
 navigation landmark, with no other landmark inside it.
 
 ## `ocelle-button`
+
+Use `<ocelle-button flush ground="chrome" initials="WW" label="Account actions for WW"></ocelle-button>` for a named account trigger. The reflected optional `initials` string supplies decorative text on an ochre circle. The host supplies the button’s name independently and handles `ocelle-button-activate` to open its account actions. Including the displayed initials in that name also supports users who speak the visible label.
+
+The button trims surrounding Unicode `White_Space` (including U+0085 NEXT LINE) and displays one or two extended grapheme clusters exactly as supplied. U+FEFF ZERO WIDTH NO-BREAK SPACE stays in the value for the cluster check. Internal whitespace, control characters or a cluster made entirely of default-ignorable characters or U+2800 BRAILLE PATTERN BLANK restore the ordinary presentation. Link mode, a slotted icon or visible default-slot label take precedence. Busy replaces the mark with the spinner. Disabled retains the mark in the disabled palette. In a personal rail place the trigger in `slot="bottom"` after Settings.
 
 ```html
 <ocelle-button>Save</ocelle-button>
@@ -1259,10 +1277,10 @@ with one `ocelle-action-row-activate` event that carries the row's id, so a host
   `layout="card"`: the icon and the title on the first line with the trailing icon at its end, then the description,
   then the tags, each `--ocelle-space-1` below the line above; the title is the part `title`, so a host can adjust it.
   Tags wrap only between tags: a tag's text is not broken inside a word, except a tag wider than the row, which may
-  break.
+  break. `layout="record"` opts a valid link into the record layout below.
 - `presentation` (attribute and property, reflected): `default` (a bordered row on `--ocelle-color-sheet`,
   `--ocelle-radius-row`) or `flush` (no border and no surface, the block padding `--ocelle-space-1` and the compact
-  text scale); any other value renders `default`.
+  text scale); any other value renders `default`. Record links use a hairline separator in either density.
 - `ground` (attribute and property, reflected): as on `ocelle-button`, it selects the default row's border:
   `--ocelle-color-control-border` on the main grounds, `--ocelle-color-accent-strong` with `accent-low`, `inset`,
   `hover-bg` or `state`; `ground="chrome"` gives no fill, a `--ocelle-color-chrome-muted` border, the title in
@@ -1270,14 +1288,15 @@ with one `ocelle-action-row-activate` event that carries the row's id, so a host
 - `href` and `target`, `rel` (attributes and properties, reflected): link mode (Link versus button), with the
   `noopener` rule of `ocelle-button`; the row has no `download`.
 - `current` (attribute and property, reflected): `page` or `true` marks the current item: the inner control reports
-  `aria-current` with that value and the row shows the current mark, an `--ocelle-color-accent-low` surface
-  (`--ocelle-color-chrome-hover` with `ground="chrome"`) and a bar in `--ocelle-color-current`, `--ocelle-bar-width`
-  wide, at the inline start; any other value is not current. The bar is drawn 7 px inside the row's edge, apart from
-  the focus ring, so on a focused current row the ring and the bar stay two marks. The current mark stays on hover; in
-  forced colours the bar is `Highlight`.
+  `aria-current` with that value and the row shows a bar in `--ocelle-color-current`, `--ocelle-bar-width` wide,
+  at the inline start. Other values omit the current mark. In the row and card layouts, the current surface is
+  `--ocelle-color-accent-low` (`--ocelle-color-chrome-hover` with `ground="chrome"`). The bar is inset from the
+  row's edge, separate from the focus ring, and stays visible on hover. In forced colours the bar is `Highlight`.
+- `unread-label` (property `unreadLabel`, reflected): nonblank localized text adds an unread mark and appends the
+  text to the record link's accessible description. An empty or whitespace-only value removes both.
 - `unavailable` (boolean attribute and property, reflected): the row is unavailable (the control conventions): its
   inner control stays in the tab order with `aria-disabled="true"`, keeps its name and description and is not
-  activated by any click or key; a link row has no `href`. Its title, description, tags and trailing icon are in
+  activated by any click or key; a link row has no `href`. Its title, description, tags, trailing icon and end text use
   `--ocelle-color-disabled-ink` (`GrayText` in forced colours), and hovering it changes nothing. An unavailable
   current row keeps its current surface and `aria-current`, with the bar in `--ocelle-color-disabled-ink`. While the
   row is unavailable its description, tags and trailing wrappers carry `aria-disabled="true"` too, so a checker reads
@@ -1285,45 +1304,72 @@ with one `ocelle-action-row-activate` event that carries the row's id, so a host
 - `busy` (boolean attribute and property, reflected): the row's content is updating; its inner control reports
   `aria-busy="true"`, and activation still dispatches the event: on a row, busy does not mean unavailable.
 - Slots: the default slot (the title), `icon` and `trailing` (the slot convention), `description` and `tags`
-  (elements). CSS parts: `control`, `title`, `description`, `tags`.
+  (elements), and `trailing-text` (plain text in a record link). CSS parts: `control`, `title`, `description`, `tags`.
 
-Each activation (a pointer click, Enter or Space, the element's `click()`) dispatches `ocelle-action-row-activate` from
-the element: a `CustomEvent` with `bubbles: true`, `composed: true`, `cancelable: true` and `detail` `{ rowId }`.
+Each activation (a pointer click, Enter, Space in button mode, or the element's `click()`) dispatches
+`ocelle-action-row-activate` from the element. The `CustomEvent` has `bubbles: true`, `composed: true`,
+`cancelable: true` and `detail` `{ rowId }`.
 In link mode the event is dispatched before the navigation, and calling `preventDefault()` on it cancels the
 navigation. A click with Ctrl, Meta, Shift or Alt held, or a middle click, dispatches no event and the element prevents
 nothing: the browser's own modifier handling applies (on Chromium on Linux a Meta-click navigates the current tab).
 
-The row is named by its title (the default slot), then by `label` or the host's `aria-label` or `aria-labelledby` in
-the name order; its accessible description is the text of the `description` slot followed by that of the `tags` slot,
-unless the host sets `aria-describedby`. A `description` or `tags` element without non-whitespace text (an empty
-`<span slot="description"></span>`, as a server template renders a missing value) contributes nothing and takes no
-space; text written into it later is picked up. `ocelle-action-row` moves `aria-label`, `aria-labelledby`,
-`aria-describedby` and `title` (Host ARIA is moved); a moved `title` describes the row when nothing else does.
+The accessible name comes from resolved host `aria-labelledby` references, then `aria-label`, `label` and the
+visible title in the default slot. Leading and trailing artwork is decorative. It contributes no name or accessible
+image. The host can set `aria-describedby` to override the supporting description. Otherwise the description uses
+the text of the `description` slot, then `tags`, then `trailing-text` in a record link. An empty or whitespace-only
+supporting text element takes no space and contributes no description. Text added later is picked up.
+`ocelle-action-row` moves `aria-label`, `aria-labelledby`, `aria-describedby` and `title` onto the inner control.
+Set a moved attribute to an empty or whitespace-only value to clear its stored override. Omitting or removing it
+preserves the stored value. A moved `title` remains the native tooltip and describes the row when it has no other
+description and the title was not used for the accessible name.
 
-The description, tags and trailing content are shown beside the row's control and hidden from assistive technology as
-content: the description and tags reach it as the row's accessible description. A layer of the control covers the
-whole row and takes every click on it, the description, tags and trailing icon included. Interactive content (a link,
-a button, an input) in the `description`, `tags` or `trailing` slot is not supported: it is hidden from assistive
-technology there, and axe reports it as `aria-hidden-focus`. Slotted content that sets its own `pointer-events` takes
+The description, tags and trailing content are shown beside the row's control. Assistive technology reads the
+supporting text as part of the row's accessible description. A layer of the control covers the whole row,
+including the title, description, tags and trailing content. Keep links, buttons and inputs out of the
+`description`, `tags`, `trailing` and `trailing-text` slots. They are hidden from assistive technology there,
+and axe reports them as `aria-hidden-focus`. Slotted content that sets its own `pointer-events` takes
 the clicks on it, which the row then ignores (they do not pass through its control). The part `control` is the row's
 icon-and-title control, not its surface: `::part(control)` styles do not reach the row's surface or border.
 
 The host is a grid container (`grid` for `ocelle-action-row`, with `min-inline-size: min-content`, so a
-shrink-wrapping container never makes it 0 wide). Every row is at least `--ocelle-target-min` (44 px) tall in every
-presentation and layout, with the inline padding `--ocelle-space-3`. The title and the description wrap anywhere when
+shrink-wrapping container never makes it 0 wide). Every row is at least `--ocelle-target-min` (44 px) tall.
+The row and card layouts use `--ocelle-space-3` for inline padding. The title and the description wrap anywhere when
 a word does not fit, so a long identifier never makes the row wider than its container. On hover the surface becomes
 `--ocelle-color-hover-bg` (`--ocelle-color-chrome-hover` on chrome) and a default row's border
-`--ocelle-color-hover-border` (`--ocelle-color-chrome-ink` on chrome); a flush row gets no border and nothing moves.
-A flush row's hover shows no change where the ground has the hover colour, as a flush button's. The title is in
+`--ocelle-color-hover-border` (`--ocelle-color-chrome-ink` on chrome). In row and card layouts, a flush row gets
+no border and its hover shows no change where the ground has the hover colour, as a flush button's. The title is in
 `--ocelle-color-ink`, the description and tags in `--ocelle-color-ink-soft`. The focus ring is drawn inside the row
 (`--ocelle-focus-offset-inset`), so a scroll container's edge or the next row never clips or covers it. In forced
 colours the text and the border are `ButtonText` (`LinkText` in link mode), the hover border and the focus ring
 `Highlight`, and a flush row's hover a dashed `Highlight` outline. It has no CSS custom property of its own.
 
+### Record links
+
+```html
+<ocelle-action-row layout="record" href="/inspection/pump-4" row-id="pump-4" current="page" unread-label="Unread">
+  Pump inspection
+  <span slot="description">Checked yesterday</span>
+  <span slot="trailing-text">Bay 4</span>
+</ocelle-action-row>
+```
+
+A record link puts the title first, uses muted text for supporting metadata and aligns plain `trailing-text` to
+the inline end. Supply text without interactive controls in these slots. The text wraps in narrow containers, and
+the hairline separator divides stacked records. The native link's hit area spans the row and meets
+`--ocelle-target-min` in both dimensions. When `href` is missing or invalid the row uses the standard row layout
+in button mode.
+
+The current state bolds only the title and keeps the inline-start rule visible over the shared hover tint. The
+unread mark works independently of `current`. Its localized text follows the effective accessible description,
+including an eligible tooltip fallback. Changing or clearing unread preserves the link's name, tooltip and focus.
+In forced colours a dashed `Highlight` hover cue remains separate from the solid keyboard focus outline, current
+rule and unread mark.
+
 ## Control conventions
 
 Every control of this library (`ocelle-button`, and the action row, navigation items, copy control and form controls
-after it) follows these rules.
+after it) follows these rules. An interactive `ocelle-pill-tag`, in button mode and in link mode, follows them as
+`ocelle-button` does, with the moved attributes, custom states and limits its own section lists (see `ocelle-pill-tag`).
 
 1. **One inner control.** Each control renders exactly one native `<button type="button">` (button mode) or `<a>`
    (link mode) in an open shadow root attached with `delegatesFocus`; the host has no role and no tabindex.
@@ -1818,10 +1864,33 @@ clipboard (through a desktop bridge or the page's clipboard API) and reports the
 </script>
 ```
 
+With `grouped` off, the field uses its default plain presentation.
+
 `value` (attribute and property, not reflected): the text shown and requested, as written. It wraps at any point when
 it does not fit, never scrolls sideways, keeps its whitespace runs, is drawn in the sans with tabular figures on
 `--ocelle-color-inset` and stays selectable. With an empty or missing `value` the Copy control is disabled and emits
 nothing. The text is plain text; a host that shows a digest in groups of four formats `value` itself.
+
+`grouped` and `compact` are Boolean properties with same-name HTML attributes. Both default to `false`. Enable
+`grouped` for identifiers and enable both options for a compact preview.
+
+```html
+<ocelle-copy-field aria-label="Record ID" grouped value="record:AB12CD34EF56"></ocelle-copy-field>
+<ocelle-copy-field aria-label="Digest" grouped compact value="ni:sha-256:aB😀cDeF123"></ocelle-copy-field>
+```
+
+Grouping trims outer whitespace for display. A value with internal whitespace uses plain presentation. An
+identifier keeps its prefix through the last colon, then displays the remaining Unicode code points in groups of
+four, with any short final group intact. The identifier reads left to right and wraps between groups.
+
+Compact presentation applies when grouping produces at least three body groups. It shows the prefix, if any, and
+the first and last groups with an ellipsis between them. The same focused disclosure switches between **Show full
+identifier** and **Show less**, and assistive technology can read the complete identifier in either state. Changing
+the value to a different eligible identifier restores the preview.
+
+Copying selected text with the browser yields the full trimmed identifier in grouped and revealed views. In the
+compact preview it yields the visible prefix and end groups with the ellipsis. The named Copy action sends the
+exact raw `value` captured at activation, including outer whitespace, to the host in `ocelle-copy-field-request`.
 
 `copy-label` (attribute and property `copyLabel`, not reflected): the Copy control's accessible name, trimmed; without
 it, or blank, the control is named "Copy".
@@ -1849,10 +1918,12 @@ writes: Chromium still counts the click's activation then, and WebKit is not mea
 clipboard through a desktop bridge is not affected.
 
 Name the field with a host `aria-label`: it is exposed as a group holding the text and the Copy control, unnamed
-without one. A host `aria-label` names the group, not the control.
+without one. A host `aria-label` names the group, not the control. The compact disclosure, when present, belongs to
+the same group.
 
 Keys: the Copy control is one tab stop, and Enter and Space activate it, as on any button. The field handles no other
-key: Escape and letters reach the page unhandled.
+key: Escape and letters reach the page unhandled. The compact disclosure comes immediately before Copy in the tab
+order and also responds to Enter and Space.
 
 CSS parts: `value` (the text) and `copy-control` (the Copy control). `copy-control` guarantees its box (its position,
 its size and the rules a host sets on it), its accessible name and the events its activation leads to, not which
@@ -1944,9 +2015,14 @@ tokens, and on one line or on three lines axe reports nothing.
 
 Use `ocelle-app-shell` with `layout="mission"` for an optional rail and a sidebar, `layout="project"` for a project
 sidebar or `layout="personal"` for personal destinations. Supply primary content in its default slot, a skip
-control in `skip-link`, and application actions in `actions`. The shell owns its top bar and narrow navigation.
+control in `skip-link`, and application actions in `actions`. Put a short status badge such as
+`<span slot="brand-accessory">Beta</span>` in the shell to display it beside the product name in its top bar.
+The shell owns its top bar and narrow navigation.
 The `main` part marks its content region, and `navigation` marks each rendered navigation wrapper. Set
 `flush-block-end` and `flush-inline-end` independently to remove the corresponding main padding.
+
+The top bar has no lower divider. Use host CSS to add any pane separator the app needs, for example
+by styling the shell's `main` part.
 
 ### Named regions and keyboard navigation
 
@@ -2017,7 +2093,9 @@ Read `shell.tier` for the current tier. After a transition, the bubbling, compos
 
 ### Navigation controls
 
-- `ocelle-top-bar` shows a rosette and `product-name`, plus controls in `actions`. With `show-menu`, its
+- `ocelle-top-bar` shows a rosette and `product-name`, an optional `brand-accessory` immediately after the name,
+  and host-owned controls such as Settings in `actions`. An empty accessory reserves no space. At narrow widths,
+  the product name can visibly ellipsize while its full text remains available to assistive technology. With `show-menu`, its
   native button uses `menu-label` and reports `menu-expanded`. In standalone use, set `menuExpanded` from
   the bubbling, composed `ocelle-top-bar-menu-request` event's `detail.expanded` when handling the request.
   The shell handles this request from its own top bar.
@@ -2360,6 +2438,225 @@ colours the markers, connectors and chip outlines are drawn in `CanvasText` and 
 `--ocelle-line-height-tight`, `--ocelle-line-height-normal`, `--ocelle-color-ink`, `--ocelle-color-ink-muted` and
 `--ocelle-color-rule-strong`; the step reads none.
 
+## `ocelle-status-indicator`
+
+```html
+<ocelle-status-indicator tone="success" label="Running" pulse></ocelle-status-indicator>
+<ocelle-status-indicator tone="warning"></ocelle-status-indicator> Blocked
+```
+
+`ocelle-status-indicator` is a status dot: a solid circle in the colour of its `tone`, `info`, `success`, `warning`,
+`danger` or `neutral` (the default). The dot is `--ocelle-size-indicator` (8 px) square, round with the pill radius,
+and never transparent, empty or only outlined. An absent, empty or unknown `tone` shows `neutral`; the attribute keeps
+the value as written and the `tone` property reads `"neutral"`. Setting the property writes the attribute as given.
+The five tones are the status vocabulary that `ocelle-pill-tag`'s `status` shares; to show a state as text, in a pill
+or a count badge, use `ocelle-pill-tag` (see `ocelle-pill-tag`). `ocelle-status-indicator` emits no event and adds no
+tab stop.
+
+**Naming.** Without a `label` the indicator is hidden from the accessibility tree: place text naming the state next to
+it, since a state is never shown by colour alone. `label` is the one way to name the indicator: with a non-empty
+`label` it is one image with that name. A host `aria-label` is not supported, and the indicator does not read it. The
+label is trimmed, and an empty or whitespace-only label counts as none. The indicator is not a busy or progress
+signal: it sets no `aria-busy` and no live region. For progress, use `ocelle-progress`.
+
+**Pulse.** With `pulse`, a ring around the dot grows and fades three times, each `--ocelle-motion-pulse` long (4.8 s by
+default), and then only the solid dot is shown; the dot itself never fades, moves or changes size. The pulse ends by
+itself within 5 s (WCAG 2.2.2) and does not come back while `pulse` stays set. A host that overrides
+`--ocelle-motion-pulse` keeps the token's value times three, the fixed iteration count, at or below 5 s: at most
+`1666ms`. Under `prefers-reduced-motion: reduce` no animation runs, with or without `pulse`, and the dot is shown solid;
+a change to `reduce` stops a run at once, and the change back starts one.
+
+**When a run starts.** A run starts when `pulse` is set on a rendered indicator, when the indicator is connected with
+`pulse` set, when it is shown again with `pulse` set, and when reduced motion ends; nothing else starts or restarts
+it, not a change of `tone`, `label`, the theme, its size or position, `visibility` or opacity, nor scrolling it out of
+view and back. Each connection, and each time the indicator is shown again after `display: none` or `hidden`, starts a
+run, so a host that re-inserts, moves, re-renders or re-shows an indicator more often than every 5 s keeps it pulsing:
+keep `pulse` off between changes, or keep the element in place. Removing `pulse` and setting it again within one task
+starts no run; set it again in a later task. A state-preserving move (`moveBefore()`) and a reveal from
+`hidden="until-found"` start no run. Opening a `<details>` around a pulsing indicator starts no run: a run under way
+when it closed goes on while it is closed and may end unseen.
+
+**Forced colours.** In forced colours the dot is drawn in `CanvasText`, and so is the ring, so it stays visible on the
+system background.
+
+**Tokens.** `ocelle-status-indicator` reads the tokens `--ocelle-color-info`, `--ocelle-color-success`,
+`--ocelle-color-warning`, `--ocelle-color-danger`, `--ocelle-color-neutral`, `--ocelle-size-indicator`,
+`--ocelle-radius-pill`, `--ocelle-border-width`, `--ocelle-motion-pulse` and `--ocelle-easing-standard`.
+
+## `ocelle-metric`
+
+```html
+<ocelle-metric label="Open missions" display-value="12"></ocelle-metric>
+<ocelle-metric label="Merged this week" display-value="1,204" layout="row"></ocelle-metric>
+```
+
+`ocelle-metric` shows a label and its value: `<ocelle-metric label="Open missions" display-value="12"></ocelle-metric>`.
+The label is set in the eyebrow style, `--ocelle-font-size-eyebrow`, `--ocelle-font-weight-eyebrow`,
+`--ocelle-tracking-eyebrow` and `--ocelle-color-eyebrow`, and shown uppercase by style only, so assistive technology
+reads it as written. The value is shown in tabular figures (`--ocelle-figures`) in Schibsted Grotesk
+(`--ocelle-font-sans`). The element formats nothing: `display-value` is a pre-formatted string, shown as given, with no
+number formatting and no unit added. `label` and `display-value` are text, never parsed as markup; both reflect.
+`ocelle-metric` emits no event and adds no tab stop.
+
+**Layout.** With `layout="row"` the label and the value share one line, label first, `--ocelle-space-2` apart, and wrap
+onto two lines rather than overflow; with no `layout`, or any other value, they are stacked, the label above the value.
+An unknown `layout` stays in the attribute as written and the `layout` property reads `"stack"`. An empty or absent
+`display-value` adds no placeholder, and the metric keeps the height it has with a one-line value. A long unbroken
+word breaks inside the metric rather than overflow it.
+
+**Accessibility.** The metric is one term and its definition: assistive technology reads the label, then the value, in
+both layouts. The browser's find in page matches a metric's label twice: the visible uppercase label and an invisible
+copy of the label as written, which names the term. The second match's highlight cannot be seen; this is a known
+limitation. In forced colours the label and the value are drawn in the system text colour.
+
+**In a flex row.** In a flex row a metric is not shrunk below its longest word, so a one-word label or value stays on
+one line; a host that wants it to shrink further sets `min-inline-size: 0` on it, and its words then break inside it.
+
+**Parts.** The parts `label` (the term) and `value` (the definition) can be styled with `::part()`.
+
+**Beside a state.** A metric shows a value, not a state: show a state beside it with `ocelle-status-indicator` and the
+text that names it, or with `ocelle-pill-tag` (see those sections).
+
+## `ocelle-pill-tag`
+
+```html
+<ocelle-pill-tag status="warning">Blocked</ocelle-pill-tag>
+<ocelle-pill-tag variant="badge" density="compact">3</ocelle-pill-tag>
+<ocelle-pill-tag interactive status="info" aria-pressed="true">Mine</ocelle-pill-tag>
+<ocelle-pill-tag href="/missions?state=blocked" status="warning">Blocked</ocelle-pill-tag>
+```
+
+`ocelle-pill-tag` is a state pill or a count badge: `<ocelle-pill-tag status="warning">Blocked</ocelle-pill-tag>`,
+`<ocelle-pill-tag variant="badge">3</ocelle-pill-tag>`. `status` is one of `info`, `success`, `warning`, `danger` and
+`neutral` (the default); an absent, empty or unknown `status` shows `neutral`, the attribute keeps the value as written
+and the `status` property reads `"neutral"`. The vocabulary and its colour pairs are those of the notice's tone; the
+default is the pill's own. `ocelle-status-indicator`'s `tone` takes the same five values, for a state shown as a dot
+(see `ocelle-status-indicator`).
+
+**Looks.** `variant="pill"`, the default, fills the pill with `--ocelle-color-<status>-bg` and sets its text in
+`--ocelle-color-<status>`; `variant="badge"` has no fill, a `--ocelle-border-width` border in `--ocelle-color-<status>`
+and its text in tabular figures (`--ocelle-figures`); both are set in Schibsted Grotesk (`--ocelle-font-sans`), never in
+a monospace family. Every `ocelle-pill-tag`, in either variant and in every mode, a count badge and a filter toggle
+included, is a state pill, so its corners take `--ocelle-radius-pill`. In forced colours the pill and the badge keep a
+visible border. The status colours are checked for contrast on the main grounds; a badge placed on a state ground
+(inside a notice, say) is outside that check.
+
+**Densities.** `density="compact"` sets the text in `--ocelle-font-size-xs` at `--ocelle-line-height-snug` (1.2), with a
+block padding of exactly `--ocelle-space-1` and an inline padding of `--ocelle-space-2`; the default density sets it in
+`--ocelle-font-size-sm` at `--ocelle-line-height-tight`, padded `--ocelle-space-1` and `--ocelle-space-3`. An unknown
+`variant` or `density` shows the default and stays in the attribute as written.
+
+**Content.** The default slot holds the text; the `icon` slot takes one decorative icon before the text, one line tall,
+following the slot convention, so a pill has the same height with and without an icon. A pill with no text renders an
+empty pill. The part `pill` (the visual box) can be styled with `::part()`.
+
+**A static pill.** A static pill, one with neither `interactive` nor a link `href`, is not focusable, has no role of its
+own and exposes its text as plain text; a click on it reaches the elements around it as a click on its text would (an
+enclosing link follows, a focusable ancestor takes focus). A static pill wraps a text that does not fit onto further
+lines; it never truncates it. `label` and `disabled` have no effect on a static pill. `title` and ARIA attributes on a
+static pill stay on the element as written; the element does not move or change them, and `title` keeps the browser's
+own tooltip. ARIA states and names on a static pill (`aria-pressed`, `aria-label`, `aria-labelledby` and the others)
+stay on an element with no role, where axe may report them: remove them (`removeAttribute`) once a pill is static, or
+clear them before making it static. An `href` that is empty, whitespace only, does not parse as a URL or is a
+`javascript:` URL is no link: the pill stays static. The interactive pill, with `interactive` or a link `href`, is
+described below.
+
+**Layout.** In a flex row a static pill is not shrunk below its longest word, so a one-word pill such as "Blocked" stays
+on one line beside a long name; a host that wants it to shrink further sets `min-inline-size: 0` on it, and its words
+then break inside the pill. A static pill's longest word is capped at its container's whole inline size, beyond which
+it breaks inside the pill; beside a sibling in a flex row such a word can make the row overflow by the sibling's
+width, unless the host sets `min-inline-size: 0` on the pill. In a grid track or a flex column that stretches its items
+a short static pill keeps the width of its text; only its host is stretched. A one-line pill sits on the baseline of
+the text around it, inline in text and in a flex row aligned by baseline, with and without an icon; a pill that wraps
+fills its line, its first line on that line's baseline.
+
+`ocelle-pill-tag` reads the tokens `--ocelle-color-<status>` and `--ocelle-color-<status>-bg` of the five statuses,
+`--ocelle-border-width`, `--ocelle-radius-pill`, `--ocelle-font-sans`, `--ocelle-figures`, `--ocelle-font-size-sm`,
+`--ocelle-font-size-xs`, `--ocelle-line-height-tight`, `--ocelle-line-height-snug`, `--ocelle-space-1`,
+`--ocelle-space-2` and `--ocelle-space-3`. A static pill emits no event of its own.
+
+**An interactive pill.** With `interactive` the pill is a toggle or filter button, one native `<button type="button">`
+in its shadow root: `<ocelle-pill-tag interactive status="info" aria-pressed="true">Mine</ocelle-pill-tag>`. With an
+`href` that is a link (not empty, not whitespace only, parsed as a URL and not a `javascript:` URL) the pill is one
+native `<a>` with that `href`, whether or not `interactive` is set: `<ocelle-pill-tag href="/missions?state=blocked"
+status="warning">Blocked</ocelle-pill-tag>`. The element itself is never focusable and has no role; the inner control is
+its one tab stop, and the element's `focus()` and `click()` reach it. The part `control` is the inner `<button>` or `<a>`
+of an interactive pill, which is also its `pill` part. The control conventions it follows are those of `ocelle-button`
+(see Control conventions).
+
+**Passthrough and names.** `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-controls`, `aria-current`,
+`aria-pressed` and `title` set on an interactive pill are moved to the inner control, each with an element-owned
+`data-ocelle-moved-*` mirror, as on `ocelle-button`; `aria-labelledby`, `aria-describedby` and `aria-controls` name
+elements by id in the element's own tree. The inner control is named by `aria-labelledby`, then `aria-label`, then
+`label` (trimmed; empty or whitespace only counts as none), then the pill's text. An interactive pill with no text (an
+icon only, or nothing) has no accessible name of its own: name it with `aria-label`, `aria-labelledby` or `label`; the
+element does not invent a name, and axe reports an unnamed one. Do not set `title` on an interactive pill: it is moved
+to the inner control as the browser's own tooltip and description.
+
+**Activation.** Each activation of an enabled interactive pill (a pointer click, Enter, Space in button mode, the
+element's `click()`) dispatches `ocelle-pill-tag-activate` from the element (`bubbles`, `composed`, `cancelable`,
+`detail` `{}`) before its `click` reaches any bubble-phase listener on the element or its ancestors. Calling
+`preventDefault()` on `ocelle-pill-tag-activate` cancels the click's default action: a link does not navigate, and a
+button still delivers its `click`, with `defaultPrevented` true. A link-mode click with Ctrl, Meta, Shift or Alt held
+delivers its `click` and no `ocelle-pill-tag-activate`, and the browser's own handling of the modifier applies; a middle
+click dispatches neither; a disabled or static pill dispatches no `ocelle-pill-tag-activate`. `disabled` takes an
+interactive pill out of the tab order, reports it disabled and stops every activation; a disabled link has no `href`.
+
+**States.** `:state(pressed)` matches a button-mode pill whose moved `aria-pressed` is `"true"`, which also gives the
+pressed look; `"false"`, `"mixed"` and any other value reach the button as written with neither. `aria-pressed` has no
+effect on a link: on a link-mode pill it is moved and mirrored but not applied, and gives no `:state(pressed)`; it
+applies again if the pill returns to button mode. `:state(current)` matches an interactive pill whose moved
+`aria-current` is set to anything but `"false"`; it draws no mark of its own.
+
+**Interactive looks.** An interactive pill has a `--ocelle-color-accent-strong` border on its status ground (a badge
+keeps its status-colour border); hover takes the status colour on a pill's border and the status ground as a badge's
+fill; pressing and the pressed state add an inset `--ocelle-bar-width` cue in the status colour; no state changes the
+pill's box. A disabled interactive pill is set in `--ocelle-color-disabled-ink` on `--ocelle-color-disabled-bg`, border
+included, whatever its status and variant. In forced colours a pressed pill fills with `Highlight` and sets its text in
+`HighlightText`, so it stays distinct from an unpressed one, and a disabled pill is `GrayText`. Keyboard focus shows the
+token focus ring on the inner control (`--ocelle-focus-width`, `--ocelle-focus-offset`, `--ocelle-color-focus`). An
+interactive pill is at least `--ocelle-target-small` (24 px) in block size and in inline size in either density,
+whatever its text and its font size; in `compact` density its block padding is then at least `--ocelle-space-1`. An
+interactive pill keeps one focus-ring extent (`--ocelle-focus-offset` plus `--ocelle-focus-width`, 5 px) of inline margin
+on each side and caps its inline size at its container's less two such extents, so its ring stays inside a container
+that clips; a container that clips in the block direction keeps that much unclipped space above and below it.
+
+**Changing the mode.** The mode follows `interactive` and `href` whenever either changes: when a pill becomes static
+each moved attribute is written back to the element with the value it last had (an off value such as
+`aria-pressed="false"` included) and its mirror removed; when it becomes interactive they are moved again; a switch
+between button and link mode keeps them moved. A static pill that carries `data-ocelle-moved-*` mirrors when it upgrades
+(copied markup) writes each back as its attribute, unless the element already sets that attribute, and removes the
+mirror. If the inner control has focus when a pill switches between button and link mode, the new inner control has
+focus afterwards, with the focus ring only if it showed before; a pill made static while its inner control has focus
+loses focus as a removed element does, so move focus yourself before making a focused pill static; a pill that becomes
+interactive does not take focus. ARIA states written back to a pill made static (such as `aria-pressed`) stay on an
+element with no role: clear them (`removeAttribute`) once the pill is static, or before making it static.
+
+**Truncation and the full text.** An enabled interactive pill shows its text on one line; a text that does not fit is
+truncated with an ellipsis at the inline end, and `ocelle-tooltip` shows the full text (the default slot's text, trimmed
+and with its whitespace collapsed) on hover and on keyboard focus, with the tooltip's own delay, persistence and
+Escape. The inner control's accessible name stays the full text, or the name `aria-labelledby`, `aria-label` or `label`
+gives it, and the tooltip adds nothing to the accessibility tree. A pill whose text fits shows no tooltip; truncation
+follows the pill's inline size, its text and `disabled` whenever they change. A disabled interactive pill is never
+truncated: it wraps its text onto further lines inside the pill, breaking a long word anywhere, and shows no tooltip.
+Truncation needs a definite inline size: a flex or grid parent, a fixed table layout, or a cell or column width; in an
+auto-layout table cell the pill grows to its text instead. In a flex row a truncating pill shares the shrink with its
+siblings by their flex bases, so a sibling such as a mission name shrinks too, down to its longest word: give the
+sibling `flex: none` (or `flex-shrink: 0`) to keep its size. `flex: 1 1 0` on the pill also keeps the sibling's size,
+but it stretches the pill's visible box to the whole room left, a fitting pill included, since the inner control fills
+its host. On a touch screen a truncated pill shows no tooltip, as `ocelle-tooltip` shows none for touch; its full text
+stays its accessible name. A pill that becomes truncated while its inner control has keyboard focus shows its tooltip
+only once focus leaves it and comes back, or when the pointer rests on it. A late font load that turns an exactly
+fitting text into an overflowing one is seen at the next change of the pill's inline size or text. A truncated pill
+with a `title` shows the browser's own tooltip beside its own, which already shows its full text. In button and link
+mode, where `ocelle-tooltip` wraps the inner control, a `slotchange` of the pill's slots stops at the pill, a forwarded
+slot's included: a host that forwards its own `<slot>` into an interactive pill hears that `slotchange` on the forwarded
+`<slot>` itself, not on an element or shadow root above the pill. A static pill lets it bubble on.
+
+An interactive pill also reads `--ocelle-color-accent-strong`, `--ocelle-color-disabled-ink`,
+`--ocelle-color-disabled-bg`, `--ocelle-color-focus`, `--ocelle-focus-width`, `--ocelle-focus-offset`,
+`--ocelle-bar-width` and `--ocelle-target-small`.
+
 ## Mapping from kitty-mission-ui
 
 Each `.sk-facts`, `.sk-empty-state` and `.sk-progress` modifier and state that kitty-mission-ui uses, and each
@@ -2645,6 +2942,11 @@ The defaults are an empty graph and layout, `{ x: 0, y: 0, scale: 1 }`, no selec
 Use unique nonempty step IDs and outcome IDs unique within each source step. Provide graph-space locations as
 `{ nodeId, x, y }` entries. Connections identify the source, its outcome and the destination by ID.
 
+Set a step's `compact` object to display a compact card. Its optional `typeLabel`, `icon` and `iconTint` follow
+[the node's display inputs](#ocelle-workflow-node). Use `{}` to opt in with defaults. Omitting `compact` renders
+the detailed card and clears any prior compact metadata on that step. Both presentations keep the step's role,
+ordered outcomes, status and selection available to assistive technology through the same native action.
+
 Tab enters the visible map actions at the eligible selected step or the first eligible step. Arrow keys, Home
 and End navigate the visible steps in graph order. The named step picker includes clipped and unpositioned steps.
 Reveal focuses the chosen step when its action is visible, or proposes a viewport when the positioned step is
@@ -2663,12 +2965,14 @@ paths and SVG clip references are tracked separately. [Custom clipping follow-up
 
 Listen on the canvas for the existing `ocelle-workflow-node-select` request with `{ nodeId }` to apply a selection.
 Listen for `ocelle-workflow-canvas-viewport-request` with `{ viewport: { x, y, scale } }` to apply a view. Drag the map
-background to pan or open Canvas controls to pan in each direction, zoom around the map center, or fit the supplied
-graph. Zoom changes the spacing between steps while controls retain their screen sizes. When the host accepts a
-Reveal view and the target becomes visible, the canvas moves focus if the Reveal control still holds focus.
+background to pan or open Canvas controls to pan in each direction. The Zoom and fit group at the lower start of
+the canvas zooms around the map center or fits the positioned graph. Fit is disabled until the measured graph fits
+the usable map. Zoom changes the spacing between steps while cards and controls retain their screen sizes. When the
+host accepts a Reveal view and the target becomes visible, the canvas moves focus if the Reveal control still holds focus.
 
-In author mode, drag the handle beside a visible step or choose a step and enter its absolute X and Y coordinates in
-Canvas controls. Press Move step to send `ocelle-workflow-canvas-position-request` with
+In author mode, drag from the move mark or its full surrounding target beside a visible step. To enter an absolute
+position, choose a step and fill in its X and Y coordinates in Canvas controls. Press Move step to send
+`ocelle-workflow-canvas-position-request` with
 `{ nodeId, position: { x, y } }`. A host inspector can provide the same absolute-coordinate operation and replace the
 matching `layout` entry on acceptance. The request events bubble across shadow roots. A declined request leaves the
 supplied layout or view in place. Escape or a changed enclosing frame clears a captured preview. Read-only mode
@@ -2720,6 +3024,19 @@ The workflow node shows the supplied step title (`label`), `kind`, `accountable-
 `accountableRole`) and ordered labels in the `outcomes` array property. Set `node-id`
 (`nodeId`) to the step's stable identifier. The host owns the step data and `selected` state.
 
+Set `presentation="compact"` for a single card-sized button with the title and an uppercase type line.
+The detailed presentation is the default. `type-label` (`typeLabel`) supplies the compact type or provider
+label. A blank or omitted label uses a nonblank `kind`. If both are blank or absent, the type line is omitted.
+`icon` accepts an exact name from the [icon registry](#ocelle-icon). A supported icon draws a decorative
+glyph inside a tinted square. An absent or unsupported icon omits the square. `icon-tint` (`iconTint`)
+accepts `neutral`, `accent`, `info`, `success` and `warning` and uses `neutral` for blank, omitted or
+unsupported values. Directional icons follow the card's writing direction.
+
+All four inputs accept strings or `null` and default to `null`. Setting a property to `null` clears the
+input. Property writes for `presentation` reflect to the attribute. Type, icon and tint property writes
+apply locally. Switching presentation or changing the compact inputs keeps the same native button, focus
+and host-managed tab order.
+
 The native button has one Tab stop and supports pointer, Enter and Space activation. Its `control` part has a
 token focus ring. Calling `focus(options)` on the host focuses that same button after render. A host that
 coordinates Tab navigation sets the `selectionTabIndex` property to `-1` to skip the button and `0` to restore it.
@@ -2742,10 +3059,13 @@ ID, insert the replacement, remove the corresponding reference attribute from th
 `node.updateComplete`. Then reapply the reference attribute using the desired ID. The button retains its
 title and built-in description throughout the refresh.
 
-For read-only run inspection, pass readable, noninteractive content as a child with `slot="status"`. It appears
-outside the selection button and adds its text to the button's accessible description. Host edits and replacements
-update that text, and an empty slot adds no status text. The reviewer uses the same button and selection request
-to inspect the step. Outcome labels remain descriptive, and the host retains ownership of the step data.
+For read-only run inspection, pass readable, noninteractive content as a child with `slot="status"`. In detailed
+presentation it appears outside the selection button and adds its text to the button's accessible description.
+Compact presentation includes eligible status in the description, after the kind, distinct type or provider,
+role, ordered outcomes and active states. Host description references follow the status in both presentations.
+Host edits and replacements update the description. Compact presentation excludes hidden and accessibility-hidden
+status and omits blank text. The reviewer uses the same button and selection request to inspect the step.
+Outcome labels remain descriptive, and the host retains ownership of the step data.
 
 An activation dispatches one `ocelle-workflow-node-select` request from the element with detail
 `{ nodeId: string }`. The request bubbles, crosses shadow boundaries and is noncancelable. It reaches ancestor
@@ -2947,6 +3267,9 @@ properties, each list stated even when empty. An `--ocelle-*` token of `@ocelle/
 inheritance is not one of the element's CSS custom properties and is not in its manifest entry. This README names the
 tokens each element reads, and overriding a token is the way to change what the element takes from it. An element's
 own hook is a CSS custom property named `--ocelle-<element>-<property>`, which matches no token name.
+The module paths of the manifest are the shipped `dist/` files, such as `dist/ocelle-icon.js`, not the `src/` files, and
+each element has a `custom-element-definition` export for its tag; a `dist/<name>.js` element module is imported as
+`@ocelle/elements/<name>.js`.
 
 **One native element.** A container whose content is one native element is styled by `@ocelle/styles` rules scoped to
 it and assigns that element by manual slot assignment; other children are not shown. `ocelle-data-table` is the first.

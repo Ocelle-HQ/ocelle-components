@@ -65,7 +65,17 @@ Every gate has at least one `fail`, one `pass` and one `error` (breaking) plant.
 | config-copies | `repo-tree`: the two copies at `.specify/extensions/story/story-config.yml` and `tooling/speckit/extensions/story/story-config.yml` | one setting differs; equal copies whose `test_pathspec` differs from FR-028's test code | two equal copies with FR-028's `test_pathspec` | `tooling/speckit/extensions/story/story-config.yml` missing |
 | signoff | `commit-repo`: `commits.txt` in the record format; the plant job builds a temporary repository on an empty base commit and runs the gate with `--root` and `--range <base commit>..HEAD` | no trailer; trailer not matching author | agent author signing off itself; unsigned merge commit | an empty range |
 | sandbox-paths | `tracked-tree`: files at any path, sandbox paths written with the markers (since op 023) | a test log with a store path on line 2 and a checkout path on line 5 (`fail-store-and-repo-root`); a Stryker report whose `projectRoot` and a `file://` URL name the checkout (`fail-file-url-in-json`); a file in the directory of two allowed files (`fail-allowed-name-elsewhere`); text files that a committed `.gitattributes` marks `-diff` and `binary` (`fail-gitattributes-diff`, operator round 4) | the near misses of the rule and the placeholders (`pass-near-misses`); sandbox paths only in the four allowed files (`pass-allowed-files`); one only in a binary file by content, a NUL byte (`pass-binary-file`) | no tracked file (`error-no-tracked-file`, cause `no tracked file`) |
-| plants (registry) | `gates.json` and `ci.yml` pair under `gates/plants/plants/<case>/` | a gate without a registry entry; a gate without a CI job | a matching pair | - |
+| plants (registry) | `gates.json`, `ci.yml` and `ci-checks.md` under `gates/plants/plants/<case>/` | missing registry entry or CI job, missing required row, stale count, changed required name or ID, missing helper, workflow policy drift | matching inventory and split plant jobs | missing required fixture input |
+
+A registry case can supply a complete local `gates.json` and `ci.yml` pair and use the shared
+`pass-matching/ci-checks.md`, or provide its own contract. A case with only `ci-checks.md` uses the registry and
+workflow from `pass-matching/`. A case with only one file of the registry and workflow pair has a missing input.
+Fixture contracts are independent of the live contract. A change to the live contract or a shared matching fixture
+selects all registry plants. A local override selects its own plant.
+
+The required Plants verdict and the standalone run read the live [CI contract](ci-checks.md). A malformed or stale
+inventory fails with a finding and exit 1. An unreadable contract prevents the verdict with exit 2. Planning and
+individual shards leave the live contract to the final verdict.
 
 Identities in plants (sign-off records, and any author in a plant) are invented names on reserved domains (RFC 2606,
 for example `Ada Example <ada@example.com>`), never a real person's name or address (FR-034).

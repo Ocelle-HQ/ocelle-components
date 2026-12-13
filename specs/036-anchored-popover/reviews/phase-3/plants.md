@@ -1,11 +1,14 @@
-# Plants of Phase 3
+# Phase 3 affected Plants
 
-- base: 46faad87f79ebe83d22366a4f2ecb848d77822bc
-- candidate: 828af9d81e2294ca19ea854c79b21f6e4545c549
-- selector: `pnpm run gate:plants -- --affected 1c57ea49e366c701ea7f1e72d8c44c4ce143b26d --list`
-- selector exit: 0
+- base: 6c241e11437cac351c9728ba9d3ec838d84872e0
+- candidate: 609d1411d4187b5adb88ad9180d13a1656200f1a
+- command: `pnpm run gate:plants -- --affected d6f35067855928847ae7e00f2ad0f9e5e98e851e --list`
+- exit: 0
+
+The full [Plants](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49122411013/job/151114227969) run on this candidate covered the selected cases. The local selector only lists cases.
 
 ```text
+$ node gates/bin/plants.ts -- --affected d6f35067855928847ae7e00f2ad0f9e5e98e851e --list
 note: affected: contrast/repository-values, by storybook/baselines/elements-ocelle-anchored-popover--appearance-closed.dark.png
 note: affected: brand-rules/repository-values, by storybook/baselines/elements-ocelle-anchored-popover--appearance-closed.dark.png
 note: affected: manifest/pass-repository, by storybook/baselines/elements-ocelle-anchored-popover--appearance-closed.dark.png
@@ -17,14 +20,5 @@ note: affected: visual/fail-same-pixels-other-bytes, by storybook/baselines/elem
 note: affected: visual/fail-token-changed, by gates/plants/visual/fail-token-changed/plant.json
 note: affected: visual/pass-repository, by storybook/baselines/elements-ocelle-anchored-popover--appearance-closed.dark.png
 note: affected: axe/pass-repository, by storybook/baselines/elements-ocelle-anchored-popover--appearance-closed.dark.png
-plants: affected since 1c57ea49e366c701ea7f1e72d8c44c4ce143b26d: 11 of 326 plants selected, none judged (--list)
-```
-
-The exact live sharded workflow judged all 326 Plants, including the 11 phase cases selected above. [Exact affected selection](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46474017506/job/142043198602) · [Live full Plants verdict](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46472373608/job/142052060375)
-
-- command: `pnpm run gate:plants -- --verdict storybook/.visual/plant-shards`
-- exit: 0
-
-```text
-plants: 326 plants of 18 gates and the registry judged, every plant as expected
+plants: affected since d6f35067855928847ae7e00f2ad0f9e5e98e851e: 11 of 335 plants selected, none judged (--list)
 ```

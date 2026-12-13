@@ -1,0 +1,5 @@
+# History fold phase-1 of codex/63-pixel-text-rendering: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/codex/63-pixel-text-rendering, 757e9722141778dcb246520db5792a106a2eba14).
+d2df57c497c428fe34300256e0978e016ec3cfaf 7323efa1f5c552ad60341e4d82f48a0ce49502eb
+7be1c2bfc642e76f11957e9335b5e7677f5525ac 3c6cdd196f04257b07d78a4ba5dbe5592ce7833c
+779bcff1525e1b50eefb5c9cfb968830f103e292 01d844d5cdc91aea02b05b42f4f59e5b4c923e93
+757e9722141778dcb246520db5792a106a2eba14 54556cb73ab11a41d9f54499dbd2425079629cfe
