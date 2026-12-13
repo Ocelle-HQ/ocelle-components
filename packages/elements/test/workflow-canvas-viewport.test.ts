@@ -858,7 +858,7 @@ describe("custom host outline geometry", () => {
       // Both curves are monotone and their endpoint boxes overlap. The second curve's
       // center control either preserves a 16px gap or reverses the order at the midpoint.
       const bend = crossing ? 84 : 148;
-      const second = `M ${x} 32 Q ${x + 80} 132 ${x + 160} 192 L ${x + 160} 208 Q ${x + 80} ${bend} ${x} 48 Z`;
+      const second = `M ${String(x)} 32 Q ${String(x + 80)} 132 ${String(x + 160)} 192 L ${String(x + 160)} 208 Q ${String(x + 80)} ${String(bend)} ${String(x)} 48 Z`;
       pane.style.clipPath = `path("${outerPath(pane)} ${second}")`;
       await refreshGeometry(canvas);
 
@@ -879,12 +879,12 @@ describe("custom host outline geometry", () => {
     const box = localOutline(pane, frame);
     const x = pane.offsetWidth - 80;
     const y = pane.offsetHeight - 80;
-    const primary = `M ${box.left - 8} ${box.top - 8} H ${box.right + 8} V ${box.bottom + 8} H ${box.left - 8} Z`;
-    const a = `${x} ${y}`;
-    const b = `${x + 25} ${y}`;
-    const c = `${x + 25} ${y + 20}`;
-    const d = `${x + 50} ${y + 20}`;
-    const e = `${x + 50} ${y}`;
+    const primary = `M ${String(box.left - 8)} ${String(box.top - 8)} H ${String(box.right + 8)} V ${String(box.bottom + 8)} H ${String(box.left - 8)} Z`;
+    const a = `${String(x)} ${String(y)}`;
+    const b = `${String(x + 25)} ${String(y)}`;
+    const c = `${String(x + 25)} ${String(y + 20)}`;
+    const d = `${String(x + 50)} ${String(y + 20)}`;
+    const e = `${String(x + 50)} ${String(y)}`;
     const path = (points: readonly string[]) => `M ${points.join(" L ")} Z`;
     const samples = [...corners(box), [x + 37, y + 10] as const, [x + 10, y + 10] as const];
     const supported: boolean[] = [];
@@ -1265,4 +1265,106 @@ it("matches native SVG ellipse paint for a contained outline and an exterior out
   }));
   expect(measuredInside, "measured ellipse containment agrees with native paint")
     .toEqual(nativeHits.map((hits) => hits.every(Boolean)));
+});
+
+async function localShapeFixture() {
+  const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+  const fixture = await customPaneFixture();
+  const { root, pane, map, canvas } = fixture;
+  await applyLocalSvg(fixture, "userSpaceOnUse", []);
+  const clip = root.getElementById("viewport-local-clip");
+  if (!(clip instanceof SVGClipPathElement)) throw new Error("Missing the local SVG clip definition");
+
+  const measure = async (shape: SVGElement, centers: readonly (readonly [number, number])[]) => {
+    clip.replaceChildren(shape);
+    await refreshGeometry(canvas);
+    const measured = canvasClipping(map);
+    expect(measured.customClipInputs).toContain(shape);
+    const frame = pane.getBoundingClientRect();
+    const paint = paintedPoints(fixture, centers);
+    const contained = centers.map(([x, y]) => measured.containsCustomOutline({
+      left: frame.left + x - 2, right: frame.left + x + 2,
+      top: frame.top + y - 2, bottom: frame.top + y + 2,
+    }));
+    return { paint, contained };
+  };
+  return { clip, measure, fixture };
+}
+
+describe("local SVG clip geometry", () => {
+  it.each(["circle", "polygon", "polyline"] as const)(
+    "maps a transformed %s and its clip in the same order as the browser", async (kind) => {
+      const { clip, measure } = await localShapeFixture();
+      const shape = document.createElementNS(svg, kind);
+      if (kind === "circle") {
+        shape.setAttribute("cx", "50");
+        shape.setAttribute("cy", "50");
+        shape.setAttribute("r", "30");
+      } else {
+        shape.setAttribute("points", "20,50 50,20 80,50 50,80");
+      }
+      shape.setAttribute("transform", "scale(2)");
+      clip.setAttribute("transform", "translate(80 40)");
+      // The mapped center is (180, 140). The diagonal sample is inside the circle
+      // but outside the diamond, including the implicit closing edge of the polyline.
+      const expected = [true, true, kind === "circle", false, false];
+      const result = await measure(shape, [[180, 140], [128, 140], [144, 176], [250, 140], [180, 70]]);
+      expect(result.paint).toEqual(expected);
+      expect(result.contained).toEqual(expected);
+    },
+  );
+
+  it.each([
+    ["smooth cubic", "C 120 60 160 40 180 100 S 240 140 260 100"],
+    ["smooth quadratic", "Q 140 20 180 100 T 260 100"],
+    ["opposing semicircles", "A 20 20 0 0 1 180 100 A 20 20 0 0 0 260 100"],
+  ] as const)("follows both sides of a %s boundary", async (_, commands) => {
+    const { measure } = await localShapeFixture();
+    const shape = document.createElementNS(svg, "path");
+    shape.setAttribute("d", `M 100 100 ${commands} V 260 H 100 Z`);
+    // At x=140 the crest is above y=80. At x=220 the trough lies between
+    // y=130 and y=150. The arc diameters force both radii to expand to 40.
+    const result = await measure(shape, [[140, 80], [220, 130], [220, 150], [140, 40]]);
+    expect(result.paint).toEqual([true, false, true, false]);
+    expect(result.contained).toEqual([true, false, true, false]);
+  });
+
+  it.each(["rx", "ry"])("withholds proof for an unresolved percentage %s", async (axis) => {
+    const { measure } = await localShapeFixture();
+    const rect = document.createElementNS(svg, "rect");
+    rect.setAttribute("width", "300");
+    rect.setAttribute("height", "200");
+    rect.setAttribute("rx", "16");
+    rect.setAttribute("ry", "16");
+    const center = [[150, 100]] as const;
+    expect(await measure(rect, center)).toEqual({ paint: [true], contained: [true] });
+    rect.setAttribute(axis, "10%");
+    expect(await measure(rect, center)).toEqual({ paint: [true], contained: [false] });
+    expect(getComputedStyle(rect).getPropertyValue(axis)).toBe("10%");
+  });
+
+  it("withholds outline proof for unsupported paint and transform changes at each definition site", async () => {
+    const { clip, measure, fixture } = await localShapeFixture();
+    const definitions = clip.ownerSVGElement;
+    if (definitions === null) throw new Error("Missing the SVG definition owner");
+    const shape = document.createElementNS(svg, "path");
+    shape.setAttribute("d", outerPath(fixture.pane));
+    const center = [[180, 140]] as const;
+    expect(await measure(shape, center)).toEqual({ paint: [true], contained: [true] });
+    for (const [element, css] of [
+      [shape, "visibility: hidden"], [shape, "display: none"], [shape, "filter: grayscale(1)"],
+      [shape, "transform: translateX(2px); transform-box: fill-box"],
+      [shape, "transform: scale(1.1); transform-origin: 1px 2px"],
+      [shape, "transform: scale(0)"], [shape, "translate: 1px"], [shape, "zoom: 2"],
+      [clip, "opacity: 0.5"], [clip, "clip-path: inset(1px)"],
+      [definitions, "opacity: 0.5"], [definitions, "transform: translateX(2px)"],
+      [definitions, "rotate: 1deg"], [definitions, "clip-path: inset(1px)"],
+    ] as const) {
+      const previous = element.style.cssText;
+      element.style.cssText += `;${css};`;
+      expect((await measure(shape, center)).contained, `${element.localName} with ${css}`).toEqual([false]);
+      element.style.cssText = previous;
+    }
+    expect(await measure(shape, center)).toEqual({ paint: [true], contained: [true] });
+  });
 });
