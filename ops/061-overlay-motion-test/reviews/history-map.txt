@@ -1,0 +1,2 @@
+# History fold phase-1 of codex/61-overlay-motion-test: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/codex/61-overlay-motion-test, 0efda698c511057bbc270a728a4f2f5fe629c04a).
+0efda698c511057bbc270a728a4f2f5fe629c04a 46ce7522a8722830ec4e10d04e7eae14954a831a
