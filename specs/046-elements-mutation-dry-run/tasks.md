@@ -84,4 +84,4 @@ The [A2-only motion](reviews/a2-partial-triage-motion.md) defines this bounded d
 
 - [X] T036 [US1] Reconstruct the archived A2 red witnesses on the current linear base and record the manual entry red. The verifier owns the canonical phase evidence.
 - [X] T037 [US1] Preserve the three deployed A2 modules and expose one read-only manual verifier for a checked producer manifest. Retain the verified exact-attempt archive and immutable artifact boundary.
-- [ ] T038 [US1] Obtain independent phase review, scoped checks, and exact required CI for the A2-only PR. Reference #40 without closing it.
+- [X] T038 [US1] Obtain independent phase review, scoped checks, and exact required CI for the A2-only PR. Reference #40 without closing it.
