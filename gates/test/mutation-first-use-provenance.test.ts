@@ -693,8 +693,13 @@ describe("first-use producer upload chronology", () => {
   it("rejects a reversed upload interval even when both endpoints are inside the job", () => {
     const evidence = fixture();
     const steps = evidence.job.steps.map((step) => ({ ...step, started_at: stamp(23), completed_at: stamp(21) }));
-    expect(checkFirstUseProducer(pins, { ...evidence, job: { ...evidence.job, steps } }))
-      .toEqual({ ok: false, reason: "upload" });
+    const readLog = vi.fn(() => evidence.uploadLog);
+    const result = checkFirstUseProducer(pins, {
+      ...evidence, job: { ...evidence.job, steps },
+      get uploadLog() { return readLog(); },
+    });
+    expect(result).toEqual({ ok: false, reason: "upload" });
+    expect(readLog).not.toHaveBeenCalled();
   });
 
   it.each([
