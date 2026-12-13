@@ -240,3 +240,7 @@ pitfalls up front. Each entry names where it was found. New entries are added as
 ## Overlay entry tests 061
 
 - A browser round trip can outlast a short entry animation. Capture its frames in the page while the animation is running. Check object identity across the host update so a replacement with identical frames fails. Delay delivery until natural completion to prove that a later read loses the observation. [Dialog and Drawer controls](../../../ops/061-overlay-motion-test/reviews/phase-1/motion.md)
+
+## Anchored popover 036
+
+- Give the inert element scaffold its tag metadata. Before adding behavior, check the exported definition and shipped module path in both the generated manifest and the packed manifest. This catches inventory drift before the first full browser replay.
