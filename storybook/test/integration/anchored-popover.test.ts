@@ -62,7 +62,7 @@ function hex(rgb: string): string {
 async function expectReadableFocus(button: Locator, panel: Locator): Promise<void> {
   // Placement runs on the first frame after opening. Sample both rectangles in that same layout.
   const { control, sheet } = await button.evaluate(async (element, surface) => {
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await new Promise<void>((resolve) => requestAnimationFrame(() => { resolve(); }));
     const style = getComputedStyle(element);
     const width = Number.parseFloat(style.outlineWidth);
     const outset = Math.max(0, width + Number.parseFloat(style.outlineOffset));
