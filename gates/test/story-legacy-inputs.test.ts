@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkPhase, runCheck, runStoryCommand } from "../bin/story-evidence.ts";
+import { checkPhase, runCheck, runStoryCommand, verifiedWorkingBlob } from "../bin/story-evidence.ts";
 import type { CheckTools, PhaseTools } from "../bin/story-evidence.ts";
 import { checkKey } from "../lib/story-cache.ts";
 import type { StoryCacheRuntime } from "../lib/story-cache.ts";
@@ -77,7 +77,11 @@ function readJson(path: string): unknown {
 
 const ok = { exitCode: 0, stdout: "", stderr: "" };
 
-function replayFixture(declaration: "valid" | "absent" | "wrong-producer-blob") {
+function replayFixture(declaration: "valid" | "absent" | "wrong-producer-blob", options: {
+  readonly headSetup?: (cwd: string) => void;
+  readonly headWorker?: (cwd: string) => void;
+  readonly cacheHead?: boolean;
+} = {}) {
   const root = mkdtempSync(join(tmpdir(), "ocelle-legacy-inputs-"));
   roots.push(root);
   git(root, ["init", "--quiet", "--object-format=sha1"]);
@@ -134,7 +138,8 @@ function replayFixture(declaration: "valid" | "absent" | "wrong-producer-blob") 
         root,
         pid: process.pid,
         now: () => 0,
-        key: (attempt, setupCommand) => ({ ...checkKey(attempt, setupCommand, runtime), reusable: false }),
+        key: (attempt, setupCommand) => ({ ...checkKey(attempt, setupCommand, runtime), reusable: check.mode === "head" && options.cacheHead === true }),
+        workingBlob: verifiedWorkingBlob,
         git: (args, cwd = root) => git(cwd, args),
         tempDir: () => mkdtempSync(join(tmpdir(), "ocelle-legacy-worktree-")),
         exists: existsSync,
@@ -144,13 +149,17 @@ function replayFixture(declaration: "valid" | "absent" | "wrong-producer-blob") 
         mkdir: (path) => { mkdirSync(path, { recursive: true }); },
         remove: (path, recursive = false) => { rmSync(path, { force: true, recursive }); },
         rename: renameSync,
-        setup: () => Promise.resolve(ok),
+        setup: (_command, cwd) => {
+          if (check.mode === "head") options.headSetup?.(cwd);
+          return Promise.resolve(ok);
+        },
         worker: (cwd, input, output) => {
           const selection = readJson(input) as Check["selection"];
           const selected = finalScope.filter(({ file }) => selection.changed.includes(file) || selection.extra.includes(file));
           const contents = (path: string): string => git(cwd, ["hash-object", "--no-filters", path]).trim();
           observations.push({ mode: check.mode, selected, tests: witnesses.map(({ file }) => contents(file)), support: supportPaths.map(contents) });
           const evidence = check.mode === "head" ? { status: "green", assertions: [] } : { status: "red", assertions };
+          if (check.mode === "head") options.headWorker?.(cwd);
           write(output, `${JSON.stringify({ evidence, selected })}\n`);
           return Promise.resolve(ok);
         },
@@ -463,5 +472,56 @@ describe("ordinary legacy proof boundaries", () => {
     replay.set("test-scope.txt", replay.scopeText(finalScope.slice(0, size)));
     expect(await replay.run({ head: { selected: finalScope.slice(0, 5) } })).toMatchObject({ status: "fail",
       final_tests_on_base_exit: 1, head_exit: 2, problems: ["final tests on HEAD: HEAD did not complete all six committed test-scope.txt entries"] });
+  });
+});
+
+describe("independent legacy head identity", () => {
+  it.each(["setup", "worker"])("rejects a tracked observer substitution by the head %s", async (boundary) => {
+    const replace = (cwd: string) => write(join(cwd, scenario), "export const observed = 'substituted';");
+    const replay = replayFixture("valid", boundary === "setup" ? { headSetup: replace } : { headWorker: replace });
+    await replay.run();
+    expect(replay.outputs).toMatchObject([{ status: "fail", head_exit: 2, focused: { head: {
+      evidence: { status: "invalid", problem: expect.stringContaining(scenario) as unknown },
+    } } }]);
+    expect(replay.observations.map(({ mode }) => mode)).toEqual(boundary === "setup" ? ["red", "base"] : ["red", "base", "head"]);
+  });
+
+  it("checks the committed head on each run even when the earlier green result was reusable", async () => {
+    let setups = 0;
+    const replay = replayFixture("valid", { cacheHead: true, headSetup: (cwd) => {
+      if (++setups === 2) write(join(cwd, adapter), "export const observe = () => 'wrong';");
+    } });
+    await replay.run();
+    await replay.run();
+    expect(replay.outputs).toMatchObject([{ status: "pass", head_exit: 0 }, { status: "fail", head_exit: 2, focused: {
+      head: { resumed: false, evidence: { status: "invalid", problem: expect.stringContaining(adapter) as unknown } },
+    } }]);
+  });
+
+  it.each(controls)("rejects substituting a declared sibling for $file in a six-file scope", async ({ file }) => {
+    const replay = phaseFixture();
+    const selected = finalScope.map((row) => row.file === file ? { ...row, file: join(dirname(file), "alternate.test.ts") } : row);
+    replay.set("test-scope.txt", replay.scopeText(selected));
+    expect(await replay.run({ head: { selected } })).toMatchObject({ status: "fail", head_exit: 2,
+      problems: ["final tests on HEAD: HEAD did not complete all six committed test-scope.txt entries"] });
+  });
+
+  it.each(finalScope)("rejects moving $file to another registered project", async ({ file }) => {
+    const replay = phaseFixture();
+    const selected = finalScope.map((row) => row.file === file ? { ...row, project: "unrelated" } : row);
+    expect(await replay.run({ head: { selected } })).toMatchObject({ status: "fail", head_exit: 2,
+      problems: ["final tests on HEAD: HEAD did not complete all six committed test-scope.txt entries"] });
+  });
+
+  it("keeps the original controls mandatory while the historical base fails independently", async () => {
+    const replay = phaseFixture();
+    const selected = finalScope.map((row) => ({ ...row, project: "another" }));
+    expect(await replay.run({ base: { evidence: { status: "green", assertions: [] } }, head: { selected } }))
+      .toMatchObject({ status: "fail", final_tests_on_base_exit: 0, head_exit: 2 });
+  });
+
+  it("accepts the registered head in a different discovery order", async () => {
+    const replay = phaseFixture();
+    expect(await replay.run({ head: { selected: [...finalScope].reverse() } })).toMatchObject({ status: "pass", head_exit: 0 });
   });
 });

@@ -200,7 +200,7 @@ function witness(row: typeof history[number], revise = false): string {
   ].join("\n");
 }
 
-function collateralSource(row: typeof collateral[number]): string {
+function collateralSource(row: Pick<typeof collateral[number], "imports" | "title"> & { readonly file: string }): string {
   const close = row.file === dialog.file;
   return [
     'import { expect, it } from "vitest";',
@@ -501,3 +501,44 @@ it("reruns a cached historical result whose valid shape covers only one witness 
     expect(replay).toMatchObject({ status: "pass", head, head_exit: 0 });
   });
 }, 120_000);
+
+it.each([scenario, closeControl])("rejects a setup repair of committed %s on the six-file head", (path) => {
+  withFixture((fixture) => {
+    const { root } = fixture;
+    finish(fixture, { declare: false, failHead: path === closeControl });
+    if (path === scenario) {
+      write(root, scenario, observer("current").replace("(event as CustomEvent<string>).detail", "'wrong'"));
+      commit(root, "break the committed entry observation");
+    }
+    declareLegacy(fixture);
+    const failing = check(fixture);
+    expect(failing.status).toBe("fail");
+    expect(failing.focused.head.evidence.status).not.toBe("green");
+    const script = readFileSync(join(root, "fixture-setup.sh"), "utf8");
+    const repair = path === scenario ? "s/wrong/opening/" : "s/disabled at head/enabled/";
+    write(root, "fixture-setup.sh", script + `sed -i '${repair}' ${path}\n`);
+    const head = commit(root, "rewrite only the detached checkout during head setup");
+    const replay = check(fixture);
+    expectHistorical(replay, fixture);
+    expect(replay).toMatchObject({ status: "fail", head, head_exit: 2, focused: { head: {
+      evidence: { status: "invalid", problem: expect.stringContaining(path) as unknown },
+    } } });
+    expect(samples(fixture, head)).toEqual([]);
+  });
+}, 120_000);
+
+it("refuses a six-for-six replacement of the independent Dialog close control", () => {
+  withFixture((fixture) => {
+    const { root } = fixture;
+    finish(fixture, { failHead: true });
+    const replacement = `${testRoot}/browser/alternate.test.ts`;
+    write(root, replacement, collateralSource({ ...dialog, file: replacement }));
+    write(root, scopeFile, complete.map(({ file }) => file === dialog.file ? replacement : file).join("\n") + "\n");
+    const head = commit(root, "substitute a passing sibling for the failing Dialog close control");
+    const replay = check(fixture);
+    expectHistorical(replay, fixture);
+    expect(replay).toMatchObject({ status: "fail", head, head_exit: 2, focused: { head: {
+      evidence: { status: "invalid", problem: "HEAD did not complete all six committed test-scope.txt entries" },
+    } } });
+  });
+}, 90_000);
