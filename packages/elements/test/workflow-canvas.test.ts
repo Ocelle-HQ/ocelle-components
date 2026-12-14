@@ -7788,6 +7788,31 @@ describe("workflow canvas custom clipping retained evidence", () => {
     }
   });
 
+  it("ignores comment and text mutations inside a live clip definition", async () => {
+    const { canvas, path, definition, after, full, hole, requests } = await svgClippingFixture();
+    after.focus({ preventScroll: true });
+    await settle(canvas);
+    const face = nativeFace(canvas, "review");
+    expect(face.inert).toBe(false);
+    const errors: string[] = [];
+    const observeError = (event: ErrorEvent) => { errors.push(event.message); };
+    window.addEventListener("error", observeError);
+    try {
+      definition.append(document.createComment("unrelated"), document.createTextNode(" "));
+      await settle(canvas);
+      expect(errors).toEqual([]);
+      expect(face.inert).toBe(false);
+      path.setAttribute("clip-rule", "evenodd");
+      path.setAttribute("d", full + hole);
+      await settle(canvas);
+      expect(face.inert).toBe(true);
+      expect(active()).toBe(after);
+      expect(requests).toEqual([]);
+    } finally {
+      window.removeEventListener("error", observeError);
+    }
+  });
+
   it("retires the previous clip subscription on replacement and on disconnect", async () => {
     const watch = vi.spyOn(MutationObserver.prototype, "observe");
     const release = vi.spyOn(MutationObserver.prototype, "disconnect");
@@ -8200,5 +8225,414 @@ describe("workflow canvas phase 2 named handoff retained evidence", () => {
     expect(requests).toEqual([presentationRequest(viewport, { viewport: proposed })]);
     expect({ retained, afterExposure: active() === picker }, "only the verified recovery owner retains focus when exposure arrives after removal")
       .toEqual({ retained: true, afterExposure: true });
+  });
+});
+
+describe("workflow canvas live input and focus ownership", () => {
+  it.each(["publish", "handle", "review"] as const)("checks the captured source when release cuts only %s", async (cut) => {
+    const { canvas, pane, sheet, requests } = await arranging();
+    const handle = moveHandle(canvas, "publish");
+    const down = elementCenter(handle);
+    const end = { x: down.x + 40, y: down.y - 20 };
+    const { full, hole, center } = panePaths(pane, cut === "handle" ? handle : action(canvas, cut));
+    const captured: boolean[] = [];
+    pane.addEventListener("pointerup", (event) => {
+      captured.push(event.isTrusted && mapOf(canvas).hasPointerCapture(event.pointerId));
+      sheet.insertRule(`#canvas-pane { clip-path: path(evenodd, "${full + hole}"); }`, sheet.cssRules.length);
+    }, { capture: true, once: true });
+    await commands.pointerPath([{ ...down, down: true }, end, { ...end, up: true }]);
+    expect(captured).toEqual([true]);
+    expect(panePaintsAt(pane, center.x, center.y)).toBe(false);
+    expect(requests).toEqual(cut === "review"
+      ? [presentationRequest(position, { nodeId: "publish", position: { x: 155, y: 25 } })] : []);
+  });
+
+  it.each(["visibility", "opacity"] as const)("leaves an unpainted Follow under %s without a viewport or stolen focus", async (property) => {
+    const { canvas, before, requests } = await mount(true);
+    const follow = followAction("Follow Revise from Initial review via Rejected");
+    const { picker } = revealControls(canvas);
+    before.focus();
+    follow.style.setProperty(property, property === "opacity" ? "0" : "hidden");
+    const visibility = vi.spyOn(follow, "checkVisibility");
+    try {
+      follow.click();
+      expect(visibility).toHaveBeenCalledWith({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true });
+    } finally {
+      visibility.mockRestore();
+    }
+    expect(active()).toBe(before);
+    follow.style.removeProperty(property);
+    follow.focus({ preventScroll: true });
+    expect(active()).toBe(follow);
+    follow.style.setProperty(property, property === "opacity" ? "0" : "hidden");
+    follow.click();
+    expect(active()).toBe(picker);
+    expect(requests).toEqual([]);
+  });
+
+  it("keeps the newer Follow activated during a scripted Reveal focus", async () => {
+    const { canvas, before, requests } = await mount(true);
+    const { picker, button } = revealControls(canvas);
+    picker.value = "revise";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle(canvas);
+    const follow = followAction("Follow Revise from Initial review via Rejected");
+    before.focus();
+    button.addEventListener("focus", () => { follow.click(); }, { once: true });
+    button.click();
+    expect(active()).toBe(follow);
+    const proposal = lastViewport(requests);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: proposal })]);
+    canvas.viewport = proposal;
+    await settle(canvas);
+    expect(active()).toBe(action(canvas, "revise"));
+  });
+
+  it.each(["during focus", "after request"] as const)("retires the original Reveal when a node replaces its native control %s", async (when) => {
+    const { canvas, initiator, target, requests } = await namedHandoffFixture("Reveal");
+    const { picker } = revealControls(canvas);
+    picker.value = "revise";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle(canvas);
+    const replacement = target.cloneNode(true) as HTMLButtonElement;
+    const replace = () => { target.replaceWith(replacement); };
+    if (when === "during focus") initiator.addEventListener("focus", replace, { once: true });
+    initiator.click();
+    expect(active()).toBe(initiator);
+    const proposal = when === "during focus" ? null : lastViewport(requests);
+    if (proposal !== null) {
+      replace();
+      canvas.viewport = proposal;
+      await settle(canvas);
+    }
+    expect(requests).toEqual(proposal === null ? [] : [presentationRequest(viewport, { viewport: proposal })]);
+    expect(nativeFace(canvas, "revise").inert).toBe(proposal === null);
+    expect(action(canvas, "revise")).toBe(replacement);
+    expect(active()).toBe(initiator);
+  });
+
+  it("cancels pending focus when the original control temporarily represents a different step", async () => {
+    const { canvas, pane, initiator, activate, target, requests } = await namedHandoffFixture("Reveal");
+    await activate();
+    const proposal = lastViewport(requests);
+    const node = getNode(canvas, "revise");
+    if (node === undefined) throw new Error("Expected the pending node");
+    node.nodeId = "temporary";
+    pane.dispatchEvent(new Event("scroll"));
+    expect(action(canvas, "temporary")).toBe(target);
+    node.nodeId = "revise";
+    canvas.viewport = proposal;
+    await settle(canvas);
+    expect(action(canvas, "revise")).toBe(target);
+    expect(nativeFace(canvas, "revise").inert).toBe(false);
+    expect(active()).toBe(initiator);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: proposal })]);
+  });
+
+  it("measures an entering action once and defers local blur until the picker has focus", async () => {
+    const { canvas, before, requests } = await mount(true);
+    const review = action(canvas, "review");
+    const { picker } = revealControls(canvas);
+    before.focus();
+    await settle(canvas);
+    const measure = vi.spyOn(nativeFace(canvas, "review"), "getBoundingClientRect");
+    try {
+      review.focus();
+      expect(active()).toBe(review);
+      expect(measure).toHaveBeenCalledTimes(1);
+      measure.mockClear();
+      picker.focus();
+      expect(active()).toBe(picker);
+      expect(measure).not.toHaveBeenCalled();
+      await Promise.resolve();
+      expect(measure).toHaveBeenCalledTimes(1);
+      expect(review.tabIndex).toBe(-1);
+      expect(requests).toEqual([]);
+    } finally {
+      measure.mockRestore();
+    }
+  });
+});
+
+describe("workflow canvas live handle reservation", () => {
+  it("reserves a clear Move area only for an exposed action cut by a custom path alone", async () => {
+    const { canvas, pane, frame, requests } = await mount(true);
+    canvas.layout = [{ nodeId: "review", x: 330, y: 100 }, { nodeId: "publish", x: 80, y: 100 }];
+    await settle(canvas);
+    const review = nativeFace(canvas, "review");
+    const publish = nativeFace(canvas, "publish");
+    const handle = moveHandle(canvas, "publish");
+    const x = 80 + action(canvas, "review").getBoundingClientRect().left - 1 - handle.getBoundingClientRect().right;
+    const layout = [{ nodeId: "review", x: 330, y: 100 }, { nodeId: "publish", x, y: 100 }];
+    canvas.layout = layout;
+    await settle(canvas);
+    expect(handle.hasAttribute("data-ready")).toBe(true);
+    expect(review.inert).toBe(true);
+    expect(publish.getBoundingClientRect().right).toBeLessThan(review.getBoundingClientRect().left);
+    const { full, hole, center } = panePaths(pane, action(canvas, "publish"));
+    // A circular clip cuts the leading corner inside its bounding square.
+    pane.style.clipPath = "circle(236px at 370px 290px)";
+    await settle(canvas);
+    const leading = action(canvas, "publish").getBoundingClientRect();
+    expect(leading.left - pane.getBoundingClientRect().left).toBeGreaterThan(134);
+    expect(panePaintsAt(pane, leading.left, leading.top)).toBe(false);
+    expect(publish.inert).toBe(true);
+    expect(review.inert).toBe(false);
+
+    const handleCut = panePaths(pane, handle);
+    pane.style.clipPath = `path(evenodd, "${full + handleCut.hole}")`;
+    await settle(canvas);
+    expect(publish.inert).toBe(false);
+    expect(handle.hasAttribute("data-ready")).toBe(false);
+    expect(review.inert).toBe(false);
+
+    pane.style.clipPath = `path(evenodd, "${full + hole}")`;
+    await settle(canvas);
+    expect(panePaintsAt(pane, center.x, center.y)).toBe(false);
+    expect(handle.hasAttribute("data-ready")).toBe(false);
+    expect(publish.inert).toBe(true);
+    expect(review.inert).toBe(true);
+
+    // A straight clip crossing the same card releases the area even with a custom path.
+    const cut = String(center.x - frame.getBoundingClientRect().left) + "px";
+    frame.style.clipPath = `polygon(0 0, 100% 0, 100% 100%, ${cut} 100%, ${cut} 1px, 0 1px)`;
+    canvas.style.clipPath = "polygon(0 0, 100% 0, 100% 100%, 0 100%)";
+    await settle(canvas);
+    expect(review.inert).toBe(false);
+    frame.style.clipPath = `inset(0 0 0 ${cut})`;
+    await settle(canvas);
+    expect(review.inert).toBe(false);
+
+    // A later card covers Publish's leading edge but leaves its trailing handle clear.
+    frame.style.clipPath = "none";
+    canvas.style.clipPath = "none";
+    canvas.layout = [...layout, { nodeId: "revise", x: x - publish.offsetWidth + 35, y: 100 }];
+    await settle(canvas);
+    expect(nativeFace(canvas, "revise").getBoundingClientRect().right).toBeGreaterThan(publish.getBoundingClientRect().left);
+    expect(review.inert).toBe(false);
+    pane.style.clipPath = "none";
+    await settle(canvas);
+    expect(review.inert).toBe(false);
+    expect(publish.inert).toBe(true);
+    expect(requests).toEqual([]);
+  });
+});
+
+describe("workflow canvas live clip subscriptions", () => {
+  it("detects a first definition added with unrelated siblings after a CSSOM edit", async () => {
+    const { canvas, pane, sheet, requests } = await mount(true);
+    const root = pane.getRootNode();
+    if (!(root instanceof ShadowRoot)) throw new Error("Expected a shadow pane");
+    const button = action(canvas, "review");
+    const face = nativeFace(canvas, "review");
+    const { full, hole } = panePaths(pane, button);
+    const { definition, path } = clipDefinition(root, "late-clip", full + hole);
+    const svg = definition.ownerSVGElement;
+    if (svg === null) throw new Error("Expected an SVG definition");
+    svg.remove();
+    path.setAttribute("clip-rule", "evenodd");
+    await settle(canvas);
+    expect(face.inert).toBe(false);
+    sheet.insertRule("#canvas-pane { clip-path: url(#late-clip); }");
+    root.append(document.createElement("span"), svg);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(face.inert).toBe(true);
+    expect(paintedActionSamples(pane, button.getBoundingClientRect())).toEqual(holedPaintedAction);
+    path.setAttribute("d", full);
+    await settle(canvas);
+    expect(face.inert).toBe(false);
+    expect(requests).toEqual([]);
+  });
+
+  it("takes the initial fragment snapshot before the first unrelated DOM addition", async () => {
+    const { canvas, pane, sheet, requests } = await mount(true);
+    const root = pane.getRootNode();
+    if (!(root instanceof ShadowRoot)) throw new Error("Expected a shadow pane");
+    const { full } = panePaths(pane, action(canvas, "review"));
+    clipDefinition(root, "already-present", full);
+    await settle(canvas);
+    sheet.insertRule("#canvas-pane { clip-path: url(#already-present); }");
+    pane.dispatchEvent(new Event("scroll"));
+    const face = nativeFace(canvas, "review");
+    const measure = vi.spyOn(face, "getBoundingClientRect");
+    try {
+      root.append(document.createElement("span"));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(measure).not.toHaveBeenCalled();
+      expect(face.inert).toBe(false);
+      expect(requests).toEqual([]);
+    } finally {
+      measure.mockRestore();
+    }
+  });
+
+  it("notices one changed match among duplicate fragment IDs and retires the ambiguous path", async () => {
+    const { canvas, root, path, full, hole, requests } = await svgClippingFixture();
+    const face = nativeFace(canvas, "review");
+    const duplicate = document.createElement("span");
+    duplicate.hidden = true;
+    duplicate.id = "review-clip";
+    root.append(duplicate);
+    await settle(canvas);
+    expect(face.inert).toBe(true);
+    const measure = vi.spyOn(face, "getBoundingClientRect");
+    try {
+      path.setAttribute("clip-rule", "evenodd");
+      path.setAttribute("d", full + hole);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(measure).not.toHaveBeenCalled();
+      const replacement = duplicate.cloneNode(false);
+      duplicate.replaceWith(replacement);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(measure).toHaveBeenCalledTimes(1);
+      root.removeChild(replacement);
+      await settle(canvas);
+      expect(face.inert).toBe(true);
+      path.setAttribute("d", full);
+      await settle(canvas);
+      expect(face.inert).toBe(false);
+      expect(requests).toEqual([]);
+    } finally {
+      measure.mockRestore();
+    }
+  });
+
+  it("ignores text edits and temporary paint probes when tracking a local fragment", async () => {
+    const { canvas, pane, requests } = await mount(true);
+    const root = canvas.shadowRoot;
+    const surface = root?.querySelector<HTMLElement>(".canvas");
+    if (root == null || surface == null) throw new Error("Expected the rendered canvas");
+    const { full } = panePaths(pane, action(canvas, "review"));
+    const { definition } = clipDefinition(root, "map-fragment", full);
+    surface.style.clipPath = "url(#map-fragment)";
+    await settle(canvas);
+    const map = mapOf(canvas);
+    const query = vi.spyOn(root, "querySelectorAll");
+    const records = new MutationObserver(() => undefined);
+    records.observe(map, { childList: true });
+    try {
+      pane.dispatchEvent(new Event("scroll"));
+      const added = records.takeRecords().flatMap((record) => [...record.addedNodes]);
+      expect(added.length).toBeGreaterThan(0);
+      expect(added.every((node) => node instanceof SVGRectElement && !node.isConnected)).toBe(true);
+      query.mockClear();
+      definition.append(document.createTextNode(" "));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(query.mock.calls.map(([selector]) => selector)).not.toContain("#map-fragment");
+      expect(nativeFace(canvas, "review").inert).toBe(false);
+      expect(nativeFace(canvas, "publish").inert).toBe(false);
+      expect(requests).toEqual([]);
+    } finally {
+      records.disconnect();
+      query.mockRestore();
+    }
+  });
+});
+
+describe("workflow canvas live geometry changes", () => {
+  it("binds a newly slotted fragment at key admission and drops the retired tree", async () => {
+    const { canvas, frame, pane, requests } = await mount(true);
+    const review = action(canvas, "review");
+    const outer = frame.attachShadow({ mode: "open" });
+    const host = document.createElement("div");
+    const inner = host.attachShadow({ mode: "open" });
+    const wrapper = document.createElement("div");
+    const slot = document.createElement("slot");
+    wrapper.append(slot);
+    inner.append(wrapper);
+    host.append(document.createElement("slot"));
+    const direct = document.createElement("slot");
+    direct.name = "direct";
+    const { full } = panePaths(pane, review);
+    clipDefinition(inner, "slotted-clip", full);
+    wrapper.style.clipPath = "url(#slotted-clip)";
+    const watch = vi.spyOn(MutationObserver.prototype, "observe");
+    try {
+      outer.append(host, direct);
+      // Navigation can measure before the next geometry observer has seen the new ancestors.
+      review.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, composed: true }));
+      const first = watch.mock.calls.find(([target]) => target === inner);
+      expect(first?.[1]).toEqual({ subtree: true, childList: true, attributes: true, attributeFilter: ["id"] });
+      expect(active()).toBe(review);
+      wrapper.style.clipPath = "none";
+      await settle(canvas);
+      watch.mockClear();
+      canvas.slot = "direct";
+      pane.dispatchEvent(new Event("scroll"));
+      expect(canvas.assignedSlot).toBe(direct);
+      expect(watch.mock.calls.filter(([node]) => node === outer)).toHaveLength(1);
+      await settle(canvas);
+      watch.mockClear();
+      pane.dispatchEvent(new Event("scroll"));
+      expect(watch.mock.calls.filter(([node]) => node === outer)).toHaveLength(0);
+      expect(active()).toBe(review);
+      expect(requests).toEqual([]);
+    } finally {
+      watch.mockRestore();
+    }
+  });
+
+  it("resets the map attribute observer on connection and preserves it across ordinary scroll", async () => {
+    const watch = vi.spyOn(MutationObserver.prototype, "observe");
+    const release = vi.spyOn(MutationObserver.prototype, "disconnect");
+    try {
+      const { canvas, pane, requests } = await mount(true);
+      const map = mapOf(canvas);
+      const index = watch.mock.calls.findIndex(([target]) => target === map);
+      const observer = watch.mock.contexts[index];
+      expect(observer).toBeInstanceOf(MutationObserver);
+      expect(release.mock.contexts).toContain(observer);
+      release.mockClear();
+      pane.dispatchEvent(new Event("scroll"));
+      expect(release.mock.contexts).not.toContain(observer);
+      expect(nativeFace(canvas, "review").inert).toBe(false);
+      expect(requests).toEqual([]);
+    } finally {
+      watch.mockRestore();
+      release.mockRestore();
+    }
+  });
+
+  it("refuses a Follow when its paint witness has a singular screen transform", async () => {
+    const { canvas, before, initiator, requests } = await namedHandoffFixture("Follow");
+    const root = canvas.shadowRoot;
+    if (root === null) throw new Error("Expected the rendered canvas");
+    const style = new CSSStyleSheet();
+    style.replaceSync(".relationship > svg { transform: scale(0); }");
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, style];
+    before.focus();
+    initiator.click();
+    expect(active()).toBe(before);
+    expect(requests).toEqual([]);
+    style.replaceSync("");
+    initiator.click();
+    expect(active()).toBe(initiator);
+    expect(requests).toEqual([presentationRequest(viewport, { viewport: lastViewport(requests) })]);
+  });
+
+  it("limits map probe lifetime to native eligibility and keeps candidate fragments out of map subscriptions", async () => {
+    const { canvas, initiator, map, requests } = await namedHandoffFixture("Follow");
+    initiator.style.clipPath = "url(#missing-control-fragment)";
+    await settle(canvas);
+    const watch = vi.spyOn(MutationObserver.prototype, "observe");
+    const records = new MutationObserver(() => undefined);
+    records.observe(map, { childList: true });
+    try {
+      initiator.click();
+      expect(active()).toBe(initiator);
+      expect(requests).toEqual([presentationRequest(viewport, { viewport: lastViewport(requests) })]);
+      expect(watch.mock.calls.some(([target]) => target === canvas.shadowRoot)).toBe(false);
+      // Only the off-map target has a position. No live action or handle needs a map hit
+      // test. The search may propose a viewport before the host paints the new view.
+      expect(records.takeRecords()).toHaveLength(0);
+    } finally {
+      records.disconnect();
+      watch.mockRestore();
+    }
   });
 });
