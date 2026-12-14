@@ -784,6 +784,154 @@ describe("button-owned tooltip description capability in process", () => {
     expectDescriptionReferences(native, [...authorElements, second]);
   });
 
+  it("requires a connected button and a nonempty description under its own tooltip", async () => {
+    const mounted = await mountButtonDescriptionCapability();
+    if (mounted === undefined) return;
+    const { button, owner, foreign, first, capability, native, authorElements } = mounted;
+    foreign.append(first);
+    capability.describe(owner, first);
+    expect(button.isUpdatePending, "a sibling tooltip owns the node").toBe(false);
+    capability.describe(foreign, first);
+    expect(button.isUpdatePending, "the sibling tooltip does not own the button").toBe(false);
+
+    owner.append(first);
+    first.slot = "unrelated";
+    capability.describe(owner, first);
+    expect(button.isUpdatePending, "the node is in the wrong slot").toBe(false);
+    first.slot = "description";
+    first.textContent = "";
+    capability.describe(owner, first);
+    expect(button.isUpdatePending, "the description is empty").toBe(false);
+    first.textContent = "Restored help";
+
+    owner.remove();
+    expect(native.isConnected).toBe(false);
+    expect(capability.control).toBeNull();
+    capability.describe(owner, first);
+    expect(button.isUpdatePending, "the owner and trigger are detached together").toBe(false);
+
+    const wrapper = document.createElement("div");
+    document.body.append(wrapper);
+    try {
+      wrapper.append(button, first);
+      await button.updateComplete;
+      capability.describe(wrapper, first);
+      expect(button.isUpdatePending, "the shared parent is not a tooltip").toBe(false);
+      expectDescriptionReferences(native, authorElements);
+    } finally {
+      wrapper.remove();
+    }
+  });
+
+  it("refuses an offer to a rendered link before it can request an update", async () => {
+    const mounted = await mountButtonDescriptionCapability();
+    if (mounted === undefined) return;
+    const { button, owner, first, capability } = mounted;
+    button.href = "/settings";
+    await button.updateComplete;
+    expect(await eventually(() => Promise.resolve(!button.isUpdatePending))).toBe(true);
+    expect(capability.control).toBeInstanceOf(HTMLAnchorElement);
+    capability.describe(owner, first);
+    expect(button.isUpdatePending).toBe(false);
+  });
+
+  it("drops an offer invalidated before render and waits for another offer after repair", async () => {
+    const mounted = await mountButtonDescriptionCapability();
+    if (mounted === undefined) return;
+    const { button, owner, first, capability, native, authorElements } = mounted;
+    capability.describe(owner, first);
+    first.slot = "unrelated";
+    await button.updateComplete;
+    expectDescriptionReferences(native, authorElements);
+
+    first.slot = "description";
+    button.setAttribute("aria-pressed", "true");
+    await button.updateComplete;
+    expectDescriptionReferences(native, authorElements);
+    capability.describe(owner, first);
+    await button.updateComplete;
+    expectDescriptionReferences(native, [...authorElements, first]);
+
+    button.setAttribute(descriptionAttribute, `capability-first ${authoredIds}`);
+    await button.updateComplete;
+    expectDescriptionReferences(native, [...authorElements, first]);
+    expect(button.getAttribute("data-ocelle-moved-aria-describedby")).toBe(`capability-first ${authoredIds}`);
+  });
+
+  it("keeps one hidden title reference while named and removes it when author descriptions take precedence", async () => {
+    const mounted = await mountButtonDescriptionCapability();
+    if (mounted === undefined) return;
+    const { button, owner, first, capability, native, authorElements } = mounted;
+    button.setAttribute(descriptionAttribute, "");
+    button.setAttribute("aria-label", "");
+    button.setAttribute("aria-labelledby", "author-a");
+    button.setAttribute("title", "Details");
+    capability.describe(owner, first);
+    await button.updateComplete;
+    const title = native.ariaDescribedByElements?.[0];
+    if (!(title instanceof HTMLSpanElement)) throw new Error("Missing title fallback");
+    expectDescriptionReferences(native, [title, first]);
+    expect(title.hidden).toBe(true);
+    expect(title.textContent).toBe("Details");
+    expect(title.parentElement).toBe(native);
+
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => changes.push(...records));
+    observer.observe(native, { subtree: true, childList: true });
+    try {
+      button.setAttribute("aria-pressed", "true");
+      await button.updateComplete;
+      expect([...changes, ...observer.takeRecords()]).toEqual([]);
+    } finally {
+      observer.disconnect();
+    }
+
+    button.setAttribute("title", "Updated details");
+    await button.updateComplete;
+    expect(title.textContent).toBe("Updated details");
+    expectDescriptionReferences(native, [title, first]);
+    button.setAttribute("aria-labelledby", "");
+    await button.updateComplete;
+    expectDescriptionReferences(native, [first]);
+    expect(title.isConnected).toBe(false);
+
+    button.append("Show details");
+    expect(await eventually(() => Promise.resolve(title.isConnected))).toBe(true);
+    expectDescriptionReferences(native, [title, first]);
+    button.setAttribute(descriptionAttribute, authoredIds);
+    await button.updateComplete;
+    expectDescriptionReferences(native, [...authorElements, first]);
+    expect(title.isConnected).toBe(false);
+
+    button.setAttribute(descriptionAttribute, "");
+    await button.updateComplete;
+    expectDescriptionReferences(native, [title, first]);
+    capability.undescribe(owner, first);
+    await button.updateComplete;
+    expect(title.isConnected).toBe(false);
+    expect(native.ariaDescribedByElements).toBeNull();
+    expect(native.title).toBe("Updated details");
+  });
+
+  it("accepts the same node from its new owner before the next button render", async () => {
+    const mounted = await mountButtonDescriptionCapability();
+    if (mounted === undefined) return;
+    const { button, owner, foreign, first, capability, native, authorElements } = mounted;
+    capability.describe(owner, first);
+    await button.updateComplete;
+    expectDescriptionReferences(native, [...authorElements, first]);
+
+    foreign.append(button, first);
+    capability.describe(foreign, first);
+    capability.undescribe(owner, first);
+    await button.updateComplete;
+    expectDescriptionReferences(native, [...authorElements, first]);
+    capability.undescribe(foreign, first);
+    expect(button.isUpdatePending, "the new owner can still release the transferred node").toBe(true);
+    await button.updateComplete;
+    expectDescriptionReferences(native, authorElements);
+  });
+
   it("refuses stale cleanup and refreshes the native references on an exact release", async () => {
     const mounted = await mountButtonDescriptionCapability();
     if (mounted === undefined) return;
@@ -889,10 +1037,53 @@ describe("ocelle-tooltip managed description refresh and release", () => {
 });
 
 describe("ocelle-tooltip live ownership guards", () => {
+  const bridges = import.meta.glob<typeof import("../src/tooltip-button.ts")>("../src/tooltip-button.ts", { eager: true });
+  const handoff = bridges["../src/tooltip-button.ts"];
+
   function readiness(button: OcelleButton) {
     return Reflect.get(button, Symbol.for("ocelle.tooltip.button")) as
       { callbacks: Set<() => void>; capability: TooltipButton } | undefined;
   }
+
+  it("requires the exact live span in the original authored root after writing its text", () => {
+    const modules = import.meta.glob<typeof import("../src/tooltip-description.ts")>("../src/tooltip-description.ts", { eager: true });
+    const validation = modules["../src/tooltip-description.ts"];
+    expect(validation).toBeDefined();
+    if (validation === undefined) return;
+
+    const container = document.createElement("div");
+    const root = container.attachShadow({ mode: "closed" });
+    const owner = document.createElement("ocelle-tooltip");
+    const span = document.createElement("span");
+    span.slot = "description";
+    span.textContent = tooltipText;
+    owner.append(span);
+    root.append(owner);
+    const valid = () => validation.ownsDescription(owner, root, span, span);
+    expect(valid(), "the entire author tree is detached").toBe(false);
+    document.body.append(container);
+    try {
+      expect(valid()).toBe(true);
+      const replacement = span.cloneNode(true) as HTMLSpanElement;
+      owner.append(replacement);
+      expect(validation.ownsDescription(owner, root, replacement, span), "the owner now retains a different node").toBe(false);
+      root.append(span);
+      expect(valid(), "a sibling is in the right root but has the wrong parent").toBe(false);
+      owner.append(span);
+      container.append(owner);
+      expect(valid(), "the pair moved together to the document").toBe(false);
+      root.append(owner);
+      span.slot = "other";
+      expect(valid()).toBe(false);
+      span.slot = "description";
+      span.textContent = "";
+      expect(valid()).toBe(false);
+      span.textContent = tooltipText;
+      expect(valid()).toBe(true);
+    } finally {
+      container.remove();
+    }
+  });
 
   it("ignores a released observer for the same trigger and removes a mis-slotted span on live refresh", async () => {
     await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup())));
@@ -938,9 +1129,77 @@ describe("ocelle-tooltip live ownership guards", () => {
     expect(axDescription(await read())).toEqual(customButton(authored));
   });
 
+  it("stops repairing a released span while the assigned button awaits readiness", async () => {
+    expect(handoff).toBeDefined();
+    if (handoff === undefined) return;
+
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup())));
+    const button = document.getElementById(buttonId);
+    const owner = document.getElementById(tooltipId);
+    if (!(button instanceof OcelleButton) || !(owner instanceof OcelleTooltip)) throw new Error("Missing mounted trigger or tooltip");
+    const original = handoff.tooltipButton(button);
+    const span = owner.querySelector<HTMLSpanElement>('span[slot="description"]');
+    if (!(original?.control instanceof HTMLButtonElement) || span === null) throw new Error("Missing native description");
+    const native = original.control;
+    const references = authoredIds.split(" ").map((id) => document.getElementById(id));
+    expectDescriptionReferences(native, [...references, span]);
+
+    // Settle the actual release before staging a pending render, so its update cannot publish readiness early.
+    original.undescribe(owner, span);
+    await button.updateComplete;
+    expectDescriptionReferences(native, references);
+    const pending = { ...original, control: null as HTMLButtonElement | null };
+    handoff.publishTooltipButton(button, pending);
+    await button.updateComplete;
+    expect(span.isConnected).toBe(false);
+    expect(owner.querySelector('span[slot="description"]')).toBeNull();
+
+    // The control is available but its readiness notification has not run. Comments cannot change slot assignment.
+    pending.control = native;
+    owner.append(document.createComment("Unrelated author edit"));
+    const waiting = await read();
+    expect(owner.querySelector('span[slot="description"]'), "a released observer cannot repair the span").toBeNull();
+    expect(axDescription(waiting)).toEqual(customButton(authored));
+    expectDescriptionReferences(native, references);
+
+    handoff.publishTooltipButton(button, pending);
+    await button.updateComplete;
+    const restored = owner.querySelector<HTMLSpanElement>('span[slot="description"]');
+    expect(restored).not.toBeNull();
+    expect(restored).not.toBe(span);
+    expectDescriptionReferences(native, [...references, restored]);
+    expect(axDescription(await read())).toEqual(customButton(`${authored} ${tooltipText}`));
+  });
+
+  it("releases only a replaced capability when the native button and exact span stay the same", async () => {
+    expect(handoff).toBeDefined();
+    if (handoff === undefined) return;
+
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup())));
+    const button = document.getElementById(buttonId);
+    const owner = document.getElementById(tooltipId);
+    if (!(button instanceof OcelleButton) || !(owner instanceof OcelleTooltip)) throw new Error("Missing mounted trigger or tooltip");
+    const state = readiness(button);
+    const span = owner.querySelector<HTMLSpanElement>('span[slot="description"]');
+    const native = state?.capability.control;
+    if (state === undefined || span === null || !(native instanceof HTMLButtonElement)) throw new Error("Missing native description");
+    const references = [...authoredIds.split(" ").map((id) => document.getElementById(id)), span];
+    expectDescriptionReferences(native, references);
+    const [refresh] = state.callbacks;
+    if (refresh === undefined) throw new Error("Missing active subscription");
+    refresh();
+    expect(button.isUpdatePending, "refreshing the same capability retains its exact contribution").toBe(false);
+
+    // Re-offering the same pair alone is a no-op. Only a release of the original pair schedules the first update.
+    handoff.publishTooltipButton(button, { ...state.capability });
+    expect(button.isUpdatePending, "a different capability releases the previous pair").toBe(true);
+    await button.updateComplete;
+    expect(owner.querySelector('span[slot="description"]')).toBe(span);
+    expectDescriptionReferences(native, references);
+    expect(axDescription(await read())).toEqual(customButton(`${authored} ${tooltipText}`));
+  });
+
   it("releases a button description when readiness points into another live button shadow and accepts the original again", async () => {
-    const modules = import.meta.glob<typeof import("../src/tooltip-button.ts")>("../src/tooltip-button.ts", { eager: true });
-    const handoff = modules["../src/tooltip-button.ts"];
     expect(handoff).toBeDefined();
     if (handoff === undefined) return;
 

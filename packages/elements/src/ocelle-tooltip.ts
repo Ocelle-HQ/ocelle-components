@@ -14,6 +14,7 @@ import { define } from "./define.ts";
 import { deepActive } from "./focusable.ts";
 import { tooltipButton, watchTooltipButton } from "./tooltip-button.ts";
 import type { TooltipButton } from "./tooltip-button.ts";
+import { ownsDescription } from "./tooltip-description.ts";
 
 type Side = "top" | "bottom" | "left" | "right";
 
@@ -34,6 +35,15 @@ function within(node: Node, ancestor: Node): boolean {
 /** The ids in `element`'s `aria-describedby`, in order. */
 function describedBy(element: Element): string[] {
   return (element.getAttribute("aria-describedby") ?? "").split(/\s/).filter((each) => each !== "");
+}
+
+/** The native button must be in the connected trigger's own shadow tree, so it too is connected. */
+function descriptionButton(trigger: HTMLElement): TooltipButton | undefined {
+  const button = tooltipButton(trigger);
+  const control = button?.control;
+  if (!(control instanceof HTMLButtonElement)) return undefined;
+  const root = control.getRootNode();
+  return root instanceof ShadowRoot && root.host === trigger ? button : undefined;
 }
 
 /** Reads a duration such as `300ms` or `0.5s` in milliseconds: 0 without a unit, NaN for no number. */
@@ -419,20 +429,16 @@ export class OcelleTooltip extends LitElement {
   }
 
   #describeButton(trigger: HTMLElement): void {
-    const root = this.getRootNode();
+    // Slot delivery may lag. Unflattened assignment proves direct parentage in this connected tooltip's tree.
     const slot = this.renderRoot.querySelector<HTMLSlotElement>("slot:not([name])");
-    // Slot delivery may lag. An unflattened slot assigns direct children in the tooltip's authored tree.
-    if (!(root instanceof Document || root instanceof ShadowRoot) || !trigger.isConnected ||
-      slot?.assignedElements()[0] !== trigger) {
+    if (slot?.assignedElements()[0] !== trigger) {
       this.#undescribe(trigger);
       return;
     }
+    const root = this.getRootNode() as Document | ShadowRoot;
     this.#watchButton(trigger);
-    const button = tooltipButton(trigger);
-    const control = button?.control;
-    const nativeRoot = control?.getRootNode();
-    if (button === undefined || !(control instanceof HTMLButtonElement) || !control.isConnected ||
-      !(nativeRoot instanceof ShadowRoot) || nativeRoot.host !== trigger) {
+    const button = descriptionButton(trigger);
+    if (button === undefined) {
       // A pending render or an anchor can yield a native button later without another slot event.
       this.#observer.disconnect();
       this.#releaseButtonDescription();
@@ -440,8 +446,7 @@ export class OcelleTooltip extends LitElement {
       return;
     }
     const span = this.#descriptionSpan(root);
-    if (this.#span !== span || span.parentElement !== this || !span.isConnected || span.getRootNode() !== root ||
-      span.slot !== "description" || span.textContent === "") {
+    if (!ownsDescription(this, root, this.#span, span)) {
       this.#undescribe(trigger);
       return;
     }
@@ -454,7 +459,8 @@ export class OcelleTooltip extends LitElement {
   #watchButton(trigger: HTMLElement): void {
     if (this.#unwatchButton !== undefined) return;
     const stop = watchTooltipButton(trigger, () => {
-      if (this.#unwatchButton === stop && this.#trigger === trigger) this.#describe();
+      // Every trigger change unlinks first. The exact registration also distinguishes a later watch of the same host.
+      if (this.#unwatchButton === stop) this.#describe();
     });
     this.#unwatchButton = stop;
   }

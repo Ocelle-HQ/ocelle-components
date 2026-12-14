@@ -1,8 +1,7 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { OcelleTooltip } from "../src/ocelle-tooltip.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { defineTooltipStandIns, page, readTooltipComposition, tooltipFixture } from "./scenarios/tooltip.ts";
-import type { TooltipComposition } from "./scenarios/tooltip.ts";
 
 // A newly defined tag stays defined for this file. Both pending cases prepare their own live assignments before
 // the single real button import. The reverse order has its own file context.
@@ -13,15 +12,8 @@ const former = { trigger: { id: "former" }, tooltip: { id: "pending-tip" }, auth
 const replacement = { trigger: { id: "replacement" }, tooltip: former.tooltip, authors: [{ id: "next-a" }, { id: "next-b" }] };
 const nativeTrigger = { trigger: { id: "native" }, tooltip: { id: "native-tip" }, authors: [{ id: "native-a" }] };
 
-let openedWithOnlyTooltip: boolean;
-let registeredButton: boolean;
-let originalBefore: TooltipComposition;
-let originalPending: TooltipComposition;
-let formerPending: TooltipComposition;
-let replacementPending: TooltipComposition;
-
-beforeAll(async () => {
-  openedWithOnlyTooltip = customElements.get("ocelle-tooltip") === OcelleTooltip && customElements.get("ocelle-button") === undefined;
+async function prepareUpgrade() {
+  const openedWithOnlyTooltip = customElements.get("ocelle-tooltip") === OcelleTooltip && customElements.get("ocelle-button") === undefined;
   await driver.mount(page({
     text: "Keyboard shortcuts",
     trigger: '<ocelle-button id="trg" aria-label="Projects" aria-describedby="detail-a detail-b">Open</ocelle-button>',
@@ -33,23 +25,32 @@ beforeAll(async () => {
       '<ocelle-tooltip id="native-tip" text="Native supplement" describes><button id="native" aria-label="Native" aria-describedby="native-a">Native</button></ocelle-tooltip>' +
       '<span id="native-a">Native author</span>',
   }));
-  originalBefore = await readTooltipComposition(driver, original);
+  const originalBefore = await readTooltipComposition(driver, original);
   await tooltipFixture(driver, { action: "watchSlot", tooltip: original.tooltip, blockDelivery: false });
   await driver.setAttribute("tip", "describes", "");
-  originalPending = await readTooltipComposition(driver, original);
+  const originalPending = await readTooltipComposition(driver, original);
 
-  formerPending = await readTooltipComposition(driver, former);
+  const formerPending = await readTooltipComposition(driver, former);
   await tooltipFixture(driver, { action: "move", element: former.trigger, to: { id: "retired" } });
   await tooltipFixture(driver, { action: "move", element: replacement.trigger, to: former.tooltip });
-  replacementPending = await readTooltipComposition(driver, replacement);
+  const replacementPending = await readTooltipComposition(driver, replacement);
 
   const { OcelleButton } = await import("../src/ocelle-button.ts");
   await driver.setAttribute("tt", "data-ready", "");
-  registeredButton = customElements.get("ocelle-button") === OcelleButton;
-}, 20_000);
+  const registeredButton = customElements.get("ocelle-button") === OcelleButton;
+  return { openedWithOnlyTooltip, registeredButton, originalBefore, originalPending, formerPending, replacementPending } as const;
+}
+
+// Start in the first selected case. The registry cannot be reset, so all cases share the same upgrade and snapshots.
+let upgrade: ReturnType<typeof prepareUpgrade> | undefined;
+function sharedUpgrade() {
+  upgrade ??= prepareUpgrade();
+  return upgrade;
+}
 
 describe("ocelle-tooltip defined before ocelle-button", { timeout: 15_000 }, () => {
   it("attaches to the same directly assigned button after real definition and render and restores the author descriptions on unlink", async () => {
+    const { openedWithOnlyTooltip, registeredButton, originalBefore, originalPending } = await sharedUpgrade();
     const ready = await readTooltipComposition(driver, original);
     await driver.setAttribute("tip", "describes", null);
     const unlinked = await readTooltipComposition(driver, original);
@@ -101,6 +102,7 @@ describe("ocelle-tooltip defined before ocelle-button", { timeout: 15_000 }, () 
   });
 
   it("refuses obsolete readiness for a replaced pending button and describes only the current direct assignment", async () => {
+    const { formerPending, replacementPending } = await sharedUpgrade();
     const retired = await readTooltipComposition(driver, former);
     const current = await readTooltipComposition(driver, replacement);
 
@@ -143,6 +145,7 @@ describe("ocelle-tooltip defined before ocelle-button", { timeout: 15_000 }, () 
   });
 
   it("retains the native trigger's authored description and exact supplemental node through unlink", async () => {
+    await sharedUpgrade();
     const attached = await readTooltipComposition(driver, nativeTrigger);
     await driver.setAttribute("native-tip", "describes", null);
     const unlinked = await readTooltipComposition(driver, nativeTrigger);
