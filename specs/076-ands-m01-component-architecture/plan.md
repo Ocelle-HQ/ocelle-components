@@ -77,11 +77,11 @@ packages/elements/
 │   │   ├── molecules/…  organisms/…  templates/…
 │   ├── shared/                                 # define.ts, control.ts, focusable.ts,
 │   │                                           # form-control.ts, icons.ts, internals.ts, …
-│   ├── index.ts                                # root barrel, code-point order, registration
+│   ├── index.ts                                # root barrel, current export order (registration), define side effects
 │   └── browser.ts                              # imports ./index.ts (unchanged)
 ├── architecture/
 │   ├── inventory.json                          # generated: elements, layers, files, edges
-│   ├── public-api-baseline.json                # committed: pre-migration barrel exports (R-05/R7 authority)
+│   ├── public-api-baseline.json                # committed: pre-migration per-module export surfaces (R-05/R7 authority)
 │   └── rationale.md                            # authored: ambiguous calls, families, same-layer, known conflicts
 ├── test/                                       # shared drivers, fixtures, node/build/browser
 │                                               # and browser-file suites (package-level, not owned)
@@ -98,6 +98,7 @@ gates/
 ├── bin/story-evidence.ts                       # implementationStoryPath regex widened for component stories
 ├── plants/architecture/                        # violation + error + pass plants per rule
 ├── plants/mutation/                            # + rename-delta moved-file plant (R-09 proof)
+├── plants/manifest/                            # 10 plant trees re-treed to the nested src/components layout (R-08)
 ├── gates.json                                  # + architecture entry (18 → 19)
 ├── lib/plant-repo.ts                           # elementFiles += packages/elements/architecture
 ├── lib/registry.ts                             # fr020 list + architecture

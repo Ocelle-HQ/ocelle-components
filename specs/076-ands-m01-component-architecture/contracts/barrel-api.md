@@ -2,17 +2,17 @@
 
 ## Component barrel (`src/components/<layer>/<tag>/index.ts`)
 
-Exports exactly the component's public member set as it is exported today: the CEM-declared element class plus the component's public types from the frozen pre-migration barrel baseline (R-05; the CEM and `exports` map declare only classes and entry points, so the committed baseline `architecture/public-api-baseline.json` is the type-surface authority). Nothing else:
+Exports exactly the component's public member set as it is exported today: the CEM-declared element class plus the component's public types from the frozen pre-migration per-module export-surface baseline (R-05; the CEM lacks the 7 root-barrel types and the root barrel re-exports only 9 of the canvas module's 11 public types, so the committed baseline `architecture/public-api-baseline.json` — what `dist/<tag>.js` exports today — is the type-surface authority). Nothing else:
 
 - no internal helpers, no `define` plumbing, no stylesheet import unless a consumer-visible contract needs it (styles are imported by the implementation module, not the barrel, unless today's public entry already does);
 - no re-export of another component's members (cross-component use goes through the target's barrel only, and only for declared edges, R-04/R-05);
-- existing public types stay public where applicable (FR-002); types the root barrel exports today (e.g. `AppShellTier`, `BreadcrumbItem`, icon unions) remain exported from the root barrel in code-point order.
+- existing public types stay public where applicable (FR-002); types the root barrel exports today (e.g. `AppShellTier`, `BreadcrumbItem`, icon unions) remain exported from the root barrel in the file's current export order (registration order, per the header history).
 
 The gate's R7 finding names the barrel and each differing member; there is no exemption list.
 
 ## Root barrel (`src/index.ts`)
 
-Unchanged contract: importing it defines every element (registration side effects via each element module's guarded `define`) and exports every element class and public type in code-point order of name (the file header comment's history grows one sentence naming this mission's move). The measurement modules, overlay base, form-control base and icon drawing stay unexported (today's `stripInternal`/non-export set is preserved).
+Unchanged contract: importing it defines every element (registration side effects via each element module's guarded `define`) and exports every element class and public type in the file's current export order (registration order, per the header history — not code-point order; the file header comment's history grows one sentence naming this mission's move). The measurement modules, overlay base, form-control base and icon drawing stay unexported (today's `stripInternal`/non-export set is preserved).
 
 ## Browser entry (`src/browser.ts`)
 

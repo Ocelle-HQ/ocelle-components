@@ -11,7 +11,7 @@ One custom element. Identity: its tag (`ocelle-<name>`), which is also its direc
 - **layer** — exactly one Layer (classification record, FR-007).
 - **directory** — `src/components/<layer>/<tag>/`.
 - **files** — implementation `<tag>.ts`, styles `<tag>.styles.ts` (where element-owned styles exist), element-owned tests/scenarios/stories with existing suffixes, barrel `index.ts`.
-- **publicMembers** — the CEM-declared element class plus the component's public types from the frozen pre-migration barrel baseline `architecture/public-api-baseline.json` (R-05); the barrel must equal this set.
+- **publicMembers** — the CEM-declared element class plus the component's public types from the frozen pre-migration export-surface baseline `architecture/public-api-baseline.json` (what `dist/<tag>.js` exports today, R-05); the barrel must equal this set.
 - **entryPoints** — the package export subpath `./<tag>.js` and the root barrel re-export (FR-013).
 - **registration** — the guarded `define()` side effect at module end (unchanged semantics).
 
@@ -29,7 +29,7 @@ One row per Component in `packages/elements/architecture/inventory.json` (genera
 |---|---|
 | `tag`, `layer`, `dir` | identity and placement |
 | `owned` | files under the component directory, with owner disposition (component / shared-kept) |
-| `publicMembers` | derived from CEM-declared classes + the frozen barrel baseline (R-05) |
+| `publicMembers` | derived from CEM-declared classes + the frozen export-surface baseline (R-05) |
 | `imports` | resolved module edges: kind `implementation` \| `registration`, target component tag or shared path |
 | `declaredEdges` | permitted cross-component edges with kind and justification (R-04) |
 | `composition` | consumer-provided slots / host-provided content notes where composition is not an import (R-04) |

@@ -1,6 +1,6 @@
 # Contract: component inventory (`packages/elements/architecture/`)
 
-Two artifacts, one authority split: generated facts are derived; authored intent lives beside them. A third committed artifact, `packages/elements/architecture/public-api-baseline.json` — the pre-migration root barrel's per-component export list (classes + types) — is the frozen type-surface authority for R-05/R7 (the CEM and `exports` map declare only classes and entry points); it is baseline evidence, regenerated only with an operator-visible diff.
+Two artifacts, one authority split: generated facts are derived; authored intent lives beside them. A third committed artifact, `packages/elements/architecture/public-api-baseline.json` — each entry module's pre-migration export surface (what `dist/<tag>.js` exports today: the classes plus the module's non-`@internal` public types) — is the frozen type-surface authority for R-05/R7 (the CEM lacks the 7 root-barrel types and the root barrel drops 2 of the canvas module's 11 public types, so neither covers the full surface alone); it is baseline evidence, regenerated only with an operator-visible diff.
 
 ## `inventory.json` (generated)
 

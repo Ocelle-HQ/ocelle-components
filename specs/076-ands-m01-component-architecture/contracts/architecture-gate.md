@@ -22,7 +22,7 @@ Follows the repository gate CLI contract (specs/001-repository-foundation/contra
 | R4 | `cycle` | no directed cycle among components (including via shared modules) | the cycle's member tags in order |
 | R5 | `undeclared-edge` | every cross-component edge is declared in the inventory with kind + justification; same-layer edges always require declaration | the edge and the missing/insufficient declaration |
 | R6 | `shared-boundary` | `src/shared/**` imports no component; shared modules are not used to route an upward dependency | the importing shared path and the component target |
-| R7 | `barrel` | each component barrel's export set equals its CEM-declared class plus the frozen pre-migration barrel baseline's public members (`architecture/public-api-baseline.json`, R-05) | the barrel path and the differing member names |
+| R7 | `barrel` | each component barrel's export set equals its CEM-declared class plus the frozen pre-migration export-surface baseline's public members (`architecture/public-api-baseline.json`, R-05) | the barrel path and the differing member names |
 | R8 | `inventory` | `architecture/inventory.json` is complete and consistent: every exported element exactly once, every tracked source file owned, layers match directory placement, generated data matches the tree (stale inventory is a finding) | the missing/duplicate/stale record |
 
 ## Plants (gates/plants/architecture/, repo-tree form)
