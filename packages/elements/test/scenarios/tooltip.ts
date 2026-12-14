@@ -65,7 +65,9 @@ export type CompositionFixtureCommand =
   | { readonly action: "watchSlot"; readonly tooltip: CompositionElement; readonly blockDelivery: boolean }
   | { readonly action: "unwatchSlot"; readonly tooltip: CompositionElement };
 
+type Interruption = "cancel" | "toggle" | "escape";
 type HelpCommand =
+  | { readonly action: "interrupt"; readonly when: Interruption }
   | { readonly action: "observeHelp"; readonly trigger: CompositionElement; readonly tooltip: CompositionElement; readonly disable: "pending" | "opening" | null }
   | { readonly action: "readHelp" };
 
@@ -489,6 +491,24 @@ export function defineTooltipStandIns(): void {
 
     return (command: CompositionFixtureCommand | CompositionRead | HelpCommand): CompositionSnapshot | HelpSample | null => {
       switch (command.action) {
+        case "interrupt": {
+          const bubble = bubbleOf("tip");
+          if (!(bubble instanceof HTMLElement)) throw new Error("Missing tooltip bubble");
+          const controller = subscriptions.get(standIn);
+          if (!controller) throw new Error("Missing interaction observation");
+          const once = { once: true, signal: controller.signal };
+          if (command.when === "cancel") {
+            bubble.addEventListener("beforetoggle", (event) => { event.preventDefault(); }, once);
+          } else if (command.when === "toggle") {
+            bubble.addEventListener("toggle", () => { bubble.hidePopover(); }, once);
+          } else {
+            // Close during capture, before the tooltip sees the same trusted Escape and before any further frame.
+            window.addEventListener("keydown", (event) => {
+              if (event.key === "Escape") bubble.hidePopover();
+            }, { ...once, capture: true });
+          }
+          break;
+        }
         case "observeHelp":
           sampleHelp = observeHelp(command);
           break;
@@ -2503,6 +2523,49 @@ function refusedHelp(owner: boolean): TooltipScenario {
   });
 }
 
+function interruptedHelp(when: Interruption, owner = false): TooltipScenario {
+  const reason = when === "cancel" ? "cancelled opening" : when === "toggle" ? "immediate toggle close" : "close during Escape capture";
+  const context = owner ? "the painted owner" : "the document";
+  return row(`Button help — ${reason} leaves Escape with ${context} and permits re-entry`, async (driver) => {
+    await mountHelp(driver, true, { owner });
+    const current = async () => {
+      if (!owner) return null;
+      const sample = await readTooltipComposition(driver, { trigger: { id: "current" }, tooltip: { id: "owner" } });
+      return [sample.native?.focused, sample.tooltip?.bubble.painted];
+    };
+    if (owner) await driver.inputPress("Tab");
+    const before = await current();
+    await tip(driver, { op: "composition", command: { action: "interrupt", when } });
+    // Hover keeps the established owner's keyboard focus. A lone attempt uses real Tab.
+    if (owner || when === "escape") await hoverHelp(driver, await helpSample(driver));
+    else await driver.inputPress("Tab");
+    const attempted = await helpSample(driver);
+    const retained = await current();
+    await driver.inputPress("Escape");
+    const dismissed = await helpSample(driver);
+    const after = await current();
+    if (owner || when === "escape") await driver.pointer([rest]);
+    else await driver.inputPress("Tab", { shift: true });
+    await driver.inputPress("Tab");
+    const again = await helpSample(driver);
+    await driver.inputPress("Escape");
+    const final = await helpSample(driver);
+    return {
+      owner: [before, retained, after],
+      arrival: [attempted.entries, attempted.focuses, attempted.focused, attempted.disabled],
+      attempt: [visibility(attempted), attempted.toggles],
+      dismissal: [visibility(dismissed), dismissed.escapes, dismissed.delivered, dismissed.toggles],
+      retry: [again.focused, visibility(again), visibility(final), final.escapes, final.delivered],
+    };
+  }, {
+    owner: owner ? [[true, true], [true, true], [true, false]] : [null, null, null],
+    arrival: owner || when === "escape" ? [1, 0, false, false] : [0, 1, true, false],
+    attempt: [when === "escape" ? "shown" : "hidden", when === "toggle" ? ["open", "closed"] : ["open"]],
+    dismissal: ["hidden", 1, owner ? 0 : 1, when === "cancel" ? ["open"] : ["open", "closed"]],
+    retry: [true, "shown", "hidden", 2, owner ? 0 : 1],
+  });
+}
+
 export const tooltipButtonInteractions: readonly TooltipScenario[] = [
   ...[false, true].flatMap((describes) => {
     const label = describes ? "describes" : "default";
@@ -2526,4 +2589,8 @@ export const tooltipButtonInteractions: readonly TooltipScenario[] = [
       hidden: [visibility(closed), closed.paintedAt], escape: [after.escapes, after.delivered],
     };
   }, { reached: [1, true, ["open", "closed"], true], hidden: ["hidden", null], escape: [1, 1] }),
+];
+
+export const interruptedOpenings: readonly TooltipScenario[] = [
+  interruptedHelp("cancel", true), interruptedHelp("cancel"), interruptedHelp("toggle"), interruptedHelp("escape"),
 ];
