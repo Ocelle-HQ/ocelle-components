@@ -748,7 +748,7 @@ describe("custom clip input before browser serialization", () => {
     ["rect", { width: "120", height: "0" }],
     ["polygon", {}],
     ["path", {}],
-  ] as const)("distinguishes empty %s geometry from an unsupported definition", async (tag, attributes) => {
+  ] as const)("distinguishes empty %s geometry from an unsupported definition (case %#)", async (tag, attributes) => {
     const { readCanvasCustomClip } = await import("../src/workflow-canvas-custom-clip.ts");
     const { pane, map } = viewportFixture(400, 300);
     const definition = document.createElementNS(svg, "clipPath");
