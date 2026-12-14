@@ -1,7 +1,7 @@
 name: Tooltip interaction phase verification
 on:
   push:
-    branches: ['ci/064-interaction-8c3e4fa2b']
+    branches: ['ci/064-interaction-e614c1594']
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 8c3e4fa2bc6170bbb833d1725bae10ce3559e6d9
+          ref: e614c1594f1a8aea83aa6fa7e1abe96584040db9
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
