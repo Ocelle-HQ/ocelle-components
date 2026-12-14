@@ -711,6 +711,146 @@ afterEach(() => {
   svgClipRule = undefined;
 });
 
+describe("CSS path outlines in the rendered viewport", () => {
+  it.each([
+    ["rotated long arc", "M100 155 A105 65 30 1 1 235 175 Z", 240, 130, 100, 30],
+    ["same arc in reverse", "M235 175 A105 65 30 1 0 100 155 Z", 70, 80, 270, 160],
+    ["radii expanded to span the chord", "M52 138 A35 22 -25 0 1 248 138 V255 H52 Z", 180, 70, 110, 70],
+    ["zero horizontal radius", "M30 30 A0 50 25 0 1 280 160 V270 H30 Z", 40, 50, 230, 80],
+    ["zero vertical radius", "M30 30 A80 0 0 0 1 280 160 V270 H30 Z", 40, 50, 230, 80],
+    ["coincident arc endpoints", "M30 30 A40 20 60 1 1 30 30 H270 V270 H30 Z", 40, 40, 280, 40],
+    ["scientific coordinates", "M2e-9 40.5 H260.25 V250.5 H2e-9 Z", 10, 50, 10, 30],
+    ["first implicit close", "M30 60 H130 V240 H30 M170 60 H270 V240 H170", 40, 70, 150, 70],
+    ["last implicit close", "M30 60 H130 V240 H30 M170 60 H270 V240 H170", 180, 70, 150, 70],
+  ] as const)("matches native hit testing for %s", async (_name, data, x, y, outsideX, outsideY) => {
+    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { pane, map } = viewportFixture(400, 300);
+    const { left, top } = pane.getBoundingClientRect();
+    const at = (u: number, v: number) => ({
+      left: left + u - 2, right: left + u + 2, top: top + v - 2, bottom: top + v + 2,
+    });
+    const outlines = [at(x, y), at(outsideX, outsideY)];
+    const painted = () => outlines.map((box) => corners(box).map(([px, py]) => pane.contains(document.elementFromPoint(px, py))));
+    const visible = [true, true, true, true];
+    expect(painted()).toEqual([visible, visible]);
+    pane.style.clipPath = `path("${data}")`;
+    expect(painted()).toEqual([visible, [false, false, false, false]]);
+    const clip = canvasClipping(map);
+    expect(clip.hasCustomClip).toBe(true);
+    expect(outlines.map((box) => clip.containsCustomOutline(box))).toEqual([true, false]);
+  });
+
+  it("admits the final allowed path segment and rejects additional segments even when the paint is unchanged", async () => {
+    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { pane, map } = viewportFixture(400, 300);
+    const { left, top } = pane.getBoundingClientRect();
+    const outline = { left: left + 40, right: left + 60, top: top + 40, bottom: top + 60 };
+    const proofs = [125, 126].map((count) => {
+      // Each horizontal step is one edge. The remaining three sides include the closing edge.
+      pane.style.clipPath = `path("M10 10 ${"h2 ".repeat(count)}V200 H10 Z")`;
+      expect(corners(outline).map(([x, y]) => pane.contains(document.elementFromPoint(x, y))))
+        .toEqual([true, true, true, true]);
+      const clip = canvasClipping(map);
+      expect(clip.hasCustomClip).toBe(true);
+      return clip.containsCustomOutline(outline);
+    });
+    expect(proofs).toEqual([true, false]);
+  });
+
+  it.each([
+    ["quadratic minimum", "M400 200 Q500 -100 600 200", 50, false],
+    ["cubic with a linear derivative", "M400 200 C440 0 560 0 600 200", 50, false],
+    ["asymmetric cubic", "M400 200 C430 -180 540 170 600 200", 25, false],
+    ["descending turn", "M400 160 C460 400 550 -240 600 130", 10, false],
+    ["separated double turn", "M400 160 C460 -180 550 420 600 130", 20, true],
+    ["long rotated arc", "M400 160 A120 95 30 1 1 600 150", 10, false],
+  ] as const)("distinguishes a remote strip across a %s from a clear strip", async (_name, curve, y, clear) => {
+    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { pane, map } = viewportFixture(400, 300);
+    const { left, top } = pane.getBoundingClientRect();
+    const outline = { left: left + 58, top: top + 58, right: left + 62, bottom: top + 62 };
+    // Only the remote contour and the horizontal strip can intersect.
+    // The square around the visible outline stays fixed in every frame.
+    const proofs = [-200, y, 240].map((height) => {
+      pane.style.clipPath = `path("M20 20H120V120H20Z ${curve} V380 H400 Z M280 ${String(height)} h420 v2 H280 Z")`;
+      expect(pane.contains(document.elementFromPoint(left + 60, top + 60))).toBe(true);
+      const clip = canvasClipping(map);
+      expect(clip.hasCustomClip).toBe(true);
+      return clip.containsCustomOutline(outline);
+    });
+    expect(proofs).toEqual([true, clear, false]);
+  });
+
+  it.each([
+    ["straight continuation", "l-77 -21 L500 350 L500 280", true],
+    ["concave return", "l80 0 L500 350 L540 269", true],
+    ["crossing return", "l80 0 L500 350 L521 123", false],
+    ["closing retrace from the left", "l-21 77 L500 350 L500 120", false],
+    ["closing retrace from the right", "l80 0 L500 350 L500 120", false],
+  ] as const)("checks the entire second contour for a %s", async (_name, sides, simple) => {
+    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { pane, map } = viewportFixture(400, 300);
+    const { left, top } = pane.getBoundingClientRect();
+    pane.style.clipPath = `path("M20 20 H120 V120 H20 Z M500 200 ${sides} Z")`;
+    expect(pane.contains(document.elementFromPoint(left + 60, top + 60))).toBe(true);
+    const clip = canvasClipping(map);
+    expect(clip.hasCustomClip).toBe(true);
+    expect(clip.containsCustomOutline({ left: left + 58, top: top + 58, right: left + 62, bottom: top + 62 }))
+      .toBe(simple);
+  });
+
+  it("keeps the contour comparison bounded even with fewer than 128 commands", async () => {
+    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { pane, map } = viewportFixture(400, 300);
+    const { left, top } = pane.getBoundingClientRect();
+    // Every quadratic adds two monotone pieces. The second contour alone needs
+    // more than 12,000 pair comparisons at 80 curves and fewer than 4,000 at 40.
+    const proofs = [40, 80].map((count) => {
+      pane.style.clipPath = `path("M20 20 H120 V120 H20 Z M400 100 ${"q5 -20 10 0 ".repeat(count)} V240 H400 Z")`;
+      expect(pane.contains(document.elementFromPoint(left + 60, top + 60))).toBe(true);
+      const clip = canvasClipping(map);
+      expect(clip.hasCustomClip).toBe(true);
+      return clip.containsCustomOutline({ left: left + 58, top: top + 58, right: left + 62, bottom: top + 62 });
+    });
+    expect(proofs).toEqual([true, false]);
+  });
+
+  it("checks the serialized path budget before accepting a visible square", async () => {
+    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { pane, map } = viewportFixture(400, 300);
+    const { left, top } = pane.getBoundingClientRect();
+    // Moves without drawing leave the outline and segment count unchanged.
+    const outcomes = [12345, 123456].map((coordinate) => {
+      const moves = "M0 0 ".repeat(1994);
+      pane.style.clipPath = `path("${moves}M${String(coordinate)} 0 M20 20 H120 V120 H20 Z")`;
+      const serialized = getComputedStyle(pane).clipPath;
+      expect(serialized).toMatch(/^path\("/);
+      expect(pane.contains(document.elementFromPoint(left + 60, top + 60))).toBe(true);
+      const proof = canvasClipping(map).containsCustomOutline({ left: left + 50, top: top + 50, right: left + 70, bottom: top + 70 });
+      return [serialized.length - 'path("")'.length, proof];
+    });
+    expect(outcomes).toEqual([[12_000, true], [12_001, false]]);
+  });
+
+  it.each([
+    ["unused coordinate", "M9000000 0", "M10000000 0"],
+    ["narrow triangle", "M0 0 H0.001 V0.001 Z", "M0 0 H0.0001 V0.0001 Z"],
+    ["long nearly flat triangle", "M0 0 H9000000 V0.00001 Z", "M0 0 H9000000 V0.0000005 Z"],
+  ] as const)("withholds proof outside the numerical bounds for a %s", async (_name, admitted, rejected) => {
+    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { pane, map } = viewportFixture(400, 300);
+    const { left, top } = pane.getBoundingClientRect();
+    const proofs = [admitted, rejected].map((extra) => {
+      pane.style.clipPath = `path("${extra} M20 20 H120 V120 H20 Z")`;
+      expect(pane.contains(document.elementFromPoint(left + 60, top + 60))).toBe(true);
+      const clip = canvasClipping(map);
+      expect(clip.hasCustomClip).toBe(true);
+      return clip.containsCustomOutline({ left: left + 50, top: top + 50, right: left + 70, bottom: top + 70 });
+    });
+    expect(proofs).toEqual([true, false]);
+  });
+});
+
 describe("custom host outline geometry", () => {
   it.each(["quadratic", "nonconvex"] as const)("rejects a %s notch although four corners and the center still paint", async (kind) => {
     const fixture = await customPaneFixture();
