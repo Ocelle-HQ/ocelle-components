@@ -65,9 +65,9 @@ function treeEntries() {
     return {entry:line,path:line.slice(i+1),regular:/^100(644|755) blob [0-9a-f]{40}\t/.test(line)};
   });
 }
-function snapshot(stage) {
+function snapshot(stage,requireClean=true) {
   must(["spec","plan","tasks","execution"].includes(stage),"unknown snapshot stage");
-  clean();
+  if(requireClean)clean();
   const head=git("rev-parse","HEAD").trim(), all=treeEntries();
   const inside=all.filter(e=>e.path.startsWith(feature+"/"));
   const source=all.filter(e=>!e.path.startsWith(feature+"/")).map(e=>e.entry);
@@ -164,6 +164,12 @@ function main() {
     }
     case "plan-status": return planStatus(argument==="--final");
     case "execution-status": return executionStatus(argument==="--final");
+    case "entry": {
+      if(feature.startsWith("ops/"))return {applicable:false,reason:"bounded op; existing op approval applies"};
+      const started=entries(pathOf("reviews")).some(name=>/^phase-\d+$/.test(name)&&existsSync(resolve(root,pathOf("reviews/"+name+"/base.sha"))));
+      if(started)return {applicable:false,reason:"implementation already started; existing phase review applies"};
+      return {...executionStatus(true),applicable:true};
+    }
     default: throw new Error("unknown mode: "+String(mode));
   }
 }
@@ -177,9 +183,7 @@ function snapshotBeforeReview(input) {
     ...git("ls-files","--others","--exclude-standard","-z").split("\0")
   ].filter(Boolean);
   if(paths.some(p=>!p.startsWith(dir+"/lens-")||!p.endsWith(".yaml")||p.slice(dir.length+1).includes("/")))return false;
-  const all=treeEntries(), sourceDigest=hash(all.filter(e=>!e.path.startsWith(feature+"/")).map(e=>e.entry));
-  const artifacts=all.filter(e=>input.files.includes(e.path)).map(e=>e.entry);
-  return hash({schema:"ocelle-design-input/v1",stage:"plan",feature,sourceDigest,artifacts,upstream:upstream()})===input.digest;
+  return snapshot("plan",false).digest===input.digest;
 }
 try { console.log(JSON.stringify(main())); }
 catch(error) { console.error("design-evidence: "+(error instanceof Error?error.message:String(error)));process.exitCode=2; }
