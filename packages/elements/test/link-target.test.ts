@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { navigationTarget } from "../src/link-target.ts";
+import { navigationTarget } from "../src/shared/link-target.ts";
 
 // The link's navigation decision (014 FR-047; research.md R-08; data-model.md § Link state; T092), plain cases with no
 // DOM, in the in-process `elements` project that the elements Stryker configuration runs (R-13).

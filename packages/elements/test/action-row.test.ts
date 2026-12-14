@@ -175,7 +175,7 @@ describe("ocelle-action-row's link mode", () => {
   });
 });
 
-// The host guard (FR-001; plan decision 23; src/control.ts `guardHost`): a click dispatched on the host itself does
+// The host guard (FR-001; plan decision 23; src/shared/control.ts `guardHost`): a click dispatched on the host itself does
 // not pass through the inner control, so the row stops it and dispatches no activate event, while its own `click()`
 // passes through the inner control and activates it. In process only: the driver dispatches no synthetic event.
 describe("ocelle-action-row's host guard", () => {

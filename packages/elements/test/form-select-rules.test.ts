@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { afterTask } from "../src/live.ts";
+import { afterTask } from "../src/shared/live.ts";
 import { OcelleFormSelect } from "../src/ocelle-form-select.ts";
 
 // The select's rules one at a time (specs/010-feedback-forms FR-021, FR-024, FR-031; research.md R-07; data-model.md

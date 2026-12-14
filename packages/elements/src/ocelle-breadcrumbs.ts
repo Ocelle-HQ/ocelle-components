@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
-import { linkHref } from "./control.ts";
-import { define } from "./define.ts";
-import { accessibleName } from "./naming.ts";
+import { linkHref } from "./shared/control.ts";
+import { define } from "./shared/define.ts";
+import { accessibleName } from "./shared/naming.ts";
 
 export interface BreadcrumbItem {
   readonly label: string;

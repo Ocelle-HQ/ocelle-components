@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { define } from "./define.ts";
+import { define } from "./shared/define.ts";
 
 /** A host-supplied step in display order. */
 export interface StepIndicatorStep {

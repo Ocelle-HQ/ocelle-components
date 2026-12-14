@@ -1,14 +1,14 @@
 // `ocelle-scroller` (009 FR-001 to FR-011, FR-030; contracts/elements.md § `ocelle-scroller`; research.md R-01 to
 // R-07): a horizontal strip of slotted content in one box that scrolls in the inline direction only, a tab stop and a
 // named `group` only while it overflows, with the fades, arrow keys, focus clearance and focus handover of the
-// overflow-region module, which carries all of that behaviour (src/overflow-region.ts). The element renders the
+// overflow-region module, which carries all of that behaviour (src/shared/overflow-region.ts). The element renders the
 // module's structure, adds the module's stylesheet to its own and passes its `label`; a host `aria-label` is observed,
 // so the module reads it, and a blank one counts as absent. Importing this module defines `ocelle-scroller` and no
 // other element.
 import { LitElement, css, html } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { define } from "./define.ts";
-import { OverflowRegion, overflowRegionStyles } from "./overflow-region.ts";
+import { define } from "./shared/define.ts";
+import { OverflowRegion, overflowRegionStyles } from "./shared/overflow-region.ts";
 
 /**
  * A horizontal strip that scrolls in the inline direction and is a tab stop and a named group only while it overflows.

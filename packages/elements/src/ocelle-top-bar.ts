@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
-import { define } from "./define.ts";
-import { accessibleName } from "./naming.ts";
-import { SlotState } from "./slot-state.ts";
+import { define } from "./shared/define.ts";
+import { accessibleName } from "./shared/naming.ts";
+import { SlotState } from "./shared/slot-state.ts";
 import "./ocelle-brand-mark.ts";
 import "./ocelle-icon.ts";
 

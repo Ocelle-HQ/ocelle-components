@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import "../src/ocelle-dialog.ts";
 import "../src/ocelle-drawer.ts";
-import { walk } from "../src/focusable.ts";
+import { walk } from "../src/shared/focusable.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { defineDialogStandIns, focusClose, presses, state } from "./scenarios/dialog.ts";
 

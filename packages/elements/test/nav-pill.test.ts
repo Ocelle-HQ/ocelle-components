@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import "../src/ocelle-nav-pill.ts";
 import "../src/ocelle-top-bar.ts";
-import { deepActive } from "../src/focusable.ts";
+import { deepActive } from "../src/shared/focusable.ts";
 import { inProcessDriver } from "./in-process.ts";
 
 const driver = inProcessDriver();

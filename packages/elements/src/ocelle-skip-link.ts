@@ -1,5 +1,5 @@
 import { LitElement, css, html } from "lit";
-import { define } from "./define.ts";
+import { define } from "./shared/define.ts";
 
 /**
  * A keyboard shortcut to programmatically focus the start of the page content.

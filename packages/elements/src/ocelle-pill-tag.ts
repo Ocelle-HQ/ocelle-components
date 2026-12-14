@@ -74,11 +74,11 @@
 // attribute as written and the property reads the default. Importing this module defines `ocelle-pill-tag` and the
 // `ocelle-tooltip` it renders around an interactive pill's control (FR-034), and no other element.
 import { LitElement, css, html, nothing } from "lit";
-import { MovedAttributes, controlState, controlStyles, guardHost, linkHref, resolveIds } from "./control.ts";
-import { define } from "./define.ts";
-import { iconSlotStyles } from "./icon-slot.ts";
+import { MovedAttributes, controlState, controlStyles, guardHost, linkHref, resolveIds } from "./shared/control.ts";
+import { define } from "./shared/define.ts";
+import { iconSlotStyles } from "./shared/icon-slot.ts";
 import "./ocelle-tooltip.ts";
-import { statusOf } from "./status.ts";
+import { statusOf } from "./shared/status.ts";
 
 /** The host attributes an interactive pill moves onto its inner control (FR-030), in the contract's order. */
 const moved = ["aria-label", "aria-labelledby", "aria-describedby", "aria-controls", "aria-current", "aria-pressed", "title"] as const;
@@ -419,7 +419,7 @@ export class OcellePillTag extends LitElement {
   declare label: string | undefined;
 
   /**
-   * The moved host attributes (src/control.ts), held while the pill is interactive. A change of any of them resolves
+   * The moved host attributes (src/shared/control.ts), held while the pill is interactive. A change of any of them resolves
    * the references again; the update follows from the attribute callback that caused it.
    */
   readonly #moved = new MovedAttributes(this, moved, () => {

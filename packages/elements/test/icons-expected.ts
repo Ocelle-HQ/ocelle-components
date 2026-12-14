@@ -1,5 +1,5 @@
 // The expected icon drawings, written by hand (005 research.md R-07, data-model.md § Icon; PLAN-TESTABILITY-1-005):
-// never read from src/icons.ts. Each rendered `ocelle-icon` holds one `svg` with the shared attributes below and,
+// never read from src/shared/icons.ts. Each rendered `ocelle-icon` holds one `svg` with the shared attributes below and,
 // as its children in order, the shapes of its entry. The eighteen names of the set (spec US2 scenario 1, FR-017) in
 // the spec's order; the drawings are the ones measured in reviews/phase-3/spike.md: geometry within 2 to 22 on the
 // 24-unit grid (R-07), every shape kind of data-model.md § Icon used. `mirror` marks the four inline-direction icons.

@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import { OcelleWorkflowCanvas } from "../src/ocelle-workflow-canvas.ts";
-import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry, WorkflowCanvasMode, WorkflowCanvasViewportRequestDetail } from "../src/workflow-canvas-types.ts";
+import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry, WorkflowCanvasMode, WorkflowCanvasViewportRequestDetail } from "../src/shared/workflow-canvas-types.ts";
 import { inProcessDriver } from "./in-process.ts";
 
 const tag = "test-workflow-canvas-fit-geometry";

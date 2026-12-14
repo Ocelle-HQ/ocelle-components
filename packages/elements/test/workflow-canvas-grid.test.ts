@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import "../src/ocelle-workflow-canvas.ts";
-import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry } from "../src/workflow-canvas-types.ts";
+import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry } from "../src/shared/workflow-canvas-types.ts";
 import { inProcessDriver } from "./in-process.ts";
 
 const driver = inProcessDriver();

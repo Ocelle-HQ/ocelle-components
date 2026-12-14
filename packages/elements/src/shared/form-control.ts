@@ -7,7 +7,7 @@
 // external labels). The control is named by `aria-labelledby` to a `hidden` span holding the name of FR-022 and
 // described by `aria-describedby` to the description, a `hidden` span holding a host `aria-description`, and the error;
 // a referenced element that is empty adds nothing. A host-set `error` is announced politely through the announcer of
-// src/live.ts, a separate live region after the parts. Each rule a test plant changes is a protected method. Internal,
+// src/shared/live.ts, a separate live region after the parts. Each rule a test plant changes is a protected method. Internal,
 // not an entry point: not exported from index.ts or browser.ts, and its members reach the manifest through the elements
 // derived from it (scripts/manifest.ts folds them in).
 import { LitElement, css, html } from "lit";

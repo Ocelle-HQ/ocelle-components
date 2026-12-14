@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { define } from "../src/define.ts";
-import { afterTask } from "../src/live.ts";
+import { define } from "../src/shared/define.ts";
+import { afterTask } from "../src/shared/live.ts";
 import { OcelleFormInput } from "../src/ocelle-form-input.ts";
 
 // The form control's rules one at a time (specs/010-feedback-forms FR-020 to FR-030, research.md R-05, R-06,
 // data-model.md § Form control, § Error announcement transitions, § Input-only fields; T041's phase-end mutation run):
-// each test drives one rule of src/form-control.ts or src/ocelle-form-input.ts through the DOM and reads the result on
+// each test drives one rule of src/shared/form-control.ts or src/ocelle-form-input.ts through the DOM and reads the result on
 // the element's own shadow root: the error copy of its live region, the inner field's attributes and value, the hidden
 // span that names the field, and the events and submissions it causes. The scenarios of scenarios/form-input.ts
 // measure the same rules through the accessibility tree and the capture, where a rule whose effect the tree does not

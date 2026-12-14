@@ -9,7 +9,7 @@
 // attribute or event, its metadata and origin come from the nearest declaration.
 // Every element declaration states its slots, events, CSS parts and CSS custom
 // properties, empty when it has none (FR-007); `IconName` in a type is expanded to the union of the icon names, read
-// from the `IconName` type of src/icons.ts (US1-11); modules are ordered by path, by code point; members and attributes
+// from the `IconName` type of src/shared/icons.ts (US1-11); modules are ordered by path, by code point; members and attributes
 // that are not public are dropped, and so are the observed `aria-label`, `role`, `hidden`, `form`, `aria-invalid`,
 // `aria-required`, `aria-disabled` and `aria-description` attributes, standard attributes and not members (FR-034;
 // specs/010-feedback-forms FR-034), unless the element declares one with a description (012 research.md R-15: the
@@ -205,7 +205,7 @@ export function normalise(raw: Manifest, names: readonly string[], exists: (sour
 }
 
 /**
- * The string literals of the `IconName` type alias in the text of src/icons.ts, in order (a union of them, or one);
+ * The string literals of the `IconName` type alias in the text of src/shared/icons.ts, in order (a union of them, or one);
  * none without the alias.
  */
 export function iconNames(text: string): string[] {
@@ -436,7 +436,7 @@ export function generate(root: string): Promise<Manifest> {
     if (sources.length === 0) throw new Error(`no element module ${packageDir}/src/ocelle-*.ts or ${packageDir}/src/components/**/<tag>.ts under ${root}`);
     const analysed = create({ modules: sources, plugins: [...litPlugin(), provenance] });
     const modules = list(analysed.modules).filter(({ path }) => isElementModule(path));
-    const icons = join(pkg, "src", iconsFile);
+    const icons = join(pkg, "src", "shared", iconsFile);
     return normalise({ ...analysed, modules }, existsSync(icons) ? iconNames(readFileSync(icons, "utf8")) : [], (source) => existsSync(join(pkg, source)));
   });
 }

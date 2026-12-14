@@ -12,11 +12,11 @@
 // host not raised), so a hovered neighbour's fill never covers it; the `icon` slot follows the slot convention. No
 // transition or animation. Importing this module defines `ocelle-tab` and no other element.
 import { LitElement, css, html } from "lit";
-import { define } from "./define.ts";
-import { iconSlotStyles } from "./icon-slot.ts";
-import { SelectionIconName } from "./selection-icon-name.ts";
-import { attachInternalsTo } from "./internals.ts";
-import { childValue } from "./selection.ts";
+import { define } from "./shared/define.ts";
+import { iconSlotStyles } from "./shared/icon-slot.ts";
+import { SelectionIconName } from "./shared/selection-icon-name.ts";
+import { attachInternalsTo } from "./shared/internals.ts";
+import { childValue } from "./shared/selection.ts";
 
 /**
  * A tab of an `ocelle-tabs`: its content is its label, with an optional leading icon; it pairs with the panel at the

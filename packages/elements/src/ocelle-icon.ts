@@ -2,16 +2,16 @@
 // set drawn inline in its shadow root, sized by the `--ocelle-icon-size` token, painted in `currentColor`, hidden from
 // the accessibility tree unless a `label` or a host `aria-label` names it. An unknown, empty or missing name draws
 // nothing and keeps the box. The four inline-direction icons carry the class `mirror` and are mirrored under
-// right-to-left text (R-08). The drawing itself is src/icon-svg.ts's (specs/010-feedback-forms research.md R-07),
+// right-to-left text (R-08). The drawing itself is src/shared/icon-svg.ts's (specs/010-feedback-forms research.md R-07),
 // shared with `ocelle-form-select`'s indicator. Importing this module defines `ocelle-icon` and no other element.
 import { LitElement, css, nothing } from "lit";
-import { define } from "./define.ts";
-import { iconSvg } from "./icon-svg.ts";
-import { iconOf } from "./icons.ts";
-import type { IconName } from "./icons.ts";
-import { accessibleName, expose } from "./naming.ts";
+import { define } from "./shared/define.ts";
+import { iconSvg } from "./shared/icon-svg.ts";
+import { iconOf } from "./shared/icons.ts";
+import type { IconName } from "./shared/icons.ts";
+import { accessibleName, expose } from "./shared/naming.ts";
 
-export type { IconName } from "./icons.ts";
+export type { IconName } from "./shared/icons.ts";
 
 /**
  * An icon of the set, inline SVG in `currentColor` at the `--ocelle-icon-size` token, decorative unless labelled.

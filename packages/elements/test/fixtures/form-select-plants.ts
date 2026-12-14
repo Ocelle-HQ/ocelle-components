@@ -1,13 +1,13 @@
 // The select's planted defects (specs/010-feedback-forms contracts/testing.md § Plants and § Plants, Seams; research.md
 // R-07, R-09; data-model.md § Plant seams; analysis G11, U7; T052). Each plant is a class derived from
 // `ocelle-form-select`'s with one rule changed, overriding one protected member of `OcelleFormSelect` or of its base
-// class (src/form-control.ts): the option observer's setup, the indicator's static styles, the validity step. Test
+// class (src/shared/form-control.ts): the option observer's setup, the indicator's static styles, the validity step. Test
 // fixtures only, shipped in no package. test/plants.test.ts defines each under its tag in process. The protected names
 // below are the seams src/ocelle-form-select.ts declares in green; the tests run untyped (the typecheck gate runs at the
 // phase's end), so the plants load against the scaffold too. This module imports only `OcelleFormSelect` and `define`
 // (and Lit's `css` for the styles plant).
 import { css } from "lit";
-import { define } from "../../src/define.ts";
+import { define } from "../../src/shared/define.ts";
 import { OcelleFormSelect } from "../../src/ocelle-form-select.ts";
 
 /** Option mirroring: the option observer misses `characterData`, so an option's edited text is not mirrored. */

@@ -8,7 +8,7 @@ import {
   canvasViewportPoint,
   effectiveCanvasClip,
   isInsideCanvasClip,
-} from "../src/workflow-canvas-viewport.ts";
+} from "../src/shared/workflow-canvas-viewport.ts";
 
 const svg = "http://www.w3.org/2000/svg";
 const view = { x: 37, y: -23, scale: 2.5 };
@@ -233,7 +233,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("retains native convex testing when the inset uses an SVG geometry box", async () => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { map, pane } = viewportFixture(250, 170);
     const clipPath = "inset(2px 4px 75% 20px) fill-box";
     pane.style.cssText += `overflow: visible; clip-path: ${clipPath};`;
@@ -284,7 +284,7 @@ describe("workflow canvas viewport geometry", () => {
     { name: "extension before start", points: [[30, 30], [50, 50], [45, 30]], crosses: false },
     { name: "extension beyond end", points: [[-30, -30], [-5, -5], [-40, -5]], crosses: false },
   ] as const)("checks every polygon segment for an interior outline crossing at the $name", async ({ points, crosses }) => {
-    const { canvasContourCrossesOutline } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasContourCrossesOutline } = await import("../src/shared/workflow-canvas-viewport.ts");
     const [first, ...rest] = points;
     const outline = { left: 0, top: 0, right: 20, bottom: 20 };
 
@@ -453,7 +453,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("includes each bounded cross-section cell and contact of a translated diagonal edge", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const outline = { left: 0, top: 0, right: 6, bottom: 4 };
     const sections = canvasClipSections(outline, {
       bounds: { left: 10, top: 20, right: 30, bottom: 40 },
@@ -468,7 +468,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("includes each vertex contact and the closing edge of an oblique polygon", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const sections = canvasClipSections({ left: 0, top: 0, right: 6, bottom: 4 }, {
       bounds: { left: 0, top: 0, right: 50, bottom: 50 },
       contours: [[{ x: 10, y: 10 }, { x: 42, y: 14 }, { x: 24, y: 44 }]],
@@ -482,7 +482,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("retains a single outline center when both clip dimensions are an exact fit", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const sections = canvasClipSections({ left: 0, top: 0, right: 6, bottom: 4 }, {
       bounds: { left: 10, top: 20, right: 16, bottom: 24 }, contours: [], ellipses: [],
     });
@@ -496,13 +496,13 @@ describe("workflow canvas viewport geometry", () => {
     ["width", { left: 10, top: 20, right: 15, bottom: 40 }],
     ["height", { left: 10, top: 20, right: 30, bottom: 23 }],
   ] as const)("has no cross-section when the outline exceeds the clip %s", async (_axis, bounds) => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
 
     expect(canvasClipSections({ left: 0, top: 0, right: 6, bottom: 4 }, { bounds, contours: [], ellipses: [] })).toBeUndefined();
   });
 
   it("clamps the ellipse center into the rectangular domain and bounds curved row intervals", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const sections = canvasClipSections({ left: 0, top: 0, right: 6, bottom: 4 }, {
       bounds: { left: 8, top: 23, right: 17, bottom: 42 },
       contours: [],
@@ -521,7 +521,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("keeps the common row of two ellipse sections that meet at their outline boundaries", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const sections = canvasClipSections({ left: 0, top: 0, right: 4, bottom: 2 }, {
       bounds: { left: 0, top: 0, right: 30, bottom: 35 },
       contours: [],
@@ -539,7 +539,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("limits columns by the farthest corner when the ellipse center is below the map", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const sections = canvasClipSections({ left: 0, top: 0, right: 4, bottom: 2 }, {
       bounds: { left: 0, top: 10, right: 35, bottom: 20 },
       contours: [],
@@ -554,7 +554,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("rejects a rectangular domain beyond the farthest reachable rows of an ellipse", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const sections = canvasClipSections({ left: 0, top: 0, right: 4, bottom: 2 }, {
       bounds: { left: 2, top: 23, right: 30, bottom: 35 },
       contours: [],

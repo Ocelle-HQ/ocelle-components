@@ -3,7 +3,7 @@
 // `--ocelle-color-rule`, `--ocelle-radius-row` corners and the `--ocelle-color-sheet` ground, or `--ocelle-color-inset`
 // with `inset`. The host is the box: border-box, with the padding of its density, regular `--ocelle-space-7` or compact
 // `--ocelle-space-5`; inside, a flex column with the density's header-to-body gap, `--ocelle-space-2` or
-// `--ocelle-space-4`. A slot's wrapper is `display: none` while the slot is empty (src/slot-state.ts, R-03), so a card
+// `--ocelle-space-4`. A slot's wrapper is `display: none` while the slot is empty (src/shared/slot-state.ts, R-03), so a card
 // with no header has no gap. The first visible body element's block-start margin and the last one's block-end margin
 // are trimmed, a `hidden` element at an edge skipped, by normal `::slotted()` rules that a page rule beats (FR-008).
 //
@@ -11,14 +11,14 @@
 // empty or invalid `density` draws regular and is left as the page wrote it. The density's padding and gap are layout
 // rules outside `@media not (forced-colors: active)`, so a compact card keeps them in forced colours; the grounds
 // sit inside it (FR-001, FR-016). A section header assigned to the `header` slot reads the card's density itself
-// (src/card-context.ts, R-05); the card asks the headers assigned to that slot, and those that just left it, to update
+// (src/shared/card-context.ts, R-05); the card asks the headers assigned to that slot, and those that just left it, to update
 // on the slot's `slotchange` and when `density` changes. The card exposes no role (FR-018). Importing this module
 // defines `ocelle-card` and no other element: it matches section headers by local name and never imports their class.
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
-import { notifyHeaders } from "./card-context.ts";
-import { define } from "./define.ts";
-import { SlotState } from "./slot-state.ts";
+import { notifyHeaders } from "./shared/card-context.ts";
+import { define } from "./shared/define.ts";
+import { SlotState } from "./shared/slot-state.ts";
 
 /**
  * A card: a header slot above its body, in a regular or compact density, on the sheet or the inset ground.

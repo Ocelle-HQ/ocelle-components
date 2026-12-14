@@ -17,7 +17,7 @@
 // column is hidden while the `heading` and `description` slots are both empty, so it takes no line and no gap when
 // the actions wrap; the actions then keep the inline end by `margin-inline-start: auto` (FR-005, FR-010). The row is
 // hidden when heading, description and actions are all empty, so an eyebrow alone takes no gap under it. Each slot's
-// wrapper is `display: none` while empty (src/slot-state.ts, R-03). The UA block margins at the edges of the slotted
+// wrapper is `display: none` while empty (src/shared/slot-state.ts, R-03). The UA block margins at the edges of the slotted
 // eyebrow and description are trimmed by normal `::slotted()` rules, which a page rule beats (FR-008).
 //
 // `size` is reflected with no initial value (R-06); only `size="compact"` matches a rule, so an absent, empty or
@@ -26,8 +26,8 @@
 // rule is a border, so it stays visible there (FR-001, FR-003). Importing this module defines `ocelle-page-header` and
 // no other element.
 import { LitElement, css, html, nothing } from "lit";
-import { define } from "./define.ts";
-import { SlotState } from "./slot-state.ts";
+import { define } from "./shared/define.ts";
+import { SlotState } from "./shared/slot-state.ts";
 
 /** The class of a slot's wrapper: `empty` while the slot is to take no space, else none. */
 function hidden(empty: boolean): string | typeof nothing {

@@ -6,8 +6,8 @@
 // is shown and holds nothing focusable, so it is then the tab stop after its tab. Its focus ring is an outline of the
 // focus tokens. No transition or animation. Importing this module defines `ocelle-tab-panel` and no other element.
 import { LitElement, css, html } from "lit";
-import { define } from "./define.ts";
-import { attachInternalsTo } from "./internals.ts";
+import { define } from "./shared/define.ts";
+import { attachInternalsTo } from "./shared/internals.ts";
 
 /**
  * A panel of an `ocelle-tabs`: its content is shown while the tab at the same place among the tabs is selected.

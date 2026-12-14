@@ -1,6 +1,6 @@
 // `ocelle-workflow-lane` (009 FR-012, FR-017 to FR-021, FR-030; contracts/elements.md § `ocelle-workflow-lane`;
 // research.md R-08 to R-10; data-model.md § Lane): a column of a board with an optional title, an optional count and a
-// variant. Its shadow root holds one wrapper that carries the group role and the name (src/lane-count.ts), with the
+// variant. Its shadow root holds one wrapper that carries the group role and the name (src/shared/lane-count.ts), with the
 // visible header (title and count) hidden from the tree, so the name is not read twice, and the content slot. Without
 // a name the wrapper has no role, and the content is in the tree as it would be without the element. The default
 // variant draws the lane chrome, a `--ocelle-color-sheet` ground with `--ocelle-radius-row` corners and
@@ -10,9 +10,9 @@
 // and share (R-08). Importing this module defines `ocelle-workflow-lane` and no other element.
 import { LitElement, css, html, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { define } from "./define.ts";
-import { laneName, parseCount, validCount } from "./lane-count.ts";
-import { resolveName } from "./overflow-region.ts";
+import { define } from "./shared/define.ts";
+import { laneName, parseCount, validCount } from "./shared/lane-count.ts";
+import { resolveName } from "./shared/overflow-region.ts";
 
 /**
  * A column of a workflow board with an optional title and count, exposed as one group named by them.

@@ -9,11 +9,11 @@
 // light-DOM `role="tooltip"` span. Importing this module defines `ocelle-tooltip` and no other element.
 import { LitElement, css, html } from "lit";
 import type { CSSResultGroup, PropertyDeclarations } from "lit";
-import { bubbles } from "./bubble.ts";
-import { define } from "./define.ts";
-import { tooltipButton, watchTooltipButton } from "./tooltip-button.ts";
-import type { TooltipButton } from "./tooltip-button.ts";
-import { ownsDescription } from "./tooltip-description.ts";
+import { bubbles } from "./shared/bubble.ts";
+import { define } from "./shared/define.ts";
+import { tooltipButton, watchTooltipButton } from "./shared/tooltip-button.ts";
+import type { TooltipButton } from "./shared/tooltip-button.ts";
+import { ownsDescription } from "./shared/tooltip-description.ts";
 
 type Side = "top" | "bottom" | "left" | "right";
 

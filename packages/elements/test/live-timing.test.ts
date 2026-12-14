@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { announcerDefaults } from "../src/live.ts";
+import { announcerDefaults } from "../src/shared/live.ts";
 import { firstTimingReturn } from "./in-process.ts";
 import { checkShippedTiming } from "./live-timing-check.ts";
 

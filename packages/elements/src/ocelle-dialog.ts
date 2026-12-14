@@ -1,13 +1,13 @@
 // `ocelle-dialog` (008 FR-001 to FR-024; research.md R-01 to R-09, R-18; data-model.md § `ocelle-dialog`): a modal
-// dialog on the overlays' internal base (src/overlay.ts), centred in the viewport, at its preferred inline size
+// dialog on the overlays' internal base (src/shared/overlay.ts), centred in the viewport, at its preferred inline size
 // `--ocelle-dialog-inline-size` (the reading measure by default), never wider than `--ocelle-dialog-max-inline` nor
 // taller than `--ocelle-dialog-max-block`, with the radius `--ocelle-radius-2` and the raised shadow. A click on the
-// backdrop does nothing (operator decision). Importing this module defines `ocelle-dialog` and `ocelle-icon`, which it
-// renders, and no other element.
+// backdrop does nothing (operator decision). Importing this module defines `ocelle-dialog` and no other element; the
+// close control's `ocelle-icon` is registered through the root barrel, not here (076 T011).
 import { css } from "lit";
 import type { CSSResultGroup } from "lit";
-import { define } from "./define.ts";
-import { OcelleOverlay } from "./overlay.ts";
+import { define } from "./shared/define.ts";
+import { OcelleOverlay } from "./shared/overlay.ts";
 
 /**
  * A modal dialog over the page, with a heading, a body, footer actions and a close control; Escape and the close

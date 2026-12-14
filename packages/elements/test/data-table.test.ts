@@ -5,7 +5,7 @@ import { captionVisibilityScenarios, dataTableScenarios } from "./scenarios/data
 
 // `ocelle-data-table`, in process on the element source (019 US1; contracts/checks.md § Harnesses; tasks.md T010): the
 // shared bodies of scenarios/data-table.ts (T006 to T009, T080) on the in-process driver, so Stryker's mutants of
-// src/ocelle-data-table.ts and src/overflow-region.ts are killed by real keys, pointers and layout. The same bodies run
+// src/ocelle-data-table.ts and src/shared/overflow-region.ts are killed by real keys, pointers and layout. The same bodies run
 // on the strict-CSP fixture with the browser build in test/browser/data-table.test.ts.
 //
 // The no-`ResizeObserver`-loop check (research.md R-07, PLAN-FRESH-3-001, PLAN-FRESH-3-002): the bodies marked `loop`

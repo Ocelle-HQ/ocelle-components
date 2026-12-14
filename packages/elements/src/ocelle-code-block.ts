@@ -8,7 +8,7 @@
 //
 // Two policies (R-06): wrap (the default) is 003's `pre-wrap` and `overflow-wrap: anywhere`, with no scroll box, tab
 // stop or role; `overflow="scroll"` (trimmed, any ASCII case) renders the overflow-region module's structure inside the
-// block, unchanged (src/overflow-region.ts; specs/009-workflow-layouts/contracts/overflow-region.md): a tab stop and a
+// block, unchanged (src/shared/overflow-region.ts; specs/009-workflow-layouts/contracts/overflow-region.md): a tab stop and a
 // named group only while it overflows, the label passed through `setLabel`, a host `aria-label` observed. Each line of
 // code is shown left to right (`.code` is `ltr`, isolated, left-aligned) while the block and the scroll box keep the
 // page direction, so the module's fade is on the side where text is hidden; under a computed `rtl` scroll box the
@@ -24,8 +24,8 @@
 import { LitElement, css, html } from "lit";
 import type { TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { define } from "./define.ts";
-import { OverflowRegion, overflowRegionStyles } from "./overflow-region.ts";
+import { define } from "./shared/define.ts";
+import { OverflowRegion, overflowRegionStyles } from "./shared/overflow-region.ts";
 
 /** The units of a digest (data-model.md § Digest derivation): the prefix (empty when none) and the groups; null when the text is not a digest. */
 function digestUnits(text: string): { readonly prefix: string; readonly groups: readonly string[] } | null {

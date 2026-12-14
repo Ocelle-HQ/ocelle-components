@@ -2,8 +2,8 @@ import { css, html, nothing } from "lit";
 import type { CSSResultGroup, PropertyDeclaration, PropertyDeclarations, TemplateResult } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { live } from "lit/directives/live.js";
-import { define } from "./define.ts";
-import { FormControl } from "./form-control.ts";
+import { define } from "./shared/define.ts";
+import { FormControl } from "./shared/form-control.ts";
 
 /** The value and script-visible form data use the native textarea's LF line endings. */
 function normalize(value: string): string {

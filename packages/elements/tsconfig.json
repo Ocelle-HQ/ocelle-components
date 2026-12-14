@@ -5,5 +5,6 @@
     "outDir": "dist",
     "stripInternal": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["**/*.stories.ts", "**/*.test.ts", "**/*.scenarios.ts"]
 }

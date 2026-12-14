@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SelectionModel, batch, childValue, fallback, focusIn, focusOut, hostSet, noFocus, tabStop, takeBlurred, userSelect, valueOf } from "../src/selection.ts";
-import type { Entry, FocusRecord, Selection } from "../src/selection.ts";
+import { SelectionModel, batch, childValue, fallback, focusIn, focusOut, hostSet, noFocus, tabStop, takeBlurred, userSelect, valueOf } from "../src/shared/selection.ts";
+import type { Entry, FocusRecord, Selection } from "../src/shared/selection.ts";
 
 // The selection model's pure functions (014 research.md R-03, R-05; data-model.md § Child entry, § Selection state,
 // § Batching, § Transitions; spec FR-009 to FR-011a, FR-016; T013), plain cases with no DOM, in the in-process

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { commands, page } from "vitest/browser";
 import "../src/ocelle-workflow-canvas.ts";
 import type { OcelleWorkflowCanvas } from "../src/ocelle-workflow-canvas.ts";
-import type { WorkflowCanvasPositionRequestDetail, WorkflowCanvasViewportRequestDetail } from "../src/workflow-canvas-types.ts";
+import type { WorkflowCanvasPositionRequestDetail, WorkflowCanvasViewportRequestDetail } from "../src/shared/workflow-canvas-types.ts";
 import { inProcessDriver } from "./in-process.ts";
 
 const viewport = "ocelle-workflow-canvas-viewport-request";

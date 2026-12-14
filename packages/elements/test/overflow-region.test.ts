@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearanceScroll, edgeState, resolveName } from "../src/overflow-region.ts";
+import { clearanceScroll, edgeState, resolveName } from "../src/shared/overflow-region.ts";
 
 // The pure helpers of the overflow-region module (009 contracts/overflow-region.md § Pure functions; research.md
 // R-01, R-03, R-06; data-model.md § Overflow-region state; T012), in process and without layout. The figures are

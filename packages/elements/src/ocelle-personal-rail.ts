@@ -23,15 +23,15 @@
 // primary group takes the rest of the inline size and wraps, the bottom group sits at the inline end of the first row,
 // at most half the content box wide, and the divider runs over the layout's whole block size. The rail styles no
 // item: the items take the chrome ink only when they inherit colour (FR-027). Each slot's wrapper is `display: none`
-// while empty (src/slot-state.ts, R-03), and the divider is shown only when both groups are filled.
+// while empty (src/shared/slot-state.ts, R-03), and the divider is shown only when both groups are filled.
 //
 // The ground and the ink sit inside `@media not (forced-colors: active)`; the divider is a border, drawn in a system
 // colour in forced colours (FR-001, FR-003). Importing this module defines `ocelle-personal-rail` and no other element.
 import { LitElement, css, html } from "lit";
 import { classMap } from "lit/directives/class-map.js";
-import { define } from "./define.ts";
-import { accessibleName, internalsKey } from "./naming.ts";
-import { SlotState } from "./slot-state.ts";
+import { define } from "./shared/define.ts";
+import { accessibleName, internalsKey } from "./shared/naming.ts";
+import { SlotState } from "./shared/slot-state.ts";
 
 /**
  * A personal rail: a navigation landmark holding the page's primary items and a bottom group, on the chrome.

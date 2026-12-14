@@ -1,6 +1,6 @@
 // `ocelle-form-select` (specs/010-feedback-forms FR-020 to FR-028, FR-031, FR-032; research.md R-05 to R-07;
 // data-model.md § Select-only fields): a labelled native select for closed choices that takes part in its form like a
-// native select, on the form-control base class of src/form-control.ts. The native `<select part="control">` has no
+// native select, on the form-control base class of src/shared/form-control.ts. The native `<select part="control">` has no
 // slot: its options are copies of the host's light-DOM `<option>` and `<optgroup>` children, made again whenever they
 // change (a `MutationObserver` on the host: child nodes, their text, and the attributes `value`, `label`, `selected` and
 // `disabled`), so the light-DOM children are neither rendered nor exposed. While the choice is not dirty (no user
@@ -8,16 +8,16 @@
 // `selected` or else the first enabled one; once dirty it keeps the chosen value while an option has it, and otherwise
 // falls back to the first enabled option, without an event. A host `value` attribute is ignored. Each committed change
 // dispatches `ocelle-form-select-change` with `{ value }`. The open-list indicator is the set's `chevron-down`, drawn by
-// src/icon-svg.ts from the data of src/icons.ts at the inline end, with `pointer-events: none`. Each rule a test plant
+// src/shared/icon-svg.ts from the data of src/shared/icons.ts at the inline end, with `pointer-events: none`. Each rule a test plant
 // changes is a protected member (data-model.md § Plant seams). Importing this module defines `ocelle-form-select` and no
 // other element.
 import { css, html, nothing } from "lit";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { classMap } from "lit/directives/class-map.js";
-import { define } from "./define.ts";
-import { FormControl } from "./form-control.ts";
-import { iconSvg } from "./icon-svg.ts";
-import { icons } from "./icons.ts";
+import { define } from "./shared/define.ts";
+import { FormControl } from "./shared/form-control.ts";
+import { iconSvg } from "./shared/icon-svg.ts";
+import { icons } from "./shared/icons.ts";
 
 /** A copy of the light-DOM option or option group `child` for the native select, without its ids, which could collide with the shadow root's. */
 function mirror(child: Element): Element {

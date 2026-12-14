@@ -1,6 +1,6 @@
 // `ocelle-form-input` (specs/010-feedback-forms FR-020 to FR-030; research.md R-05, R-06; data-model.md § Input-only
 // fields): a labelled text field that takes part in its form like a native input, on the form-control base class of
-// src/form-control.ts. The native `<input part="control">` gets `type` (an unknown value reads `text`, the attribute
+// src/shared/form-control.ts. The native `<input part="control">` gets `type` (an unknown value reads `text`, the attribute
 // kept as written) and the pass-through attributes of FR-029 unchanged. The `value` attribute is the default value,
 // observed by hand: it sets the current value while the value is not dirty and is restored on reset. Each committed
 // change dispatches `ocelle-form-input-change` with `{ value }`; Enter commits, then applies HTML's implicit-submission
@@ -10,8 +10,8 @@ import { html, nothing } from "lit";
 import type { PropertyDeclarations, TemplateResult } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { live } from "lit/directives/live.js";
-import { define } from "./define.ts";
-import { FormControl } from "./form-control.ts";
+import { define } from "./shared/define.ts";
+import { FormControl } from "./shared/form-control.ts";
 
 /** The input's types. */
 export type FormInputType = "text" | "email" | "url" | "tel" | "search" | "password" | "number";

@@ -5,10 +5,10 @@
 // - role `toolbar`, horizontal, and the name (`label`, trimmed, or a host `aria-label`, which decides alone) through
 //   internals, kept under the internals symbol axe reads;
 // - the child list from a `MutationObserver` on the host (child list, and the segments' `value` and `disabled`), one
-//   batch per microtask checkpoint, through `SelectionModel` (src/selection.ts, kind `segments`: exactly one segment
+//   batch per microtask checkpoint, through `SelectionModel` (src/shared/selection.ts, kind `segments`: exactly one segment
 //   pressed while one is enabled); the group writes `aria-pressed`, `aria-disabled` and `tabindex` on its segments, only
 //   where they differ, and removes them from segments that leave;
-// - one tab stop, the pressed segment; the keys of `RovingController` (src/roving.ts): the arrows (Right and Down
+// - one tab stop, the pressed segment; the keys of `RovingController` (src/shared/roving.ts): the arrows (Right and Down
 //   forward, Left and Up back, Left and Right swapped under right-to-left) move focus only, with wrapping, Home and End
 //   to the ends; Enter and Space press the focused segment; every other key is left to the page;
 // - a click presses an enabled segment; a `mousedown` on a disabled segment has its default prevented, so it takes no
@@ -24,14 +24,14 @@
 // The group pads its block-start and inline-start sides by one border width while joined, as the segments' negative
 // margins overlap their lines. Importing this module defines `ocelle-segmented-choice` and `ocelle-segment`.
 import { LitElement, css, html } from "lit";
-import { define } from "./define.ts";
-import { attachInternalsTo, rowStates } from "./internals.ts";
-import { accessibleName } from "./naming.ts";
+import { define } from "./shared/define.ts";
+import { attachInternalsTo, rowStates } from "./shared/internals.ts";
+import { accessibleName } from "./shared/naming.ts";
 import { OcelleSegment } from "./ocelle-segment.ts";
-import { RovingController } from "./roving.ts";
-import { SelectionModel, childValue } from "./selection.ts";
-import type { Row } from "./ocelle-segment.ts";
-import type { Entry } from "./selection.ts";
+import { RovingController } from "./shared/roving.ts";
+import { SelectionModel, childValue } from "./shared/selection.ts";
+import type { Row } from "./shared/segment-row.ts";
+import type { Entry } from "./shared/selection.ts";
 
 /** The attributes the group writes on its segments. */
 const written = ["aria-pressed", "aria-disabled", "tabindex"];

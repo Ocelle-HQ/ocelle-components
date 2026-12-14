@@ -16,7 +16,7 @@
 // the attribute as written and the property reads `"stack"`. Importing this module defines `ocelle-metric` and no other
 // element.
 import { LitElement, css, html } from "lit";
-import { define } from "./define.ts";
+import { define } from "./shared/define.ts";
 
 /**
  * A label and its value, shown as an eyebrow label above (or, in a row, before) a value in tabular figures, and exposed

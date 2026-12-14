@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 import { commands } from "vitest/browser";
 import "../src/ocelle-app-shell.ts";
-import { deepActive } from "../src/focusable.ts";
+import { deepActive } from "../src/shared/focusable.ts";
 import { inProcessDriver } from "./in-process.ts";
 
 export const driver = inProcessDriver();

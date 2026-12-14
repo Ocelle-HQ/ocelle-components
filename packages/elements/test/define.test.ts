@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { define, registering } from "../src/define.ts";
+import { define, registering } from "../src/shared/define.ts";
 import type * as DataTableModule from "../src/ocelle-data-table.ts";
 import type * as TimelineModule from "../src/ocelle-event-timeline.ts";
 import type * as ChainModule from "../src/ocelle-evidence-chain.ts";

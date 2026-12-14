@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Announcer, announcerDefaults } from "../src/live.ts";
-import type { Politeness, Reading } from "../src/live.ts";
+import { Announcer, announcerDefaults } from "../src/shared/live.ts";
+import type { Politeness, Reading } from "../src/shared/live.ts";
 import { emptyStartExpected, emptyStartReadings } from "./announcer-rules.ts";
 
 // The announcer's steps on their own (specs/010-feedback-forms research.md R-02, data-model.md § Announcement
 // transitions; T025's phase-end mutation run): an `Announcer` driven through its public methods under fake timers, its
 // region's copy read after each step. This file does not import test/in-process.ts, so the timing in force is the
-// shipped `announcerDefaults` (each test file has its own src/live.ts module instance): `D` = 150 ms once the document
+// shipped `announcerDefaults` (each test file has its own src/shared/live.ts module instance): `D` = 150 ms once the document
 // is complete and 350 ms while it loads, `W` = 2 × `D`, `H` = 5000 ms. The fake clock moves only when a test advances
 // it, so each bound is exact.
 const D = announcerDefaults.delayLoaded;

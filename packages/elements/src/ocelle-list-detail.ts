@@ -13,9 +13,9 @@
 // sizer and three pane wrappers, one per slot. The `inspector` slot is always rendered, so its `slotchange` shows an
 // inspector added after the first render (R-11); whether an inspector is present is read from the host's light-DOM
 // children, so the first layout knows it. Focus is read from the element's own root, the document or a host component's shadow root. The tier
-// is chosen from the measured size, the thresholds and `narrow` (src/tiers.ts) and rendered as the grid's `data-tier`;
+// is chosen from the measured size, the thresholds and `narrow` (src/shared/tiers.ts) and rendered as the grid's `data-tier`;
 // the panes a tier hides are `display: none`. The intrinsic sizes come from the measurement pass
-// (src/list-detail-measure.ts), whose figures are the sizer's inline size and the grid's minimum; the panes are
+// (src/shared/list-detail-measure.ts), whose figures are the sizer's inline size and the grid's minimum; the panes are
 // contained in inline size, so the shown layout never feeds them (R-13). When a tier or `detail-open` change hides the
 // pane that holds focus, the shown pane's wrapper takes it by script, with a temporary `tabindex="-1"` removed on its
 // `focusout`, and shows the inset ring (R-14); at the first render the same rule applies. The borders are outside any
@@ -23,10 +23,10 @@
 // Importing this module defines `ocelle-list-detail` and no other element.
 import { LitElement, css, html } from "lit";
 import type { PropertyValues } from "lit";
-import { define } from "./define.ts";
-import { ListDetailMeasure } from "./list-detail-measure.ts";
-import { chooseTier, publishedCollapse, publishedInspectorCollapse, shownPanes, threshold } from "./tiers.ts";
-import type { Pane, Tier } from "./tiers.ts";
+import { define } from "./shared/define.ts";
+import { ListDetailMeasure } from "./shared/list-detail-measure.ts";
+import { chooseTier, publishedCollapse, publishedInspectorCollapse, shownPanes, threshold } from "./shared/tiers.ts";
+import type { Pane, Tier } from "./shared/tiers.ts";
 
 /** The pane of each slot name; a child with another slot name is in no pane. */
 const paneOfSlot: Readonly<Record<string, Pane | undefined>> = { "": "detail", list: "list", inspector: "inspector" };

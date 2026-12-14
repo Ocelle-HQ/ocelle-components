@@ -1,15 +1,16 @@
 // `ocelle-drawer` (008 FR-001 to FR-023, FR-025 to FR-028, FR-048; research.md R-01 to R-09, R-18; data-model.md
-// § `ocelle-drawer`): a modal side drawer on the overlays' internal base (src/overlay.ts), against the inline start or
+// § `ocelle-drawer`): a modal side drawer on the overlays' internal base (src/shared/overlay.ts), against the inline start or
 // end edge of the viewport (`side`) at the viewport's full block size, as wide as `--ocelle-drawer-inline` and never
 // wider than `--ocelle-dialog-max-inline`, its two inner-edge corners rounded with `--ocelle-radius-2` and the two
 // against the viewport square. Its body fills the column between header and footer (R-18). A primary-button click on
 // the backdrop asks to close it (R-07). It slides in from its own edge and back (FR-028), on the sheet ground or on the
 // chrome (`ground`), and can hide its heading visually (`heading-hidden`, R-08). Importing this module defines
-// `ocelle-drawer` and `ocelle-icon`, which it renders, and no other element.
+// `ocelle-drawer` and no other element; the close control's `ocelle-icon` is registered through the root barrel,
+// not here (076 T011).
 import { css } from "lit";
 import type { CSSResultGroup, PropertyDeclarations } from "lit";
-import { define } from "./define.ts";
-import { OcelleOverlay } from "./overlay.ts";
+import { define } from "./shared/define.ts";
+import { OcelleOverlay } from "./shared/overlay.ts";
 
 /**
  * A modal side drawer: a full-height panel against the inline start or end edge of the viewport, with a heading, a

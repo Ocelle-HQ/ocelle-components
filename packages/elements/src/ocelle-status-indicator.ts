@@ -12,9 +12,9 @@
 // (R-02): an unknown value stays in the attribute as written and the property reads `"neutral"`. Importing this module
 // defines `ocelle-status-indicator` and no other element.
 import { LitElement, css, html, nothing } from "lit";
-import { define } from "./define.ts";
-import { accessibleName, expose } from "./naming.ts";
-import { statusOf } from "./status.ts";
+import { define } from "./shared/define.ts";
+import { accessibleName, expose } from "./shared/naming.ts";
+import { statusOf } from "./shared/status.ts";
 
 /**
  * A status dot in the colour of its tone, with an optional pulse ring around it, named by `label` or decorative.

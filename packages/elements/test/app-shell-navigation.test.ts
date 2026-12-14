@@ -5,7 +5,7 @@ import "../src/ocelle-context-sidebar.ts";
 import "../src/ocelle-personal-rail.ts";
 import "../src/ocelle-nav-item.ts";
 import "../src/ocelle-section-header.ts";
-import { deepActive } from "../src/focusable.ts";
+import { deepActive } from "../src/shared/focusable.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { layoutWait } from "./layout-wait.ts";
 

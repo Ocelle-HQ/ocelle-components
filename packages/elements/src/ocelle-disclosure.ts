@@ -17,7 +17,7 @@
 // the host), focus moves to the summary (FR-013).
 //
 // Host ARIA (R-03): `aria-label`, `aria-labelledby`, `aria-describedby` and `title` are moved onto the summary with
-// their mirrors (src/control.ts `MovedAttributes`), the ID references by element reflection resolved in the host's
+// their mirrors (src/shared/control.ts `MovedAttributes`), the ID references by element reflection resolved in the host's
 // tree. The summary is named from its `.label` wrapper by element reference while the host gives neither
 // `aria-labelledby` nor `aria-label` (phase 1 operator decision (a): a slotted icon's `<title>` would otherwise join the
 // name); a host `aria-labelledby` (its resolved list) or `aria-label` (the reference cleared) takes over. A host
@@ -27,9 +27,9 @@
 // Importing this module defines `ocelle-disclosure` and, for its chevron, `ocelle-icon`.
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
-import { MovedAttributes, controlStyles, resolveIds } from "./control.ts";
-import { define } from "./define.ts";
-import { iconSlotStyles } from "./icon-slot.ts";
+import { MovedAttributes, controlStyles, resolveIds } from "./shared/control.ts";
+import { define } from "./shared/define.ts";
+import { iconSlotStyles } from "./shared/icon-slot.ts";
 import "./ocelle-icon.ts";
 
 /** The host attributes `ocelle-disclosure` moves onto its summary (FR-007). */
@@ -157,7 +157,7 @@ export class OcelleDisclosure extends LitElement {
    */
   declare open: boolean | undefined;
 
-  /** The moved host attributes (src/control.ts); any change re-resolves the references, which is idempotent. */
+  /** The moved host attributes (src/shared/control.ts); any change re-resolves the references, which is idempotent. */
   readonly #moved = new MovedAttributes(this, moved, () => {
     this.#resolve();
     this.requestUpdate();

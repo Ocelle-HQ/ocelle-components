@@ -12,7 +12,7 @@ import type { PairEntry } from "./records-pairs-check.ts";
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
 const pairs = JSON.parse(read("../../../tokens/contrast/pairs.json")) as PairEntry[];
 const withoutRow = pairs.filter((entry) => !(entry.theme === "light" && entry.fg === "color-focus" && entry.bg === "color-inset"));
-const region = read("../../src/overflow-region.ts");
+const region = read("../../src/shared/overflow-region.ts");
 
 describe("the records elements' colour pairs (FR-013, R-13)", () => {
   it("ocelle-data-table: its template paints the region's focus ring in color-focus, checked on every main ground in both themes; a removed row is reported", () => {

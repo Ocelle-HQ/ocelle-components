@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { setNavItemCompact } from "../src/ocelle-nav-item.ts";
+import { setNavItemCompact } from "../src/shared/shell-presentation.ts";
+import "../src/ocelle-nav-item.ts";
 import "../src/ocelle-drawer.ts";
 import { inProcessDriver } from "./in-process.ts";
 

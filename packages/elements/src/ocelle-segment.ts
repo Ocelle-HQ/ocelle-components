@@ -7,7 +7,7 @@
 // one the segment's value is its index among its parent's segments (FR-009), which is not written to the attribute.
 //
 // The joined variant's rows (R-06, plan decision 1 answered yes): the parent sets the segment's custom states through
-// an internal method under a module-private symbol (`rowStates`, src/internals.ts), feature-checked by the parent:
+// an internal method under a module-private symbol (`rowStates`, src/shared/internals.ts), feature-checked by the parent:
 // `joined` while the parent is joined, `row-start` on the first segment of a row and `row-end` on the last. The states
 // change only corner radii, the pressed paint and nothing of the layout, so a regroup never moves a row break.
 //
@@ -28,21 +28,12 @@
 //   `Highlight`. The `icon` slot follows the slot convention. No transition or animation.
 // Importing this module defines `ocelle-segment` and no other element.
 import { LitElement, css, html } from "lit";
-import { define } from "./define.ts";
-import { iconSlotStyles } from "./icon-slot.ts";
-import { SelectionIconName } from "./selection-icon-name.ts";
-import { attachInternalsTo, rowStates } from "./internals.ts";
-import { childValue } from "./selection.ts";
-
-/**
- * A segment's place in its row of a joined group: whether it starts the row and whether it ends it. Not surface.
- *
- * @internal
- */
-export interface Row {
-  readonly start: boolean;
-  readonly end: boolean;
-}
+import { define } from "./shared/define.ts";
+import { iconSlotStyles } from "./shared/icon-slot.ts";
+import { SelectionIconName } from "./shared/selection-icon-name.ts";
+import { attachInternalsTo, rowStates } from "./shared/internals.ts";
+import { childValue } from "./shared/selection.ts";
+import type { Row } from "./shared/segment-row.ts";
 
 /**
  * A segment of an `ocelle-segmented-choice`: its content is its label, with an optional leading icon.

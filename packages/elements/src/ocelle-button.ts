@@ -1,10 +1,10 @@
 // `ocelle-button` (012 spec US1 to US3, FR-001 to FR-023; research.md R-01 to R-09, R-12; data-model.md
 // § `ocelle-button`; plan decisions 9, 11, 18 to 20, 22 to 24 and 26): one native `<button type="button">`
-// (button mode) or `<a>` (link mode, by src/control.ts `linkHref`) with the part `control` in an open shadow root
+// (button mode) or `<a>` (link mode, by src/shared/control.ts `linkHref`) with the part `control` in an open shadow root
 // attached with `delegatesFocus`, laid out by mission 005's slot convention (an `icon` slot before the label). A
 // disabled link has no `href`, `target`, `rel` or `download`, is `role="link" aria-disabled="true"` and is not
 // focusable; `target="_blank"` without `rel` gives `rel="noopener"`. The host attributes of FR-009 are moved onto the
-// inner control (src/control.ts `MovedAttributes`): ID references by element reflection resolved in the host's tree,
+// inner control (src/shared/control.ts `MovedAttributes`): ID references by element reflection resolved in the host's tree,
 // the name from `aria-labelledby`, then `aria-label`, then `label`, then the content, which is the label wrapper (the
 // default slot's text) when an icon is slotted: the `icon` slot's wrapper is `aria-hidden` and a slotted icon adds
 // nothing to the name (op 022); `aria-pressed` in button mode only;
@@ -13,17 +13,17 @@
 // cancelled activate event cancels the navigation. The host is
 // `display: inline-grid` and the inner control its single stretched grid item, so a host stretched by a flex row or a
 // grid has no area outside the control; the inner control is `inline-flex`, so a page rule that makes the host a block
-// or a flex container leaves it its own size, and the host guard (src/control.ts) stops any click outside it. Each
+// or a flex container leaves it its own size, and the host guard (src/shared/control.ts) stops any click outside it. Each
 // click that passes the inner control while available dispatches `ocelle-button-activate` from the host, from a
 // listener on the inner control, so before the click reaches any bubble-phase listener on the host or its ancestors;
 // a cancelled activate event cancels the click (`preventDefault()`), which a button still delivers. The inner control
 // is always `type="button"`, in a shadow root, so it never submits or resets a form.
 //
-// `busy` (US3) makes the button unavailable (src/control.ts `controlState`; `disabled` wins): the inner control stays in
+// `busy` (US3) makes the button unavailable (src/shared/control.ts `controlState`; `disabled` wins): the inner control stays in
 // the tab order and keeps focus, reports `aria-disabled="true"` and `aria-busy="true"`, and is not activated (no
 // `ocelle-button-activate`, and the host guard stops the click); a busy link has no `href`, `target`, `rel` or
 // `download` and is `role="link" tabindex="0"`, so it stays focusable. While busy the `icon` slot's wrapper is hidden
-// and the spinner (src/spinner.ts) shown in its place, so with an icon the box keeps its size; with no label the spinner
+// and the spinner (src/shared/spinner.ts) shown in its place, so with an icon the box keeps its size; with no label the spinner
 // takes no gap, as the icon does.
 //
 // Colours follow research.md R-08's tables (items 3, 4, 4a, 5, 8): the variant, the `ground` the host states and the
@@ -37,14 +37,14 @@
 // (review round 1, R1-01).
 // Importing this module defines `ocelle-button` and no other element.
 import { LitElement, css, html, nothing } from "lit";
-import { ButtonDescription, validSupplement } from "./button-description.ts";
-import { MovedAttributes, controlState, controlStyles, guardHost, linkHref, resolveIds } from "./control.ts";
-import type { ControlState } from "./control.ts";
-import { define } from "./define.ts";
-import { iconSlotStyles } from "./icon-slot.ts";
-import { spinner, spinnerStyles } from "./spinner.ts";
-import { publishTooltipButton } from "./tooltip-button.ts";
-import type { TooltipButton } from "./tooltip-button.ts";
+import { ButtonDescription, validSupplement } from "./shared/button-description.ts";
+import { MovedAttributes, controlState, controlStyles, guardHost, linkHref, resolveIds } from "./shared/control.ts";
+import type { ControlState } from "./shared/control.ts";
+import { define } from "./shared/define.ts";
+import { iconSlotStyles } from "./shared/icon-slot.ts";
+import { spinner, spinnerStyles } from "./shared/spinner.ts";
+import { publishTooltipButton } from "./shared/tooltip-button.ts";
+import type { TooltipButton } from "./shared/tooltip-button.ts";
 
 const graphemes = new Intl.Segmenter();
 
@@ -498,7 +498,7 @@ export class OcelleButton extends LitElement {
    */
   declare download: string | undefined;
 
-  /** The moved host attributes (src/control.ts). */
+  /** The moved host attributes (src/shared/control.ts). */
   readonly #moved = new MovedAttributes(this, moved, (name) => {
     if (references.some(([reference]) => reference === name)) this.#resolve();
     this.requestUpdate();
@@ -577,7 +577,7 @@ export class OcelleButton extends LitElement {
     for (const [name] of references) this.#resolved[name] = resolveIds(this, this.#moved.get(name));
   }
 
-  /** Available, unavailable (busy) or disabled (src/control.ts). */
+  /** Available, unavailable (busy) or disabled (src/shared/control.ts). */
   #state(): ControlState {
     return controlState(this.disabled, this.busy);
   }

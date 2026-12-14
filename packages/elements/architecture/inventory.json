@@ -1,5 +1,5 @@
 {
-  "base": "bcb7bdc715c894ac4793fd6263579f2921f4ba2b",
+  "base": "87905e80d04ab15580a976577e446c1f8505d8dc",
   "elements": [
     {
       "ambiguous": null,
@@ -9,15 +9,15 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "control.ts"
+          "target": "shared/control.ts"
         },
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "icon-slot.ts"
+          "target": "shared/icon-slot.ts"
         }
       ],
       "layer": "molecules",
@@ -35,11 +35,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "anchored-popover-placement.ts"
+          "target": "shared/anchored-popover-placement.ts"
         },
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         }
       ],
       "layer": "organisms",
@@ -55,18 +55,6 @@
       "declaredEdges": [],
       "dir": "src",
       "imports": [
-        {
-          "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "focusable.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "naming.ts"
-        },
         {
           "kind": "implementation",
           "target": "ocelle-context-sidebar"
@@ -85,15 +73,31 @@
         },
         {
           "kind": "implementation",
-          "target": "overlay.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "shell-compact-sections.ts"
+          "target": "shared/focusable.ts"
         },
         {
           "kind": "implementation",
-          "target": "tiers.ts"
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/overlay.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/shell-compact-sections.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/shell-presentation.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/tiers.ts"
         }
       ],
       "layer": "templates",
@@ -112,15 +116,15 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "naming.ts"
+          "target": "shared/naming.ts"
         },
         {
           "kind": "implementation",
-          "target": "rosette.ts"
+          "target": "shared/rosette.ts"
         }
       ],
       "layer": "organisms",
@@ -138,15 +142,15 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "control.ts"
+          "target": "shared/control.ts"
         },
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "naming.ts"
+          "target": "shared/naming.ts"
         }
       ],
       "layer": "atoms",
@@ -165,27 +169,27 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "button-description.ts"
+          "target": "shared/button-description.ts"
         },
         {
           "kind": "implementation",
-          "target": "control.ts"
+          "target": "shared/control.ts"
         },
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "icon-slot.ts"
+          "target": "shared/icon-slot.ts"
         },
         {
           "kind": "implementation",
-          "target": "spinner.ts"
+          "target": "shared/spinner.ts"
         },
         {
           "kind": "implementation",
-          "target": "tooltip-button.ts"
+          "target": "shared/tooltip-button.ts"
         }
       ],
       "layer": "atoms",
@@ -203,15 +207,15 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "card-context.ts"
+          "target": "shared/card-context.ts"
         },
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "slot-state.ts"
+          "target": "shared/slot-state.ts"
         }
       ],
       "layer": "molecules",
@@ -229,11 +233,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "overflow-region.ts"
+          "target": "shared/overflow-region.ts"
         }
       ],
       "layer": "atoms",
@@ -251,15 +255,19 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "naming.ts"
+          "target": "shared/naming.ts"
         },
         {
           "kind": "implementation",
-          "target": "slot-state.ts"
+          "target": "shared/shell-presentation.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/slot-state.ts"
         }
       ],
       "layer": "organisms",
@@ -276,20 +284,20 @@
       "dir": "src",
       "imports": [
         {
-          "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "icon-slot.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "internals.ts"
-        },
-        {
           "kind": "registration",
           "target": "ocelle-icon"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-slot.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/internals.ts"
         }
       ],
       "layer": "atoms",
@@ -307,11 +315,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "overflow-region.ts"
+          "target": "shared/overflow-region.ts"
         }
       ],
       "layer": "molecules",
@@ -329,11 +337,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "overlay.ts"
+          "target": "shared/overlay.ts"
         }
       ],
       "layer": "organisms",
@@ -350,20 +358,20 @@
       "dir": "src",
       "imports": [
         {
-          "kind": "implementation",
-          "target": "control.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "icon-slot.ts"
-        },
-        {
           "kind": "registration",
           "target": "ocelle-icon"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-slot.ts"
         }
       ],
       "layer": "atoms",
@@ -381,11 +389,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "overlay.ts"
+          "target": "shared/overlay.ts"
         }
       ],
       "layer": "organisms",
@@ -403,7 +411,7 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
@@ -420,20 +428,20 @@
       "dir": "src",
       "imports": [
         {
-          "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
           "kind": "registration",
           "target": "ocelle-timeline-event"
         },
         {
           "kind": "implementation",
-          "target": "overflow-region.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "timeline-time.ts"
+          "target": "shared/overflow-region.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/timeline-time.ts"
         }
       ],
       "layer": "molecules",
@@ -450,16 +458,16 @@
       "dir": "src",
       "imports": [
         {
-          "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
           "kind": "registration",
           "target": "ocelle-evidence-step"
         },
         {
           "kind": "implementation",
-          "target": "overflow-region.ts"
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/overflow-region.ts"
         }
       ],
       "layer": "molecules",
@@ -477,7 +485,7 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
@@ -495,7 +503,7 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
@@ -512,12 +520,12 @@
       "dir": "src",
       "imports": [
         {
-          "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
           "kind": "registration",
           "target": "ocelle-fact"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
         }
       ],
       "layer": "molecules",
@@ -535,11 +543,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "form-control.ts"
+          "target": "shared/form-control.ts"
         }
       ],
       "layer": "atoms",
@@ -558,19 +566,19 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "form-control.ts"
+          "target": "shared/form-control.ts"
         },
         {
           "kind": "implementation",
-          "target": "icon-svg.ts"
+          "target": "shared/icon-svg.ts"
         },
         {
           "kind": "implementation",
-          "target": "icons.ts"
+          "target": "shared/icons.ts"
         }
       ],
       "layer": "atoms",
@@ -588,11 +596,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "form-control.ts"
+          "target": "shared/form-control.ts"
         }
       ],
       "layer": "atoms",
@@ -610,19 +618,19 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "icon-svg.ts"
+          "target": "shared/icon-svg.ts"
         },
         {
           "kind": "implementation",
-          "target": "icons.ts"
+          "target": "shared/icons.ts"
         },
         {
           "kind": "implementation",
-          "target": "naming.ts"
+          "target": "shared/naming.ts"
         }
       ],
       "layer": "atoms",
@@ -641,11 +649,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "link-target.ts"
+          "target": "shared/link-target.ts"
         }
       ],
       "layer": "atoms",
@@ -663,15 +671,15 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "list-detail-measure.ts"
+          "target": "shared/list-detail-measure.ts"
         },
         {
           "kind": "implementation",
-          "target": "tiers.ts"
+          "target": "shared/tiers.ts"
         }
       ],
       "layer": "molecules",
@@ -689,27 +697,27 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "internals.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "naming.ts"
-        },
-        {
-          "kind": "implementation",
           "target": "ocelle-option"
         },
         {
           "kind": "implementation",
-          "target": "roving.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "selection.ts"
+          "target": "shared/internals.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/roving.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection.ts"
         }
       ],
       "layer": "molecules",
@@ -727,7 +735,7 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
@@ -744,16 +752,20 @@
       "dir": "src",
       "imports": [
         {
-          "kind": "implementation",
-          "target": "control.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
           "kind": "registration",
           "target": "ocelle-tooltip"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/shell-presentation.ts"
         }
       ],
       "layer": "atoms",
@@ -771,15 +783,15 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "control.ts"
+          "target": "shared/control.ts"
         },
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "naming.ts"
+          "target": "shared/naming.ts"
         }
       ],
       "layer": "atoms",
@@ -798,11 +810,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "live.ts"
+          "target": "shared/live.ts"
         }
       ],
       "layer": "atoms",
@@ -822,23 +834,23 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "icon-slot.ts"
+          "target": "shared/icon-slot.ts"
         },
         {
           "kind": "implementation",
-          "target": "internals.ts"
+          "target": "shared/internals.ts"
         },
         {
           "kind": "implementation",
-          "target": "selection-icon-name.ts"
+          "target": "shared/selection-icon-name.ts"
         },
         {
           "kind": "implementation",
-          "target": "selection.ts"
+          "target": "shared/selection.ts"
         }
       ],
       "layer": "atoms",
@@ -856,11 +868,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "slot-state.ts"
+          "target": "shared/slot-state.ts"
         }
       ],
       "layer": "organisms",
@@ -878,15 +890,15 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "naming.ts"
+          "target": "shared/naming.ts"
         },
         {
           "kind": "implementation",
-          "target": "slot-state.ts"
+          "target": "shared/slot-state.ts"
         }
       ],
       "layer": "organisms",
@@ -903,24 +915,24 @@
       "dir": "src",
       "imports": [
         {
-          "kind": "implementation",
-          "target": "control.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "icon-slot.ts"
-        },
-        {
           "kind": "registration",
           "target": "ocelle-tooltip"
         },
         {
           "kind": "implementation",
-          "target": "status.ts"
+          "target": "shared/control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-slot.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/status.ts"
         }
       ],
       "layer": "atoms",
@@ -938,7 +950,7 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
@@ -956,11 +968,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "overflow-region.ts"
+          "target": "shared/overflow-region.ts"
         }
       ],
       "layer": "organisms",
@@ -978,15 +990,15 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "card-context.ts"
+          "target": "shared/card-context.ts"
         },
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "slot-state.ts"
+          "target": "shared/slot-state.ts"
         }
       ],
       "layer": "organisms",
@@ -1004,23 +1016,27 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "icon-slot.ts"
+          "target": "shared/icon-slot.ts"
         },
         {
           "kind": "implementation",
-          "target": "internals.ts"
+          "target": "shared/internals.ts"
         },
         {
           "kind": "implementation",
-          "target": "selection-icon-name.ts"
+          "target": "shared/segment-row.ts"
         },
         {
           "kind": "implementation",
-          "target": "selection.ts"
+          "target": "shared/selection-icon-name.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection.ts"
         }
       ],
       "layer": "atoms",
@@ -1038,27 +1054,31 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "internals.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "naming.ts"
-        },
-        {
-          "kind": "implementation",
           "target": "ocelle-segment"
         },
         {
           "kind": "implementation",
-          "target": "roving.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "selection.ts"
+          "target": "shared/internals.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/roving.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/segment-row.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection.ts"
         }
       ],
       "layer": "atoms",
@@ -1076,7 +1096,7 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
@@ -1094,15 +1114,15 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "naming.ts"
+          "target": "shared/naming.ts"
         },
         {
           "kind": "implementation",
-          "target": "status.ts"
+          "target": "shared/status.ts"
         }
       ],
       "layer": "atoms",
@@ -1120,7 +1140,7 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
@@ -1139,23 +1159,23 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "icon-slot.ts"
+          "target": "shared/icon-slot.ts"
         },
         {
           "kind": "implementation",
-          "target": "internals.ts"
+          "target": "shared/internals.ts"
         },
         {
           "kind": "implementation",
-          "target": "selection-icon-name.ts"
+          "target": "shared/selection-icon-name.ts"
         },
         {
           "kind": "implementation",
-          "target": "selection.ts"
+          "target": "shared/selection.ts"
         }
       ],
       "layer": "atoms",
@@ -1173,11 +1193,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "internals.ts"
+          "target": "shared/internals.ts"
         }
       ],
       "layer": "molecules",
@@ -1195,14 +1215,6 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "naming.ts"
-        },
-        {
-          "kind": "implementation",
           "target": "ocelle-tab"
         },
         {
@@ -1211,11 +1223,19 @@
         },
         {
           "kind": "implementation",
-          "target": "roving.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "selection.ts"
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/roving.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection.ts"
         }
       ],
       "layer": "molecules",
@@ -1233,11 +1253,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "timeline-time.ts"
+          "target": "shared/timeline-time.ts"
         }
       ],
       "layer": "atoms",
@@ -1255,19 +1275,19 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "bubble.ts"
+          "target": "shared/bubble.ts"
         },
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "tooltip-button.ts"
+          "target": "shared/tooltip-button.ts"
         },
         {
           "kind": "implementation",
-          "target": "tooltip-description.ts"
+          "target": "shared/tooltip-description.ts"
         }
       ],
       "layer": "organisms",
@@ -1284,14 +1304,6 @@
       "dir": "src",
       "imports": [
         {
-          "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "naming.ts"
-        },
-        {
           "kind": "registration",
           "target": "ocelle-brand-mark"
         },
@@ -1301,7 +1313,15 @@
         },
         {
           "kind": "implementation",
-          "target": "slot-state.ts"
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/slot-state.ts"
         }
       ],
       "layer": "organisms",
@@ -1319,11 +1339,11 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "overflow-region.ts"
+          "target": "shared/overflow-region.ts"
         }
       ],
       "layer": "organisms",
@@ -1341,14 +1361,6 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "control.ts"
-        },
-        {
-          "kind": "implementation",
-          "target": "define.ts"
-        },
-        {
-          "kind": "implementation",
           "target": "ocelle-workflow-node"
         },
         {
@@ -1357,23 +1369,31 @@
         },
         {
           "kind": "implementation",
-          "target": "workflow-canvas-edit.ts"
+          "target": "shared/control.ts"
         },
         {
           "kind": "implementation",
-          "target": "workflow-canvas-graph.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "workflow-canvas-navigation.ts"
+          "target": "shared/workflow-canvas-edit.ts"
         },
         {
           "kind": "implementation",
-          "target": "workflow-canvas-types.ts"
+          "target": "shared/workflow-canvas-graph.ts"
         },
         {
           "kind": "implementation",
-          "target": "workflow-canvas-viewport.ts"
+          "target": "shared/workflow-canvas-navigation.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/workflow-canvas-types.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/workflow-canvas-viewport.ts"
         }
       ],
       "layer": "organisms",
@@ -1402,15 +1422,15 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "lane-count.ts"
+          "target": "shared/lane-count.ts"
         },
         {
           "kind": "implementation",
-          "target": "overflow-region.ts"
+          "target": "shared/overflow-region.ts"
         }
       ],
       "layer": "organisms",
@@ -1428,19 +1448,19 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "control.ts"
+          "target": "shared/control.ts"
         },
         {
           "kind": "implementation",
-          "target": "define.ts"
+          "target": "shared/define.ts"
         },
         {
           "kind": "implementation",
-          "target": "icon-svg.ts"
+          "target": "shared/icon-svg.ts"
         },
         {
           "kind": "implementation",
-          "target": "icons.ts"
+          "target": "shared/icons.ts"
         }
       ],
       "layer": "organisms",
@@ -1453,34 +1473,40 @@
   ],
   "shared": [
     {
-      "consumers": [
-        "ocelle-anchored-popover"
-      ],
-      "path": "src/anchored-popover-placement.ts"
-    },
-    {
       "consumers": [],
       "path": "src/browser.ts"
     },
     {
       "consumers": [
-        "ocelle-tooltip",
-        "overlay.ts"
+        "browser.ts"
       ],
-      "path": "src/bubble.ts"
+      "path": "src/index.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-anchored-popover"
+      ],
+      "path": "src/shared/anchored-popover-placement.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-tooltip",
+        "shared/overlay.ts"
+      ],
+      "path": "src/shared/bubble.ts"
     },
     {
       "consumers": [
         "ocelle-button"
       ],
-      "path": "src/button-description.ts"
+      "path": "src/shared/button-description.ts"
     },
     {
       "consumers": [
         "ocelle-card",
         "ocelle-section-header"
       ],
-      "path": "src/card-context.ts"
+      "path": "src/shared/card-context.ts"
     },
     {
       "consumers": [
@@ -1494,11 +1520,10 @@
         "ocelle-workflow-canvas",
         "ocelle-workflow-node"
       ],
-      "path": "src/control.ts"
+      "path": "src/shared/control.ts"
     },
     {
       "consumers": [
-        "form-control.ts",
         "ocelle-action-row",
         "ocelle-anchored-popover",
         "ocelle-app-shell",
@@ -1551,16 +1576,17 @@
         "ocelle-workflow-board",
         "ocelle-workflow-canvas",
         "ocelle-workflow-lane",
-        "ocelle-workflow-node"
+        "ocelle-workflow-node",
+        "shared/form-control.ts"
       ],
-      "path": "src/define.ts"
+      "path": "src/shared/define.ts"
     },
     {
       "consumers": [
         "ocelle-app-shell",
-        "overlay.ts"
+        "shared/overlay.ts"
       ],
-      "path": "src/focusable.ts"
+      "path": "src/shared/focusable.ts"
     },
     {
       "consumers": [
@@ -1568,7 +1594,7 @@
         "ocelle-form-select",
         "ocelle-form-textarea"
       ],
-      "path": "src/form-control.ts"
+      "path": "src/shared/form-control.ts"
     },
     {
       "consumers": [
@@ -1581,7 +1607,7 @@
         "ocelle-segment",
         "ocelle-tab"
       ],
-      "path": "src/icon-slot.ts"
+      "path": "src/shared/icon-slot.ts"
     },
     {
       "consumers": [
@@ -1589,22 +1615,16 @@
         "ocelle-icon",
         "ocelle-workflow-node"
       ],
-      "path": "src/icon-svg.ts"
+      "path": "src/shared/icon-svg.ts"
     },
     {
       "consumers": [
-        "icon-svg.ts",
         "ocelle-form-select",
         "ocelle-icon",
-        "ocelle-workflow-node"
+        "ocelle-workflow-node",
+        "shared/icon-svg.ts"
       ],
-      "path": "src/icons.ts"
-    },
-    {
-      "consumers": [
-        "browser.ts"
-      ],
-      "path": "src/index.ts"
+      "path": "src/shared/icons.ts"
     },
     {
       "consumers": [
@@ -1616,32 +1636,32 @@
         "ocelle-tab",
         "ocelle-tab-panel"
       ],
-      "path": "src/internals.ts"
+      "path": "src/shared/internals.ts"
     },
     {
       "consumers": [
         "ocelle-workflow-lane"
       ],
-      "path": "src/lane-count.ts"
+      "path": "src/shared/lane-count.ts"
     },
     {
       "consumers": [
         "ocelle-link"
       ],
-      "path": "src/link-target.ts"
+      "path": "src/shared/link-target.ts"
     },
     {
       "consumers": [
         "ocelle-list-detail"
       ],
-      "path": "src/list-detail-measure.ts"
+      "path": "src/shared/list-detail-measure.ts"
     },
     {
       "consumers": [
-        "form-control.ts",
-        "ocelle-notice"
+        "ocelle-notice",
+        "shared/form-control.ts"
       ],
-      "path": "src/live.ts"
+      "path": "src/shared/live.ts"
     },
     {
       "consumers": [
@@ -1657,22 +1677,22 @@
         "ocelle-status-indicator",
         "ocelle-tabs",
         "ocelle-top-bar",
-        "overlay.ts"
+        "shared/overlay.ts"
       ],
-      "path": "src/naming.ts"
+      "path": "src/shared/naming.ts"
     },
     {
       "consumers": [
-        "lane-count.ts",
         "ocelle-code-block",
         "ocelle-data-table",
         "ocelle-event-timeline",
         "ocelle-evidence-chain",
         "ocelle-scroller",
         "ocelle-workflow-board",
-        "ocelle-workflow-lane"
+        "ocelle-workflow-lane",
+        "shared/lane-count.ts"
       ],
-      "path": "src/overflow-region.ts"
+      "path": "src/shared/overflow-region.ts"
     },
     {
       "consumers": [
@@ -1680,13 +1700,13 @@
         "ocelle-dialog",
         "ocelle-drawer"
       ],
-      "path": "src/overlay.ts"
+      "path": "src/shared/overlay.ts"
     },
     {
       "consumers": [
         "ocelle-brand-mark"
       ],
-      "path": "src/rosette.ts"
+      "path": "src/shared/rosette.ts"
     },
     {
       "consumers": [
@@ -1694,7 +1714,14 @@
         "ocelle-segmented-choice",
         "ocelle-tabs"
       ],
-      "path": "src/roving.ts"
+      "path": "src/shared/roving.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-segment",
+        "ocelle-segmented-choice"
+      ],
+      "path": "src/shared/segment-row.ts"
     },
     {
       "consumers": [
@@ -1702,7 +1729,7 @@
         "ocelle-segment",
         "ocelle-tab"
       ],
-      "path": "src/selection-icon-name.ts"
+      "path": "src/shared/selection-icon-name.ts"
     },
     {
       "consumers": [
@@ -1713,13 +1740,21 @@
         "ocelle-tab",
         "ocelle-tabs"
       ],
-      "path": "src/selection.ts"
+      "path": "src/shared/selection.ts"
     },
     {
       "consumers": [
         "ocelle-app-shell"
       ],
-      "path": "src/shell-compact-sections.ts"
+      "path": "src/shared/shell-compact-sections.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-app-shell",
+        "ocelle-context-sidebar",
+        "ocelle-nav-item"
+      ],
+      "path": "src/shared/shell-presentation.ts"
     },
     {
       "consumers": [
@@ -1730,80 +1765,80 @@
         "ocelle-section-header",
         "ocelle-top-bar"
       ],
-      "path": "src/slot-state.ts"
+      "path": "src/shared/slot-state.ts"
     },
     {
       "consumers": [
         "ocelle-button"
       ],
-      "path": "src/spinner.ts"
+      "path": "src/shared/spinner.ts"
     },
     {
       "consumers": [
         "ocelle-pill-tag",
         "ocelle-status-indicator"
       ],
-      "path": "src/status.ts"
+      "path": "src/shared/status.ts"
     },
     {
       "consumers": [
         "ocelle-app-shell",
         "ocelle-list-detail"
       ],
-      "path": "src/tiers.ts"
+      "path": "src/shared/tiers.ts"
     },
     {
       "consumers": [
         "ocelle-event-timeline",
         "ocelle-timeline-event"
       ],
-      "path": "src/timeline-time.ts"
+      "path": "src/shared/timeline-time.ts"
     },
     {
       "consumers": [
         "ocelle-button",
         "ocelle-tooltip"
       ],
-      "path": "src/tooltip-button.ts"
+      "path": "src/shared/tooltip-button.ts"
     },
     {
       "consumers": [
         "ocelle-tooltip"
       ],
-      "path": "src/tooltip-description.ts"
+      "path": "src/shared/tooltip-description.ts"
     },
     {
       "consumers": [
         "ocelle-workflow-canvas"
       ],
-      "path": "src/workflow-canvas-edit.ts"
+      "path": "src/shared/workflow-canvas-edit.ts"
     },
     {
       "consumers": [
         "ocelle-workflow-canvas"
       ],
-      "path": "src/workflow-canvas-graph.ts"
+      "path": "src/shared/workflow-canvas-graph.ts"
     },
     {
       "consumers": [
         "ocelle-workflow-canvas"
       ],
-      "path": "src/workflow-canvas-navigation.ts"
+      "path": "src/shared/workflow-canvas-navigation.ts"
     },
     {
       "consumers": [
         "ocelle-workflow-canvas",
-        "workflow-canvas-edit.ts",
-        "workflow-canvas-graph.ts",
-        "workflow-canvas-viewport.ts"
+        "shared/workflow-canvas-edit.ts",
+        "shared/workflow-canvas-graph.ts",
+        "shared/workflow-canvas-viewport.ts"
       ],
-      "path": "src/workflow-canvas-types.ts"
+      "path": "src/shared/workflow-canvas-types.ts"
     },
     {
       "consumers": [
         "ocelle-workflow-canvas"
       ],
-      "path": "src/workflow-canvas-viewport.ts"
+      "path": "src/shared/workflow-canvas-viewport.ts"
     }
   ],
   "unowned": [],

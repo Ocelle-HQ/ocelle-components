@@ -8,9 +8,9 @@
 // container does not stretch it). Hidden from the accessibility tree unless a `label` or a host `aria-label` names it.
 // Importing this module defines `ocelle-brand-mark` and no other element.
 import { LitElement, css } from "lit";
-import { define } from "./define.ts";
-import { accessibleName, expose } from "./naming.ts";
-import { rosette } from "./rosette.ts";
+import { define } from "./shared/define.ts";
+import { accessibleName, expose } from "./shared/naming.ts";
+import { rosette } from "./shared/rosette.ts";
 
 /**
  * The Ocelle rosette, inline SVG painted from tokens at the `--ocelle-icon-size` token, decorative unless labelled.

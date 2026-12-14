@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vi
 import { contrastRatio } from "../../../../gates/lib/wcag.ts";
 import type { OcelleWorkflowCanvas } from "../../src/ocelle-workflow-canvas.ts";
 import type { OcelleWorkflowNode } from "../../src/ocelle-workflow-node.ts";
-import type { WorkflowCanvasGraph, WorkflowCanvasViewportRequestDetail } from "../../src/workflow-canvas-types.ts";
+import type { WorkflowCanvasGraph, WorkflowCanvasViewportRequestDetail } from "../../src/shared/workflow-canvas-types.ts";
 import { audit, axDetails, axSubtree, axeSetup } from "../commands.ts";
 import { clean, launch, policy, serve, visit } from "./serve.ts";
 import type { Served } from "./serve.ts";

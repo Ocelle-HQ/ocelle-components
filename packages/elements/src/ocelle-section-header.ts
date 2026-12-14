@@ -10,22 +10,22 @@
 // actions then keep the inline end by `margin-inline-start: auto` (FR-005, FR-010). The actions wrapper keeps the
 // initial `flex: 0 1 auto` (not R-04's `0 0 auto`): on a line of its own and wider than it, it shrinks to the line
 // and its actions wrap onto further lines rather than overflow (FR-004). Each slot's wrapper, and the row when it
-// holds nothing, is `display: none` while empty (src/slot-state.ts, R-03), so an empty part takes no gap. The UA
+// holds nothing, is `display: none` while empty (src/shared/slot-state.ts, R-03), so an empty part takes no gap. The UA
 // block margins at the edges of the slotted eyebrow and description are trimmed by normal `::slotted()` rules, which
 // a page rule beats (FR-008).
 //
 // `size` and `variant` are reflected with no initial value (R-06). The size is resolved before each update: the
 // header's own valid `size`, else compact when it is assigned to a compact card's own `header` slot
-// (src/card-context.ts, R-05), else regular; it is resolved again on every connection, so a header moved in the DOM
+// (src/shared/card-context.ts, R-05), else regular; it is resolved again on every connection, so a header moved in the DOM
 // re-reads its slot. The resolved size sets the internal class `compact` on the row. `variant="eyebrow"` draws the
 // heading in the eyebrow style and renders neither the eyebrow nor the description slot; its rule is more specific
 // than the compact size's, so size changes nothing there (FR-013). Rules that set a colour sit inside
 // `@media not (forced-colors: active)`; size and layout rules stay outside, so they hold in forced colours (FR-001).
 // Importing this module defines `ocelle-section-header` and no other element.
 import { LitElement, css, html, nothing } from "lit";
-import { inCompactCardHeader } from "./card-context.ts";
-import { define } from "./define.ts";
-import { SlotState } from "./slot-state.ts";
+import { inCompactCardHeader } from "./shared/card-context.ts";
+import { define } from "./shared/define.ts";
+import { SlotState } from "./shared/slot-state.ts";
 
 /** The class of a slot's wrapper: `empty` while the slot is to take no space, else none. */
 function hidden(empty: boolean): string | typeof nothing {

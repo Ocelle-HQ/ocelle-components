@@ -226,7 +226,7 @@ describe("normalise(raw, names): standard attributes (012 research.md R-15; task
   });
 });
 
-describe("iconNames(text of src/icons.ts)", () => {
+describe("iconNames(text of src/shared/icons.ts)", () => {
   it.each([
     { label: "a union, after other statements", text: 'export type Other = "x" | "y";\nexport type IconName = "close" | "menu";\n', names: ["close", "menu"] },
     { label: "one name", text: 'export type IconName = "close";\n', names: ["close"] },
@@ -368,7 +368,7 @@ export class Grand extends LitElement {
     await expect(generate(dir)).rejects.toThrow("superclass source escapes src/: ../outside.ts");
   });
 
-  it("leaves IconName unexpanded without src/icons.ts", async () => {
+  it("leaves IconName unexpanded without src/shared/icons.ts", async () => {
     const dir = root({ "packages/elements/src/ocelle-alpha.ts": element("ocelle-alpha") });
     expect(nth(declaration(await generate(dir)).members, 0, "member").type).toEqual({ text: "IconName | undefined" });
   });
@@ -2268,7 +2268,11 @@ function defineCall(text: string): { tag: string; name: string } | undefined {
 // specs/045-manifest-dist-paths FR-001, FR-002, FR-004, FR-005, FR-006; SC-001: the repository's manifest names the
 // shipped modules.
 describe("generate(root) on the repository's element source: shipped paths and definition exports (specs/045-manifest-dist-paths)", () => {
-  const sourceFile = (shipped: string): string => join(repo, "packages/elements", shipped.replace(/^dist\//, "src/").replace(/\.js$/, ".ts"));
+  const sourceFile = (shipped: string): string => {
+    const name = shipped.replace(/^dist\//, "").replace(/\.js$/, "");
+    const flat = join(repo, "packages/elements", `src/${name}.ts`);
+    return existsSync(flat) ? flat : join(repo, "packages/elements", `src/shared/${name}.ts`);
+  };
 
   it("lists 53 modules whose every path and every module reference is a dist/*.js with an existing src/*.ts", async () => {
     const manifest = await generate(repo);

@@ -9,7 +9,7 @@
 //   from script. `wrap="anywhere"` breaks long identifiers in the content anywhere.
 // Importing this module defines `ocelle-evidence-step` and no other element.
 import { LitElement, css, html } from "lit";
-import { define } from "./define.ts";
+import { define } from "./shared/define.ts";
 
 /**
  * One step of an evidence chain: its content, drawn by the chain with a numbered marker or, with `variant="chip"`, as

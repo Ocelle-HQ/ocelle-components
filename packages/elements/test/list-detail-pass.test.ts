@@ -4,7 +4,7 @@ import { inProcessDriver } from "./in-process.ts";
 
 // The once-per-frame measurement pass of `ocelle-list-detail` (009 FR-025; research.md R-13, PLAN-FRESH-3-002 and
 // 3-003, the round 3 verify note; T048), in process only. Since 009 phase 2's operator round 3 (O3-05, T076; landing
-// review L1-05) the count is no longer read from a test-only counter of src/list-detail-measure.ts, which shipped in
+// review L1-05) the count is no longer read from a test-only counter of src/shared/list-detail-measure.ts, which shipped in
 // dist/ and the browser build: `passCounter` takes it from the effect each pass has on the element's shadow grid. A pass
 // lays the grid out in the `max` tier, then in `min`, then restores its tier, so it writes `data-tier` exactly once while
 // the value is `max`; no other write of `data-tier` happens while it is `max`. The counts asserted are unchanged. A

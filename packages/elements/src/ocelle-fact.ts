@@ -6,7 +6,7 @@
 // gives the value, and only the value, `overflow-wrap: anywhere` on its slot, which the value content inherits through
 // the flat tree. Importing this module defines `ocelle-fact` and no other element.
 import { LitElement, css, html } from "lit";
-import { define } from "./define.ts";
+import { define } from "./shared/define.ts";
 
 /**
  * One label and value pair of an `ocelle-facts` sheet: the label is the `label` attribute and the value is the

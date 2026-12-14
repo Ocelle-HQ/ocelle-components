@@ -33,7 +33,7 @@
 //   removed (both modes look the same, FR-002), and the forced-colours table of research.md R-12: `ButtonText` text and
 //   border in button mode, `LinkText` in link mode (on `Canvas`, which a native button's `ButtonFace` gives it in
 //   button mode), `Highlight` for the hover and active border and the focus ring, `GrayText` when disabled.
-// The disabled look of each variant, and the `.icon-slot[hidden]` rule (src/icon-slot.ts), live with the element and
+// The disabled look of each variant, and the `.icon-slot[hidden]` rule (src/shared/icon-slot.ts), live with the element and
 // the slot convention.
 import { css } from "lit";
 

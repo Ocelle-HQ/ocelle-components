@@ -1,8 +1,8 @@
 import { LitElement, css, html } from "lit";
 import type { CSSResultGroup, PropertyDeclarations } from "lit";
-import { choosePopoverRegion, positionPopover } from "./anchored-popover-placement.ts";
-import type { PopoverRect } from "./anchored-popover-placement.ts";
-import { define } from "./define.ts";
+import { choosePopoverRegion, positionPopover } from "./shared/anchored-popover-placement.ts";
+import type { PopoverRect } from "./shared/anchored-popover-placement.ts";
+import { define } from "./shared/define.ts";
 
 interface OpenSurface {
   readonly view: Window;

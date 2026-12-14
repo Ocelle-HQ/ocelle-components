@@ -11,7 +11,6 @@ import { bubbles } from "./bubble.ts";
 import { deepActive, flatChildren, isOpaqueContent, walk } from "./focusable.ts";
 import type { Walk } from "./focusable.ts";
 import { accessibleName } from "./naming.ts";
-import "./ocelle-icon.ts";
 
 /** Why an overlay closed: a request's reason, or `host` when the host or the platform closed it. */
 export type CloseReason = "escape" | "close-button" | "backdrop" | "host";

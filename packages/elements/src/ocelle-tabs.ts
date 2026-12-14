@@ -12,11 +12,11 @@
 //   every paired tab and `aria-labelledby` on the shown panel only (axe-core 4.14.0 throws in `color-contrast` on a tab
 //   named by an unassigned panel, reviews/phase-3/spike.md);
 // - the child list from a `MutationObserver` on the host, one batch per microtask checkpoint, through `SelectionModel`
-//   (src/selection.ts, kind `tabs`: exactly one tab selected while one is enabled); the tabs write `aria-selected`,
+//   (src/shared/selection.ts, kind `tabs`: exactly one tab selected while one is enabled); the tabs write `aria-selected`,
 //   `aria-disabled`, `aria-controls` and `tabindex` on their tabs and `aria-labelledby` and `tabindex` on the shown
 //   panel, only where they differ, and remove them, and the ids they generated, from children that leave or lose their
 //   partner;
-// - one tab stop, the selected tab; the keys of `RovingController` (src/roving.ts): ArrowRight and ArrowLeft (swapped
+// - one tab stop, the selected tab; the keys of `RovingController` (src/shared/roving.ts): ArrowRight and ArrowLeft (swapped
 //   under right-to-left) move focus and selection with wrapping, Home and End to the ends; Enter and Space select a
 //   focused unselected tab; every other key, and every key pressed in a panel, is left to the page;
 // - a click selects an enabled tab; a `mousedown` on a disabled tab has its default prevented, so it takes no focus;
@@ -28,13 +28,13 @@
 // The tab row wraps onto further rows (FR-022) and is padded by the focus ring's width and offset, so the ring of any
 // tab lies inside the element. Importing this module defines `ocelle-tabs`, `ocelle-tab` and `ocelle-tab-panel`.
 import { LitElement, css, html, nothing } from "lit";
-import { define } from "./define.ts";
-import { accessibleName } from "./naming.ts";
+import { define } from "./shared/define.ts";
+import { accessibleName } from "./shared/naming.ts";
 import { OcelleTabPanel } from "./ocelle-tab-panel.ts";
 import { OcelleTab } from "./ocelle-tab.ts";
-import { RovingController } from "./roving.ts";
-import { SelectionModel, childValue } from "./selection.ts";
-import type { Entry } from "./selection.ts";
+import { RovingController } from "./shared/roving.ts";
+import { SelectionModel, childValue } from "./shared/selection.ts";
+import type { Entry } from "./shared/selection.ts";
 
 /** The attributes the tabs write on their tabs and on their panels. */
 const written = ["aria-selected", "aria-disabled", "aria-controls", "aria-labelledby", "tabindex"];

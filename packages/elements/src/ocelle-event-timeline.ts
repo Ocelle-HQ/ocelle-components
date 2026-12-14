@@ -25,10 +25,10 @@
 import { LitElement, css, html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { define } from "./define.ts";
+import { define } from "./shared/define.ts";
 import "./ocelle-timeline-event.ts";
-import { resolveName } from "./overflow-region.ts";
-import { hasTime } from "./timeline-time.ts";
+import { resolveName } from "./shared/overflow-region.ts";
+import { hasTime } from "./shared/timeline-time.ts";
 
 /** Whether a child of the timeline is one of its visible events: an `ocelle-timeline-event` neither `hidden` nor `aria-hidden="true"`. */
 function isEvent(child: Element): boolean {

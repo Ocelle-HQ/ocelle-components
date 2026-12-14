@@ -1,14 +1,15 @@
 import { LitElement, css, html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
-import { define } from "./define.ts";
-import { deepActive, walk } from "./focusable.ts";
-import { accessibleName } from "./naming.ts";
-import { OcelleContextSidebar, setContextSidebarCompact } from "./ocelle-context-sidebar.ts";
+import { define } from "./shared/define.ts";
+import { deepActive, walk } from "./shared/focusable.ts";
+import { accessibleName } from "./shared/naming.ts";
+import { setContextSidebarCompact, setNavItemPresentation } from "./shared/shell-presentation.ts";
+import { OcelleContextSidebar } from "./ocelle-context-sidebar.ts";
 import { OcelleDrawer } from "./ocelle-drawer.ts";
-import { OcelleNavItem, setNavItemPresentation } from "./ocelle-nav-item.ts";
-import { setOverlayInitialFocus } from "./overlay.ts";
-import { CompactSections } from "./shell-compact-sections.ts";
-import { below, parseLength, resolveLength } from "./tiers.ts";
+import { OcelleNavItem } from "./ocelle-nav-item.ts";
+import { setOverlayInitialFocus } from "./shared/overlay.ts";
+import { CompactSections } from "./shared/shell-compact-sections.ts";
+import { below, parseLength, resolveLength } from "./shared/tiers.ts";
 import "./ocelle-top-bar.ts";
 
 export type AppShellTier = "expanded" | "collapsed" | "narrow";

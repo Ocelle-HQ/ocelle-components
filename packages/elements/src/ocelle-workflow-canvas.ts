@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, svg, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { controlStyles } from "./control.ts";
-import { define } from "./define.ts";
+import { controlStyles } from "./shared/control.ts";
+import { define } from "./shared/define.ts";
 import "./ocelle-workflow-node.ts";
 import type { OcelleWorkflowNode } from "./ocelle-workflow-node.ts";
 import {
@@ -9,8 +9,8 @@ import {
   startWorkflowCanvasEdit,
   workflowCanvasEditRequest,
   type WorkflowCanvasEdit,
-} from "./workflow-canvas-edit.ts";
-import { projectWorkflowCanvasGraph, type WorkflowCanvasRelationship } from "./workflow-canvas-graph.ts";
+} from "./shared/workflow-canvas-edit.ts";
+import { projectWorkflowCanvasGraph, type WorkflowCanvasRelationship } from "./shared/workflow-canvas-graph.ts";
 import {
   navigateWorkflowCanvas,
   recoverWorkflowCanvasFocus,
@@ -18,7 +18,7 @@ import {
   workflowCanvasRevealTarget,
   type WorkflowCanvasNavigationKey,
   type WorkflowCanvasPendingReveal,
-} from "./workflow-canvas-navigation.ts";
+} from "./shared/workflow-canvas-navigation.ts";
 import {
   canvasActionBounds,
   canvasBoundsOverlap,
@@ -39,7 +39,7 @@ import {
   type CanvasBounds,
   type CanvasClipMeasurement,
   type CanvasGestureFrame,
-} from "./workflow-canvas-viewport.ts";
+} from "./shared/workflow-canvas-viewport.ts";
 import type {
   WorkflowCanvasConnectionRequestDetail,
   WorkflowCanvasGraph,
@@ -50,7 +50,7 @@ import type {
   WorkflowCanvasPositionRequestDetail,
   WorkflowCanvasViewport,
   WorkflowCanvasViewportRequestDetail,
-} from "./workflow-canvas-types.ts";
+} from "./shared/workflow-canvas-types.ts";
 
 export type {
   WorkflowCanvasConnection,
@@ -64,7 +64,7 @@ export type {
   WorkflowCanvasPositionRequestDetail,
   WorkflowCanvasViewport,
   WorkflowCanvasViewportRequestDetail,
-} from "./workflow-canvas-types.ts";
+} from "./shared/workflow-canvas-types.ts";
 
 const navigationKeys: ReadonlySet<string> = new Set<WorkflowCanvasNavigationKey>([
   "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "Home", "End",

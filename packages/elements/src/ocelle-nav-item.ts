@@ -1,26 +1,9 @@
 import { LitElement, css, html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
-import { linkHref } from "./control.ts";
-import { define } from "./define.ts";
+import { linkHref } from "./shared/control.ts";
+import { define } from "./shared/define.ts";
 import "./ocelle-tooltip.ts";
-
-interface NavItemPresentation {
-  readonly compact: boolean | undefined;
-  readonly chrome: boolean;
-}
-
-const shellPresentation = new WeakMap<OcelleNavItem, NavItemPresentation>();
-
-/** @internal Sets the shell's temporary compact and chrome presentation together. */
-export function setNavItemPresentation(item: OcelleNavItem, compact: boolean | undefined, chrome: boolean): void {
-  shellPresentation.set(item, { compact, chrome });
-  item.requestUpdate();
-}
-
-/** @internal Sets the shell's temporary compact presentation independently. */
-export function setNavItemCompact(item: OcelleNavItem, compact: boolean | undefined): void {
-  setNavItemPresentation(item, compact, shellPresentation.get(item)?.chrome ?? false);
-}
+import { shellPresentation } from "./shared/shell-presentation.ts";
 
 /**
  * A vertical destination link. Compact mode keeps the accessible label and provides a visual label bubble.

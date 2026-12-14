@@ -3,7 +3,7 @@
 // focusable, its stroke style set once in `currentColor` and inherited by every shape; the four inline-direction icons
 // carry the class `mirror`, which the element drawing them flips under right-to-left text. `ocelle-icon` draws its icon
 // with it, and `ocelle-form-select` its open-list indicator, so the select imports no other element module. The icon
-// data stays in src/icons.ts. Internal, not an entry point.
+// data stays in src/shared/icons.ts. Internal, not an entry point.
 import { html, nothing, svg } from "lit";
 import type { SVGTemplateResult, TemplateResult } from "lit";
 import type { Icon, Shape } from "./icons.ts";

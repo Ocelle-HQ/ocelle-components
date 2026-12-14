@@ -1,7 +1,7 @@
 import axe from "axe-core";
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { define } from "../src/define.ts";
+import { define } from "../src/shared/define.ts";
 import "../src/ocelle-dialog.ts";
 import { OcelleListbox } from "../src/ocelle-listbox.ts";
 import { OcelleOption } from "../src/ocelle-option.ts";

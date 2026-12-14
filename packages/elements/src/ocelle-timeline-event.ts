@@ -15,8 +15,8 @@
 //   timeline the same boxes show as plain text, with no marker and no list role.
 // Importing this module defines `ocelle-timeline-event` and no other element.
 import { LitElement, css, html, nothing } from "lit";
-import { define } from "./define.ts";
-import { hasSlottedTime } from "./timeline-time.ts";
+import { define } from "./shared/define.ts";
+import { hasSlottedTime } from "./shared/timeline-time.ts";
 
 /**
  * One event of an event timeline: its time (the `time` attribute, or a slotted time) above its content. Outside a

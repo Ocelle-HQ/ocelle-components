@@ -1,7 +1,7 @@
 import axe from "axe-core";
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { define } from "../src/define.ts";
+import { define } from "../src/shared/define.ts";
 import { OcelleCopyField } from "../src/ocelle-copy-field.ts";
 import { OcelleIcon } from "../src/ocelle-icon.ts";
 import { inProcessDriver } from "./in-process.ts";

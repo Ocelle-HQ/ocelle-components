@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { deepActive } from "../src/focusable.ts";
+import { deepActive } from "../src/shared/focusable.ts";
 import "../src/ocelle-app-shell.ts";
 import "../src/ocelle-skip-link.ts";
 import { inProcessDriver } from "./in-process.ts";

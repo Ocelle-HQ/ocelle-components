@@ -9,7 +9,7 @@
 // margin below it that R-04's table names, chosen by the part itself (the eyebrow's by whether a heading follows), so
 // an absent part adds no space anywhere. Importing this module defines `ocelle-empty-state` and no other element.
 import { LitElement, css, html } from "lit";
-import { define } from "./define.ts";
+import { define } from "./shared/define.ts";
 
 /** The parts of the column, in their order. */
 const parts = ["visual", "eyebrow", "heading", "text", "actions"] as const;

@@ -25,9 +25,9 @@
 // `ocelle-evidence-step`.
 import { LitElement, css, html, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { define } from "./define.ts";
+import { define } from "./shared/define.ts";
 import "./ocelle-evidence-step.ts";
-import { resolveName } from "./overflow-region.ts";
+import { resolveName } from "./shared/overflow-region.ts";
 
 /** Whether a child of the chain is one of its visible steps: an `ocelle-evidence-step` neither `hidden` nor `aria-hidden="true"`. */
 function isStep(child: Element): boolean {

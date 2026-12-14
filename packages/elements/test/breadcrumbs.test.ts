@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import "../src/ocelle-breadcrumbs.ts";
-import { deepActive } from "../src/focusable.ts";
+import { deepActive } from "../src/shared/focusable.ts";
 import { inProcessDriver } from "./in-process.ts";
 
 const driver = inProcessDriver();

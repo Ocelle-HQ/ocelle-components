@@ -10,7 +10,7 @@
 // `ocelle-disclosure` and `ocelle-code-block`, since 019 the table, timeline and evidence chain and their items, and since 018
 // `ocelle-status-indicator`, `ocelle-metric` and `ocelle-pill-tag`, and exports their classes, in code-point order of name. The
 // overflow-region, lane-count, tier and list-detail measurement modules, the overlays' internal base, the form
-// controls' base class (src/form-control.ts) and the icon drawing (src/icon-svg.ts) are not exported.
+// controls' base class (src/shared/form-control.ts) and the icon drawing (src/shared/icon-svg.ts) are not exported.
 export { OcelleActionRow } from "./ocelle-action-row.ts";
 export { OcelleAnchoredPopover } from "./ocelle-anchored-popover.ts";
 export { OcelleAppShell } from "./ocelle-app-shell.ts";

@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import "../src/ocelle-button.ts";
 import "../src/ocelle-icon.ts";
-import { MovedAttributes, guardHost } from "../src/control.ts";
+import { MovedAttributes, guardHost } from "../src/shared/control.ts";
 import { inProcessDriver } from "./in-process.ts";
 
-// The control conventions of src/control.ts in button mode (012 research.md R-01, R-05, R-06; data-model.md § Shared:
+// The control conventions of src/shared/control.ts in button mode (012 research.md R-01, R-05, R-06; data-model.md § Shared:
 // the control; plan decisions 4 and 23; tasks.md T017), in process on `ocelle-button`'s source: the open shadow root
 // attached with `delegatesFocus`, so the host's `focus()` focuses the inner control; the host's `click()` clicks the
 // inner control, so its click passes through the inner control (and a disabled one ignores it); the host guard, the
@@ -49,7 +49,7 @@ function atDocument(types: readonly string[], act: () => void): { readonly type:
   return seen;
 }
 
-describe("src/control.ts: one inner control in an open shadow root with delegatesFocus", () => {
+describe("src/shared/control.ts: one inner control in an open shadow root with delegatesFocus", () => {
   it("renders one native <button type=\"button\"> with the part control, focused by the host's focus() while document.activeElement stays the host", async () => {
     const { host, inner } = await mounted('<ocelle-button id="b">Save</ocelle-button>', "b");
     host.focus();
@@ -75,7 +75,7 @@ describe("src/control.ts: one inner control in an open shadow root with delegate
   });
 });
 
-describe("src/control.ts: click() is forwarded to the inner control", () => {
+describe("src/shared/control.ts: click() is forwarded to the inner control", () => {
   it("the host's click() clicks the inner control: its click passes through the inner control and reaches document with the host as target, once", async () => {
     const { host, inner } = await mounted('<ocelle-button id="b">Save</ocelle-button>', "b");
     let innerClicks = 0;
@@ -100,7 +100,7 @@ describe("src/control.ts: click() is forwarded to the inner control", () => {
   });
 });
 
-describe("src/control.ts: the host guard", () => {
+describe("src/shared/control.ts: the host guard", () => {
   it.each([
     { state: "available", markup: '<ocelle-button id="b">Save</ocelle-button>' },
     { state: "disabled", markup: '<ocelle-button id="b" disabled>Save</ocelle-button>' },
@@ -162,7 +162,7 @@ describe("src/control.ts: the host guard", () => {
   });
 });
 
-describe("src/control.ts: the name of the inner control in button mode (FR-006, FR-013)", () => {
+describe("src/shared/control.ts: the name of the inner control in button mode (FR-006, FR-013)", () => {
   it.each([
     { case: "label, trimmed", markup: '<ocelle-button id="b" label="  Close  ">Save</ocelle-button>', name: "Close", ariaLabel: "Close" },
     { case: "a whitespace-only label counts as none: the content", markup: '<ocelle-button id="b" label=" \t ">Save</ocelle-button>', name: "Save", ariaLabel: null },
@@ -204,7 +204,7 @@ async function modeOf(href: string): Promise<{ readonly tag: string; readonly hr
   return { tag: inner.localName, href: inner.getAttribute("href") };
 }
 
-describe("src/control.ts: link versus button, by the URL parser (FR-002; research.md R-02's table)", () => {
+describe("src/shared/control.ts: link versus button, by the URL parser (FR-002; research.md R-02's table)", () => {
   /** The decision table, one test: a row that passed alone would be no evidence of the link rows beside it. */
   const table = [
     { case: "empty", href: "", tag: "button", rendered: null },
@@ -236,7 +236,7 @@ describe("src/control.ts: link versus button, by the URL parser (FR-002; researc
   });
 });
 
-describe("src/control.ts: a disabled link and the noopener rule (FR-003, FR-021; research.md R-02)", () => {
+describe("src/shared/control.ts: a disabled link and the noopener rule (FR-003, FR-021; research.md R-02)", () => {
   it("renders a disabled link without href, target, rel, download or tabindex, with role link and aria-disabled, not focusable by the host's focus(), while its enabled twin takes focus", async () => {
     const { host } = await mounted('<ocelle-button id="d" href="/a" target="_blank" rel="next" download="f" disabled>A</ocelle-button><ocelle-button id="e" href="/a">A</ocelle-button>', "d");
     const inner = innerOf(host);
@@ -274,7 +274,7 @@ function hostAttributes(host: Element): string[] {
     .map((name) => `${name}=${String(host.getAttribute(name))}`);
 }
 
-describe("src/control.ts: the attribute move (FR-004, FR-009; research.md R-03)", () => {
+describe("src/shared/control.ts: the attribute move (FR-004, FR-009; research.md R-03)", () => {
   const moved = ["aria-expanded", "aria-controls", "aria-current", "aria-haspopup", "aria-pressed", "aria-label", "aria-labelledby", "aria-describedby", "title"] as const;
 
   it("moves every listed attribute present in markup parsed before the element is upgraded, into a mirror each, and onto the inner control", async () => {
@@ -358,7 +358,7 @@ describe("src/control.ts: the attribute move (FR-004, FR-009; research.md R-03)"
   });
 });
 
-describe("src/control.ts: the mirrors (research.md R-03; plan decisions 19 and 24)", () => {
+describe("src/shared/control.ts: the mirrors (research.md R-03; plan decisions 19 and 24)", () => {
   /** The names of the host attributes that changed while `act` ran, one per mutation, sorted. */
   async function mutations(host: HTMLElementTagNameMap["ocelle-button"], act: () => void): Promise<string[]> {
     const seen: string[] = [];
@@ -439,7 +439,7 @@ describe("src/control.ts: the mirrors (research.md R-03; plan decisions 19 and 2
 
 // Added in the green step for the mutation run of T040 (reviews/phase-3/notes.md): each pairs the outcome a mutant
 // changed with the positive outcome beside it, so each fails on the phase's base too.
-describe("src/control.ts: what the mirrors' read-back, the references and the modifier rule leave alone", () => {
+describe("src/shared/control.ts: what the mirrors' read-back, the references and the modifier rule leave alone", () => {
   it("reads a mirror back at the upgrade, but not a mirror written while no value is held when the element is connected again later", async () => {
     await driver.mount('<div id="spot"></div><div id="elsewhere"></div>');
     const doc = document.implementation.createHTMLDocument("");
@@ -485,7 +485,7 @@ describe("src/control.ts: what the mirrors' read-back, the references and the mo
   });
 });
 
-describe("src/control.ts: ID references by element reflection, in the host's own tree (FR-005; research.md R-04)", () => {
+describe("src/shared/control.ts: ID references by element reflection, in the host's own tree (FR-005; research.md R-04)", () => {
   it("resolves ids in the document, in order, missing ones skipped, for aria-controls, aria-labelledby and aria-describedby", async () => {
     const { inner } = await mounted('<p id="one">One</p><p id="two">Two</p><ocelle-button id="b" aria-controls="two nope one" aria-labelledby="one two" aria-describedby="nope two">Save</ocelle-button>', "b");
     expect({ controls: inner.ariaControlsElements?.map((each) => each.id), labelledBy: inner.ariaLabelledByElements?.map((each) => each.id), describedBy: inner.ariaDescribedByElements?.map((each) => each.id) }).toEqual({
@@ -538,7 +538,7 @@ describe("src/control.ts: ID references by element reflection, in the host's own
   });
 });
 
-describe("src/control.ts: the name order (FR-006; research.md R-05)", () => {
+describe("src/shared/control.ts: the name order (FR-006; research.md R-05)", () => {
   /** The name sources, one test: the label and content rows alone would pass before the passthrough exists. */
   const order = [
     { case: "aria-labelledby over aria-label, label and content", markup: '<span id="n">Archive</span><ocelle-button id="b" aria-labelledby="n" aria-label="Remove" label="Delete">Save</ocelle-button>', name: "Archive" },
@@ -603,7 +603,7 @@ function heldBy(host: MovedStandIn): Record<string, string | undefined> {
   return Object.fromEntries(standInNames.map((name) => [name, host.moved.get(name)]));
 }
 
-describe("src/control.ts: MovedAttributes.capture(), on becoming interactive (018 FR-035 (b); research.md R-08)", () => {
+describe("src/shared/control.ts: MovedAttributes.capture(), on becoming interactive (018 FR-035 (b); research.md R-08)", () => {
   it("moves and mirrors each listed attribute the host set while nothing routed it, off values included, tells changed of each, and leaves an unlisted attribute; a second call after a release moves the host's new values again", async () => {
     await driver.mount('<div id="spot"></div>');
     const host = standIn({ title: "Blocked since Monday", "aria-pressed": "false", "aria-describedby": "hint" });
@@ -643,7 +643,7 @@ describe("src/control.ts: MovedAttributes.capture(), on becoming interactive (01
   });
 });
 
-describe("src/control.ts: MovedAttributes.release(), on becoming static (018 FR-035 (a); research.md R-08)", () => {
+describe("src/shared/control.ts: MovedAttributes.release(), on becoming static (018 FR-035 (a); research.md R-08)", () => {
   it("writes each held value back to the host as last set, an off value included and a cleared one not, removes every mirror synchronously and holds nothing after; changed is told of each released name", async () => {
     await driver.mount('<div id="spot"></div>');
     const host = standIn({ title: "Blocked since Monday", "aria-pressed": "true", "aria-label": "Mine" });
@@ -662,7 +662,7 @@ describe("src/control.ts: MovedAttributes.release(), on becoming static (018 FR-
   });
 });
 
-describe("src/control.ts: MovedAttributes.adoptMirrors(), static at upgrade (018 FR-035 (e); research.md R-08)", () => {
+describe("src/shared/control.ts: MovedAttributes.adoptMirrors(), static at upgrade (018 FR-035 (e); research.md R-08)", () => {
   it("writes each mirror back as its attribute unless the host sets that attribute, removes every mirror and holds nothing", async () => {
     await driver.mount('<div id="spot"></div>');
     const host = standIn({ "data-ocelle-moved-title": "Copied title", "data-ocelle-moved-aria-label": "Copied name", "aria-label": "Own name", "data-ocelle-moved-aria-pressed": "false" });
@@ -674,7 +674,7 @@ describe("src/control.ts: MovedAttributes.adoptMirrors(), static at upgrade (018
   });
 });
 
-describe("src/control.ts: guardHost's active parameter (018 research.md R-08; plan decision 10)", () => {
+describe("src/shared/control.ts: guardHost's active parameter (018 research.md R-08; plan decision 10)", () => {
   /** A guarded stand-in with no inner control; `active` read through the returned flag. */
   function guarded(): { readonly host: HTMLElement; readonly flag: { active: boolean } } {
     const flag = { active: false };

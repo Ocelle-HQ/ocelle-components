@@ -23,7 +23,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { define } from "./define.ts";
+import { define } from "./shared/define.ts";
 import "./ocelle-fact.ts";
 
 /** Whether a child of the sheet is one of its pairs: an `ocelle-fact` neither `hidden` nor `aria-hidden="true"`. */

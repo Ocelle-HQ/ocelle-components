@@ -19,26 +19,17 @@
 // between parts follow the content (FR-022, FR-023): the sections wrapper's block-start border when the head is
 // filled, its block-end border when the footer is filled, and the head's block-end border when the default slot is
 // empty and both head and footer are filled, so the free space lies between the last divider and the footer. Each
-// slot's wrapper is `display: none` while empty (src/slot-state.ts, R-03). The first and last visible elements of the
+// slot's wrapper is `display: none` while empty (src/shared/slot-state.ts, R-03). The first and last visible elements of the
 // head and of the footer have their outer block margins trimmed by normal `::slotted()` rules (FR-008).
 //
 // The ground sits inside `@media not (forced-colors: active)`; the dividers are borders, drawn in a system colour in
 // forced colours (FR-001, FR-003). Importing this module defines `ocelle-context-sidebar` and no other element.
 import { LitElement, css, html } from "lit";
 import { classMap } from "lit/directives/class-map.js";
-import { define } from "./define.ts";
-import { accessibleName, internalsKey } from "./naming.ts";
-import { SlotState } from "./slot-state.ts";
-
-const compactSidebars = new WeakSet<OcelleContextSidebar>();
-
-/** @internal Applies shell-owned presentation without changing any standalone inputs. */
-export function setContextSidebarCompact(sidebar: OcelleContextSidebar, compact: boolean): void {
-  if (compact === compactSidebars.has(sidebar)) return;
-  if (compact) compactSidebars.add(sidebar);
-  else compactSidebars.delete(sidebar);
-  sidebar.requestUpdate();
-}
+import { define } from "./shared/define.ts";
+import { accessibleName, internalsKey } from "./shared/naming.ts";
+import { SlotState } from "./shared/slot-state.ts";
+import { compactSidebars } from "./shared/shell-presentation.ts";
 
 /**
  * A context sidebar: a navigation landmark holding a head, sections and a footer, ruled off from each other.

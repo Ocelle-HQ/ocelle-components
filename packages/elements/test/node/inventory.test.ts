@@ -211,7 +211,7 @@ describe("the repository's inventory (packages/elements/architecture/inventory.j
     expect(scroller).toMatchObject({ layer: "organisms" });
     expect(scroller?.["ambiguous"]).not.toBeNull();
     const shared = json["shared"] as readonly Record<string, unknown>[];
-    expect(shared.some((entry) => entry["path"] === "src/overlay.ts")).toBe(true);
-    expect(shared.find((entry) => entry["path"] === "src/shell-compact-sections.ts")?.["consumers"]).toEqual(["ocelle-app-shell"]);
+    expect(shared.some((entry) => entry["path"] === "src/shared/overlay.ts")).toBe(true);
+    expect(shared.find((entry) => entry["path"] === "src/shared/shell-compact-sections.ts")?.["consumers"]).toEqual(["ocelle-app-shell"]);
   });
 });

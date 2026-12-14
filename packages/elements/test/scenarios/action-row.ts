@@ -57,7 +57,7 @@ const control = '[part="control"]';
 const titlePart = '[part="title"]';
 const descriptionPart = '[part="description"]';
 const tagsPart = '[part="tags"]';
-/** The slot convention's wrappers (src/icon-slot.ts): the icon slot's and the trailing slot's. */
+/** The slot convention's wrappers (src/shared/icon-slot.ts): the icon slot's and the trailing slot's. */
 const iconWrapper = ".icon-slot:not(.trailing)";
 const trailingWrapper = ".icon-slot.trailing";
 /**

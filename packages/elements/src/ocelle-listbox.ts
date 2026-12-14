@@ -4,9 +4,9 @@
 // - role `listbox` and the name (`label`, trimmed, or a host `aria-label`, which decides alone) through internals, kept
 //   under the internals symbol axe reads;
 // - the child list from a `MutationObserver` on the host (child list, and the options' `value` and `disabled`), one
-//   batch per microtask checkpoint, through `SelectionModel` (src/selection.ts); the listbox writes `aria-selected`,
+//   batch per microtask checkpoint, through `SelectionModel` (src/shared/selection.ts); the listbox writes `aria-selected`,
 //   `aria-disabled` and `tabindex` on its options, only where they differ, and removes them from options that leave;
-// - one tab stop (FR-016), the keys of `RovingController` (src/roving.ts): ArrowUp, ArrowDown, Home and End move focus
+// - one tab stop (FR-016), the keys of `RovingController` (src/shared/roving.ts): ArrowUp, ArrowDown, Home and End move focus
 //   without wrapping and without selecting; Enter and Space select, Enter on the selected enabled option activates;
 //   every other key is left to the page;
 // - a click selects an enabled option, a double-click activates it; a `mousedown` on a disabled option or on the list
@@ -17,13 +17,13 @@
 // of any option lies inside it and Chromium's keyboard-focusable scroller never makes it a tab stop. Importing this
 // module defines `ocelle-listbox` and `ocelle-option`.
 import { LitElement, css, html } from "lit";
-import { define } from "./define.ts";
-import { attachInternalsTo } from "./internals.ts";
-import { accessibleName } from "./naming.ts";
+import { define } from "./shared/define.ts";
+import { attachInternalsTo } from "./shared/internals.ts";
+import { accessibleName } from "./shared/naming.ts";
 import { OcelleOption } from "./ocelle-option.ts";
-import { RovingController } from "./roving.ts";
-import { SelectionModel, childValue } from "./selection.ts";
-import type { Entry } from "./selection.ts";
+import { RovingController } from "./shared/roving.ts";
+import { SelectionModel, childValue } from "./shared/selection.ts";
+import type { Entry } from "./shared/selection.ts";
 
 /** The attributes the listbox writes on its options. */
 const written = ["aria-selected", "aria-disabled", "tabindex"];

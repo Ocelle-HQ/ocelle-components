@@ -8,7 +8,7 @@
 // in-process tests import this module from source; the fixture suites load its bundle, built with its own copy of Lit
 // by global-setup.ts, beside the browser build, which defines every `ocelle-icon` on those pages.
 import { LitElement, css, html, nothing } from "lit";
-import { iconSlotStyles } from "../../src/icon-slot.ts";
+import { iconSlotStyles } from "../../src/shared/icon-slot.ts";
 
 export class OcelleTestHost extends LitElement {
   static override properties = {

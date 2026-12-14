@@ -6,8 +6,8 @@
 // option on. Importing this module defines `ocelle-data-table` and no other element.
 import { LitElement, adoptStyles, css, html } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { define } from "./define.ts";
-import { OverflowRegion, overflowRegionStyles } from "./overflow-region.ts";
+import { define } from "./shared/define.ts";
+import { OverflowRegion, overflowRegionStyles } from "./shared/overflow-region.ts";
 
 /**
  * The caption's text for the region's name (research.md R-04): its text nodes in tree order, skipping any element with

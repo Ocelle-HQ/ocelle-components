@@ -15,7 +15,7 @@
 // mark at once. When the last indeterminate bar leaves, the episode ends at the next animation frame if none has
 // joined by then. Importing this module defines `ocelle-progress` and no other element.
 import { LitElement, css, html, nothing } from "lit";
-import { define } from "./define.ts";
+import { define } from "./shared/define.ts";
 
 /** The loading episode (R-06): its sweep start, and the connected indeterminate bars. Not public surface. */
 interface Episode {

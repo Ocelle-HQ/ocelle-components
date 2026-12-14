@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { blockClearanceScroll, blockEdgeState } from "../src/overflow-region.ts";
+import { blockClearanceScroll, blockEdgeState } from "../src/shared/overflow-region.ts";
 import "./fixtures/overflow-host-block.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { overflowBlockGuards, overflowBlockScenarios } from "./scenarios/overflow-block.ts";
 
 // The overflow-region module's block-axis option, in process on the module's source (019 FR-018;
 // contracts/overflow-region-block-axis.md § Tests and § Pure functions; research.md R-18; tasks.md T079), so Stryker's
-// mutants of src/overflow-region.ts are killed: the shared bodies of scenarios/overflow-block.ts on the block host
+// mutants of src/shared/overflow-region.ts are killed: the shared bodies of scenarios/overflow-block.ts on the block host
 // (test/fixtures/overflow-host-block.ts), and the pure `blockEdgeState` and `blockClearanceScroll` cases, written by
 // hand from the contract with spike-2's figures. The same shared bodies run on the strict-CSP fixture in
 // test/browser/overflow-region-block.test.ts. 009's own tests (test/overflow-region.test.ts, test/overflow-host.test.ts

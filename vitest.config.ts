@@ -189,7 +189,7 @@ export default defineConfig({
         // the in-process timing files (the notice suites, the plants file, the capture and timing files) measure gaps
         // in fractions of the test W = 100 ms, and two pages of this project running at once overshot drive.after by
         // more than 2W/3. 008 (R-14): a 1280 × 800 viewport, as on the fixture, a mouse device; the touch rows
-        // (`test/*.touch.test.ts`) run in elements-touch instead; the commands also drive the real pointer.
+        // (`**/*.touch.test.ts`) run in elements-touch instead; the commands also drive the real pointer.
         // Lit's directives the elements import, bundled before the run, so Vite does not find them during a test file
         // and reload it (specs/010-feedback-forms phase 3: ocelle-form-input imports class-map and live; 013:
         // ocelle-facts imports if-defined).
@@ -197,7 +197,7 @@ export default defineConfig({
         test: {
           name: "elements",
           include: ["packages/elements/**/*.test.ts"],
-          exclude: [...elementExcluded, "packages/elements/test/*.touch.test.ts"],
+          exclude: [...elementExcluded, "packages/elements/**/*.touch.test.ts"],
           fileParallelism: false,
           browser: {
             enabled: true,
@@ -211,11 +211,11 @@ export default defineConfig({
       },
       {
         // The in-process touch rows (008 research.md R-14): the same browser mode at 1280 × 800 in a context with
-        // `hasTouch`, for `test/*.touch.test.ts` only, with the elements project's excludes, so the fixture's touch
+        // `hasTouch`, for `**/*.touch.test.ts` only, with the elements project's excludes, so the fixture's touch
         // files stay in elements-browser. Mutated with the elements project (vitest.mutation.elements.config.ts).
         test: {
           name: "elements-touch",
-          include: ["packages/elements/test/*.touch.test.ts"],
+          include: ["packages/elements/**/*.touch.test.ts"],
           exclude: elementExcluded,
           browser: {
             enabled: true,

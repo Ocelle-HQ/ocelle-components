@@ -6,7 +6,7 @@
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-icon.ts";
 import "../../packages/elements/src/ocelle-button.ts";
-import type { IconName } from "../../packages/elements/src/icons.ts";
+import type { IconName } from "../../packages/elements/src/shared/icons.ts";
 
 const meta: Meta = { title: "Elements/ocelle-icon" };
 export default meta;

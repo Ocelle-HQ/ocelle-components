@@ -1,7 +1,7 @@
 // `ocelle-link` (014 FR-045 to FR-049, Edge Cases; research.md R-08, R-15, R-16; data-model.md § Link state): a link in
 // running text that always tells the host it was activated. Without `href` it never navigates; with `href` it navigates,
 // after its event and unless a listener cancelled it, to the `href` resolved against the document's base URL, and only
-// when the resolved protocol is `http:`, `https:` or the document's own (src/link-target.ts).
+// when the resolved protocol is `http:`, `https:` or the document's own (src/shared/link-target.ts).
 // - The host has no role. Its shadow root (`delegatesFocus`) holds one native anchor, `part="anchor"`, around a default
 //   slot. The anchor carries the host's `href` as written while that `href` is allowed, so a user's modified activation
 //   (Ctrl, Meta or Shift held, or a middle click) is left to the browser: a new tab or window for Ctrl, Shift and the
@@ -23,8 +23,8 @@
 // focus ring as an outline, which the engine draws around each line fragment; forced colours: `LinkText`, underlined,
 // the ring `Highlight`. No transition or animation. Importing this module defines `ocelle-link` only.
 import { LitElement, css } from "lit";
-import { define } from "./define.ts";
-import { navigationTarget } from "./link-target.ts";
+import { define } from "./shared/define.ts";
+import { navigationTarget } from "./shared/link-target.ts";
 
 /**
  * A link in running text that tells the host it was activated, and navigates to an allowed `href` unless the host

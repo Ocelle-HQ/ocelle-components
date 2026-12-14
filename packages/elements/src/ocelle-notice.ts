@@ -2,7 +2,7 @@
 // message about a state or result in a box whose look follows its tone, with an optional heading, in the regular or
 // the compact size. The box is a wrapper in the shadow root whose classes follow the normalised `tone` and `size`
 // (R-03), so an unknown attribute value is kept as written and only the property reads the default. With `announce`,
-// or a host `role` of `alert` or `status`, the notice announces its text through the announcer of src/live.ts, a
+// or a host `role` of `alert` or `status`, the notice announces its text through the announcer of src/shared/live.ts, a
 // separate atomic live region after the box, at the moments of data-model.md § Announcement transitions; the host's
 // own node is kept from being a second live region by `internals.ariaLive = "off"`. For a host `role="alert"` the
 // insertion, the reveal and a change of the role to `alert` write no copy (Chromium's alert event reads the notice)
@@ -10,9 +10,9 @@
 // (data-model.md § Plant seams). Importing this module defines `ocelle-notice` and no other element.
 import { LitElement, css, html } from "lit";
 import type { PropertyValues } from "lit";
-import { define, registering } from "./define.ts";
-import { Announcer, afterTask, collapse, readyState } from "./live.ts";
-import type { Politeness, Reading } from "./live.ts";
+import { define, registering } from "./shared/define.ts";
+import { Announcer, afterTask, collapse, readyState } from "./shared/live.ts";
+import type { Politeness, Reading } from "./shared/live.ts";
 
 /** The notice's tones. */
 export type NoticeTone = "info" | "success" | "warning" | "danger" | "neutral";

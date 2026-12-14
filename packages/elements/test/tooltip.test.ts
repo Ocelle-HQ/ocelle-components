@@ -4,7 +4,7 @@ import { OcelleButton } from "../src/ocelle-button.ts";
 import "../src/ocelle-dialog.ts";
 import "../src/ocelle-drawer.ts";
 import { OcelleTooltip } from "../src/ocelle-tooltip.ts";
-import type { TooltipButton } from "../src/tooltip-button.ts";
+import type { TooltipButton } from "../src/shared/tooltip-button.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { eventually, pause } from "./scenarios/dialog.ts";
 import { defineDialogStandIns, defineTooltipStandIns, interruptedOpenings, page, readTooltipComposition, rest, standIns, start, tabFrom, tip, tooltipButtonInteractions, tooltipFixture, tooltipScenarios } from "./scenarios/tooltip.ts";
@@ -744,8 +744,8 @@ function expectDescriptionReferences(native: HTMLButtonElement, expected: readon
 describe("button readiness handoff in process", () => {
   it("notifies on changed capability, native control or authored root and stops a released observer", async () => {
     // The original phase predates the handoff module. Leave its absence observable as an assertion.
-    const modules = import.meta.glob<typeof import("../src/tooltip-button.ts")>("../src/tooltip-button.ts", { eager: true });
-    const handoff = modules["../src/tooltip-button.ts"];
+    const modules = import.meta.glob<typeof import("../src/shared/tooltip-button.ts")>("../src/shared/tooltip-button.ts", { eager: true });
+    const handoff = modules["../src/shared/tooltip-button.ts"];
     expect(handoff, "the button and tooltip share a readiness handoff").toBeDefined();
     if (handoff === undefined) return;
 
@@ -1090,8 +1090,8 @@ describe("ocelle-tooltip managed description refresh and release", () => {
 });
 
 describe("ocelle-tooltip live ownership guards", () => {
-  const bridges = import.meta.glob<typeof import("../src/tooltip-button.ts")>("../src/tooltip-button.ts", { eager: true });
-  const handoff = bridges["../src/tooltip-button.ts"];
+  const bridges = import.meta.glob<typeof import("../src/shared/tooltip-button.ts")>("../src/shared/tooltip-button.ts", { eager: true });
+  const handoff = bridges["../src/shared/tooltip-button.ts"];
 
   function readiness(button: OcelleButton) {
     return Reflect.get(button, Symbol.for("ocelle.tooltip.button")) as
@@ -1099,8 +1099,8 @@ describe("ocelle-tooltip live ownership guards", () => {
   }
 
   it("requires the exact live span in the original authored root after writing its text", () => {
-    const modules = import.meta.glob<typeof import("../src/tooltip-description.ts")>("../src/tooltip-description.ts", { eager: true });
-    const validation = modules["../src/tooltip-description.ts"];
+    const modules = import.meta.glob<typeof import("../src/shared/tooltip-description.ts")>("../src/shared/tooltip-description.ts", { eager: true });
+    const validation = modules["../src/shared/tooltip-description.ts"];
     expect(validation).toBeDefined();
     if (validation === undefined) return;
 

@@ -1,11 +1,11 @@
 // `ocelle-action-row` (012 spec US4, US5, FR-001 to FR-006, FR-030 to FR-042; research.md R-01 to R-05, R-08, R-10,
 // R-12; data-model.md § `ocelle-action-row`; plan decisions 6, 9, 13, 16, 18, 19, 21 to 25, 30 and 31): an activatable row,
-// one native `<button type="button">` (button mode) or `<a>` (link mode, by src/control.ts `linkHref`) with the part
+// one native `<button type="button">` (button mode) or `<a>` (link mode, by src/shared/control.ts `linkHref`) with the part
 // `control` in an open shadow root attached with `delegatesFocus`. The host is `display: grid; min-inline-size:
 // min-content` and the shadow layout wrapper (`.layout`) its single stretched grid item; the inner control holds the
 // icon and the title, and its hit layer (`.hit`, absolutely positioned against the layout wrapper) fills the host, so a
 // row stretched by a flex row or a grid has no area outside the control's hit layer and a shrink-wrapping container
-// never makes it 0 wide. The host guard (src/control.ts) stops any click whose path misses the inner control, and any
+// never makes it 0 wide. The host guard (src/shared/control.ts) stops any click whose path misses the inner control, and any
 // click while the row is unavailable.
 //
 // Each click on the available inner control (a pointer click, Enter, Space in button mode, the element's `click()`)
@@ -14,7 +14,7 @@
 // navigation; a cancelled event cancels the click (`preventDefault()`), so a link row does not navigate. In link mode a
 // click with Ctrl, Meta, Shift or Alt held dispatches nothing and the element prevents nothing (the browser's own
 // modifier handling applies); a middle click delivers no click. `busy` reports `aria-busy="true"` on the inner control
-// and does not block activation. `unavailable` (src/control.ts `controlState`) keeps the inner control in the tab
+// and does not block activation. `unavailable` (src/shared/control.ts `controlState`) keeps the inner control in the tab
 // order with `aria-disabled="true"` and activates nothing; an unavailable link has no `href`, `target` or `rel` and is
 // `role="link" tabindex="0"` (plan decision 9). While unavailable the description, tags and trailing wrappers carry
 // `aria-disabled="true"` too, so a checker reads their disabled ink as part of the inactive control (plan decision 31);
@@ -22,7 +22,7 @@
 // `aria-current` on the inner control and draws the current mark.
 //
 // Name and description (FR-034; research.md R-04, R-05; plan decision 30): the host's `aria-label`,
-// `aria-labelledby`, `aria-describedby` and `title` are moved onto the inner control (src/control.ts
+// `aria-labelledby`, `aria-describedby` and `title` are moved onto the inner control (src/shared/control.ts
 // `MovedAttributes`, with their mirrors). The name is the host's `aria-labelledby`, then its `aria-label`, then
 // `label`, then the inner control's content, named from content with no internal reference: the control holds only the
 // hidden decorative icon and the title, so its visible text is its name. Directly slotted artwork with its own
@@ -57,9 +57,9 @@
 // kind share a specificity and the later rule wins: presentation, ground, hover, flush, current, then unavailable.
 // Importing this module defines `ocelle-action-row` and no other element.
 import { LitElement, css, html, nothing } from "lit";
-import { MovedAttributes, controlState, controlStyles, guardHost, linkHref, resolveIds } from "./control.ts";
-import { define } from "./define.ts";
-import { iconSlotStyles } from "./icon-slot.ts";
+import { MovedAttributes, controlState, controlStyles, guardHost, linkHref, resolveIds } from "./shared/control.ts";
+import { define } from "./shared/define.ts";
+import { iconSlotStyles } from "./shared/icon-slot.ts";
 
 /** The host attributes `ocelle-action-row` moves onto its inner control (FR-030). */
 const moved = ["aria-label", "aria-labelledby", "aria-describedby", "title"] as const;
@@ -734,7 +734,7 @@ export class OcelleActionRow extends LitElement {
    */
   declare busy: boolean;
 
-  /** The moved host attributes (src/control.ts); any change of them resolves the moved references again. */
+  /** The moved host attributes (src/shared/control.ts); any change of them resolves the moved references again. */
   readonly #moved = new MovedAttributes(this, moved, () => {
     this.#resolve();
     this.requestUpdate();
