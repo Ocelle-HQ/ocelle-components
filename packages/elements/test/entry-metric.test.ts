@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleMetric } from "../src/ocelle-metric.ts";
+import { OcelleMetric } from "../src/components/atoms/ocelle-metric/ocelle-metric.ts";
 
 // The `ocelle-metric` entry point (018 contracts/elements-status.md; FR-001; tasks.md T025): importing only
 // src/ocelle-metric.ts defines `ocelle-metric` as the class it exports and no other element. This file's own iframe

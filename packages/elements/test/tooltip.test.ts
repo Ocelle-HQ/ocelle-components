@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { OcelleButton } from "../src/ocelle-button.ts";
+import { OcelleButton } from "../src/components/atoms/ocelle-button/ocelle-button.ts";
 import "../src/ocelle-dialog.ts";
 import "../src/ocelle-drawer.ts";
 import { OcelleTooltip } from "../src/ocelle-tooltip.ts";

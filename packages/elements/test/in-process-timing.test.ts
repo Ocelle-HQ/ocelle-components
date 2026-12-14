@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import "../src/ocelle-notice.ts";
+import "../src/components/atoms/ocelle-notice/ocelle-notice.ts";
 import { delays, inProcessDriver, timing } from "./in-process.ts";
 
 // One timing for element and oracle in process (specs/010-feedback-forms T014a; contracts/testing.md § Timing;

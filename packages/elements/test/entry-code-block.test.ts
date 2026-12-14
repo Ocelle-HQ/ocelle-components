@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleCodeBlock } from "../src/ocelle-code-block.ts";
+import { OcelleCodeBlock } from "../src/components/atoms/ocelle-code-block/ocelle-code-block.ts";
 
 // The `ocelle-code-block` entry point (020 contracts/checks.md § Scenario bodies and harnesses; tasks.md T026):
 // importing only src/ocelle-code-block.ts defines `ocelle-code-block` as the class it exports and no other element (the

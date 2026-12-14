@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-action-row.ts";
-import "../../packages/elements/src/ocelle-button.ts";
+import "../../packages/elements/src/components/atoms/ocelle-button/ocelle-button.ts";
 import "../../packages/elements/src/ocelle-drawer.ts";
-import "../../packages/elements/src/ocelle-form-select.ts";
+import "../../packages/elements/src/components/atoms/ocelle-form-select/ocelle-form-select.ts";
 import "../../packages/elements/src/ocelle-list-detail.ts";
-import "../../packages/elements/src/ocelle-notice.ts";
-import "../../packages/elements/src/ocelle-status-indicator.ts";
+import "../../packages/elements/src/components/atoms/ocelle-notice/ocelle-notice.ts";
+import "../../packages/elements/src/components/atoms/ocelle-status-indicator/ocelle-status-indicator.ts";
 import "../../packages/elements/src/ocelle-workflow-canvas.ts";
 import { renderWorkflowStudioAuthoring } from "./workflow-studio-authoring.ts";
 import "./workflow-studio.css";

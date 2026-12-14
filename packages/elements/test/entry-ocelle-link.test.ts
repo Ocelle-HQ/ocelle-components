@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { OcelleLink } from "../src/ocelle-link.ts";
+import { OcelleLink } from "../src/components/atoms/ocelle-link/ocelle-link.ts";
 
 // The `ocelle-link` entry point (014 research.md R-16; contracts § Entry points; T094): importing only
 // src/ocelle-link.ts defines `ocelle-link` and nothing else (the link renders no other element), and the control works:

@@ -8,7 +8,7 @@
 // (and Lit's `css` for the styles plant).
 import { css } from "lit";
 import { define } from "../../src/shared/define.ts";
-import { OcelleFormSelect } from "../../src/ocelle-form-select.ts";
+import { OcelleFormSelect } from "../../src/components/atoms/ocelle-form-select/ocelle-form-select.ts";
 
 /** Option mirroring: the option observer misses `characterData`, so an option's edited text is not mirrored. */
 class MissesCharacterData extends OcelleFormSelect {

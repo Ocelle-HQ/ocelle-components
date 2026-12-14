@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import "../src/ocelle-listbox.ts";
 import "../src/ocelle-tabs.ts";
-import "../src/ocelle-segmented-choice.ts";
+import "../src/components/atoms/ocelle-segmented-choice/ocelle-segmented-choice.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { selectionIconScenarios } from "./scenarios/selection-icon-names.ts";
 

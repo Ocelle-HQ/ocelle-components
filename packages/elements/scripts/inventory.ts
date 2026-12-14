@@ -315,10 +315,14 @@ export function generate(root: string, base: string): Inventory {
 /** The resolved static import edges of one source, sorted by target then kind. */
 function importsOf(path: string, srcDir: string, elements: ReadonlySet<string>): ImportEdge[] {
   const edges = new Map<string, ImportEdge>();
+  const isElementModule = elements.has(path);
   for (const { text, sideEffect } of specifiers(readFileSync(path, "utf8"))) {
     if (!text.startsWith(".")) continue; // a package specifier: outside the inventory
     const target = posix.normalize(posix.join(posix.dirname(relToSrc(srcDir, path)), text));
     if (target === ".." || target.startsWith("../") || posix.isAbsolute(target)) {
+      // A test or story co-located with its element imports the test infrastructure under test/: an edge outside the
+      // inventory's graph, which maps src/ modules only. An element module still never escapes.
+      if (!isElementModule) continue;
       throw new Error(`${relToSrc(srcDir, path)} imports ${text}, which escapes src/`);
     }
     const resolved = join(srcDir, target);

@@ -1,5 +1,5 @@
 {
-  "base": "87905e80d04ab15580a976577e446c1f8505d8dc",
+  "base": "5e9e4537f0ad1928a5f20792f456a200c2fbf7d4",
   "elements": [
     {
       "ambiguous": null,
@@ -57,15 +57,15 @@
       "imports": [
         {
           "kind": "implementation",
+          "target": "components/atoms/ocelle-nav-item/index.ts"
+        },
+        {
+          "kind": "implementation",
           "target": "ocelle-context-sidebar"
         },
         {
           "kind": "implementation",
           "target": "ocelle-drawer"
-        },
-        {
-          "kind": "implementation",
-          "target": "ocelle-nav-item"
         },
         {
           "kind": "registration",
@@ -138,8 +138,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-breadcrumbs",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-breadcrumbs/ocelle-breadcrumbs.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/control.ts"
@@ -154,7 +158,13 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "breadcrumbs.stories.ts",
+        "breadcrumbs.test.ts",
+        "index.ts",
+        "ocelle-breadcrumbs.styles.ts",
+        "ocelle-breadcrumbs.ts"
+      ],
       "publicMembers": [
         "BreadcrumbItem",
         "OcelleBreadcrumbs"
@@ -165,8 +175,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-button",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-button/ocelle-button.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/button-description.ts"
@@ -193,7 +207,13 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "button.stories.ts",
+        "button.test.ts",
+        "index.ts",
+        "ocelle-button.styles.ts",
+        "ocelle-button.ts"
+      ],
       "publicMembers": [
         "OcelleButton"
       ],
@@ -229,8 +249,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-code-block",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-code-block/ocelle-code-block.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -241,7 +265,13 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "code-block.stories.ts",
+        "code-block.test.ts",
+        "index.ts",
+        "ocelle-code-block.styles.ts",
+        "ocelle-code-block.ts"
+      ],
       "publicMembers": [
         "OcelleCodeBlock"
       ],
@@ -281,8 +311,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-copy-field",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-copy-field/ocelle-copy-field.styles.ts"
+        },
         {
           "kind": "registration",
           "target": "ocelle-icon"
@@ -301,7 +335,13 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "copy-field.stories.ts",
+        "copy-field.test.ts",
+        "index.ts",
+        "ocelle-copy-field.styles.ts",
+        "ocelle-copy-field.ts"
+      ],
       "publicMembers": [
         "OcelleCopyField"
       ],
@@ -355,8 +395,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-disclosure",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-disclosure/ocelle-disclosure.styles.ts"
+        },
         {
           "kind": "registration",
           "target": "ocelle-icon"
@@ -375,7 +419,13 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "disclosure.stories.ts",
+        "disclosure.test.ts",
+        "index.ts",
+        "ocelle-disclosure.styles.ts",
+        "ocelle-disclosure.ts"
+      ],
       "publicMembers": [
         "OcelleDisclosure"
       ],
@@ -407,15 +457,25 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-empty-state",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-empty-state/ocelle-empty-state.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "empty-state.stories.ts",
+        "empty-state.test.ts",
+        "index.ts",
+        "ocelle-empty-state.styles.ts",
+        "ocelle-empty-state.ts"
+      ],
       "publicMembers": [
         "OcelleEmptyState"
       ],
@@ -428,8 +488,8 @@
       "dir": "src",
       "imports": [
         {
-          "kind": "registration",
-          "target": "ocelle-timeline-event"
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-timeline-event/index.ts"
         },
         {
           "kind": "implementation",
@@ -458,8 +518,8 @@
       "dir": "src",
       "imports": [
         {
-          "kind": "registration",
-          "target": "ocelle-evidence-step"
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-evidence-step/index.ts"
         },
         {
           "kind": "implementation",
@@ -481,15 +541,23 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-evidence-step",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-evidence-step/ocelle-evidence-step.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-evidence-step.styles.ts",
+        "ocelle-evidence-step.ts"
+      ],
       "publicMembers": [
         "OcelleEvidenceStep"
       ],
@@ -499,15 +567,23 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-fact",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-fact/ocelle-fact.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-fact.styles.ts",
+        "ocelle-fact.ts"
+      ],
       "publicMembers": [
         "OcelleFact"
       ],
@@ -520,8 +596,8 @@
       "dir": "src",
       "imports": [
         {
-          "kind": "registration",
-          "target": "ocelle-fact"
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-fact/index.ts"
         },
         {
           "kind": "implementation",
@@ -539,7 +615,7 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-form-input",
       "imports": [
         {
           "kind": "implementation",
@@ -551,7 +627,13 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "form-input-rules.test.ts",
+        "form-input.stories.ts",
+        "form-input.test.ts",
+        "index.ts",
+        "ocelle-form-input.ts"
+      ],
       "publicMembers": [
         "FormInputType",
         "OcelleFormInput"
@@ -562,8 +644,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-form-select",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-form-select/ocelle-form-select.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -582,7 +668,15 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "form-select-initial-submission.test.ts",
+        "form-select-rules.test.ts",
+        "form-select.stories.ts",
+        "form-select.test.ts",
+        "index.ts",
+        "ocelle-form-select.styles.ts",
+        "ocelle-form-select.ts"
+      ],
       "publicMembers": [
         "OcelleFormSelect"
       ],
@@ -592,8 +686,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-form-textarea",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-form-textarea/ocelle-form-textarea.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -604,7 +702,13 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "form-textarea.stories.ts",
+        "form-textarea.test.ts",
+        "index.ts",
+        "ocelle-form-textarea.styles.ts",
+        "ocelle-form-textarea.ts"
+      ],
       "publicMembers": [
         "OcelleFormTextarea"
       ],
@@ -614,8 +718,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-icon",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-icon/ocelle-icon.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -634,7 +742,13 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "icon.stories.ts",
+        "icon.test.ts",
+        "index.ts",
+        "ocelle-icon.styles.ts",
+        "ocelle-icon.ts"
+      ],
       "publicMembers": [
         "IconName",
         "OcelleIcon"
@@ -645,8 +759,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-link",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-link/ocelle-link.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -657,7 +775,13 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "link.stories.ts",
+        "link.test.ts",
+        "ocelle-link.styles.ts",
+        "ocelle-link.ts"
+      ],
       "publicMembers": [
         "OcelleLink"
       ],
@@ -697,7 +821,7 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "ocelle-option"
+          "target": "components/atoms/ocelle-option/index.ts"
         },
         {
           "kind": "implementation",
@@ -731,15 +855,25 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-metric",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-metric/ocelle-metric.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "metric.stories.ts",
+        "metric.test.ts",
+        "ocelle-metric.styles.ts",
+        "ocelle-metric.ts"
+      ],
       "publicMembers": [
         "OcelleMetric"
       ],
@@ -749,8 +883,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-nav-item",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-nav-item/ocelle-nav-item.styles.ts"
+        },
         {
           "kind": "registration",
           "target": "ocelle-tooltip"
@@ -769,7 +907,14 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "nav-item.stories.ts",
+        "nav-item.test.ts",
+        "nav-item.touch.test.ts",
+        "ocelle-nav-item.styles.ts",
+        "ocelle-nav-item.ts"
+      ],
       "publicMembers": [
         "OcelleNavItem"
       ],
@@ -779,8 +924,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-nav-pill",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-nav-pill/ocelle-nav-pill.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/control.ts"
@@ -795,7 +944,13 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "nav-pill.stories.ts",
+        "nav-pill.test.ts",
+        "ocelle-nav-pill.styles.ts",
+        "ocelle-nav-pill.ts"
+      ],
       "publicMembers": [
         "NavPillItem",
         "OcelleNavPill"
@@ -806,8 +961,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-notice",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-notice/ocelle-notice.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -818,7 +977,14 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "notice-rules.test.ts",
+        "notice.stories.ts",
+        "notice.test.ts",
+        "ocelle-notice.styles.ts",
+        "ocelle-notice.ts"
+      ],
       "publicMembers": [
         "NoticeSize",
         "NoticeTone",
@@ -830,8 +996,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-option",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-option/ocelle-option.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -854,7 +1024,11 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-option.styles.ts",
+        "ocelle-option.ts"
+      ],
       "publicMembers": [
         "OcelleOption"
       ],
@@ -912,8 +1086,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-pill-tag",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-pill-tag/ocelle-pill-tag.styles.ts"
+        },
         {
           "kind": "registration",
           "target": "ocelle-tooltip"
@@ -936,7 +1114,15 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-pill-tag.styles.ts",
+        "ocelle-pill-tag.ts",
+        "pill-tag-interactive.test.ts",
+        "pill-tag-truncation.test.ts",
+        "pill-tag.stories.ts",
+        "pill-tag.test.ts"
+      ],
       "publicMembers": [
         "OcellePillTag"
       ],
@@ -946,15 +1132,25 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-progress",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-progress/ocelle-progress.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-progress.styles.ts",
+        "ocelle-progress.ts",
+        "progress.stories.ts",
+        "progress.test.ts"
+      ],
       "publicMembers": [
         "OcelleProgress"
       ],
@@ -1012,8 +1208,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-segment",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-segment/ocelle-segment.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -1040,7 +1240,11 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-segment.styles.ts",
+        "ocelle-segment.ts"
+      ],
       "publicMembers": [
         "OcelleSegment"
       ],
@@ -1050,11 +1254,15 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-segmented-choice",
       "imports": [
         {
           "kind": "implementation",
-          "target": "ocelle-segment"
+          "target": "components/atoms/ocelle-segment/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-segmented-choice/ocelle-segmented-choice.styles.ts"
         },
         {
           "kind": "implementation",
@@ -1082,7 +1290,14 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-segmented-choice.styles.ts",
+        "ocelle-segmented-choice.ts",
+        "segmented-choice-copies.test.ts",
+        "segmented-choice.stories.ts",
+        "segmented-choice.test.ts"
+      ],
       "publicMembers": [
         "OcelleSegmentedChoice"
       ],
@@ -1092,15 +1307,25 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-skip-link",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-skip-link/ocelle-skip-link.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-skip-link.styles.ts",
+        "ocelle-skip-link.ts",
+        "skip-link.stories.ts",
+        "skip-link.test.ts"
+      ],
       "publicMembers": [
         "OcelleSkipLink"
       ],
@@ -1110,8 +1335,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-status-indicator",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-status-indicator/ocelle-status-indicator.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -1126,7 +1355,13 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-status-indicator.styles.ts",
+        "ocelle-status-indicator.ts",
+        "status-indicator.stories.ts",
+        "status-indicator.test.ts"
+      ],
       "publicMembers": [
         "OcelleStatusIndicator"
       ],
@@ -1136,15 +1371,24 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-step-indicator",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-step-indicator/ocelle-step-indicator.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-step-indicator.styles.ts",
+        "ocelle-step-indicator.ts",
+        "step-indicator.test.ts"
+      ],
       "publicMembers": [
         "OcelleStepIndicator",
         "StepIndicatorStep"
@@ -1155,8 +1399,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-tab",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-tab/ocelle-tab.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -1179,7 +1427,11 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-tab.styles.ts",
+        "ocelle-tab.ts"
+      ],
       "publicMembers": [
         "OcelleTab"
       ],
@@ -1215,7 +1467,7 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "ocelle-tab"
+          "target": "components/atoms/ocelle-tab/index.ts"
         },
         {
           "kind": "implementation",
@@ -1249,8 +1501,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/atoms/ocelle-timeline-event",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-timeline-event/ocelle-timeline-event.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -1261,7 +1517,11 @@
         }
       ],
       "layer": "atoms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-timeline-event.styles.ts",
+        "ocelle-timeline-event.ts"
+      ],
       "publicMembers": [
         "OcelleTimelineEvent"
       ],
@@ -1304,12 +1564,12 @@
       "dir": "src",
       "imports": [
         {
-          "kind": "registration",
-          "target": "ocelle-brand-mark"
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-icon/index.ts"
         },
         {
           "kind": "registration",
-          "target": "ocelle-icon"
+          "target": "ocelle-brand-mark"
         },
         {
           "kind": "implementation",
@@ -1478,7 +1738,8 @@
     },
     {
       "consumers": [
-        "browser.ts"
+        "browser.ts",
+        "components/atoms/ocelle-form-textarea/form-textarea.test.ts"
       ],
       "path": "src/index.ts"
     },
@@ -1524,6 +1785,10 @@
     },
     {
       "consumers": [
+        "components/atoms/ocelle-copy-field/copy-field.test.ts",
+        "components/atoms/ocelle-form-input/form-input-rules.test.ts",
+        "components/atoms/ocelle-link/link.test.ts",
+        "components/atoms/ocelle-segmented-choice/segmented-choice.test.ts",
         "ocelle-action-row",
         "ocelle-anchored-popover",
         "ocelle-app-shell",
@@ -1583,6 +1848,9 @@
     },
     {
       "consumers": [
+        "components/atoms/ocelle-breadcrumbs/breadcrumbs.test.ts",
+        "components/atoms/ocelle-nav-pill/nav-pill.test.ts",
+        "components/atoms/ocelle-skip-link/skip-link.test.ts",
         "ocelle-app-shell",
         "shared/overlay.ts"
       ],
@@ -1619,6 +1887,7 @@
     },
     {
       "consumers": [
+        "components/atoms/ocelle-icon/icon.stories.ts",
         "ocelle-form-select",
         "ocelle-icon",
         "ocelle-workflow-node",
@@ -1658,6 +1927,9 @@
     },
     {
       "consumers": [
+        "components/atoms/ocelle-form-input/form-input-rules.test.ts",
+        "components/atoms/ocelle-form-select/form-select-rules.test.ts",
+        "components/atoms/ocelle-notice/notice-rules.test.ts",
         "ocelle-notice",
         "shared/form-control.ts"
       ],
@@ -1750,6 +2022,7 @@
     },
     {
       "consumers": [
+        "components/atoms/ocelle-nav-item/nav-item.test.ts",
         "ocelle-app-shell",
         "ocelle-context-sidebar",
         "ocelle-nav-item"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleFormInput } from "../src/ocelle-form-input.ts";
+import { OcelleFormInput } from "../src/components/atoms/ocelle-form-input/ocelle-form-input.ts";
 
 // The `ocelle-form-input` entry point (specs/010-feedback-forms FR-001, contracts/elements.md; T033): importing only
 // src/ocelle-form-input.ts defines `ocelle-form-input` as the class it exports and no other element. This file's own

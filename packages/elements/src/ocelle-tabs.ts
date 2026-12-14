@@ -31,7 +31,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { define } from "./shared/define.ts";
 import { accessibleName } from "./shared/naming.ts";
 import { OcelleTabPanel } from "./ocelle-tab-panel.ts";
-import { OcelleTab } from "./ocelle-tab.ts";
+import { OcelleTab } from "./components/atoms/ocelle-tab/index.ts";
 import { RovingController } from "./shared/roving.ts";
 import { SelectionModel, childValue } from "./shared/selection.ts";
 import type { Entry } from "./shared/selection.ts";

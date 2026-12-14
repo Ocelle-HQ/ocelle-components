@@ -6,7 +6,7 @@ import { accessibleName } from "./shared/naming.ts";
 import { setContextSidebarCompact, setNavItemPresentation } from "./shared/shell-presentation.ts";
 import { OcelleContextSidebar } from "./ocelle-context-sidebar.ts";
 import { OcelleDrawer } from "./ocelle-drawer.ts";
-import { OcelleNavItem } from "./ocelle-nav-item.ts";
+import { OcelleNavItem } from "./components/atoms/ocelle-nav-item/index.ts";
 import { setOverlayInitialFocus } from "./shared/overlay.ts";
 import { CompactSections } from "./shared/shell-compact-sections.ts";
 import { below, parseLength, resolveLength } from "./shared/tiers.ts";

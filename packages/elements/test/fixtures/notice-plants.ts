@@ -7,7 +7,7 @@
 // tests run untyped (the typecheck gate runs at the phase's end), so the plants load against the scaffold too.
 import type { PropertyValues } from "lit";
 import { afterTask, Announcer } from "../../src/shared/live.ts";
-import { OcelleNotice } from "../../src/ocelle-notice.ts";
+import { OcelleNotice } from "../../src/components/atoms/ocelle-notice/ocelle-notice.ts";
 
 type Read = () => { readonly text: string; readonly politeness: "polite" | "assertive" };
 

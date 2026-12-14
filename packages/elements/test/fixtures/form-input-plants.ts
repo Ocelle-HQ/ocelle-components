@@ -9,7 +9,7 @@
 import { html } from "lit";
 import { define } from "../../src/shared/define.ts";
 import { Announcer } from "../../src/shared/live.ts";
-import { OcelleFormInput } from "../../src/ocelle-form-input.ts";
+import { OcelleFormInput } from "../../src/components/atoms/ocelle-form-input/ocelle-form-input.ts";
 
 type Read = () => { readonly text: string; readonly politeness: "polite" | "assertive" };
 

@@ -9,7 +9,7 @@
 // hovered story declares the hover with the pointer parameter (006 FR-031), whose selector matches exactly one tab
 // inside the first viewport.
 import type { Meta, StoryObj } from "@storybook/html-vite";
-import "../../packages/elements/src/ocelle-icon.ts";
+import "../../packages/elements/src/components/atoms/ocelle-icon/ocelle-icon.ts";
 import "../../packages/elements/src/ocelle-tabs.ts";
 
 const meta: Meta = { title: "Elements/ocelle-tabs" };

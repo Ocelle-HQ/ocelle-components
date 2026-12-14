@@ -13,7 +13,7 @@
 // the element's test matrix, not stories (R-16).
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-dialog.ts";
-import "../../packages/elements/src/ocelle-icon.ts";
+import "../../packages/elements/src/components/atoms/ocelle-icon/ocelle-icon.ts";
 import "../../packages/elements/src/ocelle-tooltip.ts";
 
 const meta: Meta = { title: "Elements/ocelle-tooltip" };

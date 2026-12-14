@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleEmptyState } from "../src/ocelle-empty-state.ts";
+import { OcelleEmptyState } from "../src/components/atoms/ocelle-empty-state/ocelle-empty-state.ts";
 
 // The `ocelle-empty-state` entry point (013 contracts/elements.md § Modules and exports; T025): importing only
 // src/ocelle-empty-state.ts defines `ocelle-empty-state` as the class it exports and no other element. This file's

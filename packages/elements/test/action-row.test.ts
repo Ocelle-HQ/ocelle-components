@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands } from "vitest/browser";
 import "../src/ocelle-action-row.ts";
-import "../src/ocelle-icon.ts";
+import "../src/components/atoms/ocelle-icon/ocelle-icon.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { actionRowScenarios } from "./scenarios/action-row.ts";
 import { rowStateScenarios, rowStateSinkScenarios } from "./scenarios/row-states.ts";

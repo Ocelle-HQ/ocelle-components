@@ -3,8 +3,8 @@ import { define, registering } from "../src/shared/define.ts";
 import type * as DataTableModule from "../src/ocelle-data-table.ts";
 import type * as TimelineModule from "../src/ocelle-event-timeline.ts";
 import type * as ChainModule from "../src/ocelle-evidence-chain.ts";
-import type * as StepModule from "../src/ocelle-evidence-step.ts";
-import type * as EventModule from "../src/ocelle-timeline-event.ts";
+import type * as StepModule from "../src/components/atoms/ocelle-evidence-step/ocelle-evidence-step.ts";
+import type * as EventModule from "../src/components/atoms/ocelle-timeline-event/ocelle-timeline-event.ts";
 
 // Guarded registration (005 FR-006, research.md R-02, T014): `define` defines a free tag, and for a tag already
 // defined it does nothing and throws nothing, so the first definition stays. Vitest's browser mode gives this file its

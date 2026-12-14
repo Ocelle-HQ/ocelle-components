@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/html-vite";
-import "../../packages/elements/src/ocelle-button.ts";
-import "../../packages/elements/src/ocelle-step-indicator.ts";
+import "../../packages/elements/src/components/atoms/ocelle-button/ocelle-button.ts";
+import "../../packages/elements/src/components/atoms/ocelle-step-indicator/ocelle-step-indicator.ts";
 import { renderPaneActionFooter } from "./pane-action-footer.ts";
 import "./pane-action-footer.css";
 

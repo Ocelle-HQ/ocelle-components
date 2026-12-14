@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleIcon } from "../src/ocelle-icon.ts";
+import { OcelleIcon } from "../src/components/atoms/ocelle-icon/ocelle-icon.ts";
 
 // The `ocelle-icon` entry point (005 FR-002, US1 scenario 17's runtime half; research.md R-02, R-11, T014): importing
 // only src/ocelle-icon.ts defines `ocelle-icon` as the class it exports and no other element. This file's own iframe

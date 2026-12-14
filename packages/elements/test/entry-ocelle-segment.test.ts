@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleSegment } from "../src/ocelle-segment.ts";
+import { OcelleSegment } from "../src/components/atoms/ocelle-segment/ocelle-segment.ts";
 
 // The `ocelle-segment` entry point (014 research.md R-16; contracts § Entry points; T063): importing only
 // src/ocelle-segment.ts defines `ocelle-segment` as the class it exports, and not the segmented choice, which owns

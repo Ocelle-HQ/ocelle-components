@@ -9,7 +9,7 @@
 // findings. The elements are imported from the package source by relative path.
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-action-row.ts";
-import "../../packages/elements/src/ocelle-icon.ts";
+import "../../packages/elements/src/components/atoms/ocelle-icon/ocelle-icon.ts";
 
 const meta: Meta = { title: "Elements/ocelle-action-row" };
 export default meta;

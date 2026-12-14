@@ -94,6 +94,15 @@ app-shell → context-sidebar, app-shell → nav-item, app-shell → drawer (all
 (organisms), workflow-canvas → workflow-node (organisms), segmented-choice → segment (atoms; the class import and
 the type `Row` above — the latter one of the conflicts).
 
+## Storybook workspace composition
+
+- **pane-action-footer** (076 T012): `storybook/stories/pane-action-footer.stories.ts` and its helper pair
+  (`storybook/stories/pane-action-footer.ts` and `pane-action-footer.css`) stay in the Storybook workspace and
+  did not move with the atoms wave. pane-action-footer is not an element — no `ocelle-pane-action-footer` tag,
+  no CEM declaration — but a composition of elements authored for the story workspace, owned by its story and
+  `storybook/test/unit/browser/pane-action-footer.test.ts`; there is no component directory for it to live in,
+  and the inventory records no element that owns it (R8 counts element and shared files only).
+
 ## Generated versus authored
 
 - `inventory.json` is generated (`pnpm --filter @ocelle/elements run architecture:inventory`, i.e.

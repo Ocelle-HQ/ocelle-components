@@ -20,7 +20,7 @@ import { LitElement, css, html } from "lit";
 import { define } from "./shared/define.ts";
 import { attachInternalsTo } from "./shared/internals.ts";
 import { accessibleName } from "./shared/naming.ts";
-import { OcelleOption } from "./ocelle-option.ts";
+import { OcelleOption } from "./components/atoms/ocelle-option/index.ts";
 import { RovingController } from "./shared/roving.ts";
 import { SelectionModel, childValue } from "./shared/selection.ts";
 import type { Entry } from "./shared/selection.ts";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcellePillTag } from "../src/ocelle-pill-tag.ts";
+import { OcellePillTag } from "../src/components/atoms/ocelle-pill-tag/ocelle-pill-tag.ts";
 
 // The `ocelle-pill-tag` entry point (018 contracts/elements-status.md; FR-001; tasks.md T036): importing only
 // src/ocelle-pill-tag.ts defines `ocelle-pill-tag` as the class it exports and neither of the feature's other elements

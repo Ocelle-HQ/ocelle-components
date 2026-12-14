@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { OcelleSegmentedChoice } from "../src/ocelle-segmented-choice.ts";
+import { OcelleSegmentedChoice } from "../src/components/atoms/ocelle-segmented-choice/ocelle-segmented-choice.ts";
 
 // The `ocelle-segmented-choice` entry point (014 research.md R-16, operator decision PLAN-CORRECTNESS-1-015 (a);
 // contracts § Entry points; T063): importing only src/ocelle-segmented-choice.ts defines `ocelle-segmented-choice` and

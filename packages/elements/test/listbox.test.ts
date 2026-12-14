@@ -4,7 +4,7 @@ import { commands } from "vitest/browser";
 import { define } from "../src/shared/define.ts";
 import "../src/ocelle-dialog.ts";
 import { OcelleListbox } from "../src/ocelle-listbox.ts";
-import { OcelleOption } from "../src/ocelle-option.ts";
+import { OcelleOption } from "../src/components/atoms/ocelle-option/ocelle-option.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { listboxScenarios } from "./scenarios/listbox.ts";
 import type { InPage } from "./scenarios/driver.ts";

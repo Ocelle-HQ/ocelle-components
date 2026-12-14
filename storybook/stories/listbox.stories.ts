@@ -12,7 +12,7 @@
 // open the dialog moves focus to the listbox's single tab stop, the selected option.
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-dialog.ts";
-import "../../packages/elements/src/ocelle-icon.ts";
+import "../../packages/elements/src/components/atoms/ocelle-icon/ocelle-icon.ts";
 import "../../packages/elements/src/ocelle-listbox.ts";
 
 const meta: Meta = { title: "Elements/ocelle-listbox" };

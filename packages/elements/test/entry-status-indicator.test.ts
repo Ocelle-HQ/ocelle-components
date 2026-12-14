@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleStatusIndicator } from "../src/ocelle-status-indicator.ts";
+import { OcelleStatusIndicator } from "../src/components/atoms/ocelle-status-indicator/ocelle-status-indicator.ts";
 
 // The `ocelle-status-indicator` entry point (018 contracts/elements-status.md; FR-001; tasks.md T013): importing only
 // src/ocelle-status-indicator.ts defines `ocelle-status-indicator` as the class it exports and no other element. This

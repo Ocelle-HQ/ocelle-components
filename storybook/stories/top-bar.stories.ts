@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-top-bar.ts";
-import "../../packages/elements/src/ocelle-pill-tag.ts";
-import "../../packages/elements/src/ocelle-button.ts";
+import "../../packages/elements/src/components/atoms/ocelle-pill-tag/ocelle-pill-tag.ts";
+import "../../packages/elements/src/components/atoms/ocelle-button/ocelle-button.ts";
 
 const meta: Meta = { title: "Elements/ocelle-top-bar" };
 export default meta;

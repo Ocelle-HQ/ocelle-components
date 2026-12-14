@@ -26,7 +26,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { define } from "./shared/define.ts";
-import "./ocelle-timeline-event.ts";
+import "./components/atoms/ocelle-timeline-event/index.ts";
 import { resolveName } from "./shared/overflow-region.ts";
 import { hasTime } from "./shared/timeline-time.ts";
 
