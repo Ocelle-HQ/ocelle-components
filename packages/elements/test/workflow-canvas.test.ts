@@ -7788,6 +7788,31 @@ describe("workflow canvas custom clipping retained evidence", () => {
     }
   });
 
+  it("ignores comment and text mutations inside a live clip definition", async () => {
+    const { canvas, path, definition, after, full, hole, requests } = await svgClippingFixture();
+    after.focus({ preventScroll: true });
+    await settle(canvas);
+    const face = nativeFace(canvas, "review");
+    expect(face.inert).toBe(false);
+    const errors: string[] = [];
+    const observeError = (event: ErrorEvent) => { errors.push(event.message); };
+    window.addEventListener("error", observeError);
+    try {
+      definition.append(document.createComment("unrelated"), document.createTextNode(" "));
+      await settle(canvas);
+      expect(errors).toEqual([]);
+      expect(face.inert).toBe(false);
+      path.setAttribute("clip-rule", "evenodd");
+      path.setAttribute("d", full + hole);
+      await settle(canvas);
+      expect(face.inert).toBe(true);
+      expect(active()).toBe(after);
+      expect(requests).toEqual([]);
+    } finally {
+      window.removeEventListener("error", observeError);
+    }
+  });
+
   it("retires the previous clip subscription on replacement and on disconnect", async () => {
     const watch = vi.spyOn(MutationObserver.prototype, "observe");
     const release = vi.spyOn(MutationObserver.prototype, "disconnect");
