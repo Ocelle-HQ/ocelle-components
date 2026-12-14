@@ -50,7 +50,7 @@ export type TipCommand =
   | { readonly op: "modalLog" }
   | { readonly op: "keep"; readonly id: string }
   | { readonly op: "kept"; readonly id: string; readonly name: string }
-  | { readonly op: "composition"; readonly command: CompositionFixtureCommand | CompositionRead };
+  | { readonly op: "composition"; readonly command: CompositionFixtureCommand | CompositionRead | HelpCommand };
 
 /** A fixture element by exact author root, or a retained object even after it moves or detaches. */
 export type CompositionElement = { readonly id: string; readonly root?: string } | { readonly held: string };
@@ -64,6 +64,39 @@ export type CompositionFixtureCommand =
   | { readonly action: "returnBeforeSlot"; readonly tooltip: CompositionElement; readonly text: string }
   | { readonly action: "watchSlot"; readonly tooltip: CompositionElement; readonly blockDelivery: boolean }
   | { readonly action: "unwatchSlot"; readonly tooltip: CompositionElement };
+
+type HelpCommand =
+  | { readonly action: "observeHelp"; readonly trigger: CompositionElement; readonly tooltip: CompositionElement; readonly disable: "pending" | "opening" | null }
+  | { readonly action: "readHelp" };
+
+interface HelpSample {
+  readonly sameTarget: boolean;
+  readonly delay: number;
+  readonly entry: number | null;
+  readonly entries: number;
+  readonly exits: number;
+  readonly focuses: number;
+  readonly focused: boolean;
+  readonly hovered: boolean;
+  readonly active: string;
+  readonly center: Point;
+  readonly disabled: boolean;
+  readonly disabledAt: number | null;
+  readonly ariaDisabled: string | null;
+  readonly busy: string | null;
+  readonly toggles: readonly string[];
+  readonly openedAt: number | null;
+  readonly paintedAt: number | null;
+  readonly lastFrame: number;
+  readonly visible: boolean;
+  readonly open: boolean;
+  readonly closedInTask: boolean;
+  readonly escapes: number;
+  readonly delivered: number;
+  readonly enters: number;
+  readonly clicks: number;
+  readonly activations: number;
+}
 
 interface CompositionRead {
   readonly action: "read";
@@ -288,7 +321,8 @@ export function defineTooltipStandIns(): void {
 
   // Each mounted stand-in owns its roots, retained objects and observer state. Node keys are assigned only to the
   // objects observed in the page, so equal markup, text or IDs cannot stand in for an earlier node.
-  const createComposition = () => {
+  const subscriptions = new WeakMap<HTMLElement, AbortController>();
+  const createComposition = (standIn: HTMLElement) => {
     const roots = new Map<string, ShadowRoot>();
     const retained = new Map<string, Element>();
     const identities = new WeakMap<object, number>();
@@ -366,8 +400,101 @@ export function defineTooltipStandIns(): void {
       };
     };
 
-    return (command: CompositionFixtureCommand | CompositionRead): CompositionSnapshot | null => {
+    // Keep the actual leaf and popover, including inside the fixture's held closed author root. Trusted input,
+    // beforetoggle and independently sampled paint all use this page's clock.
+    let sampleHelp: (() => HelpSample) | undefined;
+    const observeHelp = (command: Extract<HelpCommand, { action: "observeHelp" }>) => {
+      const owner = element(command.tooltip);
+      const trigger = element(command.trigger);
+      const control = () => trigger instanceof HTMLButtonElement ? trigger : trigger.shadowRoot?.querySelector('[part="control"]');
+      const leaf = control();
+      const bubble = owner.shadowRoot?.querySelector('[part="bubble"]');
+      if (!(leaf instanceof HTMLElement) || !(bubble instanceof HTMLElement)) throw new Error("Missing help target");
+      subscriptions.get(standIn)?.abort();
+      const controller = new AbortController();
+      subscriptions.set(standIn, controller);
+      const { signal } = controller;
+      const duration = getComputedStyle(trigger).getPropertyValue("--ocelle-tooltip-delay").trim();
+      const delay = Number.parseFloat(duration) * (duration.endsWith("ms") ? 1 : 1000);
+      let entry: number | null = null;
+      let entries = 0;
+      let exits = 0;
+      let focuses = 0;
+      let disabledAt: number | null = null;
+      const toggles: string[] = [];
+      let openedAt: number | null = null;
+      let paintedAt: number | null = null;
+      let lastFrame = 0;
+      let closedInTask = false;
+      let escapes = 0;
+      let delivered = 0;
+      let enters = 0;
+      let clicks = 0;
+      let activations = 0;
+      const open = () => bubble.matches(":popover-open");
+      const visible = () => open() && painted(bubble.firstElementChild);
+      const frame = () => {
+        if (signal.aborted) return;
+        lastFrame = performance.now();
+        if (leaf.matches(":disabled")) disabledAt ??= lastFrame;
+        if (visible()) paintedAt ??= lastFrame;
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+      leaf.addEventListener("pointerover", (event) => {
+        if (!event.isTrusted || inside(event.relatedTarget, leaf)) return;
+        entries++;
+        entry ??= performance.now();
+        // Let the real entry dispatch finish and the hover timer start before the host changes.
+        if (command.disable === "pending") window.setTimeout(() => { trigger.setAttribute("disabled", ""); }, 20);
+      }, { signal });
+      leaf.addEventListener("pointerout", (event) => {
+        if (event.isTrusted && !inside(event.relatedTarget, leaf)) exits++;
+      }, { signal });
+      leaf.addEventListener("focusin", (event) => { if (event.isTrusted) focuses++; }, { signal });
+      leaf.addEventListener("keydown", (event) => { if (event.isTrusted && event.key === "Enter") enters++; }, { signal });
+      trigger.addEventListener("click", () => { clicks++; }, { signal });
+      trigger.addEventListener("ocelle-button-activate", () => { activations++; }, { signal });
+      window.addEventListener("keydown", (event) => {
+        if (event.isTrusted && event.key === "Escape") escapes++;
+      }, { capture: true, signal });
+      document.addEventListener("keydown", (event) => {
+        if (event.isTrusted && event.key === "Escape" && !event.defaultPrevented) delivered++;
+      }, { signal });
+      bubble.addEventListener("beforetoggle", (event) => {
+        toggles.push(event.newState);
+        if (event.newState !== "open") return;
+        openedAt ??= performance.now();
+        if (command.disable === "opening") {
+          // Admission succeeded. Disable synchronously so the very first follow must close before returning.
+          leaf.setAttribute("disabled", "");
+          queueMicrotask(() => { closedInTask = !open(); });
+        }
+      }, { signal });
+      return (): HelpSample => {
+        const rect = leaf.getBoundingClientRect();
+        return {
+          sameTarget: control() === leaf && leaf.isConnected && slotOf(owner)?.assignedElements()[0] === trigger
+            && owner.shadowRoot?.querySelector('[part="bubble"]') === bubble,
+          delay, entry, entries, exits, focuses,
+          focused: active(owner.getRootNode()) === trigger && active(leaf.getRootNode()) === leaf,
+          hovered: leaf.matches(":hover"), active: document.activeElement?.id ?? "",
+          center: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
+          disabled: leaf.matches(":disabled"), disabledAt, ariaDisabled: leaf.getAttribute("aria-disabled"), busy: leaf.getAttribute("aria-busy"),
+          toggles, openedAt, paintedAt, lastFrame, visible: visible(), open: open(), closedInTask,
+          escapes, delivered, enters, clicks, activations,
+        };
+      };
+    };
+
+    return (command: CompositionFixtureCommand | CompositionRead | HelpCommand): CompositionSnapshot | HelpSample | null => {
       switch (command.action) {
+        case "observeHelp":
+          sampleHelp = observeHelp(command);
+          break;
+        case "readHelp":
+          if (sampleHelp === undefined) throw new Error("Help observation was not started");
+          return sampleHelp();
         case "read":
           return read(command);
         case "root": {
@@ -434,7 +561,7 @@ export function defineTooltipStandIns(): void {
   const run = (command: Command, standIn: HTMLElement): unknown => {
     switch (command.op) {
       case "composition": {
-        const composition = compositions.get(standIn) ?? createComposition();
+        const composition = compositions.get(standIn) ?? createComposition(standIn);
         compositions.set(standIn, composition);
         return composition(command.command as CompositionFixtureCommand | CompositionRead);
       }
@@ -536,6 +663,10 @@ export function defineTooltipStandIns(): void {
     class extends HTMLElement {
       static get observedAttributes(): string[] {
         return ["do"];
+      }
+
+      disconnectedCallback(): void {
+        subscriptions.get(this)?.abort();
       }
 
       attributeChangedCallback(_name: string, _old: string | null, value: string | null): void {
@@ -2114,4 +2245,285 @@ export const tooltipTouchScenarios: readonly TooltipScenario[] = [
     },
     { focus: "trg", visible: true, open: true },
   ),
+];
+
+// Icon-only Button help (064 US3). The pointer starts outside the stage and the keyboard has known stops on either side.
+const helpTrigger = { id: "trg" };
+const helpOwner = { id: "tip" };
+const helpText = "Changes every project";
+const authorText = "Author note";
+const helpLink = "projects.html";
+
+interface HelpOptions {
+  readonly attrs?: string;
+  readonly closed?: boolean;
+  readonly native?: boolean;
+  readonly owner?: boolean;
+  readonly disable?: "pending" | "opening";
+}
+
+async function observeHelp(driver: Driver, options: HelpOptions = {}): Promise<void> {
+  const root = options.closed === true ? { root: "closed" } : {};
+  await tip(driver, { op: "composition", command: {
+    action: "observeHelp", trigger: { ...helpTrigger, ...root }, tooltip: { ...helpOwner, ...root }, disable: options.disable ?? null,
+  } });
+}
+
+async function mountHelp(driver: Driver, describes: boolean, options: HelpOptions = {}): Promise<void> {
+  const trigger = options.native === true ? button :
+    `<ocelle-button id="trg" aria-label="Projects" aria-describedby="author" ${options.attrs ?? ""}>
+      <svg slot="icon" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg></ocelle-button>`;
+  const markup = `<ocelle-tooltip id="tip" text="${helpText}"${describes ? " describes" : ""}>${trigger}</ocelle-tooltip>
+    <span id="author" hidden>${authorText}</span>`;
+  const previous = options.owner === true ? '<ocelle-tooltip id="owner" text="Current help"><button id="current">Current</button></ocelle-tooltip>' : "";
+  await start(driver, `<button id="before">Before</button><div id="stage">${previous}${options.closed === true ? '<div id="host"></div>' : markup}
+    <button id="after">After</button></div>${standIns}`);
+  if (options.closed === true) {
+    await tooltipFixture(driver, { action: "root", host: { id: "host" }, name: "closed", mode: "closed", markup });
+  }
+  await act(driver, { op: "focus", id: "before" });
+  await observeHelp(driver, options);
+}
+
+async function helpSample(driver: Driver): Promise<HelpSample> {
+  return await tip(driver, { op: "composition", command: { action: "readHelp" } }) as HelpSample;
+}
+
+function visibility(sample: HelpSample): string {
+  if (!sample.sameTarget) return "different target";
+  if (sample.open && sample.visible) return "shown";
+  return sample.open || sample.visible ? "partly shown" : "hidden";
+}
+
+async function hoverHelp(driver: Driver, start: HelpSample): Promise<HelpSample> {
+  await driver.pointer([start.center]);
+  await pause(450);
+  return helpSample(driver);
+}
+
+function helpComposition(driver: Driver): Promise<TooltipComposition> {
+  return readTooltipComposition(driver, { trigger: helpTrigger, tooltip: helpOwner, authors: [{ id: "author" }] });
+}
+
+/** Compare connected objects, the host mirror and the actual AX node with their pre-input state. */
+function helpRelationship(before: TooltipComposition, now: TooltipComposition, describes: boolean, link = false): boolean {
+  const managed = now.tooltip?.managed ?? [];
+  const author = before.authors[0];
+  const refs = now.native?.refs ?? [];
+  const text = describes ? `${authorText} ${helpText}` : authorText;
+  return now.trigger.identity === before.trigger.identity && now.native?.identity === before.native?.identity
+    && now.native?.connected === true && now.native.tag === (link ? "a" : "button") && now.native.href === (link ? helpLink : null)
+    && now.raw === null && now.mirror === "author" && author?.connected === true && refs[0]?.identity === author.identity
+    && refs[0].connected && refs.length === (describes ? 2 : 1) && managed.length === (describes ? 1 : 0)
+    && (!describes || (managed[0]?.identity === before.tooltip?.managed[0]?.identity && managed[0]?.connected === true
+      && managed[0].text === helpText && refs[1]?.identity === managed[0].identity))
+    && now.ax?.role === (link ? "link" : "button") && now.ax.name === "Projects" && now.ax.description === text;
+}
+
+function pointerDeparture(label: string, describes: boolean, link = false): TooltipScenario {
+  return row(`Button help ${label} — trusted hover, pointer departure and fresh entry`, async (driver) => {
+    await mountHelp(driver, describes, link ? { attrs: `href="${helpLink}"` } : {});
+    const before = await helpComposition(driver);
+    const initial = await helpSample(driver);
+    const shown = await hoverHelp(driver, initial);
+    const during = await helpComposition(driver);
+    await driver.pointer([rest]);
+    const left = await helpSample(driver);
+    const after = await helpComposition(driver);
+    const again = await hoverHelp(driver, left);
+    return {
+      focus: [initial, shown, left, again].map((s) => s.active),
+      visibility: [initial, shown, left, again].map(visibility),
+      arrivals: [shown.entries, left.exits, again.entries], toggles: again.toggles,
+      relationships: [before, during, after].map((s) => helpRelationship(before, s, describes && !link, link)),
+    };
+  }, {
+    focus: ["before", "before", "before", "before"], visibility: ["hidden", "shown", "hidden", "shown"],
+    arrivals: [1, 1, 2], toggles: ["open", "closed", "open"], relationships: [true, true, true],
+  });
+}
+
+function tabDeparture(label: string, describes: boolean, link = false): TooltipScenario {
+  return row(`Button help ${label} — trusted Tab opens at the actual leaf and Tab onward dismisses`, async (driver) => {
+    await mountHelp(driver, describes, link ? { attrs: `href="${helpLink}"` } : {});
+    const before = await helpComposition(driver);
+    const initial = await helpSample(driver);
+    await driver.inputPress("Tab");
+    const shown = await helpSample(driver);
+    const during = await helpComposition(driver);
+    await driver.inputPress("Tab");
+    const left = await helpSample(driver);
+    const after = await helpComposition(driver);
+    return {
+      focus: [initial.active, shown.focused, shown.focuses, left.active], pointerEntries: left.entries,
+      visibility: [initial, shown, left].map(visibility), toggles: left.toggles,
+      relationships: [before, during, after].map((s) => helpRelationship(before, s, describes && !link, link)),
+    };
+  }, {
+    focus: ["before", true, 1, "after"], pointerEntries: 0, visibility: ["hidden", "shown", "hidden"],
+    toggles: ["open", "closed"], relationships: [true, true, true],
+  });
+}
+
+function escapeHelp(label: string, describes: boolean, options: HelpOptions = {}): TooltipScenario {
+  return row(`Button help ${label} — Escape keeps leaf focus and a fresh Tab reopens`, async (driver) => {
+    await mountHelp(driver, describes, options);
+    const initial = await helpSample(driver);
+    await driver.inputPress("Tab");
+    const shown = await helpSample(driver);
+    await driver.inputPress("Escape");
+    const dismissed = await helpSample(driver);
+    await pause(450);
+    const held = await helpSample(driver);
+    await driver.inputPress("Tab", { shift: true });
+    const outside = await helpSample(driver);
+    await driver.inputPress("Tab");
+    const again = await helpSample(driver);
+    return {
+      focus: [initial.active, shown.focused, dismissed.focused, held.focused, outside.active, again.focused],
+      trusted: [shown.focuses, held.escapes, held.delivered, again.focuses], pointerEntries: again.entries,
+      visibility: [initial, shown, dismissed, held, outside, again].map(visibility), toggles: again.toggles,
+    };
+  }, {
+    focus: ["before", true, true, true, "before", true], trusted: [1, 1, 0, 2], pointerEntries: 0,
+    visibility: ["hidden", "shown", "hidden", "hidden", "hidden", "shown"], toggles: ["open", "closed", "open"],
+  });
+}
+
+// Compare both negative intervals with a positive admission in the same environment. All elapsed times are from
+// trusted entry, in the page, including the first frame with the real disabled state and the last observed frame.
+async function admission(driver: Driver, describes: boolean, pending: boolean) {
+  await mountHelp(driver, describes);
+  const enabled = await hoverHelp(driver, await helpSample(driver));
+  const openDelay = enabled.entry === null || enabled.openedAt === null ? null : enabled.openedAt - enabled.entry;
+  await mountHelp(driver, describes, pending ? { disable: "pending" } : { attrs: "disabled" });
+  const before = await helpComposition(driver);
+  const initial = await helpSample(driver);
+  const suppressed = await hoverHelp(driver, initial);
+  const after = await helpComposition(driver);
+  const at = suppressed.entry === null || suppressed.disabledAt === null ? null : suppressed.disabledAt - suppressed.entry;
+  await driver.pointer([rest]);
+  await driver.inputPress("Tab");
+  const skipped = await helpSample(driver);
+  return {
+    at,
+    observed: {
+      enabled: [enabled.entries, enabled.disabled, enabled.delay, visibility(enabled), enabled.toggles],
+      measured: openDelay !== null && openDelay >= early && openDelay <= 450 && enabled.paintedAt !== null
+        && enabled.openedAt !== null && enabled.paintedAt >= enabled.openedAt,
+      disabled: [initial.disabled, suppressed.disabled, suppressed.entries, suppressed.hovered, suppressed.delay],
+      inTime: !pending || (at !== null && at >= 0 && openDelay !== null && at < openDelay && at < suppressed.delay),
+      throughDeadline: suppressed.entry !== null && suppressed.lastFrame - suppressed.entry > suppressed.delay,
+      suppression: [suppressed.toggles, suppressed.paintedAt, visibility(suppressed)],
+      tab: [skipped.focuses, skipped.active], relationships: [before, after].map((s) => helpRelationship(before, s, describes)),
+    },
+  };
+}
+
+function disabledHelp(label: string, describes: boolean, pending: boolean): TooltipScenario {
+  const scenario = pending ? "disable after trusted entry before the deadline" : "native disabled at entry";
+  return row(`Button help ${label} — ${scenario}, no transient opening or paint and Tab skips`,
+    async (driver) => pending
+      ? beforeDelay("native disablement", () => admission(driver, describes, true))
+      : (await admission(driver, describes, false)).observed,
+    {
+      enabled: [1, false, testDelay, "shown", ["open"]], measured: true,
+      disabled: [!pending, true, 1, true, testDelay], inTime: true, throughDeadline: true,
+      suppression: [[], null, "hidden"], tab: [0, "after"], relationships: [true, true],
+    });
+}
+
+function disableShown(label: string, describes: boolean): TooltipScenario {
+  return row(`Button help ${label} — disable while shown and reopen on fresh entry after enabling`, async (driver) => {
+    await mountHelp(driver, describes);
+    const before = await helpComposition(driver);
+    const shown = await hoverHelp(driver, await helpSample(driver));
+    await driver.setAttribute("trg", "disabled", "");
+    const disabled = await helpSample(driver);
+    const after = await helpComposition(driver);
+    await driver.pointer([rest]);
+    await driver.setAttribute("trg", "disabled", null);
+    const enabled = await helpSample(driver);
+    const again = await hoverHelp(driver, enabled);
+    return {
+      visibility: [shown, disabled, enabled, again].map(visibility), toggles: again.toggles,
+      disabled: [shown.disabled, disabled.disabled, again.disabled],
+      pointer: [shown.entries, disabled.hovered, disabled.exits, again.entries],
+      relationships: [before, after].map((s) => helpRelationship(before, s, describes)),
+    };
+  }, {
+    visibility: ["shown", "hidden", "hidden", "shown"], toggles: ["open", "closed", "open"],
+    disabled: [false, true, false], pointer: [1, true, 0, 2], relationships: [true, true],
+  });
+}
+
+function busyHelp(label: string, describes: boolean): TooltipScenario {
+  return row(`Button help ${label} — busy keeps keyboard help and blocks trusted activation`, async (driver) => {
+    await mountHelp(driver, describes, { attrs: "busy" });
+    const before = await helpComposition(driver);
+    await driver.inputPress("Tab");
+    const shown = await helpSample(driver);
+    await driver.inputPress("Enter");
+    const blocked = await helpSample(driver);
+    const after = await helpComposition(driver);
+    return {
+      focused: [shown.focused, shown.focuses, blocked.focused], visibility: [shown, blocked].map(visibility),
+      state: [shown.disabled, shown.ariaDisabled, shown.busy], activation: [blocked.enters, blocked.clicks, blocked.activations],
+      relationships: [before, after].map((s) => helpRelationship(before, s, describes)),
+    };
+  }, {
+    focused: [true, 1, true], visibility: ["shown", "shown"], state: [false, "true", "true"],
+    activation: [1, 0, 0], relationships: [true, true],
+  });
+}
+
+function refusedHelp(owner: boolean): TooltipScenario {
+  const context = owner ? "the shown owner" : "the surrounding document";
+  return row(`Button help — refusal leaves Escape with ${context}`, async (driver) => {
+    await mountHelp(driver, true, { attrs: "disabled", owner });
+    const current = async () => {
+      if (!owner) return null;
+      const sample = await readTooltipComposition(driver, { trigger: { id: "current" }, tooltip: { id: "owner" } });
+      return [sample.native?.focused, sample.tooltip?.bubble.painted];
+    };
+    if (owner) await driver.inputPress("Tab");
+    const before = await current();
+    const refused = await hoverHelp(driver, await helpSample(driver));
+    const retained = await current();
+    await driver.inputPress("Escape");
+    const dismissed = await helpSample(driver);
+    return {
+      owner: [before, retained, await current()],
+      refused: [refused.entries, refused.disabled, refused.toggles, visibility(refused)],
+      escape: [dismissed.escapes, dismissed.delivered],
+    };
+  }, {
+    owner: owner ? [[true, true], [true, true], [true, false]] : [null, null, null],
+    refused: [1, true, [], "hidden"], escape: [1, owner ? 0 : 1],
+  });
+}
+
+export const tooltipButtonInteractions: readonly TooltipScenario[] = [
+  ...[false, true].flatMap((describes) => {
+    const label = describes ? "describes" : "default";
+    return [
+      pointerDeparture(label, describes), tabDeparture(label, describes), escapeHelp(label, describes),
+      escapeHelp(`${label} in a closed author root`, describes, { closed: true }),
+      disabledHelp(label, describes, false), disabledHelp(label, describes, true),
+      disableShown(label, describes), busyHelp(label, describes),
+    ];
+  }),
+  pointerDeparture("enabled link", true, true), tabDeparture("enabled link", true, true),
+  escapeHelp("native trigger", true, { native: true }),
+  refusedHelp(true), refusedHelp(false),
+  row("Button help — a synchronous initial follow close leaves Escape with the document", async (driver) => {
+    await mountHelp(driver, true, { native: true, disable: "opening" });
+    const closed = await hoverHelp(driver, await helpSample(driver));
+    await driver.inputPress("Escape");
+    const after = await helpSample(driver);
+    return {
+      reached: [closed.entries, closed.disabled, closed.toggles, closed.closedInTask],
+      hidden: [visibility(closed), closed.paintedAt], escape: [after.escapes, after.delivered],
+    };
+  }, { reached: [1, true, ["open", "closed"], true], hidden: ["hidden", null], escape: [1, 1] }),
 ];
