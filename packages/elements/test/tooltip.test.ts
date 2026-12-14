@@ -7,7 +7,7 @@ import { OcelleTooltip } from "../src/ocelle-tooltip.ts";
 import type { TooltipButton } from "../src/tooltip-button.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { eventually } from "./scenarios/dialog.ts";
-import { defineDialogStandIns, defineTooltipStandIns, readTooltipComposition, rest, standIns, tip, tooltipFixture, tooltipScenarios } from "./scenarios/tooltip.ts";
+import { defineDialogStandIns, defineTooltipStandIns, readTooltipComposition, rest, standIns, tip, tooltipButtonInteractions, tooltipFixture, tooltipScenarios } from "./scenarios/tooltip.ts";
 import type { CompositionElement, TooltipComposition } from "./scenarios/tooltip.ts";
 
 // User Story 3's browser scenarios for `ocelle-tooltip`, in process on the element source (008 tasks.md T042): every
@@ -1291,4 +1291,12 @@ describe("ocelle-tooltip live ownership guards", () => {
     expectDescriptionReferences(native, [...references, restored]);
     expect(axDescription(await read())).toEqual(customButton(`${authored} ${tooltipText}`));
   });
+});
+
+describe("ocelle-tooltip button interactions, in process (US3)", { timeout: 30_000 }, () => {
+  for (const { name, run, expected } of tooltipButtonInteractions) {
+    it(name, async () => {
+      expect(await run(driver)).toEqual(expected);
+    });
+  }
 });

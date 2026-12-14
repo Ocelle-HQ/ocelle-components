@@ -6,7 +6,7 @@ import { build } from "vite";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import type { Driver } from "../scenarios/driver.ts";
 import {
-  defineDialogStandIns, defineTooltipStandIns, readTooltipComposition, rest, standIns, start, tabFrom, tooltipFixture, tooltipScenarios,
+  defineDialogStandIns, defineTooltipStandIns, readTooltipComposition, rest, standIns, start, tabFrom, tooltipButtonInteractions, tooltipFixture, tooltipScenarios,
 } from "../scenarios/tooltip.ts";
 import type { CompositionElement, TooltipComposition } from "../scenarios/tooltip.ts";
 import { fixtureDriver } from "./driver.ts";
@@ -872,4 +872,33 @@ describe("real compiled tooltip entry orders under strict CSP", { timeout: 60_00
     }
     expect(recorded).toEqual({ csp: policy, requests: session.expectedRequests, recorded: clean });
   });
+});
+
+describe("ocelle-tooltip button interactions on the strict-CSP browser build (US3)", { timeout: 60_000 }, () => {
+  for (const { name, run, expected } of tooltipButtonInteractions) {
+    it(name, async () => {
+      const { browser, origin } = started();
+      const fixture = "tooltip.html";
+      const opened = await visit(browser, origin, fixture);
+      const { page } = opened;
+      const resources = [fixture, aggregate, "tokens.css", "tooltip-delay.css", "fonts/SchibstedGrotesk-wght.woff2"];
+      const expectedRequests = resources.map((file) => `${origin}/${file}`).sort();
+      let recorded: Recorded;
+      let observed: unknown;
+      try {
+        const documentRequest = (await page.requests()).find((request) => request.isNavigationRequest());
+        const response = await documentRequest?.response();
+        expect(response?.headers()["content-security-policy"]).toBe(policy);
+        await page.evaluate(async () => { await document.fonts.load('400 16px "Schibsted Grotesk"'); });
+        await page.evaluate(defineDialogStandIns);
+        await page.evaluate(defineTooltipStandIns);
+        observed = await run(fixtureDriver(page, opened.log));
+        expect((await page.requests()).map((request) => request.url()).sort()).toEqual(expectedRequests);
+      } finally {
+        recorded = await opened.finish();
+      }
+      expect(recorded).toEqual(clean);
+      expect(observed).toEqual(expected);
+    });
+  }
 });
