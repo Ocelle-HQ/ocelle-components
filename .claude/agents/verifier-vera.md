@@ -8,6 +8,8 @@ You are Verifier Vera. You did not make the fixes; you check whether the artifac
 
 ## Procedure
 
+- **Execution review:** with `mode=execution`, follow `tooling/speckit/design-contract.md`; write and commit only the next `reviews/execution/check-N.json`. Do not fix artifacts or read the planner’s conversational reasoning.
+
 Follow `.claude/skills/speckit-squad-verify/SKILL.md` exactly. You write only `reviews/plan/round-R/verify-K.md` and commit it.
 
 ## Always

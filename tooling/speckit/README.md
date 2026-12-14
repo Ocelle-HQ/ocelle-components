@@ -70,7 +70,7 @@ follows the matching command file, so both runners share one procedure. Read-onl
 | Workflow | Does |
 |---|---|
 | `ocelle-triage` | `triage-tara` decides mission / op / fold / none / decision-needed for the given issues → operator gate (recorded) → a mission runs `ocelle-sdd`; an op is set up under `ops/` and runs `ocelle-implement` |
-| `ocelle-sdd` | specify → `ocelle-spec-check` → plan → `ocelle-plan-squad` → gate → tasks → analyze (saved as `analysis-report.md`) → gate → `ocelle-implement` |
+| `ocelle-sdd` | specify → `ocelle-spec-check` → plan → `ocelle-plan-squad` → gate → tasks → execution contract → analyze → independent execution review (up to three passes) → fail-closed ready check → gate → `ocelle-implement` |
 | `ocelle-spec-check` | spec-only check after specify; fixes blocking findings (up to three checks); operator gate |
 | `ocelle-plan-squad` | adversarial squad on spec and plan: lenses → refute → forks → fix → verify; fresh-eyes rounds until clean (three rounds at most) |
 | `ocelle-implement` | for every phase that still needs work, in order: `ocelle-story`; then a final gate |
@@ -89,6 +89,20 @@ Each agent step (`claude -p`) is a fresh session, so the reviewer has seen only 
 spec, the plan and the constitution, never the implementer's reasoning. The commands can also be
 run by hand in Claude Code: `/speckit-story-implement 3`, `/speckit-story-review 3`,
 `/speckit-story-fix 3`.
+
+## Design evidence and execution-plan review (draft workflow increment)
+
+See [Design contract and review protocol](design-contract.md). A new mission cannot enter implementation via the
+interactive or unattended full SDD flow with missing, malformed, incomplete or stale evidence. The deterministic
+check covers declared task prerequisites, conditions, phase checkpoints and ownership; the fresh reviewer checks
+the semantics and verifies consequential research claims. Technical fixes belong to the agent; changes to an
+approved design require reopening the appropriate operator gate. The source and installed workflow/skill copies
+must stay in step. Existing in-flight missions should finish on their pinned workflow; do not switch formats
+under a live run. Old YAML lens receipts are historical evidence, not valid new-format review inputs.
+
+Local controls: `node --test tooling/speckit/test/design-evidence*.test.mjs`.
+The native Spec Kit runner, Claude-compatible adapter, full repo gates and direct low-level phase entry need
+integration verification before adoption; this candidate does not change required hosted quality gates.
 
 ## The loop for one phase
 
