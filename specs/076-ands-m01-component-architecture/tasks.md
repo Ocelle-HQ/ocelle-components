@@ -96,8 +96,8 @@
 
 ### Implementation for User Story 4
 
-- [ ] T028 [US4] Compare the migrated Storybook build's story ID set, counts and variants against T001's baseline index — identical (IDs derive from untouched titles); record the comparison under `specs/076-ands-m01-component-architecture/reviews/`. Prerequisites T015, T021.
-- [ ] T029 [US4] Record the sidebar trade-off for the operator decision (SB 10.6.5 groups the sidebar by title hierarchy only; no title-preserving grouping API; navigation stays flat this mission; the trade-off is presented per FR-010/US4-2 and R-07 — baselines are never regenerated to conceal a difference). Writes the presentation into the PR evidence (T033) and `specs/076-ands-m01-component-architecture/reviews/phase-6/`. Prerequisites T028.
+- [X] T028 [US4] Compare the migrated Storybook build's story ID set, counts and variants against T001's baseline index — identical (IDs derive from untouched titles); record the comparison under `specs/076-ands-m01-component-architecture/reviews/`. Prerequisites T015, T021.
+- [X] T029 [US4] Record the sidebar trade-off for the operator decision (SB 10.6.5 groups the sidebar by title hierarchy only; no title-preserving grouping API; navigation stays flat this mission; the trade-off is presented per FR-010/US4-2 and R-07 — baselines are never regenerated to conceal a difference). Writes the presentation into the PR evidence (T033) and `specs/076-ands-m01-component-architecture/reviews/phase-6/`. Prerequisites T028.
 - [ ] T030 [US4] Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-6/plants.md`. Prerequisites T029.
 
 ---
