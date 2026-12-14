@@ -5,12 +5,14 @@
 // against the viewport square. Its body fills the column between header and footer (R-18). A primary-button click on
 // the backdrop asks to close it (R-07). It slides in from its own edge and back (FR-028), on the sheet ground or on the
 // chrome (`ground`), and can hide its heading visually (`heading-hidden`, R-08). Importing this module defines
-// `ocelle-drawer` and no other element; the close control's `ocelle-icon` is registered through the root barrel,
-// not here (076 T011).
+// `ocelle-drawer` and no other element; the close control's `ocelle-icon` is registered here by an
+// atoms-barrel import, so importing this module alone registers it (the shared overlay must not import a
+// component; 076 visual evidence caught the gap).
 import { ocelleDrawerStyles } from "./ocelle-drawer.styles.ts";
 import type { CSSResultGroup, PropertyDeclarations } from "lit";
 import { define } from "../../../shared/define.ts";
 import { OcelleOverlay } from "../../../shared/overlay.ts";
+import "../../atoms/ocelle-icon/index.ts";
 
 /**
  * A modal side drawer: a full-height panel against the inline start or end edge of the viewport, with a heading, a

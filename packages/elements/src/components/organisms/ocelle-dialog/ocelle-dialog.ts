@@ -3,11 +3,13 @@
 // `--ocelle-dialog-inline-size` (the reading measure by default), never wider than `--ocelle-dialog-max-inline` nor
 // taller than `--ocelle-dialog-max-block`, with the radius `--ocelle-radius-2` and the raised shadow. A click on the
 // backdrop does nothing (operator decision). Importing this module defines `ocelle-dialog` and no other element; the
-// close control's `ocelle-icon` is registered through the root barrel, not here (076 T011).
+// close control's `ocelle-icon` is registered here by an atoms-barrel import, so importing this module alone
+// registers it (the shared overlay must not import a component; 076 visual evidence caught the gap).
 import { ocelleDialogStyles } from "./ocelle-dialog.styles.ts";
 import type { CSSResultGroup } from "lit";
 import { define } from "../../../shared/define.ts";
 import { OcelleOverlay } from "../../../shared/overlay.ts";
+import "../../atoms/ocelle-icon/index.ts";
 
 /**
  * A modal dialog over the page, with a heading, a body, footer actions and a close control; Escape and the close

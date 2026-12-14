@@ -1,5 +1,5 @@
 {
-  "base": "11202021ffa9dbea394da1d484cb31fe8d7eb000",
+  "base": "a123a2f96be0d8cf3bb66ab351f4ac785401c3e6",
   "elements": [
     {
       "ambiguous": null,
@@ -76,7 +76,28 @@
     {
       "ambiguous": "rationale.md#classification-calls",
       "composition": [],
-      "declaredEdges": [],
+      "declaredEdges": [
+        {
+          "justification": "The app shell hosts the context sidebar as its composition surface.",
+          "kind": "implementation",
+          "target": "ocelle-context-sidebar"
+        },
+        {
+          "justification": "The app shell hosts the drawer overlay.",
+          "kind": "implementation",
+          "target": "ocelle-drawer"
+        },
+        {
+          "justification": "The app shell composes nav items in its navigation region.",
+          "kind": "implementation",
+          "target": "ocelle-nav-item"
+        },
+        {
+          "justification": "The app shell composes the top bar as its header region.",
+          "kind": "implementation",
+          "target": "ocelle-top-bar"
+        }
+      ],
       "dir": "src/components/templates/ocelle-app-shell",
       "imports": [
         {
@@ -458,6 +479,10 @@
       "imports": [
         {
           "kind": "implementation",
+          "target": "components/atoms/ocelle-icon/index.ts"
+        },
+        {
+          "kind": "implementation",
           "target": "components/organisms/ocelle-dialog/ocelle-dialog.styles.ts"
         },
         {
@@ -531,6 +556,10 @@
       "imports": [
         {
           "kind": "implementation",
+          "target": "components/atoms/ocelle-icon/index.ts"
+        },
+        {
+          "kind": "implementation",
           "target": "components/organisms/ocelle-drawer/ocelle-drawer.styles.ts"
         },
         {
@@ -587,7 +616,13 @@
     {
       "ambiguous": null,
       "composition": [],
-      "declaredEdges": [],
+      "declaredEdges": [
+        {
+          "justification": "The timeline composes one event per entry.",
+          "kind": "composition",
+          "target": "ocelle-timeline-event"
+        }
+      ],
       "dir": "src/components/molecules/ocelle-event-timeline",
       "imports": [
         {
@@ -627,7 +662,13 @@
     {
       "ambiguous": null,
       "composition": [],
-      "declaredEdges": [],
+      "declaredEdges": [
+        {
+          "justification": "The chain composes one step per entry.",
+          "kind": "composition",
+          "target": "ocelle-evidence-step"
+        }
+      ],
       "dir": "src/components/molecules/ocelle-evidence-chain",
       "imports": [
         {
@@ -715,7 +756,13 @@
     {
       "ambiguous": null,
       "composition": [],
-      "declaredEdges": [],
+      "declaredEdges": [
+        {
+          "justification": "The facts group composes one fact per entry.",
+          "kind": "composition",
+          "target": "ocelle-fact"
+        }
+      ],
       "dir": "src/components/molecules/ocelle-facts",
       "imports": [
         {
@@ -961,7 +1008,13 @@
     {
       "ambiguous": null,
       "composition": [],
-      "declaredEdges": [],
+      "declaredEdges": [
+        {
+          "justification": "The listbox composes one option per entry.",
+          "kind": "composition",
+          "target": "ocelle-option"
+        }
+      ],
       "dir": "src/components/molecules/ocelle-listbox",
       "imports": [
         {
@@ -1037,7 +1090,13 @@
     {
       "ambiguous": null,
       "composition": [],
-      "declaredEdges": [],
+      "declaredEdges": [
+        {
+          "justification": "The nav item registers the tooltip it hints with.",
+          "kind": "registration",
+          "target": "ocelle-tooltip"
+        }
+      ],
       "dir": "src/components/atoms/ocelle-nav-item",
       "imports": [
         {
@@ -1260,7 +1319,13 @@
     {
       "ambiguous": null,
       "composition": [],
-      "declaredEdges": [],
+      "declaredEdges": [
+        {
+          "justification": "The pill tag registers the tooltip it hints with.",
+          "kind": "registration",
+          "target": "ocelle-tooltip"
+        }
+      ],
       "dir": "src/components/atoms/ocelle-pill-tag",
       "imports": [
         {
@@ -1667,7 +1732,13 @@
     {
       "ambiguous": null,
       "composition": [],
-      "declaredEdges": [],
+      "declaredEdges": [
+        {
+          "justification": "The tabs composes one tab per panel.",
+          "kind": "composition",
+          "target": "ocelle-tab"
+        }
+      ],
       "dir": "src/components/molecules/ocelle-tabs",
       "imports": [
         {
@@ -1786,7 +1857,13 @@
     {
       "ambiguous": null,
       "composition": [],
-      "declaredEdges": [],
+      "declaredEdges": [
+        {
+          "justification": "The top bar renders its action icons.",
+          "kind": "implementation",
+          "target": "ocelle-icon"
+        }
+      ],
       "dir": "src/components/organisms/ocelle-top-bar",
       "imports": [
         {
