@@ -206,7 +206,7 @@ describe("workflow canvas viewport geometry", () => {
     ["transform", "scaleX(0)"], ["transform", "scaleY(0)"],
     ["rotate", "10deg"], ["scale", "1.25"],
     ["perspective", "900px"], ["offset-path", 'path("M 10 20 L 50 60")'], ["zoom", "1.25"],
-  ])("uses the ordinary map bounds when polygon reference ancestry has %s", (property, value) => {
+  ])("uses the ordinary map bounds when polygon reference ancestry has %s set to %s", (property, value) => {
     const { map, pane } = viewportFixture(250, 170);
     const host = document.createElement("section");
     document.body.append(host);
