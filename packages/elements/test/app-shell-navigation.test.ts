@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import "../src/ocelle-app-shell.ts";
-import "../src/ocelle-context-sidebar.ts";
-import "../src/ocelle-personal-rail.ts";
+import "../src/components/organisms/ocelle-context-sidebar/ocelle-context-sidebar.ts";
+import "../src/components/organisms/ocelle-personal-rail/ocelle-personal-rail.ts";
 import "../src/components/atoms/ocelle-nav-item/ocelle-nav-item.ts";
-import "../src/ocelle-section-header.ts";
+import "../src/components/organisms/ocelle-section-header/ocelle-section-header.ts";
 import { deepActive } from "../src/shared/focusable.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { layoutWait } from "./layout-wait.ts";

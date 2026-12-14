@@ -1,6 +1,6 @@
 import { afterEach, assert, describe, expect, it } from "vitest";
 import { commands, userEvent } from "vitest/browser";
-import "../../../ocelle-dialog.ts";
+import "../../organisms/ocelle-dialog/ocelle-dialog.ts";
 import "../../../index.ts";
 import { inProcessDriver } from "../../../../test/in-process.ts";
 import { announced, only, polite } from "../../../../test/scenarios/notice.ts";

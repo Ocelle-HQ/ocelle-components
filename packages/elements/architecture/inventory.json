@@ -1,5 +1,5 @@
 {
-  "base": "7d49b98f7fa313ad1c12aae14455d990c04286d7",
+  "base": "9bd98d62f1184dd8bf46c18be3eb7ddb8d490ac4",
   "elements": [
     {
       "ambiguous": null,
@@ -41,8 +41,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-anchored-popover",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-anchored-popover/ocelle-anchored-popover.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/anchored-popover-placement.ts"
@@ -53,7 +57,17 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "anchored-popover-lifecycle.test.ts",
+        "anchored-popover-placement.test.ts",
+        "anchored-popover-pointer.test.ts",
+        "anchored-popover.stories.ts",
+        "anchored-popover.test.ts",
+        "anchored-popover.touch.test.ts",
+        "index.ts",
+        "ocelle-anchored-popover.styles.ts",
+        "ocelle-anchored-popover.ts"
+      ],
       "publicMembers": [
         "OcelleAnchoredPopover"
       ],
@@ -71,15 +85,15 @@
         },
         {
           "kind": "implementation",
-          "target": "ocelle-context-sidebar"
+          "target": "components/organisms/ocelle-context-sidebar/index.ts"
         },
         {
           "kind": "implementation",
-          "target": "ocelle-drawer"
+          "target": "components/organisms/ocelle-drawer/index.ts"
         },
         {
-          "kind": "registration",
-          "target": "ocelle-top-bar"
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-top-bar/index.ts"
         },
         {
           "kind": "implementation",
@@ -122,8 +136,12 @@
       "ambiguous": "rationale.md#classification-calls",
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-brand-mark",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-brand-mark/ocelle-brand-mark.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -138,7 +156,13 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "brand-mark.stories.ts",
+        "brand-mark.test.ts",
+        "index.ts",
+        "ocelle-brand-mark.styles.ts",
+        "ocelle-brand-mark.ts"
+      ],
       "publicMembers": [
         "OcelleBrandMark"
       ],
@@ -301,8 +325,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-context-sidebar",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-context-sidebar/ocelle-context-sidebar.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -321,7 +349,13 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "context-sidebar.stories.ts",
+        "context-sidebar.test.ts",
+        "index.ts",
+        "ocelle-context-sidebar.styles.ts",
+        "ocelle-context-sidebar.ts"
+      ],
       "publicMembers": [
         "OcelleContextSidebar"
       ],
@@ -404,8 +438,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-dialog",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-dialog/ocelle-dialog.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -416,7 +454,14 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "dialog-repeated-escape.test.ts",
+        "dialog.stories.ts",
+        "dialog.test.ts",
+        "index.ts",
+        "ocelle-dialog.styles.ts",
+        "ocelle-dialog.ts"
+      ],
       "publicMembers": [
         "OcelleDialog"
       ],
@@ -466,8 +511,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-drawer",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-drawer/ocelle-drawer.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -478,7 +527,14 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "drawer-repeated-escape.test.ts",
+        "drawer.stories.ts",
+        "drawer.test.ts",
+        "index.ts",
+        "ocelle-drawer.styles.ts",
+        "ocelle-drawer.ts"
+      ],
       "publicMembers": [
         "OcelleDrawer"
       ],
@@ -973,8 +1029,8 @@
           "target": "components/atoms/ocelle-nav-item/ocelle-nav-item.styles.ts"
         },
         {
-          "kind": "registration",
-          "target": "ocelle-tooltip"
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-tooltip/index.ts"
         },
         {
           "kind": "implementation",
@@ -1121,8 +1177,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-page-header",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-page-header/ocelle-page-header.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -1133,7 +1193,13 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-page-header.styles.ts",
+        "ocelle-page-header.ts",
+        "page-header.stories.ts",
+        "page-header.test.ts"
+      ],
       "publicMembers": [
         "OcellePageHeader"
       ],
@@ -1143,8 +1209,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-personal-rail",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-personal-rail/ocelle-personal-rail.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -1159,7 +1229,13 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-personal-rail.styles.ts",
+        "ocelle-personal-rail.ts",
+        "personal-rail.stories.ts",
+        "personal-rail.test.ts"
+      ],
       "publicMembers": [
         "OcellePersonalRail"
       ],
@@ -1176,8 +1252,8 @@
           "target": "components/atoms/ocelle-pill-tag/ocelle-pill-tag.styles.ts"
         },
         {
-          "kind": "registration",
-          "target": "ocelle-tooltip"
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-tooltip/index.ts"
         },
         {
           "kind": "implementation",
@@ -1243,8 +1319,12 @@
       "ambiguous": "rationale.md#classification-calls",
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-scroller",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-scroller/ocelle-scroller.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -1255,7 +1335,14 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-scroller.styles.ts",
+        "ocelle-scroller.ts",
+        "scroller-lifecycle.test.ts",
+        "scroller.stories.ts",
+        "scroller.test.ts"
+      ],
       "publicMembers": [
         "OcelleScroller"
       ],
@@ -1265,8 +1352,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-section-header",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-section-header/ocelle-section-header.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/card-context.ts"
@@ -1281,7 +1372,14 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-section-header.styles.ts",
+        "ocelle-section-header.ts",
+        "section-header-connect.test.ts",
+        "section-header.stories.ts",
+        "section-header.test.ts"
+      ],
       "publicMembers": [
         "OcelleSectionHeader"
       ],
@@ -1631,8 +1729,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-tooltip",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-tooltip/ocelle-tooltip.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/bubble.ts"
@@ -1651,7 +1753,15 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-tooltip.styles.ts",
+        "ocelle-tooltip.ts",
+        "tooltip-no-popover.test.ts",
+        "tooltip.stories.ts",
+        "tooltip.test.ts",
+        "tooltip.touch.test.ts"
+      ],
       "publicMembers": [
         "OcelleTooltip"
       ],
@@ -1661,15 +1771,19 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-top-bar",
       "imports": [
         {
           "kind": "implementation",
           "target": "components/atoms/ocelle-icon/index.ts"
         },
         {
-          "kind": "registration",
-          "target": "ocelle-brand-mark"
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-brand-mark/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-top-bar/ocelle-top-bar.styles.ts"
         },
         {
           "kind": "implementation",
@@ -1685,7 +1799,13 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-top-bar.styles.ts",
+        "ocelle-top-bar.ts",
+        "top-bar.stories.ts",
+        "top-bar.test.ts"
+      ],
       "publicMembers": [
         "OcelleTopBar"
       ],
@@ -1695,8 +1815,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-workflow-board",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-workflow-board/ocelle-workflow-board.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -1707,7 +1831,13 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-workflow-board.styles.ts",
+        "ocelle-workflow-board.ts",
+        "workflow-board.stories.ts",
+        "workflow-board.test.ts"
+      ],
       "publicMembers": [
         "OcelleWorkflowBoard"
       ],
@@ -1717,15 +1847,15 @@
       "ambiguous": "rationale.md#classification-calls",
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-workflow-canvas",
       "imports": [
         {
           "kind": "implementation",
-          "target": "ocelle-workflow-node"
+          "target": "components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.styles.ts"
         },
         {
-          "kind": "registration",
-          "target": "ocelle-workflow-node"
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-workflow-node/index.ts"
         },
         {
           "kind": "implementation",
@@ -1757,7 +1887,15 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-workflow-canvas.styles.ts",
+        "ocelle-workflow-canvas.ts",
+        "workflow-canvas-fit-geometry.test.ts",
+        "workflow-canvas-grid.test.ts",
+        "workflow-canvas.stories.ts",
+        "workflow-canvas.touch.test.ts"
+      ],
       "publicMembers": [
         "OcelleWorkflowCanvas",
         "WorkflowCanvasConnection",
@@ -1778,8 +1916,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-workflow-lane",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-workflow-lane/ocelle-workflow-lane.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -1794,7 +1936,13 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-workflow-lane.styles.ts",
+        "ocelle-workflow-lane.ts",
+        "workflow-lane.stories.ts",
+        "workflow-lane.test.ts"
+      ],
       "publicMembers": [
         "OcelleWorkflowLane"
       ],
@@ -1804,8 +1952,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/organisms/ocelle-workflow-node",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-workflow-node/ocelle-workflow-node.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/control.ts"
@@ -1824,7 +1976,13 @@
         }
       ],
       "layer": "organisms",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-workflow-node.styles.ts",
+        "ocelle-workflow-node.ts",
+        "workflow-node.stories.ts",
+        "workflow-node.test.ts"
+      ],
       "publicMembers": [
         "OcelleWorkflowNode"
       ],
@@ -1839,7 +1997,8 @@
     {
       "consumers": [
         "browser.ts",
-        "components/atoms/ocelle-form-textarea/form-textarea.test.ts"
+        "components/atoms/ocelle-form-textarea/form-textarea.test.ts",
+        "components/organisms/ocelle-workflow-node/workflow-node.test.ts"
       ],
       "path": "src/index.ts"
     },
@@ -2170,6 +2329,7 @@
     },
     {
       "consumers": [
+        "components/organisms/ocelle-tooltip/tooltip.test.ts",
         "ocelle-button",
         "ocelle-tooltip"
       ],
@@ -2201,6 +2361,9 @@
     },
     {
       "consumers": [
+        "components/organisms/ocelle-workflow-canvas/workflow-canvas-fit-geometry.test.ts",
+        "components/organisms/ocelle-workflow-canvas/workflow-canvas-grid.test.ts",
+        "components/organisms/ocelle-workflow-canvas/workflow-canvas.touch.test.ts",
         "ocelle-workflow-canvas",
         "shared/workflow-canvas-edit.ts",
         "shared/workflow-canvas-graph.ts",

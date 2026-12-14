@@ -4,8 +4,8 @@ import { cdp, page, userEvent } from "vitest/browser";
 import "../../../../packages/elements/src/components/molecules/ocelle-action-row/ocelle-action-row.ts";
 import "../../../../packages/elements/src/components/atoms/ocelle-button/ocelle-button.ts";
 import "../../../../packages/elements/src/components/atoms/ocelle-code-block/ocelle-code-block.ts";
-import "../../../../packages/elements/src/ocelle-dialog.ts";
-import "../../../../packages/elements/src/ocelle-drawer.ts";
+import "../../../../packages/elements/src/components/organisms/ocelle-dialog/ocelle-dialog.ts";
+import "../../../../packages/elements/src/components/organisms/ocelle-drawer/ocelle-drawer.ts";
 import "../../../../packages/elements/src/components/molecules/ocelle-event-timeline/ocelle-event-timeline.ts";
 import "../../../../packages/elements/src/components/molecules/ocelle-facts/ocelle-facts.ts";
 import "../../../../packages/elements/src/components/atoms/ocelle-form-select/ocelle-form-select.ts";
@@ -13,7 +13,7 @@ import "../../../../packages/elements/src/components/atoms/ocelle-form-textarea/
 import "../../../../packages/elements/src/components/molecules/ocelle-list-detail/ocelle-list-detail.ts";
 import "../../../../packages/elements/src/components/atoms/ocelle-notice/ocelle-notice.ts";
 import "../../../../packages/elements/src/components/atoms/ocelle-status-indicator/ocelle-status-indicator.ts";
-import "../../../../packages/elements/src/ocelle-workflow-canvas.ts";
+import "../../../../packages/elements/src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts";
 import { css } from "../../../../packages/tokens/src/generate.ts";
 import { source } from "../../../../packages/tokens/src/source.ts";
 

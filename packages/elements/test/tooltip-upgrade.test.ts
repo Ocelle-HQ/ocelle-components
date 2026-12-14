@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleTooltip } from "../src/ocelle-tooltip.ts";
+import { OcelleTooltip } from "../src/components/organisms/ocelle-tooltip/ocelle-tooltip.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { defineTooltipStandIns, page, readTooltipComposition, tooltipFixture } from "./scenarios/tooltip.ts";
 

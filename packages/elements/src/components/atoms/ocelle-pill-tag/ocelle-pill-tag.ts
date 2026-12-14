@@ -78,7 +78,7 @@ import { ocellePillTagForcedColorsStyles, ocellePillTagInteractiveStyles, ocelle
 import { MovedAttributes, controlState, controlStyles, guardHost, linkHref, resolveIds } from "../../../shared/control.ts";
 import { define } from "../../../shared/define.ts";
 import { iconSlotStyles } from "../../../shared/icon-slot.ts";
-import "../../../ocelle-tooltip.ts";
+import "../../organisms/ocelle-tooltip/index.ts";
 import { statusOf } from "../../../shared/status.ts";
 
 /** The host attributes an interactive pill moves onto its inner control (FR-030), in the contract's order. */

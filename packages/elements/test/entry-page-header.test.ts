@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcellePageHeader } from "../src/ocelle-page-header.ts";
+import { OcellePageHeader } from "../src/components/organisms/ocelle-page-header/ocelle-page-header.ts";
 
 // The `ocelle-page-header` entry point (011 FR-001, contracts/elements-package.md § Entry points; T027): importing only
 // src/ocelle-page-header.ts defines `ocelle-page-header` as the class it exports and no other element, the section

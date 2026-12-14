@@ -19,7 +19,7 @@ describe("ocelle-button defined before ocelle-tooltip", { timeout: 15_000 }, () 
     }));
     const before = await readTooltipComposition(driver, options);
 
-    const { OcelleTooltip } = await import("../src/ocelle-tooltip.ts");
+    const { OcelleTooltip } = await import("../src/components/organisms/ocelle-tooltip/ocelle-tooltip.ts");
     await driver.setAttribute("tt", "data-ready", "");
     const registeredTooltip = customElements.get("ocelle-tooltip") === OcelleTooltip;
     const attached = await readTooltipComposition(driver, options);

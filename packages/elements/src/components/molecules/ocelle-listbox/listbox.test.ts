@@ -2,7 +2,7 @@ import axe from "axe-core";
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import { define } from "../../../shared/define.ts";
-import "../../../ocelle-dialog.ts";
+import "../../organisms/ocelle-dialog/ocelle-dialog.ts";
 import { OcelleListbox } from "./ocelle-listbox.ts";
 import { OcelleOption } from "../../atoms/ocelle-option/ocelle-option.ts";
 import { inProcessDriver } from "../../../../test/in-process.ts";

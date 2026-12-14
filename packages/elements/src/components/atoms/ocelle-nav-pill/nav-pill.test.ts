@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import "./ocelle-nav-pill.ts";
-import "../../../ocelle-top-bar.ts";
+import "../../organisms/ocelle-top-bar/ocelle-top-bar.ts";
 import { deepActive } from "../../../shared/focusable.ts";
 import { inProcessDriver } from "../../../../test/in-process.ts";
 

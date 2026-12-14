@@ -4,13 +4,13 @@ import { define } from "./shared/define.ts";
 import { deepActive, walk } from "./shared/focusable.ts";
 import { accessibleName } from "./shared/naming.ts";
 import { setContextSidebarCompact, setNavItemPresentation } from "./shared/shell-presentation.ts";
-import { OcelleContextSidebar } from "./ocelle-context-sidebar.ts";
-import { OcelleDrawer } from "./ocelle-drawer.ts";
+import { OcelleContextSidebar } from "./components/organisms/ocelle-context-sidebar/index.ts";
+import { OcelleDrawer } from "./components/organisms/ocelle-drawer/index.ts";
 import { OcelleNavItem } from "./components/atoms/ocelle-nav-item/index.ts";
 import { setOverlayInitialFocus } from "./shared/overlay.ts";
 import { CompactSections } from "./shared/shell-compact-sections.ts";
 import { below, parseLength, resolveLength } from "./shared/tiers.ts";
-import "./ocelle-top-bar.ts";
+import "./components/organisms/ocelle-top-bar/index.ts";
 
 export type AppShellTier = "expanded" | "collapsed" | "narrow";
 

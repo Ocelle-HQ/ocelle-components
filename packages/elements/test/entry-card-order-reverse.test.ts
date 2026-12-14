@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { css } from "../../tokens/src/generate.ts";
 import { source } from "../../tokens/src/source.ts";
-import "../src/ocelle-section-header.ts";
+import "../src/components/organisms/ocelle-section-header/ocelle-section-header.ts";
 
 // Definition order, the section header first (011 research.md R-05, contracts/checks.md § Pairing plants "Definition
 // order changes nothing"; T014, the reverse of entry-card-order.test.ts): with only src/ocelle-section-header.ts

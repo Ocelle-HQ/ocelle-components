@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleDialog } from "../src/ocelle-dialog.ts";
+import { OcelleDialog } from "../src/components/organisms/ocelle-dialog/ocelle-dialog.ts";
 
 // The `ocelle-dialog` entry point (008 contracts/elements-overlays.md § Entry points; tasks.md T017): importing only
 // src/ocelle-dialog.ts defines `ocelle-dialog` as the class it exports, and no other element of the package: the

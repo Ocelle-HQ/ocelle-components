@@ -115,6 +115,44 @@ the type `Row` above — the latter one of the conflicts).
 - **card-context.test.ts** (076 T013) stayed under `test/`: it tests `src/shared/card-context.ts`, the shared
   module, not the card element (which the same wave moved).
 
+## Organisms wave (076 T014)
+
+- **anchored-popover demo-helper + CSS pair** (076 T014): `storybook/stories/anchored-popover.ts` and its
+  `anchored-popover.css` stay in the Storybook workspace; the moved `anchored-popover.stories.ts` rewrites their
+  non-element sibling imports by relative path back to the workspace. The pair has two other consumers
+  (`storybook/test/unit/browser/anchored-popover.test.ts`, and `test/browser/anchored-popover-stories.test.ts`,
+  which reads the helper source by URL), and a plain `.ts` helper under `src/components/` matches no tsc emit
+  exclusion (`**/*.stories.ts`, `**/*.test.ts`, `**/*.scenarios.ts` only), so moving it would emit a new flat
+  `dist/anchored-popover.js` and break the frozen shipped surface (FR-016, R-02); the CSS emits nothing, and
+  splitting the pair would leave the story importing one helper from two directions.
+- **workflow-canvas-software-delivery trio** (076 T014): `storybook/stories/workflow-canvas-software-delivery.stories.ts`
+  and its helper pair (`workflow-canvas-software-delivery.ts` and `.css`) stay in the Storybook workspace, as
+  pane-action-footer did: a demo composition of `ocelle-workflow-canvas` owned by its story and
+  `storybook/test/unit/browser/workflow-canvas-software-delivery.test.ts`, with no component directory of its own.
+- **Upgrade and definition-order tests** (076 T014): `dialog-upgrade.test.ts`, `drawer-upgrade.test.ts`,
+  `tooltip-upgrade.test.ts` and `tooltip-upgrade-button-first.test.ts` stayed under `test/`: like T013's
+  `data-table-upgrade`/`list-detail-upgrade`, they exercise the pre-migration upgrade path (the tag staying
+  undefined until the module is imported after the mount; the tooltip pair pins the button/tooltip definition
+  order), keyed on upgrade semantics, not on an element source stem; their static and dynamic specifiers are
+  rewritten in place.
+- **workflow-canvas.test.ts** (076 T014) stayed under `test/`: it drives `ocelle-workflow-canvas` and
+  `ocelle-workflow-node` together on one page — a cross-element test in the sense of T013's `tabs.test.ts` — while
+  `workflow-canvas-grid.test.ts`, `workflow-canvas-fit-geometry.test.ts` and `workflow-canvas.touch.test.ts` moved
+  with the canvas (single-element subjects). `workflow-canvas-graph.test.ts`, `workflow-canvas-navigation.test.ts`
+  and `workflow-canvas-viewport.test.ts` stayed under `test/`: they test the `src/shared/workflow-canvas-*.ts`
+  shared modules, in the sense of T013's `card-context.test.ts`.
+- **workflow-board / workflow-lane tests** (076 T014) moved with their subjects: `workflow-board.test.ts` drives the
+  board (its lane and scroller modules are registered as composition fixtures, in the sense of T012's
+  `nav-item.test.ts`), and `workflow-lane.test.ts` drives the lane inside a mounted board.
+- **dialog / tooltip / anchored-popover scenario tests** (076 T014) moved with their subjects: `dialog.test.ts`
+  imports `ocelle-drawer` only because nested rows need an open outer overlay; `tooltip.test.ts`,
+  `tooltip-no-popover.test.ts` and `tooltip.touch.test.ts` import `ocelle-dialog` and `ocelle-drawer` only as
+  fixture context for rows inside an open overlay; `anchored-popover-placement.test.ts`'s subject is the element's
+  placement behaviour on the element source, not the `src/shared/anchored-popover-placement.ts` module. Each file's
+  subject is a single element.
+- **app-shell tests and `app-shell-drawer-fixture.ts`** (076 T014) stayed under `test/`: `ocelle-app-shell` is a
+  template (T015's wave); their organism specifiers are rewritten in this wave.
+
 ## Generated versus authored
 
 - `inventory.json` is generated (`pnpm --filter @ocelle/elements run architecture:inventory`, i.e.

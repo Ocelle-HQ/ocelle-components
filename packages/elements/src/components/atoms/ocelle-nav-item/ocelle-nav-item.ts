@@ -3,7 +3,7 @@ import { ocelleNavItemStyles } from "./ocelle-nav-item.styles.ts";
 import { classMap } from "lit/directives/class-map.js";
 import { linkHref } from "../../../shared/control.ts";
 import { define } from "../../../shared/define.ts";
-import "../../../ocelle-tooltip.ts";
+import "../../organisms/ocelle-tooltip/index.ts";
 import { shellPresentation } from "../../../shared/shell-presentation.ts";
 
 /**

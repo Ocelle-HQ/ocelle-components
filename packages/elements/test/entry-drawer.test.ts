@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleDrawer } from "../src/ocelle-drawer.ts";
+import { OcelleDrawer } from "../src/components/organisms/ocelle-drawer/ocelle-drawer.ts";
 
 // The `ocelle-drawer` entry point (008 contracts/elements-overlays.md § Entry points; tasks.md T032): importing only
 // src/ocelle-drawer.ts defines `ocelle-drawer` as the class it exports, and no other element of the package: the

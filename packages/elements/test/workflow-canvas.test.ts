@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, page } from "vitest/browser";
-import type { OcelleWorkflowCanvas } from "../src/ocelle-workflow-canvas.ts";
-import { OcelleWorkflowNode } from "../src/ocelle-workflow-node.ts";
+import type { OcelleWorkflowCanvas } from "../src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts";
+import { OcelleWorkflowNode } from "../src/components/organisms/ocelle-workflow-node/ocelle-workflow-node.ts";
 import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry, WorkflowCanvasMode, WorkflowCanvasNode, WorkflowCanvasViewport, WorkflowCanvasViewportRequestDetail } from "../src/shared/workflow-canvas-types.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { workflowContrast } from "./scenarios/workflow-node.ts";
 
 const tag = "test-workflow-canvas";
 // With no source module on the phase base, mount the same unregistered tag.
-const canvasModule = import.meta.glob<typeof import("../src/ocelle-workflow-canvas.ts")>(
-  "../src/ocelle-workflow-canvas.ts", { eager: true },
-)["../src/ocelle-workflow-canvas.ts"];
+const canvasModule = import.meta.glob<typeof import("../src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts")>(
+  "../src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts", { eager: true },
+)["../src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts"];
 if (canvasModule !== undefined) customElements.define(tag, class extends canvasModule.OcelleWorkflowCanvas {});
 
 const driver = inProcessDriver();

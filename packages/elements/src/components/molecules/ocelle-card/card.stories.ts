@@ -5,7 +5,7 @@
 // `ocelle-section-header` with the page's own `h2`. The markup has no style attribute (the csp gate's Storybook check).
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "./ocelle-card.ts";
-import "../../../ocelle-section-header.ts";
+import "../../organisms/ocelle-section-header/ocelle-section-header.ts";
 
 const meta: Meta = { title: "Elements/ocelle-card" };
 export default meta;

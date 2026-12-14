@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import { setNavItemCompact } from "../../../shared/shell-presentation.ts";
 import "./ocelle-nav-item.ts";
-import "../../../ocelle-drawer.ts";
+import "../../organisms/ocelle-drawer/ocelle-drawer.ts";
 import { inProcessDriver } from "../../../../test/in-process.ts";
 
 const driver = inProcessDriver();

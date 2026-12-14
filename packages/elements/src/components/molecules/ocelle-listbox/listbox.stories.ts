@@ -11,7 +11,7 @@
 // project", with Cancel and Open in its footer, the markup dialog.stories.ts's stand-in story gives with buttons; on
 // open the dialog moves focus to the listbox's single tab stop, the selected option.
 import type { Meta, StoryObj } from "@storybook/html-vite";
-import "../../../ocelle-dialog.ts";
+import "../../organisms/ocelle-dialog/ocelle-dialog.ts";
 import "../../atoms/ocelle-icon/ocelle-icon.ts";
 import "./ocelle-listbox.ts";
 

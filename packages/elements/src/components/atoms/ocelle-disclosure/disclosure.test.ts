@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import "../ocelle-button/ocelle-button.ts";
-import "../../../ocelle-dialog.ts";
+import "../../organisms/ocelle-dialog/ocelle-dialog.ts";
 import "./ocelle-disclosure.ts";
 import { inProcessDriver } from "../../../../test/in-process.ts";
 import { disclosureRuleScenarios, disclosureScenarios } from "../../../../test/scenarios/disclosure.ts";

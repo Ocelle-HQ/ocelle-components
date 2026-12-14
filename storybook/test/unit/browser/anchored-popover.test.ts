@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import "../../../../packages/elements/src/ocelle-anchored-popover.ts";
+import "../../../../packages/elements/src/components/organisms/ocelle-anchored-popover/ocelle-anchored-popover.ts";
 import { inProcessDriver } from "../../../../packages/elements/test/in-process.ts";
 
 interface DemoHost {

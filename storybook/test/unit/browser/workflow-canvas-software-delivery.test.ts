@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { afterEach, expect, it } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
-import "../../../../packages/elements/src/ocelle-workflow-canvas.ts";
+import "../../../../packages/elements/src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts";
 import { css } from "../../../../packages/tokens/src/generate.ts";
 import { source } from "../../../../packages/tokens/src/source.ts";
 
