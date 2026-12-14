@@ -336,7 +336,6 @@ export class OcelleTooltip extends LitElement {
   #show(): void {
     const bubble = this.#bubble;
     if (!popover || bubble === null || this.disabled || this.text === "") return;
-    // Stryker disable next-line ConditionalExpression: equivalent, a bubble already shown would hide and show again in this task, unseen: no frame, event or focus change between (false); true, which every show row would kill, shares the mutator (reviews/phase-4/notes.md)
     if (OcelleTooltip.#shown === this) return;
     if (this.#enabledTrigger === undefined) return;
     // Opening is cancelable. Only an accepted popover can displace the current owner.
