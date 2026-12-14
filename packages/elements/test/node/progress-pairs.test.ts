@@ -15,7 +15,7 @@ import type { PairEntry } from "./progress-pairs-check.ts";
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
 const pairs = JSON.parse(read("../../../tokens/contrast/pairs.json")) as PairEntry[];
 const withoutTrackRow = pairs.filter((entry) => !(entry.theme === "light" && entry.fg === "color-accent-strong" && entry.bg === "color-inset"));
-const sheet = styleTemplate(read("../../src/ocelle-progress.ts"));
+const sheet = styleTemplate(read("../../src/components/atoms/ocelle-progress/ocelle-progress.styles.ts"));
 
 describe("the progress bar's colour pairs (FR-036, SC-004)", () => {
   it("paints the mark and edge in color-accent-strong, the track in color-inset and its boundary in color-control-border or, tinted, color-accent-strong, finds every pair checked, and reports the row removed from a copy", () => {

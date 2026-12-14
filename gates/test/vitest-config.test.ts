@@ -134,8 +134,9 @@ describe("the Vitest projects", () => {
     expect(ownersOf("packages/elements/test/scenarios/x.test.ts")).toEqual(["elements"]);
   });
 
-  // 008 research.md R-14: the in-process touch rows `test/*.touch.test.ts` run in elements-touch only, with the
-  // elements project's excludes, so a fixture, node or build file named *.touch.test.ts stays in its own project.
+  // 008 research.md R-14: the in-process touch rows `packages/elements/**/*.touch.test.ts` run in elements-touch only,
+  // with the elements project's excludes, so a fixture, node or build file named *.touch.test.ts stays in its own
+  // project (076 T011: the co-located layout put touch rows at depths below `test/`, so the glob widened).
   it("put an in-process touch test in elements-touch only, and a fixture, node or build touch test in its own project only", () => {
     const ownersOf = (path: string) => all.filter((project) => inProject(project, path)).map((project) => project.name);
     expect({
@@ -144,7 +145,7 @@ describe("the Vitest projects", () => {
       node: ownersOf("packages/elements/test/node/x.touch.test.ts"),
       build: ownersOf("packages/elements/test/build/x.touch.test.ts"),
     }).toEqual({ inProcess: ["elements-touch"], fixture: ["elements-browser"], node: ["elements-node"], build: ["elements-build"] });
-    expect(all.find((project) => project.name === "elements-touch")?.exclude).toEqual(all.find((project) => project.name === "elements")?.exclude.filter((glob) => glob !== "packages/elements/test/*.touch.test.ts"));
+    expect(all.find((project) => project.name === "elements-touch")?.exclude).toEqual(all.find((project) => project.name === "elements")?.exclude.filter((glob) => glob !== "packages/elements/**/*.touch.test.ts"));
   });
 
   // 008 research.md R-14: both browser-mode element projects run at the fixture's 1280 × 800, elements as a mouse

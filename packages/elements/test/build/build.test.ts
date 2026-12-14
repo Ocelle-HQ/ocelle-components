@@ -9,8 +9,9 @@ import { buildPackage, elements } from "./package-build.ts";
 
 // The two builds as the package ships them (005 FR-001, FR-002, FR-004, FR-016, FR-029, FR-033; US1 scenario 17's
 // import half; research.md R-05, T016), after the package's own build script:
-// - the module build (dist/*.js) imports only its own files and `lit` or `lit/…`, and an element's module imports
-//   neither the package root nor another element;
+// - the module build (dist/*.js) imports only its own files and `lit` or `lit/…`; since 076 an element's stylesheet
+//   ships in its own dist/<tag>.styles.js, an element imports another through the other's retained component barrel
+//   under dist/components/, and the package root re-exports every class from its component barrel;
 // - the browser build (dist/browser/ocelle-elements.js) is self-contained (no import statement and no dynamic import),
 //   holds Lit's production build at the versions the lockfile resolves (lit-html 3.3.3, lit-element 4.2.2,
 //   @lit/reactive-element 2.1.2) and none of its development build, no `ssr-dom-shim` and no console call, defines
@@ -40,6 +41,9 @@ import { buildPackage, elements } from "./package-build.ts";
 //   dist/ocelle-metric.js the same way, `ocelle-metric`; and (tasks.md T038) dist/ocelle-pill-tag.js the same way,
 //   `ocelle-pill-tag`, except that from phase 6 (US5, FR-034; review round 1, R1-01) it imports exactly one element
 //   module, ./ocelle-tooltip.js, for the tooltip it renders.
+// Since 076 the co-located layout: element-to-element imports go through the imported element's retained component
+// barrel (dist/components/<layer>/<tag>/index.js), every element's stylesheet ships in its own dist/<tag>.styles.js,
+// and the root re-exports every class from its component barrel; the pins below are the 076 shipped surface.
 const dist = join(elements, "dist");
 const browserBuild = join(dist, "browser", "ocelle-elements.js");
 
@@ -53,33 +57,52 @@ function moduleFiles(): string[] {
   return existsSync(dist) ? readdirSync(dist).filter((name) => name.endsWith(".js")).sort() : [];
 }
 
+/** The shipped JavaScript files under dist outside dist/browser/, dist-relative posix paths sorted: the flat modules and the retained component barrels. */
+function shippedFiles(): string[] {
+  const out: string[] = [];
+  const walk = (dir: string, prefix: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) { if (prefix !== "" || entry.name !== "browser") walk(path, `${prefix}${entry.name}/`); }
+      else if (entry.name.endsWith(".js")) out.push(`${prefix}${entry.name}`);
+    }
+  };
+  if (existsSync(dist)) walk(dist, "");
+  return out.sort();
+}
+
+/** The element-module imports among a module's specifiers — the component barrels and the flat element modules — without the module's own stylesheet module. */
+const elementImports = (imported: readonly string[], self: string): string[] =>
+  imported.filter((specifier) => (specifier.startsWith("./components/") || specifier.startsWith("./ocelle-")) && specifier !== `./${self}.styles.js`);
+
 beforeAll(async () => {
   await buildPackage();
 }, 300_000);
 
 describe("the module build (dist/*.js)", () => {
-  it("imports only its own files and lit or lit/…: lit, and the root its element module", () => {
+  it("imports only its own files and lit or lit/…: lit, and the root its component barrels", () => {
     const files = moduleFiles();
+    const shipped = shippedFiles();
     const imported = files.flatMap((name) => specifiers(readFileSync(join(dist, name), "utf8")).map((specifier) => ({ name, specifier })));
-    const own = (specifier: string): boolean => specifier.startsWith("./") && files.includes(specifier.slice(2));
+    const own = (specifier: string): boolean => specifier.startsWith("./") && shipped.includes(specifier.slice(2));
     const lit = (specifier: string): boolean => specifier === "lit" || specifier.startsWith("lit/");
     expect({
       files: files.filter((name) => ["index.js", "ocelle-anchored-popover.js", "ocelle-icon.js", "ocelle-brand-mark.js", "ocelle-dialog.js", "ocelle-drawer.js", "ocelle-tooltip.js", "ocelle-card.js", "ocelle-section-header.js", "ocelle-page-header.js", "ocelle-context-sidebar.js", "ocelle-personal-rail.js", "ocelle-button.js", "ocelle-action-row.js", "browser.js"].includes(name)),
       outside: imported.filter(({ specifier }) => !own(specifier) && !lit(specifier)),
       litImported: imported.some(({ specifier }) => lit(specifier)),
-      rootImportsAnchoredPopover: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-anchored-popover.js"),
-      rootImportsIcon: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-icon.js"),
-      rootImportsMark: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-brand-mark.js"),
-      rootImportsDialog: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-dialog.js"),
-      rootImportsDrawer: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-drawer.js"),
-      rootImportsTooltip: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-tooltip.js"),
-      rootImportsCard: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-card.js"),
-      rootImportsHeader: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-section-header.js"),
-      rootImportsPageHeader: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-page-header.js"),
-      rootImportsSidebar: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-context-sidebar.js"),
-      rootImportsRail: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-personal-rail.js"),
-      rootImportsButton: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-button.js"),
-      rootImportsRow: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./ocelle-action-row.js"),
+      rootImportsAnchoredPopover: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/organisms/ocelle-anchored-popover/index.js"),
+      rootImportsIcon: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/atoms/ocelle-icon/index.js"),
+      rootImportsMark: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/organisms/ocelle-brand-mark/index.js"),
+      rootImportsDialog: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/organisms/ocelle-dialog/index.js"),
+      rootImportsDrawer: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/organisms/ocelle-drawer/index.js"),
+      rootImportsTooltip: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/organisms/ocelle-tooltip/index.js"),
+      rootImportsCard: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/molecules/ocelle-card/index.js"),
+      rootImportsHeader: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/organisms/ocelle-section-header/index.js"),
+      rootImportsPageHeader: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/organisms/ocelle-page-header/index.js"),
+      rootImportsSidebar: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/organisms/ocelle-context-sidebar/index.js"),
+      rootImportsRail: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/organisms/ocelle-personal-rail/index.js"),
+      rootImportsButton: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/atoms/ocelle-button/index.js"),
+      rootImportsRow: imported.some(({ name, specifier }) => name === "index.js" && specifier === "./components/molecules/ocelle-action-row/index.js"),
     }).toEqual({
       files: ["browser.js", "index.js", "ocelle-action-row.js", "ocelle-anchored-popover.js", "ocelle-brand-mark.js", "ocelle-button.js", "ocelle-card.js", "ocelle-context-sidebar.js", "ocelle-dialog.js", "ocelle-drawer.js", "ocelle-icon.js", "ocelle-page-header.js", "ocelle-personal-rail.js", "ocelle-section-header.js", "ocelle-tooltip.js"],
       outside: [],
@@ -100,28 +123,30 @@ describe("the module build (dist/*.js)", () => {
     });
   });
 
-  it("dist/ocelle-button.js imports lit, the registration helper and the internal control and slot modules, but neither the package root nor another element (012 tasks.md T020)", () => {
+  it("dist/ocelle-button.js imports lit, the registration helper, its stylesheet and the internal control and slot modules, but neither the package root nor another element (012 tasks.md T020)", () => {
     const imported = specifiers(existsSync(join(dist, "ocelle-button.js")) ? readFileSync(join(dist, "ocelle-button.js"), "utf8") : "");
     expect({
       lit: imported.includes("lit"),
       define: imported.includes("./define.js"),
       control: imported.includes("./control.js"),
       iconSlot: imported.includes("./icon-slot.js"),
+      styles: imported.includes("./ocelle-button.styles.js"),
       root: imported.includes("./index.js"),
-      elements: imported.filter((specifier) => specifier.startsWith("./ocelle-")),
-    }).toEqual({ lit: true, define: true, control: true, iconSlot: true, root: false, elements: [] });
+      elements: elementImports(imported, "ocelle-button"),
+    }).toEqual({ lit: true, define: true, control: true, iconSlot: true, styles: true, root: false, elements: [] });
   });
 
-  it("dist/ocelle-action-row.js imports lit, the registration helper and the internal control and slot modules, but neither the package root nor another element (012 tasks.md T053)", () => {
+  it("dist/ocelle-action-row.js imports lit, the registration helper, its stylesheet and the internal control and slot modules, but neither the package root nor another element (012 tasks.md T053)", () => {
     const imported = specifiers(existsSync(join(dist, "ocelle-action-row.js")) ? readFileSync(join(dist, "ocelle-action-row.js"), "utf8") : "");
     expect({
       lit: imported.includes("lit"),
       define: imported.includes("./define.js"),
       control: imported.includes("./control.js"),
       iconSlot: imported.includes("./icon-slot.js"),
+      styles: imported.includes("./ocelle-action-row.styles.js"),
       root: imported.includes("./index.js"),
-      elements: imported.filter((specifier) => specifier.startsWith("./ocelle-")),
-    }).toEqual({ lit: true, define: true, control: true, iconSlot: true, root: false, elements: [] });
+      elements: elementImports(imported, "ocelle-action-row"),
+    }).toEqual({ lit: true, define: true, control: true, iconSlot: true, styles: true, root: false, elements: [] });
   });
 
   it("dist/ocelle-brand-mark.js imports lit and the registration helper, but neither the package root nor ocelle-icon.js (US1-17)", () => {
@@ -131,46 +156,51 @@ describe("the module build (dist/*.js)", () => {
       define: imported.includes("./define.js"),
       root: imported.includes("./index.js"),
       icon: imported.includes("./ocelle-icon.js"),
-      elements: imported.filter((specifier) => specifier.startsWith("./ocelle-")),
+      elements: elementImports(imported, "ocelle-brand-mark"),
     }).toEqual({ lit: true, define: true, root: false, icon: false, elements: [] });
   });
 
-  it("the css template of dist/ocelle-brand-mark.js paints exactly FR-026's tokens per variant, each FR-026 pair a checked row of pairs.json (US4-4, the stylesheet as shipped)", () => {
-    const shipped = styleTemplate(existsSync(join(dist, "ocelle-brand-mark.js")) ? readFileSync(join(dist, "ocelle-brand-mark.js"), "utf8") : "");
+  it("the css template of dist/ocelle-brand-mark.styles.js paints exactly FR-026's tokens per variant, each FR-026 pair a checked row of pairs.json (US4-4, the stylesheet as shipped)", () => {
+    const shipped = styleTemplate(existsSync(join(dist, "ocelle-brand-mark.styles.js")) ? readFileSync(join(dist, "ocelle-brand-mark.styles.js"), "utf8") : "");
     const pairs = JSON.parse(readFileSync(join(elements, "..", "tokens", "contrast", "pairs.json"), "utf8")) as PairEntry[];
     expect(brandPairs(shipped, pairs)).toEqual({ painted: fr026Foregrounds, missing: [] });
   });
 
-  // 008 tasks.md T019: the dialog's module imports Lit, the registration helper and the overlays' internal base, which
-  // imports the icon it renders; neither imports the package root.
-  it("dist/ocelle-dialog.js imports lit, the registration helper and ./overlay.js, not the package root; dist/overlay.js imports ./ocelle-icon.js", () => {
+  // 008 tasks.md T019, as 076 T011 moved the icon registration: the dialog's module imports the registration helper,
+  // its stylesheet and the overlays' internal base, which imports lit; the close control's icon is registered through
+  // the root barrel, not here, and neither module imports the package root.
+  it("dist/ocelle-dialog.js imports the registration helper, its stylesheet and ./overlay.js, not the package root; dist/overlay.js imports lit and no element", () => {
     const read = (name: string): string[] => specifiers(existsSync(join(dist, name)) ? readFileSync(join(dist, name), "utf8") : "");
     const dialog = read("ocelle-dialog.js");
     const overlay = read("overlay.js");
     expect({
-      lit: dialog.includes("lit"),
       define: dialog.includes("./define.js"),
+      styles: dialog.includes("./ocelle-dialog.styles.js"),
       base: dialog.includes("./overlay.js"),
+      lit: overlay.includes("lit"),
       root: dialog.includes("./index.js") || overlay.includes("./index.js"),
       icon: overlay.includes("./ocelle-icon.js"),
-    }).toEqual({ lit: true, define: true, base: true, root: false, icon: true });
+    }).toEqual({ define: true, styles: true, base: true, lit: true, root: false, icon: false });
   });
 
-  // 008 tasks.md T032: the drawer's module imports Lit, the registration helper and the overlays' internal base, not
-  // the package root and not the dialog's module.
-  it("dist/ocelle-drawer.js imports lit, the registration helper and ./overlay.js, neither the package root nor ./ocelle-dialog.js", () => {
-    const drawer = specifiers(existsSync(join(dist, "ocelle-drawer.js")) ? readFileSync(join(dist, "ocelle-drawer.js"), "utf8") : "");
+  // 008 tasks.md T032, as 076 T011 moved the icon registration: the drawer's module imports the registration helper,
+  // its stylesheet and the overlays' internal base (which imports lit), not the package root and not the dialog's module.
+  it("dist/ocelle-drawer.js imports the registration helper, its stylesheet and ./overlay.js, lit through the base, neither the package root nor ./ocelle-dialog.js", () => {
+    const read = (name: string): string[] => specifiers(existsSync(join(dist, name)) ? readFileSync(join(dist, name), "utf8") : "");
+    const drawer = read("ocelle-drawer.js");
+    const overlay = read("overlay.js");
     expect({
-      lit: drawer.includes("lit"),
       define: drawer.includes("./define.js"),
+      styles: drawer.includes("./ocelle-drawer.styles.js"),
       base: drawer.includes("./overlay.js"),
+      lit: overlay.includes("lit"),
       root: drawer.includes("./index.js"),
       dialog: drawer.includes("./ocelle-dialog.js"),
-    }).toEqual({ lit: true, define: true, base: true, root: false, dialog: false });
+    }).toEqual({ define: true, styles: true, base: true, lit: true, root: false, dialog: false });
   });
 
   // 008 tasks.md T043: the tooltip's module imports Lit and the registration helper; it imports neither the package
-  // root, nor another element, nor the overlays' internal base (which would define ocelle-icon).
+  // root, nor another element, nor the overlays' internal base.
   it("dist/ocelle-tooltip.js imports lit and the registration helper, neither the package root, another element nor ./overlay.js", () => {
     const tooltip = specifiers(existsSync(join(dist, "ocelle-tooltip.js")) ? readFileSync(join(dist, "ocelle-tooltip.js"), "utf8") : "");
     expect({
@@ -179,7 +209,7 @@ describe("the module build (dist/*.js)", () => {
       define: tooltip.includes("./define.js"),
       root: tooltip.includes("./index.js"),
       base: tooltip.includes("./overlay.js"),
-      elements: tooltip.filter((specifier) => specifier.startsWith("./ocelle-")),
+      elements: elementImports(tooltip, "ocelle-tooltip"),
     }).toEqual({ exists: true, lit: true, define: true, root: false, base: false, elements: [] });
   });
 
@@ -189,7 +219,7 @@ describe("the module build (dist/*.js)", () => {
       lit: imported.includes("lit"),
       define: imported.includes("./define.js"),
       root: imported.includes("./index.js"),
-      elements: imported.filter((specifier) => specifier.startsWith("./ocelle-")),
+      elements: elementImports(imported, "ocelle-icon"),
     }).toEqual({ lit: true, define: true, root: false, elements: [] });
   });
 });
@@ -197,25 +227,25 @@ describe("the module build (dist/*.js)", () => {
 describe("the module build of the listbox (dist/ocelle-listbox.js, dist/ocelle-option.js)", () => {
   const read = (name: string): string => (existsSync(join(dist, name)) ? readFileSync(join(dist, name), "utf8") : "");
 
-  it("dist/ocelle-listbox.js imports lit, the registration helper and ./ocelle-option.js, and not the package root; dist/ocelle-option.js imports no other element", () => {
+  it("dist/ocelle-listbox.js imports lit, the registration helper and the option's component barrel, and not the package root; dist/ocelle-option.js imports no other element", () => {
     const listbox = specifiers(read("ocelle-listbox.js"));
     const option = specifiers(read("ocelle-option.js"));
     expect({
       lit: listbox.includes("lit"),
       define: listbox.includes("./define.js"),
       root: listbox.includes("./index.js"),
-      elements: listbox.filter((specifier) => specifier.startsWith("./ocelle-")),
-      optionElements: option.filter((specifier) => specifier.startsWith("./ocelle-")),
+      elements: elementImports(listbox, "ocelle-listbox"),
+      optionElements: elementImports(option, "ocelle-option"),
       optionDefine: option.includes("./define.js"),
-    }).toEqual({ lit: true, define: true, root: false, elements: ["./ocelle-option.js"], optionElements: [], optionDefine: true });
+    }).toEqual({ lit: true, define: true, root: false, elements: ["./components/atoms/ocelle-option/index.js"], optionElements: [], optionDefine: true });
   });
 
-  it("the css templates of the built option and listbox paint R-15's tokens, each R-15 pair a checked row of pairs.json (the stylesheets as shipped)", () => {
+  it("the css templates of the built option and listbox stylesheets paint R-15's tokens, each R-15 pair a checked row of pairs.json (the stylesheets as shipped)", () => {
     const pairs = JSON.parse(readFileSync(join(elements, "..", "tokens", "contrast", "pairs.json"), "utf8")) as PairEntry[];
     expect({
-      option: selectionPairs(styleTemplate(read("ocelle-option.js")), optionRows.pairs, pairs),
-      listbox: selectionPairs(styleTemplate(read("ocelle-listbox.js")), listboxRows.pairs, pairs),
-      listboxSheet: styleTemplate(read("ocelle-listbox.js")) !== "",
+      option: selectionPairs(styleTemplate(read("ocelle-option.styles.js")), optionRows.pairs, pairs),
+      listbox: selectionPairs(styleTemplate(read("ocelle-listbox.styles.js")), listboxRows.pairs, pairs),
+      listboxSheet: styleTemplate(read("ocelle-listbox.styles.js")) !== "",
     }).toEqual({ option: { painted: optionRows.painted, missing: [] }, listbox: { painted: listboxRows.painted, missing: [] }, listboxSheet: true });
   });
 });
@@ -223,26 +253,26 @@ describe("the module build of the listbox (dist/ocelle-listbox.js, dist/ocelle-o
 describe("the module build of the tabs (dist/ocelle-tabs.js, dist/ocelle-tab.js, dist/ocelle-tab-panel.js)", () => {
   const read = (name: string): string => (existsSync(join(dist, name)) ? readFileSync(join(dist, name), "utf8") : "");
 
-  it("dist/ocelle-tabs.js imports lit, the registration helper, ./ocelle-tab.js and ./ocelle-tab-panel.js, and not the package root; the tab and the panel import no other element", () => {
+  it("dist/ocelle-tabs.js imports lit, the registration helper, the tab's component barrel and ./ocelle-tab-panel.js, and not the package root; the tab and the panel import no other element", () => {
     const tabs = specifiers(read("ocelle-tabs.js"));
     expect({
       lit: tabs.includes("lit"),
       define: tabs.includes("./define.js"),
       root: tabs.includes("./index.js"),
-      elements: tabs.filter((specifier) => specifier.startsWith("./ocelle-")).sort(),
-      tabElements: specifiers(read("ocelle-tab.js")).filter((specifier) => specifier.startsWith("./ocelle-")),
-      panelElements: specifiers(read("ocelle-tab-panel.js")).filter((specifier) => specifier.startsWith("./ocelle-")),
+      elements: elementImports(tabs, "ocelle-tabs").sort(),
+      tabElements: elementImports(specifiers(read("ocelle-tab.js")), "ocelle-tab"),
+      panelElements: elementImports(specifiers(read("ocelle-tab-panel.js")), "ocelle-tab-panel"),
       childDefine: [specifiers(read("ocelle-tab.js")).includes("./define.js"), specifiers(read("ocelle-tab-panel.js")).includes("./define.js")],
-    }).toEqual({ lit: true, define: true, root: false, elements: ["./ocelle-tab-panel.js", "./ocelle-tab.js"], tabElements: [], panelElements: [], childDefine: [true, true] });
+    }).toEqual({ lit: true, define: true, root: false, elements: ["./components/atoms/ocelle-tab/index.js", "./ocelle-tab-panel.js"], tabElements: [], panelElements: [], childDefine: [true, true] });
   });
 
-  it("the css templates of the built tab, panel and tabs paint R-15's tokens, each R-15 pair a checked row of pairs.json (the stylesheets as shipped)", () => {
+  it("the css templates of the built tab, panel and tabs stylesheets paint R-15's tokens, each R-15 pair a checked row of pairs.json (the stylesheets as shipped)", () => {
     const pairs = JSON.parse(readFileSync(join(elements, "..", "tokens", "contrast", "pairs.json"), "utf8")) as PairEntry[];
     expect({
-      tab: selectionPairs(styleTemplate(read("ocelle-tab.js")), tabRows.pairs, pairs),
-      panel: selectionPairs(styleTemplate(read("ocelle-tab-panel.js")), tabPanelRows.pairs, pairs),
-      tabs: selectionPairs(styleTemplate(read("ocelle-tabs.js")), tabsRows.pairs, pairs),
-      sheets: ["ocelle-tab.js", "ocelle-tab-panel.js", "ocelle-tabs.js"].map((name) => styleTemplate(read(name)) !== ""),
+      tab: selectionPairs(styleTemplate(read("ocelle-tab.styles.js")), tabRows.pairs, pairs),
+      panel: selectionPairs(styleTemplate(read("ocelle-tab-panel.styles.js")), tabPanelRows.pairs, pairs),
+      tabs: selectionPairs(styleTemplate(read("ocelle-tabs.styles.js")), tabsRows.pairs, pairs),
+      sheets: ["ocelle-tab.styles.js", "ocelle-tab-panel.styles.js", "ocelle-tabs.styles.js"].map((name) => styleTemplate(read(name)) !== ""),
     }).toEqual({ tab: { painted: tabRows.painted, missing: [] }, panel: { painted: tabPanelRows.painted, missing: [] }, tabs: { painted: tabsRows.painted, missing: [] }, sheets: [true, true, true] });
   });
 });
@@ -250,24 +280,24 @@ describe("the module build of the tabs (dist/ocelle-tabs.js, dist/ocelle-tab.js,
 describe("the module build of the segmented choice (dist/ocelle-segmented-choice.js, dist/ocelle-segment.js)", () => {
   const read = (name: string): string => (existsSync(join(dist, name)) ? readFileSync(join(dist, name), "utf8") : "");
 
-  it("dist/ocelle-segmented-choice.js imports lit, the registration helper and ./ocelle-segment.js, and not the package root; the segment imports no other element", () => {
+  it("dist/ocelle-segmented-choice.js imports lit, the registration helper and the segment's component barrel, and not the package root; the segment imports no other element", () => {
     const group = specifiers(read("ocelle-segmented-choice.js"));
     expect({
       lit: group.includes("lit"),
       define: group.includes("./define.js"),
       root: group.includes("./index.js"),
-      elements: group.filter((specifier) => specifier.startsWith("./ocelle-")).sort(),
-      segmentElements: specifiers(read("ocelle-segment.js")).filter((specifier) => specifier.startsWith("./ocelle-")),
+      elements: elementImports(group, "ocelle-segmented-choice").sort(),
+      segmentElements: elementImports(specifiers(read("ocelle-segment.js")), "ocelle-segment"),
       childDefine: specifiers(read("ocelle-segment.js")).includes("./define.js"),
-    }).toEqual({ lit: true, define: true, root: false, elements: ["./ocelle-segment.js"], segmentElements: [], childDefine: true });
+    }).toEqual({ lit: true, define: true, root: false, elements: ["./components/atoms/ocelle-segment/index.js"], segmentElements: [], childDefine: true });
   });
 
-  it("the css templates of the built segment and segmented choice paint R-15's tokens, each R-15 pair a checked row of pairs.json (the stylesheets as shipped)", () => {
+  it("the css templates of the built segment and segmented choice stylesheets paint R-15's tokens, each R-15 pair a checked row of pairs.json (the stylesheets as shipped)", () => {
     const pairs = JSON.parse(readFileSync(join(elements, "..", "tokens", "contrast", "pairs.json"), "utf8")) as PairEntry[];
     expect({
-      segment: selectionPairs(styleTemplate(read("ocelle-segment.js")), segmentRows.pairs, pairs),
-      group: selectionPairs(styleTemplate(read("ocelle-segmented-choice.js")), segmentedChoiceRows.pairs, pairs),
-      sheets: ["ocelle-segment.js", "ocelle-segmented-choice.js"].map((name) => styleTemplate(read(name)) !== ""),
+      segment: selectionPairs(styleTemplate(read("ocelle-segment.styles.js")), segmentRows.pairs, pairs),
+      group: selectionPairs(styleTemplate(read("ocelle-segmented-choice.styles.js")), segmentedChoiceRows.pairs, pairs),
+      sheets: ["ocelle-segment.styles.js", "ocelle-segmented-choice.styles.js"].map((name) => styleTemplate(read(name)) !== ""),
     }).toEqual({ segment: { painted: segmentRows.painted, missing: [] }, group: { painted: segmentedChoiceRows.painted, missing: [] }, sheets: [true, true] });
   });
 });
@@ -281,13 +311,13 @@ describe("the module build of the copy field (dist/ocelle-copy-field.js)", () =>
       lit: field.includes("lit"),
       define: field.includes("./define.js"),
       root: field.includes("./index.js"),
-      elements: field.filter((specifier) => specifier.startsWith("./ocelle-")).sort(),
+      elements: elementImports(field, "ocelle-copy-field").sort(),
     }).toEqual({ lit: true, define: true, root: false, elements: ["./ocelle-icon.js"] });
   });
 
-  it("the css template of the built copy field paints R-15's tokens, each R-15 pair a checked row of pairs.json (the stylesheet as shipped)", () => {
+  it("the css template of the built copy field stylesheet paints R-15's tokens, each R-15 pair a checked row of pairs.json (the stylesheet as shipped)", () => {
     const pairs = JSON.parse(readFileSync(join(elements, "..", "tokens", "contrast", "pairs.json"), "utf8")) as PairEntry[];
-    const sheet = styleTemplate(read("ocelle-copy-field.js"));
+    const sheet = styleTemplate(read("ocelle-copy-field.styles.js"));
     expect({ sheet: sheet !== "", field: selectionPairs(sheet, copyFieldRows.pairs, pairs) }).toEqual({ sheet: true, field: { painted: copyFieldRows.painted, missing: [] } });
   });
 });
@@ -302,13 +332,13 @@ describe("the module build of the link (dist/ocelle-link.js)", () => {
       define: link.includes("./define.js"),
       target: link.includes("./link-target.js"),
       root: link.includes("./index.js"),
-      elements: link.filter((specifier) => specifier.startsWith("./ocelle-")),
+      elements: elementImports(link, "ocelle-link"),
     }).toEqual({ lit: true, define: true, target: true, root: false, elements: [] });
   });
 
-  it("the css template of the built link paints R-15's tokens, each R-15 pair a checked row of pairs.json (the stylesheet as shipped)", () => {
+  it("the css template of the built link stylesheet paints R-15's tokens, each R-15 pair a checked row of pairs.json (the stylesheet as shipped)", () => {
     const pairs = JSON.parse(readFileSync(join(elements, "..", "tokens", "contrast", "pairs.json"), "utf8")) as PairEntry[];
-    const sheet = styleTemplate(read("ocelle-link.js"));
+    const sheet = styleTemplate(read("ocelle-link.styles.js"));
     expect({ sheet: sheet !== "", link: selectionPairs(sheet, linkRows.pairs, pairs) }).toEqual({ sheet: true, link: { painted: linkRows.painted, missing: [] } });
   });
 });
@@ -324,7 +354,7 @@ describe("the module build's 011 element modules", () => {
       lit: imported.includes("lit"),
       own: imported.filter((specifier) => specifier.startsWith("./")),
       outside: imported.filter((specifier) => !specifier.startsWith("./") && specifier !== "lit" && !specifier.startsWith("lit/")),
-    }).toEqual({ lit: true, own: ["./card-context.js", "./define.js", "./slot-state.js"], outside: [] });
+    }).toEqual({ lit: true, own: ["./card-context.js", "./define.js", "./ocelle-section-header.styles.js", "./slot-state.js"], outside: [] });
   });
 
   it("dist/ocelle-card.js imports lit, the registration helper, the slot state and the card context, and neither the package root nor ocelle-section-header.js", () => {
@@ -333,7 +363,7 @@ describe("the module build's 011 element modules", () => {
       lit: imported.includes("lit"),
       own: imported.filter((specifier) => specifier.startsWith("./")),
       outside: imported.filter((specifier) => !specifier.startsWith("./") && specifier !== "lit" && !specifier.startsWith("lit/")),
-    }).toEqual({ lit: true, own: ["./card-context.js", "./define.js", "./slot-state.js"], outside: [] });
+    }).toEqual({ lit: true, own: ["./card-context.js", "./define.js", "./ocelle-card.styles.js", "./slot-state.js"], outside: [] });
   });
 });
 
@@ -346,7 +376,7 @@ describe("the module build's page-header module", () => {
       lit: imported.includes("lit"),
       own: imported.filter((specifier) => specifier.startsWith("./")),
       outside: imported.filter((specifier) => !specifier.startsWith("./") && specifier !== "lit" && !specifier.startsWith("lit/")),
-    }).toEqual({ lit: true, own: ["./define.js", "./slot-state.js"], outside: [] });
+    }).toEqual({ lit: true, own: ["./define.js", "./ocelle-page-header.styles.js", "./slot-state.js"], outside: [] });
   });
 });
 
@@ -360,7 +390,7 @@ describe("the module build's context-sidebar module", () => {
       lit: imported.includes("lit"),
       own: imported.filter((specifier) => specifier.startsWith("./")),
       outside: imported.filter((specifier) => !specifier.startsWith("./") && specifier !== "lit" && !specifier.startsWith("lit/")),
-    }).toEqual({ lit: true, own: ["./define.js", "./naming.js", "./slot-state.js"], outside: [] });
+    }).toEqual({ lit: true, own: ["./define.js", "./naming.js", "./ocelle-context-sidebar.styles.js", "./shell-presentation.js", "./slot-state.js"], outside: [] });
   });
 });
 
@@ -374,7 +404,7 @@ describe("the module build's personal-rail module", () => {
       lit: imported.includes("lit"),
       own: imported.filter((specifier) => specifier.startsWith("./")),
       outside: imported.filter((specifier) => !specifier.startsWith("./") && specifier !== "lit" && !specifier.startsWith("lit/")),
-    }).toEqual({ lit: true, own: ["./define.js", "./naming.js", "./slot-state.js"], outside: [] });
+    }).toEqual({ lit: true, own: ["./define.js", "./naming.js", "./ocelle-personal-rail.styles.js", "./slot-state.js"], outside: [] });
   });
 });
 
@@ -388,7 +418,7 @@ describe("the module build's type declarations", () => {
   it("emits the popover declaration with its documented host API", () => {
     const popover = declarations("ocelle-anchored-popover.d.ts");
     expect({
-      root: declarations("index.d.ts").includes('export { OcelleAnchoredPopover } from "./ocelle-anchored-popover.ts"'),
+      root: declarations("index.d.ts").includes('export { OcelleAnchoredPopover } from "./components/organisms/ocelle-anchored-popover/index.ts"'),
       publicClass: popover.includes("export declare class OcelleAnchoredPopover"),
       documentedClose: /\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*close\(\): void;/.test(popover),
     }).toEqual({ root: true, publicClass: true, documentedClose: true });
@@ -418,14 +448,14 @@ describe("the module build's type declarations", () => {
 describe("the module build of ocelle-facts and ocelle-fact (013)", () => {
   const read = (name: string): string => (existsSync(join(dist, name)) ? readFileSync(join(dist, name), "utf8") : "");
 
-  it("dist/ocelle-facts.js imports lit, the registration helper and ./ocelle-fact.js, and no other element module nor the root", () => {
+  it("dist/ocelle-facts.js imports lit, the registration helper and the fact's component barrel, and no other element module nor the root", () => {
     const imported = specifiers(read("ocelle-facts.js"));
     expect({
       lit: imported.includes("lit"),
       define: imported.includes("./define.js"),
       root: imported.includes("./index.js"),
-      elements: imported.filter((specifier) => specifier.startsWith("./ocelle-")),
-    }).toEqual({ lit: true, define: true, root: false, elements: ["./ocelle-fact.js"] });
+      elements: elementImports(imported, "ocelle-facts"),
+    }).toEqual({ lit: true, define: true, root: false, elements: ["./components/atoms/ocelle-fact/index.js"] });
   });
 
   it("dist/ocelle-fact.js imports lit and the registration helper, and no element module nor the root", () => {
@@ -434,12 +464,12 @@ describe("the module build of ocelle-facts and ocelle-fact (013)", () => {
       lit: imported.includes("lit"),
       define: imported.includes("./define.js"),
       root: imported.includes("./index.js"),
-      elements: imported.filter((specifier) => specifier.startsWith("./ocelle-")),
+      elements: elementImports(imported, "ocelle-fact"),
     }).toEqual({ lit: true, define: true, root: false, elements: [] });
   });
 
-  it("dist/ocelle-facts.js ships the two-column tracks fit-content(50%) minmax(0, 1fr), the four grid tracks and the threshold's default calc(var(--ocelle-space-10) * 6)", () => {
-    const code = read("ocelle-facts.js").replace(/\s+/g, " ");
+  it("dist/ocelle-facts.styles.js ships the two-column tracks fit-content(50%) minmax(0, 1fr), the four grid tracks and the threshold's default calc(var(--ocelle-space-10) * 6)", () => {
+    const code = read("ocelle-facts.styles.js").replace(/\s+/g, " ");
     expect({
       columns: code.includes("grid-template-columns: fit-content(50%) minmax(0, 1fr)"),
       grid: code.includes("grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)"),
@@ -460,12 +490,12 @@ describe("the module build of ocelle-empty-state (013)", () => {
       lit: imported.includes("lit"),
       define: imported.includes("./define.js"),
       root: imported.includes("./index.js"),
-      elements: imported.filter((specifier) => specifier.startsWith("./ocelle-")),
+      elements: elementImports(imported, "ocelle-empty-state"),
     }).toEqual({ lit: true, define: true, root: false, elements: [] });
   });
 
-  it("dist/ocelle-empty-state.js ships ::slotted(ocelle-progress) with inline-size 100% and max-inline-size var(--ocelle-measure-reading)", () => {
-    const code = read("ocelle-empty-state.js").replace(/\s+/g, " ");
+  it("dist/ocelle-empty-state.styles.js ships ::slotted(ocelle-progress) with inline-size 100% and max-inline-size var(--ocelle-measure-reading)", () => {
+    const code = read("ocelle-empty-state.styles.js").replace(/\s+/g, " ");
     expect({
       rule: /::slotted\(ocelle-progress\) \{ inline-size: 100%; max-inline-size: var\(--ocelle-measure-reading\);? \}/.test(code),
     }).toEqual({ rule: true });
@@ -484,13 +514,13 @@ describe("the module build of ocelle-progress (013)", () => {
       lit: imported.includes("lit"),
       define: imported.includes("./define.js"),
       root: imported.includes("./index.js"),
-      elements: imported.filter((specifier) => specifier.startsWith("./ocelle-")),
+      elements: elementImports(imported, "ocelle-progress"),
     }).toEqual({ lit: true, define: true, root: false, elements: [] });
   });
 
-  it("the css template of dist/ocelle-progress.js paints the mark and edge in color-accent-strong, the track in color-inset and its boundary in color-control-border or, tinted, color-accent-strong, each pair a checked row of pairs.json", () => {
+  it("the css template of dist/ocelle-progress.styles.js paints the mark and edge in color-accent-strong, the track in color-inset and its boundary in color-control-border or, tinted, color-accent-strong, each pair a checked row of pairs.json", () => {
     const pairs = JSON.parse(readFileSync(join(elements, "..", "tokens", "contrast", "pairs.json"), "utf8")) as PairEntry[];
-    expect(progressPairsCheck(progressTemplate(read("ocelle-progress.js")), pairs)).toEqual({ painted: expectedPainted, missing: [] });
+    expect(progressPairsCheck(progressTemplate(read("ocelle-progress.styles.js")), pairs)).toEqual({ painted: expectedPainted, missing: [] });
   });
 });
 
@@ -508,7 +538,7 @@ describe("the module build of ocelle-disclosure (020)", () => {
       control: imported.includes("./control.js"),
       iconSlot: imported.includes("./icon-slot.js"),
       root: imported.includes("./index.js"),
-      elements: imported.filter((specifier) => specifier.startsWith("./ocelle-")),
+      elements: elementImports(imported, "ocelle-disclosure").sort(),
     }).toEqual({ lit: true, define: true, control: true, iconSlot: true, root: false, elements: ["./ocelle-icon.js"] });
   });
 });
@@ -525,7 +555,7 @@ describe("the module build of ocelle-code-block (020)", () => {
       define: imported.includes("./define.js"),
       region: imported.includes("./overflow-region.js"),
       root: imported.includes("./index.js"),
-      elements: imported.filter((specifier) => specifier.startsWith("./ocelle-")),
+      elements: elementImports(imported, "ocelle-code-block"),
     }).toEqual({ lit: true, define: true, region: true, root: false, elements: [] });
   });
 });
@@ -535,14 +565,14 @@ describe("the module build of ocelle-code-block (020)", () => {
 describe("the module build of ocelle-status-indicator (018)", () => {
   const read = (name: string): string => (existsSync(join(dist, name)) ? readFileSync(join(dist, name), "utf8") : "");
 
-  it("dist/ocelle-status-indicator.js imports lit, ./define.js, ./naming.js and ./status.js, and no element module nor the root, and dist/index.js imports it", () => {
+  it("dist/ocelle-status-indicator.js imports lit, ./define.js, ./naming.js and ./status.js, and no element module nor the root, and the root barrel re-exports it", () => {
     const imported = specifiers(read("ocelle-status-indicator.js"));
     expect({
       lit: imported.includes("lit"),
       own: imported.filter((specifier) => specifier.startsWith("./")),
-      rootImportsIt: specifiers(read("index.js")).includes("./ocelle-status-indicator.js"),
+      rootImportsIt: specifiers(read("index.js")).includes("./components/atoms/ocelle-status-indicator/index.js"),
       status: existsSync(join(dist, "status.js")),
-    }).toEqual({ lit: true, own: ["./define.js", "./naming.js", "./status.js"], rootImportsIt: true, status: true });
+    }).toEqual({ lit: true, own: ["./define.js", "./naming.js", "./ocelle-status-indicator.styles.js", "./status.js"], rootImportsIt: true, status: true });
   });
 
   it("the browser build defines ocelle-status-indicator", () => {
@@ -555,13 +585,13 @@ describe("the module build of ocelle-status-indicator (018)", () => {
 describe("the module build of ocelle-metric (018)", () => {
   const read = (name: string): string => (existsSync(join(dist, name)) ? readFileSync(join(dist, name), "utf8") : "");
 
-  it("dist/ocelle-metric.js imports lit and ./define.js, and no element module nor the root, and dist/index.js imports it", () => {
+  it("dist/ocelle-metric.js imports lit and ./define.js, and no element module nor the root, and the root barrel re-exports it", () => {
     const imported = specifiers(read("ocelle-metric.js"));
     expect({
       lit: imported.includes("lit"),
       own: imported.filter((specifier) => specifier.startsWith("./")),
-      rootImportsIt: specifiers(read("index.js")).includes("./ocelle-metric.js"),
-    }).toEqual({ lit: true, own: ["./define.js"], rootImportsIt: true });
+      rootImportsIt: specifiers(read("index.js")).includes("./components/atoms/ocelle-metric/index.js"),
+    }).toEqual({ lit: true, own: ["./define.js", "./ocelle-metric.styles.js"], rootImportsIt: true });
   });
 
   it("the browser build defines ocelle-metric", () => {
@@ -577,13 +607,13 @@ describe("the module build of ocelle-metric (018)", () => {
 describe("the module build of ocelle-pill-tag (018)", () => {
   const read = (name: string): string => (existsSync(join(dist, name)) ? readFileSync(join(dist, name), "utf8") : "");
 
-  it("dist/ocelle-pill-tag.js imports lit, ./control.js, ./define.js, ./icon-slot.js, ./ocelle-tooltip.js and ./status.js, and no other element module nor the root, and dist/index.js imports it", () => {
+  it("dist/ocelle-pill-tag.js imports lit, ./control.js, ./define.js, ./icon-slot.js, the tooltip's component barrel, ./ocelle-pill-tag.styles.js and ./status.js, and no other element module nor the root, and the root barrel re-exports it", () => {
     const imported = specifiers(read("ocelle-pill-tag.js"));
     expect({
       lit: imported.includes("lit"),
       own: imported.filter((specifier) => specifier.startsWith("./")),
-      rootImportsIt: specifiers(read("index.js")).includes("./ocelle-pill-tag.js"),
-    }).toEqual({ lit: true, own: ["./control.js", "./define.js", "./icon-slot.js", "./ocelle-tooltip.js", "./status.js"], rootImportsIt: true });
+      rootImportsIt: specifiers(read("index.js")).includes("./components/atoms/ocelle-pill-tag/index.js"),
+    }).toEqual({ lit: true, own: ["./components/organisms/ocelle-tooltip/index.js", "./control.js", "./define.js", "./icon-slot.js", "./ocelle-pill-tag.styles.js", "./status.js"], rootImportsIt: true });
   });
 
   it("the browser build defines ocelle-pill-tag", () => {
@@ -687,7 +717,7 @@ describe("the module build's data-table module", () => {
       lit: imported.includes("lit"),
       own: imported.filter((specifier) => specifier.startsWith("./")),
       outside: imported.filter((specifier) => !specifier.startsWith("./") && specifier !== "lit" && !specifier.startsWith("lit/")),
-    }).toEqual({ lit: true, own: ["./define.js", "./overflow-region.js"], outside: [] });
+    }).toEqual({ lit: true, own: ["./define.js", "./ocelle-data-table.styles.js", "./overflow-region.js"], outside: [] });
   });
 });
 
@@ -701,12 +731,12 @@ describe("the module build's timeline modules", () => {
     return { lit: imported.includes("lit"), own: imported.filter((specifier) => specifier.startsWith("./")), outside: imported.filter((specifier) => !specifier.startsWith("./") && specifier !== "lit" && !specifier.startsWith("lit/")) };
   };
 
-  it("dist/ocelle-event-timeline.js imports ./ocelle-timeline-event.js and no other element module, with the registration helper, the overflow-region and the timeline-time modules", () => {
-    expect(own("ocelle-event-timeline.js")).toEqual({ lit: true, own: ["./define.js", "./ocelle-timeline-event.js", "./overflow-region.js", "./timeline-time.js"], outside: [] });
+  it("dist/ocelle-event-timeline.js imports the event's component barrel and no other element module, with the registration helper, the overflow-region and the timeline-time modules", () => {
+    expect(own("ocelle-event-timeline.js")).toEqual({ lit: true, own: ["./components/atoms/ocelle-timeline-event/index.js", "./define.js", "./ocelle-event-timeline.styles.js", "./overflow-region.js", "./timeline-time.js"], outside: [] });
   });
 
   it("dist/ocelle-timeline-event.js imports no element module, only the registration helper and the timeline-time module", () => {
-    expect(own("ocelle-timeline-event.js")).toEqual({ lit: true, own: ["./define.js", "./timeline-time.js"], outside: [] });
+    expect(own("ocelle-timeline-event.js")).toEqual({ lit: true, own: ["./define.js", "./ocelle-timeline-event.styles.js", "./timeline-time.js"], outside: [] });
   });
 });
 
@@ -720,11 +750,11 @@ describe("the module build's evidence-chain modules", () => {
     return { lit: imported.includes("lit"), own: imported.filter((specifier) => specifier.startsWith("./")), outside: imported.filter((specifier) => !specifier.startsWith("./") && specifier !== "lit" && !specifier.startsWith("lit/")) };
   };
 
-  it("dist/ocelle-evidence-chain.js imports ./ocelle-evidence-step.js and no other element module, with the registration helper and the overflow-region module", () => {
-    expect(own("ocelle-evidence-chain.js")).toEqual({ lit: true, own: ["./define.js", "./ocelle-evidence-step.js", "./overflow-region.js"], outside: [] });
+  it("dist/ocelle-evidence-chain.js imports the step's component barrel and no other element module, with the registration helper and the overflow-region module", () => {
+    expect(own("ocelle-evidence-chain.js")).toEqual({ lit: true, own: ["./components/atoms/ocelle-evidence-step/index.js", "./define.js", "./ocelle-evidence-chain.styles.js", "./overflow-region.js"], outside: [] });
   });
 
   it("dist/ocelle-evidence-step.js imports no element module, only the registration helper", () => {
-    expect(own("ocelle-evidence-step.js")).toEqual({ lit: true, own: ["./define.js"], outside: [] });
+    expect(own("ocelle-evidence-step.js")).toEqual({ lit: true, own: ["./define.js", "./ocelle-evidence-step.styles.js"], outside: [] });
   });
 });
