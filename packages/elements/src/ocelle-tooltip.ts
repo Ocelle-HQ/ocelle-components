@@ -249,7 +249,7 @@ export class OcelleTooltip extends LitElement {
   }
 
   protected override render(): unknown {
-    return html`<slot @slotchange=${this.#onSlotchange}></slot><slot name="description" hidden></slot><div part="bubble" popover="manual" aria-hidden="true"><div class="box">${this.text}</div></div>`;
+    return html`<slot @slotchange=${this.#onSlotchange}></slot><slot name="description" hidden></slot><div part="bubble" popover="manual" aria-hidden="true" @beforetoggle=${this.#release}><div class="box">${this.text}</div></div>`;
   }
 
   /** A change of `text` or `disabled` that shows no bubble hides it (FR-030); `describes` and `text` set the description. */
@@ -335,14 +335,15 @@ export class OcelleTooltip extends LitElement {
   /** Shows the bubble, the only one shown on the page, and places it at once and at every frame. */
   #show(): void {
     const bubble = this.#bubble;
-    const shown = OcelleTooltip.#shown;
     if (!popover || bubble === null || this.disabled || this.text === "") return;
-    // Stryker disable next-line ConditionalExpression: equivalent, a bubble already shown would hide and show again in this task, unseen: no frame, event or focus change between (false); true, which every show row would kill, shares the mutator (reviews/phase-4/notes.md)
-    if (shown === this) return;
+    if (OcelleTooltip.#shown === this) return;
     if (this.#enabledTrigger === undefined) return;
+    // Opening is cancelable. Only an accepted popover can displace the current owner.
+    bubble.showPopover();
+    if (!bubble.matches(":popover-open")) return;
+    const shown = OcelleTooltip.#shown;
     if (shown !== undefined) shown.#hide();
     OcelleTooltip.#shown = this;
-    bubble.showPopover();
     this.#follow();
     // The first follow can close synchronously if the trigger becomes disabled during beforetoggle.
     if (OcelleTooltip.#shown === this) window.addEventListener("keydown", this.#onKeydown, true);
@@ -350,14 +351,20 @@ export class OcelleTooltip extends LitElement {
 
   /** Hides the bubble, and ends a pending delay. */
   #hide(): void {
+    this.#release()?.hidePopover();
+  }
+
+  // At opening beforetoggle this bubble does not yet own Escape. At closing beforetoggle it must release
+  // ownership immediately, even if another listener closed it during capture of that same Escape.
+  readonly #release = (): HTMLElement | null => {
     window.clearTimeout(this.#timer);
-    if (OcelleTooltip.#shown !== this) return;
+    if (OcelleTooltip.#shown !== this) return null;
     OcelleTooltip.#shown = undefined;
     // Stryker disable next-line CallExpression: equivalent, a loop left running only places a hidden bubble again, and hides it again once its trigger is gone (reviews/phase-4/notes.md)
     cancelAnimationFrame(this.#frame);
     window.removeEventListener("keydown", this.#onKeydown, true);
-    this.#bubble?.hidePopover();
-  }
+    return this.#bubble;
+  };
 
   // Placement (R-11) ---------------------------------------------------------------------------------------------
 

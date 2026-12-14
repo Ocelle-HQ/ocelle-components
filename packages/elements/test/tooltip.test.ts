@@ -6,7 +6,7 @@ import "../src/ocelle-drawer.ts";
 import { OcelleTooltip } from "../src/ocelle-tooltip.ts";
 import type { TooltipButton } from "../src/tooltip-button.ts";
 import { inProcessDriver } from "./in-process.ts";
-import { eventually } from "./scenarios/dialog.ts";
+import { eventually, pause } from "./scenarios/dialog.ts";
 import { defineDialogStandIns, defineTooltipStandIns, interruptedOpenings, page, readTooltipComposition, rest, standIns, start, tabFrom, tip, tooltipButtonInteractions, tooltipFixture, tooltipScenarios } from "./scenarios/tooltip.ts";
 import type { CompositionElement, TooltipComposition } from "./scenarios/tooltip.ts";
 
@@ -1321,9 +1321,18 @@ describe("ocelle-tooltip button interactions, in process (US3)", { timeout: 30_0
     late.addEventListener("pointerover", (event) => {
       arrivals.push(event.isTrusted && event.target === files && !late.isConnected && !files.isConnected);
     });
-    await driver.inputHover("files");
+    // A disconnected showPopover throws InvalidStateError before it can emit beforetoggle.
+    const errors: string[] = [];
+    const recordError = (event: ErrorEvent) => { errors.push(event.message); };
+    window.addEventListener("error", recordError);
+    try {
+      await driver.inputHover("files");
+    } finally {
+      window.removeEventListener("error", recordError);
+    }
     expect(arrivals).toEqual([true]);
     expect(slot.assignedElements()[0]).toBe(files);
+    expect(errors, "late delivery must not attempt to open a disconnected popover").toEqual([]);
     expect(transitions, "late delivery must not evict the current owner").toEqual(["current open"]);
     expect((await owner()).tooltip?.bubble.painted).toBe(true);
 
@@ -1334,6 +1343,24 @@ describe("ocelle-tooltip button interactions, in process (US3)", { timeout: 30_0
     const dismissed = await owner();
     expect(dismissed.tooltip?.bubble.open).toBe(false);
     expect(dismissed.native?.focused).toBe(true);
+  });
+
+  it("keeps keyboard-open help painted when trusted hover reaches the same button's deadline", async () => {
+    await start(driver, `<button id="before">Before</button><div id="stage">${tooltipMarkup(buttonMarkup())}</div>${authorMarkup}${standIns}`);
+    await tip(driver, { op: "composition", command: { action: "observeHelp", trigger, tooltip, disable: null } });
+    const sample = () => tip(driver, { op: "composition", command: { action: "readHelp" } });
+    await tabFrom(driver);
+    const shown = { sameTarget: true, focused: true, focuses: 1, open: true, visible: true, toggles: ["open"] };
+    expect(await sample()).toMatchObject({ ...shown, entries: 0, delay: 300 });
+
+    await driver.inputHover(buttonId, '[part="control"]');
+    await pause(450);
+    expect(await sample()).toMatchObject({ ...shown, entries: 1, hovered: true });
+
+    await driver.inputPress("Escape");
+    expect(await sample()).toMatchObject({
+      sameTarget: true, focused: true, open: false, visible: false, toggles: ["open", "closed"], escapes: 1, delivered: 0,
+    });
   });
 
   for (const { name, run, expected } of tooltipButtonInteractions) {
