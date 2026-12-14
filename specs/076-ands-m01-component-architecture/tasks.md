@@ -76,7 +76,7 @@
 
 ### Implementation for User Story 3
 
-- [ ] T021 [US3] Final manifest regeneration: the committed `custom-elements.json` regenerates byte-identical modulo module paths against the pre-migration CEM, every manifest module path resolves to a shipped file, `pnpm run gate:manifest` green (FR-014, SC-004). Writes `packages/elements/custom-elements.json`. Prerequisites T020.
+- [X] T021 [US3] Final manifest regeneration: the committed `custom-elements.json` regenerates byte-identical modulo module paths against the pre-migration CEM, every manifest module path resolves to a shipped file, `pnpm run gate:manifest` green (FR-014, SC-004). Writes `packages/elements/custom-elements.json`. Prerequisites T020.
 - [ ] T022 [US3] Packed-package comparison against T001's baseline: every `./ocelle-<tag>.js` entry, `dist/index.js`, `dist/browser/ocelle-elements.js` and declarations present at the pre-migration paths; export map identical; registration/side-effect semantics unchanged (FR-013). Writes the comparison evidence under `specs/076-ands-m01-component-architecture/reviews/`. Prerequisites T021.
 - [ ] T023 [US3] Forced-colours preservation check: per-module `@media (forced-colors: active)` block sets before (T001) vs after identical for the ~12 element modules plus shared `control`/`form-control`/`overlay`/`overflow-region` (FR-015, quickstart § 2). Writes the check evidence under `specs/076-ands-m01-component-architecture/reviews/`. Prerequisites T020.
 - [ ] T024 [US3] Visual regression against the existing committed baselines passes with no refresh (`git status` shows no baseline file touched) and `pnpm run gate:axe` is green (SC-005). Prerequisites T020.
