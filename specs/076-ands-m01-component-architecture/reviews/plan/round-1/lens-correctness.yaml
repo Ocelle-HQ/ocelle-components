@@ -1,0 +1,59 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: correctness
+findings:
+  - id: PLAN-CORRECTNESS-1-001
+    severity: 3
+    title: "Gate-coordination set is wrong: ci-checks.md (the enforced contract) is omitted, README.md is claimed enforced but is not, and the gate counts contradict the repository"
+    evidence:
+      - artifact: "plan.md § Technical Context 'the 19-check gate suite'; § Scale/Scope '19 gates + the plants job'; § Project Structure 'gates.json # + architecture entry (19 → 20)'; research.md R-10 'gates.json, lib/registry.ts (fr020 + helper list), ci.yml (new \"Architecture\" job) and gates/README.md gain the entry in the same PR — the plants job itself checks those stay one set'; contracts/architecture-gate.md § Registry coordination; data-model.md § Gate 'Must equal the lib/registry.ts fr020 list, the CI job set and the README row in one PR (the plants gate enforces)'"
+      - code: "probe: jq 'length' gates/gates.json → 18 entries; specs/001-repository-foundation/contracts/ci-checks.md header 'Gate IDs: 18 / Required check names: 19' plus its historical-notes pattern (every gate-adding mission appends a note); gates/lib/ci-checks-contract.ts:5 ciContractPath = \"specs/001-repository-foundation/contracts/ci-checks.md\"; gates/bin/plants.ts:547 runs registryFindings(registry, workflow, contract, …ciContractPath) on the real repository; probe: grep -rn README gates/bin/plants.ts gates/lib/registry.ts gates/lib/ci-checks-contract.ts → no match"
+    claim: |
+      The plants gate enforces one set: gates/gates.json ↔ .github/workflows/ci.yml ↔
+      specs/001-repository-foundation/contracts/ci-checks.md ↔ the fr020 list in gates/lib/registry.ts
+      (checkRegistry + checkCiContract; the fail-contract-missing-check, fail-contract-stale-count and
+      fail-contract-job-id plants exist for exactly this drift). The plan's coordination list omits
+      ci-checks.md — whose 'Gate IDs: 18 / Required check names: 19' header, required-checks table row
+      and historical note must change in the same PR — and instead claims gates/README.md is enforced,
+      which no plants code reads. The counts are also wrong: gates.json holds 18 gate ids (the plan
+      says 19, and 'gates.json … (19 → 20)' when the truth is 18 → 19; '19 gates + the plants job'
+      double-counts Plants, which gates/lib/registry.ts:36 explicitly calls 'not a gate'). An
+      implementer following the plan lands with gate:plants red on the migration PR, violating FR-017.
+    remedies:
+      - "Correct R-10, contracts/architecture-gate.md § Registry coordination, data-model.md § Gate and the plan's Project Structure: the same PR updates gates/gates.json (18 → 19 entries), gates/lib/registry.ts fr020, ci.yml (Architecture job), specs/001-repository-foundation/contracts/ci-checks.md (row, 'Gate IDs: 19', 'Required check names: 20', historical note) and gates/README.md (prose, not enforced); state that the plants gate enforces gates.json ↔ ci.yml ↔ ci-checks.md ↔ fr020 and that adding the 20th required check name to the ruleset is the operator's landing action (R-10 already says this for the ruleset — make the rest consistent with it)."
+  - id: PLAN-CORRECTNESS-1-002
+    severity: 3
+    title: "R-07's storybook glob replacement breaks the plants job: plant stories are no longer indexed and storybook/stories becomes a missing mandatory configuration path"
+    evidence:
+      - artifact: "research.md R-07 'storybook/.storybook/main.ts changes its glob from ../stories/*.stories.ts to the recursive component story pattern' and 'the built index, baselines and axe exceptions are unchanged'; research.md R-10 and contracts/architecture-gate.md § Plants add only gates/plants/architecture/ — nothing addresses the existing visual and axe plants"
+      - code: "storybook/.storybook/main.ts:15 stories: [\"../stories/*.stories.ts\"]; gates/lib/plant-repo.ts:81-90 storybookFiles copies 'storybook/.storybook' and 'storybook/stories' into every plant temp repo, and copyConfiguration rethrows ENOENT for non-optional entries (only storybook/baselines is optional, plant-repo.ts:94); plant trees carry their own story at storybook/stories/ (gates/plants/visual/pass-animation-and-caret/tree/storybook/stories/animation.stories.ts, gates/plants/axe/error-build-fails/tree/storybook/stories/broken.stories.ts); gates/lib/visual-verdict.ts:300-303 ownStories() matches index stories by storybook/<importPath> and plantRequests fails with 'plant has no story of its own' when none match; gates/lib/storybook-index.ts IndexStory carries importPath"
+    claim: |
+      Every visual and axe plant builds a temp repository from the repository's own storybook
+      configuration plus the plant tree. After R-07 two things break: (1) the glob points only at
+      packages/elements/src/components/**, so the plants' own storybook/stories/*.stories.ts are no
+      longer indexed — ownStories() is empty and every visual plant fails with 'plant has no story of
+      its own' (axe plants likewise audit no story); (2) once the migration removes storybook/stories
+      from the repository, copyConfiguration's plain cp of the non-optional 'storybook/stories'
+      configuration entry throws ENOENT, so every plant build fails before the gate even runs. Either
+      way gate:plants is red on the landing candidate, violating FR-017. R-07's 'the built index …
+      unchanged' is also not strictly true: index.json entries carry importPath, which changes for
+      every relocated story (ownStories is the only consumer today).
+    remedies:
+      - "Decide and record in R-07/R-10 how the plants survive the move: keep both glob patterns in main.ts ('../stories/*.stories.ts' plus the component pattern) and add 'storybook/stories' to optionalConfiguration (or keep the directory) so plant trees still build; or move the visual/axe plant trees and document that their story ids (title-derived, unchanged) keep their baselines. Add the affected plants to the plan's sequencing and to the quickstart's gate:plants expectation."
+  - id: PLAN-CORRECTNESS-1-003
+    severity: 1
+    title: "'55 story files importing element sources' conflates 51 story files with 4 composition modules, and R-09 omits the storybook workspace's own test surface"
+    evidence:
+      - artifact: "research.md opening line '55 story files importing packages/elements/src'; plan.md § Scale/Scope '55 story files importing element sources'; research.md R-09 (test surfaces cover only the elements package's suites and configs)"
+      - code: "probes: ls storybook/stories/*.stories.ts | wc -l → 54; grep -rl 'packages/elements/src' storybook/stories/ → 55 files, of which 51 are .stories.ts; the 4 non-story importers are storybook/stories/workflow-canvas-software-delivery.ts, workflow-studio-authoring.ts, workflow-studio-catalog-upgrades.ts, workflow-studio-run-inspection.ts; 5 more importers under storybook/test/ (integration/elements-stories.test.ts and unit/browser/{anchored-popover,pane-action-footer,workflow-canvas-software-delivery,workflow-studio}.test.ts) run by the vitest projects storybook, storybook-browser and storybook-integration (vitest.config.ts:280-306)"
+    claim: |
+      The figure used to scope the move counts every file under storybook/stories/ that imports the
+      element sources, but 4 of those are the composition modules that US4 and the spec's edge cases
+      keep in the Storybook workspace — an implementer scoping by '55 story files' would relocate them
+      into component directories. The plan also never mentions the storybook workspace's own test
+      files (5 files, three vitest projects) whose element-source imports need the same reference
+      rewrites R-01 promises; R-09's test-surface paragraph stops at the elements package.
+    remedies:
+      - "Restate the figure as 51 story files + 4 composition modules + 5 storybook-workspace test files importing element sources; name the 4 composition modules as stayers in R-07; extend R-09 to cover storybook/test/** import rewrites and the mutation-target shift away from storybook/stories/**."

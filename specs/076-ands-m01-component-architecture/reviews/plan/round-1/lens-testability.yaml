@@ -1,0 +1,75 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: testability
+findings:
+  - id: PLAN-TESTABILITY-1-001
+    severity: 2
+    title: "The architecture gate contract lists no error (breaking) plant, which gate:plants requires for every gate"
+    evidence:
+      - artifact: "contracts/architecture-gate.md § Plants — 'One violation plant per rule (fail-placement, …, fail-inventory-stale), each with exactly its expected findings; pass controls: pass-repository … and pass-shared-usage'; no error/breaking plant is listed"
+      - code: "gates/bin/plants.ts:47 `const kinds = [\"fail\", \"pass\", \"error\"]`; gates/bin/plants.ts:339 `gateSet … needed: kinds`; plants.ts:5-6 — the job 'fails when … a gate lacks a fail, pass or breaking plant'"
+    claim: |
+      Every registered gate's plant directory must carry fail, pass and error plants or gate:plants — a required
+      check under FR-017 — fails. The contract's plant list omits the error class entirely, so the plan as written
+      turns the plants job red at implementation time, and the gate's own exit-2 contract (missing/unreadable/
+      unparsable inventory, contracts/architecture-gate.md § Invocation) is the unproven behaviour.
+    remedies:
+      - "Add an error plant to contracts/architecture-gate.md § Plants (e.g. `error-missing-inventory`: the inventory file deleted or unparsable → exit 2 naming the cause) and list it with the fail and pass plants."
+  - id: PLAN-TESTABILITY-1-002
+    severity: 3
+    title: "R7's expected member set cannot mechanically include public types, so the barrel rule is vacuous for the type surface and the quickstart's negative check promises what no rule delivers"
+    evidence:
+      - artifact: "research.md R-05 — 'each component's index.ts exports exactly the public members the Custom Elements Manifest and the package exports map already declare for it (class + public types)'; contracts/architecture-gate.md R7 — 'each component barrel's export set equals its CEM/package-declared public member set'; quickstart.md § Negative checks — 'Delete a component directory's index.ts export of a public type → gate:architecture R7/R8 finding'"
+      - code: "probe on packages/elements/custom-elements.json: every module's `exports` lists only the element class (`Ocelle*`) and its `custom-element-definition` — no type exports in all 53 modules; packages/elements/src/index.ts:17,20,37,41,48,50,84 export public types (AppShellTier, BreadcrumbItem, FormInputType, IconName, NavPillItem, NoticeSize/Tone, StepIndicatorStep) that the CEM exports never declare; the package exports map declares entry points, not members"
+    claim: |
+      The "CEM/package-declared" set R-05 and R7 name has no mechanical member for public types: the CEM records
+      types only inside member signatures, and the exports map records entry points only. R7 as specified therefore
+      either skips types — and quickstart negative check 1 cannot be delivered, because R8 compares inventory facts
+      against the tree and CEM, not against barrels, so deleting a type export fires nothing — or it needs an
+      authored expected-member list, which R-05 itself rejects as a second hand-maintained list. FR-002's type
+      surface is left without a non-vacuous check while the plan claims one.
+    remedies:
+      - "Fork: (a) freeze the pre-migration root barrel's export list (code-point order, types included) as committed baseline evidence in the PR and have R7 compare each barrel against the CEM-declared classes plus that baseline's type set; (b) scope R7 to CEM-declared classes only and drop the type-deletion promise from the quickstart, recording that the type surface is then protected solely by the SC-04 one-shot comparison."
+  - id: PLAN-TESTABILITY-1-003
+    severity: 2
+    title: "Tree-changing rule plants stale the committed inventory, so R8 fires beside the intended rule; the contract never says how plant runs stay clean"
+    evidence:
+      - artifact: "contracts/architecture-gate.md § Rules R8 — 'generated data matches the tree (stale inventory is a finding)'; § Plants — 'each with exactly its expected findings'; spec.md SC-003 — the gate 'fails each representative planted violation class … for its intended reason'"
+      - code: "contracts/component-inventory.md § inventory.json invariants — `owned` and `imports` must match a fresh source scan; the six rule plants fail-placement, fail-private-import, fail-layer-direction, fail-cycle, fail-undeclared-edge and fail-shared-boundary each change files those fields record, and neither contract nor plan mentions regenerating the inventory for a plant run"
+    claim: |
+      On a plant-built temporary repository the committed inventory no longer matches the planted tree, so a bare
+      gate run emits an R8 stale finding together with the rule's finding. As written the plants must either expect
+      both — weakening SC-003's 'for its intended reason' proof — or fail the plants job on an unexpected R8
+      finding. The contract is silent on the mechanism, so the non-vacuity proof of the new gate is under-specified
+      at its core.
+    remedies:
+      - "Specify in contracts/architecture-gate.md § Plants how rule plants keep R8 quiet — e.g. the gate's plantCommand regenerates the inventory before checking (`architecture:inventory` then the gate), or R8's staleness check is defined not to fire under the plants invocation — and state that each fail plant expects exactly its own rule's findings."
+  - id: PLAN-TESTABILITY-1-004
+    severity: 2
+    title: "R-09 cites a proof that does not exist for mutation detection on relocated files, and SC-07's plants-on-moved-files have no specified mechanism"
+    evidence:
+      - artifact: "research.md R-09 — 'the mutation gate's changed-line selection is path-based and git-native, so relocations keep detection (proven by plants, R-10)'; spec.md SC-07 — 'representative plants on moved files fail for the right reason'"
+      - code: "research.md R-10's plants are the architecture gate's rule plants (gates/bin/architecture.ts R1–R8) and prove nothing about mutation selection; gates/plants/mutation/ holds 17 cases, none a rename or move scenario; probe: gates/lib/mutation/ranges.ts:88-102 selects changed files from `git diff --unified=0` `+++` headers (a moved file with edited specifiers surfaces under its new path, a pure rename surfaces not at all), and gates/lib/plant-repo.ts:713 buildMutationRepo commits base/ then head/ — a rename delta is expressible but no plant uses it"
+    claim: |
+      The plan asserts a proof by citation to R-10, whose plants cover a different gate; no planned test, plant or
+      mechanism delivers SC-07's 'representative plants on moved files'. The only thing anywhere that touches the
+      claim is quickstart step 4's one-shot `gate:mutation -- --base` run, which the plan does not name as SC-07's
+      proof. A constitution-driven repository that demands 'proven non-vacuous' evidence cannot carry a false
+      cross-reference for its mutation guarantee.
+    remedies:
+      - "Re-cite R-09's proof as the SC-07 evidence run (quickstart step 4 on the migration branch), or add a mutation plant (mutation-repo form with a base/head rename delta) to gates/plants/mutation/ proving moved-file detection permanently, and name it in the plan's R-12 sequence."
+  - id: PLAN-TESTABILITY-1-005
+    severity: 2
+    title: "Principle VIII red-first is committed only for the gate scaffold; the flatten step and inventory generator get no test plan"
+    evidence:
+      - artifact: "research.md R-02 — 'A single flatten step is testable in isolation (input tree → output tree + rewritten specifiers)'; research.md R-12 step (1) marks only the gate scaffold red ('red: plants fail'); plan.md Constitution Check row VIII"
+      - code: "packages/elements/scripts/flatten-dist.ts is new behaviour-bearing source in a mutation-covered pathspec (gates/lib/mutation/ranges.ts scopePathspecs `packages/*/**/*.ts`); gates/bin/mutation.ts:83-85 sends it to stryker.config.json, whose vitest.mutation.config.ts keeps the elements-node project running packages/elements/test/node/** — the existing precedent for script tests is packages/elements/test/node/manifest.test.ts"
+    claim: |
+      Principle VIII makes every unit of work test-driven, red first, and mutation survivors in changed code
+      blocking. The plan's sequencing marks only the gate scaffold red and never states a red step or a test home
+      for the flatten step's specifier-rewrite behaviour or the inventory generator's derivation, although both are
+      mutation-covered new code whose mutants must be killed by tests that exist before the implementation commit.
+    remedies:
+      - "State in the plan (R-02/R-12) that flatten-dist.ts and the inventory generator each get a red-first test under packages/elements/test/node/ (the manifest.test.ts precedent), committed before the implementation commit, with the kill path named (elements-node project under the default mutation group)."
