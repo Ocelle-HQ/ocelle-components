@@ -8,7 +8,7 @@
 
 Migrate all 53 custom elements of `@ocelle/elements` from the flat `src/` + `test/` + `storybook/stories/` layout into one co-located directory per component under `packages/elements/src/components/<layer>/`, each with an explicit `index.ts` barrel and a co-located `<tag>.styles.ts`. Classify every element into exactly one Atomic Design layer, record the classification inventory and dependency graph with rationale, and add `gate:architecture` — a proven, plant-tested gate enforcing placement and dependency-direction rules. Propose the constitutional principle "Component Co-location, Encapsulation and Atomic Design Boundaries" through the amendment process. Every public contract is preserved: tags, exports, individual entry points, `dist/` paths, manifest semantics, story IDs and baselines, test inventory, and all 18 existing gates plus the plants job.
 
-Technical approach: pure relocation plus reference rewrites, proven by before/after contract comparison; a deterministic post-emit flatten step keeps `dist/` flat despite nested sources (shared modules keep their pre-migration flat shipped `dist/<name>.js` paths); a mechanical before/after forced-colours preservation check covers the element modules whose forced-colors blocks no scenario drives (FR-015); the gate reads a generated inventory and enforces the declared rules with defect plants.
+Technical approach: pure relocation plus reference rewrites, proven by before/after contract comparison; a deterministic post-emit flatten step keeps `dist/` flat despite nested sources and lands before the first source move — an identity on the flat tree — so every wave ends green (IR-001; shared modules keep their pre-migration flat shipped `dist/<name>.js` paths); a mechanical before/after forced-colours preservation check covers the element modules whose forced-colors blocks no scenario drives (FR-015); the gate reads a generated inventory and enforces the declared rules with defect plants.
 
 ## Technical Context
 
@@ -28,7 +28,7 @@ Technical approach: pure relocation plus reference rewrites, proven by before/af
 
 **Constraints**: token-only styling, strict CSP, offline, no dependency upgrades, DCO sign-off, operator merge, all required checks keep passing; historical specs/ops/triage evidence is never rewritten
 
-**Scale/Scope**: 53 element modules (88 files under `src/`), 198 entries under `packages/elements/test/`, 55 `storybook/stories/` files importing element sources (51 stories + 4 composition modules that stay) plus 5 `storybook/test/` files, `gates/gates.json` with 18 gate entries + the plants job
+**Scale/Scope** (reconciled with `origin/main` `b843a430f` before implementation, IR-005): 53 element modules (91 files under `src/`; 88 at the historical base `f99bd33fc`), 454 files under `packages/elements/test/` (261 `*.test.ts`), 55 `storybook/stories/` files importing element sources (51 stories + 4 composition modules that stay) plus 5 `storybook/test/` files, `gates/gates.json` with 18 gate entries + the plants job
 
 ## Constitution Check
 
@@ -91,7 +91,7 @@ packages/elements/
 │   └── public-api-baseline.ts                  # new: declaration-surface baseline generator (R-05)
 ├── custom-elements.json                        # regenerated, semantically identical
 ├── custom-elements-manifest.config.mjs         # discovery config kept in step
-├── tsconfig.json                               # excludes **/*.stories.ts from emit
+├── tsconfig.json                               # excludes story/test/scenario patterns from emit (IR-004)
 └── package.json                                # exports map untouched; build adds flatten step
 
 gates/

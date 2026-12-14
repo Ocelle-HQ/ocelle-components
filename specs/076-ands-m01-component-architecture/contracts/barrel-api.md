@@ -20,4 +20,4 @@ Unchanged: `import "./index.ts";`, bundled by `vite.browser.config.ts` into `dis
 
 ## Shipped surface
 
-`dist/` layout and the package `exports` map are frozen (R-02): `./dist/index.js`, `./dist/ocelle-<tag>.js` per element, `dist/browser/ocelle-elements.js`, declaration files alongside. Tests, stories, scenarios and their dependencies never ship (FR-016): `tsconfig.json` excludes `**/*.stories.ts` and any test pattern from emit; the flatten step never moves test/story output because none is emitted.
+`dist/` layout and the package `exports` map are frozen (R-02): `./dist/index.js`, `./dist/ocelle-<tag>.js` per element, `dist/browser/ocelle-elements.js`, declaration files alongside. Tests, stories, scenarios and their dependencies never ship (FR-016): `tsconfig.json` excludes the story, test and scenario patterns (`**/*.stories.ts`, `**/*.test.ts`, `**/*.scenarios.ts`) from emit; the flatten step never moves test/story output because none is emitted; the pilot wave and the packed-package comparison prove it — no development-only file emits or ships (IR-004).

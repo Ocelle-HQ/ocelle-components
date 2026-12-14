@@ -2,7 +2,7 @@
 
 **Input**: Design documents from `/specs/076-ands-m01-component-architecture/` (spec.md, plan.md, research.md R-01..R-12, data-model.md, contracts/, quickstart.md).
 
-**Mission base**: `f99bd33fc` — 53 exported elements. Implementation order follows research R-12: inventory/baseline/gate scaffold first, shared-infrastructure move, bottom-up layer waves, registry wiring after the final wave, flatten-dist + proofs, amendment + evidence. Every commit keeps the branch releasable; the only deliberate red commits are Principle VIII red-first proofs. Every phase ends with the affected plant run `pnpm run gate:plants -- --affected <phase base>`, recorded in `specs/076-ands-m01-component-architecture/reviews/phase-<N>/plants.md`.
+**Mission base**: `f99bd33fc` at triage time — 53 exported elements; the branch has merged `origin/main` (`b843a430f`, #145 — three new shared modules `button-description.ts`, `tooltip-button.ts`, `tooltip-description.ts`, button/tooltip behaviour and tests, description-only CEM change), so the implementation baseline is the reconciled tree (`587e2c3b9`): every inventory fact re-probes there during Phase 1, and the historical evidence at `f99bd33fc` is never rewritten (ANDS-M01-IR-005). Implementation order follows research R-12: inventory/baseline/gate scaffold + flatten-dist identity first, shared-infrastructure move, bottom-up layer waves, registry wiring after the final wave, proofs, amendment + evidence. Every commit keeps the branch releasable; the only deliberate red commits are Principle VIII red-first proofs. Every phase ends with the affected plant run `pnpm run gate:plants -- --affected <phase base>`, recorded in `specs/076-ands-m01-component-architecture/reviews/phase-<N>/plants.md`.
 
 **Tests**: explicitly requested — Principle VIII and R-12 step 1 make red-first tests mandatory for every new behaviour-bearing unit (gate rule tests, inventory derivation, flatten-dist), each naming its mutation kill path.
 
@@ -10,14 +10,14 @@
 
 **Purpose**: capture the pre-migration evidence the whole mission is compared against (FR-012..FR-017, SC-004..SC-007).
 
-- [ ] T001 Capture the pre-migration evidence baseline at `f99bd33fc`: packed `@ocelle/elements` `dist/` file list and package `exports` map, per-environment test inventory (Vitest projects), story ID/count/variant index from the Storybook build, visual baseline listing, and the per-module `@media (forced-colors: active)` block sets for the ~12 element modules no forced-colours scenario drives plus shared `control`/`form-control`/`overlay`/`overflow-region` (FR-015). Writes `specs/076-ands-m01-component-architecture/reviews/baseline/`. Prerequisites none.
+- [ ] T001 Capture the pre-migration evidence baseline on the reconciled tree (`587e2c3b9`, post-#145; `f99bd33fc` is triage-time evidence only, IR-005): packed `@ocelle/elements` `dist/` file list and package `exports` map, per-environment test inventory (Vitest projects), story ID/count/variant index from the Storybook build, visual baseline listing, and the per-module `@media (forced-colors: active)` block sets for the ~12 element modules no forced-colours scenario drives plus shared `control`/`form-control`/`overlay`/`overflow-region` (FR-015). Writes `specs/076-ands-m01-component-architecture/reviews/baseline/`. Prerequisites none.
 - [ ] T002 Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-1/plants.md`. Prerequisites T001.
 
 ---
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
-**Purpose**: R-12 step 1 and the pre-move discovery step — inventory, frozen public-api baseline, gate scaffold (red-first, unregistered), recursive manifest discovery with re-treed plants, known-conflict escalations. All gate-side and tooling; no element module moves; the required suite stays green (the unregistered gate has no CI job).
+**Purpose**: R-12 step 1 and the pre-move discovery step — inventory, frozen public-api baseline, gate scaffold (red-first, unregistered), recursive manifest discovery with re-treed plants, flatten-dist identity on the flat tree (IR-001), known-conflict escalations. All gate-side and tooling; no element module moves; the required suite stays green (the unregistered gate has no CI job; flatten-dist is an identity here).
 
 - [ ] T003 [P] Red-first rule tests for the gate scaffold: R1–R8 finding shapes and the exit contract (0 clean / 1 findings `<location>: architecture: <rule>: <message>` / 2 could-not-run) per `contracts/architecture-gate.md`, each test naming its mutation kill path; manifest.test.ts precedent. Writes `packages/elements/test/node/architecture-rules.test.ts`. Prerequisites none.
 - [ ] T004 [P] Inventory generator with red-first derivation tests under `packages/elements/test/node/` (kill paths named): deterministic, sorted, byte-stable regeneration; `inventory.json` shape per `contracts/component-inventory.md` (elements/owned/publicMembers/imports/declaredEdges/composition/ambiguous, shared consumers, unowned). Writes `packages/elements/scripts/inventory.ts` and the `architecture:inventory` package script. Prerequisites none.
@@ -26,9 +26,10 @@
 - [ ] T007 Recursive manifest discovery (R-08): `packages/elements/scripts/manifest.ts` and `gates/bin/manifest.ts` discover `src/components/**/<tag>.ts` unioned with the existing flat `src/ocelle-*.ts` pattern until the last element module moves (a mixed tree must stay discoverable so every wave ends green), plus reachable internal superclass modules from `src/shared/`; source→shipped mapping `src/components/<layer>/<tag>/<tag>.ts` → `dist/<tag>.js`, shared modules keep pre-migration flat `dist/<name>.js`; `custom-elements-manifest.config.mjs` kept in step; output normalisation untouched. Same step re-trees all 10 `gates/plants/manifest/*/tree` trees to the nested layout with updated expected finding locations and updates the flat-layout pins in `gates/test/manifest.test.ts` (:12, :34, :149, :244, :294, :325, :344, :374). Writes `packages/elements/scripts/manifest.ts`, `gates/bin/manifest.ts`, `packages/elements/custom-elements-manifest.config.mjs`, `gates/plants/manifest/*/tree/`, `gates/test/manifest.test.ts`. Prerequisites none.
 - [ ] T008 Record the known rule conflicts and their governance escalations (R-03, R-12 step 1): the `overlay`→`ocelle-icon` shared→component import and the three component→component `@internal` member imports (`setContextSidebarCompact`, `setNavItemPresentation`, type `Row`) in the inventory rationale, with issue #151 escalations scheduled before the gate lands. Writes `packages/elements/architecture/rationale.md`. Prerequisites T004.
 - [ ] T009 Widen `gates/bin/story-evidence.ts` `implementationStoryPath` so component story paths are accepted alongside `^storybook/stories/…`, and update the old-path pins in `gates/test/integration/test-workflow-evidence.test.ts` (R-09; gate-side, additive, green on the flat tree). Writes `gates/bin/story-evidence.ts`, `gates/test/integration/test-workflow-evidence.test.ts`. Prerequisites none.
-- [ ] T010 Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-2/plants.md`. Prerequisites T003–T009.
+- [ ] T020 [P] `packages/elements/scripts/flatten-dist.ts` red-first under `packages/elements/test/node/` (kill path: a mutated flatten mapping or specifier rewrite), then the implementation and the package `build` script wiring: after `tsc`, move each element's `dist/components/<layer>/<tag>/<tag>.{js,d.ts,…}` to `dist/<tag>.js`(+`.d.ts`) and shared modules back to their pre-migration flat `dist/<name>.js` paths, rewriting relative specifiers deterministically from the inventory's module graph; `dist/index.js` and `dist/browser/` keep their paths; the `exports` map is untouched; no test/story output exists to move (R-02, FR-016). On the unmigrated tree this is an identity — every wave ends with the flat `dist/` paths live and every dist-consuming gate green (ANDS-M01-IR-001). Writes `packages/elements/scripts/flatten-dist.ts`, `packages/elements/test/node/flatten-dist.test.ts`, `packages/elements/package.json`. Prerequisites T004.
+- [ ] T010 Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-2/plants.md`. Prerequisites T003–T009, T020.
 
-**Checkpoint**: foundation ready — inventory, baseline, gate scaffold and discovery exist; no element has moved.
+**Checkpoint**: foundation ready — inventory, baseline, gate scaffold, discovery and the flatten-dist identity exist; no element has moved.
 
 ---
 
@@ -75,12 +76,11 @@
 
 ### Implementation for User Story 3
 
-- [ ] T020 [US3] `packages/elements/scripts/flatten-dist.ts` red-first under `packages/elements/test/node/` (kill path: a mutated flatten mapping or specifier rewrite), then the implementation and the package `build` script wiring: after `tsc`, move each element's `dist/components/<layer>/<tag>/<tag>.{js,d.ts,…}` to `dist/<tag>.js`(+`.d.ts`) and shared modules back to their pre-migration flat `dist/<name>.js` paths, rewriting relative specifiers deterministically from the inventory's module graph; `dist/index.js` and `dist/browser/` keep their paths; the `exports` map is untouched; no test/story output exists to move (R-02). Writes `packages/elements/scripts/flatten-dist.ts`, `packages/elements/test/node/flatten-dist.test.ts`, `packages/elements/package.json`. Prerequisites T015.
 - [ ] T021 [US3] Final manifest regeneration: the committed `custom-elements.json` regenerates byte-identical modulo module paths against the pre-migration CEM, every manifest module path resolves to a shipped file, `pnpm run gate:manifest` green (FR-014, SC-004). Writes `packages/elements/custom-elements.json`. Prerequisites T020.
 - [ ] T022 [US3] Packed-package comparison against T001's baseline: every `./ocelle-<tag>.js` entry, `dist/index.js`, `dist/browser/ocelle-elements.js` and declarations present at the pre-migration paths; export map identical; registration/side-effect semantics unchanged (FR-013). Writes the comparison evidence under `specs/076-ands-m01-component-architecture/reviews/`. Prerequisites T021.
 - [ ] T023 [US3] Forced-colours preservation check: per-module `@media (forced-colors: active)` block sets before (T001) vs after identical for the ~12 element modules plus shared `control`/`form-control`/`overlay`/`overflow-region` (FR-015, quickstart § 2). Writes the check evidence under `specs/076-ands-m01-component-architecture/reviews/`. Prerequisites T020.
 - [ ] T024 [US3] Visual regression against the existing committed baselines passes with no refresh (`git status` shows no baseline file touched) and `pnpm run gate:axe` is green (SC-005). Prerequisites T020.
-- [ ] T025 [US3] Mutation proof: `pnpm run gate:mutation -- --base f99bd33fc` — changed-line selection accounts for relocations, the T012 rename-delta plant proves moved-file detection, representative plants on moved files fail for the right reason, equivalent-mutant records intact, #40/#55 timing limits respected (SC-007). Prerequisites T020.
+- [ ] T025 [US3] Mutation proof: `pnpm run gate:mutation -- --base <reconciled base>` (the reconciled tree `587e2c3b9`; `f99bd33fc` is triage-time evidence only, IR-005) — changed-line selection accounts for relocations, the T012 rename-delta plant proves moved-file detection, representative plants on moved files fail for the right reason, equivalent-mutant records intact, #40/#55 timing limits respected (SC-007). Prerequisites T020.
 - [ ] T026 [US3] Full required suite on the exact landing candidate: typecheck, lint, style-lint, test-lint, unit-tests, csp, prefix, contrast, brand-rules, storybook-build, manifest, pins, config-copies, sandbox-paths, plants, signoff — no threshold lowered, moved files not blanket-exempt (FR-017, SC-006). Prerequisites T019, T021–T025.
 - [ ] T027 [US3] Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-5/plants.md`. Prerequisites T026.
 
@@ -134,7 +134,7 @@
 - **Foundational (Phase 2)**: depends on Setup; BLOCKS all user stories (inventory, baseline, scaffold and discovery precede every move).
 - **US1 (Phase 3)**: depends on Foundational; waves are strictly sequential bottom-up (an atom moves before anything importing it).
 - **US2 (Phase 4)**: depends on US1 (the gate passes the migrated tree); registry wiring lands only after the final wave.
-- **US3 (Phase 5)**: flatten-dist and proofs depend on US1's moved tree; T026 depends on US2's gate. US2 and US3's independent tasks touch disjoint files and may interleave.
+- **US3 (Phase 5)**: the proofs depend on US1's moved tree (flatten-dist T020 already landed in Phase 2 as an identity, IR-001); T026 depends on US2's gate. US2 and US3's independent tasks touch disjoint files and may interleave.
 - **US4 (Phase 6)**: depends on US1 (stories moved) and the final manifest regeneration.
 - **US5 (Phase 7)**: depends on the proofs; the amendment is design-side and may be authored at any point before the PR.
 - **Polish (Phase 8)**: depends on everything.
@@ -149,7 +149,7 @@
 
 - T003, T004, T005, T007, T009 are mutually independent (different files) and can run in parallel.
 - T031 (constitution) is independent of the migration tasks until the PR assembles.
-- US2's T017/T018 and US3's T020..T025 touch disjoint surfaces and may interleave after US1.
+- US2's T017/T018 and US3's T021..T025 touch disjoint surfaces and may interleave after US1 (flatten-dist T020 lands in Phase 2).
 
 ---
 
@@ -170,7 +170,7 @@ Task: "story-evidence regex widening … gates/bin/story-evidence.ts"
 
 ### MVP First (structure with preserved contracts)
 
-1. Phase 1 + Phase 2 → inventory, frozen baseline, gate scaffold, discovery.
+1. Phase 1 + Phase 2 → inventory, frozen baseline, gate scaffold, discovery, flatten-dist identity.
 2. Phase 3 (US1) → the co-located structure, waves green at every step.
 3. **STOP and VALIDATE**: contract comparisons against the T001 baseline; the structure is independently testable.
 

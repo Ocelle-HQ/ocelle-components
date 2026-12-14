@@ -37,7 +37,7 @@ Expected: visual regression passes byte-for-byte against baselines committed bef
 ## 4. Mutation still catches moved code
 
 ```sh
-pnpm run gate:mutation -- --base <pre-migration-sha>
+pnpm run gate:mutation -- --base <reconciled-base-sha>   # 587e2c3b9 post-#145; f99bd33fc is triage-time evidence only (IR-005)
 ```
 
 Expected: changed-line selection accounts for relocations; the `gates/plants/mutation/` rename-delta plant (base/head rename delta) proves moved-file detection permanently; representative plants on moved files fail for the right reason; no survivor in new or changed code without a recorded equivalent-mutant reason (#40/#55 timing limits respected).
