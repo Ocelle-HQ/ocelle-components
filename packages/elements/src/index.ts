@@ -8,11 +8,11 @@
 // `ocelle-progress`, since 014 `ocelle-listbox`, `ocelle-option`, `ocelle-tabs`, `ocelle-tab`, `ocelle-tab-panel`,
 // `ocelle-segmented-choice`, `ocelle-segment`, `ocelle-copy-field` and `ocelle-link`, and since 020
 // `ocelle-disclosure` and `ocelle-code-block`, since 019 the table, timeline and evidence chain and their items, and since 018
-// `ocelle-status-indicator`, `ocelle-metric` and `ocelle-pill-tag`; since 076 the atoms are exported from their
-// component barrels (`src/components/atoms/<tag>/index.ts`, 076 R-05), and exports their classes, in code-point order of name. The
+// `ocelle-status-indicator`, `ocelle-metric` and `ocelle-pill-tag`; since 076 the atoms and molecules are exported
+// from their component barrels (`src/components/<layer>/<tag>/index.ts`, 076 R-05), and exports their classes, in code-point order of name. The
 // overflow-region, lane-count, tier and list-detail measurement modules, the overlays' internal base, the form
 // controls' base class (src/shared/form-control.ts) and the icon drawing (src/shared/icon-svg.ts) are not exported.
-export { OcelleActionRow } from "./ocelle-action-row.ts";
+export { OcelleActionRow } from "./components/molecules/ocelle-action-row/index.ts";
 export { OcelleAnchoredPopover } from "./ocelle-anchored-popover.ts";
 export { OcelleAppShell } from "./ocelle-app-shell.ts";
 export type { AppShellTier } from "./ocelle-app-shell.ts";
@@ -20,20 +20,20 @@ export { OcelleBrandMark } from "./ocelle-brand-mark.ts";
 export { OcelleBreadcrumbs } from "./components/atoms/ocelle-breadcrumbs/index.ts";
 export type { BreadcrumbItem } from "./components/atoms/ocelle-breadcrumbs/index.ts";
 export { OcelleButton } from "./components/atoms/ocelle-button/index.ts";
-export { OcelleCard } from "./ocelle-card.ts";
+export { OcelleCard } from "./components/molecules/ocelle-card/index.ts";
 export { OcelleCodeBlock } from "./components/atoms/ocelle-code-block/index.ts";
 export { OcelleContextSidebar } from "./ocelle-context-sidebar.ts";
 export { OcelleCopyField } from "./components/atoms/ocelle-copy-field/index.ts";
-export { OcelleDataTable } from "./ocelle-data-table.ts";
+export { OcelleDataTable } from "./components/molecules/ocelle-data-table/index.ts";
 export { OcelleDialog } from "./ocelle-dialog.ts";
 export { OcelleDisclosure } from "./components/atoms/ocelle-disclosure/index.ts";
 export { OcelleDrawer } from "./ocelle-drawer.ts";
 export { OcelleEmptyState } from "./components/atoms/ocelle-empty-state/index.ts";
-export { OcelleEventTimeline } from "./ocelle-event-timeline.ts";
-export { OcelleEvidenceChain } from "./ocelle-evidence-chain.ts";
+export { OcelleEventTimeline } from "./components/molecules/ocelle-event-timeline/index.ts";
+export { OcelleEvidenceChain } from "./components/molecules/ocelle-evidence-chain/index.ts";
 export { OcelleEvidenceStep } from "./components/atoms/ocelle-evidence-step/index.ts";
 export { OcelleFact } from "./components/atoms/ocelle-fact/index.ts";
-export { OcelleFacts } from "./ocelle-facts.ts";
+export { OcelleFacts } from "./components/molecules/ocelle-facts/index.ts";
 export { OcelleFormInput } from "./components/atoms/ocelle-form-input/index.ts";
 export type { FormInputType } from "./components/atoms/ocelle-form-input/index.ts";
 export { OcelleFormSelect } from "./components/atoms/ocelle-form-select/index.ts";
@@ -41,8 +41,8 @@ export { OcelleFormTextarea } from "./components/atoms/ocelle-form-textarea/inde
 export { OcelleIcon } from "./components/atoms/ocelle-icon/index.ts";
 export type { IconName } from "./components/atoms/ocelle-icon/index.ts";
 export { OcelleLink } from "./components/atoms/ocelle-link/index.ts";
-export { OcelleListDetail } from "./ocelle-list-detail.ts";
-export { OcelleListbox } from "./ocelle-listbox.ts";
+export { OcelleListDetail } from "./components/molecules/ocelle-list-detail/index.ts";
+export { OcelleListbox } from "./components/molecules/ocelle-listbox/index.ts";
 export { OcelleMetric } from "./components/atoms/ocelle-metric/index.ts";
 export { OcelleNavItem } from "./components/atoms/ocelle-nav-item/index.ts";
 export { OcelleNavPill } from "./components/atoms/ocelle-nav-pill/index.ts";
@@ -61,8 +61,8 @@ export { OcelleSegmentedChoice } from "./components/atoms/ocelle-segmented-choic
 export { OcelleSkipLink } from "./components/atoms/ocelle-skip-link/index.ts";
 export { OcelleStatusIndicator } from "./components/atoms/ocelle-status-indicator/index.ts";
 export { OcelleTab } from "./components/atoms/ocelle-tab/index.ts";
-export { OcelleTabPanel } from "./ocelle-tab-panel.ts";
-export { OcelleTabs } from "./ocelle-tabs.ts";
+export { OcelleTabPanel } from "./components/molecules/ocelle-tab-panel/index.ts";
+export { OcelleTabs } from "./components/molecules/ocelle-tabs/index.ts";
 export { OcelleTimelineEvent } from "./components/atoms/ocelle-timeline-event/index.ts";
 export { OcelleTopBar } from "./ocelle-top-bar.ts";
 export { OcelleTooltip } from "./ocelle-tooltip.ts";

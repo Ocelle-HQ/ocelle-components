@@ -36,7 +36,7 @@ describe("the section header defined before the card", () => {
     await settled();
     const font = (id: string): string => getComputedStyle(document.getElementById(id) ?? document.body).fontSize;
     const before = { defined: customElements.get("ocelle-card") !== undefined, inCard: font("in-card") };
-    await import("../src/ocelle-card.ts");
+    await import("../src/components/molecules/ocelle-card/ocelle-card.ts");
     await settled();
     expect({ before, inCard: font("in-card"), outside: font("outside") }).toEqual({ before: { defined: false, inCard: size("font-size-lg") }, inCard: size("font-size-subhead"), outside: size("font-size-lg") });
   });

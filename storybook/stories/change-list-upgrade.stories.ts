@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/components/atoms/ocelle-code-block/ocelle-code-block.ts";
 import "../../packages/elements/src/components/atoms/ocelle-copy-field/ocelle-copy-field.ts";
-import "../../packages/elements/src/ocelle-facts.ts";
+import "../../packages/elements/src/components/molecules/ocelle-facts/ocelle-facts.ts";
 import "../../packages/elements/src/components/atoms/ocelle-notice/ocelle-notice.ts";
 
 const meta: Meta = { title: "Workflow Studio/Node Upgrade" };

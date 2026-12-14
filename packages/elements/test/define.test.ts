@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { define, registering } from "../src/shared/define.ts";
-import type * as DataTableModule from "../src/ocelle-data-table.ts";
-import type * as TimelineModule from "../src/ocelle-event-timeline.ts";
-import type * as ChainModule from "../src/ocelle-evidence-chain.ts";
+import type * as DataTableModule from "../src/components/molecules/ocelle-data-table/ocelle-data-table.ts";
+import type * as TimelineModule from "../src/components/molecules/ocelle-event-timeline/ocelle-event-timeline.ts";
+import type * as ChainModule from "../src/components/molecules/ocelle-evidence-chain/ocelle-evidence-chain.ts";
 import type * as StepModule from "../src/components/atoms/ocelle-evidence-step/ocelle-evidence-step.ts";
 import type * as EventModule from "../src/components/atoms/ocelle-timeline-event/ocelle-timeline-event.ts";
 
@@ -55,7 +55,7 @@ describe("define(tag, constructor)", () => {
   // the tag resolves to the first copy's class, and an instance renders its shadow structure. Phases 2 and 3 add the
   // timeline and the chain to this body.
   it("two copies of the records elements: the first definition wins, the tag resolves to the first copy's class, and it renders its shadow structure", async () => {
-    const copy = (name: string): Promise<typeof DataTableModule> => import(/* @vite-ignore */ `../src/ocelle-data-table.ts?copy=${name}`) as Promise<typeof DataTableModule>;
+    const copy = (name: string): Promise<typeof DataTableModule> => import(/* @vite-ignore */ `../src/components/molecules/ocelle-data-table/ocelle-data-table.ts?copy=${name}`) as Promise<typeof DataTableModule>;
     const first = await copy("first");
     const second = await copy("second");
     const element = document.createElement("ocelle-data-table");
@@ -75,8 +75,8 @@ describe("define(tag, constructor)", () => {
   // 019 phase 2 (T034): the timeline and its event, as the data table above. The timeline's copies import the event
   // module by the same path, so they share one event class.
   it("two copies of the timeline and the event: the first definitions win, the tags resolve to the first copies' classes, and a timeline renders its list with the event assigned", async () => {
-    const timelines = async (name: string): Promise<typeof TimelineModule> => import(/* @vite-ignore */ `../src/ocelle-event-timeline.ts?copy=${name}`) as Promise<typeof TimelineModule>;
-    const events = async (name: string): Promise<typeof EventModule> => import(/* @vite-ignore */ `../src/ocelle-timeline-event.ts?copy=${name}`) as Promise<typeof EventModule>;
+    const timelines = async (name: string): Promise<typeof TimelineModule> => import(/* @vite-ignore */ `../src/components/molecules/ocelle-event-timeline/ocelle-event-timeline.ts?copy=${name}`) as Promise<typeof TimelineModule>;
+    const events = async (name: string): Promise<typeof EventModule> => import(/* @vite-ignore */ `../src/components/atoms/ocelle-timeline-event/ocelle-timeline-event.ts?copy=${name}`) as Promise<typeof EventModule>;
     const firstEvent = await events("first");
     const secondEvent = await events("second");
     const first = await timelines("first");
@@ -97,8 +97,8 @@ describe("define(tag, constructor)", () => {
   });
   // 019 phase 3 (T057): the chain and its step, as the timeline above.
   it("two copies of the chain and the step: the first definitions win, the tags resolve to the first copies' classes, and a chain renders its list with the step assigned", async () => {
-    const chains = async (name: string): Promise<typeof ChainModule> => import(/* @vite-ignore */ `../src/ocelle-evidence-chain.ts?copy=${name}`) as Promise<typeof ChainModule>;
-    const steps = async (name: string): Promise<typeof StepModule> => import(/* @vite-ignore */ `../src/ocelle-evidence-step.ts?copy=${name}`) as Promise<typeof StepModule>;
+    const chains = async (name: string): Promise<typeof ChainModule> => import(/* @vite-ignore */ `../src/components/molecules/ocelle-evidence-chain/ocelle-evidence-chain.ts?copy=${name}`) as Promise<typeof ChainModule>;
+    const steps = async (name: string): Promise<typeof StepModule> => import(/* @vite-ignore */ `../src/components/atoms/ocelle-evidence-step/ocelle-evidence-step.ts?copy=${name}`) as Promise<typeof StepModule>;
     const firstStep = await steps("first");
     const secondStep = await steps("second");
     const first = await chains("first");

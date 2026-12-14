@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleCard } from "../src/ocelle-card.ts";
+import { OcelleCard } from "../src/components/molecules/ocelle-card/ocelle-card.ts";
 
 // The `ocelle-card` entry point (011 FR-001, contracts/elements-package.md § Entry points; T014): importing only
 // src/ocelle-card.ts defines `ocelle-card` as the class it exports and not `ocelle-section-header`, which a page that

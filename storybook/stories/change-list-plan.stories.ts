@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/html-vite";
-import "../../packages/elements/src/ocelle-facts.ts";
+import "../../packages/elements/src/components/molecules/ocelle-facts/ocelle-facts.ts";
 
 interface PlanRevisionArgs {
   readonly requiresReview: boolean;

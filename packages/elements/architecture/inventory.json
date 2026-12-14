@@ -1,12 +1,16 @@
 {
-  "base": "5e9e4537f0ad1928a5f20792f456a200c2fbf7d4",
+  "base": "7d49b98f7fa313ad1c12aae14455d990c04286d7",
   "elements": [
     {
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/molecules/ocelle-action-row",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-action-row/ocelle-action-row.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/control.ts"
@@ -21,7 +25,13 @@
         }
       ],
       "layer": "molecules",
-      "owned": [],
+      "owned": [
+        "action-row.stories.ts",
+        "action-row.test.ts",
+        "index.ts",
+        "ocelle-action-row.styles.ts",
+        "ocelle-action-row.ts"
+      ],
       "publicMembers": [
         "OcelleActionRow"
       ],
@@ -223,8 +233,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/molecules/ocelle-card",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-card/ocelle-card.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/card-context.ts"
@@ -239,7 +253,13 @@
         }
       ],
       "layer": "molecules",
-      "owned": [],
+      "owned": [
+        "card.stories.ts",
+        "card.test.ts",
+        "index.ts",
+        "ocelle-card.styles.ts",
+        "ocelle-card.ts"
+      ],
       "publicMembers": [
         "OcelleCard"
       ],
@@ -351,8 +371,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/molecules/ocelle-data-table",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-data-table/ocelle-data-table.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -363,7 +387,14 @@
         }
       ],
       "layer": "molecules",
-      "owned": [],
+      "owned": [
+        "data-table.stories.ts",
+        "data-table.test.ts",
+        "data-table.touch.test.ts",
+        "index.ts",
+        "ocelle-data-table.styles.ts",
+        "ocelle-data-table.ts"
+      ],
       "publicMembers": [
         "OcelleDataTable"
       ],
@@ -485,11 +516,15 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/molecules/ocelle-event-timeline",
       "imports": [
         {
           "kind": "implementation",
           "target": "components/atoms/ocelle-timeline-event/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-event-timeline/ocelle-event-timeline.styles.ts"
         },
         {
           "kind": "implementation",
@@ -505,7 +540,13 @@
         }
       ],
       "layer": "molecules",
-      "owned": [],
+      "owned": [
+        "event-timeline.stories.ts",
+        "event-timeline.test.ts",
+        "index.ts",
+        "ocelle-event-timeline.styles.ts",
+        "ocelle-event-timeline.ts"
+      ],
       "publicMembers": [
         "OcelleEventTimeline"
       ],
@@ -515,11 +556,15 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/molecules/ocelle-evidence-chain",
       "imports": [
         {
           "kind": "implementation",
           "target": "components/atoms/ocelle-evidence-step/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-evidence-chain/ocelle-evidence-chain.styles.ts"
         },
         {
           "kind": "implementation",
@@ -531,7 +576,13 @@
         }
       ],
       "layer": "molecules",
-      "owned": [],
+      "owned": [
+        "evidence-chain.stories.ts",
+        "evidence-chain.test.ts",
+        "index.ts",
+        "ocelle-evidence-chain.styles.ts",
+        "ocelle-evidence-chain.ts"
+      ],
       "publicMembers": [
         "OcelleEvidenceChain"
       ],
@@ -593,7 +644,7 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/molecules/ocelle-facts",
       "imports": [
         {
           "kind": "implementation",
@@ -601,11 +652,21 @@
         },
         {
           "kind": "implementation",
+          "target": "components/molecules/ocelle-facts/ocelle-facts.styles.ts"
+        },
+        {
+          "kind": "implementation",
           "target": "shared/define.ts"
         }
       ],
       "layer": "molecules",
-      "owned": [],
+      "owned": [
+        "facts.stories.ts",
+        "facts.test.ts",
+        "index.ts",
+        "ocelle-facts.styles.ts",
+        "ocelle-facts.ts"
+      ],
       "publicMembers": [
         "OcelleFacts"
       ],
@@ -791,8 +852,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/molecules/ocelle-list-detail",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-list-detail/ocelle-list-detail.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -807,7 +872,15 @@
         }
       ],
       "layer": "molecules",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "list-detail-first-render.test.ts",
+        "list-detail-pass.test.ts",
+        "list-detail.stories.ts",
+        "list-detail.test.ts",
+        "ocelle-list-detail.styles.ts",
+        "ocelle-list-detail.ts"
+      ],
       "publicMembers": [
         "OcelleListDetail"
       ],
@@ -817,11 +890,15 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/molecules/ocelle-listbox",
       "imports": [
         {
           "kind": "implementation",
           "target": "components/atoms/ocelle-option/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-listbox/ocelle-listbox.styles.ts"
         },
         {
           "kind": "implementation",
@@ -845,7 +922,13 @@
         }
       ],
       "layer": "molecules",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "listbox.stories.ts",
+        "listbox.test.ts",
+        "ocelle-listbox.styles.ts",
+        "ocelle-listbox.ts"
+      ],
       "publicMembers": [
         "OcelleListbox"
       ],
@@ -1441,8 +1524,12 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/molecules/ocelle-tab-panel",
       "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-tab-panel/ocelle-tab-panel.styles.ts"
+        },
         {
           "kind": "implementation",
           "target": "shared/define.ts"
@@ -1453,7 +1540,11 @@
         }
       ],
       "layer": "molecules",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-tab-panel.styles.ts",
+        "ocelle-tab-panel.ts"
+      ],
       "publicMembers": [
         "OcelleTabPanel"
       ],
@@ -1463,11 +1554,15 @@
       "ambiguous": null,
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/molecules/ocelle-tabs",
       "imports": [
         {
           "kind": "implementation",
           "target": "components/atoms/ocelle-tab/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-tabs/ocelle-tabs.styles.ts"
         },
         {
           "kind": "implementation",
@@ -1491,7 +1586,12 @@
         }
       ],
       "layer": "molecules",
-      "owned": [],
+      "owned": [
+        "index.ts",
+        "ocelle-tabs.styles.ts",
+        "ocelle-tabs.ts",
+        "tabs.stories.ts"
+      ],
       "publicMembers": [
         "OcelleTabs"
       ],
@@ -1789,6 +1889,7 @@
         "components/atoms/ocelle-form-input/form-input-rules.test.ts",
         "components/atoms/ocelle-link/link.test.ts",
         "components/atoms/ocelle-segmented-choice/segmented-choice.test.ts",
+        "components/molecules/ocelle-listbox/listbox.test.ts",
         "ocelle-action-row",
         "ocelle-anchored-popover",
         "ocelle-app-shell",

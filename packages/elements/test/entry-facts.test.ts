@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleFacts } from "../src/ocelle-facts.ts";
+import { OcelleFacts } from "../src/components/molecules/ocelle-facts/ocelle-facts.ts";
 
 // The `ocelle-facts` entry point (013 contracts/elements.md § Modules and exports, PLAN-CORRECTNESS-1-012 (a); T006):
 // importing only src/ocelle-facts.ts defines `ocelle-facts` as the class it exports and, as a container module, its

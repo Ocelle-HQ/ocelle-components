@@ -9,8 +9,10 @@ const read = (path: string): string => {
   const url = new URL(path, import.meta.url);
   return existsSync(url) ? readFileSync(url, "utf8") : "";
 };
-const chain = read("../../src/ocelle-evidence-chain.ts");
-const step = read("../../src/ocelle-evidence-step.ts");
+const chain = read("../../src/components/molecules/ocelle-evidence-chain/ocelle-evidence-chain.ts")
+  + read("../../src/components/molecules/ocelle-evidence-chain/ocelle-evidence-chain.styles.ts");
+const step = read("../../src/components/atoms/ocelle-evidence-step/ocelle-evidence-step.ts")
+  + read("../../src/components/atoms/ocelle-evidence-step/ocelle-evidence-step.styles.ts");
 
 describe("the evidence chain draws nothing of the pill tag (FR-035)", () => {
   it("ocelle-evidence-chain.ts and ocelle-evidence-step.ts exist and hold their @tagname, the chain's styles name --ocelle-radius-2 for the chip, and neither file contains pill in any case", () => {

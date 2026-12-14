@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleListDetail } from "../src/ocelle-list-detail.ts";
+import { OcelleListDetail } from "../src/components/molecules/ocelle-list-detail/ocelle-list-detail.ts";
 
 // The `ocelle-list-detail` entry point (009 FR-030; contracts/elements.md § Entry points; T051): importing only
 // src/ocelle-list-detail.ts defines `ocelle-list-detail` as the class it exports and no other element of the package.

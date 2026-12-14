@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { css } from "../../tokens/src/generate.ts";
 import { source } from "../../tokens/src/source.ts";
-import "../src/ocelle-card.ts";
+import "../src/components/molecules/ocelle-card/ocelle-card.ts";
 
 // Definition order, the card first (011 research.md R-05, contracts/checks.md § Pairing plants "Definition order
 // changes nothing"; T014): with only src/ocelle-card.ts imported, a compact card is mounted with a section header in

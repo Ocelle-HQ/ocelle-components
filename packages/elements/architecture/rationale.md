@@ -103,6 +103,18 @@ the type `Row` above — the latter one of the conflicts).
   `storybook/test/unit/browser/pane-action-footer.test.ts`; there is no component directory for it to live in,
   and the inventory records no element that owns it (R8 counts element and shared files only).
 
+## Molecules wave (076 T013)
+
+- **tabs / tab-panel** (076 T013): `tabs.stories.ts` covers `ocelle-tabs` and `ocelle-tab-panel` (and slots the
+  `ocelle-tab` atom); it moved with `ocelle-tabs`, the story's title element, and `tab-panel` has no story of its
+  own. `test/tabs.test.ts` stayed under `test/`: it drives three elements (tab, tab-panel, tabs) on one page and
+  is a cross-element test, not an element-owned one.
+- **Upgrade tests** (076 T013): `data-table-upgrade.test.ts` and `list-detail-upgrade.test.ts` stayed under
+  `test/`: they exercise the pre-migration upgrade path through the in-process driver and its own iframe, keyed on
+  the tag staying undefined, not on an element source stem.
+- **card-context.test.ts** (076 T013) stayed under `test/`: it tests `src/shared/card-context.ts`, the shared
+  module, not the card element (which the same wave moved).
+
 ## Generated versus authored
 
 - `inventory.json` is generated (`pnpm --filter @ocelle/elements run architecture:inventory`, i.e.

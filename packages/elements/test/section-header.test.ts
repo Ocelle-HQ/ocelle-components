@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import "../src/ocelle-card.ts";
+import "../src/components/molecules/ocelle-card/ocelle-card.ts";
 import "../src/ocelle-section-header.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { sectionHeaderScenarios } from "./scenarios/section-header.ts";
