@@ -1,0 +1,23 @@
+# Contract: barrel APIs
+
+## Component barrel (`src/components/<layer>/<tag>/index.ts`)
+
+Exports exactly the component's public member set as declared today by the Custom Elements Manifest and the package `exports` map: the element class and its public types (R-05). Nothing else:
+
+- no internal helpers, no `define` plumbing, no stylesheet import unless a consumer-visible contract needs it (styles are imported by the implementation module, not the barrel, unless today's public entry already does);
+- no re-export of another component's members (cross-component use goes through the target's barrel only, and only for declared edges, R-04/R-05);
+- existing public types stay public where applicable (FR-002); types the root barrel exports today (e.g. `AppShellTier`, `BreadcrumbItem`, icon unions) remain exported from the root barrel in code-point order.
+
+The gate's R7 finding names the barrel and each differing member; there is no exemption list.
+
+## Root barrel (`src/index.ts`)
+
+Unchanged contract: importing it defines every element (registration side effects via each element module's guarded `define`) and exports every element class and public type in code-point order of name (the file header comment's history grows one sentence naming this mission's move). The measurement modules, overlay base, form-control base and icon drawing stay unexported (today's `stripInternal`/non-export set is preserved).
+
+## Browser entry (`src/browser.ts`)
+
+Unchanged: `import "./index.ts";`, bundled by `vite.browser.config.ts` into `dist/browser/ocelle-elements.js` defining every element including the workflow canvas and node.
+
+## Shipped surface
+
+`dist/` layout and the package `exports` map are frozen (R-02): `./dist/index.js`, `./dist/ocelle-<tag>.js` per element, `dist/browser/ocelle-elements.js`, declaration files alongside. Tests, stories, scenarios and their dependencies never ship (FR-016): `tsconfig.json` excludes `**/*.stories.ts` and any test pattern from emit; the flatten step never moves test/story output because none is emitted.
