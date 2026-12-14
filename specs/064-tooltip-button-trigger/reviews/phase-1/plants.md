@@ -37,3 +37,7 @@ The exact [canonical replay](post-132-independent-replay.md) passed the built fi
 The actual-main run selected 21 of 331 cases and hit its 15-minute limit (exit 124) during `axe/pass-repository`. The timing log records completed invocations for 15 cases (contrast, brand rules, 12 manifest cases and Storybook build). The process wrote no final verdict, so those timings establish execution only. The five Visual cases listed above were excluded by `--skip-container`. No local Axe or aggregate Plants judgment is available from this run. GitHub main resolved to the pinned base before and after the run.
 
 The retained run stderr SHA-256 is `1b4ca0c1c45e8e3fa4bed82ed906532d25665d7b06fa73ffa10aafa3bc2cb9ba`. Its stdout was empty. The historical list stdout SHA-256 is `6b847a056c692d46476964016bb8abff1126cab370080cd8e11fcaa343eb5f5c` and stderr SHA-256 is `37f95d8aa9e8e7409cc40e5feb30c3810f9d87a9c61716b753e9c4b3080b305c`.
+
+## Round 2 after R1-01
+
+The affected list at `f772887d6a047901d087162374bc38901514b281` exited 0 with the same phase base, unmapped workflow note and 335 of 335 selection above. [Hosted Plants](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49190884281/job/151334679453) checked out `57ac26269ec87a58441817e4b1d370c5ac09e148` and exited 0. All 335 cases across 18 gates and the registry returned the expected judgments.

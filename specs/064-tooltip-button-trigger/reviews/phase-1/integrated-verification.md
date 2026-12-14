@@ -37,3 +37,21 @@ The phase-base plan includes unrelated changes merged from main. All five phase 
 | 7 | [151306234545](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49184872154/job/151306234545) | 42 | 3 |
 
 All 19 required checks and [Sonar](https://github.com/Ocelle-HQ/ocelle-components/runs/151306550830) passed. This is the Phase 1 checkpoint. Phase 2 and the final post-fold candidate need fresh verification.
+
+## Round 2 after R1-01
+
+[Run 49190884281](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49190884281) passed all 19 required checks and [Sonar](https://github.com/Ocelle-HQ/ocelle-components/runs/151325893871). The tested merge `57ac26269ec87a58441817e4b1d370c5ac09e148` has parents `7d2285ad070a8eb1aed64b80191d077f3ec2ba3f` and `f772887d6a047901d087162374bc38901514b281`. Only pnpm-lock.yaml differs from the head. Verified both parents against live refs and checkout logs. The PR metadata comparison base still identifies f99bd33fc.
+
+The head replay and the cold integrated replay with only replay-upstream.sha pinned to the new main both passed. The two new assertions reproduced at fix-2 and on the corresponding final overlay. The original 34 and first two follow-up failures still reproduced. All nine current files passed. The [Unit aggregate](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49190884281/job/151336720201) passed and verifyTestShards accepted 15,939 tests in 465 files against the merge SHA after verification of the plan and all six artifact digests. The table above retains its project, path and shard assignments. The built tooltip file now passes 126 tests and the source tooltip file 139. Both exercise the trusted slot event, original button and newly attached span while the bubble remains painted.
+
+Each required Mutation job passed 4,333 initial tests. The historic phase and main plans retain the same 11 selectors for the five feature files. There were no survivors, timeouts, zero-mutant entries or equivalent records.
+
+| Job order | Mutation job | Mutants | Compile errors |
+| --- | --- | --- | --- |
+| 1 | [151325665108](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49190884281/job/151325665108) | 47 | 8 |
+| 2 | [151325665071](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49190884281/job/151325665071) | 40 | 17 |
+| 3 | [151325665058](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49190884281/job/151325665058) | 74 | 26 |
+| 4 | [151325665086](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49190884281/job/151325665086) | 38 | 11 |
+| 5 | [151325665072](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49190884281/job/151325665072) | 18 | 4 |
+| 6 | [151325665029](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49190884281/job/151325665029) | 17 | 10 |
+| 7 | [151325665123](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49190884281/job/151325665123) | 42 | 3 |
