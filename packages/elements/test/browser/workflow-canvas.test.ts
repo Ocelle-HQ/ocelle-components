@@ -4404,3 +4404,36 @@ describe("workflow canvas keyboard outline clearance", () => {
     expect(strokes, "no pixel across the width of a keyboard ring is obscured by a neighboring control").toEqual([]);
   });
 });
+
+describe("workflow canvas keyboard scroll clearance", () => {
+  it.each(["default", "larger"] as const)("keeps the %s ring in the viewport on native Tab to the footer", async (profile) => {
+    const { page, finish } = await mount();
+    const canvas = page.locator("#canvas");
+    await canvas.evaluate(async (element: OcelleWorkflowCanvas, larger) => {
+      const sheet = new CSSStyleSheet();
+      const tokens = larger ? "--ocelle-focus-width: 5px; --ocelle-focus-offset: 3px;" : "";
+      sheet.replaceSync(`#host { padding-block-start: 0.3px; } #canvas { ${tokens} }`);
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      await element.updateComplete;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => { resolve(); })));
+    }, profile === "larger");
+    const follow = canvas.getByRole("button", { name: /^Follow Publish / });
+    const height = await follow.evaluate((button) => Math.floor(button.getBoundingClientRect().bottom) - 8);
+    await page.setViewportSize({ width: 900, height });
+    await canvas.getByRole("button", { name: /^Follow Revise / }).evaluate((control: HTMLButtonElement) => {
+      control.focus({ preventScroll: true });
+    });
+    expect(await follow.evaluate((control) => control.getBoundingClientRect().bottom > innerHeight)).toBe(true);
+    await page.keyboard.press("Shift+Tab");
+    const result = await follow.evaluate((button) => {
+      const style = getComputedStyle(button);
+      const outset = Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
+      const bottom = button.getBoundingClientRect().bottom;
+      return { visible: button.matches(":focus-visible"), borderFits: bottom <= innerHeight, ringFits: bottom + outset <= innerHeight };
+    });
+    expect(await requests(page)).toEqual([]);
+    expect(await finish()).toEqual(clean);
+    expect(result, "the native scroll reveals the complete outline instead of only the button border")
+      .toEqual({ visible: true, borderFits: true, ringFits: true });
+  });
+});
