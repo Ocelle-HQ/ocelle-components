@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-plan-squad"
   name: "Adversarial Plan Squad"
-  version: "1.0.0"
+  version: "1.1.0"
   author: "Ocelle-HQ"
   description: "Adversarial review of spec and plan after the plan phase: four lenses in parallel, refute, operator forks, fix and verify; then fresh-eyes rounds on the fixes until one confirms nothing (at most three rounds)"
 
@@ -130,7 +130,7 @@ steps:
 
   - id: final-status
     type: shell
-    run: ".specify/extensions/squad/scripts/status.sh"
+    run: ".specify/extensions/squad/scripts/status.sh --final"
     output_format: json
 
 outputs:
