@@ -449,6 +449,7 @@ export class OcelleWorkflowCanvas extends LitElement {
       }
 
       .control {
+        scroll-margin: calc(var(--ocelle-focus-offset) + var(--ocelle-focus-width) + var(--ocelle-border-width));
         box-sizing: border-box;
         min-inline-size: var(--ocelle-target-min);
         min-block-size: var(--ocelle-target-min);

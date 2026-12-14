@@ -92,6 +92,36 @@ describe("Canvas path proof limits", () => {
   });
 });
 
+describe("Canvas live SVG transforms", () => {
+  it.each(["clipPath", "path"] as const)("checks the transform on the %s independently", (site) => {
+    const surface = document.createElementNS(svg, "svg");
+    const clip = document.createElementNS(svg, "clipPath");
+    const path = document.createElementNS(svg, "path");
+    clip.id = "canvas-transform";
+    path.setAttribute("d", square);
+    clip.append(path);
+    surface.append(clip);
+    document.body.append(surface);
+    try {
+      const target = site === "clipPath" ? clip : path;
+      const reference = "url(#canvas-transform)";
+      expect(read(reference).contains(inset)).toBe(true);
+      // The square becomes a diamond. Its diagonal products cancel only if added.
+      target.setAttribute("transform", "matrix(1 1 -1 1 100 0)");
+      const diamond = read(reference);
+      expect(diamond.contains({ left: 90, top: 90, right: 110, bottom: 110 })).toBe(true);
+      expect(diamond.contains(inset)).toBe(false);
+      target.style.translate = "5px";
+      expect(read(reference).kind).toBe("unverified");
+      target.style.removeProperty("translate");
+      path.replaceWith(document.createElementNS(svg, "text"));
+      expect(read(reference).kind).toBe("unverified");
+    } finally {
+      surface.remove();
+    }
+  });
+});
+
 describe("Canvas SVG geometry before browser normalization", () => {
   function shape(tag: string, properties: Record<string, string>) {
     return readCanvasSvgPath(document.createElementNS(svg, tag), (key) => properties[key] ?? "");
