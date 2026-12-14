@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import { OcelleWorkflowCanvas } from "../src/ocelle-workflow-canvas.ts";
-import { canvasControlOutline, canvasRevealViewport } from "../src/workflow-canvas-viewport.ts";
+import { canvasClipping, canvasControlOutline, canvasRevealViewport } from "../src/workflow-canvas-viewport.ts";
 import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry, WorkflowCanvasMode, WorkflowCanvasViewportRequestDetail } from "../src/workflow-canvas-types.ts";
 import { inProcessDriver } from "./in-process.ts";
 
@@ -508,7 +508,7 @@ function revealSurface(path: string) {
     };
   };
   const painted = (x: number, y: number) => document.elementFromPoint(box.left + x, box.top + y) === map;
-  return { host, box, place, painted };
+  return { host, pane, map, face, action, box, place, painted };
 }
 
 it("takes the first usable Reveal seed before sampling the custom fill", () => {
@@ -605,4 +605,108 @@ it.each([
   const tolerance = exposed ? 1 : 0.01;
   expect(Math.abs(projected.x - expected.x)).toBeLessThan(tolerance);
   expect(Math.abs(projected.y - expected.y)).toBeLessThan(tolerance);
+});
+
+it("skips an unpainted midpoint between disconnected Reveal islands", () => {
+  // Two tiny islands share x=97. Their midpoint is empty, so placement
+  // should come from the large pocket centered on (310, 206).
+  const { place, painted } = revealSurface("M 90 190 H 104 V 194 H 90 Z M 90 214 H 104 V 218 H 90 Z M 160 167 H 460 V 245 H 160 Z");
+  expect([painted(97, 192), painted(97, 204), painted(97, 216)]).toEqual([true, false, true]);
+  expect([painted(238, 174), painted(382, 238)]).toEqual([true, true]);
+  const projected = place();
+  expect(projected.x).toBeCloseTo(310, 0);
+  expect(projected.y).toBeCloseTo(206, 0);
+});
+
+it.each([
+  { reference: "border-box", shift: 0 },
+  { reference: "stroke-box", shift: 0 },
+  { reference: "padding-box", shift: 12 },
+  { reference: "content-box", shift: 28 },
+  { reference: "fill-box", shift: 28 },
+  { reference: "margin-box", shift: -20 },
+])("positions the custom Reveal path relative to the $reference", ({ reference, shift }) => {
+  const { pane, map } = revealSurface("M 80 80 H 280 V 240 H 80 Z");
+  pane.style.cssText = "box-sizing:border-box;width:660px;height:340px;margin:20px;border:12px solid;padding:16px";
+  pane.style.clipPath = `path("M 80 80 H 280 V 240 H 80 Z") ${reference}`;
+  const border = pane.getBoundingClientRect();
+  const x = border.left + 80 + shift;
+  const y = border.top + 80 + shift;
+  const clipping = canvasClipping(map);
+  expect(getComputedStyle(pane).clipPath).toMatch(/^path\(/);
+  const hit = (left: number, top: number) => document.elementFromPoint(left, top) === map;
+  expect([hit(x - 4, y + 16), hit(x + 4, y + 16), hit(x + 16, y - 4)]).toEqual([false, true, false]);
+  expect(clipping.containsCustomOutline(new DOMRect(x + 4, y + 4, 144, 64))).toBe(true);
+  expect(clipping.containsCustomOutline(new DOMRect(x - 4, y + 4, 144, 64))).toBe(false);
+});
+
+it("limits the verified grayscale exception to enclosing HTML hosts", () => {
+  const { host, pane, map, action } = revealSurface("M 0 0 H 744 V 384 H 0 Z");
+  pane.style.clipPath = "none";
+  host.style.filter = "grayscale(1)";
+  expect(canvasClipping(map).hasCustomClip).toBe(false);
+  expect(canvasClipping(host).hasCustomClip).toBe(true);
+  map.style.filter = "grayscale(1)";
+  expect(canvasClipping(action).hasCustomClip).toBe(true);
+});
+
+it("keeps a polygon with an independent transform unverified", () => {
+  const { pane, map } = revealSurface("M 0 0 H 744 V 384 H 0 Z");
+  pane.style.clipPath = "polygon(0 0, 50% 0, 50% 100%, 0 100%)";
+  expect(canvasClipping(map).contours).toHaveLength(1);
+  pane.style.rotate = "3deg";
+  const clipping = canvasClipping(map);
+  expect(clipping.hasCustomClip).toBe(true);
+  expect(clipping.containsCustomOutline(new DOMRect(100, 100, 144, 64))).toBe(false);
+});
+
+it.each(["scaleX(1e-20)", "scaleY(1e-20)", "scaleX(1e20)", "scaleY(1e20)"])(
+  "rejects a polygon when repeated %s loses a finite positive scale", (transform) => {
+    const { pane, map } = revealSurface("M 0 0 H 744 V 384 H 0 Z");
+    pane.style.clipPath = "polygon(0 0, 50% 0, 50% 100%, 0 100%)";
+    // Each individual matrix is finite and positive. The product reaches
+    // 10^340 or 10^-340 on just one axis, outside the range of a double.
+    let child = pane;
+    for (let index = 0; index < 17; index += 1) {
+      const wrapper = document.createElement("div");
+      wrapper.style.transform = transform;
+      child.replaceWith(wrapper);
+      wrapper.append(child);
+      child = wrapper;
+    }
+    expect(canvasClipping(map).hasCustomClip).toBe(true);
+  },
+);
+
+it("accepts whitespace in focus token substitutions", () => {
+  const button = namedControl();
+  button.style.setProperty("--empty", " ");
+  button.style.setProperty("--ocelle-focus-offset", "var(--empty) .75px");
+  button.style.setProperty("--ocelle-focus-width", "var(--empty) 12.25px");
+  expect(getComputedStyle(button).getPropertyValue("--ocelle-focus-width")).toMatch(/^\s/);
+  expect(canvasControlOutline(button)).toEqual({ left: 74, top: 41, right: 326, bottom: 239 });
+});
+
+it("withholds an outline when scaling overflows its finite focus width", () => {
+  const button = namedControl();
+  button.style.setProperty("--ocelle-focus-width", `1${"0".repeat(308)}px`);
+  expect(canvasControlOutline(button)).toBeUndefined();
+});
+
+it("frames the map when a narrower host would round away the Reveal overhang", () => {
+  const { host, pane, face, map, action } = revealSurface("M 0 0 H 800 V 384 H 0 Z");
+  host.style.left = "616px";
+  host.style.width = "144px";
+  pane.style.width = "744px";
+  pane.style.marginLeft = "-600px";
+  face.setAttribute("x", "0");
+  // A subpixel excess is representable at the original x=16 but rounds
+  // away at the visible seed near x=688. The original ring must fit first.
+  action.style.setProperty("--ocelle-focus-width", "2.00000000000003px");
+  const button = action.getBoundingClientRect();
+  const clip = host.getBoundingClientRect();
+  expect(button.width + 2 * 4.00000000000003).toBeGreaterThan(clip.width);
+  const proposal = canvasRevealViewport({ x: 0, y: 0, scale: 1 }, map, action, undefined, [clip]);
+  expect(proposal?.x).toBeCloseTo(304, 8);
+  expect(proposal?.y).toBeCloseTo(104, 8);
 });
