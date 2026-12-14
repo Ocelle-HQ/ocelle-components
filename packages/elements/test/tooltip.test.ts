@@ -7,7 +7,7 @@ import { OcelleTooltip } from "../src/ocelle-tooltip.ts";
 import type { TooltipButton } from "../src/tooltip-button.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { eventually } from "./scenarios/dialog.ts";
-import { defineDialogStandIns, defineTooltipStandIns, page, readTooltipComposition, rest, standIns, start, tabFrom, tip, tooltipButtonInteractions, tooltipFixture, tooltipScenarios } from "./scenarios/tooltip.ts";
+import { defineDialogStandIns, defineTooltipStandIns, interruptedOpenings, page, readTooltipComposition, rest, standIns, start, tabFrom, tip, tooltipButtonInteractions, tooltipFixture, tooltipScenarios } from "./scenarios/tooltip.ts";
 import type { CompositionElement, TooltipComposition } from "./scenarios/tooltip.ts";
 
 // User Story 3's browser scenarios for `ocelle-tooltip`, in process on the element source (008 tasks.md T042): every
@@ -1337,6 +1337,11 @@ describe("ocelle-tooltip button interactions, in process (US3)", { timeout: 30_0
   });
 
   for (const { name, run, expected } of tooltipButtonInteractions) {
+    it(name, async () => {
+      expect(await run(driver)).toEqual(expected);
+    });
+  }
+  for (const { name, run, expected } of interruptedOpenings) {
     it(name, async () => {
       expect(await run(driver)).toEqual(expected);
     });
