@@ -4357,3 +4357,50 @@ describe("workflow canvas rectangular host effects in the strict-CSP aggregate",
     expect(await finish()).toEqual(clean);
   });
 });
+
+describe("workflow canvas keyboard outline clearance", () => {
+  it.each(["default", "larger"] as const)("paints every zoom dock stroke above adjacent controls with the %s outline", async (profile) => {
+    const { page, finish } = await mount();
+    const canvas = page.locator("#canvas");
+    await canvas.evaluate(async (element: OcelleWorkflowCanvas, larger) => {
+      const sheet = new CSSStyleSheet();
+      const tokens = larger ? "--ocelle-focus-width: 5px; --ocelle-focus-offset: 3px;" : "";
+      sheet.replaceSync(`#canvas { --ocelle-color-focus: rgb(180, 17, 233); ${tokens} }`);
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      await element.updateComplete;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => { resolve(); })));
+    }, profile === "larger");
+    const dock = canvas.getByRole("group", { name: zoomDockName, exact: true });
+    await page.getByRole("button", { name: "After canvas" }).focus();
+    const strokes = [];
+    for (const name of ["Zoom in", "Fit", "Zoom out"]) {
+      await page.keyboard.press("Shift+Tab");
+      const button = dock.getByRole("button", { name, exact: true });
+      const ring = await button.evaluate((control) => {
+        const { left, right, top, bottom } = control.getBoundingClientRect();
+        const style = getComputedStyle(control);
+        const width = Number.parseFloat(style.outlineWidth);
+        const offset = Number.parseFloat(style.outlineOffset);
+        const x = (left + right) / 2;
+        const y = (top + bottom) / 2;
+        const points = Array.from({ length: width }, (_, index) => {
+          const distance = offset + index + 0.5;
+          return [[x, top - distance], [right + distance, y], [x, bottom + distance], [left - distance, y]] as const;
+        });
+        return { visible: control.matches(":focus-visible"), width, offset, points };
+      });
+      expect([ring.visible, ring.width, ring.offset], `keyboard outline on ${name}`).toEqual(profile === "larger" ? [true, 5, 3] : [true, 3, 2]);
+      const image = PNG.sync.read(await page.screenshot());
+      for (const row of ring.points) {
+        for (const [x, y] of row) {
+          const start = (Math.floor(y) * image.width + Math.floor(x)) * 4;
+          const rgb = [...image.data.subarray(start, start + 3)];
+          if (rgb.join(",") !== "180,17,233") strokes.push({ name, x, y, rgb });
+        }
+      }
+    }
+    expect(await requests(page)).toEqual([]);
+    expect(await finish()).toEqual(clean);
+    expect(strokes, "no pixel across the width of a keyboard ring is obscured by a neighboring control").toEqual([]);
+  });
+});
