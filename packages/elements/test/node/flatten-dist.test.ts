@@ -74,7 +74,7 @@ describe("flattenDist on a migrated emit (contracts/component-inventory.md)", ()
     expect(readFileSync(join(root, "dist/ocelle-button.d.ts"), "utf8")).toBe(
       `import { Control } from "./control.js";\nexport declare class OcelleButton {\n    control: Control;\n}\n`,
     );
-    expect(result.rewritten).toEqual(["ocelle-button.d.ts", "ocelle-button.js"]);
+    expect(result.rewritten).toEqual(["components/atoms/ocelle-button/index.js", "ocelle-button.d.ts", "ocelle-button.js"]);
   });
 
   it("moves shared modules to their flat names and the source map with them, content untouched", () => {
@@ -94,7 +94,7 @@ describe("flattenDist on a migrated emit (contracts/component-inventory.md)", ()
       `import "./ocelle-button.js";\nexport { OcelleButton } from "./ocelle-button.js";\n`,
     );
     expect(readFileSync(join(root, "dist/components/atoms/ocelle-button/index.js"), "utf8")).toBe(
-      `export { OcelleButton } from "./ocelle-button.js";\n`,
+      `export { OcelleButton } from "../../../ocelle-button.js";\n`,
     );
     expect(readFileSync(join(root, "dist/browser/ocelle-elements.js"), "utf8")).toBe(`const bundle = true;\nexport {};\n`);
   });
