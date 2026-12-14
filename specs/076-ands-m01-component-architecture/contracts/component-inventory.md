@@ -1,6 +1,6 @@
 # Contract: component inventory (`packages/elements/architecture/`)
 
-Two artifacts, one authority split: generated facts are derived; authored intent lives beside them. A third committed artifact, `packages/elements/architecture/public-api-baseline.json` — each entry module's pre-migration export surface (what `dist/<tag>.js` exports today: the classes plus the module's non-`@internal` public types) — is the frozen type-surface authority for R-05/R7 (the CEM lacks the 7 root-barrel types and the root barrel drops 2 of the canvas module's 11 public types, so neither covers the full surface alone); it is baseline evidence, regenerated only with an operator-visible diff.
+Two artifacts, one authority split: generated facts are derived; authored intent lives beside them. A third committed artifact, `packages/elements/architecture/public-api-baseline.json` — each entry module's pre-migration declaration surface (its sources and `.d.ts` export today: the classes plus the module's non-`@internal` public types; type exports are erased from the JS emit, so the runtime `dist/` surface cannot carry them) — is the frozen type-surface authority for R-05/R7 (the CEM lacks the 7 root-barrel types and the root barrel drops 2 of the canvas module's 11 public types, so neither covers the full surface alone); it is baseline evidence, generated deterministically from the pre-migration tree by `pnpm --filter @ocelle/elements run architecture:baseline` (`packages/elements/scripts/public-api-baseline.ts`, R-12 step 1) and regenerated only with an operator-visible diff.
 
 ## `inventory.json` (generated)
 
@@ -34,7 +34,7 @@ Invariants the gate checks (R8): every exported element exactly once; every trac
 
 ## `rationale.md` (authored)
 
-One short entry per judgement call: ambiguous classifications, compound families, justified same-layer edges, files kept shared despite a single-looking owner, Storybook-workspace compositions, and known rule conflicts pending governance escalation (the overlay→icon edge, R-03). Each entry names the component(s), the decision and the reason; the gate does not parse it, the review does. Historical mission evidence is never rewritten to match (issue #151).
+One short entry per judgement call: ambiguous classifications, compound families, justified same-layer edges, files kept shared despite a single-looking owner, Storybook-workspace compositions, and known rule conflicts pending governance escalation (the overlay→icon edge and the three component→component `@internal` member imports, R-03). Each entry names the component(s), the decision and the reason; the gate does not parse it, the review does. Historical mission evidence is never rewritten to match (issue #151).
 
 ## Ownership of the artifacts
 

@@ -81,13 +81,14 @@ packages/elements/
 │   └── browser.ts                              # imports ./index.ts (unchanged)
 ├── architecture/
 │   ├── inventory.json                          # generated: elements, layers, files, edges
-│   ├── public-api-baseline.json                # committed: pre-migration per-module export surfaces (R-05/R7 authority)
+│   ├── public-api-baseline.json                # committed: pre-migration per-module declaration surfaces (R-05/R7 authority)
 │   └── rationale.md                            # authored: ambiguous calls, families, same-layer, known conflicts
 ├── test/                                       # shared drivers, fixtures, node/build/browser
 │                                               # and browser-file suites (package-level, not owned)
 ├── scripts/
 │   ├── manifest.ts                             # recursive discovery + dist mapping (R-08)
-│   └── flatten-dist.ts                         # new: nested emit → flat dist (R-02)
+│   ├── flatten-dist.ts                         # new: nested emit → flat dist (R-02)
+│   └── public-api-baseline.ts                  # new: declaration-surface baseline generator (R-05)
 ├── custom-elements.json                        # regenerated, semantically identical
 ├── custom-elements-manifest.config.mjs         # discovery config kept in step
 ├── tsconfig.json                               # excludes **/*.stories.ts from emit

@@ -2,7 +2,7 @@
 
 ## Component barrel (`src/components/<layer>/<tag>/index.ts`)
 
-Exports exactly the component's public member set as it is exported today: the CEM-declared element class plus the component's public types from the frozen pre-migration per-module export-surface baseline (R-05; the CEM lacks the 7 root-barrel types and the root barrel re-exports only 9 of the canvas module's 11 public types, so the committed baseline `architecture/public-api-baseline.json` — what `dist/<tag>.js` exports today — is the type-surface authority). Nothing else:
+Exports exactly the component's public member set as it is exported today: the CEM-declared element class plus the component's public types from the frozen pre-migration per-module declaration-surface baseline (R-05; the CEM lacks the 7 root-barrel types and the root barrel re-exports only 9 of the canvas module's 11 public types, so the committed baseline `architecture/public-api-baseline.json` — the module's pre-migration declaration surface, what its sources and `.d.ts` export today (the classes plus the non-`@internal` public types; type exports are erased from the JS emit and `@internal` exports are never baseline or barrel members), generated deterministically by `pnpm --filter @ocelle/elements run architecture:baseline` — is the type-surface authority). Nothing else:
 
 - no internal helpers, no `define` plumbing, no stylesheet import unless a consumer-visible contract needs it (styles are imported by the implementation module, not the barrel, unless today's public entry already does);
 - no re-export of another component's members (cross-component use goes through the target's barrel only, and only for declared edges, R-04/R-05);
