@@ -1321,9 +1321,18 @@ describe("ocelle-tooltip button interactions, in process (US3)", { timeout: 30_0
     late.addEventListener("pointerover", (event) => {
       arrivals.push(event.isTrusted && event.target === files && !late.isConnected && !files.isConnected);
     });
-    await driver.inputHover("files");
+    // A disconnected showPopover throws InvalidStateError before it can emit beforetoggle.
+    const errors: string[] = [];
+    const recordError = (event: ErrorEvent) => { errors.push(event.message); };
+    window.addEventListener("error", recordError);
+    try {
+      await driver.inputHover("files");
+    } finally {
+      window.removeEventListener("error", recordError);
+    }
     expect(arrivals).toEqual([true]);
     expect(slot.assignedElements()[0]).toBe(files);
+    expect(errors, "late delivery must not attempt to open a disconnected popover").toEqual([]);
     expect(transitions, "late delivery must not evict the current owner").toEqual(["current open"]);
     expect((await owner()).tooltip?.bubble.painted).toBe(true);
 
