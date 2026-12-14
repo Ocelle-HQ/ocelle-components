@@ -57,8 +57,8 @@ const specifier = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])(\.[^"']*)\2/g;
  * module graph (`src/components/<layer>/<tag>/<tag>.ts` → `dist/<tag>.js`; shared keeps `dist/<name>.js`) — so a
  * specifier resolves through the old location to the new flat target deterministically.
  */
-export function flattenDist(pkgRoot: string): FlattenResult {
-  const dist = join(pkgRoot, "dist");
+export function flattenDist(pkgRoot: string, distDir?: string): FlattenResult {
+  const dist = distDir ?? join(pkgRoot, "dist");
   const moves = new Map<string, string>();
   if (existsSync(dist)) {
     for (const rel of nestedFiles(dist)) {
