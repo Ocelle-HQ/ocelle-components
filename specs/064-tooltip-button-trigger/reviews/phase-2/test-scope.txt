@@ -1,0 +1,9 @@
+packages/elements/test/browser/tooltip.test.ts
+packages/elements/test/browser/tooltip.touch.test.ts
+packages/elements/test/entry-button.test.ts
+packages/elements/test/entry-tooltip.test.ts
+packages/elements/test/tooltip-no-popover.test.ts
+packages/elements/test/tooltip-upgrade-button-first.test.ts
+packages/elements/test/tooltip-upgrade.test.ts
+packages/elements/test/tooltip.test.ts
+packages/elements/test/tooltip.touch.test.ts
