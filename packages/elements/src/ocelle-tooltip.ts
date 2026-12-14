@@ -401,7 +401,11 @@ export class OcelleTooltip extends LitElement {
   /** A new trigger hides the bubble and releases the former trigger's description. */
   #onSlotchange(event: Event): void {
     const first = (event.target as HTMLSlotElement).assignedElements()[0] as HTMLElement | undefined;
-    if (first === this.#trigger) return;
+    if (first === this.#trigger) {
+      // A refresh while another child was first may have released this button before slot delivery.
+      if (first?.localName === "ocelle-button" && this.#unwatchButton === undefined) this.#describe();
+      return;
+    }
     this.#hide();
     if (this.#trigger?.localName === "ocelle-button") this.#undescribe(this.#trigger);
     else this.#unlink(this.#trigger);
