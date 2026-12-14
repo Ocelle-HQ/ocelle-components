@@ -7778,6 +7778,7 @@ describe("workflow canvas custom clipping retained evidence", () => {
       frame.append(canvas);
       await Promise.resolve();
       expect(measure).not.toHaveBeenCalled();
+      expect(face.inert, "the old subscription cannot change action eligibility after reconnect").toBe(false);
       await settle(canvas);
       expect(measure).toHaveBeenCalled();
       expect(face.inert).toBe(true);

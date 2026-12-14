@@ -1,0 +1,29 @@
+# The only new non-suite input under test/ is browser/workflow-canvas-clipping-benchmark.ts.
+# This standalone CLI runs under import.meta.main for T027. No suite imports it.
+# It consumes the unchanged browser server and packaged fixtures. No shared helper changed.
+# The runner also selects every changed suite. Keep all related consumers across both phases.
+packages/elements/test/workflow-canvas.test.ts
+packages/elements/test/workflow-canvas.touch.test.ts
+packages/elements/test/workflow-canvas-clip-geometry.test.ts
+packages/elements/test/workflow-canvas-clip-proof.test.ts
+packages/elements/test/workflow-canvas-custom-clip.test.ts
+packages/elements/test/workflow-canvas-fit-geometry.test.ts
+packages/elements/test/workflow-canvas-graph.test.ts
+packages/elements/test/workflow-canvas-grid.test.ts
+packages/elements/test/workflow-canvas-navigation.test.ts
+packages/elements/test/workflow-canvas-viewport.test.ts
+# Packaged Canvas, Studio and the Step Indicator registration checks using the Canvas fixtures.
+packages/elements/test/browser/workflow-canvas.test.ts
+packages/elements/test/browser/workflow-studio.test.ts
+packages/elements/test/browser/step-indicator.test.ts
+# Package surface and documentation.
+packages/elements/test/exports.test.ts
+packages/elements/test/node/manifest.test.ts
+packages/elements/test/node/readme.test.ts
+# Storybook journeys, Studio change lists and software delivery.
+storybook/test/integration/change-list-plan.test.ts
+storybook/test/integration/change-list-upgrade.test.ts
+storybook/test/integration/workflow-canvas-software-delivery.test.ts
+storybook/test/integration/workflow-studio.test.ts
+storybook/test/unit/browser/workflow-canvas-software-delivery.test.ts
+storybook/test/unit/browser/workflow-studio.test.ts
