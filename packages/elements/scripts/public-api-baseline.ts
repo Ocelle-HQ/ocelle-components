@@ -1,11 +1,13 @@
 // The declaration-surface baseline generator (076 R-05, T005): each entry module's classes plus non-`@internal`
 // public types as its sources and `.d.ts` declare them today, cross-checked against the emitted declarations, and
 // serialised deterministically (modules sorted by path, type names sorted, no timestamp) so regeneration is
-// byte-stable for an unchanged tree. The type exports are erased from the JS emit, so the runtime `dist/<tag>.js`
-// surface cannot carry them; the CEM lacks the 7 root-barrel types; this baseline is the type-surface authority for
-// R-05/R7 (contracts/component-inventory.md, contracts/barrel-api.md). `node scripts/public-api-baseline.ts` (the
-// package's `architecture:baseline` script) writes packages/elements/architecture/public-api-baseline.json from the
-// repository root; the file is frozen mission-base evidence (IR-003).
+// byte-stable for an unchanged tree; entry modules are the flat `src/ocelle-*.ts` pattern unioned with
+// `src/components/**/<tag>.ts` (076 R-08), recorded under their pre-migration flat paths. The type exports are
+// erased from the JS emit, so the runtime `dist/<tag>.js` surface cannot carry them; the CEM lacks the 7
+// root-barrel types; this baseline is the type-surface authority for R-05/R7 (contracts/component-inventory.md,
+// contracts/barrel-api.md). `node scripts/public-api-baseline.ts` (the package's `architecture:baseline` script)
+// writes packages/elements/architecture/public-api-baseline.json from the repository root; the file is frozen
+// mission-base evidence (IR-003).
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -133,11 +135,38 @@ function declaredNames(file: ts.SourceFile): Set<string> {
   return names;
 }
 
+/** One entry module: the name the baseline records it under and the source file it is read from. */
+interface EntryModule {
+  readonly name: string;
+  readonly source: string;
+}
+
+/**
+ * The entry modules of `src` (076 R-08): the flat `src/ocelle-*.ts` pattern unioned with `src/components/<layer>/<tag>/<tag>.ts`,
+ * the same union as the manifest generator's element modules — flat first, nested after, each sorted, so a mixed tree
+ * stays discoverable and the order is deterministic.
+ */
+function entryModules(dir: string): EntryModule[] {
+  const flat = readdirSync(dir).filter((name) => element.test(name)).sort().map((name) => ({ name, source: join(dir, name) }));
+  const nested: EntryModule[] = [];
+  if (existsSync(join(dir, "components"))) {
+    const walk = (relativePath: string): void => {
+      for (const entry of readdirSync(join(dir, relativePath), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+        const path = relativePath === "" ? entry.name : `${relativePath}/${entry.name}`;
+        if (entry.isDirectory()) walk(path);
+        else if (entry.isFile() && element.test(entry.name)) nested.push({ name: entry.name, source: join(dir, path) });
+      }
+    };
+    walk("components");
+  }
+  return [...flat, ...nested];
+}
+
 /** One entry module's baseline row, after its `.d.ts` cross-check. */
-function baselineModule(pkg: string, name: string): BaselineModule {
-  const module = `src/${name}`;
-  const declarationPath = `dist/${name.replace(/\.ts$/, "")}.d.ts`;
-  const file = parse(join(pkg, module));
+function baselineModule(pkg: string, entry: EntryModule): BaselineModule {
+  const module = `src/${entry.name}`;
+  const declarationPath = `dist/${entry.name.replace(/\.ts$/, "")}.d.ts`;
+  const file = parse(entry.source);
   const className = [...declarations(file).entries()].find(([, declaration]) => declaration.kind === "class")?.[0];
   if (className === undefined) throw new Error(`${module} exports no class`);
   const publicTypes = new Set(
@@ -166,13 +195,13 @@ function baselineModule(pkg: string, name: string): BaselineModule {
   return { module, class: className, publicTypes: [...publicTypes].sort() };
 }
 
-/** The baseline of every entry module under `root` (the repository root), sorted by source path. */
+/** The baseline of every entry module under `root` (the repository root), sorted by module path. */
 export function generate(root: string): Baseline {
   sources.clear();
   const pkg = join(root, packageDir);
-  const names = readdirSync(join(pkg, "src")).filter((name) => element.test(name)).sort();
-  if (names.length === 0) throw new Error(`no element module ${packageDir}/src/ocelle-*.ts under ${root}`);
-  return { version: 1, modules: names.map((name) => baselineModule(pkg, name)) };
+  const entries = entryModules(join(pkg, "src"));
+  if (entries.length === 0) throw new Error(`no element module under ${packageDir}/src (src/ocelle-*.ts or src/components/**/<tag>.ts) under ${root}`);
+  return { version: 1, modules: entries.map((entry) => baselineModule(pkg, entry)).sort((a, b) => (a.module < b.module ? -1 : a.module > b.module ? 1 : 0)) };
 }
 
 /** The baseline as the committed file's bytes. */

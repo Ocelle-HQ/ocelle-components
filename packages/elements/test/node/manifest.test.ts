@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -2268,10 +2268,20 @@ function defineCall(text: string): { tag: string; name: string } | undefined {
 // specs/045-manifest-dist-paths FR-001, FR-002, FR-004, FR-005, FR-006; SC-001: the repository's manifest names the
 // shipped modules.
 describe("generate(root) on the repository's element source: shipped paths and definition exports (specs/045-manifest-dist-paths)", () => {
+  /** The source file a shipped `dist/<name>.js` path names: the flat `src/<name>.ts`, a shared `src/shared/<name>.ts`, or a moved `src/components/<layer>/<name>/<name>.ts` (076 R-08). */
   const sourceFile = (shipped: string): string => {
     const name = shipped.replace(/^dist\//, "").replace(/\.js$/, "");
-    const flat = join(repo, "packages/elements", `src/${name}.ts`);
-    return existsSync(flat) ? flat : join(repo, "packages/elements", `src/shared/${name}.ts`);
+    const src = join(repo, "packages/elements", "src");
+    const flat = join(src, `${name}.ts`);
+    const shared = join(src, "shared", `${name}.ts`);
+    if (existsSync(flat)) return flat;
+    if (existsSync(shared)) return shared;
+    const components = join(src, "components");
+    if (existsSync(components)) for (const layer of readdirSync(components)) {
+      const nested = join(components, layer, name, `${name}.ts`);
+      if (existsSync(nested)) return nested;
+    }
+    return shared;
   };
 
   it("lists 53 modules whose every path and every module reference is a dist/*.js with an existing src/*.ts", async () => {
