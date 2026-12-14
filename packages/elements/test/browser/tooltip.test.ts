@@ -513,6 +513,37 @@ describe("ocelle-button description ownership on the built tooltip under strict 
     });
   });
 
+  it("restores the same first button before slot delivery without hiding painted help", async () => {
+    await usingAggregate(async (opened) => {
+      const driver = await mountedComposition(opened, compositionMarkup(composedTooltip(composedButton())));
+      await pointAtTrigger(opened, driver, { trigger, tooltip }, true);
+      const before = await composition(driver);
+      expect(relationship(before)).toEqual(attached());
+      expect(semantics(before)).toEqual(expectedDescription(`${first} ${second} ${help}`));
+      await watch(driver);
+      await tooltipFixture(driver, { action: "returnBeforeSlot", tooltip, text: changedHelp });
+      const returned = await composition(driver);
+      expect(returned.tooltip?.slotEvents).toEqual([{ trusted: true, blocked: false, assigned: before.tooltip?.assigned }]);
+      expect(returned.tooltip?.bubble).toEqual({ open: true, painted: true, text: changedHelp });
+      expect(returned.trigger).toEqual(before.trigger);
+      expect(returned.native?.identity).toBe(before.native?.identity);
+      expect(relationship(returned)).toEqual(attached(changedHelp));
+      expect(returned.tooltip?.managed[0]?.identity).not.toBe(before.tooltip?.managed[0]?.identity);
+      expect(returned.native?.refs).toEqual([...before.authors, returned.tooltip?.managed[0]]);
+      expect(semantics(returned)).toEqual(expectedDescription(`${first} ${second} ${changedHelp}`));
+
+      await changedAttribute(driver, trigger, "href", "link-target.html");
+      const link = await composition(driver);
+      await changedAttribute(driver, trigger, "href", null);
+      const restored = await composition(driver);
+      expect(link.native?.refs).toEqual(before.authors);
+      expect(link.tooltip?.managed).toEqual([]);
+      expect(restored.tooltip?.slotEvents).toEqual(returned.tooltip?.slotEvents);
+      expect(restored.native?.refs).toEqual([...before.authors, restored.tooltip?.managed[0]]);
+      expect(semantics(restored)).toEqual(expectedDescription(`${first} ${second} ${changedHelp}`));
+    });
+  });
+
   it("keeps author-only link behavior and reattaches to the returned button without a new assignment", async () => {
     await usingAggregate(async (opened) => {
       const href = "link-target.html";

@@ -61,6 +61,7 @@ export type CompositionFixtureCommand =
   | { readonly action: "move"; readonly element: CompositionElement; readonly to: CompositionElement | null }
   | { readonly action: "attribute"; readonly element: CompositionElement; readonly name: string; readonly value: string | null }
   | { readonly action: "children"; readonly element: CompositionElement; readonly markup: string }
+  | { readonly action: "returnBeforeSlot"; readonly tooltip: CompositionElement; readonly text: string }
   | { readonly action: "watchSlot"; readonly tooltip: CompositionElement; readonly blockDelivery: boolean }
   | { readonly action: "unwatchSlot"; readonly tooltip: CompositionElement };
 
@@ -395,6 +396,15 @@ export function defineTooltipStandIns(): void {
         case "children":
           element(command.element).replaceChildren(...parse(command.markup));
           break;
+        case "returnBeforeSlot": {
+          const tooltip = element(command.tooltip);
+          const temporary = document.createElement("span");
+          // Queue the text refresh before the original button returns to first place, then let the real slot event run.
+          tooltip.setAttribute("text", command.text);
+          queueMicrotask(() => { temporary.remove(); });
+          tooltip.prepend(temporary);
+          break;
+        }
         case "watchSlot": {
           const tooltip = element(command.tooltip);
           const slot = slotOf(tooltip);
