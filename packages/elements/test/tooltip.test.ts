@@ -7,7 +7,7 @@ import { OcelleTooltip } from "../src/ocelle-tooltip.ts";
 import type { TooltipButton } from "../src/tooltip-button.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { eventually } from "./scenarios/dialog.ts";
-import { defineDialogStandIns, defineTooltipStandIns, readTooltipComposition, rest, standIns, tip, tooltipButtonInteractions, tooltipFixture, tooltipScenarios } from "./scenarios/tooltip.ts";
+import { defineDialogStandIns, defineTooltipStandIns, page, readTooltipComposition, rest, standIns, start, tabFrom, tip, tooltipButtonInteractions, tooltipFixture, tooltipScenarios } from "./scenarios/tooltip.ts";
 import type { CompositionElement, TooltipComposition } from "./scenarios/tooltip.ts";
 
 // User Story 3's browser scenarios for `ocelle-tooltip`, in process on the element source (008 tasks.md T042): every
@@ -1294,6 +1294,48 @@ describe("ocelle-tooltip live ownership guards", () => {
 });
 
 describe("ocelle-tooltip button interactions, in process (US3)", { timeout: 30_000 }, () => {
+  it("keeps the shown owner's Escape when a trusted pointerover reaches a detached tooltip", async () => {
+    const after = '<ocelle-tooltip id="late" text="Files"><button id="files">Files</button></ocelle-tooltip>';
+    await start(driver, page({ after }), "#files { --ocelle-tooltip-delay: 0ms; }");
+    const late = document.getElementById("late");
+    const files = document.getElementById("files");
+    const slot = late?.shadowRoot?.querySelector<HTMLSlotElement>("slot:not([name])");
+    const refused = late?.shadowRoot?.querySelector<HTMLElement>('[part="bubble"]');
+    const current = document.getElementById("tip")?.shadowRoot?.querySelector<HTMLElement>('[part="bubble"]');
+    if (!(late instanceof OcelleTooltip) || !(files instanceof HTMLButtonElement) || !slot || !refused || !current) {
+      throw new Error("Missing mounted tooltip or native trigger");
+    }
+    const transitions: string[] = [];
+    current.addEventListener("beforetoggle", (event) => { transitions.push(`current ${event.newState}`); });
+    refused.addEventListener("beforetoggle", (event) => { transitions.push(`late ${event.newState}`); });
+    const owner = () => readTooltipComposition(driver, { trigger: { id: "trg" }, tooltip: { id: "tip" } });
+    await tabFrom(driver);
+    const shown = await owner();
+    expect(shown.native?.focused).toBe(true);
+    expect(shown.tooltip?.bubble.painted).toBe(true);
+    expect(transitions).toEqual(["current open"]);
+
+    // The browser fixes the dispatch path before the target listener disconnects the still-assigned pair.
+    const arrivals: boolean[] = [];
+    files.addEventListener("pointerover", () => { late.remove(); }, { once: true });
+    late.addEventListener("pointerover", (event) => {
+      arrivals.push(event.isTrusted && event.target === files && !late.isConnected && !files.isConnected);
+    });
+    await driver.inputHover("files");
+    expect(arrivals).toEqual([true]);
+    expect(slot.assignedElements()[0]).toBe(files);
+    expect(transitions, "late delivery must not evict the current owner").toEqual(["current open"]);
+    expect((await owner()).tooltip?.bubble.painted).toBe(true);
+
+    await tip(driver, { op: "keys" });
+    await driver.inputPress("Escape");
+    expect(await tip(driver, { op: "keylog" })).toEqual([]);
+    expect(transitions).toEqual(["current open", "current closed"]);
+    const dismissed = await owner();
+    expect(dismissed.tooltip?.bubble.open).toBe(false);
+    expect(dismissed.native?.focused).toBe(true);
+  });
+
   for (const { name, run, expected } of tooltipButtonInteractions) {
     it(name, async () => {
       expect(await run(driver)).toEqual(expected);
