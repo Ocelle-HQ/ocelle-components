@@ -179,8 +179,10 @@ export class OcelleTooltip extends LitElement {
   declare disabled: boolean;
 
   /**
-   * Whether the text is the trigger's accessible description, for a text that adds to the trigger's name; supported
-   * only when the trigger is itself the focusable element. Reflected.
+   * Whether to append the text to the trigger's accessible description. Use this when the text adds to the
+   * trigger's name. Supports native controls, custom elements that take focus on the host, and a direct icon-only
+   * `ocelle-button` in button mode. The button applies the description to its inner native button. Link mode and
+   * other custom elements that take focus on an inner control do not support this option. Reflected.
    *
    * @default false
    */

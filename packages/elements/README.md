@@ -672,6 +672,9 @@ body.
 ```html
 <ocelle-tooltip text="Projects"><button aria-label="Projects"><ocelle-icon name="folder"></ocelle-icon></button></ocelle-tooltip>
 <ocelle-tooltip text="Saves a draft you can reopen later" describes><button>Save</button></ocelle-tooltip>
+<ocelle-tooltip text="Copies the current page address" describes>
+  <ocelle-button label="Copy link"><ocelle-icon slot="icon" name="copy"></ocelle-icon></ocelle-button>
+</ocelle-tooltip>
 ```
 
 `ocelle-tooltip` shows a short text in a bubble beside its trigger, the first element in its default slot, when the
@@ -681,7 +684,7 @@ pointer rests on the trigger or the trigger receives keyboard focus.
 - `placement` (attribute and property, reflected): `top` (the default), `bottom`, `start` or `end`, the side of the
   trigger the bubble is shown on, `start` and `end` in the tooltip's direction.
 - `disabled` (attribute and property, reflected): no bubble is shown.
-- `describes` (attribute and property, reflected): the text becomes the trigger's accessible description.
+- `describes` (attribute and property, reflected) adds the text to the trigger's accessible description.
 - Slots: the default slot holds the trigger; the `description` slot is the tooltip's own and is never rendered. Part:
   `bubble`. Events: none.
 
@@ -712,21 +715,26 @@ stylesheet the tooltip adopts, never to a `style` attribute.
 `--ocelle-tooltip-max-inline`. In forced colours the bubble has the `Canvas` ground, `CanvasText` text and a
 `CanvasText` border.
 
-**Accessibility.** The trigger carries its own accessible name: the tooltip never names it. The bubble only repeats or
-supplements what is available otherwise, so it never carries essential information; touch input shows no bubble,
-except on a text-field trigger, which shows it on any focus. Without `describes`, the bubble is hidden from assistive
-technology and the trigger gets no description from the tooltip: use it when the text repeats the trigger's name. Set
-`describes` when the text adds to the trigger's name. With `describes`, the tooltip adds one hidden `span` with
-`slot="description"` and `role="tooltip"` to its own children, its text set as text, and that span's id to the
-trigger's `aria-describedby`, keeping the ids the host put there; it puts both back when a re-render of the host's
-template removes them, and moves the id when the trigger is replaced. No id reference crosses a shadow root.
+**Accessibility.** Give the trigger its own accessible name. The tooltip never names it. Leave `describes` off
+when the bubble repeats the name. Set it when the text adds information, as in the “Copy link” example. The painted
+bubble stays hidden from assistive technology in both modes. Keep essential information available without the bubble.
 
-**Limits.** Triggers are buttons and links. A text field matches `:focus-visible` on any focus, so around one the
-bubble shows on focus however it arrives, by a click or a tap too. `describes` is supported only when the trigger is
-itself the focusable element (a native control, or a custom element focusable as its host): a custom element whose
-inner control takes focus cannot be described from outside its shadow root. On touch there is no hover, and a tap on a
-button or link does not give keyboard focus, so a tap shows no bubble. In an engine without the Popover API (below the
-engine floor) the tooltip shows nothing and throws nothing.
+For native controls and custom elements that take focus on the host, `describes` adds the ID of a hidden
+`<span slot="description" role="tooltip">` to the trigger's `aria-describedby`. The tooltip preserves existing IDs,
+restores its span and ID after a host re-render and moves the ID when the trigger changes. ID references stay
+within the same document or shadow root.
+
+For an icon-only `ocelle-button`, place the button directly inside the tooltip and give it a `label`. In button
+mode, the inner native button keeps its name. It appends the tooltip text once after any existing description.
+Turning off `describes` or clearing the tooltip text removes only that contribution. A disabled button retains the
+description while its bubble stays hidden. A busy button remains keyboard-focusable and can still show the bubble.
+
+**Limits.** Use a button or link as the trigger. In link mode, an enabled `ocelle-button` still shows the
+bubble on hover and keyboard focus, but the inner anchor keeps only its own description. Other custom elements
+that focus an inner control do not support `describes`.
+On touch screens, tapping a button or link shows no bubble. A text field matches `:focus-visible` on any focus,
+so it shows the bubble even after a click or tap. In an engine without the Popover API (below the engine floor)
+the tooltip shows nothing and throws nothing.
 
 #12's icon-only nav item: the link carries its name, and the bubble repeats it on hover and keyboard focus. #7's pill
 tag: the tooltip shows the full text only while the tag is ellipsised. Both render the tooltip inside their own shadow
