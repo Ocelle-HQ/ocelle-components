@@ -356,6 +356,59 @@ describe("ocelle-tooltip and native button description, in process (US1 and US2)
     expect([reconnected, replacementRead, transferred].map(authorState)).toEqual(Array.from({ length: 3 }, () => ({ raw: null, mirror: authoredIds })));
   });
 
+  it("restores the same first button before slot delivery without hiding painted help", async () => {
+    await driver.pointer([rest]);
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup())));
+    expect(await hoverButton()).toBe(true);
+    const before = await read();
+    expect(before.native?.refs).toEqual([...before.authors, ownedObject(before)]);
+    expect(axDescription(before)).toEqual(customButton(`${authored} ${tooltipText}`));
+    await watch(tooltip, false);
+    try {
+      const text = "Applies only to this project";
+      await tooltipFixture(driver, { action: "returnBeforeSlot", tooltip, text });
+      const returned = await read();
+      const assigned = [assignedNode(before)];
+      expect(returned.tooltip?.slotEvents).toEqual([{ trusted: true, blocked: false, assigned }]);
+      expect(returned.tooltip?.bubble).toEqual({ open: true, painted: true, text });
+      expect(returned.trigger).toEqual(before.trigger);
+      expect(returned.native?.identity).toBe(before.native?.identity);
+      expect(returned.tooltip?.managed).toMatchObject([{ connected: true, text, root: before.trigger.root }]);
+      expect(ownedObject(returned)?.identity).not.toBe(ownedObject(before)?.identity);
+      expect(returned.native?.refs).toEqual([...before.authors, ownedObject(returned)]);
+      expect(authorState(returned)).toEqual({ raw: null, mirror: authoredIds });
+      expect(axDescription(returned)).toEqual(customButton(`${authored} ${text}`));
+
+      await set(trigger, "href", "/release-settings");
+      const link = await read();
+      await set(trigger, "href", null);
+      const restored = await read();
+      expect(link.native?.refs).toEqual(before.authors);
+      expect(link.tooltip?.managed).toEqual([]);
+      expect(restored.tooltip?.slotEvents).toEqual(returned.tooltip?.slotEvents);
+      expect(restored.native?.refs).toEqual([...before.authors, ownedObject(restored)]);
+      expect(axDescription(restored)).toEqual(customButton(`${authored} ${text}`));
+    } finally {
+      await tooltipFixture(driver, { action: "unwatchSlot", tooltip });
+      await driver.pointer([rest]);
+    }
+  });
+
+  for (const [kind, markup] of [["native", `<button id="${buttonId}">Projects</button>`], ["ocelle-button", buttonMarkup()]] as const) {
+    it(`keeps the existing ${kind} description text node when only a later assignment changes`, async () => {
+      await driver.mount(fixture(authorMarkup + tooltipMarkup(markup + '<span id="later"></span>')));
+      const owner = document.getElementById(tooltipId);
+      const span = owner?.querySelector('span[slot="description"]');
+      const originalText = span?.firstChild;
+      expect(originalText).toBeInstanceOf(Text);
+      await watch(tooltip, false);
+      await set(exactElement("later"), "slot", "other");
+      const current = await read();
+      expect(current.tooltip?.slotEvents).toEqual([{ trusted: true, blocked: false, assigned: [assignedNode(current)] }]);
+      expect(owner?.querySelector('span[slot="description"]')?.firstChild).toBe(originalText);
+    });
+  }
+
   it("releases the old button on a reached refresh while another live direct trigger is first", async () => {
     const nextId = "composition-first-replacement";
     const nextTrigger = exactElement(nextId);
