@@ -1,0 +1,4 @@
+# History fold phase-1 of codex/56-tooltip-button-trigger: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/codex/56-tooltip-button-trigger, d92d311432c88c9d6e0f9089a5bad554ea85a8e5).
+c7fde29730f980a0e383b5371a5f42642ddfbdc1 f03f762e459a76a75635f0c7874f61b919ce8b8a
+b2fa5f493fc05161efb1d7e9a79713282da60b26 8fa407cdc05716a3dd2d1b670804c976fc6c013b
+d92d311432c88c9d6e0f9089a5bad554ea85a8e5 f0be3717cde94fd9e7dfd3124b954bfd7f198489
