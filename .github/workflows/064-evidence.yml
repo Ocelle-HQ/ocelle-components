@@ -1,34 +1,18 @@
-name: Tooltip ownership diagnostics
+name: Tooltip interaction phase verification
 on:
   push:
-    branches: ['ci/064-ownership-4841e2aa']
+    branches: ['ci/064-interaction-26ab75218']
 permissions:
   contents: read
 jobs:
-  ranges:
+  mutation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
-    strategy:
-      fail-fast: false
-      matrix:
-        range:
-          - ocelle-button.ts:609-614
-          - ocelle-button.ts:676-683
-          - ocelle-button.ts:684-688
-          - ocelle-button.ts:689-694
-          - ocelle-button.ts:695-700
-          - ocelle-tooltip.ts:431-441
-          - ocelle-tooltip.ts:442-447
-          - ocelle-tooltip.ts:448-452
-          - ocelle-tooltip.ts:454-460
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 4841e2aa33adb6dcf6dd8c98a2146d1c46350984
+          ref: 26ab7521806b0aec8c8e1a144d90b7d11c996c2a
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - env:
-          BASE: f99bd33fc892b8f51a118c80c3ef43ad9e4d18a6
-          RANGE: ${{ matrix.range }}
-        run: pnpm run gate:mutation -- --base "$BASE" --files "packages/elements/src/$RANGE"
+      - run: pnpm run gate:mutation -- --base 58aab468707645e0250b15894a4b7176a72cf90f
