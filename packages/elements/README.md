@@ -38,6 +38,7 @@ of the host's own.
 | Specifier | File | Defines |
 |---|---|---|
 | `@ocelle/elements` | `dist/index.js` | every element; for hosts with a bundler |
+| `@ocelle/elements/ocelle-anchored-popover.js` | `dist/ocelle-anchored-popover.js` | `ocelle-anchored-popover` only; for hosts with a bundler |
 | `@ocelle/elements/ocelle-icon.js` | `dist/ocelle-icon.js` | `ocelle-icon` only; for hosts with a bundler |
 | `@ocelle/elements/ocelle-brand-mark.js` | `dist/ocelle-brand-mark.js` | `ocelle-brand-mark` only; for hosts with a bundler |
 | `@ocelle/elements/ocelle-notice.js` | `dist/ocelle-notice.js` | `ocelle-notice` only; for hosts with a bundler |
@@ -671,6 +672,9 @@ body.
 ```html
 <ocelle-tooltip text="Projects"><button aria-label="Projects"><ocelle-icon name="folder"></ocelle-icon></button></ocelle-tooltip>
 <ocelle-tooltip text="Saves a draft you can reopen later" describes><button>Save</button></ocelle-tooltip>
+<ocelle-tooltip text="Copies the current page address" describes>
+  <ocelle-button label="Copy link"><ocelle-icon slot="icon" name="copy"></ocelle-icon></ocelle-button>
+</ocelle-tooltip>
 ```
 
 `ocelle-tooltip` shows a short text in a bubble beside its trigger, the first element in its default slot, when the
@@ -680,7 +684,7 @@ pointer rests on the trigger or the trigger receives keyboard focus.
 - `placement` (attribute and property, reflected): `top` (the default), `bottom`, `start` or `end`, the side of the
   trigger the bubble is shown on, `start` and `end` in the tooltip's direction.
 - `disabled` (attribute and property, reflected): no bubble is shown.
-- `describes` (attribute and property, reflected): the text becomes the trigger's accessible description.
+- `describes` (attribute and property, reflected) adds the text to the trigger's accessible description.
 - Slots: the default slot holds the trigger; the `description` slot is the tooltip's own and is never rendered. Part:
   `bubble`. Events: none.
 
@@ -715,17 +719,27 @@ stylesheet the tooltip adopts, never to a `style` attribute.
 supplements what is available otherwise, so it never carries essential information; touch input shows no bubble,
 except on a text-field trigger, which shows it on any focus. Without `describes`, the bubble is hidden from assistive
 technology and the trigger gets no description from the tooltip: use it when the text repeats the trigger's name. Set
-`describes` when the text adds to the trigger's name. With `describes`, the tooltip adds one hidden `span` with
-`slot="description"` and `role="tooltip"` to its own children, its text set as text, and that span's id to the
-trigger's `aria-describedby`, keeping the ids the host put there; it puts both back when a re-render of the host's
-template removes them, and moves the id when the trigger is replaced. No id reference crosses a shadow root.
+`describes` when the text adds to the trigger's name. The painted bubble stays hidden from assistive
+technology in both modes.
+
+For a trigger that takes focus itself (a native control or a custom element focusable as its host), `describes`
+adds one hidden `span` with `slot="description"` and `role="tooltip"` to the tooltip's own children. The tooltip
+sets the span's content as plain text and adds its ID to the trigger's `aria-describedby`, preserving the host's IDs.
+It restores both the span and its ID if a host re-render removes them and moves the ID when the trigger changes.
+No id reference crosses a shadow root.
+
+For an icon-only `ocelle-button`, place the button directly inside the tooltip and give it a `label`. In button
+mode, the inner native button keeps its name. It appends the tooltip text once after any existing description.
+Turning off `describes` or clearing the tooltip text removes only that contribution. A disabled button retains the
+description while its bubble stays hidden. A busy button remains keyboard-focusable and can still show the bubble.
 
 **Limits.** Triggers are buttons and links. A text field matches `:focus-visible` on any focus, so around one the
-bubble shows on focus however it arrives, by a click or a tap too. `describes` is supported only when the trigger is
-itself the focusable element (a native control, or a custom element focusable as its host): a custom element whose
-inner control takes focus cannot be described from outside its shadow root. On touch there is no hover, and a tap on a
-button or link does not give keyboard focus, so a tap shows no bubble. In an engine without the Popover API (below the
-engine floor) the tooltip shows nothing and throws nothing.
+bubble shows on focus however it arrives, by a click or a tap too.
+In link mode, an enabled `ocelle-button` still shows the bubble on hover and keyboard focus, but the inner anchor
+keeps only its own description. Other custom elements that focus an inner control do not support `describes`.
+
+On touch there is no hover, and a tap on a button or link does not give keyboard focus, so a tap shows no bubble.
+In an engine without the Popover API (below the engine floor) the tooltip shows nothing and throws nothing.
 
 #12's icon-only nav item: the link carries its name, and the bubble repeats it on hover and keyboard focus. #7's pill
 tag: the tooltip shows the full text only while the tag is ellipsised. Both render the tooltip inside their own shadow
@@ -737,6 +751,35 @@ html`<ocelle-tooltip text="Projects" placement="end"><a href="/projects" aria-la
 // inside ocelle-pill-tag's shadow root
 html`<ocelle-tooltip text="${this.text}" ?disabled=${!this.truncated}><button class="pill">${this.text}</button></ocelle-tooltip>`;
 ```
+
+## `ocelle-anchored-popover`
+
+Use `ocelle-anchored-popover` to put compact controls such as appearance settings or account actions in a nonmodal
+surface. Import `@ocelle/elements/ocelle-anchored-popover.js` to register it on its own. The package root also
+registers it and exports `OcelleAnchoredPopover`.
+
+```html
+<ocelle-anchored-popover label="Account actions" placement="above">
+  <span slot="trigger">AN</span>
+  <a href="/profile">Profile</a>
+  <button type="button">Sign out</button>
+</ocelle-anchored-popover>
+```
+
+- `label` names the native button. An absent or whitespace-only label disables it.
+- `placement` prefers `below` by default or `above` for a trigger near the bottom of the screen.
+- The `trigger` slot holds decorative content such as an icon or initials. The default slot holds controls in their
+  ordinary tab order. The `trigger` and `surface` parts style the button and panel respectively.
+- `close()` closes the panel. It safely does nothing before the first render or when already closed. If focus is
+  still inside, it returns to the enabled trigger without scrolling. Focus elsewhere stays where it is.
+
+Activating the button toggles the surface and updates its expanded state. Opening leaves focus in place. Tab and
+Shift+Tab move through the controls in native order. When either key moves focus to a regular page control outside
+the popover, the panel closes and that control keeps focus. Escape closes the panel from inside or from its trigger,
+unless a foreground overlay or the native action of clearing an editable, populated search field takes precedence.
+A pointer gesture that starts and ends outside dismisses the panel and lets the outside target receive its normal
+interaction. The host handles actions such as applying a preference and can then call `close()`. The element adds
+no custom events.
 
 ## `ocelle-section-header`
 

@@ -1,7 +1,15 @@
 # Spec Kit Flows Diary
 
+## 2026-12-14
+
+* The [second tooltip review](../../specs/064-tooltip-button-trigger/reviews/phase-2/round-2.md) found that reversing two popover operations invalidated an existing Mutation exception. A real hover over the focused button distinguished both forced branches. [The new run](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49225182127) passed without the exception.
+* Recurred (first: 2026-11-26). The [064 summary](runs/064-tooltip-button-trigger.md) shows a nested red checkpoint for both passing replays. Read the top-level status in the [first](../../specs/064-tooltip-button-trigger/reviews/phase-1/tdd-check.json) and [second](../../specs/064-tooltip-button-trigger/reviews/phase-2/tdd-check.json) receipts. Follow-up candidate, seen in at least three missions.
+
 ## 2026-12-13
 
+* Recurred (first: 2026-11-27). In mission 036 even the original base and scaffold conflicted after the prerequisite squash. A [second test-first series](../../specs/036-anchored-popover/reviews/main-integration.md) on main preserved the signed pilot and let all three phases replay with the existing checks.
+* A file-wide mock changed how Vitest reported a missing scaffold import in mission 046. Keep the import static and observe the inflater only inside the cases that measure it. The [phase 4 replay](../../specs/046-elements-mutation-dry-run/reviews/phase-4/round-1-fixes.md) then recognized the base and matched all 140 scaffold assertions.
+* Check the [uncut producer files](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49095629037) against the phase base as well as the [required shards](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49095603421). The uncut check classified 29 additional mutants at the same revision.
 * For op 061, the original two tests needed their original observer. The current checkout needed six files, including a separate Dialog control. Keep the signed historical scope separate from the current controls. [Round 2](../../ops/061-overlay-motion-test/reviews/phase-1/round-2.md)
 * Comparing with integrated main selected no plants. The [op 061 phase base](../../ops/061-overlay-motion-test/reviews/phase-1/plants.md) selected all 335. Record both comparisons when a prerequisite changes main.
 * Recurred (first: 2026-11-26). The [op 069 summary](runs/op-069-overlay-legacy-replay.md) reports a nested red status despite the [passing replay](../../ops/069-overlay-legacy-replay/reviews/phase-1/tdd-check.json). Follow-up candidate, seen in at least two missions.

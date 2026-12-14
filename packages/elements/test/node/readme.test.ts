@@ -822,6 +822,7 @@ const fragments = [
 /** The entry points (FR-002): specifier, file and what it defines, exactly, in the README's table. */
 const entryRows = [
   "| `@ocelle/elements` | `dist/index.js` | every element; for hosts with a bundler |",
+  "| `@ocelle/elements/ocelle-anchored-popover.js` | `dist/ocelle-anchored-popover.js` | `ocelle-anchored-popover` only; for hosts with a bundler |",
   "| `@ocelle/elements/ocelle-icon.js` | `dist/ocelle-icon.js` | `ocelle-icon` only; for hosts with a bundler |",
   "| `@ocelle/elements/ocelle-brand-mark.js` | `dist/ocelle-brand-mark.js` | `ocelle-brand-mark` only; for hosts with a bundler |",
   "| `@ocelle/elements/ocelle-notice.js` | `dist/ocelle-notice.js` | `ocelle-notice` only; for hosts with a bundler |",
@@ -1084,9 +1085,10 @@ describe("packages/elements/README.md", () => {
 
   it("lists exactly the entry points of package.json's exports in its Entry points table (FR-002)", () => {
     const manifest = JSON.parse(read("package.json")) as { exports?: Record<string, string> };
-    expect(tableRows(read("README.md"), "Entry points")).toStrictEqual(entryRows);
+    expect(tableRows(read("README.md"), "Entry points"), "the entry table covers the popover alongside the existing exports").toStrictEqual(entryRows);
     expect(Object.keys(manifest.exports ?? {})).toEqual([
       ".",
+      "./ocelle-anchored-popover.js",
       "./ocelle-icon.js",
       "./ocelle-brand-mark.js",
       "./ocelle-notice.js",
@@ -1665,7 +1667,7 @@ const tooltipFragments = [
   "`text` (attribute and property): the bubble's plain text; an empty text shows no bubble",
   "`placement` (attribute and property, reflected): `top` (the default), `bottom`, `start` or `end`, the side of the trigger the bubble is shown on, `start` and `end` in the tooltip's direction",
   "`disabled` (attribute and property, reflected): no bubble is shown",
-  "`describes` (attribute and property, reflected): the text becomes the trigger's accessible description",
+  "`describes` (attribute and property, reflected) adds the text to the trigger's accessible description",
   "Slots: the default slot holds the trigger; the `description` slot is the tooltip's own and is never rendered. Part: `bubble`. Events: none",
   "The host is `display: contents`, so wrapping a trigger leaves the trigger's box unchanged",
   // show and hide
@@ -1686,10 +1688,13 @@ const tooltipFragments = [
   "The trigger carries its own accessible name: the tooltip never names it. The bubble only repeats or supplements what is available otherwise, so it never carries essential information; touch input shows no bubble, except on a text-field trigger, which shows it on any focus",
   "Without `describes`, the bubble is hidden from assistive technology and the trigger gets no description from the tooltip: use it when the text repeats the trigger's name",
   "Set `describes` when the text adds to the trigger's name",
-  "With `describes`, the tooltip adds one hidden `span` with `slot=\"description\"` and `role=\"tooltip\"` to its own children, its text set as text, and that span's id to the trigger's `aria-describedby`, keeping the ids the host put there; it puts both back when a re-render of the host's template removes them, and moves the id when the trigger is replaced",
+  "For a trigger that takes focus itself (a native control or a custom element focusable as its host), `describes` adds one hidden `span` with `slot=\"description\"` and `role=\"tooltip\"` to the tooltip's own children.",
+  "The tooltip sets the span's content as plain text and adds its ID to the trigger's `aria-describedby`, preserving the host's IDs.",
+  "It restores both the span and its ID if a host re-render removes them and moves the ID when the trigger changes.",
+  "No id reference crosses a shadow root.",
   // the stated limits
   "Triggers are buttons and links. A text field matches `:focus-visible` on any focus, so around one the bubble shows on focus however it arrives, by a click or a tap too",
-  "`describes` is supported only when the trigger is itself the focusable element (a native control, or a custom element focusable as its host): a custom element whose inner control takes focus cannot be described from outside its shadow root",
+  "Other custom elements that focus an inner control do not support `describes`.",
   "On touch there is no hover, and a tap on a button or link does not give keyboard focus, so a tap shows no bubble",
   "In an engine without the Popover API (below the engine floor) the tooltip shows nothing and throws nothing",
   // #7's and #12's usage
@@ -1705,6 +1710,18 @@ describe("packages/elements/README.md: ocelle-tooltip (008)", () => {
 
   it.each(tooltipFragments)("states: %s", (fragment) => {
     expect(readme).toContain(flat(fragment));
+  });
+
+  it("shows a named icon-only button and explains when its inner control receives supplemental help", () => {
+    const section = flat(/^## `ocelle-tooltip`\n([\s\S]*?)(?=^## )/m.exec(text)?.[1] ?? "");
+    expect(section).toContain('<ocelle-tooltip text="Copies the current page address" describes> <ocelle-button label="Copy link"><ocelle-icon slot="icon" name="copy"></ocelle-icon></ocelle-button> </ocelle-tooltip>');
+    expect(section).toContain("The painted bubble stays hidden from assistive technology in both modes.");
+    expect(section).toContain("For an icon-only `ocelle-button`, place the button directly inside the tooltip and give it a `label`.");
+    expect(section).toContain("In button mode, the inner native button keeps its name. It appends the tooltip text once after any existing description.");
+    expect(section).toContain("Turning off `describes` or clearing the tooltip text removes only that contribution.");
+    expect(section).toContain("A disabled button retains the description while its bubble stays hidden.");
+    expect(section).toContain("A busy button remains keyboard-focusable and can still show the bubble.");
+    expect(section).toContain("In link mode, an enabled `ocelle-button` still shows the bubble on hover and keyboard focus, but the inner anchor keeps only its own description.");
   });
 
   it("names ocelle-tooltip in its intro, before the first section", () => {
@@ -2057,6 +2074,21 @@ describe("packages/elements/README.md overview (014 T110)", () => {
 
   it("points to the examples of each use", () => {
     expect(overview).toContain("Examples shows each selection and input element built into a screen");
+  });
+});
+
+describe("the anchored popover documentation", () => {
+  it("explains the named trigger, positioning, surface and host close API", () => {
+    const section = flat(read("README.md").split(/^## `ocelle-anchored-popover`$/m)[1]?.split(/^## /m)[0] ?? "").toLowerCase();
+    const required = ["nonmodal", "`label`", "`placement`", "`below`", "`above`", "`trigger`", "default slot", "`surface`", "`close()`", "focus"];
+    expect(required.filter((part) => !section.includes(part)), "missing popover API documentation").toEqual([]);
+  });
+
+  it("records the anchored popover and its standalone entry as a minor addition", () => {
+    const unreleased = /^## Unreleased\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(read("CHANGELOG.md"))?.[1] ?? "";
+    const paragraphs = unreleased.split(/\n\s*\n/).map(flat);
+    expect(paragraphs.some((paragraph) => paragraph.includes("`ocelle-anchored-popover`") &&
+      paragraph.includes("`@ocelle/elements/ocelle-anchored-popover.js`") && /\bminor\b/i.test(paragraph))).toBe(true);
   });
 });
 

@@ -413,6 +413,117 @@
       ]
     },
     {
+      "path": "dist/ocelle-anchored-popover.js",
+      "kind": "javascript-module",
+      "exports": [
+        {
+          "name": "OcelleAnchoredPopover",
+          "kind": "js",
+          "declaration": {
+            "name": "OcelleAnchoredPopover",
+            "module": "dist/ocelle-anchored-popover.js"
+          }
+        },
+        {
+          "name": "ocelle-anchored-popover",
+          "kind": "custom-element-definition",
+          "declaration": {
+            "name": "OcelleAnchoredPopover",
+            "module": "dist/ocelle-anchored-popover.js"
+          }
+        }
+      ],
+      "declarations": [
+        {
+          "tagName": "ocelle-anchored-popover",
+          "superclass": {
+            "package": "lit",
+            "name": "LitElement"
+          },
+          "slots": [
+            {
+              "name": "",
+              "description": "The native controls presented in the popover."
+            },
+            {
+              "name": "trigger",
+              "description": "Decorative icon or initials for the named trigger."
+            }
+          ],
+          "name": "OcelleAnchoredPopover",
+          "members": [
+            {
+              "type": {
+                "text": "string"
+              },
+              "privacy": "public",
+              "name": "label",
+              "kind": "field",
+              "description": "The accessible name of the native trigger. A blank name disables it.",
+              "default": "\"\"",
+              "attribute": "label"
+            },
+            {
+              "type": {
+                "text": "\"below\" | \"above\""
+              },
+              "privacy": "public",
+              "name": "placement",
+              "kind": "field",
+              "description": "The preferred vertical placement relative to the trigger.",
+              "default": "\"below\"",
+              "attribute": "placement"
+            },
+            {
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "name": "close",
+              "kind": "method",
+              "description": "Close the surface and return focus to the enabled trigger when focus is still inside."
+            }
+          ],
+          "kind": "class",
+          "events": [],
+          "description": "A compact, nonmodal surface opened by a named native button.",
+          "customElement": true,
+          "cssProperties": [],
+          "cssParts": [
+            {
+              "name": "trigger",
+              "description": "The native trigger button."
+            },
+            {
+              "name": "surface",
+              "description": "The nonmodal popover surface."
+            }
+          ],
+          "attributes": [
+            {
+              "type": {
+                "text": "string"
+              },
+              "name": "label",
+              "fieldName": "label",
+              "description": "The accessible name of the native trigger. A blank name disables it.",
+              "default": "\"\""
+            },
+            {
+              "type": {
+                "text": "\"below\" | \"above\""
+              },
+              "name": "placement",
+              "fieldName": "placement",
+              "description": "The preferred vertical placement relative to the trigger.",
+              "default": "\"below\""
+            }
+          ]
+        }
+      ]
+    },
+    {
       "path": "dist/ocelle-app-shell.js",
       "kind": "javascript-module",
       "exports": [
@@ -7312,7 +7423,7 @@
               "privacy": "public",
               "name": "describes",
               "kind": "field",
-              "description": "Whether the text is the trigger's accessible description, for a text that adds to the trigger's name; supported\nonly when the trigger is itself the focusable element. Reflected.",
+              "description": "Whether to append the text to the trigger's accessible description. Use this when the text adds to the\ntrigger's name. Supports native controls, custom elements that take focus on the host, and a direct icon-only\n`ocelle-button` in button mode. The button applies the description to its inner native button. Link mode and\nother custom elements that take focus on an inner control do not support this option. Reflected.",
               "default": "false",
               "attribute": "describes"
             }
@@ -7362,7 +7473,7 @@
               },
               "name": "describes",
               "fieldName": "describes",
-              "description": "Whether the text is the trigger's accessible description, for a text that adds to the trigger's name; supported\nonly when the trigger is itself the focusable element. Reflected.",
+              "description": "Whether to append the text to the trigger's accessible description. Use this when the text adds to the\ntrigger's name. Supports native controls, custom elements that take focus on the host, and a direct icon-only\n`ocelle-button` in button mode. The button applies the description to its inner native button. Link mode and\nother custom elements that take focus on an inner control do not support this option. Reflected.",
               "default": "false"
             }
           ]

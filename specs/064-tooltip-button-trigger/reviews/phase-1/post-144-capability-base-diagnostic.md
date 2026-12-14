@@ -1,0 +1,7 @@
+# Historical button capability diagnostic
+
+On historical base `ec3016815da829696062bf67eaa8d39e1114a35f`, the eight-file test overlay from `40f9d238e4058fa4086f361c1fa56e58e7f66077` exercised the two new capability rows. The diagnostic preserved the old Button implementation and used the locked offline setup with system Chromium and Vitest 5.0.5. At launch the live main was `172d233c8c2fdedb93b4b97921147bfe4fb68a0b` and the draft source remained `4220196aa1d7252a5470d9b0dd647d244a3ccbbb`.
+
+The one selected file reported two reached failures and 119 skipped. The cases were “refuses an invalid owner, skips an identical offer, and replaces the exact managed node” and “refuses stale cleanup and refreshes the native references on an exact release”. Both reached the same native assertion, “the connected button publishes its actual native control”, with actual false and expected true. The raw report SHA-256 is `a36bd7ac1fd3ebf8f228675544756465b4b45d4f7388e5e4f188ef245487b713` and the stock runner exited 1. Independent review verified all six retained hashes and both exact case names. The setup emitted three Vite dependency optimization warnings and both assertions still ran.
+
+This diagnostic establishes the old missing capability for those two selected cases. The earlier supplemental canonical failure at the unchanged hover-delay assertion remains unresolved. Complete canonical replay, T009, scoped Mutation and landing checks remain open.
