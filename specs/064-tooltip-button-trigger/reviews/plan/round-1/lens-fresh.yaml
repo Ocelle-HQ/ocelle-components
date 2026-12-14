@@ -1,0 +1,49 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: fresh
+findings:
+  - id: PLAN-FRESH-1-001
+    severity: 3
+    title: "Separate entry points can upgrade an already slotted trigger too late"
+    evidence:
+      - artifact: "plan.md Phase 1 steps 4–5 calls for a private capability and checking connection or render order. contracts/tooltip-button.md line 5 promises the author mirror stays free of tooltip ownership."
+      - code: "packages/elements/package.json:23 and :29 exports independent entries. packages/elements/src/ocelle-tooltip.ts:387–395 skips a slot update when the first node is unchanged and :425–430 writes the legacy host attribute. packages/elements/src/ocelle-button.ts:554–565 and packages/elements/src/control.ts:90–107, :163–172 consume and mirror raw ARIA during upgrade. The shared built fixture at packages/elements/test/browser/fixtures/tooltip.html:8 loads the complete bundle."
+    claim: |
+      Server-rendered markup can contain an unresolved ocelle-button while the separately imported tooltip is already active. A capability check that falls through to legacy linking at that point lets the later button upgrade consume the tooltip ID as an authored description. Subsequent unlink cannot erase the held ID by removing the raw attribute. Suppressing the fallback alone can strand the description, because upgrading leaves the first assigned node unchanged and supplies no slotchange. The ordinary fixture with both definitions already loaded can pass with either defect.
+    remedies:
+      - "Make a pending ocelle-button bypass legacy host-ID writes and acquire the private relationship once its real supported control is ready. Require a browser witness that renders connected markup with tooltip loaded first, verifies author-only host state, loads the button without a slot or tooltip attribute edit, then verifies inner name and description, exact author-only mirror and clean unlink. Include the reverse entry order and an actual native-trigger control."
+
+  - id: PLAN-FRESH-1-002
+    severity: 3
+    title: "Appending a reference can erase an authored title description"
+    evidence:
+      - artifact: "spec.md User Story 2 and contracts/tooltip-button.md lines 3–5 promise supplemental description while preserving author descriptions. plan.md Phase 1 steps 2 and 4 compose only author ID references and the tooltip, and quickstart.md line 3 uses a fixture that already has authored references."
+      - code: "packages/elements/src/ocelle-button.ts:61, :88–91 and :628 moves title and documents its native description behavior. specs/012-button-action-row/research.md:277–280 records the Chromium inner-button result with a title: null or empty reflected references expose the title, while a populated reflected reference replaces it."
+    claim: |
+      A named button can already expose an independent title as its accessible description without any authored aria-describedby IDs. The proposed first reflected tooltip reference wins before the title fallback and silently removes that description while describes applies. An authored-ID fixture cannot catch this because those IDs already take precedence over title. Leaving the title attribute on the inner element also leaves its native visual tooltip, so DOM attribute checks alone can pass while assistive output loses authored information.
+    remedies:
+      - "Define how the existing title fallback composes with the supplemental description. Preserve a title that was independently serving as description before the supplement, without giving title precedence over authored ID descriptions or repeating it when used as the name. Verify a distinctly named title-only button in both harnesses before, during and after contribution, with unchanged native title and the exact title and supplemental AX output."
+
+  - id: PLAN-FRESH-1-003
+    severity: 2
+    title: "A general availability capability can suppress focus help on a busy button"
+    evidence:
+      - artifact: "plan.md Phase 2 steps 2–3 mentions keeping link and busy semantics as controls, then specifies button-mode availability for the shared open, pending and follow checks. spec.md Story 3 acceptance 4 exercises only native disabled."
+      - code: "packages/elements/src/control.ts:52–58 distinguishes unavailable from disabled. packages/elements/src/ocelle-button.ts:22–26 and :615–628 keeps a busy button in the tab order with aria-disabled and aria-busy, using the actual disabled attribute only for disabled. packages/elements/src/ocelle-tooltip.ts:279–284 opens on focused control arrival and :333–338 follows the existing native disabled rule."
+    claim: |
+      Reusing the button's existing activation predicate or treating aria-disabled as equivalent to native disabled would hide the tooltip for a busy control that still takes keyboard focus. A test that preserves busy tab order and activation behavior but only verifies tooltip suppression on disabled can pass with this regression. The user can reach the busy button and lose the previously available supplemental help.
+    remedies:
+      - "Specify that the tooltip suppression predicate is native button disabled state, separate from busy activation availability. Add a real focused busy control with retained inner aria-busy and aria-disabled and a shown tooltip, then set disabled on an independently shown or hovered control to prove suppression. Keep the existing busy activation behavior."
+
+  - id: PLAN-FRESH-1-004
+    severity: 2
+    title: "Published manifest guidance still excludes the supported composition"
+    evidence:
+      - artifact: "plan.md Project structure and Phase 2 step 4 list the README and patch note for the supported describes exception. The Constitution check retains the manifest gate but adds no output for the affected public descriptions."
+      - code: "packages/elements/src/ocelle-tooltip.ts:170–176 contains the current exclusive JSDoc. packages/elements/custom-elements.json:6870 and :6928 publish it for both the attribute and field, and packages/elements/package.json:60–66 exports and ships the manifest. gates/bin/manifest.ts:1–9 checks generated equality and nonempty descriptions."
+    claim: |
+      A README-only edit leaves the package's public metadata telling editors and component catalogues that describes applies only when the trigger itself is focusable. The manifest gate can pass because unchanged source JSDoc regenerates the same incorrect warning. The existing property and attribute are part of this documentation change even though their types and names stay stable.
+    remedies:
+      - "Include the tooltip's source JSDoc and regenerated custom-elements.json in the bounded deliverables. Verify the generated describes attribute and property document the supported icon-only button-mode exception, with the established limits for other triggers and unchanged member shape."

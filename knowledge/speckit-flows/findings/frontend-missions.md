@@ -244,3 +244,7 @@ pitfalls up front. Each entry names where it was found. New entries are added as
 ## Anchored popover 036
 
 - Give the inert element scaffold its tag metadata. Before adding behavior, check the exported definition and shipped module path in both the generated manifest and the packed manifest. This catches inventory drift before the first full browser replay.
+
+## Tooltip button trigger 064
+
+- When a popover changes owners, cancel the new opening and check where Escape goes. Then open the same trigger twice by keyboard and pointer. A guard that used to prevent an invisible hide and show can now prevent a visible close. [Interaction review](../../../specs/064-tooltip-button-trigger/reviews/phase-2/round-2.md)
