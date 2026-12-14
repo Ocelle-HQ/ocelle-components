@@ -2,6 +2,20 @@
 
 - base: `a71681895a15b788b7b8e1df75839f2b0fcc76d2`
 
+## Current judgment on 14 December
+
+The phase base is unchanged. At head `846468892cd43731702e9d499b120ebfc579991a`, the affected list exited 0 and selected every case.
+
+```text
+$ node gates/bin/plants.ts -- --affected a71681895a15b788b7b8e1df75839f2b0fcc76d2 --list
+note: affected: every plant, by .github/workflows/mutation-compact-shadow.yml (not mapped)
+plants: affected since a71681895a15b788b7b8e1df75839f2b0fcc76d2: 335 of 335 plants selected, none judged (--list)
+```
+
+[Hosted Plants](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49184872154/job/151314989089) ran that entire inventory including the container cases on merge `7a4fb0cf366be3abfdff18b9d6c6fb8562d68153` with main `7d2285ad070a8eb1aed64b80191d077f3ec2ba3f`. Exit 0. The aggregate reported “335 plants of 18 gates and the registry judged, every plant as expected.”
+
+## Historical runs before integration
+
 `pnpm run gate:plants -- --affected a71681895a15b788b7b8e1df75839f2b0fcc76d2 --list` selected 21 of 326 at the signed Phase 1 receipt. The candidate `92aedf2dff6cac88dad85f0963d5a64ff27d9701` then ran the same affected scope with `--skip-container`. It exited zero after all 16 non-container cases returned their expected result, including the built Storybook and Axe plants. The selection reported five skipped Visual plants.
 
 - `visual/fail-missing-baseline`
