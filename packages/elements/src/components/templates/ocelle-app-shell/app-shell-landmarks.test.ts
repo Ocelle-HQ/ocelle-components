@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import "../src/ocelle-app-shell.ts";
-import { deepActive } from "../src/shared/focusable.ts";
-import "../src/components/atoms/ocelle-breadcrumbs/ocelle-breadcrumbs.ts";
-import "../src/components/atoms/ocelle-nav-pill/ocelle-nav-pill.ts";
-import { inProcessDriver } from "./in-process.ts";
+import "./ocelle-app-shell.ts";
+import { deepActive } from "../../../shared/focusable.ts";
+import "../../atoms/ocelle-breadcrumbs/ocelle-breadcrumbs.ts";
+import "../../atoms/ocelle-nav-pill/ocelle-nav-pill.ts";
+import { inProcessDriver } from "../../../../test/in-process.ts";
 
 const driver = inProcessDriver();
 

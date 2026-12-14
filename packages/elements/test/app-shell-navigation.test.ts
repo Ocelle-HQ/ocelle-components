@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import "../src/ocelle-app-shell.ts";
+import "../src/components/templates/ocelle-app-shell/ocelle-app-shell.ts";
 import "../src/components/organisms/ocelle-context-sidebar/ocelle-context-sidebar.ts";
 import "../src/components/organisms/ocelle-personal-rail/ocelle-personal-rail.ts";
 import "../src/components/atoms/ocelle-nav-item/ocelle-nav-item.ts";

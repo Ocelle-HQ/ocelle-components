@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { contrastRatio } from "../../../gates/lib/wcag.ts";
+import { contrastRatio } from "../../../../../../gates/lib/wcag.ts";
 import { click, close, driver, focused, menu, mount, open, panel, rail, required, resize, sidebar } from "./app-shell-drawer-fixture.ts";
 
 beforeEach(async () => {

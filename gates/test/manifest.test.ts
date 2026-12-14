@@ -9,8 +9,7 @@ import type { Finding } from "../lib/findings.ts";
 import { parsePlant } from "../lib/plant-judge.ts";
 
 // The manifest gate (005 FR-009, US1 scenario 12; research.md R-06; contracts/checks.md § New gate `manifest`; T018):
-// it generates the manifest from the element modules under --root — the flat packages/elements/src/ocelle-*.ts pattern
-// unioned with src/components/**/<tag>.ts until the last element module moves (076 R-08;
+// it generates the manifest from the element modules under --root — src/components/**/<tag>.ts (076 R-08;
 // packages/elements/scripts/manifest.ts)
 // and compares it with the committed packages/elements/custom-elements.json, key order aside. Exit 1: one `stale`
 // finding per differing member of an element, named `<element>.<kind>.<name>`, an element in one manifest only, or one
@@ -33,11 +32,10 @@ const fullManifestOverlays = [
   "fail-undescribed-slot",
   "pass-reordered",
 ];
-/** The repository's icon element module: at its flat home today, at its nested home once a wave moves it (076 R-08). */
+/** The repository's icon element module, at its nested home (076 R-08). */
 function iconSource(): string {
-  for (const candidate of ["packages/elements/src/ocelle-icon.ts", "packages/elements/src/components/atoms/ocelle-icon/ocelle-icon.ts"]) {
-    if (existsSync(join(repo, candidate))) return candidate;
-  }
+  const candidate = "packages/elements/src/components/atoms/ocelle-icon/ocelle-icon.ts";
+  if (existsSync(join(repo, candidate))) return candidate;
   throw new Error("the repository has no ocelle-icon element module to mutate");
 }
 const remedy = "regenerate it with pnpm --filter @ocelle/elements run manifest";
@@ -154,7 +152,7 @@ describe("manifest gate on a root", () => {
   it.each([
     { label: "the committed manifest is missing (break-missing)", changes: { [manifestPath]: null }, cause: `manifest: could not run: ${manifestPath} is missing` },
     { label: "the committed manifest is not JSON (break-not-json)", changes: { [manifestPath]: "{\n" }, cause: `manifest: could not run: ${manifestPath} is not JSON` },
-    { label: "there is no element source to analyse", changes: { "packages/elements/src": null }, cause: "manifest: could not run: no element module packages/elements/src/ocelle-*.ts or packages/elements/src/components/**/<tag>.ts" },
+    { label: "there is no element source to analyse", changes: { "packages/elements/src": null }, cause: "manifest: could not run: no element module packages/elements/src/components/**/<tag>.ts" },
   ])("exits 2 when $label", async ({ changes, cause }) => {
     const ran = await gate(root(changes));
     expect({ code: ran.code, out: ran.out, err: ran.err.map((line) => line.slice(0, cause.length)) }).toEqual({ code: 2, out: [], err: [cause] });

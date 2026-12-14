@@ -1,8 +1,8 @@
 import { expect } from "vitest";
 import { commands } from "vitest/browser";
-import "../src/ocelle-app-shell.ts";
-import { deepActive } from "../src/shared/focusable.ts";
-import { inProcessDriver } from "./in-process.ts";
+import "./ocelle-app-shell.ts";
+import { deepActive } from "../../../shared/focusable.ts";
+import { inProcessDriver } from "../../../../test/in-process.ts";
 
 export const driver = inProcessDriver();
 export const rail = '<nav slot="rail" aria-label="Konto"><a id="account" href="#account">Konto</a></nav>';

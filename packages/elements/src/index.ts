@@ -8,14 +8,14 @@
 // `ocelle-progress`, since 014 `ocelle-listbox`, `ocelle-option`, `ocelle-tabs`, `ocelle-tab`, `ocelle-tab-panel`,
 // `ocelle-segmented-choice`, `ocelle-segment`, `ocelle-copy-field` and `ocelle-link`, and since 020
 // `ocelle-disclosure` and `ocelle-code-block`, since 019 the table, timeline and evidence chain and their items, and since 018
-// `ocelle-status-indicator`, `ocelle-metric` and `ocelle-pill-tag`; since 076 the atoms, molecules and organisms are
+// `ocelle-status-indicator`, `ocelle-metric` and `ocelle-pill-tag`; since 076 the atoms, molecules, organisms and templates are
 // exported from their component barrels (`src/components/<layer>/<tag>/index.ts`, 076 R-05), and exports their classes, in code-point order of name. The
 // overflow-region, lane-count, tier and list-detail measurement modules, the overlays' internal base, the form
 // controls' base class (src/shared/form-control.ts) and the icon drawing (src/shared/icon-svg.ts) are not exported.
 export { OcelleActionRow } from "./components/molecules/ocelle-action-row/index.ts";
 export { OcelleAnchoredPopover } from "./components/organisms/ocelle-anchored-popover/index.ts";
-export { OcelleAppShell } from "./ocelle-app-shell.ts";
-export type { AppShellTier } from "./ocelle-app-shell.ts";
+export { OcelleAppShell } from "./components/templates/ocelle-app-shell/index.ts";
+export type { AppShellTier } from "./components/templates/ocelle-app-shell/index.ts";
 export { OcelleBrandMark } from "./components/organisms/ocelle-brand-mark/index.ts";
 export { OcelleBreadcrumbs } from "./components/atoms/ocelle-breadcrumbs/index.ts";
 export type { BreadcrumbItem } from "./components/atoms/ocelle-breadcrumbs/index.ts";

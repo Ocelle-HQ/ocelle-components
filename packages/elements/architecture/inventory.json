@@ -1,5 +1,5 @@
 {
-  "base": "9bd98d62f1184dd8bf46c18be3eb7ddb8d490ac4",
+  "base": "11202021ffa9dbea394da1d484cb31fe8d7eb000",
   "elements": [
     {
       "ambiguous": null,
@@ -77,7 +77,7 @@
       "ambiguous": "rationale.md#classification-calls",
       "composition": [],
       "declaredEdges": [],
-      "dir": "src",
+      "dir": "src/components/templates/ocelle-app-shell",
       "imports": [
         {
           "kind": "implementation",
@@ -94,6 +94,10 @@
         {
           "kind": "implementation",
           "target": "components/organisms/ocelle-top-bar/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/templates/ocelle-app-shell/ocelle-app-shell.styles.ts"
         },
         {
           "kind": "implementation",
@@ -125,7 +129,19 @@
         }
       ],
       "layer": "templates",
-      "owned": [],
+      "owned": [
+        "app-shell-actions.test.ts",
+        "app-shell-drawer-fixture.ts",
+        "app-shell-drawer.test.ts",
+        "app-shell-focus.test.ts",
+        "app-shell-landmarks.test.ts",
+        "app-shell-layout.test.ts",
+        "app-shell-reflow.test.ts",
+        "app-shell.stories.ts",
+        "index.ts",
+        "ocelle-app-shell.styles.ts",
+        "ocelle-app-shell.ts"
+      ],
       "publicMembers": [
         "AppShellTier",
         "OcelleAppShell"
@@ -2111,6 +2127,10 @@
         "components/atoms/ocelle-breadcrumbs/breadcrumbs.test.ts",
         "components/atoms/ocelle-nav-pill/nav-pill.test.ts",
         "components/atoms/ocelle-skip-link/skip-link.test.ts",
+        "components/templates/ocelle-app-shell/app-shell-actions.test.ts",
+        "components/templates/ocelle-app-shell/app-shell-drawer-fixture.ts",
+        "components/templates/ocelle-app-shell/app-shell-focus.test.ts",
+        "components/templates/ocelle-app-shell/app-shell-landmarks.test.ts",
         "ocelle-app-shell",
         "shared/overlay.ts"
       ],

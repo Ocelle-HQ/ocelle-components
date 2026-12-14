@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import "../src/components/atoms/ocelle-button/ocelle-button.ts";
+import "../../atoms/ocelle-button/ocelle-button.ts";
 import { driver, focused, menu, mount, open, panel, rail, required, sidebar } from "./app-shell-drawer-fixture.ts";
 
 afterEach(async () => {

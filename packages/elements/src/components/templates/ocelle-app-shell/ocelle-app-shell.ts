@@ -1,16 +1,17 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
+import { ocelleAppShellStyles } from "./ocelle-app-shell.styles.ts";
 import { classMap } from "lit/directives/class-map.js";
-import { define } from "./shared/define.ts";
-import { deepActive, walk } from "./shared/focusable.ts";
-import { accessibleName } from "./shared/naming.ts";
-import { setContextSidebarCompact, setNavItemPresentation } from "./shared/shell-presentation.ts";
-import { OcelleContextSidebar } from "./components/organisms/ocelle-context-sidebar/index.ts";
-import { OcelleDrawer } from "./components/organisms/ocelle-drawer/index.ts";
-import { OcelleNavItem } from "./components/atoms/ocelle-nav-item/index.ts";
-import { setOverlayInitialFocus } from "./shared/overlay.ts";
-import { CompactSections } from "./shared/shell-compact-sections.ts";
-import { below, parseLength, resolveLength } from "./shared/tiers.ts";
-import "./components/organisms/ocelle-top-bar/index.ts";
+import { define } from "../../../shared/define.ts";
+import { deepActive, walk } from "../../../shared/focusable.ts";
+import { accessibleName } from "../../../shared/naming.ts";
+import { setContextSidebarCompact, setNavItemPresentation } from "../../../shared/shell-presentation.ts";
+import { OcelleContextSidebar } from "../../organisms/ocelle-context-sidebar/index.ts";
+import { OcelleDrawer } from "../../organisms/ocelle-drawer/index.ts";
+import { OcelleNavItem } from "../../atoms/ocelle-nav-item/index.ts";
+import { setOverlayInitialFocus } from "../../../shared/overlay.ts";
+import { CompactSections } from "../../../shared/shell-compact-sections.ts";
+import { below, parseLength, resolveLength } from "../../../shared/tiers.ts";
+import "../../organisms/ocelle-top-bar/index.ts";
 
 export type AppShellTier = "expanded" | "collapsed" | "narrow";
 
@@ -108,86 +109,7 @@ function length(value: string | undefined, rootFont: number, hostFont: number): 
  * Dispatched after the navigation changes tier. Bubbles and is composed.
  */
 export class OcelleAppShell extends LitElement {
-  static override styles = css`
-    :host {
-      display: block;
-      box-sizing: border-box;
-      contain: inline-size;
-      min-inline-size: 0;
-    }
-
-    :host([hidden]),
-    [part="navigation"][hidden] {
-      display: none;
-    }
-
-    .frame {
-      display: grid;
-      grid-template-columns: auto auto minmax(0, 1fr);
-      grid-template-areas: "rail sidebar main";
-    }
-
-    .rail {
-      grid-area: rail;
-      inline-size: var(--ocelle-shell-rail-width);
-    }
-
-    .sidebar {
-      grid-area: sidebar;
-      inline-size: var(--ocelle-shell-sidebar-width);
-    }
-
-    .frame[data-compact-sidebar] .sidebar {
-      inline-size: var(--ocelle-shell-rail-width);
-    }
-
-    .drawer-navigation [part="navigation"] {
-      inline-size: auto;
-      min-inline-size: 0;
-      overflow-wrap: anywhere;
-    }
-
-    [part="main"] {
-      grid-area: main;
-      box-sizing: border-box;
-      min-inline-size: 0;
-      padding: var(--ocelle-gutter);
-      overflow-wrap: anywhere;
-    }
-
-    [part="main"]:focus-visible {
-      outline: var(--ocelle-focus-width) solid var(--ocelle-color-focus);
-      outline-offset: var(--ocelle-focus-offset-inset);
-    }
-
-    @media (forced-colors: active) {
-      [part="main"]:focus-visible {
-        outline-color: Highlight;
-      }
-    }
-
-    [part="main"].flush-block-end {
-      padding-block-end: 0;
-    }
-
-    [part="main"].flush-inline-end {
-      padding-inline-end: 0;
-    }
-
-    @media not (forced-colors: active) {
-      .rail {
-        color-scheme: dark;
-        background: var(--ocelle-color-chrome);
-        color: var(--ocelle-color-chrome-ink);
-        --ocelle-color-link: var(--ocelle-color-chrome-ink);
-        --ocelle-color-link-hover: var(--ocelle-color-chrome-ink);
-      }
-
-      .sidebar {
-        background: var(--ocelle-color-rail);
-      }
-    }
-  `;
+  static override styles = ocelleAppShellStyles;
 
   /** Mission, project or personal. Mission is the default for missing or unsupported values. */
   declare layout: string | undefined;

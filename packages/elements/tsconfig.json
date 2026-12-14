@@ -6,5 +6,5 @@
     "stripInternal": true
   },
   "include": ["src"],
-  "exclude": ["**/*.stories.ts", "**/*.test.ts", "**/*.scenarios.ts"]
+  "exclude": ["**/*.stories.ts", "**/*.test.ts", "**/*.scenarios.ts", "**/*-fixture.ts"]
 }

@@ -1,6 +1,5 @@
 // The manifest gate (005 FR-009, US1 scenario 12; research.md R-06; contracts/checks.md § New gate `manifest`): it
-// generates the custom-elements manifest from the element modules under `--root` — the flat
-// packages/elements/src/ocelle-*.ts pattern unioned with src/components/**/<tag>.ts (076 R-08) — with the package's own
+// generates the custom-elements manifest from the element modules under `--root` — src/components/**/<tag>.ts (076 R-08) — with the package's own
 // generator (packages/elements/scripts/manifest.ts, the analyzer in process) and compares it with the committed
 // packages/elements/custom-elements.json, key order aside. Exit 1:
 // - `stale`, at the committed manifest: one finding per differing member `<element>.<kind>.<name>` (kinds property,

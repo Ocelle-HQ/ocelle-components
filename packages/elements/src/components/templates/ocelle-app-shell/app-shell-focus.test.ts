@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { deepActive } from "../src/shared/focusable.ts";
-import { layoutWait } from "./layout-wait.ts";
+import { deepActive } from "../../../shared/focusable.ts";
+import { layoutWait } from "../../../../test/layout-wait.ts";
 import { close, focused, menu, mount, open, panel, rail, required, resize, sidebar } from "./app-shell-drawer-fixture.ts";
 
 describe("app shell drawer focus", () => {

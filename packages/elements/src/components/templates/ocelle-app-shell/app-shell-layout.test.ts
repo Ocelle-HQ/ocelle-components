@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { type AppShellTier } from "../src/ocelle-app-shell.ts";
-import "../src/ocelle-app-shell.ts";
-import { inProcessDriver } from "./in-process.ts";
-import { layoutWait } from "./layout-wait.ts";
+import { type AppShellTier } from "./ocelle-app-shell.ts";
+import "./ocelle-app-shell.ts";
+import { inProcessDriver } from "../../../../test/in-process.ts";
+import { layoutWait } from "../../../../test/layout-wait.ts";
 
 const driver = inProcessDriver();
 

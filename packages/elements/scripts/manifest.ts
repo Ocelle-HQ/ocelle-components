@@ -1,7 +1,6 @@
 // The custom-elements manifest generator (005 FR-007, research.md R-06; reviews/phase-2/spike.md § 2): the analyzer
 // (@custom-elements-manifest/analyzer 0.11.0, a root devDependency) runs in process through its `create` API with its
-// Lit plugin over the element modules — the flat packages/elements/src/ocelle-*.ts pattern unioned with
-// src/components/**/<tag>.ts until the last element module moves (076 R-08) — and their reachable internal superclass
+// Lit plugin over the element modules — src/components/**/<tag>.ts (076 R-08) — and their reachable internal superclass
 // modules (op 063), as its CLI does with custom-elements-manifest.config.mjs, and the output is normalised: the
 // internal bases' modules are
 // removed, so the manifest publishes the element modules only, while the members an element inherits from a base stay
@@ -252,12 +251,10 @@ function superclassImport(file: TypeScript.SourceFile, name: string): string | u
 }
 
 /**
- * The element modules of `src` (076 R-08): the flat `src/ocelle-*.ts` pattern until the last element module moves (T015
- * drops it), unioned with `src/components/<layer>/<tag>/<tag>.ts` — flat first, nested after, each sorted, so a mixed tree stays
- * discoverable and the order is deterministic.
+ * The element modules of `src` (076 R-08): `src/components/<layer>/<tag>/<tag>.ts`, sorted by path, so the discovery
+ * is deterministic.
  */
 function elementModules(dir: string): string[] {
-  const flat = readdirSync(dir).filter((name) => element.test(name)).sort().map((name) => `src/${name}`);
   const nested: string[] = [];
   if (existsSync(join(dir, "components"))) {
     const walk = (relativePath: string): void => {
@@ -269,7 +266,7 @@ function elementModules(dir: string): string[] {
     };
     walk("components");
   }
-  return [...flat, ...nested];
+  return nested;
 }
 
 function selectSources(pkg: string, selectedClasses: Map<string, SourceClass>): TypeScript.SourceFile[] {
@@ -348,9 +345,9 @@ export function manifestSources(pkg: string): { readonly sources: TypeScript.Sou
   return { sources, provenance: inheritedOriginPlugin(classes) };
 }
 
-/** Whether a manifest module path is an element module: the flat `src/<tag>.ts` pattern or a nested `src/components/<layer>/<tag>/<tag>.ts` (076 R-08). */
+/** Whether a manifest module path is an element module: a nested `src/components/<layer>/<tag>/<tag>.ts` (076 R-08). */
 function isElementModule(path: unknown): boolean {
-  return typeof path === "string" && element.test(posix.basename(path)) && (/^src\/[^/]+\.ts$/.test(path) || path.startsWith("src/components/"));
+  return typeof path === "string" && element.test(posix.basename(path)) && path.startsWith("src/components/");
 }
 
 const originLists = ["members", "attributes", "events"] as const;
@@ -433,7 +430,7 @@ export function generate(root: string): Promise<Manifest> {
   return Promise.resolve().then(() => {
     const pkg = join(root, packageDir);
     const { sources, provenance } = manifestSources(pkg);
-    if (sources.length === 0) throw new Error(`no element module ${packageDir}/src/ocelle-*.ts or ${packageDir}/src/components/**/<tag>.ts under ${root}`);
+    if (sources.length === 0) throw new Error(`no element module ${packageDir}/src/components/**/<tag>.ts under ${root}`);
     const analysed = create({ modules: sources, plugins: [...litPlugin(), provenance] });
     const modules = list(analysed.modules).filter(({ path }) => isElementModule(path));
     const icons = join(pkg, "src", "shared", iconsFile);
