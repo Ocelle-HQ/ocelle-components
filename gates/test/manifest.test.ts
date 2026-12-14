@@ -9,7 +9,9 @@ import type { Finding } from "../lib/findings.ts";
 import { parsePlant } from "../lib/plant-judge.ts";
 
 // The manifest gate (005 FR-009, US1 scenario 12; research.md R-06; contracts/checks.md § New gate `manifest`; T018):
-// it generates the manifest from packages/elements/src/ocelle-*.ts under --root (packages/elements/scripts/manifest.ts)
+// it generates the manifest from the element modules under --root — the flat packages/elements/src/ocelle-*.ts pattern
+// unioned with src/components/**/<tag>.ts until the last element module moves (076 R-08;
+// packages/elements/scripts/manifest.ts)
 // and compares it with the committed packages/elements/custom-elements.json, key order aside. Exit 1: one `stale`
 // finding per differing member of an element, named `<element>.<kind>.<name>`, an element in one manifest only, or one
 // whole-file `stale` finding for a difference it cannot attribute; one `no-description` finding per public member of
@@ -31,7 +33,13 @@ const fullManifestOverlays = [
   "fail-undescribed-slot",
   "pass-reordered",
 ];
-const iconSource = "packages/elements/src/ocelle-icon.ts";
+/** The repository's icon element module: at its flat home today, at its nested home once a wave moves it (076 R-08). */
+function iconSource(): string {
+  for (const candidate of ["packages/elements/src/ocelle-icon.ts", "packages/elements/src/components/atoms/ocelle-icon/ocelle-icon.ts"]) {
+    if (existsSync(join(repo, candidate))) return candidate;
+  }
+  throw new Error("the repository has no ocelle-icon element module to mutate");
+}
 const remedy = "regenerate it with pnpm --filter @ocelle/elements run manifest";
 const made: string[] = [];
 
@@ -118,12 +126,12 @@ describe("manifest gate on a root", () => {
   });
 
   it("reports a property added in source without regenerating as stale findings for the property and its attribute (fail-stale-property)", async () => {
-    const text = readFileSync(join(repo, iconSource), "utf8");
+    const text = readFileSync(join(repo, iconSource()), "utf8");
     const added = text
       .replace("static override properties = {", "static override properties = {\n    tone: { type: String },")
       .replace("declare label: string | undefined;", "declare label: string | undefined;\n\n  /**\n   * A tone.\n   *\n   * @default undefined\n   */\n  declare tone: string | undefined;");
     expect(added).not.toBe(text);
-    expect(await gate(root({ [iconSource]: added }))).toEqual({
+    expect(await gate(root({ [iconSource()]: added }))).toEqual({
       code: 1,
       out: [
         `${manifestPath}: manifest: stale: ocelle-icon.attribute.tone differs from the generated manifest`,
@@ -146,7 +154,7 @@ describe("manifest gate on a root", () => {
   it.each([
     { label: "the committed manifest is missing (break-missing)", changes: { [manifestPath]: null }, cause: `manifest: could not run: ${manifestPath} is missing` },
     { label: "the committed manifest is not JSON (break-not-json)", changes: { [manifestPath]: "{\n" }, cause: `manifest: could not run: ${manifestPath} is not JSON` },
-    { label: "there is no element source to analyse", changes: { "packages/elements/src": null }, cause: "manifest: could not run: no element module packages/elements/src/ocelle-*.ts" },
+    { label: "there is no element source to analyse", changes: { "packages/elements/src": null }, cause: "manifest: could not run: no element module packages/elements/src/ocelle-*.ts or packages/elements/src/components/**/<tag>.ts" },
   ])("exits 2 when $label", async ({ changes, cause }) => {
     const ran = await gate(root(changes));
     expect({ code: ran.code, out: ran.out, err: ran.err.map((line) => line.slice(0, cause.length)) }).toEqual({ code: 2, out: [], err: [cause] });
@@ -241,7 +249,7 @@ describe("component preflight manifest overlays", () => {
   it("reports the exact finding and fixture path for a module lost from a full overlay", async () => {
     const into = rootWithManifestPlants();
     const plant = `${manifestPlants}/fail-undescribed-attribute`;
-    const module = `${plant}/tree/packages/elements/src/ocelle-plant.ts`;
+    const module = `${plant}/tree/packages/elements/src/components/atoms/ocelle-plant/ocelle-plant.ts`;
     rmSync(join(into, module));
 
     const ran = await manifestPreflight(into);
@@ -259,7 +267,9 @@ describe("component preflight manifest overlays", () => {
   }, 60_000);
 });
 
-describe("manifestFindings(committed, generated)", () => {
+describe("manifestFindings(committed, generated, sources)", () => {
+  /** The nested home of a discovered plant element module, as the re-treed plants hold it (076 R-08). */
+  const nestedPlant = "src/components/atoms/ocelle-plant/ocelle-plant.ts";
   const described = (name: string): Json => ({ name, description: `The ${name}.` });
   const undescribed = (name: string): Json => ({ name });
   function manifest(of: (name: string) => Json): Json {
@@ -290,9 +300,9 @@ describe("manifestFindings(committed, generated)", () => {
     };
   }
 
-  it("reports one no-description finding at the element's module per undescribed public member of each of the six kinds, and none when each is described", () => {
-    const at = (message: string): Finding => ({ location: { path: "packages/elements/src/ocelle-plant.ts" }, gate: "manifest", rule: "no-description", message });
-    expect({ undescribed: manifestFindings(manifest(undescribed), manifest(undescribed)), described: manifestFindings(manifest(described), manifest(described)) }, "the no-description location is the source module (the generator now writes dist/ paths)").toEqual({
+  it("reports one no-description finding at the discovered source module per undescribed public member of each of the six kinds, and none when each is described", () => {
+    const at = (message: string): Finding => ({ location: { path: `packages/elements/${nestedPlant}` }, gate: "manifest", rule: "no-description", message });
+    expect({ undescribed: manifestFindings(manifest(undescribed), manifest(undescribed), [nestedPlant]), described: manifestFindings(manifest(described), manifest(described), [nestedPlant]) }, "the no-description location is the discovered source module of the element's shipped path").toEqual({
       undescribed: [
         at("ocelle-plant.attribute.tone has no description"),
         at("ocelle-plant.css-part.drawing has no description"),
@@ -305,10 +315,31 @@ describe("manifestFindings(committed, generated)", () => {
     });
   });
 
-  // specs/045-manifest-dist-paths FR-008a: the generator now writes dist/ paths, so the location of a finding is the
-  // element's source module, `packages/elements/src/<name>.ts`, read back from the shipped path. A hand-built manifest,
-  // not a regeneration: at red the scaffold still writes src/ paths, so a regenerating test would pass vacuously.
-  it("locates a no-description finding of a module dist/ocelle-plant.js at packages/elements/src/ocelle-plant.ts", () => {
+  // 076 R-08: the generator writes dist/ paths, so the location of a finding is the discovered element source module
+  // whose shipped path it is — `src/components/<layer>/<tag>/<tag>.ts` for a nested module, as the re-treed plants
+  // hold. A hand-built manifest, not a regeneration: at red the scaffold still writes src/ paths, so a regenerating
+  // test would pass vacuously.
+  it("locates a no-description finding of a module dist/ocelle-plant.js at the discovered nested source module", () => {
+    const generated: Json = {
+      schemaVersion: "1.0.0",
+      readme: "",
+      modules: [
+        {
+          kind: "javascript-module",
+          path: "dist/ocelle-plant.js",
+          declarations: [{ kind: "class", name: "OcellePlant", tagName: "ocelle-plant", customElement: true, members: [{ kind: "field", privacy: "public", name: "tone" }], attributes: [], events: [], slots: [], cssParts: [], cssProperties: [] }],
+          exports: [],
+        },
+      ],
+    };
+    expect(manifestFindings(generated, generated, [nestedPlant])).toEqual([
+      { location: { path: `packages/elements/${nestedPlant}` }, gate: "manifest", rule: "no-description", message: "ocelle-plant.property.tone has no description" },
+    ]);
+  });
+
+  // 076 R-08: a shipped path that no discovered element source maps to falls back to the flat inverse of the shipped
+  // path (specs/045-manifest-dist-paths FR-008a), the location the generator's own sourcePath gives.
+  it("falls back to the flat source module for a shipped path that no discovered element source maps to", () => {
     const generated: Json = {
       schemaVersion: "1.0.0",
       readme: "",
@@ -341,8 +372,8 @@ describe("manifestFindings(committed, generated)", () => {
         },
       ],
     };
-    const at = (message: string): Finding => ({ location: { path: "packages/elements/src/ocelle-plant.ts" }, gate: "manifest", rule: "no-description", message });
-    expect(manifestFindings(generated, generated)).toEqual([at("ocelle-plant.property.Zed has no description"), at("ocelle-plant.property.alpha has no description")]);
+    const at = (message: string): Finding => ({ location: { path: `packages/elements/${nestedPlant}` }, gate: "manifest", rule: "no-description", message });
+    expect(manifestFindings(generated, generated, [nestedPlant])).toEqual([at("ocelle-plant.property.Zed has no description"), at("ocelle-plant.property.alpha has no description")]);
   });
 
   it.each([
@@ -370,8 +401,8 @@ describe("manifestFindings(committed, generated)", () => {
     const plant = element(generated);
     plant.slots = [{ name: "icon", description: "  " }];
     plant.members = [{ kind: "field", name: "tone", privacy: "public", description: "The tone." }, { kind: "field", name: "#internals", privacy: "private" }];
-    expect(manifestFindings(generated, generated), "the no-description location is the source module (the generator now writes dist/ paths)").toEqual([
-      { location: { path: "packages/elements/src/ocelle-plant.ts" }, gate: "manifest", rule: "no-description", message: "ocelle-plant.slot.icon has no description" },
+    expect(manifestFindings(generated, generated, [nestedPlant]), "the no-description location is the discovered source module of the element's shipped path").toEqual([
+      { location: { path: `packages/elements/${nestedPlant}` }, gate: "manifest", rule: "no-description", message: "ocelle-plant.slot.icon has no description" },
     ]);
   });
 
@@ -411,8 +442,8 @@ describe("manifestFindings(committed, generated)", () => {
     const plant = element(generated);
     delete plant.tagName;
     for (const key of ["members", "attributes", "events", "cssParts", "cssProperties"]) plant[key] = [];
-    expect(manifestFindings(generated, generated), "the no-description location is the source module (the generator now writes dist/ paths)").toEqual([
-      { location: { path: "packages/elements/src/ocelle-plant.ts" }, gate: "manifest", rule: "no-description", message: "OcellePlant.slot.icon has no description" },
+    expect(manifestFindings(generated, generated, [nestedPlant]), "the no-description location is the discovered source module of the element's shipped path").toEqual([
+      { location: { path: `packages/elements/${nestedPlant}` }, gate: "manifest", rule: "no-description", message: "OcellePlant.slot.icon has no description" },
     ]);
   });
 

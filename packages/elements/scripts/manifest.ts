@@ -1,7 +1,9 @@
 // The custom-elements manifest generator (005 FR-007, research.md R-06; reviews/phase-2/spike.md § 2): the analyzer
 // (@custom-elements-manifest/analyzer 0.11.0, a root devDependency) runs in process through its `create` API with its
-// Lit plugin over packages/elements/src/ocelle-*.ts and their reachable internal superclass modules (op 063), as
-// its CLI does with custom-elements-manifest.config.mjs, and the output is normalised: the internal bases' modules are
+// Lit plugin over the element modules — the flat packages/elements/src/ocelle-*.ts pattern unioned with
+// src/components/**/<tag>.ts until the last element module moves (076 R-08) — and their reachable internal superclass
+// modules (op 063), as its CLI does with custom-elements-manifest.config.mjs, and the output is normalised: the
+// internal bases' modules are
 // removed, so the manifest publishes the element modules only, while the members an element inherits from a base stay
 // listed on it with `inheritedFrom` and its superclass names the base. When internal ancestors redeclare a field,
 // attribute or event, its metadata and origin come from the nearest declaration.
@@ -104,8 +106,22 @@ function byCodePoint(a: string, b: string): number {
 }
 
 /**
+ * The shipped path of a source module (076 R-08, R-02): a component source `src/components/<layer>/<tag>/…` ships flat
+ * as the element's one `dist/<tag>.js`; a shared module `src/shared/…` keeps its pre-migration flat `dist/<name>.js`;
+ * every other source keeps the flat `dist/<p>.js` of `src/<p>.ts`.
+ */
+export function shippedOf(source: string): string {
+  const component = /^src\/components\/[^/]+\/([^/]+)\/[^/]+\.ts$/.exec(source);
+  if (component?.[1] !== undefined) return `dist/${component[1]}.js`;
+  const shared = /^src\/shared\/(.+)\.ts$/.exec(source);
+  if (shared?.[1] !== undefined) return `dist/${shared[1]}.js`;
+  return `dist/${source.slice("src/".length, -".ts".length)}.js`;
+}
+
+/**
  * The shipped path (`dist/<p>.js`) of the source module a reference names (specs/045-manifest-dist-paths FR-002, FR-003;
- * contracts/manifest-paths.md; research.md R-02). `from` is the referring module's source path (`src/…`). The reference is
+ * contracts/manifest-paths.md; research.md R-02; the mapping is `shippedOf`). `from` is the referring module's source
+ * path (`src/…`). The reference is
  * normalised first, so `..` is resolved here and nowhere later: `./` and `../` against the directory of `from`, a leading
  * `/` and any other path against the package root (the analyzer writes `src/p.ts`, `/src/p.ts` and `./p.ts`, and the stripped
  * `p.ts` of `export * from "../p.ts"`); a normalised `src/<p>.js` is read as `src/<p>.ts`. Then, each with its own message
@@ -117,7 +133,7 @@ export function shippedPath(reference: string, from: string, exists: (source: st
   if (!source.startsWith("src/")) throw new Error(`${from}: reference "${reference}" resolves outside src/`);
   if (!source.endsWith(".ts")) throw new Error(`${from}: reference "${reference}" is not a .ts source`);
   if (!exists(source)) throw new Error(`${from}: reference "${reference}" names ${source}, which does not exist`);
-  return `dist/${source.slice("src/".length, -".ts".length)}.js`;
+  return shippedOf(source);
 }
 
 /** The source path (`src/<p>.ts`) of a shipped path (`dist/<p>.js`), the inverse of `shippedPath`; throws for any other input. */
@@ -235,6 +251,27 @@ function superclassImport(file: TypeScript.SourceFile, name: string): string | u
   return undefined;
 }
 
+/**
+ * The element modules of `src` (076 R-08): the flat `src/ocelle-*.ts` pattern until the last element module moves (T015
+ * drops it), unioned with `src/components/<layer>/<tag>/<tag>.ts` — flat first, nested after, each sorted, so a mixed tree stays
+ * discoverable and the order is deterministic.
+ */
+function elementModules(dir: string): string[] {
+  const flat = readdirSync(dir).filter((name) => element.test(name)).sort().map((name) => `src/${name}`);
+  const nested: string[] = [];
+  if (existsSync(join(dir, "components"))) {
+    const walk = (relativePath: string): void => {
+      for (const entry of readdirSync(join(dir, relativePath), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+        const path = relativePath === "" ? entry.name : `${relativePath}/${entry.name}`;
+        if (entry.isDirectory()) walk(path);
+        else if (entry.isFile() && element.test(entry.name)) nested.push(`src/${path}`);
+      }
+    };
+    walk("components");
+  }
+  return [...flat, ...nested];
+}
+
 function selectSources(pkg: string, selectedClasses: Map<string, SourceClass>): TypeScript.SourceFile[] {
   const src = join(pkg, "src");
   if (!existsSync(src)) return [];
@@ -294,7 +331,7 @@ function selectSources(pkg: string, selectedClasses: Map<string, SourceClass>): 
     complete.add(declaration);
   }
 
-  const elements = readdirSync(dir).filter((name) => element.test(name)).sort().map((name) => load(`src/${name}`, name));
+  const elements = elementModules(dir).map((path) => load(path, path));
   for (const input of elements) {
     for (const name of input.classes.keys()) visit(input, name);
   }
@@ -311,8 +348,9 @@ export function manifestSources(pkg: string): { readonly sources: TypeScript.Sou
   return { sources, provenance: inheritedOriginPlugin(classes) };
 }
 
+/** Whether a manifest module path is an element module: the flat `src/<tag>.ts` pattern or a nested `src/components/<layer>/<tag>/<tag>.ts` (076 R-08). */
 function isElementModule(path: unknown): boolean {
-  return typeof path === "string" && posix.dirname(path) === "src" && element.test(posix.basename(path));
+  return typeof path === "string" && element.test(posix.basename(path)) && (/^src\/[^/]+\.ts$/.test(path) || path.startsWith("src/components/"));
 }
 
 const originLists = ["members", "attributes", "events"] as const;
@@ -395,7 +433,7 @@ export function generate(root: string): Promise<Manifest> {
   return Promise.resolve().then(() => {
     const pkg = join(root, packageDir);
     const { sources, provenance } = manifestSources(pkg);
-    if (sources.length === 0) throw new Error(`no element module ${packageDir}/src/ocelle-*.ts under ${root}`);
+    if (sources.length === 0) throw new Error(`no element module ${packageDir}/src/ocelle-*.ts or ${packageDir}/src/components/**/<tag>.ts under ${root}`);
     const analysed = create({ modules: sources, plugins: [...litPlugin(), provenance] });
     const modules = list(analysed.modules).filter(({ path }) => isElementModule(path));
     const icons = join(pkg, "src", iconsFile);

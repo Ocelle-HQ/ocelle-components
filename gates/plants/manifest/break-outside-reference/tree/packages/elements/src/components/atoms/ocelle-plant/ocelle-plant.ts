@@ -11,4 +11,4 @@ export class OcellePlant extends LitElement {
   /** The tone of the plant. */
   declare tone: string | undefined;
 }
-export type { Outside } from "../outside.ts";
+export type { Outside } from "../../../../outside.ts";

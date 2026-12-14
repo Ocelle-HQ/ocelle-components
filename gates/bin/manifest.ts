@@ -1,18 +1,20 @@
 // The manifest gate (005 FR-009, US1 scenario 12; research.md R-06; contracts/checks.md § New gate `manifest`): it
-// generates the custom-elements manifest from packages/elements/src/ocelle-*.ts under `--root` with the package's own
+// generates the custom-elements manifest from the element modules under `--root` — the flat
+// packages/elements/src/ocelle-*.ts pattern unioned with src/components/**/<tag>.ts (076 R-08) — with the package's own
 // generator (packages/elements/scripts/manifest.ts, the analyzer in process) and compares it with the committed
 // packages/elements/custom-elements.json, key order aside. Exit 1:
 // - `stale`, at the committed manifest: one finding per differing member `<element>.<kind>.<name>` (kinds property,
 //   attribute, event, slot, css-part, css-property), per element that only one of the two manifests declares, or one
 //   whole-file finding when the manifests differ only outside the elements' members;
-// - `no-description`, at the element's source module, `packages/elements/src/<name>.ts` (the generated manifest names the
-//   shipped module `dist/<name>.js`; `sourcePath` of the generator gives the source, 045 FR-008a): one finding per public
-//   member of the six kinds that the generated manifest gives no non-empty description.
+// - `no-description`, at the element's source module: the discovered element source whose shipped path the generated
+//   manifest names (076 R-08), else the flat inverse of the shipped path (`sourcePath` of the generator, 045 FR-008a);
+//   one finding per public member of the six kinds that the generated manifest gives no non-empty description.
 // Exit 2: the committed manifest missing or not JSON, no element module to analyse, or a module reference that names no
 // existing `.ts` under src/ (`could not run: <module>: reference "<reference>" …`, 045 FR-003).
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { generate, sourcePath } from "../../packages/elements/scripts/manifest.ts";
+import { generate, manifestSources, shippedOf, sourcePath } from "../../packages/elements/scripts/manifest.ts";
 import { main, parseArgs } from "../lib/cli.ts";
 import type { Io } from "../lib/cli.ts";
 import { emit, plural } from "../lib/findings.ts";
@@ -95,8 +97,8 @@ function staleFindings(committed: unknown, generated: unknown): Finding[] {
   return messages.sort().map(staleFinding);
 }
 
-/** The no-description findings of the generated manifest: one per public member of the six kinds without a description. */
-function descriptionFindings(generated: unknown): Finding[] {
+/** The no-description findings of the generated manifest: one per public member of the six kinds without a description, at the discovered source module of the element's shipped path (076 R-08), else the flat inverse (sourcePath). */
+function descriptionFindings(generated: unknown, sources: readonly string[]): Finding[] {
   const findings: Finding[] = [];
   for (const element of elementsOf(generated).values()) {
     const messages: string[] = [];
@@ -105,15 +107,16 @@ function descriptionFindings(generated: unknown): Finding[] {
         if (typeof entry.description !== "string" || entry.description.trim() === "") messages.push(`${element.name}.${kind}.${member} has no description`);
       }
     }
-    // Stryker disable next-line EqualityOperator: equivalent, `a < b` and `a <= b` differ only for equal strings, and a and b are never equal: membersOf keys the members by name in a Map (lines 65-67) and the six kinds (lines 27-34) are distinct and hold no dot, so within one element each message `<element>.<kind>.<member> has no description` decodes to exactly one (kind, member) pair
-    for (const message of messages.sort((a, b) => (a < b ? -1 : 1))) findings.push({ location: { path: `packages/elements/${sourcePath(element.path)}` }, gate, rule: "no-description", message });
+    // Stryker disable next-line EqualityOperator: equivalent, `a < b` and `a <= b` differ only for equal strings, and a and b are never equal: membersOf keys the members by name in a Map (lines 67-69) and the six kinds (lines 28-36) are distinct and hold no dot, so within one element each message `<element>.<kind>.<member> has no description` decodes to exactly one (kind, member) pair
+    const located = sources.find((source) => shippedOf(source) === element.path) ?? sourcePath(element.path);
+    for (const message of messages.sort((a, b) => (a < b ? -1 : 1))) findings.push({ location: { path: `packages/elements/${located}` }, gate, rule: "no-description", message });
   }
   return findings;
 }
 
-/** The findings of a committed manifest against the generated one: stale members and undescribed public members. */
-export function manifestFindings(committed: unknown, generated: unknown): Finding[] {
-  return [...staleFindings(committed, generated), ...descriptionFindings(generated)];
+/** The findings of a committed manifest against the generated one: stale members and undescribed public members; `sources` are the discovered element source paths (076 R-08) that locate the no-description findings. */
+export function manifestFindings(committed: unknown, generated: unknown, sources: readonly string[] = []): Finding[] {
+  return [...staleFindings(committed, generated), ...descriptionFindings(generated, sources)];
 }
 
 /** The committed manifest's JSON, or the reason it cannot be read. */
@@ -142,7 +145,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
   }
-  const findings = manifestFindings(committed.json, generated);
+  const { sources } = manifestSources(join(root, "packages/elements"));
+  const findings = manifestFindings(committed.json, generated, sources.map(({ fileName }) => fileName));
   if (findings.length > 0) return emit({ exit: 1, findings, summary: `${gate}: ${plural(findings.length, "finding")}; ${remedy}` }, io.out, io.err);
   return emit({ exit: 0, summary: `${gate}: ${plural(elementsOf(generated).size, "element")} checked, no finding` }, io.out, io.err);
 }
