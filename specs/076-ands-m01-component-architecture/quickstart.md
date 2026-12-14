@@ -9,17 +9,18 @@ pnpm run gate:architecture            # exit 0 on the migrated repository, no ex
 pnpm run gate:plants                  # every architecture plant fails for exactly its expected findings; pass controls accepted
 ```
 
-Expected: plants job reports `architecture` plants detected; the registry/CI/README sets agree.
+Expected: plants job reports `architecture` plants detected (fail, error and pass kinds); the gates.json/ci.yml/ci-checks.md/registry sets agree (the README row is documentation).
 
 ## 2. Nothing public changed
 
 ```sh
 pnpm run gate:manifest                # committed custom-elements.json matches generation; module paths resolve to shipped files
 pnpm --filter @ocelle/elements run build && node -e "…exports/entry comparison…"   # packed package: every ./ocelle-<tag>.js entry, dist/index.js, dist/browser/ocelle-elements.js and declarations present at the pre-migration paths
+node -e "…forced-colours preservation…"   # extract each element module's `@media (forced-colors: active)` block set before and after the migration and compare per module — the mechanical FR-015 check for the ~12 element modules and shared control/form-control/overlay/overflow-region that no forced-colours scenario drives
 pnpm run gate:typecheck && pnpm run gate:lint && pnpm run gate:style-lint && pnpm run gate:test-lint
 ```
 
-Expected: manifest gate green; a before/after comparison of the packed `dist/` file list and export map shows only the intended moves (element modules at the same `dist/<tag>.js` stems); static gates green.
+Expected: manifest gate green; a before/after comparison of the packed `dist/` file list and export map shows only the intended moves (element modules at the same `dist/<tag>.js` stems, shared modules at their pre-migration flat paths); the forced-colours block sets are identical per module; static gates green.
 
 ## 3. Behaviour and pixels are unchanged
 
@@ -39,7 +40,7 @@ Expected: visual regression passes byte-for-byte against baselines committed bef
 pnpm run gate:mutation -- --base <pre-migration-sha>
 ```
 
-Expected: changed-line selection accounts for relocations; representative plants on moved files fail for the right reason; no survivor in new or changed code without a recorded equivalent-mutant reason (#40/#55 timing limits respected).
+Expected: changed-line selection accounts for relocations; the `gates/plants/mutation/` rename-delta plant (base/head rename delta) proves moved-file detection permanently; representative plants on moved files fail for the right reason; no survivor in new or changed code without a recorded equivalent-mutant reason (#40/#55 timing limits respected).
 
 ## 5. The full required suite and the record
 
@@ -51,6 +52,6 @@ Then the PR carries: migration inventory, architecture decisions, before/after A
 
 ## Negative checks (must fail)
 
-- Delete a component directory's `index.ts` export of a public type → `gate:architecture` R7/R8 finding.
+- Delete a component directory's `index.ts` export of a public type → `gate:architecture` R7 finding (the type is in the frozen barrel baseline, so R7 fires).
 - Add an atom importing a molecule → R3 finding.
 - Mark a baseline "updated" after a visual diff → `gate:visual` `differs` (baselines are committed pre-migration; any refresh is a review finding).

@@ -1,6 +1,6 @@
 # Contract: component inventory (`packages/elements/architecture/`)
 
-Two artifacts, one authority split: generated facts are derived; authored intent lives beside them. Neither duplicates the CEM's API surface (R-05).
+Two artifacts, one authority split: generated facts are derived; authored intent lives beside them. A third committed artifact, `packages/elements/architecture/public-api-baseline.json` — the pre-migration root barrel's per-component export list (classes + types) — is the frozen type-surface authority for R-05/R7 (the CEM and `exports` map declare only classes and entry points); it is baseline evidence, regenerated only with an operator-visible diff.
 
 ## `inventory.json` (generated)
 
@@ -15,8 +15,8 @@ Deterministic, sorted, regenerable from a clean checkout (`pnpm --filter @ocelle
       "tag": "ocelle-button",
       "layer": "atoms",
       "dir": "src/components/atoms/ocelle-button",
-      "owned": ["index.ts", "ocelle-button.ts", "ocelle-button.styles.ts", "ocelle-button.test.ts", "ocelle-button.scenarios.ts", "ocelle-button.stories.ts"],
-      "publicMembers": ["OcelleButton", "ButtonMode"],
+      "owned": ["index.ts", "ocelle-button.ts", "ocelle-button.styles.ts", "button.test.ts", "button.scenarios.ts", "button.stories.ts"],
+      "publicMembers": ["OcelleButton"],
       "imports": [{ "kind": "implementation", "target": "shared/control.ts" }],
       "declaredEdges": [],
       "composition": [],
@@ -30,11 +30,11 @@ Deterministic, sorted, regenerable from a clean checkout (`pnpm --filter @ocelle
 }
 ```
 
-Invariants the gate checks (R8): every exported element exactly once; every tracked source file owned exactly once; `layer` equals the directory's layer segment; `publicMembers` equals the CEM/exports-derived set; `imports`/`consumers` match a fresh source scan; `unowned` is empty. Regeneration is byte-stable for an unchanged tree (sorted keys and arrays); a stale inventory is a finding, never a silent pass.
+Invariants the gate checks (R8): every exported element exactly once; every tracked source file owned exactly once; `layer` equals the directory's layer segment; `publicMembers` equals the CEM-class + frozen-baseline-derived set; `imports`/`consumers` match a fresh source scan; `unowned` is empty. Regeneration is byte-stable for an unchanged tree (sorted keys and arrays); a stale inventory is a finding, never a silent pass.
 
 ## `rationale.md` (authored)
 
-One short entry per judgement call: ambiguous classifications, compound families, justified same-layer edges, files kept shared despite a single-looking owner, Storybook-workspace compositions. Each entry names the component(s), the decision and the reason; the gate does not parse it, the review does. Historical mission evidence is never rewritten to match (issue #151).
+One short entry per judgement call: ambiguous classifications, compound families, justified same-layer edges, files kept shared despite a single-looking owner, Storybook-workspace compositions, and known rule conflicts pending governance escalation (the overlay→icon edge, R-03). Each entry names the component(s), the decision and the reason; the gate does not parse it, the review does. Historical mission evidence is never rewritten to match (issue #151).
 
 ## Ownership of the artifacts
 

@@ -2,7 +2,7 @@
 
 ## Component barrel (`src/components/<layer>/<tag>/index.ts`)
 
-Exports exactly the component's public member set as declared today by the Custom Elements Manifest and the package `exports` map: the element class and its public types (R-05). Nothing else:
+Exports exactly the component's public member set as it is exported today: the CEM-declared element class plus the component's public types from the frozen pre-migration barrel baseline (R-05; the CEM and `exports` map declare only classes and entry points, so the committed baseline `architecture/public-api-baseline.json` is the type-surface authority). Nothing else:
 
 - no internal helpers, no `define` plumbing, no stylesheet import unless a consumer-visible contract needs it (styles are imported by the implementation module, not the barrel, unless today's public entry already does);
 - no re-export of another component's members (cross-component use goes through the target's barrel only, and only for declared edges, R-04/R-05);

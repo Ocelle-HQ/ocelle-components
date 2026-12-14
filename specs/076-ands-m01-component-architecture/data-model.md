@@ -11,7 +11,7 @@ One custom element. Identity: its tag (`ocelle-<name>`), which is also its direc
 - **layer** — exactly one Layer (classification record, FR-007).
 - **directory** — `src/components/<layer>/<tag>/`.
 - **files** — implementation `<tag>.ts`, styles `<tag>.styles.ts` (where element-owned styles exist), element-owned tests/scenarios/stories with existing suffixes, barrel `index.ts`.
-- **publicMembers** — the class and public types the CEM and package `exports` declare for it (R-05); the barrel must equal this set.
+- **publicMembers** — the CEM-declared element class plus the component's public types from the frozen pre-migration barrel baseline `architecture/public-api-baseline.json` (R-05); the barrel must equal this set.
 - **entryPoints** — the package export subpath `./<tag>.js` and the root barrel re-export (FR-013).
 - **registration** — the guarded `define()` side effect at module end (unchanged semantics).
 
@@ -19,7 +19,7 @@ Validation: exactly one Component per exported element; exactly one layer; every
 
 ## SharedModule
 
-A non-element module under `src/shared/` (R-03). Identity: its path. Consumed-by list is derived (implementation edges) and recorded in the inventory. Rule: never imports a Component (R6).
+A non-element module under `src/shared/` (R-03). Identity: its path. Consumed-by list is derived (implementation edges) and recorded in the inventory. Rule: never imports a Component (R6). Known conflict: `overlay` imports `./ocelle-icon.ts` today; after the move R6 flags it until the scheduled governance escalation (issue #151) resolves it (R-03/R-12).
 
 ## InventoryEntry
 
@@ -29,7 +29,7 @@ One row per Component in `packages/elements/architecture/inventory.json` (genera
 |---|---|
 | `tag`, `layer`, `dir` | identity and placement |
 | `owned` | files under the component directory, with owner disposition (component / shared-kept) |
-| `publicMembers` | derived from CEM + exports (R-05) |
+| `publicMembers` | derived from CEM-declared classes + the frozen barrel baseline (R-05) |
 | `imports` | resolved module edges: kind `implementation` \| `registration`, target component tag or shared path |
 | `declaredEdges` | permitted cross-component edges with kind and justification (R-04) |
 | `composition` | consumer-provided slots / host-provided content notes where composition is not an import (R-04) |
@@ -47,7 +47,7 @@ One checkable rule (R1..R8, contracts/architecture-gate.md): id, description, fi
 
 ## Gate (registry entry)
 
-`gates.json` entry for `architecture`: id, CI check name "Architecture", command `pnpm run gate:architecture`, plantCommand, plantForm `repo-tree`, scope text. Must equal the `lib/registry.ts` fr020 list, the CI job set and the README row in one PR (the plants gate enforces).
+`gates.json` entry for `architecture` (18 entries today, 19 with this gate): id, CI check name "Architecture", command `pnpm run gate:architecture`, plantCommand, plantForm `repo-tree`, scope text. The plants gate enforces `gates.json` ↔ `ci.yml` ↔ `specs/001-repository-foundation/contracts/ci-checks.md` ↔ the `lib/registry.ts` fr020 list in one PR; the README row is documentation it does not read. Adding the "Architecture" required check name to branch protection is the operator's landing action.
 
 ## ConstitutionalAmendment
 

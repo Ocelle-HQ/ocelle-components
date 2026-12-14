@@ -6,9 +6,9 @@
 
 ## Summary
 
-Migrate all 53 custom elements of `@ocelle/elements` from the flat `src/` + `test/` + `storybook/stories/` layout into one co-located directory per component under `packages/elements/src/components/<layer>/`, each with an explicit `index.ts` barrel and a co-located `<tag>.styles.ts`. Classify every element into exactly one Atomic Design layer, record the classification inventory and dependency graph with rationale, and add `gate:architecture` — a proven, plant-tested gate enforcing placement and dependency-direction rules. Propose the constitutional principle "Component Co-location, Encapsulation and Atomic Design Boundaries" through the amendment process. Every public contract is preserved: tags, exports, individual entry points, `dist/` paths, manifest semantics, story IDs and baselines, test inventory, and all 19 existing gates.
+Migrate all 53 custom elements of `@ocelle/elements` from the flat `src/` + `test/` + `storybook/stories/` layout into one co-located directory per component under `packages/elements/src/components/<layer>/`, each with an explicit `index.ts` barrel and a co-located `<tag>.styles.ts`. Classify every element into exactly one Atomic Design layer, record the classification inventory and dependency graph with rationale, and add `gate:architecture` — a proven, plant-tested gate enforcing placement and dependency-direction rules. Propose the constitutional principle "Component Co-location, Encapsulation and Atomic Design Boundaries" through the amendment process. Every public contract is preserved: tags, exports, individual entry points, `dist/` paths, manifest semantics, story IDs and baselines, test inventory, and all 18 existing gates plus the plants job.
 
-Technical approach: pure relocation plus reference rewrites, proven by before/after contract comparison; a deterministic post-emit flatten step keeps `dist/` flat despite nested sources; the gate reads a generated inventory and enforces the declared rules with defect plants.
+Technical approach: pure relocation plus reference rewrites, proven by before/after contract comparison; a deterministic post-emit flatten step keeps `dist/` flat despite nested sources (shared modules keep their pre-migration flat shipped `dist/<name>.js` paths); a mechanical before/after forced-colours preservation check covers the element modules whose forced-colors blocks no scenario drives (FR-015); the gate reads a generated inventory and enforces the declared rules with defect plants.
 
 ## Technical Context
 
@@ -18,7 +18,7 @@ Technical approach: pure relocation plus reference rewrites, proven by before/af
 
 **Storage**: N/A — repository files only (inventory JSON + Markdown rationale)
 
-**Testing**: Vitest projects (tokens, styles, elements, elements-touch, node, build, browser, browser-file), the 19-check gate suite, visual regression against committed baselines in the pinned container, axe, plants
+**Testing**: Vitest projects (tokens, styles, elements, elements-touch, node, build, browser, browser-file), the gate suite (18 gates + the plants job), visual regression against committed baselines in the pinned container, axe, plants
 
 **Target Platform**: browsers (pinned Chromium), server-rendered Thymeleaf/htmx hosts, Tauri webview; strict CSP `default-src 'none'`; offline
 
@@ -28,7 +28,7 @@ Technical approach: pure relocation plus reference rewrites, proven by before/af
 
 **Constraints**: token-only styling, strict CSP, offline, no dependency upgrades, DCO sign-off, operator merge, all required checks keep passing; historical specs/ops/triage evidence is never rewritten
 
-**Scale/Scope**: 53 element modules (88 files under `src/`), 198 entries under `packages/elements/test/`, 55 story files importing element sources, 19 gates + the plants job
+**Scale/Scope**: 53 element modules (88 files under `src/`), 198 entries under `packages/elements/test/`, 55 `storybook/stories/` files importing element sources (51 stories + 4 composition modules that stay) plus 5 `storybook/test/` files, `gates/gates.json` with 18 gate entries + the plants job
 
 ## Constitution Check
 
@@ -71,9 +71,9 @@ packages/elements/
 │   │   │       ├── index.ts                    # barrel: public classes/types only
 │   │   │       ├── ocelle-button.ts            # implementation + guarded define()
 │   │   │       ├── ocelle-button.styles.ts     # css`` literal, adopted stylesheet
-│   │   │       ├── ocelle-button.test.ts       # element-owned suites, env suffixes kept
-│   │   │       ├── ocelle-button.scenarios.ts  # where a single owner exists
-│   │   │       └── ocelle-button.stories.ts    # title unchanged → story ID unchanged
+│   │   │       ├── button.test.ts              # element-owned suites, existing stem + env suffixes kept
+│   │   │       ├── button.scenarios.ts         # where a single owner exists
+│   │   │       └── button.stories.ts           # title unchanged → story ID unchanged
 │   │   ├── molecules/…  organisms/…  templates/…
 │   ├── shared/                                 # define.ts, control.ts, focusable.ts,
 │   │                                           # form-control.ts, icons.ts, internals.ts, …
@@ -81,7 +81,8 @@ packages/elements/
 │   └── browser.ts                              # imports ./index.ts (unchanged)
 ├── architecture/
 │   ├── inventory.json                          # generated: elements, layers, files, edges
-│   └── rationale.md                            # authored: ambiguous calls, families, same-layer
+│   ├── public-api-baseline.json                # committed: pre-migration barrel exports (R-05/R7 authority)
+│   └── rationale.md                            # authored: ambiguous calls, families, same-layer, known conflicts
 ├── test/                                       # shared drivers, fixtures, node/build/browser
 │                                               # and browser-file suites (package-level, not owned)
 ├── scripts/
@@ -94,16 +95,21 @@ packages/elements/
 
 gates/
 ├── bin/architecture.ts                         # new gate
-├── plants/architecture/                        # violation + pass plants per rule
-├── gates.json                                  # + architecture entry (19 → 20)
+├── bin/story-evidence.ts                       # implementationStoryPath regex widened for component stories
+├── plants/architecture/                        # violation + error + pass plants per rule
+├── plants/mutation/                            # + rename-delta moved-file plant (R-09 proof)
+├── gates.json                                  # + architecture entry (18 → 19)
+├── lib/plant-repo.ts                           # elementFiles += packages/elements/architecture
 ├── lib/registry.ts                             # fr020 list + architecture
-└── README.md                                   # + architecture row
+├── lib/test-evidence.ts                        # moved-file measuredSeconds keys updated in-wave
+└── README.md                                   # + architecture row (documentation; not plants-enforced)
 
 vitest.config.ts                                # elements/elements-touch include+exclude patterns
 vitest.mutation.elements.config.ts              # inherits the projects (config-copies parity)
 stryker.elements.config.json                    # unchanged (tsconfigFile stays valid)
-storybook/.storybook/main.ts                    # story glob points at components/**
+storybook/.storybook/main.ts                    # story glob: union of the workspace pattern + components/**
 .github/workflows/ci.yml                       # + Architecture job
+specs/001-repository-foundation/contracts/ci-checks.md  # gate set contract (18 → 19 IDs, 19 → 20 check names)
 .specify/memory/constitution.md                 # + Principle IX (amendment, operator-ratified)
 ```
 
