@@ -34,3 +34,5 @@ plants: affected since 58aab468707645e0250b15894a4b7176a72cf90f: 24 of 335 plant
 ```
 
 The same affected command at `8c3e4fa2bc6170bbb833d1725bae10ce3559e6d9` selected the same 24 cases, exit 0. [Hosted Plants](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49219088602/job/151426600292) passed on merge `a921cf815c0b159a2777f42caac337e7a9edf57c`, exit 0.
+
+On `e614c1594f1a8aea83aa6fa7e1abe96584040db9` the phase-base selection matched the same 24 cases byte for byte, exit 0. [Hosted Plants](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49225175033/job/151446463833) passed on merge `9d29f43ea30c07e4273939fa138837a029974bc6`, exit 0.
