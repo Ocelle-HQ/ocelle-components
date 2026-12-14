@@ -449,7 +449,9 @@ export class OcelleWorkflowCanvas extends LitElement {
       }
 
       .control {
-        scroll-margin: calc(var(--ocelle-focus-offset) + var(--ocelle-focus-width) + var(--ocelle-border-width));
+        /* Native scrolling rounds to whole pixels. Stay just below half a pixel
+           of extra clearance so an already flush outline never moves its pane. */
+        scroll-margin: calc(var(--ocelle-focus-offset) + var(--ocelle-focus-width) + 0.49 * var(--ocelle-border-width));
         box-sizing: border-box;
         min-inline-size: var(--ocelle-target-min);
         min-block-size: var(--ocelle-target-min);
