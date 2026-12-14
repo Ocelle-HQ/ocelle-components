@@ -1129,6 +1129,48 @@ describe("ocelle-tooltip live ownership guards", () => {
     expect(axDescription(await read())).toEqual(customButton(authored));
   });
 
+  it("stops repairing a released span while the assigned button awaits readiness", async () => {
+    expect(handoff).toBeDefined();
+    if (handoff === undefined) return;
+
+    await driver.mount(fixture(authorMarkup + tooltipMarkup(buttonMarkup())));
+    const button = document.getElementById(buttonId);
+    const owner = document.getElementById(tooltipId);
+    if (!(button instanceof OcelleButton) || !(owner instanceof OcelleTooltip)) throw new Error("Missing mounted trigger or tooltip");
+    const original = handoff.tooltipButton(button);
+    const span = owner.querySelector<HTMLSpanElement>('span[slot="description"]');
+    if (!(original?.control instanceof HTMLButtonElement) || span === null) throw new Error("Missing native description");
+    const native = original.control;
+    const references = authoredIds.split(" ").map((id) => document.getElementById(id));
+    expectDescriptionReferences(native, [...references, span]);
+
+    // Settle the actual release before staging a pending render, so its update cannot publish readiness early.
+    original.undescribe(owner, span);
+    await button.updateComplete;
+    expectDescriptionReferences(native, references);
+    const pending = { ...original, control: null as HTMLButtonElement | null };
+    handoff.publishTooltipButton(button, pending);
+    await button.updateComplete;
+    expect(span.isConnected).toBe(false);
+    expect(owner.querySelector('span[slot="description"]')).toBeNull();
+
+    // The control is available but its readiness notification has not run. Comments cannot change slot assignment.
+    pending.control = native;
+    owner.append(document.createComment("Unrelated author edit"));
+    const waiting = await read();
+    expect(owner.querySelector('span[slot="description"]'), "a released observer cannot repair the span").toBeNull();
+    expect(axDescription(waiting)).toEqual(customButton(authored));
+    expectDescriptionReferences(native, references);
+
+    handoff.publishTooltipButton(button, pending);
+    await button.updateComplete;
+    const restored = owner.querySelector<HTMLSpanElement>('span[slot="description"]');
+    expect(restored).not.toBeNull();
+    expect(restored).not.toBe(span);
+    expectDescriptionReferences(native, [...references, restored]);
+    expect(axDescription(await read())).toEqual(customButton(`${authored} ${tooltipText}`));
+  });
+
   it("releases only a replaced capability when the native button and exact span stay the same", async () => {
     expect(handoff).toBeDefined();
     if (handoff === undefined) return;
