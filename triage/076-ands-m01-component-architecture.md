@@ -7,7 +7,9 @@ in_scope: [151]
 out_of_scope: [27, 33, 34, 40, 48, 55, 88, 152, 153, 154, 155, 156]
 semver: none
 spec_prompt: "From issue #151, epic #157 and this triage (076), run the ANDS M01 component-architecture mission: inventory every exported element at the actual mission base (53 at f99bd33fc, not the 52 the issue names), migrate each element to a co-located directory with an explicit barrel API, classify Atomic Design layers with mechanically enforced downward dependency boundaries and a proven gate:architecture, propose the new constitutional principle through the amendment process, and preserve every public export, manifest path, test, story, baseline, mutation and plants contract."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: "2026-12-14T00:00:09Z"
 ---
 
 # Triage 076: ANDS M01 — component co-location, barrel APIs and Atomic Design boundaries
