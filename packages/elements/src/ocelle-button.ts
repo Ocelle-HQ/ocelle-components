@@ -37,11 +37,14 @@
 // (review round 1, R1-01).
 // Importing this module defines `ocelle-button` and no other element.
 import { LitElement, css, html, nothing } from "lit";
+import { ButtonDescription, validSupplement } from "./button-description.ts";
 import { MovedAttributes, controlState, controlStyles, guardHost, linkHref, resolveIds } from "./control.ts";
 import type { ControlState } from "./control.ts";
 import { define } from "./define.ts";
 import { iconSlotStyles } from "./icon-slot.ts";
 import { spinner, spinnerStyles } from "./spinner.ts";
+import { publishTooltipButton } from "./tooltip-button.ts";
+import type { TooltipButton } from "./tooltip-button.ts";
 
 const graphemes = new Intl.Segmenter();
 
@@ -504,6 +507,10 @@ export class OcelleButton extends LitElement {
   /** The elements each moved ID reference names, resolved when it is set and when the element is connected. */
   readonly #resolved: Record<(typeof references)[number][0], Element[]> = { "aria-controls": [], "aria-labelledby": [], "aria-describedby": [] };
 
+  #supplement: { readonly owner: Element; readonly node: Element } | undefined;
+  #description: ButtonDescription | undefined;
+  readonly #tooltipButton = this.#makeTooltipButton();
+
   /** The custom states (`expanded`, `pressed`, `current`). */
   readonly #internals = this.attachInternals();
 
@@ -576,8 +583,28 @@ export class OcelleButton extends LitElement {
   }
 
   /** The inner `<button>` or `<a>`, once rendered. */
-  #control(): HTMLElement | null {
-    return this.renderRoot.querySelector<HTMLElement>(".control");
+  #control(): TooltipButton["control"] {
+    return this.renderRoot.querySelector<HTMLButtonElement | HTMLAnchorElement>(".control");
+  }
+
+  #makeTooltipButton(): TooltipButton {
+    const control = () => this.isConnected ? this.#control() : null;
+    return {
+      get control() {
+        return control();
+      },
+      describe: (owner, node) => {
+        if (!validSupplement(this, this.#control(), owner, node)) return;
+        if (this.#supplement?.owner === owner && this.#supplement.node === node) return;
+        this.#supplement = { owner, node };
+        this.requestUpdate();
+      },
+      undescribe: (owner, node) => {
+        if (this.#supplement?.owner !== owner || this.#supplement.node !== node) return;
+        this.#supplement = undefined;
+        this.requestUpdate();
+      },
+    };
   }
 
   /**
@@ -640,6 +667,20 @@ export class OcelleButton extends LitElement {
     return this.#iconed && this.#name() === undefined ? [...this.renderRoot.querySelectorAll(".label")] : null;
   }
 
+  #describedBy(inner: Element, authored: Element[]): Element[] {
+    const supplement = this.#supplement;
+    if (supplement === undefined || !validSupplement(this, inner, supplement.owner, supplement.node)) {
+      this.#supplement = undefined;
+      this.#description?.clear();
+      return authored;
+    }
+
+    // A title that supplies the name cannot also supply the description.
+    const named = this.#resolved["aria-labelledby"].length > 0 || this.#name() !== undefined || this.#labelled;
+    this.#description ??= new ButtonDescription();
+    return this.#description.compose(inner, authored, supplement.node, named ? this.#moved.get("title") : undefined);
+  }
+
   /**
    * Relates the inner control to the resolved references (`aria-labelledby` by `#labelledBy`) and sets the custom
    * states from the moved values.
@@ -648,7 +689,8 @@ export class OcelleButton extends LitElement {
     const inner = this.#control();
     if (inner !== null) {
       for (const [name, property] of references) {
-        const found = this.#resolved[name];
+        const authored = this.#resolved[name];
+        const found = name === "aria-describedby" ? this.#describedBy(inner, authored) : authored;
         inner[property] = name === "aria-labelledby" ? this.#labelledBy(found) : found.length === 0 ? null : found;
       }
     }
@@ -662,6 +704,7 @@ export class OcelleButton extends LitElement {
       if (on) this.#internals.states.add(state);
       else this.#internals.states.delete(state);
     }
+    publishTooltipButton(this, this.#tooltipButton);
   }
 }
 

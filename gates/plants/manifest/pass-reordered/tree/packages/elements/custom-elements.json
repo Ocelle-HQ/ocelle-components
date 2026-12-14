@@ -7423,7 +7423,7 @@
               "privacy": "public",
               "name": "describes",
               "kind": "field",
-              "description": "Whether the text is the trigger's accessible description, for a text that adds to the trigger's name; supported\nonly when the trigger is itself the focusable element. Reflected.",
+              "description": "Whether to append the text to the trigger's accessible description. Use this when the text adds to the\ntrigger's name. Supports native controls, custom elements that take focus on the host, and a direct icon-only\n`ocelle-button` in button mode. The button applies the description to its inner native button. Link mode and\nother custom elements that take focus on an inner control do not support this option. Reflected.",
               "default": "false",
               "attribute": "describes"
             }
@@ -7473,7 +7473,7 @@
               },
               "name": "describes",
               "fieldName": "describes",
-              "description": "Whether the text is the trigger's accessible description, for a text that adds to the trigger's name; supported\nonly when the trigger is itself the focusable element. Reflected.",
+              "description": "Whether to append the text to the trigger's accessible description. Use this when the text adds to the\ntrigger's name. Supports native controls, custom elements that take focus on the host, and a direct icon-only\n`ocelle-button` in button mode. The button applies the description to its inner native button. Link mode and\nother custom elements that take focus on an inner control do not support this option. Reflected.",
               "default": "false"
             }
           ]

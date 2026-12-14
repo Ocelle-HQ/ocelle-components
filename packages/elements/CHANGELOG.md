@@ -5,6 +5,10 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
+**Tooltip help for icon-only buttons (#56, PATCH).** When an icon-only `ocelle-button` directly triggers
+`ocelle-tooltip` in button mode, `describes` adds help to the inner native button while preserving its name and
+existing description. A disabled button hides the bubble. A busy button still shows help on hover or keyboard focus.
+
 **Anchored popover (#86).** `ocelle-anchored-popover` provides a named native button and a nonmodal surface for
 compact controls. The element, its `label` and `placement` attributes and properties, its slots and parts, `close()`
 and the standalone `@ocelle/elements/ocelle-anchored-popover.js` entry are a MINOR addition.
