@@ -1528,3 +1528,185 @@ describe("local SVG clip geometry", () => {
     expect(await measure(shape, center)).toEqual({ paint: [true], contained: [true] });
   });
 });
+
+describe("local SVG clip verification", () => {
+  it("maps the center and both circular arcs through a shear", async () => {
+    const { measure } = await localShapeFixture();
+    const circle = document.createElementNS(svg, "circle");
+    circle.setAttribute("cx", "60.25");
+    circle.setAttribute("cy", "120");
+    circle.setAttribute("r", "60");
+    circle.setAttribute("transform", "matrix(1 0 1 1 0 0)");
+    // At y=160 the horizontal chord is centered on x=220.25 with half-width sqrt(2000).
+    expect(await measure(circle, [[180, 120], [250, 160], [140, 160]])).toEqual({
+      paint: [true, true, false], contained: [true, true, false],
+    });
+  });
+
+  it("admits an invertible transform with unequal diagonal and off-diagonal products", async () => {
+    const { measure } = await localShapeFixture();
+    const rect = document.createElementNS(svg, "rect");
+    rect.setAttribute("width", "100");
+    rect.setAttribute("height", "100");
+    rect.setAttribute("transform", "matrix(1 1 .5 2 0 0)");
+    expect(await measure(rect, [[75, 150], [75, 30]])).toEqual({ paint: [true, false], contained: [true, false] });
+  });
+
+  it("withholds the entire proof when one remote contour reaches the screen coordinate limit", async () => {
+    const { measure, fixture } = await localShapeFixture();
+    const path = document.createElementNS(svg, "path");
+    // Keep path coordinates short enough for Chromium's computed d serialization.
+    const shift = 100 - fixture.pane.getBoundingClientRect().left;
+    path.setAttribute("transform", `translate(${String(shift)} 0) scale(100 2)`);
+    const right = 99_999;
+    const primary = "M 0 0 H 160 V 100 H 0 Z";
+    const probe = [[150, 100]] as const;
+    for (const inset of [1, 0]) {
+      path.setAttribute("d", `${primary} M 400 10 H ${String(right - inset)} V 50 H 400 Z`);
+      expect(await measure(path, probe), `inset ${String(inset)}`).toEqual({ paint: [true], contained: [inset === 1] });
+    }
+  });
+
+  it("counts a repeated closing vertex against the SVG polygon point budget", async () => {
+    const { measure } = await localShapeFixture();
+    const polygon = document.createElementNS(svg, "polygon");
+    const points = Array.from({ length: 128 }, (_, index) => {
+      const angle = index * Math.PI / 64;
+      return [180 + 100 * Math.cos(angle), 120 + 100 * Math.sin(angle)].join(",");
+    });
+    polygon.setAttribute("points", points.join(" "));
+    const probe = [[180, 120]] as const;
+    expect(await measure(polygon, probe)).toEqual({ paint: [true], contained: [true] });
+    polygon.setAttribute("points", [...points, "280,120"].join(" "));
+    expect(await measure(polygon, probe)).toEqual({ paint: [true], contained: [false] });
+  });
+
+  it("rejects an ambiguous fragment until only one local definition remains", async () => {
+    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { clip, fixture } = await localShapeFixture();
+    const path = document.createElementNS(svg, "path");
+    path.setAttribute("d", outerPath(fixture.pane));
+    clip.append(path);
+    const duplicate = document.createElementNS(svg, "clipPath");
+    duplicate.id = clip.id;
+    clip.after(duplicate);
+    const outline = fixture.outline("target");
+    const ambiguous = canvasClipping(fixture.map);
+    expect(ambiguous.customClipReferences.map(({ id }) => id)).toEqual([clip.id]);
+    expect(ambiguous.containsCustomOutline(outline)).toBe(false);
+    duplicate.remove();
+    expect(canvasClipping(fixture.map).containsCustomOutline(outline)).toBe(true);
+  });
+
+  it("admits a definition under a translucent HTML wrapper with an unused transform origin", async () => {
+    const { clip, measure, fixture } = await localShapeFixture();
+    const wrapper = document.createElement("div");
+    wrapper.style.opacity = "0.5";
+    fixture.root.append(wrapper);
+    const definitions = clip.ownerSVGElement;
+    if (definitions === null) throw new Error("Missing the SVG definition owner");
+    wrapper.append(definitions);
+    const path = document.createElementNS(svg, "path");
+    path.style.transformOrigin = "10px 20px";
+    path.setAttribute("d", outerPath(fixture.pane));
+    expect(await measure(path, [[180, 120]])).toEqual({ paint: [true], contained: [true] });
+  });
+
+  it("declines unsupported units and 3D transforms even when the projection covers the outline", async () => {
+    const { clip, measure, fixture } = await localShapeFixture();
+    const path = document.createElementNS(svg, "path");
+    path.setAttribute("d", outerPath(fixture.pane));
+    const probe = [[180, 120]] as const;
+    clip.setAttribute("clipPathUnits", "viewport");
+    expect((await measure(path, probe)).contained).toEqual([false]);
+    clip.removeAttribute("clipPathUnits");
+    path.style.transform = "translateZ(1px)";
+    expect((await measure(path, probe)).contained).toEqual([false]);
+    path.style.transform = "none";
+    expect(await measure(path, probe)).toEqual({ paint: [true], contained: [true] });
+  });
+
+  it.each(["opacity: 0", "content-visibility: hidden"])("requires a visible canvas ancestor under %s", async (css) => {
+    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { map, pane } = viewportFixture(400, 300);
+    expect(canvasClipping(map).hasCustomClip).toBe(false);
+    pane.style.cssText += css;
+    expect(canvasClipping(map).hasCustomClip).toBe(true);
+  });
+
+  it("declines animated clip units that disagree with the authored coordinates", async () => {
+    const { clip, measure, fixture } = await localShapeFixture();
+    const path = document.createElementNS(svg, "path");
+    path.setAttribute("d", outerPath(fixture.pane));
+    const animation = document.createElementNS(svg, "set");
+    animation.setAttribute("href", `#${clip.id}`);
+    animation.setAttribute("attributeName", "clipPathUnits");
+    animation.setAttribute("to", "objectBoundingBox");
+    clip.after(animation);
+    const result = await measure(path, [[180, 120]]);
+    expect(clip.clipPathUnits.animVal).not.toBe(clip.clipPathUnits.baseVal);
+    expect(result.contained).toEqual([false]);
+  });
+
+  it("requires SVG geometry even when an HTML namesake has the same path data", async () => {
+    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { clip, fixture } = await localShapeFixture();
+    const path = document.createElement("path");
+    path.style.display = "block";
+    path.style.setProperty("d", `path("${outerPath(fixture.pane)}")`);
+    clip.append(path);
+    expect(getComputedStyle(path).getPropertyValue("d")).toMatch(/^path/);
+    expect(canvasClipping(fixture.map).containsCustomOutline(fixture.outline("target"))).toBe(false);
+  });
+
+  it("withholds proof for an undecodable secondary reference", async () => {
+    const { measure, fixture } = await localShapeFixture();
+    const shape = document.createElementNS(svg, "path");
+    shape.setAttribute("d", outerPath(fixture.pane));
+    shape.setAttribute("clip-path", "url(#%FF)");
+    const probe = [[180, 120]] as const;
+    expect((await measure(shape, probe)).contained).toEqual([false]);
+    shape.removeAttribute("clip-path");
+    expect((await measure(shape, probe)).contained).toEqual([true]);
+  });
+
+  it("withholds proof for empty SVG geometry and unsupported text", async () => {
+    const { measure } = await localShapeFixture();
+    const probe = [[180, 120]] as const;
+    const rect = document.createElementNS(svg, "rect");
+    rect.setAttribute("width", "0");
+    rect.setAttribute("height", "200");
+    const ellipse = document.createElementNS(svg, "ellipse");
+    ellipse.setAttribute("cx", "180");
+    ellipse.setAttribute("cy", "120");
+    ellipse.setAttribute("rx", "100");
+    ellipse.setAttribute("ry", "0");
+    for (const shape of [rect, ellipse, document.createElementNS(svg, "path"), document.createElementNS(svg, "polygon")]) {
+      expect(await measure(shape, probe), `empty ${shape.localName}`).toEqual({ paint: [false], contained: [false] });
+    }
+    const label = document.createElementNS(svg, "text");
+    label.textContent = "Step";
+    expect((await measure(label, probe)).contained).toEqual([false]);
+  });
+
+  it.each(["rx", "ry"])("keeps square corners when only %s is zero", async (axis) => {
+    const { measure } = await localShapeFixture();
+    const rect = document.createElementNS(svg, "rect");
+    rect.setAttribute("width", "300");
+    rect.setAttribute("height", "200");
+    rect.setAttribute("rx", "50");
+    rect.setAttribute("ry", "50");
+    rect.setAttribute(axis, "0");
+    expect(await measure(rect, [[6, 6], [150, 100]])).toEqual({ paint: [true, true], contained: [true, true] });
+  });
+
+  it("does not read an exponent suffix as an ordinary pixel length", async () => {
+    const { measure } = await localShapeFixture();
+    const rect = document.createElementNS(svg, "rect");
+    rect.setAttribute("width", "300");
+    rect.setAttribute("height", "200");
+    rect.setAttribute("x", "1e-8");
+    expect(await measure(rect, [[150, 100]])).toEqual({ paint: [true], contained: [false] });
+    expect(getComputedStyle(rect).getPropertyValue("x")).toMatch(/e-\d+px$/);
+  });
+});
