@@ -10,8 +10,8 @@
 
 **Purpose**: capture the pre-migration evidence the whole mission is compared against (FR-012..FR-017, SC-004..SC-007).
 
-- [ ] T001 Capture the pre-migration evidence baseline on the reconciled tree (`587e2c3b9`, post-#145; `f99bd33fc` is triage-time evidence only, IR-005): packed `@ocelle/elements` `dist/` file list and package `exports` map, per-environment test inventory (Vitest projects), story ID/count/variant index from the Storybook build, visual baseline listing, and the per-module `@media (forced-colors: active)` block sets for the ~12 element modules no forced-colours scenario drives plus shared `control`/`form-control`/`overlay`/`overflow-region` (FR-015). Writes `specs/076-ands-m01-component-architecture/reviews/baseline/`. Prerequisites none.
-- [ ] T002 Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-1/plants.md`. Prerequisites T001.
+- [X] T001 Capture the pre-migration evidence baseline on the reconciled tree (`587e2c3b9`, post-#145; `f99bd33fc` is triage-time evidence only, IR-005): packed `@ocelle/elements` `dist/` file list and package `exports` map, per-environment test inventory (Vitest projects), story ID/count/variant index from the Storybook build, visual baseline listing, and the per-module `@media (forced-colors: active)` block sets for the ~12 element modules no forced-colours scenario drives plus shared `control`/`form-control`/`overlay`/`overflow-region` (FR-015). Writes `specs/076-ands-m01-component-architecture/reviews/baseline/`. Prerequisites none.
+- [X] T002 Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-1/plants.md`. Prerequisites T001.
 
 ---
 
