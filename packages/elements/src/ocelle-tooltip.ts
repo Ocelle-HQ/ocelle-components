@@ -11,7 +11,6 @@ import { LitElement, css, html } from "lit";
 import type { CSSResultGroup, PropertyDeclarations } from "lit";
 import { bubbles } from "./bubble.ts";
 import { define } from "./define.ts";
-import { deepActive } from "./focusable.ts";
 import { tooltipButton, watchTooltipButton } from "./tooltip-button.ts";
 import type { TooltipButton } from "./tooltip-button.ts";
 import { ownsDescription } from "./tooltip-description.ts";
@@ -180,8 +179,10 @@ export class OcelleTooltip extends LitElement {
   declare disabled: boolean;
 
   /**
-   * Whether the text is the trigger's accessible description, for a text that adds to the trigger's name; supported
-   * only when the trigger is itself the focusable element. Reflected.
+   * Whether to append the text to the trigger's accessible description. Use this when the text adds to the
+   * trigger's name. Supports native controls, custom elements that take focus on the host, and a direct icon-only
+   * `ocelle-button` in button mode. The button applies the description to its inner native button. Link mode and
+   * other custom elements that take focus on an inner control do not support this option. Reflected.
    *
    * @default false
    */
@@ -220,8 +221,8 @@ export class OcelleTooltip extends LitElement {
     this.addEventListener("pointerout", (event) => {
       this.#onPointerout(event);
     });
-    this.addEventListener("focusin", () => {
-      this.#onFocusin();
+    this.addEventListener("focusin", (event) => {
+      this.#onFocusin(event);
     });
     this.addEventListener("focusout", () => {
       this.#onFocusout();
@@ -292,8 +293,9 @@ export class OcelleTooltip extends LitElement {
   }
 
   /** Keyboard focus is checked when focus arrives on the trigger or inside it, never later (SPEC-2-03). */
-  #onFocusin(): void {
-    const active = deepActive() ?? this;
+  #onFocusin(event: FocusEvent): void {
+    // Inside the author tree the focus path exposes the actual leaf even when an enclosing shadow root is closed.
+    const active = event.composedPath()[0] as Element;
     this.#focused = within(active, this.#trigger ?? this) && active.matches(":focus-visible");
     if (this.#focused) this.#show();
   }
@@ -314,6 +316,22 @@ export class OcelleTooltip extends LitElement {
     this.#hide();
   };
 
+  // Slot delivery may lag a move. Unflattened assignment proves direct parentage in the tooltip's authored tree.
+  get #liveTrigger(): HTMLElement | undefined {
+    const trigger = this.#trigger;
+    if (trigger?.isConnected !== true) return undefined;
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>("slot:not([name])");
+    return slot?.assignedElements()[0] === trigger ? trigger : undefined;
+  }
+
+  get #enabledTrigger(): HTMLElement | undefined {
+    const trigger = this.#liveTrigger;
+    if (trigger === undefined) return undefined;
+    // The inner control can be a button or an anchor. Busy blocks activation but does not natively disable it.
+    const control = trigger.localName === "ocelle-button" ? tooltipButton(trigger)?.control : trigger;
+    return control?.matches(":disabled") === false ? trigger : undefined;
+  }
+
   /** Shows the bubble, the only one shown on the page, and places it at once and at every frame. */
   #show(): void {
     const bubble = this.#bubble;
@@ -321,11 +339,13 @@ export class OcelleTooltip extends LitElement {
     if (!popover || bubble === null || this.disabled || this.text === "") return;
     // Stryker disable next-line ConditionalExpression: equivalent, a bubble already shown would hide and show again in this task, unseen: no frame, event or focus change between (false); true, which every show row would kill, shares the mutator (reviews/phase-4/notes.md)
     if (shown === this) return;
+    if (this.#enabledTrigger === undefined) return;
     if (shown !== undefined) shown.#hide();
     OcelleTooltip.#shown = this;
     bubble.showPopover();
     this.#follow();
-    window.addEventListener("keydown", this.#onKeydown, true);
+    // The first follow can close synchronously if the trigger becomes disabled during beforetoggle.
+    if (OcelleTooltip.#shown === this) window.addEventListener("keydown", this.#onKeydown, true);
   }
 
   /** Hides the bubble, and ends a pending delay. */
@@ -346,9 +366,9 @@ export class OcelleTooltip extends LitElement {
    * bubble's size (a font that finished loading, a new text), the viewport, the placement or the direction changed.
    */
   readonly #follow = (): void => {
-    const trigger = this.#trigger;
+    const trigger = this.#enabledTrigger;
     const bubble = this.#bubble;
-    if (trigger?.isConnected !== true || bubble === null || trigger.matches(":disabled")) {
+    if (trigger === undefined || bubble === null) {
       this.#hide();
       return;
     }
@@ -433,9 +453,7 @@ export class OcelleTooltip extends LitElement {
   }
 
   #describeButton(trigger: HTMLElement): void {
-    // Slot delivery may lag. Unflattened assignment proves direct parentage in this connected tooltip's tree.
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>("slot:not([name])");
-    if (slot?.assignedElements()[0] !== trigger) {
+    if (this.#liveTrigger === undefined) {
       this.#undescribe(trigger);
       return;
     }
