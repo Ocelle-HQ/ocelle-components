@@ -29,7 +29,7 @@ One row per Component in `packages/elements/architecture/inventory.json` (genera
 |---|---|
 | `tag`, `layer`, `dir` | identity and placement |
 | `owned` | files under the component directory, with owner disposition (component / shared-kept) |
-| `publicMembers` | derived from CEM-declared classes + the committed export-surface baseline (R-05; frozen during migration, regenerated in reviewed PRs after) |
+| `publicMembers` | derived from CEM-declared classes + the committed declaration-surface baseline (R-05; frozen during migration, regenerated in reviewed PRs after) |
 | `imports` | resolved module edges: kind `implementation` \| `registration`, target component tag or shared path |
 | `declaredEdges` | permitted cross-component edges with kind and justification (R-04) |
 | `composition` | consumer-provided slots / host-provided content notes where composition is not an import (R-04) |

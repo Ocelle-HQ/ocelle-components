@@ -92,7 +92,7 @@ packages/elements/
 ├── custom-elements.json                        # regenerated, semantically identical
 ├── custom-elements-manifest.config.mjs         # discovery config kept in step
 ├── tsconfig.json                               # excludes story/test/scenario patterns from emit (IR-004)
-└── package.json                                # exports map untouched; build adds flatten step
+└── package.json                                # exports map untouched; build adds flatten step; devDependency @storybook/html-vite for story type imports (spike-proven)
 
 gates/
 ├── bin/architecture.ts                         # new gate

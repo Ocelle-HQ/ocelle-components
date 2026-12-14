@@ -52,6 +52,6 @@ Then the PR carries: migration inventory, architecture decisions, before/after A
 
 ## Negative checks (must fail)
 
-- Delete a component directory's `index.ts` export of a public type → `gate:architecture` R7 finding (the type is in the frozen export-surface baseline, so R7 fires).
+- Delete a component directory's `index.ts` export of a public type → `gate:architecture` R7 finding (the type is in the frozen declaration-surface baseline, so R7 fires).
 - Add an atom importing a molecule → R3 finding.
 - Mark a baseline "updated" after a visual diff → `gate:visual` `differs` (baselines are committed pre-migration; any refresh is a review finding).
