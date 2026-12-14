@@ -3,7 +3,7 @@ type: Run Summary
 title: 064-tooltip-button-trigger
 description: Review rounds, findings and TDD checks per phase of 064-tooltip-button-trigger, generated from its review files
 tags: [run, 064-tooltip-button-trigger]
-generated: { by: process:story-summary, at: 2026-12-14T07:03:54Z }
+generated: { by: process:story-summary, at: 2026-12-14T07:24:35Z }
 sources:
   - id: p1-r1
     resource: ../../../specs/064-tooltip-button-trigger/reviews/phase-1/round-1.md
