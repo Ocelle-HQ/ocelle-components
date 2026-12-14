@@ -315,6 +315,13 @@ interface PresentationGesture {
 
 type ClipTree = CanvasClipReference["root"];
 
+// Own the observer cache and its queued work for exactly one connection.
+class ClipSubscription {
+  inputs = new Set<Element>();
+  readonly references = new Map<ClipTree, Map<string, readonly Element[]>>();
+  queued = false;
+}
+
 interface LiveCanvasClip extends CanvasClipMeasurement {
   readonly hasCustomClip: boolean;
 }
@@ -410,6 +417,10 @@ export class OcelleWorkflowCanvas extends LitElement {
 
       .zoom-dock button:enabled {
         cursor: pointer;
+      }
+
+      .zoom-dock button:focus-visible {
+        z-index: 1;
       }
 
       .zoom-step span {
@@ -731,10 +742,8 @@ export class OcelleWorkflowCanvas extends LitElement {
   #intersection = new IntersectionObserver(() => { this.#refresh(); }, { threshold: [0, 1] });
   #clipAttributes = new MutationObserver(() => { this.#queueClipRefresh(); });
   #clipDefinitions = new MutationObserver((records) => { this.#onClipDefinitionsChanged(records); });
-  #clipInputs = new Set<Element>();
-  #clipReferences = new Map<ClipTree, Map<string, readonly Element[]>>();
+  #clipSubscription = new ClipSubscription();
   #clipProbes = new WeakSet<Node>();
-  #clipRefreshQueued = false;
   #listeners: AbortController | undefined;
   #gesture: PresentationGesture | null = null;
   #preview: WorkflowCanvasPoint | null = null;
@@ -781,9 +790,7 @@ export class OcelleWorkflowCanvas extends LitElement {
     this.#intersection.disconnect();
     this.#clipAttributes.disconnect();
     this.#clipDefinitions.disconnect();
-    this.#clipInputs.clear();
-    this.#clipReferences.clear();
-    this.#clipRefreshQueued = false;
+    this.#clipSubscription = new ClipSubscription();
     this.#watched.clear();
     this.#scrollAncestors.clear();
     this.#clearConnectionGesture();
@@ -1733,14 +1740,14 @@ export class OcelleWorkflowCanvas extends LitElement {
       temporary = probe;
       if (!(surface instanceof SVGSVGElement)) {
         const overlay = this.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "svg");
-        overlay.classList.add("clip-probe");
-        if (candidate !== undefined) overlay.classList.add("control-clip-probe");
+        // Map probes attach directly to the SVG. Only HTML controls need an overlay.
+        overlay.classList.add("clip-probe", "control-clip-probe");
         overlay.append(probe);
         temporary = overlay;
       }
       this.#clipProbes.add(temporary);
       surface.append(temporary);
-      if (candidate !== undefined && temporary instanceof SVGSVGElement) {
+      if (temporary instanceof SVGSVGElement) {
         const inverse = canvasScreenInverse(temporary);
         if (inverse === null) return false;
         // A visible focus outline can extend outside its containing box without crossing a clip.
@@ -1873,17 +1880,18 @@ export class OcelleWorkflowCanvas extends LitElement {
   }
 
   #queueClipRefresh(): void {
-    if (this.#clipRefreshQueued) return;
-    this.#clipRefreshQueued = true;
-    const listeners = this.#listeners;
+    const subscription = this.#clipSubscription;
+    if (subscription.queued) return;
+    subscription.queued = true;
     queueMicrotask(() => {
-      if (listeners !== this.#listeners || listeners?.signal.aborted) return;
-      this.#clipRefreshQueued = false;
+      if (subscription !== this.#clipSubscription) return;
+      subscription.queued = false;
       this.#refresh();
     });
   }
 
   #watchClipDefinitions(surface: Element, inputs: readonly Element[], references: readonly CanvasClipReference[]): void {
+    const subscription = this.#clipSubscription;
     const elements = new Set(inputs);
     const idsByTree = new Map<ClipTree, Set<string>>();
     // A newly attached definition can be the first live clip on a composed pane.
@@ -1896,22 +1904,22 @@ export class OcelleWorkflowCanvas extends LitElement {
       if (ids === undefined) idsByTree.set(root, new Set([id]));
       else ids.add(id);
     }
-    if (elements.size === this.#clipInputs.size && [...elements].every((element) => this.#clipInputs.has(element))
-      && idsByTree.size === this.#clipReferences.size && [...idsByTree].every(([root, ids]) => {
-        const current = this.#clipReferences.get(root);
+    if (elements.size === subscription.inputs.size && [...elements].every((element) => subscription.inputs.has(element))
+      && idsByTree.size === subscription.references.size && [...idsByTree].every(([root, ids]) => {
+        const current = subscription.references.get(root);
         return current?.size === ids.size && [...ids].every((id) => current.has(id));
       })) return;
 
     this.#clipDefinitions.disconnect();
-    this.#clipInputs = elements;
-    this.#clipReferences.clear();
+    subscription.inputs = elements;
+    subscription.references.clear();
     for (const element of elements) {
       // The path and its ancestors contribute computed style. The definition also owns its bounded child list.
       this.#clipDefinitions.observe(element, { attributes: true, childList: element instanceof SVGClipPathElement });
     }
     for (const [root, ids] of idsByTree) {
       const targets = new Map([...ids].map((id) => [id, [...root.querySelectorAll(`#${CSS.escape(id)}`)]]));
-      this.#clipReferences.set(root, targets);
+      subscription.references.set(root, targets);
       this.#clipDefinitions.observe(root, ids.size > 0
         ? { subtree: true, childList: true, attributes: true, attributeFilter: ["id"] }
         : { subtree: true, childList: true });
@@ -1919,6 +1927,7 @@ export class OcelleWorkflowCanvas extends LitElement {
   }
 
   #onClipDefinitionsChanged(records: readonly MutationRecord[]): void {
+    const subscription = this.#clipSubscription;
     const trees = new Set<ClipTree>();
     for (const { target, type, addedNodes, removedNodes } of records) {
       if (type === "childList") {
@@ -1926,15 +1935,15 @@ export class OcelleWorkflowCanvas extends LitElement {
         if (children.length === 0) continue;
         if (children.some((node) => node instanceof SVGClipPathElement || node.querySelector("clipPath[id]") !== null)) this.#queueClipRefresh();
       }
-      if (target instanceof Element && this.#clipInputs.has(target)) this.#queueClipRefresh();
+      if (target instanceof Element && subscription.inputs.has(target)) this.#queueClipRefresh();
       const root = target.getRootNode();
       if (root instanceof Document || root instanceof ShadowRoot) trees.add(root);
     }
     for (const root of trees) {
-      for (const [id, previous] of this.#clipReferences.get(root) ?? []) {
+      for (const [id, previous] of subscription.references.get(root) ?? []) {
         const current = [...root.querySelectorAll(`#${CSS.escape(id)}`)];
         if (current.length === previous.length && current.every((element, index) => element === previous[index])) continue;
-        this.#clipReferences.get(root)?.set(id, current);
+        subscription.references.get(root)?.set(id, current);
         this.#queueClipRefresh();
       }
     }

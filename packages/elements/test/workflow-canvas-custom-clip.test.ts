@@ -59,6 +59,10 @@ describe("custom clip input before browser serialization", () => {
   // Chromium expands relative commands and rewrites quoting in computed style.
   // Compare the exact input accepted by the clip reader with a rendered host.
   it.each([
+    ["implicit absolute lines with an open last contour", "M30 40 150 40 150 160 30 160"],
+    ["relative move measured from a tall contour's start", "M260 40 h30 v160 h-30 z m-230 0 h120 v120 h-120z"],
+    ["multi-digit exponents and fractional coordinates", "M30.0 4e+01 150.25 .40e2 150.25 160 30.0 160Z"],
+    ["adjacent arc flags and endpoint", "M30 40 A0 10 0 01150 40 V160 H30 Z"],
     ["implicit relative lines", "m30 40 120 0 0 120 -120 0z"],
     ["horizontal and vertical steps", "m30,40 h120 v120 h-120z"],
     ["relative move after closure", "M260 200 h30 v40 h-30 z m-230 -160 h120 v120 h-120z"],

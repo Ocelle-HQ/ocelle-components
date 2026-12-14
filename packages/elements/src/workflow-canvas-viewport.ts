@@ -209,7 +209,7 @@ export function canvasClipping(element: Element, { includeSurfaceBounds = true }
     }
     const offsets = inset?.[1];
     const shapeScale = coordinates !== undefined || rounded ? axisAlignedScale(ancestor) : undefined;
-    if (clipPath !== "none" && !rounded && shape !== "inset" && (shape !== "polygon" || shapeScale === undefined)) {
+    if (clipPath !== "none" && !rounded && shape !== "inset" && shapeScale === undefined) {
       const border = ancestor.getBoundingClientRect();
       const scale = axisAlignedScale(ancestor);
       customClips.push(readCanvasCustomClip(ancestor, clipPath, border, scale, (box) => {
@@ -314,9 +314,9 @@ export function canvasActionBounds(action: HTMLButtonElement, transform: DOMMatr
 }
 
 export function canvasControlOutline(control: HTMLElement): CanvasBounds | undefined {
-  if (!control.isConnected) return undefined;
-  const style = getComputedStyle(control);
+  // A detached control has no CSS box, so axisAlignedScale rejects it too.
   const scale = axisAlignedScale(control);
+  const style = getComputedStyle(control);
   if (style.visibility !== "visible" || style.opacity === "0" || scale === undefined) return undefined;
   const focusLength = /^-?(?:\d+(?:\.\d*)?|\.\d+)px$/;
   const width = style.getPropertyValue("--ocelle-focus-width").trim();
@@ -324,11 +324,11 @@ export function canvasControlOutline(control: HTMLElement): CanvasBounds | undef
   if (!focusLength.test(width) || !focusLength.test(offset)) return undefined;
   const outset = Math.max(0, Number.parseFloat(offset) + Number.parseFloat(width));
   const { left, top, right, bottom } = control.getBoundingClientRect();
-  if (!(left < right && top < bottom) || !allFinite([left, top, right, bottom, outset])) return undefined;
+  if (!(left < right && top < bottom)) return undefined;
   const x = outset * scale.x;
   const y = outset * scale.y;
-  return allFinite([left - x, top - y, right + x, bottom + y])
-    ? { left: left - x, top: top - y, right: right + x, bottom: bottom + y } : undefined;
+  const outline = { left: left - x, top: top - y, right: right + x, bottom: bottom + y };
+  return allFinite(Object.values(outline)) ? outline : undefined;
 }
 
 export function canvasViewport(viewport: WorkflowCanvasViewport): WorkflowCanvasViewport {

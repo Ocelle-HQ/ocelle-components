@@ -1,23 +1,8 @@
 import type { WorkflowCanvasPoint as Point } from "./workflow-canvas-types.ts";
 import type { CanvasBounds as Bounds } from "./workflow-canvas-viewport.ts";
+import { effectiveBoundaries, maxWork, outlineWinding, segmentBounds } from "./workflow-canvas-clip-geometry.ts";
+import type { Bezier, Contour, Rule, Segment } from "./workflow-canvas-clip-geometry.ts";
 
-type Rule = "evenodd" | "nonzero";
-interface Bezier {
-  readonly kind: "bezier";
-  readonly points: readonly [Point, Point, ...Point[]];
-}
-interface Arc {
-  readonly kind: "arc";
-  readonly first: Point;
-  readonly last: Point;
-  readonly center: Point;
-  readonly u: Point;
-  readonly v: Point;
-  readonly angle: number;
-  readonly sweep: number;
-}
-type Segment = Bezier | Arc;
-type Contour = readonly Segment[];
 type Tree = Document | ShadowRoot;
 export interface CanvasClipReference {
   readonly root: Tree;
@@ -32,39 +17,16 @@ export interface CanvasCustomClip {
 }
 
 const svgNamespace = "http://www.w3.org/2000/svg";
-const epsilon = 1e-7;
 const coordinateLimit = 1e7;
 const pathLimit = 12_000;
 const segmentLimit = 128;
-const maxDepth = 16;
-const maxWork = 12_000;
 
 const noProof = (): boolean => false;
 const unappliedCanvasClip: CanvasCustomClip = { kind: "unapplied", inputs: [], references: [], contains: noProof };
 export const unverifiedCanvasClip: CanvasCustomClip = { kind: "unverified", inputs: [], references: [], contains: noProof };
 
-function mix(a: Point, b: Point, t: number): Point {
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-}
-
 function samePoint(a: Point, b: Point): boolean {
   return a.x === b.x && a.y === b.y;
-}
-
-function subtract(a: Point, b: Point): Point {
-  return { x: a.x - b.x, y: a.y - b.y };
-}
-
-function cross(a: Point, b: Point): number {
-  return a.x * b.y - a.y * b.x;
-}
-
-function start(segment: Segment): Point {
-  return segment.kind === "arc" ? segment.first : segment.points[0];
-}
-
-function end(segment: Segment): Point {
-  return segment.kind === "arc" ? segment.last : segment.points.at(-1) ?? segment.points[1];
 }
 
 function line(first: Point, last: Point): Bezier {
@@ -106,9 +68,10 @@ function ellipseArc(
   };
   const angle = Math.atan2((y - offsetY) / ry, (x - offsetX) / rx);
   const finish = Math.atan2((-y - offsetY) / ry, (-x - offsetX) / rx);
+  // Cross the branch cut only when the angular delta opposes the requested direction.
+  const direction = sweepForward ? 1 : -1;
   let sweep = finish - angle;
-  if (sweepForward && sweep < 0) sweep += 2 * Math.PI;
-  if (!sweepForward && sweep > 0) sweep -= 2 * Math.PI;
+  if (Math.sign(sweep) === -direction) sweep += direction * 2 * Math.PI;
   return {
     kind: "arc", first, last, center, angle, sweep,
     u: { x: rx * cosine, y: rx * sine }, v: { x: -ry * sine, y: ry * cosine },
@@ -116,59 +79,60 @@ function ellipseArc(
 }
 
 function normalizePath(data: string): Contour[] | undefined {
-  if (data.length > pathLimit) return undefined;
   const contours: Contour[] = [];
-  let segments: Segment[] = [];
+  let segments: [Segment, ...Segment[]] | undefined;
   let cursor = 0;
-  let command = "";
+  let command: string | undefined;
+  let relative: boolean | undefined;
   let started = false;
   let current: Point = { x: 0, y: 0 };
   let origin: Point | undefined;
   let cubic: Point | undefined;
   let quadratic: Point | undefined;
   let count = 0;
-  const number = /[+-]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][+-]?\d+)?/y;
+  const number = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/y;
+  const flag = /[01]/y;
   const separator = /[\t\r\n ,]*/y;
   const skip = () => {
     separator.lastIndex = cursor;
     cursor += separator.exec(data)?.[0].length ?? 0;
   };
-  const read = (flag = false): number => {
+  const read = (pattern = number): number => {
     skip();
-    number.lastIndex = cursor;
-    const match = flag ? /^[01]/.exec(data.slice(cursor, cursor + 1)) : number.exec(data);
-    if (match === null) throw new Error("Missing path argument");
-    cursor += match[0].length;
+    pattern.lastIndex = cursor;
+    const match = pattern.exec(data);
+    if (match === null) throw new SyntaxError();
+    cursor = pattern.lastIndex;
     const value = Number(match[0]);
-    if (!(Math.abs(value) < coordinateLimit)) throw new Error("Unbounded path argument");
+    if (!(Math.abs(value) < coordinateLimit)) throw new RangeError();
     return value;
   };
   const append = (segment: Segment) => {
     count++;
-    if (count > segmentLimit) throw new Error("Path work limit");
+    if (count > segmentLimit) throw new RangeError();
     if (segment.kind === "bezier" && segment.points.every((point) => samePoint(point, segment.points[0]))) return;
-    segments.push(segment);
+    if (segments === undefined) segments = [segment];
+    else segments.push(segment);
   };
   const close = () => {
     if (origin === undefined) return;
     if (!samePoint(current, origin)) append(line(current, origin));
-    if (segments.length > 0) contours.push(segments);
-    segments = [];
+    if (segments !== undefined) contours.push(segments);
+    segments = undefined;
     current = origin;
     origin = undefined;
   };
   try {
-    while (cursor < data.length) {
+    for (;;) {
       skip();
-      if (cursor === data.length) break;
-      const token = data[cursor];
-      if (/[a-z]/i.test(token ?? "")) {
-        command = token ?? "";
+      const token = data.charAt(cursor);
+      if (!token) break;
+      if (/[a-z]/i.test(token)) {
+        command = token.toUpperCase();
+        relative = command !== token;
         cursor++;
       }
-      const absolute = command.toUpperCase();
-      const relative = absolute !== command;
-      if (!started && absolute !== "M") return undefined;
+      if (!started && command !== "M") return undefined;
       const xy = (x: number, y: number): Point => relative ? { x: x + current.x, y: y + current.y } : { x, y };
       const point = (): Point => xy(read(), read());
       const reflect = (control: Point | undefined): Point => control === undefined
@@ -184,18 +148,18 @@ function normalizePath(data: string): Contour[] | undefined {
       const previousQuadratic = quadratic;
       cubic = undefined;
       quadratic = undefined;
-      switch (absolute) {
+      switch (command) {
         case "M": {
           const next = point();
           close();
           origin = current = next;
           started = true;
-          command = relative ? "l" : "L";
+          command = "L";
           break;
         }
         case "Z":
           close();
-          command = "";
+          command = undefined;
           break;
         case "L": draw(point()); break;
         case "H": {
@@ -230,8 +194,8 @@ function normalizePath(data: string): Contour[] | undefined {
           const rx = read();
           const ry = read();
           const rotation = read();
-          const large = read(true) === 1;
-          const sweep = read(true) === 1;
+          const large = read(flag) === 1;
+          const sweep = read(flag) === 1;
           const next = point();
           const arc = ellipseArc(current, next, rx, ry, rotation, large, sweep);
           origin ??= current;
@@ -243,319 +207,36 @@ function normalizePath(data: string): Contour[] | undefined {
       }
     }
     close();
-    return contours;
   } catch {
     return undefined;
   }
+  return contours;
 }
 
-function arcPoint(segment: Arc, angle: number): Point {
-  return {
-    x: segment.center.x + segment.u.x * Math.cos(angle) + segment.v.x * Math.sin(angle),
-    y: segment.center.y + segment.u.y * Math.cos(angle) + segment.v.y * Math.sin(angle),
-  };
-}
+// Cache in local coordinates only. References, transforms and bounds remain
+// live. Failed proofs occupy the same bounded FIFO as verified paths.
+export class CanvasPathCache {
+  readonly #paths = new Map<string, readonly Contour[] | undefined>();
 
-function split(segment: Segment, fraction: number): readonly [Segment, Segment] {
-  if (segment.kind === "arc") {
-    const sweep = segment.sweep * fraction;
-    const angle = segment.angle + sweep;
-    const midpoint = arcPoint(segment, angle);
-    return [
-      { ...segment, sweep, last: midpoint },
-      { ...segment, angle, sweep: segment.sweep - sweep, first: midpoint },
-    ];
-  }
-  const lo = [segment.points[0]];
-  const hi = [end(segment)];
-  let row: readonly Point[] = segment.points;
-  while (row.length > 1) {
-    row = row.slice(0, -1).map((point, index) => mix(point, row[index + 1] ?? point, fraction));
-    const first = row[0];
-    const last = row.at(-1);
-    if (first === undefined || last === undefined) break;
-    lo.push(first);
-    hi.unshift(last);
-  }
-  return [
-    { kind: "bezier", points: lo as [Point, Point, ...Point[]] },
-    { kind: "bezier", points: hi as [Point, Point, ...Point[]] },
-  ];
-}
-
-function extrema(segment: Segment, axis: "x" | "y"): number[] {
-  if (segment.kind === "arc") {
-    const phase = Math.atan2(segment.v[axis], segment.u[axis]);
-    const base = Math.floor((segment.angle - phase) / Math.PI);
-    return [-2, -1, 0, 1, 2, 3].map((offset) => (phase + (base + offset) * Math.PI - segment.angle) / segment.sweep);
-  }
-  const [a, b, c, d] = segment.points.map((point) => point[axis]);
-  if (a === undefined || b === undefined || c === undefined) return [];
-  const first = b - a;
-  const second = c - b;
-  if (d === undefined) return [-first / (second - first)];
-  const last = d - c;
-  const slope = 2 * (second - first);
-  const quadratic = first - 2 * second + last;
-  if (quadratic === 0) return [-first / slope];
-  const discriminant = slope * slope - 4 * quadratic * first;
-  if (discriminant < 0) return [];
-  const root = Math.sqrt(discriminant);
-  const stable = -(slope + (slope < 0 ? -root : root)) / 2;
-  return stable === 0 ? [0] : [stable / quadratic, first / stable];
-}
-
-function boundsOfPoints(points: readonly Point[]): Bounds {
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const point of points) {
-    left = Math.min(left, point.x);
-    right = Math.max(right, point.x);
-    top = Math.min(top, point.y);
-    bottom = Math.max(bottom, point.y);
-  }
-  return { left, top, right, bottom };
-}
-
-function segmentBounds(segment: Segment): Bounds {
-  if (segment.kind === "bezier") return boundsOfPoints(segment.points);
-  const roots = [...extrema(segment, "x"), ...extrema(segment, "y")].filter((fraction) => fraction > 0 && fraction < 1);
-  return boundsOfPoints([
-    segment.first, segment.last,
-    ...roots.map((fraction) => arcPoint(segment, segment.angle + fraction * segment.sweep)),
-  ]);
-}
-
-function separate(a: Bounds, b: Bounds): boolean {
-  return a.right + epsilon < b.left || b.right + epsilon < a.left
-    || a.bottom + epsilon < b.top || b.bottom + epsilon < a.top;
-}
-
-function isLine(segment: Segment): segment is Bezier {
-  return segment.kind === "bezier" && segment.points.length === 2;
-}
-
-function hitsOutline(first: Point, last: Point, outline: Bounds): boolean {
-  let low = 0;
-  let high = 1;
-  const slabs = [
-    [first.x, last.x - first.x, outline.left - epsilon, outline.right + epsilon],
-    [first.y, last.y - first.y, outline.top - epsilon, outline.bottom + epsilon],
-  ] as const;
-  for (const [initial, delta, min, max] of slabs) {
-    if (delta === 0) {
-      if (initial < min || initial > max) return false;
-      continue;
-    }
-    const before = (min - initial) / delta;
-    const after = (max - initial) / delta;
-    low = Math.max(low, Math.min(before, after));
-    high = Math.min(high, Math.max(before, after));
-    if (low > high) return false;
-  }
-  return true;
-}
-
-function endpointInside(point: Point, outline: Bounds): boolean {
-  return point.x >= outline.left && point.x <= outline.right && point.y >= outline.top && point.y <= outline.bottom;
-}
-
-function missesOutline(segment: Segment, outline: Bounds, work: { left: number }, depth = 0): boolean {
-  if (--work.left < 0) return false;
-  if (separate(segmentBounds(segment), outline)) return true;
-  if (isLine(segment)) return !hitsOutline(start(segment), end(segment), outline);
-  if (depth === maxDepth || endpointInside(start(segment), outline) || endpointInside(end(segment), outline)) return false;
-  return split(segment, 0.5).every((piece) => missesOutline(piece, outline, work, depth + 1));
-}
-
-function lineWinding(first: Point, last: Point, point: Point): number {
-  const side = cross(subtract(last, first), subtract(point, first));
-  if (first.y <= point.y && point.y < last.y && side > 0) return 1;
-  if (last.y <= point.y && point.y < first.y && side < 0) return -1;
-  return 0;
-}
-
-function winding(contour: Contour, point: Point, work: { left: number }): number | undefined {
-  const box = { left: point.x, top: point.y, right: point.x, bottom: point.y };
-  let total = 0;
-  const contribute = (segment: Segment, depth: number): boolean => {
-    if (--work.left < 0) return false;
-    // Replacing this part by its chord is a homotopy inside its bounds. If
-    // the point lies outside, that replacement cannot change its winding.
-    if (isLine(segment) ? !hitsOutline(start(segment), end(segment), box) : separate(segmentBounds(segment), box)) {
-      total += lineWinding(start(segment), end(segment), point);
-      return true;
-    }
-    if (depth === maxDepth || isLine(segment)) return false;
-    return split(segment, 0.5).every((piece) => contribute(piece, depth + 1));
-  };
-  return contour.every((segment) => contribute(segment, 0)) ? total : undefined;
-}
-
-function monotonePieces(segment: Segment): Segment[] {
-  const fractions = [...new Set([...extrema(segment, "x"), ...extrema(segment, "y")])]
-    .filter((fraction) => fraction > 0 && fraction < 1).sort((a, b) => a - b);
-  const pieces: Segment[] = [];
-  let remaining = segment;
-  let previous = 0;
-  for (const fraction of fractions) {
-    const [first, last] = split(remaining, (fraction - previous) / (1 - previous));
-    pieces.push(first);
-    remaining = last;
-    previous = fraction;
-  }
-  return [...pieces, remaining];
-}
-
-function sideOfLine(first: Point, last: Point, a: Point, b: Point): boolean {
-  const edge = subtract(last, first);
-  const x = cross(edge, subtract(a, first));
-  const y = cross(edge, subtract(b, first));
-  const minimum = epsilon * Math.hypot(edge.x, edge.y);
-  return (x > minimum && y > minimum) || (x < -minimum && y < -minimum);
-}
-
-function separatesAtJoin(before: Segment, after: Segment, join: Point): boolean {
-  const a = start(before);
-  const b = end(after);
-  return (["x", "y"] as const).some((axis) => {
-    const before = a[axis] - join[axis];
-    const after = b[axis] - join[axis];
-    return (before < -epsilon && after >= 0 || before <= 0 && after > epsilon)
-      || (before > epsilon && after <= 0 || before >= 0 && after < -epsilon);
-  });
-}
-
-function separatedPieces(
-  a: Segment,
-  b: Segment,
-  work: { left: number },
-  join?: Point,
-  depth = 0,
-): boolean {
-  if (--work.left < 0) return false;
-  // Each piece was split at its axis extrema. Endpoints bound the piece,
-  // including every subpiece created below.
-  const aBounds = boundsOfPoints([start(a), end(a)]);
-  const bBounds = boundsOfPoints([start(b), end(b)]);
-  if (separate(aBounds, bBounds)) return true;
-  if (join !== undefined && separatesAtJoin(a, b, join)) return true;
-  if (isLine(a) && isLine(b)) {
-    if (join !== undefined) {
-      const first = subtract(start(a), join);
-      const last = subtract(end(b), join);
-      return Math.abs(cross(first, last)) > epsilon * Math.hypot(first.x, first.y, last.x, last.y);
-    }
-    return sideOfLine(start(a), end(a), start(b), end(b)) || sideOfLine(start(b), end(b), start(a), end(a));
-  }
-  if (depth === maxDepth) return false;
-  if (Math.max(aBounds.right - aBounds.left, aBounds.bottom - aBounds.top)
-    > Math.max(bBounds.right - bBounds.left, bBounds.bottom - bBounds.top)) {
-    const [first, last] = split(a, 0.5);
-    return separatedPieces(first, b, work, undefined, depth + 1) && separatedPieces(last, b, work, join, depth + 1);
-  }
-  const [first, last] = split(b, 0.5);
-  return separatedPieces(a, first, work, join, depth + 1) && separatedPieces(a, last, work, undefined, depth + 1);
-}
-
-function simpleContours(contours: readonly Contour[], work: { left: number }): boolean {
-  const pieces = contours.flatMap((contour, id) => {
-    const ordered = contour.flatMap(monotonePieces);
-    return ordered.map((segment, index) => ({ segment, id, index, length: ordered.length }));
-  });
-  for (const [index, first] of pieces.entries()) {
-    for (const next of pieces.slice(index + 1)) {
-      if (first.id === next.id) {
-        if (next.index === first.index + 1) {
-          if (!separatedPieces(first.segment, next.segment, work, end(first.segment))) return false;
-          continue;
-        }
-        if (first.index === 0 && next.index === next.length - 1) {
-          if (!separatedPieces(next.segment, first.segment, work, end(next.segment))) return false;
-          continue;
-        }
+  read(data: string, rule: Rule): readonly Contour[] | undefined {
+    if (data.length > pathLimit) return undefined;
+    const key = `${rule}:${data}`;
+    if (this.#paths.has(key)) return this.#paths.get(key);
+    if (this.#paths.size === 32) {
+      for (const oldest of this.#paths.keys()) {
+        this.#paths.delete(oldest);
+        break;
       }
-      if (!separatedPieces(first.segment, next.segment, work)) return false;
     }
-  }
-  return true;
-}
-
-function signedArea(segment: Segment, origin: Point): number {
-  if (segment.kind === "arc") {
-    return cross(subtract(segment.center, origin), subtract(segment.last, segment.first)) + cross(segment.u, segment.v) * segment.sweep;
-  }
-  const [a, b, c, d] = segment.points;
-  const vectors = [subtract(a, origin), subtract(b, a)];
-  if (c !== undefined) {
-    const first = vectors[1] ?? subtract(b, a);
-    const next = subtract(c, b);
-    const second = subtract(next, first);
-    const degree = d === undefined ? 2 : 3;
-    vectors[1] = { x: degree * first.x, y: degree * first.y };
-    vectors.push({ x: (degree === 2 ? 1 : 3) * second.x, y: (degree === 2 ? 1 : 3) * second.y });
-    if (d !== undefined) vectors.push(subtract(subtract(subtract(d, c), next), second));
-  }
-  let area = 0;
-  for (const [i, first] of vectors.entries()) {
-    for (const [j, second] of vectors.entries()) {
-      if (i + j > 0) area += cross(first, second) * j / (i + j);
-    }
-  }
-  return area;
-}
-
-function effectiveBoundaries(contours: readonly Contour[], rule: Rule): readonly Contour[] | undefined {
-  const work = { left: maxWork };
-  if (!simpleContours(contours, work)) return undefined;
-  const boundaries: Contour[] = [];
-  for (const contour of contours) {
-    const segment = contour[0];
-    if (segment === undefined) continue;
-    const origin = start(segment);
-    const area = contour.reduce((sum, part) => sum + signedArea(part, origin), 0);
-    const span = contour.reduce((largest, part) => {
-      const box = segmentBounds(part);
-      return Math.max(largest, Math.abs(box.left - origin.x), Math.abs(box.right - origin.x),
-        Math.abs(box.top - origin.y), Math.abs(box.bottom - origin.y));
-    }, 0);
-    const roundoff = Number.EPSILON * span * span * 128 * contour.length;
-    if (!Number.isFinite(area) || Math.abs(area) <= Math.max(epsilon, roundoff)) return undefined;
-    if (rule === "evenodd") {
-      boundaries.push(contour);
-      continue;
-    }
-    let outside = 0;
-    for (const other of contours) {
-      if (other === contour) continue;
-      const value = winding(other, origin, work);
-      if (value === undefined) return undefined;
-      outside += value;
-    }
-    // Disjoint simple contours have constant winding immediately outside.
-    // An enclosed contour surrounded by fill on both sides cannot cut a ring.
-    const inside = outside + Math.sign(area);
-    if ((inside === 0) !== (outside === 0)) boundaries.push(contour);
-  }
-  return boundaries;
-}
-
-const normalizedPaths = new Map<string, readonly Contour[] | undefined>();
-
-function boundariesFor(data: string, rule: Rule): readonly Contour[] | undefined {
-  if (data.length > pathLimit) return undefined;
-  const key = `${rule}:${data}`;
-  if (!normalizedPaths.has(key)) {
-    const oldest = normalizedPaths.keys().next().value;
-    if (normalizedPaths.size >= 32 && oldest !== undefined) normalizedPaths.delete(oldest);
     const contours = normalizePath(data);
     const finite = contours?.every((contour) => contour.every((segment) => bounded(segmentBounds(segment)))) === true;
-    normalizedPaths.set(key, finite ? effectiveBoundaries(contours, rule) : undefined);
+    const boundaries = finite ? effectiveBoundaries(contours, rule) : undefined;
+    this.#paths.set(key, boundaries);
+    return boundaries;
   }
-  return normalizedPaths.get(key);
 }
+
+const normalizedPaths = new CanvasPathCache();
 
 function mapSegment(segment: Segment, matrix: DOMMatrixReadOnly): Segment {
   const point = ({ x, y }: Point): Point => ({ x: matrix.a * x + matrix.c * y + matrix.e, y: matrix.b * x + matrix.d * y + matrix.f });
@@ -572,30 +253,27 @@ function shapeProof(
   inputs: readonly Element[],
   references: readonly CanvasClipReference[],
 ): CanvasCustomClip {
-  const local = boundariesFor(data, rule);
+  const local = normalizedPaths.read(data, rule);
   const unverified = { ...unverifiedCanvasClip, inputs, references };
   if (local === undefined || !validMatrix(matrix)) return unverified;
-  const contours = local.map((contour) => {
-    const mapped = contour.map((segment) => mapSegment(segment, matrix));
-    return { mapped, geometry: mapped.map((segment) => ({ segment, bounds: segmentBounds(segment) })) };
-  });
-  if (contours.some(({ geometry }) => geometry.some(({ bounds }) => !bounded(bounds)))) return unverified;
+  const contours = local.map((contour) => contour.map((part) => {
+    const segment = mapSegment(part, matrix);
+    return { segment, bounds: segmentBounds(segment) };
+  }));
+  if (contours.some((geometry) => geometry.some(({ bounds }) => !bounded(bounds)))) return unverified;
   return {
     kind: "shape", inputs, references,
     contains(outline) {
-      if (contours.length === 0 || !bounded(outline)) return false;
+      if (!bounded(outline)) return false;
       const work = { left: maxWork };
-      let total = 0;
-      const interior = { x: (outline.left + outline.right) / 2, y: (outline.top + outline.bottom) / 2 };
-      for (const { mapped, geometry } of contours) {
-        if (geometry.some(({ segment, bounds }) => !separate(bounds, outline) && !missesOutline(segment, outline, work))) return false;
-        // Once every effective boundary misses the full outline, the fill
-        // is constant on the rectangle. The witness is a winding proof.
-        const value = winding(mapped, interior, work);
+      // Each simple effective boundary toggles fill, regardless of orientation.
+      let inside = false;
+      for (const geometry of contours) {
+        const value = outlineWinding(geometry, outline, work);
         if (value === undefined) return false;
-        total += value;
+        inside = inside !== (value !== 0);
       }
-      return Math.abs(total) % 2 === 1;
+      return inside;
     },
   };
 }
@@ -605,20 +283,24 @@ function bounded(bounds: Bounds): boolean {
 }
 
 function validMatrix(matrix: DOMMatrixReadOnly): boolean {
-  return matrix.is2D && [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f].every(Number.isFinite)
-    && Number.isFinite(matrix.a * matrix.d - matrix.b * matrix.c) && matrix.a * matrix.d !== matrix.b * matrix.c;
+  // A finite determinant requires four finite linear coefficients.
+  const determinant = matrix.a * matrix.d - matrix.b * matrix.c;
+  return matrix.is2D && Number.isFinite(determinant) && determinant !== 0
+    && Number.isFinite(matrix.e) && Number.isFinite(matrix.f);
 }
 
 function localReference(element: Element, clipPath: string): CanvasClipReference | undefined {
   const match = /^url\((?:"(#[^"\\]+)"|'(#[^'\\]+)'|(#[^\s"'()\\]+))\)$/.exec(clipPath);
   const fragment = match?.[1] ?? match?.[2] ?? match?.[3];
+  if (!element.isConnected || fragment === undefined) return undefined;
   const root = element.getRootNode();
-  if (!element.isConnected || fragment === undefined || !(root instanceof ShadowRoot || root === element.ownerDocument)) return undefined;
+  if (root !== element.ownerDocument && !(root instanceof ShadowRoot)) return undefined;
   try {
+    // All three spellings require a nonempty fragment after the hash.
     const id = decodeURIComponent(fragment.slice(1));
-    return id.length > 0 ? { root: root as Tree, id } : undefined;
+    return { root: root as Tree, id };
   } catch {
-    return undefined;
+    // Malformed percent encoding cannot name a verified resource.
   }
 }
 
@@ -681,17 +363,19 @@ function ellipsePath(x: number, y: number, rx: number, ry: number): string {
   return ["M", x - rx, y, "A", rx, ry, 0, 1, 1, x + rx, y, "A", rx, ry, 0, 1, 1, x - rx, y, "Z"].join(" ");
 }
 
-function rectPath(style: CSSStyleDeclaration): string | undefined {
-  const x = length(style.getPropertyValue("x"));
-  const y = length(style.getPropertyValue("y"));
-  const width = length(style.width);
-  const height = length(style.height);
+type SvgProperty = (name: string) => string;
+
+function rectPath(property: SvgProperty): string | undefined {
+  const x = length(property("x"));
+  const y = length(property("y"));
+  const width = length(property("width"));
+  const height = length(property("height"));
   if (x === undefined || y === undefined || width === undefined || height === undefined) return undefined;
   if (!(width > 0 && height > 0)) return "";
-  const propertyX = style.getPropertyValue("rx");
-  const propertyY = style.getPropertyValue("ry");
-  const valueX = propertyX === "auto" ? undefined : length(propertyX);
-  const valueY = propertyY === "auto" ? undefined : length(propertyY);
+  const propertyX = property("rx");
+  const propertyY = property("ry");
+  const valueX = length(propertyX);
+  const valueY = length(propertyY);
   if ((propertyX !== "auto" && valueX === undefined) || (propertyY !== "auto" && valueY === undefined)) return undefined;
   const right = x + width;
   const bottom = y + height;
@@ -706,22 +390,22 @@ function rectPath(style: CSSStyleDeclaration): string | undefined {
   ].join(" ");
 }
 
-function svgPath(geometry: Element, style: CSSStyleDeclaration): string | undefined {
+function svgPath(geometry: Element, property: SvgProperty): string | undefined {
   if (geometry.namespaceURI !== svgNamespace) return undefined;
   switch (geometry.localName) {
     case "path": {
-      const d = style.getPropertyValue("d");
+      const d = property("d");
       return d === "none" ? "" : /^path\("([^"\\]*)"\)$/.exec(d)?.[1];
     }
     case "rect":
-      return rectPath(style);
+      return rectPath(property);
     case "circle":
     case "ellipse": {
-      const x = length(style.getPropertyValue("cx"));
-      const y = length(style.getPropertyValue("cy"));
+      const x = length(property("cx"));
+      const y = length(property("cy"));
       const circular = geometry.localName === "circle";
-      const rx = length(style.getPropertyValue(circular ? "r" : "rx"));
-      const ry = circular ? rx : length(style.getPropertyValue("ry"));
+      const rx = length(property(circular ? "r" : "rx"));
+      const ry = circular ? rx : length(property("ry"));
       return x === undefined || y === undefined || rx === undefined || ry === undefined ? undefined : ellipsePath(x, y, rx, ry);
     }
     case "polygon":
@@ -735,9 +419,15 @@ function svgPath(geometry: Element, style: CSSStyleDeclaration): string | undefi
       });
       return points.length === 0 ? "" : `M ${points.join(" L ")} Z`;
     }
-    default:
-      return undefined;
   }
+}
+
+// Parse the geometry and its fill rule from the same computed style.
+export function readCanvasSvgPath(geometry: Element, property: SvgProperty): { data: string; rule: Rule } | undefined {
+  const rule = property("clip-rule");
+  if (rule !== "nonzero" && rule !== "evenodd") return undefined;
+  const data = svgPath(geometry, property);
+  return data === undefined ? undefined : { data, rule };
 }
 
 function readSvgShape(element: Element, clipPath: string, border: Bounds, scale: Point | undefined): CanvasCustomClip {
@@ -769,15 +459,14 @@ function readSvgShape(element: Element, clipPath: string, border: Bounds, scale:
   const units = target.getAttribute("clipPathUnits");
   if (units !== null && units !== "userSpaceOnUse" && units !== "objectBoundingBox") return unverified;
   if (target.clipPathUnits.baseVal !== target.clipPathUnits.animVal) return unverified;
-  const rule = pathStyle.getPropertyValue("clip-rule");
-  const data = svgPath(geometry, pathStyle);
+  const path = readCanvasSvgPath(geometry, (name) => pathStyle.getPropertyValue(name));
   const clipMatrix = svgMatrix(clipStyle);
   const pathMatrix = svgMatrix(pathStyle);
-  if (data === undefined || clipMatrix === undefined || pathMatrix === undefined || (rule !== "nonzero" && rule !== "evenodd")) return unverified;
+  if (path === undefined || clipMatrix === undefined || pathMatrix === undefined) return unverified;
   const x = units === "objectBoundingBox" ? border.right - border.left : scale.x;
   const y = units === "objectBoundingBox" ? border.bottom - border.top : scale.y;
   const screen = new DOMMatrixReadOnly([x, 0, 0, y, border.left, border.top]);
-  return shapeProof(data, rule, screen.multiply(clipMatrix).multiply(pathMatrix), inputs, references);
+  return shapeProof(path.data, path.rule, screen.multiply(clipMatrix).multiply(pathMatrix), inputs, references);
 }
 
 export function readCanvasCustomClip(
