@@ -144,6 +144,34 @@ Rationale: an agent can make any check pass by weakening the check. Only a test 
 been seen failing for the right reason, and that still fails against the old code, is
 evidence of the behaviour it names.
 
+### IX. Component Co-location, Encapsulation and Atomic Design Boundaries
+
+Every component owns one directory under `packages/elements/src/components/<layer>/<tag>/`
+holding its implementation, its extracted styles, its barrel, its tests and its stories;
+the `src/` root holds no element module.
+
+- Layers are atoms, molecules, organisms and templates. Dependencies flow downward only:
+  an import that crosses a layer upwards, or that resolves to a non-barrel path inside
+  another component, is a gate finding, not a style preference.
+- A component's public surface is its barrel. What a neighbour genuinely needs lives in
+  `src/shared/` as a shared module or is declared in the architecture inventory;
+  side-effect imports and `@internal` member imports across component boundaries are
+  forbidden.
+- The architecture inventory (`packages/elements/architecture/inventory.json`) records
+  every element exactly once with its layer, owned files, public members and declared
+  edges; it regenerates deterministically and a stale inventory fails the gate.
+- `gate:architecture` enforces this principle with no exemptions on a valid repository,
+  and its plants prove each rule class can fail. The frozen public API baseline is
+  migration evidence only; afterwards the public surface evolves under Principle VII.
+- This principle extends Principle I (framework-free elements) and Principle V (Storybook
+  as the visual source of truth) to the repository layout: co-located stories and tests
+  keep both sources of truth next to the code they describe. Its gate is proven the way
+  Principle VIII proves every gate: red first, plants in CI, no silent passes.
+
+Rationale: directory distance was the only dependency evidence in a flat `src/` tree, so
+layer violations and private imports were invisible to every existing gate; owning a
+directory makes the boundary a fact the machine can check.
+
 ## Technology, Licence and Supply Chain
 
 - Packages: `@ocelle/tokens`, `@ocelle/styles`, `@ocelle/elements`, published to the public
@@ -214,4 +242,4 @@ redefining a principle, MINOR for adding a principle or materially expanding gui
 PATCH for clarifications. The decision records behind this document are ADR-0079 (Ocelle
 component library) and ADR-0071 (open-source strategy) in the Ocelle-HQ docs repository.
 
-**Version**: 1.3.1 | **Ratified**: 2026-11-02 | **Last Amended**: 2026-11-02
+**Version**: 1.4.0 | **Ratified**: 2026-11-02 | **Last Amended**: 2026-12-14
