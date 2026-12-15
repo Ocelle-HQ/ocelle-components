@@ -1,0 +1,48 @@
+name: Canvas focus layout observations
+on:
+  push:
+    branches:
+      - ci/140-focus-layout
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      MERGE: "1121280b0c07e4e9f112dbd3701d8f695ede60ad"
+      BASE: "b843a430f7bac08aca55b9797c2560acf5ab153e"
+      HEAD_SHA: "d6e3ea0030b96e7cee377ab3e6f9ae178ccd0a23"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cp -r visual-140 "$RUNNER_TEMP/visual-140"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/pull/140/merge
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Confirm synthetic merge and ordered parents
+        run: |
+          git show -s --format='%H %P %T' HEAD
+          test "$(git rev-parse HEAD)" = "$MERGE"
+          test "$(git show -s --format='%P' HEAD)" = "$BASE $HEAD_SHA"
+      - uses: ./.github/actions/setup
+      - run: pnpm run gate:storybook-build
+      - name: Record stock and diagnostic captures
+        run: |
+          cp -r "$RUNNER_TEMP/visual-140" .
+          node visual-140/run.mjs
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: focus-docker
+          path: evidence/docker/
+          if-no-files-found: warn
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: focus-podman
+          path: evidence/podman/
+          if-no-files-found: warn
