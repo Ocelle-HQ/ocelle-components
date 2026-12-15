@@ -27,6 +27,10 @@ const srcRoot = "packages/elements/src";
 /** Layer names in dependency order: atoms never import a higher layer (R3). */
 const layers = ["atoms", "molecules", "organisms", "templates"] as const;
 /** The generator's element-module file name pattern (packages/elements/scripts/inventory.ts). */
+// Stryker disable next-line all: equivalent anchors - every basename tested against the pattern is an exact element
+// module file name (the generator's own output at scripts/inventory.ts and the import targets the gate reads), so no
+// input distinguishes the anchored form from either unanchored Regex mutant; covered by the R8 freshness check and the
+// architecture plants fail-inventory-stale and pass-repository.
 const elementPattern = /^ocelle-[\w-]+\.ts$/;
 
 interface ImportRecord {
@@ -118,7 +122,7 @@ function specifiers(text: string): readonly Specifier[] {
   for (const match of text.matchAll(pattern)) {
     const spec = match[1];
     const whole = match[0];
-    if (spec?.startsWith(".") && whole !== undefined) {
+    if (spec?.startsWith(".")) {
       out.push({ text: spec, sideEffect: !/\bfrom\b/.test(whole) && !whole.includes("{") && !whole.includes("*") });
     }
   }

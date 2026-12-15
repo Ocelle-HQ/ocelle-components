@@ -108,6 +108,13 @@ function inventory(): Json {
   };
 }
 
+/** The element record at `index` of the fixture inventory; throws when the fixture is shorter than expected. */
+function elementAt(inv: Json, index: number): Json {
+  const element = (inv.elements as Json[])[index];
+  if (element === undefined) throw new Error(`inventory element ${String(index)} is missing`);
+  return element;
+}
+
 /** The fixture's declaration-surface baseline (shape provisional; T005 owns the generator, R7 consumes it). */
 function baseline(): Json {
   return {
@@ -125,7 +132,7 @@ const styles = `export const styles = ".host { display: block; }";\n`;
 /** The fixture tree: three elements, one shared module, a consistent inventory and baseline. */
 function fixture(): Record<string, string> {
   return {
-    [`${atomAIndex}`]: `export { OcelleAtomA } from "./ocelle-atom-a.ts";\n`,
+    [atomAIndex]: `export { OcelleAtomA } from "./ocelle-atom-a.ts";\n`,
     [atomAImpl]: `import { base } from "../../../shared/control.ts";\n\nexport class OcelleAtomA extends HTMLElement {}\n\nvoid base;\n`,
     [`${atomADir}/ocelle-atom-a.styles.ts`]: styles,
     [`${atomBDir}/index.ts`]: `export { OcelleAtomB } from "./ocelle-atom-b.ts";\n`,
@@ -179,7 +186,7 @@ describe("architecture gate on a root", () => {
     // declared edge (edge checked by tag alone, module never compared to the target's barrel) emits no
     // finding. The inventory records the planted edge so only R2 can fire.
     const inv = inventory();
-    const mol = (inv.elements as Json[])[2] as Json;
+    const mol = elementAt(inv, 2);
     (mol.imports as Json[])[0] = { kind: "implementation", target: "ocelle-atom-a" };
     const ran = await gateRun(root({
       [inventoryPath]: `${JSON.stringify(inv, null, 2)}\n`,
@@ -200,7 +207,7 @@ describe("architecture gate on a root", () => {
     // direction exemption) emits no finding for a declared upward edge; the edge is declared so R5 stays
     // quiet and R3 must name the source tag, the target tag and their layers.
     const inv = inventory();
-    const atomA = (inv.elements as Json[])[0] as Json;
+    const atomA = elementAt(inv, 0);
     (atomA.imports as Json[]).push({ kind: "implementation", target: "components/molecules/ocelle-mol-a/index.ts" });
     (atomA.declaredEdges as Json[]).push({ kind: "implementation", target: "ocelle-mol-a", justification: "Upward for the rule test only." });
     const ran = await gateRun(root({
@@ -222,8 +229,8 @@ describe("architecture gate on a root", () => {
     // order, or whose cycle detection excludes same-layer edges (treating them as R5-only), emits no
     // finding. Both edges are declared and same-layer, so R3 and R5 stay quiet and R4 must fire alone.
     const inv = inventory();
-    const atomA = (inv.elements as Json[])[0] as Json;
-    const atomB = (inv.elements as Json[])[1] as Json;
+    const atomA = elementAt(inv, 0);
+    const atomB = elementAt(inv, 1);
     (atomA.imports as Json[]).push({ kind: "implementation", target: "components/atoms/ocelle-atom-b/index.ts" });
     (atomA.declaredEdges as Json[]).push({ kind: "implementation", target: "ocelle-atom-b", justification: "Same-layer cycle for the rule test only." });
     (atomB.imports as Json[]).push({ kind: "implementation", target: "components/atoms/ocelle-atom-a/index.ts" });
@@ -248,7 +255,7 @@ describe("architecture gate on a root", () => {
     // same-layer rule) emits no finding for an undeclared downward edge; the edge is downward so R3 stays
     // quiet and the finding must name the edge and its missing declaration.
     const inv = inventory();
-    const mol = (inv.elements as Json[])[2] as Json;
+    const mol = elementAt(inv, 2);
     (mol.imports as Json[]).push({ kind: "implementation", target: "components/atoms/ocelle-atom-b/index.ts" });
     const ran = await gateRun(root({
       [inventoryPath]: `${JSON.stringify(inv, null, 2)}\n`,
@@ -304,7 +311,7 @@ describe("architecture gate on a root", () => {
     // never compared to the directory's layer segment) emits no finding for a mismatched layer; the stale
     // record must be named at the inventory.
     const inv = inventory();
-    ((inv.elements as Json[])[0] as Json).layer = "molecules";
+    elementAt(inv, 0).layer = "molecules";
     const ran = await gateRun(root({ [inventoryPath]: `${JSON.stringify(inv, null, 2)}\n` }));
     expect(ran).toEqual({
       code: 1,

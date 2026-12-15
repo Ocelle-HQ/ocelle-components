@@ -199,19 +199,19 @@ describe("the repository's inventory (packages/elements/architecture/inventory.j
 
   it("regenerates byte-identically from the tree at its recorded base", () => {
     const { text, json } = committed();
-    expect(serialise(generate(repo, String(json["base"])))).toBe(text);
+    expect(serialise(generate(repo, String(json.base)))).toBe(text);
   });
 
   it("records all 53 elements once each, the shared modules and the derived consumers", () => {
     const { json } = committed();
-    const elements = json["elements"] as readonly Record<string, unknown>[];
+    const elements = json.elements as readonly Record<string, unknown>[];
     expect(elements).toHaveLength(53);
-    expect(new Set(elements.map((entry) => entry["tag"]))).toHaveLength(53);
-    const scroller = elements.find((entry) => entry["tag"] === "ocelle-scroller");
+    expect(new Set(elements.map((entry) => entry.tag))).toHaveLength(53);
+    const scroller = elements.find((entry) => entry.tag === "ocelle-scroller");
     expect(scroller).toMatchObject({ layer: "organisms" });
-    expect(scroller?.["ambiguous"]).not.toBeNull();
-    const shared = json["shared"] as readonly Record<string, unknown>[];
-    expect(shared.some((entry) => entry["path"] === "src/shared/overlay.ts")).toBe(true);
-    expect(shared.find((entry) => entry["path"] === "src/shared/shell-compact-sections.ts")?.["consumers"]).toEqual(["ocelle-app-shell"]);
+    expect(scroller?.ambiguous).not.toBeNull();
+    const shared = json.shared as readonly Record<string, unknown>[];
+    expect(shared.some((entry) => entry.path === "src/shared/overlay.ts")).toBe(true);
+    expect(shared.find((entry) => entry.path === "src/shared/shell-compact-sections.ts")?.consumers).toEqual(["ocelle-app-shell"]);
   });
 });

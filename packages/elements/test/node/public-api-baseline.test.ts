@@ -94,9 +94,9 @@ describe("generate(repo) on the repository", () => {
 
   it("cross-checks the CEM's 12 non-class exports against the baseline; kill path: a mutation that checks only the classes, or reads the 11 canvas types from the wrong module", () => {
     const cem = JSON.parse(readFileSync(join(repo, "packages/elements/custom-elements.json"), "utf8")) as {
-      readonly modules: ReadonlyArray<{ readonly exports?: ReadonlyArray<{ readonly kind: string; readonly name: string }> }>;
+      readonly modules: readonly { readonly exports?: readonly { readonly kind: string; readonly name: string }[] }[];
     };
-    const names = cem.modules.flatMap(({ exports }) => exports ?? []).filter(({ kind, name }) => kind === "js" && !/^Ocelle[A-Z]/.test(name) && !/^ocelle-/.test(name)).map(({ name }) => name).sort();
+    const names = cem.modules.flatMap(({ exports }) => exports ?? []).filter(({ kind, name }) => kind === "js" && !/^Ocelle[A-Z]/.test(name) && !name.startsWith("ocelle-")).map(({ name }) => name).sort();
     const canvas = ["WorkflowCanvasConnection", "WorkflowCanvasConnectionRequestDetail", "WorkflowCanvasGraph", "WorkflowCanvasLayoutEntry", "WorkflowCanvasMode", "WorkflowCanvasNode", "WorkflowCanvasOutcome", "WorkflowCanvasPoint", "WorkflowCanvasPositionRequestDetail", "WorkflowCanvasViewport", "WorkflowCanvasViewportRequestDetail"].sort();
     expect(names).toEqual(["IconName", ...canvas]);
     const baseline = generate(repo);
@@ -138,7 +138,7 @@ describe("generate(repo) on the repository", () => {
 describe("writeBaseline(root)", () => {
   it("writes the serialised baseline to packages/elements/architecture/public-api-baseline.json; kill path: a mutation that writes elsewhere or unwritten", () => {
     const root = fixtureRoot(fixtureFiles);
-    void writeBaseline(root);
+    writeBaseline(root);
     const written = JSON.parse(readFileSync(join(root, "packages/elements/architecture/public-api-baseline.json"), "utf8")) as Baseline;
     expect(written).toEqual(generate(root));
   });

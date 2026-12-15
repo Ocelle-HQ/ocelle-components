@@ -182,18 +182,18 @@ function publicMemberNames(root: string): Map<string, readonly string[]> {
   const manifestPath = join(root, packageDir, "custom-elements.json");
   if (!existsSync(manifestPath)) throw new Error(`the custom-elements manifest ${packageDir}/custom-elements.json is missing`);
   const raw: unknown = JSON.parse(readFileSync(manifestPath, "utf8"));
-  const modules = Array.isArray(raw) ? [] : isObject(raw) && Array.isArray(raw["modules"]) ? (raw["modules"] as unknown[]) : [];
+  const modules = Array.isArray(raw) ? [] : isObject(raw) && Array.isArray(raw.modules) ? (raw.modules as unknown[]) : [];
   const names = new Map<string, readonly string[]>();
   for (const module of modules) {
-    if (!isObject(module) || typeof module["path"] !== "string" || !Array.isArray(module["exports"])) continue;
-    const shipped = module["path"] as string;
+    if (!isObject(module) || typeof module.path !== "string" || !Array.isArray(module.exports)) continue;
+    const shipped = module.path;
     const match = /^dist\/([\w-]+)\.js$/.exec(shipped);
     if (match === null) continue;
-    const members = (module["exports"] as unknown[])
-      .filter((entry): entry is Record<string, unknown> => isObject(entry) && entry["kind"] === "js" && typeof entry["name"] === "string")
-      .map((entry) => entry["name"] as string)
+    const members = (module.exports as unknown[])
+      .filter((entry): entry is Record<string, unknown> => isObject(entry) && entry.kind === "js" && typeof entry.name === "string")
+      .map((entry) => entry.name as string)
       .sort(byCodePoint);
-    names.set(match[1] as string, members);
+    if (match[1] !== undefined) names.set(match[1], members);
   }
   return names;
 }
@@ -203,14 +203,14 @@ function baselinePublicTypes(root: string): Map<string, readonly string[]> {
   const file = join(root, packageDir, "architecture", "public-api-baseline.json");
   if (!existsSync(file)) return new Map();
   const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
-  const modules = isObject(raw) && Array.isArray(raw["modules"]) ? (raw["modules"] as unknown[]) : [];
+  const modules = isObject(raw) && Array.isArray(raw.modules) ? (raw.modules as unknown[]) : [];
   const names = new Map<string, string[]>();
   for (const module of modules) {
-    if (!isObject(module) || typeof module["module"] !== "string" || typeof module["class"] !== "string") continue;
-    const rel = module["module"] as string;
+    if (!isObject(module) || typeof module.module !== "string" || typeof module.class !== "string") continue;
+    const rel = module.module;
     if (!elementPattern.test(posix.basename(rel))) continue;
-    const types = Array.isArray(module["publicTypes"]) ? (module["publicTypes"] as unknown[]).filter((name): name is string => typeof name === "string") : [];
-    names.set(tagOf(posix.basename(rel)), [module["class"] as string, ...types].sort(byCodePoint));
+    const types = Array.isArray(module.publicTypes) ? (module.publicTypes as unknown[]).filter((name): name is string => typeof name === "string") : [];
+    names.set(tagOf(posix.basename(rel)), [module.class, ...types].sort(byCodePoint));
   }
   return names;
 }

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -3354,8 +3354,17 @@ describe("the ocelle-evidence-chain stories in the built Storybook (019 FR-050, 
 
 /** A stories file's text, empty while it does not exist. */
 function readStories(file: string): string {
-  const url = new URL(`../../stories/${file}`, import.meta.url);
-  return existsSync(url) ? readFileSync(url, "utf8") : "";
+  const local = new URL(`../../stories/${file}`, import.meta.url);
+  if (existsSync(local)) return readFileSync(local, "utf8");
+  // 076 M01 co-located the element stories next to the component sources; resolve there before giving up.
+  const components = new URL("../../../packages/elements/src/components/", import.meta.url);
+  for (const layer of readdirSync(components)) {
+    for (const element of readdirSync(new URL(`${layer}/`, components))) {
+      const candidate = new URL(`${layer}/${element}/${file}`, components);
+      if (existsSync(candidate)) return readFileSync(candidate, "utf8");
+    }
+  }
+  return "";
 }
 
 describe("initials trigger stories", { timeout: 60_000 }, () => {
