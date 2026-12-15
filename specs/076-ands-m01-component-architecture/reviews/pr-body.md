@@ -23,8 +23,13 @@ and the Storybook index are all proven untouched (see the evidence index below).
   the migration record.
 - No gate weakened: the lint debt this migration introduced is cleared and the suite's three mission-side reds are
   fixed in `9d5a9290f`; the mutation gate's two surviving Regex mutants are recorded as equivalent with reasons, not
-  disabled silently (`reviews/phase-5/mutation.md`); the remaining unit-tests reds are pre-existing environment
-  failures attributed in `reviews/phase-5/suite.md`.
+  disabled silently (`reviews/phase-5/mutation.md`).
+- The plants tree grew with the mission: `a3eb7e7624` keeps the co-located element tests resolvable in it,
+  `9ff3559a0a` and `2a70bde3f4` keep the integration and fixture roots consistent with that entry, and
+  `db8ac3eb6d` (`7d5c8e6c95` for the lint rule) retries the plant cleanup that raced a gate child writing.
+- The remaining unit-tests reds are pre-existing environment failures - no container engine on this machine, and
+  three local-Chromium rasterization assertions that fail on `main` unchanged - attributed in
+  `reviews/phase-5/suite.md`.
 
 ## Governance
 
