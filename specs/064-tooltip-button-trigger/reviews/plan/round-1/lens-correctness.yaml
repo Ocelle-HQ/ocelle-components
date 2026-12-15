@@ -1,0 +1,36 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: correctness
+findings:
+  - id: PLAN-CORRECTNESS-1-001
+    severity: 3
+    title: "The separately loaded button can miss ownership or consume the tooltip ID as authored"
+    evidence:
+      - artifact: "specs/064-tooltip-button-trigger/plan.md:20,34–36 preserves single-element imports, keeps the native host-ID path, and asks to check either connection or render order without specifying the later-upgrade handoff."
+      - code: "packages/elements/package.json:23,29 exports the two elements separately. In packages/elements/src/ocelle-tooltip.ts:387–395,404–430, the same first assigned node is retained and the fallback writes the description ID directly to that node. packages/elements/src/ocelle-button.ts:144–146,554–565 and packages/elements/src/control.ts:90–98,163–172 show how an existing aria-describedby is consumed and mirrored."
+    claim: |
+      The published tooltip entry can render before an already-slotted ocelle-button upgrades. Routing the missing capability through the normal attribute path can seed the button's held author value and its mirror with the tooltip ID when the button upgrades. Suppressing the write while waiting still leaves the relation missing if attachment only retries on a new slot assignment or tooltip update. In-place upgrade keeps the same first assigned node. The plan can pass its aggregate fixture without proving either failure impossible in independently loaded hosts. This affects FR-002 and FR-003 and can leave old text or a stale authored ID after unlink.
+    remedies:
+      - "Plan an explicit pending state for the known unupgraded button that never takes the native host-ID write path. When the capable button becomes ready, revalidate the current first trigger, owner, mode and tree before composing. Add a tooltip-first standalone module case with late upgrade of the same still-slotted button, and a replacement before readiness control. Verify author mirror preservation, one inner relationship after upgrade and complete release."
+  - id: PLAN-CORRECTNESS-1-002
+    severity: 3
+    title: "Disabled suppression can pass the visible check while leaving an Escape listener active"
+    evidence:
+      - artifact: "specs/064-tooltip-button-trigger/plan.md:40–42 names open, pending and follow sites but does not specify the guard ordering or distinguish native disabled state from general button availability."
+      - code: "packages/elements/src/ocelle-tooltip.ts:292–324,333–339 shows that #show hides the prior tooltip and calls showPopover, #follow may then synchronously call #hide, and #show still registers the capturing Escape listener afterward. packages/elements/src/ocelle-button.ts:573–576,615–628 keeps a busy button natively enabled with aria-disabled and aria-busy."
+    claim: |
+      Reusing the native follow guard for the custom disabled button would make the bubble end hidden and satisfy the planned visual suppression witness, while installing #onKeydown after the successful hide. That listener intercepts the next Escape without a live bubble, and the attempted show may also dismiss an unrelated shown tooltip. A general availability predicate would additionally suppress the busy-but-focusable case. Both effects change existing interaction policy despite an apparently passing disabled visibility test.
+    remedies:
+      - "Specify the actual native disabled predicate for button mode separately from busy. Check it at the pending show admission before changing the global shown owner, calling showPopover or registering Escape, and retain the live follow check for an already shown bubble. Include a disabled attempt with real input and a subsequent Escape reaching the existing recipient, plus a busy-but-focusable control."
+  - id: PLAN-CORRECTNESS-1-003
+    severity: 2
+    title: "A description supplied by the moved title has no composition rule"
+    evidence:
+      - artifact: "specs/064-tooltip-button-trigger/spec.md:29–35,61 preserves existing authored descriptions. specs/064-tooltip-button-trigger/plan.md:32–35 and data-model.md:5–7 describe only resolved author ID references followed by the supplemental element."
+      - code: "packages/elements/README.md:1124–1128 and packages/elements/src/ocelle-button.ts:88–91,615–628 expose an authored title as the actual control's native description when it is otherwise named. specs/012-button-action-row/research.md:277–282 records Chromium AX evidence that supplying a nonempty ariaDescribedByElements list supersedes the title fallback."
+    claim: |
+      With an explicitly named icon button and a moved title, but no authored ID references, the proposed list containing only the tooltip element replaces an existing author-provided accessible description. Keeping the moved title attribute and mirror proves that the data survived, but it does not preserve what an assistive technology user hears. The present two-ID fixtures do not exercise this compatibility case.
+    remedies:
+      - "State how an effective authored title description composes with the tooltip contribution, including precedence when authored IDs already supply the description. Add a named title-only button control that verifies exact AX text before attachment, while described and after unlinking, and preserve the existing title exposure and mirror independently."

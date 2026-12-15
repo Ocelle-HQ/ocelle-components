@@ -1,0 +1,81 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 2
+lens: fresh
+# Checked: spec, plan, research, data model, contract, quickstart at f075a20 (round-2 base d28e8ed), round 1 refute and
+# verify 1-2 (settled findings not repeated). Probes: the analyzer 0.11.0 `create` API run in process with its Lit plugin
+# on fixture source (a temporary script under packages/elements/scripts, removed afterwards; git status clean), the
+# analyzer's own src/features/analyse-phase/exports.js and src/utils/index.js, and Node 26.13.0 `import.meta.resolve`
+# against a consumer directory symlinking packages/elements. The three mapping forms of R-01 add up (144 `"module"`
+# keys = 52 + 12 + 75 + 5; 0 `references`, 0 `mixins`).
+findings:
+  - id: PLAN-FRESH-2-001
+    severity: 3
+    title: "The round-1 `.js` specifier fix covers only `./x.js`; the analyzer turns a `.js` superclass import or `export *` into `/src/x.js` or `src/x.js`, which the contract rejects"
+    evidence:
+      - artifact: "spec.md § Edge Cases `.js` specifiers (line 111): \"`./<p>.js` maps to `src/<p>.ts` when that source exists\"; contracts/manifest-paths.md § shippedPath step 1 \"a `./<p>.js` reference is read as `./<p>.ts`\" and step 3 \"not ending `.ts`: throw ... is not a .ts source\"; plan.md:68 pins \"a non-`.ts` reference (`src/x.js`, always-true predicate)\" as a rejection"
+      - code: "Probe: analyzer `create` on src/base.ts and src/ocelle-plant.ts with `import { Base } from \"./base.js\"; export * from \"./icons.js\"; export type { IconName } from \"./icons.js\"; export class OcellePlant extends Base {}` gives superclass `{ module: \"/src/base.js\" }`, export `*` `{ module: \"src/icons.js\" }` and only the named re-export as `./icons.js`. Source: analyzer src/utils/index.js:30 (`new URL(importPath, file:///path).pathname` for superclasses) and src/features/analyse-phase/exports.js:105 (the same for `export *`)."
+      - code: "tsconfig.base.json sets `rewriteRelativeImportExtensions` (round 1 PLAN-FRESH-1-005, fork (a)), so `import { FormControl } from \"./form-control.js\"` compiles."
+    claim: |
+      Fork PLAN-FRESH-1-005 (a) decided that `.js` specifiers are legal input and map when the source exists. The
+      fix applied the `.js`-to-`.ts` reading only to the `./` form. The analyzer writes `./x.js` verbatim only for a
+      named re-export. It resolves a superclass import to `/src/x.js` and an `export *` to `src/x.js`, and those
+      keep `.js`. Under the contract they hit step 3 and throw "is not a .ts source". So an element that imports its
+      base as `./form-control.js` or `./overlay.js` makes the generator throw and the `manifest` gate exit 2 on source
+      that compiles. The likeliest real `.js` case is the superclass, and it is the one that fails. The plan's
+      `src/x.js` fixture pins this wrong behaviour as a test, so the implementer cannot fix it without changing a test.
+    remedies:
+      - "Contract step 1 and FR-002: after normalisation, for all three forms, a result `src/<p>.js` is read as `src/<p>.ts` (then steps 2-4 as today). In plan.md Phase 1 red, replace the `src/x.js` not-a-source fixture with one that is not a module (for example `src/x.css` or `src/x.d.ts`), and add fixtures `/src/base.js` and `src/icons.js` that map to `dist/base.js` and `dist/icons.js` when the `.ts` source exists and are rejected as missing when it does not. Align spec Edge Cases and data-model.md § Source reference."
+  - id: PLAN-FRESH-2-002
+    severity: 2
+    title: "A named re-export from a package, written in the repository's double quotes, reaches the generator as `{ module: \"lit\" }` and is rejected as outside src/"
+    evidence:
+      - artifact: "spec.md § Edge Cases External references (line 117): \"A reference to another package ... keeps its package reference unchanged\"; research R-01 / contract: the walk rewrites \"every object that has a string `module` and no `package`\""
+      - code: "analyzer src/features/analyse-phase/exports.js, named re-export branch: `isBareModuleSpecifier(node.moduleSpecifier.getText())`, and src/utils/index.js:14-15 strips only single quotes, so `\"lit\"[0]` is `\"` and the specifier is classed as a module."
+      - code: "Probe: `export type { PropertyValues } from \"lit\";` gives `{ name: \"PropertyValues\", module: \"lit\" }`; the same with single quotes, `export { html } from 'lit';`, gives `{ package: \"lit\" }`."
+      - code: "packages/elements/src/index.ts:14-23: the repository writes re-exports with double quotes."
+    claim: |
+      The spec's external-reference rule assumes the analyzer marks a package reference with `package`. For a named
+      re-export with double quotes, which is how this repository writes them, it does not: it writes `module: "lit"`.
+      The generic walk then sends `lit` through `shippedPath`, where it resolves against the package root to `lit`
+      and throws "resolves outside src/". No element module re-exports from a package today, so this does not break
+      the feature. But the first element that re-exports a Lit or other package type (a public `PropertyValues` or
+      event-type re-export) will make the gate exit 2 with a message that blames the wrong cause. Nothing in the
+      plan tests the shape the analyzer really emits.
+    remedies:
+      - "(a) In the generator, a named re-export (`name` not `*`) whose `module` does not start with `./`, `../`, `/` or `src/` is a package specifier: move it to `declaration.package` unchanged. Add a unit test on that raw shape, and say so in the spec's External references edge case and in the contract."
+      - "(b) Keep it as an error, but give it a fourth cause and message (`names a package; the analyzer lost its package marker`). Record in the spec's Edge Cases that a named re-export from a package is not supported until the analyzer is fixed, and add a unit test for the message."
+  - id: PLAN-FRESH-2-003
+    severity: 1
+    title: "The contract gives no base for `../x.ts` or for the analyzer's root-resolved `export *` form, yet the break plant and the plan's fixtures depend on them"
+    evidence:
+      - artifact: "contracts/manifest-paths.md:8 \"normalise with `node:path/posix` (`./` against `dirname(from)`, `/src/…` and `src/…` against the package root\"; spec FR-002 lists three forms only; plan.md:66 lists `../outside.ts` as a fixture without its `from`; contract:38 break-outside-reference expects `reference \"../outside.ts\" resolves outside src/`"
+      - code: "Probe: `export type { X } from \"../outside.ts\"` in src/ocelle-plant.ts gives `module: \"../outside.ts\"` (verbatim); `export * from \"../outside2.ts\"` gives `module: \"outside2.ts\"` (resolved against the module, leading slash stripped); `export * from \"./icons.ts\"` gives `src/icons.ts`."
+    claim: |
+      `../outside.ts` matches none of the three named forms, and `outside2.ts` is a fourth shape (root-relative, with
+      no `src/`). The contract does not say which base a `../` reference uses. Either choice gives "outside" when
+      `from` is `src/ocelle-plant.ts`. But with `from` = `src/sub/a.ts`, which the plan itself adds as a fixture,
+      `../icons.ts` is `src/icons.ts` against `dirname(from)` and `../icons.ts` (outside) against the package root.
+      So two implementations that both meet the contract disagree. The plant and the tests still pass either way,
+      which means a mutant at that branch survives.
+    remedies:
+      - "Contract step 1 and FR-002: a reference that starts with `./` or `../` resolves against `dirname(from)`; one that starts with `/` resolves against the package root; any other reference is package-root-relative (this covers `src/…` and the analyzer's resolved `export *` form). Add the fixtures `../icons.ts` from `src/sub/a.ts` → `dist/icons.js` and `outside.ts` from `src/a.ts` → the outside error."
+  - id: PLAN-FRESH-2-004
+    severity: 2
+    title: "The element module paths are files that a consumer cannot import by package name: `@ocelle/elements/dist/<name>.js` is not exported"
+    evidence:
+      - artifact: "spec.md US1: \"A tool ... such as ... a framework wrapper generator, follows each module path\"; Edge Cases § Internal bases accepts non-importability only for the four non-element modules (SPEC-1-04); nothing says it for the 52 element modules"
+      - code: "packages/elements/package.json `exports` maps only `./<name>.js` → `./dist/<name>.js` (no `./dist/*`)."
+      - code: "Probe (Node 26.13.0, consumer with node_modules/@ocelle/elements → packages/elements): `import.meta.resolve(\"@ocelle/elements/ocelle-button.js\")` resolves to dist/ocelle-button.js; `import.meta.resolve(\"@ocelle/elements/dist/ocelle-button.js\")` throws ERR_PACKAGE_PATH_NOT_EXPORTED."
+    claim: |
+      The spec makes the wrapper generator a named consumer. A wrapper or documentation tool that turns a module path
+      into an import (`<package>/<path>`) gets `@ocelle/elements/dist/ocelle-button.js`. Node and every bundler that
+      honours `exports` refuse it. So after this feature every element path names a real file (US1 holds), but no
+      element can be imported under the specifier the manifest implies. The specs record this only for the internal
+      modules, and the spec check closed SPEC-1-04 on that narrower scope. The feature fixes "a path that leads to no
+      file" and leaves "a path that leads to a file you may not import", for the same consumers. A README sentence
+      under FR-011 is the only place a consumer would learn the mapping, and FR-011's sentence does not give it.
+    remedies:
+      - "(a) Accept it and say so: extend the spec's Edge Cases to the element modules, and make FR-011's README sentence state that an element's manifest path `dist/<name>.js` is imported as `@ocelle/elements/<name>.js` (the mapping US1-4 already proves). Add that sentence to the readme.test.ts statement planned in Phase 3."
+      - "(b) Add a `./dist/*.js` subpath export so the manifest paths import as written. This needs a package.json change, which FR-012 rules out while #121 is open, so record it as a follow-up issue against the release and note it in the spec's Assumptions."

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Writes the run summary of the current feature into the OKF bundle (knowledge_dir in story-config.yml)
-# as runs/<feature>.md, regenerates runs/index.md, and prints {"file": "...", "phases": n}.
-# Usage: summary.sh [--commit]   --commit commits only those two files.
-# Reads only files under specs/<feature>/: tasks.md and reviews/phase-N/.
+# as runs/<feature>.md and prints {"file": "...", "phases": n}.
+# Usage: summary.sh [--commit]   --commit commits only that run summary.
+# Reads tasks.md and reviews/phase-N/ under the current feature in specs/ or ops/.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 root=$(story_repo_root); feature_dir=$(story_feature_dir); feature=$(basename "$feature_dir")
 [[ "$(basename "$(dirname "$feature_dir")")" == ops ]] && feature="op-$feature"   # ops/NNN-x and specs/NNN-x never share a summary
@@ -50,16 +50,8 @@ done < <(story_phase_table "$feature_dir/tasks.md")
   printf '\nReview files: `%s/reviews/`.\n' "${feature_dir#"$root"/}"
 } > "$out"
 
-{
-  printf '# Run summaries\n\n'
-  for f in "$runs"/*.md; do
-    b=$(basename "$f"); [[ "$b" == index.md || "$b" == log.md ]] && continue
-    printf '* [%s](%s) - %s\n' "${b%.md}" "$b" "$(sed -n 's/^description:[[:space:]]*//p' "$f" | head -n 1)"
-  done
-} > "$runs/index.md"
-
 if [[ "${1:-}" == --commit ]]; then
-  git add -- "$out" "$runs/index.md"
-  git diff --cached --quiet -- "$out" "$runs/index.md" || git commit -q -s -m "docs(flows): run summary for $feature" -- "$out" "$runs/index.md"
+  git add -- "$out"
+  git diff --cached --quiet -- "$out" || git commit -q -s -m "docs(flows): run summary for $feature" -- "$out"
 fi
 printf '{"file":"%s","phases":%d}\n' "$(story_json_escape "${out#"$root"/}")" "$phases"

@@ -1,0 +1,20 @@
+# Phase 1, round 6 correction plan
+
+R6-01 carries forward the independently reproduced [landing finding L1-01](../landing/round-1.md#findings). The required verdict accepted a second visible table when its outer pipes were absent, even with the same live inputs and complete passing case reports. The [approved format](../../plan.md#contract-format) requires one inventory per checked section and strict outer pipes on the canonical inventory.
+
+## Tests-only checkpoint
+
+Append cases in `gates/test/integration/plants.test.ts` using `contractVerdict()`. Keep the signed assertions already in the file byte-for-byte. The helper proves a passing aggregate before each edit and reuses its complete case reports. Edit only the scratch contract, insert the duplicate after the canonical table with a separating blank line, and assert the intended insertion occurred exactly once.
+
+- In `Required checks`, insert the reviewed `Check | Job id | Job runs | Checkout and limits` header, a matching four-cell dash delimiter, and one data row. Exercise no outer pipes and trailing pipes alone. Both render a second table and currently return exit 0. Include both outer pipes and leading pipes alone as controls for the already detected forms.
+- In `Helper jobs`, insert the three-cell `Job id | Runs | Checkout and limits |` header with a matching delimiter that omits both outer pipes and includes delimiter alignment. This exercises independently optional edges on the two source lines and the helper section's different width.
+- For each duplicate, require exit 1, empty stderr, the live contract path with `plants: invalid-ci-contract: <section> must contain only one inventory table`, and the exact `plants: 1 problem in <count> plants` summary. Compare output against the helper's actual case count.
+- Keep a passing aggregate with pipe-separated prose and a header-like line followed by a dash delimiter with a different number of cells. Use no leading outer pipes in these controls. Require exit 0 on the complete reports. Also remove the trailing pipe from the first canonical required header in a separate control and retain its existing exit 1 and `Required checks table row must have outer pipes` diagnostic. Retain the existing hidden-example, escaped-description, alignment, strict delimiter, and LF/CRLF tests.
+
+Commit only the appended tests with `Signed-off-by`, then run `.specify/extensions/story/scripts/red.sh 1 fix-6`. Require `recorded: true` for the three new optional-pipe cases because the verdict incorrectly returned exit 0. The existing-rejection and passing controls must pass on the same predecessor. Preserve the original and four prior fix checkpoint identities and assertions.
+
+## Parser change and verification
+
+Change `gates/lib/ci-checks-contract.ts` at the post-table check inside `table()`. Keep the canonical table header, delimiter, row, and extra pipe-led content checks. Extend detection over the remaining visible lines in the checked section to recognize an adjacent GFM header and delimiter when leading pipes are absent. Handle each line's optional edges independently. Use actual unescaped separators, matching header and delimiter column counts, and ASCII padding with valid dash and optional colon alignment cells. Use the existing visible section scan so comments and code examples stay excluded. A pipe within prose alone or a mismatched delimiter does not establish a second table. Report the existing duplicate-inventory diagnostic before considering any values in that second table.
+
+Run the focused real aggregate and existing registry controls, Typecheck, changed-file Code and Test lint, and the existing affected Plants control. Record the exact commands and outcomes in `round-6-fixes.md` and the phase receipts. Require canonical `tdd-check.sh 1` to retain all prior red assertions, prove the new red, and pass on the corrected head. Independent review and exact hosted required checks remain due before landing. Keep workflow, live contract, registry metadata, and Plant fixture files outside this correction.

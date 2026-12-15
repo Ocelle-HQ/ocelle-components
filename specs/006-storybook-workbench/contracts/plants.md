@@ -29,7 +29,7 @@ repository's entries and copies the plan files they name (research.md R-16).
 | `pass-type-error-only` | pass | a story with a type error that is valid syntax (the `typecheck` gate's) |
 | `error-missing-dependencies` | error | `unlinked: ["storybook/node_modules"]`; cause `storybook is not installed; run pnpm install` (FR-017's missing dependencies), given only by the gate's CLI check: the build, run with `--config.verify-deps-before-run=false`, neither reinstalls nor names them (research.md R-09) |
 | `error-no-build-script` | error | cause `storybook/package.json has no build script` |
-| `error-config-unreadable` | error | a `tree/` whose `storybook/.storybook/main.ts` cannot be evaluated (`const config = {;`); cause `storybook-build: could not run: storybook/.storybook/main.ts cannot be evaluated` (FR-001's "configuration unreadable"; added 2026-11-13, operator round `reviews/phase-2/round-2.md` O2-02, choice (a)) |
+| `error-config-unreadable` | error | `storybook/.storybook/main.ts` cannot be evaluated (`const config = {;`). The exit-2 cause names that file and includes `Expected identifier but found ";"` (FR-001, operator round `reviews/phase-2/round-2.md` O2-02, op 066). |
 
 ## `visual`
 

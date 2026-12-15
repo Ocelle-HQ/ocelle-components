@@ -120,6 +120,15 @@ export function flatChildren(node: Element): Element[] {
   return [...node.children];
 }
 
+/** A closed details exposes only its first summary unless its panel is eligible to render. */
+function focusChildren(node: Element): Element[] {
+  if (!(node instanceof HTMLDetailsElement) || node.open) return flatChildren(node);
+  const visibility = getComputedStyle(node, "::details-content").contentVisibility;
+  if (visibility === "visible" || visibility === "auto") return flatChildren(node);
+  const summary = [...node.children].find((child) => child instanceof HTMLElement && child.localName === "summary");
+  return summary === undefined ? [] : [summary];
+}
+
 /** The radio buttons that form one group with `radio`, in its tree. */
 function sameGroup(radio: HTMLInputElement, other: HTMLInputElement): boolean {
   return other.name === radio.name && other.form === radio.form && other.getRootNode() === radio.getRootNode();
@@ -182,7 +191,7 @@ export function walk(root: Element): Walk {
       scope.push({ tabIndex: 0, scope: inner });
     }
     let inside = false;
-    for (const child of flatChildren(element)) inside = visit(child, inner) || inside;
+    for (const child of focusChildren(element)) inside = visit(child, inner) || inside;
     // Stryker disable next-line ConditionalExpression: equivalent, a stop that also scrolls without a tabindex (a textarea) would be listed twice, side by side, which changes neither end of the cycle nor any explicit move (T025, reviews/phase-2/notes.md)
     if (!holds && !inside && html !== undefined && !isOpaque(html) && rendered(html) && scroller(html)) {
       // Before its subtree, in both orders: its nested scope, if it opened one, and any opaque container inside it.
@@ -197,7 +206,7 @@ export function walk(root: Element): Walk {
   // The nested scopes, where a radio group can be: the walks start at the panel and at the body part, whose own
   // children (the header, body and footer parts, the end sentinel; the default slot) are no radio buttons.
   const scopes: Entry[][] = [];
-  for (const child of flatChildren(root)) visit(child, top);
+  for (const child of focusChildren(root)) visit(child, top);
   return { flat, order: ordered(top) };
 }
 

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "label": "phase",
+      "path": "packages/styles/test/browser/prose.test.ts",
+      "helpers": ["settledScroll", "assertKeyboardRows"],
+      "producerBlob": "1ac45c48cc55b389f8ac80f3d69ace9982c67606",
+      "finalBlob": "816b0d24b13f2275b869b75e0d9d8510e048623c",
+      "effectiveBlob": "3d53b42f22351f334868481f5d5462620cc8b384"
+    }
+  ]
+}

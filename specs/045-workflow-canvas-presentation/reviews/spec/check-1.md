@@ -1,0 +1,16 @@
+---
+check: 1
+verdict: issues
+---
+
+# Spec check 1
+
+| ID | Severity | Where | Finding | Fix |
+|---|---|---|---|---|
+| SPEC-1-01 | blocking | `spec.md` US1 scenario 2, FR-001 and SC-001 | “The grid remains coherent” gives no expected relationship between the dots and the host viewport. A screen-fixed background, a map-anchored grid and a grid that jumps when a host applies pan or zoom can all satisfy the current words. SC-001 could pass without inspecting a dot. | Define what anchors the grid and how its position and spacing respond to accepted pan and scale updates. Require a rendered observation that distinguishes the chosen behavior from a fixed or discontinuous grid and preserves edge and node legibility. |
+| SPEC-1-02 | blocking | `spec.md` US2 scenarios 1–2, FR-004–005 and SC-002 | “Visually quieter” permits keeping the current prominent square as the painted control. “Minimum effective targets” leaves the minimum and both measured axes unspecified, so a narrow sliver or a large painted box with a smaller real hit area could pass. | Specify the observable replacement of the dominant square marks without selecting an implementation. Bind the zoom and editing target checks to the applicable published target token on both axes. Measure the actual hit region and prove trusted pointer or touch delivery within it, with visible keyboard focus where applicable. |
+| SPEC-1-03 | blocking | `spec.md` US2 scenario 1, Edge Cases and FR-004 | The group is described as available in either mode, but the spec leaves the always-available behavior undefined when a mounted canvas has no positioned steps or cannot fit a region. The previous canvas can omit viewport commands in this case. | State whether the group remains visible in empty or unpositioned states and identify any command-specific disabled or no-op behavior. Verify visibility and available requests on an empty canvas and after the host supplies positioned steps. |
+| SPEC-1-04 | blocking | `spec.md` Edge Cases, FR-007 and SC-004 | The reduced-motion condition preserves targets and routes, but still allows nonessential movement or animated transitions. Matching pinned light and dark screenshots does not test the motion preference. | Give the reduced-motion requirement an observable result. Verify the same controls, focus and final routes while nonessential motion is suppressed during the affected viewport or route updates. |
+| SPEC-1-05 | note | `spec.md` US1 scenarios 1 and 3, FR-003 and SC-001 | “The selected named outcome” suggests a new outcome-selection state that the spec does not define. The named relationship already exposes source, outcome and destination. | Refer to the specific relationship and verify that two outgoing branches can be identified by their source, outcome and destination, including where a clipped branch uses the existing named route. |
+
+All three stories specify a priority, an independent test and Given/When/Then scenarios. The scope preserves host ownership and the existing request contract. The final compact example explicitly requires the real #117 cards, and preliminary canvas proofs can use the landed detailed cards. No operator decisions are open. [Issue #118](https://github.com/Ocelle-HQ/ocelle-components/issues/118) · [Issue #117](https://github.com/Ocelle-HQ/ocelle-components/issues/117)

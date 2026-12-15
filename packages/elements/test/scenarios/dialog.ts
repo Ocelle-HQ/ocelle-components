@@ -23,7 +23,8 @@
 // element in a shadow root or a frame after its host in brackets: `dlg[button]` is the dialog's close control (its
 // only `<button>`), `dlg[dialog]` the `<dialog>` itself, `dlg[div]` its body part while it is a Tab stop, `fr[f1]`
 // a frame's f1, `xc[c1]` the closed host's c1.
-import type { Driver, RecordedEvent } from "./driver.ts";
+import type { AnimationRecord, Driver, RecordedEvent } from "./driver.ts";
+import type { Probe } from "./probe.ts";
 
 /** A shared body, its expected observation, and the name it runs under. */
 export interface DialogScenario {
@@ -39,6 +40,7 @@ export type Act =
   | { readonly op: "remove"; readonly id: string; readonly inner?: string }
   | { readonly op: "reinsert"; readonly id: string }
   | { readonly op: "set"; readonly id: string; readonly name: string; readonly value: unknown }
+  | { readonly op: "entry-toggle"; readonly id: string; readonly waitForFinish?: true }
   | { readonly op: "attr"; readonly id: string; readonly inner?: string; readonly name: string; readonly value: string | null }
   | { readonly op: "call"; readonly id: string; readonly inner?: string; readonly method: string }
   | { readonly op: "veto"; readonly id: string; readonly event: string }
@@ -91,6 +93,20 @@ export interface Inspected {
   readonly popoverOpen: boolean;
   readonly modal: boolean;
   readonly styles: Readonly<Record<string, string>>;
+}
+
+interface EntrySample {
+  readonly playState: AnimationPlayState;
+  readonly elapsed: number | null;
+  readonly at: number;
+}
+
+export interface EntryToggleObservation {
+  readonly entry: readonly { readonly running: boolean; readonly keyframes: AnimationRecord["keyframes"] }[];
+  readonly before: EntrySample;
+  readonly after: EntrySample;
+  readonly duration: AnimationRecord["duration"];
+  readonly finished?: EntrySample;
 }
 
 /**
@@ -163,6 +179,66 @@ export function defineDialogStandIns(): void {
     let active = document.activeElement ?? document.body;
     while (active.shadowRoot?.activeElement != null) active = active.shadowRoot.activeElement;
     return active;
+  };
+  // Observe the opener's entry and the update after both property writes without returning control to the runner.
+  const observeEntryToggle = async (id: string, waitForFinish: boolean): Promise<EntryToggleObservation> => {
+    const host = byId(id) as HTMLElement & { open: boolean; readonly updateComplete: Promise<unknown> };
+    if (host.hasAttribute("open")) throw new Error("expected a closed overlay before observing its entry");
+    // A loaded Chromium can defer the rendering step that resolves Animation.ready.
+    const deadline = performance.now() + 3000;
+    const within = async <T>(promise: Promise<T>, stage: string): Promise<T> => {
+      let timer: number | undefined;
+      try {
+        return await Promise.race([promise, new Promise<never>((_, reject) => {
+          timer = window.setTimeout(() => {
+            reject(new Error(`${stage} did not settle within 3,000 ms of opening`));
+          }, Math.max(0, deadline - performance.now()));
+        })]);
+      } finally {
+        window.clearTimeout(timer);
+      }
+    };
+    host.setAttribute("open", "");
+    await within(host.updateComplete, "initial overlay update");
+    const panel = host.shadowRoot?.querySelector("dialog");
+    if (panel == null) throw new Error("no inner dialog after opening");
+    const [animation, ...others] = panel.getAnimations();
+    if (animation === undefined || others.length > 0 || !(animation.effect instanceof KeyframeEffect)) {
+      throw new Error("expected one live entry after opening");
+    }
+    await within(animation.ready, "entry ready");
+    const sample = (): EntrySample => ({
+      playState: animation.playState,
+      elapsed: animation.currentTime === null ? null : Number(animation.currentTime),
+      at: performance.now(),
+    });
+    const before = sample();
+    if (before.playState !== "running" || !panel.getAnimations().includes(animation)) {
+      throw new Error(`original entry is not running before the toggle (${before.playState})`);
+    }
+
+    host.open = false;
+    host.open = true;
+    await within(host.updateComplete, "rapid-toggle overlay update");
+    const after = sample();
+    const [current, ...extra] = panel.getAnimations();
+    if (current !== animation || after.playState !== "running" || extra.length > 0) {
+      throw new Error(`original entry did not remain running after the toggle update (${after.playState})`);
+    }
+    const probe = (globalThis as unknown as { ocelleProbe?: Probe }).ocelleProbe;
+    if (probe === undefined) throw new Error("no page animation probe");
+    const [record, ...otherRecords] = probe.animations(id, "dialog");
+    if (record?.playState !== "running" || otherRecords.length > 0) throw new Error("the page probe did not capture the live entry");
+    const result = { entry: [{ running: true, keyframes: record.keyframes }], before, after, duration: record.duration };
+    if (!waitForFinish) return result;
+
+    // The focused witness opts in to releasing these same captured frames after the animation is gone.
+    await within(animation.finished, "entry natural finish");
+    const finished = sample();
+    if (finished.playState !== "finished" || panel.getAnimations().includes(animation)) {
+      throw new Error(`original entry did not finish and leave the active animations (${finished.playState})`);
+    }
+    return { ...result, finished };
   };
   const run = (command: Command): unknown => {
     switch (command.op) {
@@ -326,7 +402,16 @@ export function defineDialogStandIns(): void {
       attributeChangedCallback(_name: string, _old: string | null, value: string | null): void {
         if (value === null) return;
         try {
-          this.setAttribute("data-result", JSON.stringify({ result: run(JSON.parse(value) as Command) ?? null }));
+          const command = JSON.parse(value) as Command;
+          if (command.op === "entry-toggle") {
+            this.removeAttribute("data-entry-toggle");
+            void observeEntryToggle(String(command.id), command.waitForFinish === true).then(
+              (result) => { this.setAttribute("data-entry-toggle", JSON.stringify({ result })); },
+              (error: unknown) => { this.setAttribute("data-entry-toggle", JSON.stringify({ error: String(error) })); },
+            );
+            return;
+          }
+          this.setAttribute("data-result", JSON.stringify({ result: run(command) ?? null }));
         } catch (error) {
           this.setAttribute("data-result", JSON.stringify({ error: String(error) }));
         }
@@ -345,6 +430,21 @@ export async function act(driver: Driver, command: Act): Promise<unknown> {
   const parsed = JSON.parse(text ?? '{"error":"no result"}') as { result?: unknown; error?: string };
   if (parsed.error !== undefined) throw new Error(`stand-in command ${command.op}: ${parsed.error}`);
   return parsed.result;
+}
+
+async function entryToggle(driver: Driver, id: string): Promise<EntryToggleObservation> {
+  await driver.setAttribute("act", "do", JSON.stringify({ op: "entry-toggle", id } satisfies Act));
+  for (const start = Date.now(); ; ) {
+    const reply = await driver.attribute("act", "data-entry-toggle");
+    if (reply !== null) {
+      const parsed = JSON.parse(reply) as { result?: EntryToggleObservation; error?: string };
+      if (parsed.result === undefined) throw new Error(`entry-toggle page observation: ${parsed.error ?? "missing result"}`);
+      return parsed.result;
+    }
+    // Allow the page's deadline diagnostic to reach the driver before this fallback.
+    if (Date.now() - start > 3500) throw new Error("entry-toggle page observation did not return within 3,500 ms");
+    await pause(20);
+  }
 }
 
 export const inspect = async (driver: Driver, id: string, inner?: string, styles?: readonly string[], pseudo?: string): Promise<Inspected> =>
@@ -2387,10 +2487,10 @@ export function overlayScenarios(kind: OverlayKind) {
       "Rapid toggle during the entry, motion on: open false and true in one task: the dialog stays shown, no event, the entry animation runs on (FR-014, R-06)",
       async (driver) => {
         await driver.mount(page(basic));
-        await open(driver);
-        await act(driver, { op: "seq", ops: [{ op: "set", id: "dlg", name: "open", value: false }, { op: "set", id: "dlg", name: "open", value: true }] });
+        await driver.inputClick("opener");
+        await driver.record("dlg", both);
+        const { entry } = await entryToggle(driver, "dlg");
         await driver.setAttribute("act", "data-wait", "");
-        const entry = (await driver.ownAnimations("dlg", "dialog")).map(({ playState, keyframes }) => ({ running: playState === "running", keyframes }));
         return { entry, recorded: await after(driver), state: await state(driver), focus: await driver.focusPath() };
       },
       { entry: [{ running: true, keyframes: kind.entry }], recorded: [], state: shown, focus: "b1" },

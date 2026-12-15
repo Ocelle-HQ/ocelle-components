@@ -14,6 +14,7 @@
 import { LitElement, css, html } from "lit";
 import { define } from "./define.ts";
 import { iconSlotStyles } from "./icon-slot.ts";
+import { SelectionIconName } from "./selection-icon-name.ts";
 import { attachInternalsTo } from "./internals.ts";
 import { childValue } from "./selection.ts";
 
@@ -130,6 +131,7 @@ export class OcelleTab extends LitElement {
   declare disabled: boolean;
 
   readonly #internals = attachInternalsTo(this);
+  readonly #iconName = new SelectionIconName();
 
   constructor() {
     super();
@@ -163,7 +165,7 @@ export class OcelleTab extends LitElement {
   }
 
   protected override render(): unknown {
-    return html`<span class="icon-row"><span class="icon-slot"><slot name="icon"></slot></span><span class="label"><slot></slot></span></span>`;
+    return html`<span class="icon-row"><span class="icon-slot" aria-hidden="true"><slot name="icon" @slotchange=${this.#iconName.slotChanged}></slot></span><span class="label"><slot></slot></span></span>`;
   }
 }
 

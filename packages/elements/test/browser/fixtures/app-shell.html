@@ -19,5 +19,15 @@
   </ocelle-app-shell>
 </div>
 <button id="resize" type="button">Narrow frame</button>
+<button id="show-accessory" type="button">Show accessory specimen</button>
+<template id="accessory-specimen">
+  <button id="accessory-start" type="button">Before shell</button>
+  <ocelle-app-shell id="accessory-shell" product-name="International Infrastructure Project Management Console" menu-label="Show navigation" drawer-label="Projects navigation">
+    <span id="brand-badge" slot="brand-accessory">Beta</span>
+    <ocelle-button id="settings" slot="actions" ground="chrome">Settings</ocelle-button>
+    <a slot="sidebar" href="#overview">Project plan</a>
+    <h1 id="overview">Project overview</h1>
+  </ocelle-app-shell>
+</template>
 </body>
 </html>

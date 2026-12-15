@@ -1,0 +1,36 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: fresh
+findings:
+  - id: PLAN-FRESH-1-001
+    severity: 3
+    title: "Specify how hosts clear moved ARIA attributes"
+    evidence:
+      - artifact: "specs/043-single-link-action-row/spec.md:18,46 says the host removes overrides and removing description references restores slot-derived text. The record contract at lines 7–8 promises the existing precedence."
+      - code: "packages/elements/src/control.ts:90–98,163–172 ignores null/removal, stores nonblank values, clears on a blank value, and moves the original attribute off the host. packages/elements/README.md:1342–1355 documents the binding contract."
+    claim: |
+      Removing or omitting the host attribute is already a no-op because the element moved it off the host. Following the scenario literally either makes the acceptance test fail for the wrong reason or changes a shared control contract that existing hosts rely on. The record layout must use the existing explicit clearing mechanism.
+    remedies:
+      - "Clarify the scenario, FR-002 and the public contract to clear moved labels and description references by setting an empty or whitespace-only value. Preserve removal and omitted bindings as no-ops, and test that explicit clearing restores the existing fallback in the record layout."
+  - id: PLAN-FRESH-1-002
+    severity: 3
+    title: "Preserve the tooltip description while unread is active"
+    evidence:
+      - artifact: "specs/043-single-link-action-row/spec.md:46,50 requires the tooltip-title fallback and unread text alongside the effective description. contracts/record-row.md:8 covers the override and slot cases, and quickstart.md:5 has no title-only case."
+      - code: "packages/elements/src/ocelle-action-row.ts:650–658 keeps the moved title on the inner control and lines 674–676 set description references separately. packages/elements/test/scenarios/action-row.ts:741–765 verifies a title-only description. W3C Accname 1.2 §4.2 (https://www.w3.org/TR/accname-1.2/#description-computation) uses the first applicable source, with aria-describedby and aria-description ahead of title."
+    claim: |
+      Giving an unread link a description relation to the unread text alone suppresses its native title-derived description even though the tooltip still displays. The planned override and slot-based checks would miss a focused title-only row losing part of its existing description.
+    remedies:
+      - "Specify how the record obtains the effective title fallback when it must combine description sources. Keep the native tooltip and test a focused title-only link before, during and after adding or clearing unread, with the original title description and accessible name preserved."
+  - id: PLAN-FRESH-1-003
+    severity: 2
+    title: "Capture independent current and unread record states"
+    evidence:
+      - artifact: "specs/043-single-link-action-row/plan.md:31 and research.md:17 restrict the new layout to one story with ordinary and current-unread rows, while spec.md:49–50,64 makes current and unread independent."
+      - code: ".specify/memory/constitution.md:77–80 requires a story and pinned baseline per variant and state. storybook/stories/action-row.stories.ts:94–110 has distinct current, interaction and unavailable story states for the existing layout."
+    claim: |
+      An ordinary row and a row with both signals active do not capture either new signal in isolation. Omitting the current-only and unread-only record states leaves an unverified visual contract and does not meet the stated story-per-state requirement.
+    remedies:
+      - "Reuse the same fictional record fixtures for separately named record state stories and pinned light/dark baselines. Include current-only, unread-only, ordinary and combined states, identify any distinct interaction state to capture, and assign the measured story inventory changes to the existing capture owner."

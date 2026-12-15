@@ -11,7 +11,9 @@ import { LitElement, css, html } from "lit";
 import type { CSSResultGroup, PropertyDeclarations } from "lit";
 import { bubbles } from "./bubble.ts";
 import { define } from "./define.ts";
-import { deepActive } from "./focusable.ts";
+import { tooltipButton, watchTooltipButton } from "./tooltip-button.ts";
+import type { TooltipButton } from "./tooltip-button.ts";
+import { ownsDescription } from "./tooltip-description.ts";
 
 type Side = "top" | "bottom" | "left" | "right";
 
@@ -32,6 +34,15 @@ function within(node: Node, ancestor: Node): boolean {
 /** The ids in `element`'s `aria-describedby`, in order. */
 function describedBy(element: Element): string[] {
   return (element.getAttribute("aria-describedby") ?? "").split(/\s/).filter((each) => each !== "");
+}
+
+/** The native button must be in the connected trigger's own shadow tree, so it too is connected. */
+function descriptionButton(trigger: HTMLElement): TooltipButton | undefined {
+  const button = tooltipButton(trigger);
+  const control = button?.control;
+  if (!(control instanceof HTMLButtonElement)) return undefined;
+  const root = control.getRootNode();
+  return root instanceof ShadowRoot && root.host === trigger ? button : undefined;
 }
 
 /** Reads a duration such as `300ms` or `0.5s` in milliseconds: 0 without a unit, NaN for no number. */
@@ -168,8 +179,10 @@ export class OcelleTooltip extends LitElement {
   declare disabled: boolean;
 
   /**
-   * Whether the text is the trigger's accessible description, for a text that adds to the trigger's name; supported
-   * only when the trigger is itself the focusable element. Reflected.
+   * Whether to append the text to the trigger's accessible description. Use this when the text adds to the
+   * trigger's name. Supports native controls, custom elements that take focus on the host, and a direct icon-only
+   * `ocelle-button` in button mode. The button applies the description to its inner native button. Link mode and
+   * other custom elements that take focus on an inner control do not support this option. Reflected.
    *
    * @default false
    */
@@ -189,8 +202,11 @@ export class OcelleTooltip extends LitElement {
   readonly #sheet = new CSSStyleSheet();
   /** With `describes`, the description span and the observer that keeps it and its id (R-13). */
   #span: HTMLSpanElement | undefined;
+  #unwatchButton: (() => void) | undefined;
+  #buttonDescription: { readonly button: TooltipButton; readonly span: HTMLSpanElement } | undefined;
   readonly #observer = new MutationObserver(() => {
-    this.#describe();
+    // Slot and readiness callbacks handle button changes. This observer repairs the button's missing span.
+    if (this.#trigger?.localName !== "ocelle-button" || this.#span?.parentElement !== this) this.#describe();
   });
 
   constructor() {
@@ -205,8 +221,8 @@ export class OcelleTooltip extends LitElement {
     this.addEventListener("pointerout", (event) => {
       this.#onPointerout(event);
     });
-    this.addEventListener("focusin", () => {
-      this.#onFocusin();
+    this.addEventListener("focusin", (event) => {
+      this.#onFocusin(event);
     });
     this.addEventListener("focusout", () => {
       this.#onFocusout();
@@ -233,7 +249,7 @@ export class OcelleTooltip extends LitElement {
   }
 
   protected override render(): unknown {
-    return html`<slot @slotchange=${this.#onSlotchange}></slot><slot name="description" hidden></slot><div part="bubble" popover="manual" aria-hidden="true"><div class="box">${this.text}</div></div>`;
+    return html`<slot @slotchange=${this.#onSlotchange}></slot><slot name="description" hidden></slot><div part="bubble" popover="manual" aria-hidden="true" @beforetoggle=${this.#release}><div class="box">${this.text}</div></div>`;
   }
 
   /** A change of `text` or `disabled` that shows no bubble hides it (FR-030); `describes` and `text` set the description. */
@@ -277,8 +293,9 @@ export class OcelleTooltip extends LitElement {
   }
 
   /** Keyboard focus is checked when focus arrives on the trigger or inside it, never later (SPEC-2-03). */
-  #onFocusin(): void {
-    const active = deepActive() ?? this;
+  #onFocusin(event: FocusEvent): void {
+    // Inside the author tree the focus path exposes the actual leaf even when an enclosing shadow root is closed.
+    const active = event.composedPath()[0] as Element;
     this.#focused = within(active, this.#trigger ?? this) && active.matches(":focus-visible");
     if (this.#focused) this.#show();
   }
@@ -299,30 +316,55 @@ export class OcelleTooltip extends LitElement {
     this.#hide();
   };
 
+  // Slot delivery may lag a move. Unflattened assignment proves direct parentage in the tooltip's authored tree.
+  get #liveTrigger(): HTMLElement | undefined {
+    const trigger = this.#trigger;
+    if (trigger?.isConnected !== true) return undefined;
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>("slot:not([name])");
+    return slot?.assignedElements()[0] === trigger ? trigger : undefined;
+  }
+
+  get #enabledTrigger(): HTMLElement | undefined {
+    const trigger = this.#liveTrigger;
+    if (trigger === undefined) return undefined;
+    // The inner control can be a button or an anchor. Busy blocks activation but does not natively disable it.
+    const control = trigger.localName === "ocelle-button" ? tooltipButton(trigger)?.control : trigger;
+    return control?.matches(":disabled") === false ? trigger : undefined;
+  }
+
   /** Shows the bubble, the only one shown on the page, and places it at once and at every frame. */
   #show(): void {
     const bubble = this.#bubble;
-    const shown = OcelleTooltip.#shown;
     if (!popover || bubble === null || this.disabled || this.text === "") return;
-    // Stryker disable next-line ConditionalExpression: equivalent, a bubble already shown would hide and show again in this task, unseen: no frame, event or focus change between (false); true, which every show row would kill, shares the mutator (reviews/phase-4/notes.md)
-    if (shown === this) return;
+    if (OcelleTooltip.#shown === this) return;
+    if (this.#enabledTrigger === undefined) return;
+    // Opening is cancelable. Only an accepted popover can displace the current owner.
+    bubble.showPopover();
+    if (!bubble.matches(":popover-open")) return;
+    const shown = OcelleTooltip.#shown;
     if (shown !== undefined) shown.#hide();
     OcelleTooltip.#shown = this;
-    bubble.showPopover();
     this.#follow();
-    window.addEventListener("keydown", this.#onKeydown, true);
+    // The first follow can close synchronously if the trigger becomes disabled during beforetoggle.
+    if (OcelleTooltip.#shown === this) window.addEventListener("keydown", this.#onKeydown, true);
   }
 
   /** Hides the bubble, and ends a pending delay. */
   #hide(): void {
+    this.#release()?.hidePopover();
+  }
+
+  // At opening beforetoggle this bubble does not yet own Escape. At closing beforetoggle it must release
+  // ownership immediately, even if another listener closed it during capture of that same Escape.
+  readonly #release = (): HTMLElement | null => {
     window.clearTimeout(this.#timer);
-    if (OcelleTooltip.#shown !== this) return;
+    if (OcelleTooltip.#shown !== this) return null;
     OcelleTooltip.#shown = undefined;
     // Stryker disable next-line CallExpression: equivalent, a loop left running only places a hidden bubble again, and hides it again once its trigger is gone (reviews/phase-4/notes.md)
     cancelAnimationFrame(this.#frame);
     window.removeEventListener("keydown", this.#onKeydown, true);
-    this.#bubble?.hidePopover();
-  }
+    return this.#bubble;
+  };
 
   // Placement (R-11) ---------------------------------------------------------------------------------------------
 
@@ -331,9 +373,9 @@ export class OcelleTooltip extends LitElement {
    * bubble's size (a font that finished loading, a new text), the viewport, the placement or the direction changed.
    */
   readonly #follow = (): void => {
-    const trigger = this.#trigger;
+    const trigger = this.#enabledTrigger;
     const bubble = this.#bubble;
-    if (trigger?.isConnected !== true || bubble === null || trigger.matches(":disabled")) {
+    if (trigger === undefined || bubble === null) {
       this.#hide();
       return;
     }
@@ -383,39 +425,85 @@ export class OcelleTooltip extends LitElement {
 
   // The trigger and its description (R-12, R-13) -----------------------------------------------------------------
 
-  /** A new trigger: the bubble hides, the description's id moves from the old trigger to the new one (R-13). */
+  /** A new trigger hides the bubble and releases the former trigger's description. */
   #onSlotchange(event: Event): void {
     const first = (event.target as HTMLSlotElement).assignedElements()[0] as HTMLElement | undefined;
-    if (first === this.#trigger) return;
+    if (first === this.#trigger) {
+      // A refresh while another child was first may have released this button before slot delivery.
+      if (first?.localName === "ocelle-button" && this.#unwatchButton === undefined) this.#describe();
+      return;
+    }
     this.#hide();
-    this.#unlink(this.#trigger);
+    if (this.#trigger?.localName === "ocelle-button") this.#undescribe(this.#trigger);
+    else this.#unlink(this.#trigger);
     this.#trigger = first;
     this.#hovered = false;
     this.#focused = false;
     this.#describe();
   }
 
-  /**
-   * While `describes` holds with a text, a trigger and a connection: the hidden `role="tooltip"` span among the host's
-   * children, its text set as text, and its id in the trigger's `aria-describedby` after the host's ids; both put back
-   * when a host write removes them (the observer calls this again; its own writes are taken from the observer's
-   * records, so they are not acted on again). Otherwise none of it.
-   */
   #describe(): void {
     const trigger = this.#trigger;
     if (!this.describes || this.text === "" || trigger === undefined || !this.isConnected) {
       this.#undescribe(trigger);
       return;
     }
+    if (trigger.localName === "ocelle-button") {
+      this.#describeButton(trigger);
+      return;
+    }
+    const span = this.#descriptionSpan(trigger.getRootNode() as Document | ShadowRoot);
+    const ids = describedBy(trigger);
+    if (!ids.includes(span.id)) trigger.setAttribute("aria-describedby", [...ids, span.id].join(" "));
+    this.#observer.observe(trigger, { attributes: true, attributeFilter: ["aria-describedby"] });
+    this.#observeDescription();
+  }
+
+  #describeButton(trigger: HTMLElement): void {
+    if (this.#liveTrigger === undefined) {
+      this.#undescribe(trigger);
+      return;
+    }
+    const root = this.getRootNode() as Document | ShadowRoot;
+    this.#watchButton(trigger);
+    const button = descriptionButton(trigger);
+    if (button === undefined) {
+      // A pending render or an anchor can yield a native button later without another slot event.
+      this.#observer.disconnect();
+      this.#releaseButtonDescription();
+      this.#removeDescriptionSpan();
+      return;
+    }
+    const span = this.#descriptionSpan(root);
+    if (!ownsDescription(this, root, this.#span, span)) {
+      this.#undescribe(trigger);
+      return;
+    }
+    if (this.#buttonDescription?.button !== button) this.#releaseButtonDescription();
+    this.#buttonDescription = { button, span };
+    button.describe(this, span);
+    this.#observeDescription();
+  }
+
+  #watchButton(trigger: HTMLElement): void {
+    if (this.#unwatchButton !== undefined) return;
+    const stop = watchTooltipButton(trigger, () => {
+      // Every trigger change unlinks first. The exact registration also distinguishes a later watch of the same host.
+      if (this.#unwatchButton === stop) this.#describe();
+    });
+    this.#unwatchButton = stop;
+  }
+
+  /** Keeps one hidden span of plain text, including when a host write removes it. */
+  #descriptionSpan(root: Document | ShadowRoot): HTMLSpanElement {
     let span = this.#span;
     if (span === undefined) {
-      const root = trigger.getRootNode() as Document | ShadowRoot;
       let id: string;
       do {
         described += 1;
         id = `ocelle-tooltip-desc-${String(described)}`;
       } while (root.getElementById(id) !== null);
-      span = document.createElement("span");
+      span = this.ownerDocument.createElement("span");
       span.id = id;
       span.slot = "description";
       span.setAttribute("role", "tooltip");
@@ -423,25 +511,43 @@ export class OcelleTooltip extends LitElement {
       this.#span = span;
     }
     span.textContent = this.text;
-    this.append(span);
-    const ids = describedBy(trigger);
-    if (!ids.includes(span.id)) trigger.setAttribute("aria-describedby", [...ids, span.id].join(" "));
-    this.#observer.observe(trigger, { attributes: true, attributeFilter: ["aria-describedby"] });
+    if (span.parentElement !== this) this.append(span);
+    return span;
+  }
+
+  #observeDescription(): void {
     this.#observer.observe(this, { childList: true });
     this.#observer.takeRecords();
   }
 
-  /** Removes the description span and its id from `trigger`'s `aria-describedby`. */
+  /** Removes the exact managed description and its relationship to the trigger. */
   #undescribe(trigger: HTMLElement | undefined): void {
     this.#unlink(trigger);
+    this.#removeDescriptionSpan();
+  }
+
+  #removeDescriptionSpan(): void {
     this.#span?.remove();
     this.#span = undefined;
+  }
+
+  #releaseButtonDescription(): void {
+    const description = this.#buttonDescription;
+    this.#buttonDescription = undefined;
+    description?.button.undescribe(this, description.span);
   }
 
   /** Stops keeping the description and removes its id from `trigger`'s `aria-describedby`, keeping the host's ids. */
   #unlink(trigger: HTMLElement | undefined): void {
     // Stryker disable next-line CallExpression: equivalent, a callback of a stale observation only runs #describe, which writes nothing while the description is not wanted or already in place (reviews/phase-4/notes.md)
     this.#observer.disconnect();
+    if (trigger?.localName === "ocelle-button") {
+      const stop = this.#unwatchButton;
+      this.#unwatchButton = undefined;
+      stop?.();
+      this.#releaseButtonDescription();
+      return;
+    }
     const id = this.#span?.id;
     if (trigger === undefined || id === undefined) return;
     const ids = describedBy(trigger).filter((each) => each !== id);

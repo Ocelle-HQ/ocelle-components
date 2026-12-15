@@ -1,0 +1,1 @@
+export type Outside = string;

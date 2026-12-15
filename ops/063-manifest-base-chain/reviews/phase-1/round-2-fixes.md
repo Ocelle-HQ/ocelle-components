@@ -1,0 +1,9 @@
+# Phase 1 round 2 fixes
+
+| ID | Resolution | Red test | Where |
+| --- | --- | --- | --- |
+| L1-01 | fixed | The tests-only checkpoint `55cb0d9c33276d1a42a1d9e7c7e0deb7ba22c8fd` records six assertion failures after generation and CLI execution. They cover both inherited documentation categories, a directly published override, the ordinary gate's false rejection and false acceptance, and the configured raw CLI's three inaccurate source declarations. | [Writer test](../../../../packages/elements/test/node/manifest.test.ts) · [Real gate and raw CLI](../../../../gates/test/integration/manifest.test.ts) · [Signed red evidence](red-fix-2.log) |
+
+The writer and configured raw CLI share one provenance plugin bound to their selected superclass inputs. The plugin tracks own fields, attributes and events separately. When internal ancestors redeclare a row, it restores the nearest metadata and origin together. A published class that also declares that row keeps its own metadata and direct ownership. The correction preserves per-kind order and the published boundary. [Writer](../../../../packages/elements/scripts/manifest.ts) · [CLI configuration](../../../../packages/elements/custom-elements-manifest.config.mjs)
+
+The package writer reproduced the committed manifest byte for byte, with 52 modules, 52 unique tags, and SHA-256 `db0e44fe240eb0d3deeb65c6f58a73d3907ee53577ec2512dba5ed6dce8e4c3d`. The ordinary Manifest gate checked all 52 elements without a finding. The three focused suites passed 109 tests. Repository TypeScript, scoped Code and Test ESLint, and raw configuration syntax passed. Manifest preflight matched eight full overlays without missing snapshots or unexpected and missing findings. Bounded Plants judged all 12 selected Manifest cases as expected. The ordinary changed-source Mutation plan selected seven shards of the writer. Required hosted Mutation and Plants remain due. [Plants receipt](plants.md)

@@ -82,6 +82,13 @@ jobs:
       - env:
           SHARD: ${{ matrix.shard }}
         run: node gates/bin/test-shards.ts run "$RUNNER_TEMP/unit-test-plan.json" "$SHARD" "$RUNNER_TEMP/result.json"
+      - name: Observe Unit Chromium text rasterization
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && matrix.shard == 0 && contains(github.event.pull_request.body, '<!-- verify-pixel-text-profile -->')
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          OCELLE_PIXEL_TEXT_SHARD: ${{ matrix.shard }}
+        run: node tooling/speckit/bin/pixel-text.ts observe
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -157,6 +164,9 @@ jobs:
   # Mutation testing (research.md R-08): the plan job prints the shards of the changed lines as JSON, one shard job
   # runs per entry (at most 75 minutes for a shard with packages/elements/src/ entries, 10 minutes for any other,
   # FR-013, op 015 and 010 operator rounds 6 and 8), and the verdict job is the check the ruleset requires.
+  # elementSource(path) in gates/bin/mutation.ts uses a case-sensitive packages/elements/src/ prefix.
+  # The timeout uses case-insensitive contains() on the comma-joined entries. Every element source path gets
+  # the longer job limit, and a substring overmatch can only extend the limit for an otherwise general-only shard.
   mutation-plan:
     name: Mutation plan
     runs-on: ubuntu-24.04

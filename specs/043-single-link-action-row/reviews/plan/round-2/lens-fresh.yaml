@@ -1,0 +1,19 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 2
+lens: fresh
+findings:
+  - id: PLAN-FRESH-2-001
+    severity: 2
+    title: "Record geometry checks leave the logical edges unverified in right-to-left rows"
+    evidence:
+      - artifact: "specs/043-single-link-action-row/spec.md FR-004 and FR-005 require inline-end text and an inline-start current rule. Phase 2 steps 4–5 and quickstart items 4–5 cover wrapping, the hit layer, hover and focus without exercising a right-to-left record."
+      - code: "packages/elements/src/ocelle-action-row.ts:300–305 positions the current rule with inset-inline-start. specs/012-button-action-row/spec.md:619–624 requires that rule to mirror in RTL. packages/elements/test/scenarios/row-states.ts:397–403,484–490 already prove mirrored end content and rule geometry for legacy layouts without opting into record."
+    claim: |
+      A record layout using a physical edge for either new end text or the current
+      rule could pass every planned default-direction geometry case and the
+      existing RTL suite. An RTL current record could then put those two signals
+      on the wrong sides while still wrapping and navigating correctly.
+    remedies:
+      - "Reuse the Phase 2 packaged record fixture in both LTR and RTL. Assert the end text and current rule against their logical edges in each direction and preserve the narrow wrapping, visible focus and row-wide anchor delivery proofs. Use logical positioning and alignment in the record layout."

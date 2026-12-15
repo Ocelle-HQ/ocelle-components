@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { afterTask } from "../src/live.ts";
 import { OcelleFormSelect } from "../src/ocelle-form-select.ts";
 
@@ -167,6 +167,59 @@ describe("ocelle-form-select's rules", () => {
       marked: { element: byId("m", OcelleFormSelect).value, native: byId("nm", HTMLSelectElement).value },
       grouped: { element: byId("g", OcelleFormSelect).value, native: byId("ng", HTMLSelectElement).value },
     }).toEqual({ marked: { element: "c", native: "c" }, grouped: { element: "b", native: "b" } });
+  });
+
+  it("distinguishes a rendered select with no choice from one with an empty-valued choice", async () => {
+    const options = '<option value="">Choose a lane</option><option value="todo">To do</option>';
+    await insert(`<form id="f"><ocelle-form-select id="s" name="lane">${options}</ocelle-form-select></form><form id="g"><select id="n" name="lane">${options}</select></form>`);
+    const element = byId("s", OcelleFormSelect);
+    const native = byId("n", HTMLSelectElement);
+    const customForm = byId("f", HTMLFormElement);
+    const nativeForm = byId("g", HTMLFormElement);
+    const data = () => [[...new FormData(customForm)], [...new FormData(nativeForm)]];
+    const initially = data();
+
+    element.value = "missing";
+    native.value = "missing";
+
+    expect({ initially, after: data(), indices: [inner(element).selectedIndex, native.selectedIndex] }).toEqual({
+      initially: [[["lane", ""]], [["lane", ""]]],
+      after: [[], []],
+      indices: [-1, -1],
+    });
+  });
+
+  it("moving a rendered select to another form in a later task preserves its choice and announces its error again", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    vi.spyOn(document, "readyState", "get").mockReturnValue("complete");
+    try {
+      await insert('<form id="f"><ocelle-form-select id="s" name="lane" error="Lane is required"><option value="todo">To do</option></ocelle-form-select></form><form id="g"></form>');
+      const element = byId("s", OcelleFormSelect);
+      const oldForm = byId("f", HTMLFormElement);
+      const newForm = byId("g", HTMLFormElement);
+      const announcement = () => element.shadowRoot?.querySelector('[aria-atomic="true"]')?.textContent;
+      // The shipped loaded-region wait is 300 ms, as in the corresponding form-input rule.
+      vi.advanceTimersByTime(300);
+      const before = announcement();
+
+      element.remove();
+      await endOfTask();
+      const detached = announcement();
+      newForm.append(element);
+      const data = [[...new FormData(oldForm)], [...new FormData(newForm)]];
+      await endOfTask();
+      vi.advanceTimersByTime(300);
+
+      expect({ before, detached, after: announcement(), data }).toEqual({
+        before: "Lane is required",
+        detached: "",
+        after: "Lane is required",
+        data: [[], [["lane", "todo"]]],
+      });
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 
   it("a form reset of a select without options gives the value \"\" at once", async () => {

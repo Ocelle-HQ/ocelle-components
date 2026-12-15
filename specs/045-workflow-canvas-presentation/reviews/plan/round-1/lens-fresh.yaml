@@ -1,0 +1,46 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: fresh
+findings:
+  - id: PLAN-FRESH-1-001
+    severity: 3
+    title: "Docking the toolbar can break named recovery through sibling assumptions"
+    evidence:
+      - artifact: "plan.md § Phase 2 moves zoom and Fit into a dedicated region beside the SVG map. spec.md Edge Cases retains existing named navigation and focus recovery for clipped, overlapping and unavailable nodes."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:865-880,1160-1167,1268-1272,1293 and 1328-1329 use map.previousElementSibling for Fit padding, command-panel occlusion, focus recovery and observation of the named navigator."
+    claim: |
+      Placing the dedicated toolbar immediately before the map, or introducing a wrapper to group the map and dock, can rebind these existing lookups to the toolbar or no element. All three native controls can look and work correctly while clipped node recovery stops finding the named navigator, and the open editor is missed as an occluder.
+    remedies:
+      - "Resolve the navigator and command panel by stable roles or internal selectors, keeping toolbar bounds and Fit padding explicit. Prove named recovery and editor occlusion with the dock present at narrow width."
+  - id: PLAN-FRESH-1-002
+    severity: 3
+    title: "Fit availability must recover after geometry-only changes"
+    evidence:
+      - artifact: "FR-004 makes Fit unavailable when a viewport cannot be determined and operable once it can. plan.md § Phase 2 calls out the empty and unpositioned states but gives no path for an already-positioned graph that temporarily cannot fit."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:865-880 combines measured card sizes with current map dimensions; lines 1260-1265 request a Lit update only when a measured face size changes. The map is separately observed for resize at lines 1312-1344. workflow-canvas-viewport.ts canvasFitViewport returns null if the current viewport is smaller than the footprint."
+    claim: |
+      A disabled value computed at Lit render can go stale when hiding, resizing or revealing the map without replacing graph inputs. The attempted Fit geometry may already be valid again, but an unavailable native button prevents the next request.
+    remedies:
+      - "Make the same current geometry computation drive both native Fit availability and request dispatch. Specify how map and card observations refresh availability and verify an infeasible-to-feasible resize with no graph, layout or viewport replacement."
+  - id: PLAN-FRESH-1-003
+    severity: 3
+    title: "Separating handle paint can lose the real wiring target or its occlusion"
+    evidence:
+      - artifact: "plan.md § Phase 2 separates compact painted marks from full effective move and wiring geometry while preserving eligible targets."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:916-937 and 1056-1068 select SVGRectElement targets and manage capture. At lines 1163-1192 eligibility discovers the move rectangle and wiring group through adjacent siblings and lets later ready handle bounds cover earlier actions."
+    claim: |
+      A new move mark inserted between the hit rectangle and wiring group can make eligibility fail to find the outcome handles. Using small painted bounds for occlusion can also leave an apparently eligible native node under an invisible portion of the larger, active hit target. A gesture on an isolated mark misses both regressions.
+    remedies:
+      - "Identify hit targets independently of decorative siblings and keep each mark noninteractive. Base eligibility and covered-action calculations on the full hit geometry. Include a trusted edge gesture and an overlap fixture where the transparent portion of a later ready handle covers an earlier action."
+  - id: PLAN-FRESH-1-004
+    severity: 2
+    title: "The landed Studio consumers need an explicit capture assignment"
+    evidence:
+      - artifact: "plan.md § Phases 2 and 3 mention affected baselines and compatibility consumers without identifying the already shipped Studio canvases."
+      - code: "origin/main d67a71f5:storybook/stories/workflow-studio-authoring.ts:198 and storybook/stories/workflow-studio-run-inspection.ts:102 construct the real canvas. Their Journey stories have existing pinned light and dark captures from PR #116."
+    claim: |
+      Global grid, directional and controls changes also reach these composed canvases. Scoping recapture to the standalone canvas inventory can leave stale Studio captures until full CI, even when the new example looks correct.
+    remedies:
+      - "Include the exact Authoring and Run inspection Journey IDs in affected-capture discovery for the visual phases. Record which PNGs materially change from a pinned capture, preserve unrelated Studio files and retain the full Visual gate."

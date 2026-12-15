@@ -1,0 +1,34 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 2
+lens: fresh
+findings:
+  - id: PLAN-FRESH-2-001
+    severity: 3
+    title: "A secondary SVG clip can cut an unmodeled hole"
+    evidence:
+      - artifact: "plan.md:36–39 supports a local clipPath containing one path and records its effective d, clip rule and transforms. spec.md FR-001, FR-003 and FR-006 require painting-aware eligibility, at-rest refresh and conservative handling."
+      - code: "Pinned headless Chromium 156 with strict CSP and an adopted stylesheet. A pane refers to a rectangular clipPath with a single path. Adding a CSS class carrying clip-path: url(#inner) to either the clipPath or its path child independently cuts a center hole. The outer computed URL, path d, clip rule, transform and all four stationary corner hits remain identical. The center hit flips from true to false."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:1676–1710 uses four native corner hits alongside geometry checks. A hole omitted from the modeled geometry can evade both."
+    claim: |
+      A single path with otherwise supported effective geometry can carry a
+      secondary clip that changes the applied mask. A rectangle spanning its
+      interior hole would pass the normalized shape check and all four corner
+      hits. A stable outward URL and unchanged geometry can also preserve a
+      stale eligibility result after the secondary clip is applied at rest.
+    remedies:
+      - "Read effective clip-path on both the clipPath definition and its geometry. Prove the complete composition within the bounded budget or treat any applied secondary clip as unverified. Include a declarative toggle under a stable outer URL that retains all four corner hits while cutting an interior hole, for each attachment site."
+  - id: PLAN-FRESH-2-002
+    severity: 2
+    title: "Fit recovery can focus a zoom control with a clipped outline"
+    evidence:
+      - artifact: "spec.md:46 and :75 require full named-outline proof for canvas-managed recovery. plan.md:40, :46–48 and :61 exercise recovery from map focus and named Reveal or Follow."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:1243–1263 recovers from focus on a newly disabled Fit button by choosing a zoom control with checkVisibility and its border rectangle, then calling zoom.focus directly. The named focus routine is reached only when this border-only lookup fails. packages/styles/src/base.css:81–85 paints the shared token outline for :focus-visible."
+    claim: |
+      A clip change can disable a focused Fit button while leaving a zoom
+      control's border visible and clipping part of its focus ring. The direct
+      zoom recovery path can focus that control even after the Reveal and
+      Follow recovery checks are corrected.
+    remedies:
+      - "Use the same prospective full named-outline proof for dock recovery candidates before calling focus. Exercise a focused Fit becoming disabled after a host clip update with a visible zoom border and clipped ring. Verify recovery, unchanged host scroll and zero canvas requests."

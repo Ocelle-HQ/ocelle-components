@@ -1,0 +1,39 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: a11y-security
+findings:
+  - id: PLAN-A11Y-SECURITY-1-001
+    severity: 3
+    title: "Keep keyboard focus when a focused Fit command becomes unavailable"
+    evidence:
+      - artifact: "plan.md:19 and spec.md FR-004 require Fit to become unavailable dynamically after host changes but say where focus goes only for graph actions."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:838–863 currently restores focus to the disclosure summary when the old Fit action is activated, a path absent after the button moves out."
+      - standard: "Chromium probe with native buttons inside a shadow root: disabling the focused Fit left it active immediately, then dropped document focus to body after the browser settled."
+    claim: |
+      If positioned nodes are removed or their geometry becomes unavailable while a keyboard user is on Fit, the new native disabled state can silently drop focus. A graph operation can cause the same loss when Fit is activated and a synchronous host response removes the geometry. The plan describes neither the new availability transition nor its focus destination.
+    remedies:
+      - "Specify how the dock preserves focus if Fit stays operable and where it transfers focus when the focused Fit becomes unavailable. Use a visible, operable named control and leave unrelated focus alone. Test accepted and declined Fit requests plus a host update that disables the focused command, asserting settled deep focus and no unrecoverable or disabled Tab stop."
+  - id: PLAN-A11Y-SECURITY-1-002
+    severity: 3
+    title: "Keep the named navigator reachable when changing the map’s surrounding markup"
+    evidence:
+      - artifact: "plan.md:19 moves the commands into a dedicated region beside the SVG; plan.md:26 checks example interaction but does not state the navigator relationship or verify the reorganized disclosure while it covers the map."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:1160–1167 discovers the open command panel via map.previousElementSibling. The same adjacency locates named focus recovery at 1268–1272 and 1291–1294."
+      - contract: "specs/029-workflow-canvas/contracts/workflow-canvas.md:46–52 requires covered actions out of the focus and accessibility order and navigation/recovery through the named controls."
+    claim: |
+      A dock or wrapper placed next to the SVG can invalidate the navigator adjacency silently. The remaining disclosure still contains named pan and editing controls and can overlap the graph. Changing only the dock presentation can then leave concealed nodes tabbable or drop focus instead of handing it to the named navigator.
+    remedies:
+      - "Preserve or replace the map-to-navigator and command-panel lookup explicitly in the plan. Verify with the remaining disclosure open, including a narrow case where it covers a node, then exercise the named reveal/focus recovery after an eligible node becomes hidden. Check actual Tab order and accessible-action eligibility, not only rectangles."
+  - id: PLAN-A11Y-SECURITY-1-003
+    severity: 2
+    title: "Verify non-text contrast of directional and editing cues against their painted grounds"
+    evidence:
+      - artifact: "plan.md:13–15 and 20 specify existing tokens, visible arrows and quieter editing marks but verify direction through SVG geometry and interactions. They do not identify treatments or a non-text contrast observation for the new cues."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:240–247,279–283 uses a sheet map and control-border edge token; at 368–386 existing forced-colors overrides explicitly style the old edges and handle elements. A new pattern or marker need not inherit these existing treatments."
+      - standard: "Constitution III requires automated text and non-text contrast proof. WCAG 2.2 SC 1.4.11 applies to the graphical objects needed to follow a route and state indications needed to distinguish a selected node from focus."
+    claim: |
+      Valid SVG path geometry and existing palette tokens do not establish that the arrowhead or quieter editing mark can be followed against the new dot field. They can disappear or merge with nearby content under forced colours even when their pointer and keyboard alternatives work.
+    remedies:
+      - "Plan the visible arrow and editing mark paint for the actual adjacent map grounds. Verify rendered cue contrast and clear shape separation in light and dark, preserve a meaningful system-color treatment in forced colours, and check the selected/focused cues together. Keep the dot grid decorative and allow its treatment to yield to the functional cues."

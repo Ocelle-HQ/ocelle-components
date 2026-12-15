@@ -43,6 +43,11 @@ type Scenario = "advanced" | "conflicting-head" | "missing-head" | "duplicate-li
   "moved-base" | "stale-current" | "incomplete-jobs" | "fallback" | "wrong-fallback-checkout" | "wrong-fallback-job" |
   "fallback-archive" | "ambiguous-fallback-archive";
 
+interface WorkflowEdit {
+  readonly apply: (workflow: string) => string;
+  readonly bothTrees?: boolean;
+}
+
 /** Build a stored ZIP with a fixed timestamp so these fixtures need no archive writer on PATH. */
 function logArchive(entries: Readonly<Record<string, string>>): Buffer {
   const files: Buffer[] = [];
@@ -88,7 +93,7 @@ function logArchive(entries: Readonly<Record<string, string>>): Buffer {
   return Buffer.concat([...files, centralDirectory, end]);
 }
 
-function observe(root: string, scenario: Scenario) {
+function observe(root: string, scenario: Scenario, workflowEdit?: WorkflowEdit) {
   const git = (...args: string[]): string => execFileSync("git", ["-c", "user.name=Observer Fixture",
     "-c", "user.email=observer@example.test", "-c", "commit.gpgsign=false", "-c", `core.hooksPath=${join(root, "unused-hooks")}`, ...args],
   { cwd: root, encoding: "utf8" }).trim();
@@ -111,11 +116,17 @@ function observe(root: string, scenario: Scenario) {
     mkdirSync(dirname(destination), { recursive: true });
     copyFileSync(join(workspace, path), destination);
   }
+  const workflowSource = readFileSync(join(root, workflow.path), "utf8");
+  const editWorkflow = (): void => {
+    if (workflowEdit !== undefined) write(join(root, workflow.path), workflowEdit.apply(workflowSource));
+  };
+  if (workflowEdit?.bothTrees === true) editWorkflow();
   const base = commit("Common base");
   const oldBase = git("commit-tree", tree(base), "-m", "Earlier base with the same tree");
   write(join(root, "product.txt"), "unchanged audited product input\n");
   const priorHead = commit("Product branch");
   write(join(root, review), "review evidence\n");
+  if (workflowEdit?.bothTrees !== true) editWorkflow();
   const currentHead = commit("Evidence-only update");
   const priorBase = scenario === "moved-base" ? oldBase : base;
   const priorMerge = scenario === "reversed-parents" ? merge(priorHead, priorHead, base) : merge(priorHead, priorBase, priorHead);
@@ -222,16 +233,23 @@ function observe(root: string, scenario: Scenario) {
     },
   });
   const receipt = existsSync(receiptPath)
-    ? JSON.parse(readFileSync(receiptPath, "utf8")) as { readonly detail?: string } : undefined;
-  return { receipt, run, base, priorHead, currentHead, priorMerge, currentMerge };
+    ? JSON.parse(readFileSync(receiptPath, "utf8")) as {
+      readonly detail?: string;
+      readonly current?: { readonly problem?: string };
+    } : undefined;
+  return {
+    receipt, run, base, priorHead, currentHead, priorMerge, currentMerge,
+    priorWorkflowBlob: git("rev-parse", `${priorMerge}:${workflow.path}`),
+    currentWorkflowBlob: git("rev-parse", `${currentMerge}:${workflow.path}`),
+  };
 }
 
-function replay(scenario: Scenario): ReturnType<typeof observe> | undefined {
+function replay(scenario: Scenario, workflowEdit?: WorkflowEdit): ReturnType<typeof observe> | undefined {
   // The wider phase replay also runs these tests on a base that predates the observer.
   if (!existsSync(observer)) return undefined;
   const root = mkdtempSync(join(tmpdir(), "ocelle-observer-"));
   try {
-    return observe(root, scenario);
+    return observe(root, scenario, workflowEdit);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -249,6 +267,50 @@ it("authenticates the historical checkout after the live PR link advances and re
     treeDiff: { changes: [{ path: review, beforeMode: null, afterMode: "100644" }] },
     verdict: { eligible: false, reason: "runtime" },
   });
+});
+
+it.each([
+  ["an unrelated job", (source: string) => `${source}\n  unrelated:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo ok\n`],
+  ["a separate workflow invocation", (source: string) => source.replace("  pull_request:\n", "  pull_request:\n  # Release calls use a separate event.\n  workflow_call:\n    inputs:\n      release:\n        type: boolean\n")],
+] as const)("keeps the Visual audit valid after adding %s", (_description, apply) => {
+  const result = replay("advanced", { apply });
+  expect(result?.run.status).toBe(0);
+  expect(result?.currentWorkflowBlob).not.toBe(result?.priorWorkflowBlob);
+  expect(result?.receipt).toMatchObject({
+    prior: { audit: { workflowBlob: result?.priorWorkflowBlob }, problem: "the Visual attempt did not identify its pin-record upload" },
+    current: { audit: { workflowBlob: result?.currentWorkflowBlob }, problem: "the Visual attempt did not identify its pin-record upload" },
+    verdict: { eligible: false },
+  });
+});
+
+it.each([
+  ["an inline comment on an unrelated job header", (source: string) => source.replace("  mutation-plan:\n", "  mutation-plan: # Plan the mutation shards\n")],
+  ["an unrelated job with a mixed-case ID", (source: string) => `${source}\n  Preview_Report:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo ok\n`],
+] as const)("accepts %s at the Visual workflow audit", (_description, apply) => {
+  const result = replay("advanced", { apply });
+  expect(result?.run.status).toBe(0);
+  expect(result?.currentWorkflowBlob).not.toBe(result?.priorWorkflowBlob);
+  expect(result?.receipt?.current).toMatchObject({
+    audit: { workflowBlob: result?.currentWorkflowBlob },
+    problem: "the Visual attempt did not identify its pin-record upload",
+  });
+});
+
+it.each([
+  ["Visual steps", (source: string) => source.replace("--engine both --remove-docker-image", "--engine docker --remove-docker-image"), false],
+  ["workflow defaults", (source: string) => source.replace("\njobs:", "\ndefaults:\n  run:\n    shell: sh\njobs:"), false],
+  ["the pull request event", (source: string) => source.replace("  pull_request:\n", "  pull_request:\n    branches: [main]\n"), false],
+  ["an unaudited prerequisite", (source: string) => source.replace("  visual:\n", "  visual:\n    needs: typecheck\n"), false],
+  ["the same drift on the common base and both merges", (source: string) => source.replace("    name: Visual regression", "    name: Visual changed"), true],
+  ["an ambiguous Visual declaration", (source: string) => `${source}\n  visual:\n    runs-on: ubuntu-24.04\n`, false],
+  ["a missing Visual declaration", (source: string) => source.replace("  visual:\n", "  other-visual:\n"), false],
+  ["an unsupported jobs mapping", (source: string) => source.replace("\njobs:\n", "\njobs: [invalid]\n"), false],
+] as const)("rejects %s at the independent Visual workflow audit", (_description, apply, bothTrees) => {
+  const result = replay("advanced", { apply, bothTrees });
+  expect(result?.run.status).toBe(0);
+  expect(result?.receipt).toMatchObject({ verdict: { eligible: false } });
+  expect(result?.receipt?.current?.problem).toMatch(/^the Visual workflow audit rejected\b/);
+  expect(result?.receipt).not.toHaveProperty("current.audit");
 });
 
 it("authenticates the same historical Visual job through its attempt-specific log fallback", () => {

@@ -1,0 +1,7 @@
+# First-use ledger executable entry
+
+Test-only `36c1f446f` adds two real Node subprocess controls under `gates-integration`. The direct executable must return exit 2, empty stdout and the exact usage line on stderr. A separate Node import must return exit 0 with both streams empty. The existing stock import, callable and subprocess tests remain byte-identical.
+
+On the test-only checkpoint, replacing only `import.meta.main` with `false` made the executable return exit 0 without usage, and the new entry assertion failed. Replacing it with `true` made the module import execute the CLI and the new import assertion failed. The source was restored, and both integration cases passed. The false and true variant transcripts have SHA-256 `6c8ca5017768e53f83ef69f8c98ac2a880b23032369d42a9a3b38d977a6c65eb` and `e8e1e75a4545b45738d55e4aa941bc7bc66ea4da29174746f2115707bc8abefb`.
+
+`543cebefa` changes only the R-08 next-line `ConditionalExpression` reason. It cites both integration cases. The pinned Stryker 10.1.1 instrumenter found 737 identical variant records before and after the correction after normalizing the source filename and ignoring the reason. The reason changed only for the two already ignored entry guard variants. The exact focused test run passed all 38 tests, with transcript SHA-256 `a17dc6f09e6691bc0e0367781abb82f16d01a37681fad8eda6845c95f5573117`. Scoped Test lint passed. The required workflow, gate registry and stock Mutation route remain byte-identical to main `89d8a68f1b65cf6f854c0aa493ab87db6bac94c9`.

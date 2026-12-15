@@ -1,0 +1,44 @@
+Round 3 isolated mutation replay
+Candidate e2f3da1d16f0ba8f06481bea745b5b1859df9121
+Unmodified selection-icon-name.ts blob 2e76e20de1427ade1f6e577c70a2d2ca20dc144a
+Hosted run 47251165119, jobs 144767188049 and 144767187980
+
+Each case started with the candidate files in a detached checkout, applied one exact replacement to the helper, and ran:
+pnpm exec vitest run --project elements packages/elements/test/selection-icon-names.test.ts -t '<test filter>'
+
+11 ConditionalExpression, condition replaced by true
+Filter: preserves authored visibility
+Assertion difference: no writes expected for authored true, received an attribute mutation with old value "true".
+Exit 1, one intended assertion failed, 19 skipped by the targeted filter.
+
+11 StringLiteral, comparison operand "true" replaced by ""
+Filter: preserves authored visibility
+Assertion differences: redundant write on authored true, and owned empty-authored icon remained "" and contributed Folder to the name.
+Exit 1, one intended assertion failed, 19 skipped by the targeted filter.
+
+11 StringLiteral, assigned value "true" replaced by ""
+Filter: preserves authored visibility
+Assertion differences: expected the held value "true", received "". The title appeared in the option name.
+Exit 1, one intended assertion failed, 19 skipped by the targeted filter.
+
+21 MethodExpression, filter replaced by slot.assignedElements()
+Filter: keeps direct SVGs assigned
+Assertion differences: the non-SVG wrapper expected authored "false" and no writes, received "true" and a mutation with old value "false".
+Exit 1, one intended assertion failed, 19 skipped by the targeted filter.
+
+24 ConditionalExpression, condition replaced by true
+Filter: keeps direct SVGs assigned
+Assertion differences: after the sibling change the original icon remained assigned. It expected the held value "true" and the name Spec, but received "false" and Folder Spec.
+Exit 1, one intended assertion failed, 19 skipped by the targeted filter.
+
+31 BlockStatement, owner update and early return replaced by {}
+Filter: transfers one SVG
+Assertion differences: with destination-first native delivery, final release expected authored "false" and an outside edit expected absence. Both received "true".
+Exit 1, one intended assertion failed, 19 skipped by the targeted filter.
+
+54 StringLiteral, attribute name in the queued read replaced by ""
+Filter: restores author writes
+Assertion difference: the capture listener wrote "false" after departure, but release returned null instead of the queued authored value.
+Exit 1, one intended assertion failed, 19 skipped by the targeted filter.
+
+The helper was restored after each run. The detached checkout ended clean with the original blob.

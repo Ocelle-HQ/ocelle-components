@@ -25,7 +25,7 @@ const contentWrappers = "nav, [role=navigation], ocelle-context-sidebar, ocelle-
 // Tokens let the most recent owner be identified without retaining the shell.
 const presentationOwners = new WeakMap<PresentationElement, symbol>();
 
-function assignedRegion(host: HTMLElement, name: Region | "actions"): Element[] {
+function assignedRegion(host: HTMLElement, name: Region | "actions" | "brand-accessory"): Element[] {
   return [...host.children].filter((child) => child.getAttribute("slot") === name);
 }
 
@@ -96,6 +96,7 @@ function length(value: string | undefined, rootFont: number, hostFont: number): 
  *
  * @tagname ocelle-app-shell
  * @slot skip-link - Optional keyboard shortcut to the main content.
+ * @slot brand-accessory - Optional content shown beside the top bar's product name.
  * @slot actions - The top bar's host-owned actions.
  * @slot rail - Mission destinations.
  * @slot sidebar - Context, project or personal destinations.
@@ -229,6 +230,7 @@ export class OcelleAppShell extends LitElement {
   // Lit runs willUpdate before the first read of slot presence in render.
   #rail!: NavigationContent;
   #sidebar!: NavigationContent;
+  #brandAccessory!: boolean;
   #actions!: boolean;
   #settlement: symbol | undefined;
   #focusSource: Element | undefined;
@@ -333,6 +335,7 @@ export class OcelleAppShell extends LitElement {
     this.#rail = this.#layout === "mission" ? navigationContent(rail, roots) : "empty";
     this.#sidebar = navigationContent(sidebar, roots);
     this.#observeNavigation(roots);
+    this.#brandAccessory = assignedRegion(this, "brand-accessory").some(hasContent);
     this.#actions = assignedRegion(this, "actions").some(hasContent);
     if (this.#drawerOpen && (this.#tier !== "narrow" || !this.#hasNavigation)) this.#drawerState = "closing";
 
@@ -362,6 +365,7 @@ export class OcelleAppShell extends LitElement {
       <ocelle-top-bar .productName=${this.productName} .menuLabel=${this.menuLabel}
         .showMenu=${this.#tier === "narrow" && this.#hasNavigation} .menuExpanded=${this.#drawerOpen}
         @ocelle-top-bar-menu-request=${this.#openDrawer}>
+        ${this.#brandAccessory ? html`<slot name="brand-accessory" slot="brand-accessory"></slot>` : nothing}
         ${this.#actions ? html`<slot name="actions" slot="actions"></slot>` : nothing}
       </ocelle-top-bar>
       <div class="frame" ?data-compact-sidebar=${this.#sidebarCompact}>

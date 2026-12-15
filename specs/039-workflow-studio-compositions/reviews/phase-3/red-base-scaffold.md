@@ -1,0 +1,5 @@
+# Phase 3 test-first evidence
+
+The canonical tests-only commit `397bfbcaf9154f69e686dbc656bf10c023645582` recorded nine assertion failures. Five reached in-process placement, binding, preview, dismissed-dialog focus or acceptance. The packaged strict-CSP test delivered a real dismissal before its focus assertion. The three built Storybook tests each asserted the exact absent catalog journey ID before navigating. Typecheck, code lint and test lint passed. [Recorded red](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46643597723/job/142628876525) · [Static checks](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46643597723/job/142628877611)
+
+The base overlay identified the exact missing catalog host. The neutral scaffold replayed all nine assertions. The red overlay temporarily left out the four collateral count fixtures, whose files have no change at this stage. Their exact CI assignments and passing results are required for the final candidate. [Base and scaffold results](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/46643597723/job/142628876525)

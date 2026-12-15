@@ -1,0 +1,7 @@
+{"mode":"head","revision":"1186fd3a641c0df9aaa34d0c6100887aa9d98827","input":"ff8b5f0b133b7cbcc936335c6089fb53f16796a5e182ec5c0a2c848cd1b20b10","selected":[{"project":"gates-integration","file":"gates/test/integration/story-fix-parent-resolution.test.ts"},{"project":"gates-integration","file":"gates/test/integration/story-redaction.test.ts"},{"project":"gates-integration","file":"gates/test/integration/test-workflow-evidence.test.ts"},{"project":"gates","file":"gates/test/story-phase.test.ts"},{"project":"gates","file":"gates/test/story-replay-admission.test.ts"},{"project":"gates","file":"gates/test/story-replay-resolution.test.ts"},{"project":"gates","file":"gates/test/story-replay.test.ts"}],"evidence":{"status":"green","assertions":[]},"seconds":121.825}
+Switched to a new branch 'feature'
+Switched to a new branch 'upstream'
+Switched to branch 'feature'
+Switched to a new branch 'future-main'
+HEAD is now at d932c9a advance the shared main history
+HEAD is now at 58e6777 local criss-cross merge

@@ -462,9 +462,13 @@ const fragments = [
   '<ocelle-personal-rail label="Personal"> <a href="/inbox">Inbox</a> <a href="/runs">Runs</a> <a href="/docs">Docs</a> <a slot="bottom" href="/account">Account</a> </ocelle-personal-rail>',
   "The default slot: the primary items, from the rail's block start (vertical) or inline start (horizontal).",
   "`bottom` (slot): the bottom group, kept at the rail's block end (vertical) or at the inline end of its first row (horizontal).",
-  "The items are `--ocelle-space-1` apart and centred across the rail. A `--ocelle-border-width` divider in `--ocelle-color-chrome-muted` lies between the two groups, `--ocelle-space-1` from each, only when both are filled.",
+  "The items are `--ocelle-space-1` apart and centred across the rail. A `--ocelle-border-width` divider in `--ocelle-color-chrome-muted` separates the groups when both are filled.",
+  "In the default vertical layout, one item gap follows the primary group and any spare height follows the divider.",
+  "With `divider-at-end`, the spare height precedes the divider and one item gap separates its lower edge from the bottom group. Both groups keep their positions.",
+  "In the horizontal layout the divider keeps its normal gap before the bottom group.",
   "`orientation` (attribute and property, reflected): `vertical` or `horizontal`. Not set, or any other value, draws vertical: a column `--ocelle-shell-rail-width` (52 px) wide, padded `--ocelle-space-2` in the block direction and `--ocelle-space-1` inline, which leaves a 44 px content box, with the divider across it.",
   "`horizontal` draws a row padded `--ocelle-space-2` that fills its container's inline size: the primary items wrap onto further rows from its inline start, the bottom group sits at the inline end of the first row, at most half the content box wide, and the divider runs over the rail's whole block size.",
+  "`divider-at-end` (boolean attribute, reflected `dividerAtEnd` property): moves the divider beside the bottom group when both groups are filled in a vertical rail. It defaults to false and has no effect in a horizontal rail.",
   "`label` (attribute and property, not reflected): the name of the rail's navigation landmark, trimmed. Not set, empty or whitespace-only, the landmark has no name; the rail is drawn the same either way.",
   "Set a distinct `label` on every rail: assistive technology lists the navigation landmarks of a page, and unnamed ones give its user nothing to tell them apart.",
   "A host `aria-label` decides the landmark's name alone when present: a non-empty one is the name even when `label` is set, and a blank one leaves the landmark unnamed even with a `label`. `label` names the landmark only when the host has no `aria-label`, so removing the host `aria-label` falls back to `label`. The rail never writes, changes or removes the host's `aria-label`.",
@@ -477,7 +481,7 @@ const fragments = [
   "Inside an `ocelle-app-shell` rail region, the shell applies chrome colors to `ocelle-nav-item`, which uses `--ocelle-size-rail-item` (40 px).",
   "`ocelle-personal-rail` reads the tokens `--ocelle-color-chrome`, `--ocelle-color-chrome-ink`, `--ocelle-color-chrome-muted`, `--ocelle-border-width`, `--ocelle-shell-rail-width`, `--ocelle-space-1` and `--ocelle-space-2`.",
   "An empty slot of the rail takes no space: no gap and no divider, so a rail without bottom items has no divider, and one with only bottom items has them at its block end (vertical) or inline end (horizontal). A slot is empty when no element is assigned to it and every text assigned to it is whitespace; an assigned element counts as content even when it is `hidden`, so remove an element from the slot rather than hide it.",
-  "A vertical rail fills its container's block size when its content is shorter, with the free space between the divider and the bottom group, and grows with its content when it is taller, the bottom group following the primary items; scrolling is the container's. This holds in a block, flex-row or grid container alike, because the host is `align-self: start`. A page rule on the host's `align-self` wins, so a page that sets it to `stretch` in a flex row or grid of definite block size keeps the rail at the container's size.",
+  "A vertical rail fills its container's block size when its content is shorter and grows with its content when it is taller, the bottom group following the primary items. The container scrolls. This holds in a block, flex-row or grid container alike, because the host is `align-self: start`. A page rule on the host's `align-self` wins, so a page that sets it to `stretch` in a flex row or grid of definite block size keeps the rail at the container's size.",
   "The rail replaces the personal-rail `::part` overrides Kitty Desktop sets on its personal rail",
   "In forced colours the rail's divider is drawn in a system colour, and a horizontal rail keeps its row.",
   "`ocelle-personal-rail` has no event, CSS part or CSS custom property and adds no tab stop. The host itself is its one navigation landmark, with no other landmark inside it.",
@@ -560,30 +564,35 @@ const fragments = [
   "`row-id` (property `rowId`, reflected): the row's id, which `ocelle-action-row-activate` carries as `detail.rowId` (`\"\"` when absent)",
   "`layout` (attribute and property, reflected): `row` (the default) puts the icon, the title and the description on one line with the tags and the trailing icon, which move together to a second line when the line cannot hold them",
   "`presentation` (attribute and property, reflected): `default` (a bordered row on `--ocelle-color-sheet`, `--ocelle-radius-row`) or `flush` (no border and no surface, the block padding `--ocelle-space-1` and the compact text scale); any other value renders `default`",
-  "Every row is at least `--ocelle-target-min` (44 px) tall in every presentation and layout, with the inline padding `--ocelle-space-3`",
+  "Every row is at least `--ocelle-target-min` (44 px) tall. The row and card layouts use `--ocelle-space-3` for inline padding",
   "`ground` (attribute and property, reflected): as on `ocelle-button`, it selects the default row's border: `--ocelle-color-control-border` on the main grounds, `--ocelle-color-accent-strong` with `accent-low`, `inset`, `hover-bg` or `state`; `ground=\"chrome\"` gives no fill, a `--ocelle-color-chrome-muted` border, the title in `--ocelle-color-chrome-ink` and the description and tags in `--ocelle-color-chrome-muted`",
-  "On hover the surface becomes `--ocelle-color-hover-bg` (`--ocelle-color-chrome-hover` on chrome) and a default row's border `--ocelle-color-hover-border` (`--ocelle-color-chrome-ink` on chrome); a flush row gets no border and nothing moves",
+  "On hover the surface becomes `--ocelle-color-hover-bg` (`--ocelle-color-chrome-hover` on chrome) and a default row's border `--ocelle-color-hover-border` (`--ocelle-color-chrome-ink` on chrome). In row and card layouts, a flush row gets no border",
   "`busy` (boolean attribute and property, reflected): the row's content is updating; its inner control reports `aria-busy=\"true\"`, and activation still dispatches the event: on a row, busy does not mean unavailable",
-  "Each activation (a pointer click, Enter or Space, the element's `click()`) dispatches `ocelle-action-row-activate` from the element: a `CustomEvent` with `bubbles: true`, `composed: true`, `cancelable: true` and `detail` `{ rowId }`",
-  "The row is named by its title (the default slot), then by `label` or the host's `aria-label` or `aria-labelledby` in the name order; its accessible description is the text of the `description` slot followed by that of the `tags` slot, unless the host sets `aria-describedby`",
-  "A `description` or `tags` element without non-whitespace text (an empty `<span slot=\"description\"></span>`, as a server template renders a missing value) contributes nothing and takes no space; text written into it later is picked up",
-  "The description, tags and trailing content are shown beside the row's control and hidden from assistive technology as content: the description and tags reach it as the row's accessible description",
-  "Interactive content (a link, a button, an input) in the `description`, `tags` or `trailing` slot is not supported: it is hidden from assistive technology there, and axe reports it as `aria-hidden-focus`",
+  "Each activation (a pointer click, Enter, Space in button mode, or the element's `click()`) dispatches `ocelle-action-row-activate` from the element. The `CustomEvent` has `bubbles: true`, `composed: true`, `cancelable: true` and `detail` `{ rowId }`",
+  "The accessible name comes from resolved host `aria-labelledby` references, then `aria-label`, `label` and the visible title in the default slot. Leading and trailing artwork is decorative. It contributes no name or accessible image",
+  "The host can set `aria-describedby` to override the supporting description. Otherwise the description uses the text of the `description` slot, then `tags`, then `trailing-text` in a record link. An empty or whitespace-only supporting text element takes no space and contributes no description. Text added later is picked up",
+  "The description, tags and trailing content are shown beside the row's control. Assistive technology reads the supporting text as part of the row's accessible description",
+  "Keep links, buttons and inputs out of the `description`, `tags`, `trailing` and `trailing-text` slots. They are hidden from assistive technology there, and axe reports them as `aria-hidden-focus`",
   "Slotted content that sets its own `pointer-events` takes the clicks on it, which the row then ignores (they do not pass through its control)",
   "The part `control` is the row's icon-and-title control, not its surface: `::part(control)` styles do not reach the row's surface or border",
   "The title and the description wrap anywhere when a word does not fit, so a long identifier never makes the row wider than its container",
   "The focus ring is drawn inside the row (`--ocelle-focus-offset-inset`), so a scroll container's edge or the next row never clips or covers it",
-  "`ocelle-action-row` moves `aria-label`, `aria-labelledby`, `aria-describedby` and `title` (Host ARIA is moved); a moved `title` describes the row when nothing else does",
+  "`ocelle-action-row` moves `aria-label`, `aria-labelledby`, `aria-describedby` and `title` onto the inner control. Set a moved attribute to an empty or whitespace-only value to clear its stored override. Omitting or removing it preserves the stored value. A moved `title` remains the native tooltip and describes the row when it has no other description and the title was not used for the accessible name",
   // 012 phase 6 (tasks.md T062, T065; contracts/elements-package.md § ocelle-action-row; plan decisions 13, 16, 21, 30
   // and 31): the row's link activation, current, unavailable and card layout
   "In link mode the event is dispatched before the navigation, and calling `preventDefault()` on it cancels the navigation. A click with Ctrl, Meta, Shift or Alt held, or a middle click, dispatches no event and the element prevents nothing: the browser's own modifier handling applies (on Chromium on Linux a Meta-click navigates the current tab)",
-  "`current` (attribute and property, reflected): `page` or `true` marks the current item: the inner control reports `aria-current` with that value and the row shows the current mark, an `--ocelle-color-accent-low` surface (`--ocelle-color-chrome-hover` with `ground=\"chrome\"`) and a bar in `--ocelle-color-current`, `--ocelle-bar-width` wide, at the inline start; any other value is not current",
-  "The bar is drawn 7 px inside the row's edge, apart from the focus ring, so on a focused current row the ring and the bar stay two marks. The current mark stays on hover; in forced colours the bar is `Highlight`",
-  "`unavailable` (boolean attribute and property, reflected): the row is unavailable (the control conventions): its inner control stays in the tab order with `aria-disabled=\"true\"`, keeps its name and description and is not activated by any click or key; a link row has no `href`. Its title, description, tags and trailing icon are in `--ocelle-color-disabled-ink` (`GrayText` in forced colours), and hovering it changes nothing",
+  "`current` (attribute and property, reflected): `page` or `true` marks the current item: the inner control reports `aria-current` with that value and the row shows a bar in `--ocelle-color-current`, `--ocelle-bar-width` wide, at the inline start. Other values omit the current mark. In the row and card layouts, the current surface is `--ocelle-color-accent-low` (`--ocelle-color-chrome-hover` with `ground=\"chrome\"`)",
+  "The bar is inset from the row's edge, separate from the focus ring, and stays visible on hover. In forced colours the bar is `Highlight`",
+  "`unavailable` (boolean attribute and property, reflected): the row is unavailable (the control conventions): its inner control stays in the tab order with `aria-disabled=\"true\"`, keeps its name and description and is not activated by any click or key; a link row has no `href`. Its title, description, tags, trailing icon and end text use `--ocelle-color-disabled-ink` (`GrayText` in forced colours), and hovering it changes nothing",
   "An unavailable current row keeps its current surface and `aria-current`, with the bar in `--ocelle-color-disabled-ink`",
   "While the row is unavailable its description, tags and trailing wrappers carry `aria-disabled=\"true\"` too, so a checker reads their text as part of the inactive control",
   "`layout=\"card\"`: the icon and the title on the first line with the trailing icon at its end, then the description, then the tags, each `--ocelle-space-1` below the line above; the title is the part `title`, so a host can adjust it",
   "Tags wrap only between tags: a tag's text is not broken inside a word, except a tag wider than the row, which may break",
+  // 043 adds record link presentation and independent unread metadata.
+  "`layout=\"record\"` opts a valid link into the record layout below",
+  "`unread-label` (property `unreadLabel`, reflected): nonblank localized text adds an unread mark and appends the text to the record link's accessible description. An empty or whitespace-only value removes both",
+  "The native link's hit area spans the row and meets `--ocelle-target-min` in both dimensions. When `href` is missing or invalid the row uses the standard row layout in button mode",
+  "The current state bolds only the title and keeps the inline-start rule visible over the shared hover tint. The unread mark works independently of `current`. Its localized text follows the effective accessible description, including an eligible tooltip fallback. Changing or clearing unread preserves the link's name, tooltip and focus",
   // ocelle-facts and ocelle-fact (013 FR-003 to FR-014, FR-056; research.md R-01 to R-03, R-07; tasks.md T010, T010a)
   "`ocelle-facts` shows label and value pairs as one description list: each pair is an `ocelle-fact` child, its label the `label` attribute and its value the fact's content, which the sheet never copies or rewrites",
   "With `layout` unset the sheet is two columns while its own inline size, as laid out in two columns, is at least `--ocelle-facts-stack-below`, and one column, each value below its label, below it",
@@ -813,6 +822,7 @@ const fragments = [
 /** The entry points (FR-002): specifier, file and what it defines, exactly, in the README's table. */
 const entryRows = [
   "| `@ocelle/elements` | `dist/index.js` | every element; for hosts with a bundler |",
+  "| `@ocelle/elements/ocelle-anchored-popover.js` | `dist/ocelle-anchored-popover.js` | `ocelle-anchored-popover` only; for hosts with a bundler |",
   "| `@ocelle/elements/ocelle-icon.js` | `dist/ocelle-icon.js` | `ocelle-icon` only; for hosts with a bundler |",
   "| `@ocelle/elements/ocelle-brand-mark.js` | `dist/ocelle-brand-mark.js` | `ocelle-brand-mark` only; for hosts with a bundler |",
   "| `@ocelle/elements/ocelle-notice.js` | `dist/ocelle-notice.js` | `ocelle-notice` only; for hosts with a bundler |",
@@ -890,6 +900,11 @@ const iconRows = [
   "| `search` | no | kitty-mission-ui's Artifact Viewer, replacing its own magnifier glyph (spec-kitty-design#496) |",
   "| `table` | no | kitty-mission-ui's Artifact Viewer, replacing its own table glyph (spec-kitty-design#496) |",
   "| `copy` | no | the copy field's control (#14) |",
+  "| `inbox` | no | opening the inbox |",
+  "| `history` | no | reviewing recent activity |",
+  "| `settings` | no | opening settings |",
+  "| `notifications` | no | reading notifications |",
+  "| `appearance` | no | choosing an appearance |",
 ];
 
 /**
@@ -1070,9 +1085,10 @@ describe("packages/elements/README.md", () => {
 
   it("lists exactly the entry points of package.json's exports in its Entry points table (FR-002)", () => {
     const manifest = JSON.parse(read("package.json")) as { exports?: Record<string, string> };
-    expect(tableRows(read("README.md"), "Entry points")).toStrictEqual(entryRows);
+    expect(tableRows(read("README.md"), "Entry points"), "the entry table covers the popover alongside the existing exports").toStrictEqual(entryRows);
     expect(Object.keys(manifest.exports ?? {})).toEqual([
       ".",
+      "./ocelle-anchored-popover.js",
       "./ocelle-icon.js",
       "./ocelle-brand-mark.js",
       "./ocelle-notice.js",
@@ -1132,8 +1148,7 @@ describe("packages/elements/README.md", () => {
 
   it("publishes the ordered input and an event-free step indicator in the committed manifest", () => {
     const manifest = JSON.parse(read("custom-elements.json")) as { modules: { path: string; declarations: unknown[] }[] };
-    const declaration = manifest.modules.find(({ path }) => path === "src/ocelle-step-indicator.ts")?.declarations[0];
-    expect(declaration).toMatchObject({
+    expect(manifest.modules.find(({ path }) => path === "dist/ocelle-step-indicator.js")?.declarations[0]).toMatchObject({
       tagName: "ocelle-step-indicator",
       members: [{ name: "steps", type: { text: "readonly StepIndicatorStep[]" }, default: "[]", privacy: "public" }],
       attributes: [],
@@ -1141,8 +1156,8 @@ describe("packages/elements/README.md", () => {
     });
   });
 
-  it("lists the thirteen names of the set, whether each mirrors and the consumer need it meets, in its Icons table (US2-1, FR-018, SC-007)", () => {
-    expect(tableRows(read("README.md"), "Icons")).toEqual(iconRows);
+  it("lists the eighteen names of the set, whether each mirrors and the consumer need it meets, in its Icons table (US2-1, FR-018, SC-007)", () => {
+    expect(tableRows(read("README.md"), "Icons"), "documented icon catalog").toEqual(iconRows);
   });
 
   it("keeps the rail's item-size sentence and the next one on one line of the README as written, with no line break between them (phase 5 review R2-01, landing L1-05)", () => {
@@ -1652,7 +1667,7 @@ const tooltipFragments = [
   "`text` (attribute and property): the bubble's plain text; an empty text shows no bubble",
   "`placement` (attribute and property, reflected): `top` (the default), `bottom`, `start` or `end`, the side of the trigger the bubble is shown on, `start` and `end` in the tooltip's direction",
   "`disabled` (attribute and property, reflected): no bubble is shown",
-  "`describes` (attribute and property, reflected): the text becomes the trigger's accessible description",
+  "`describes` (attribute and property, reflected) adds the text to the trigger's accessible description",
   "Slots: the default slot holds the trigger; the `description` slot is the tooltip's own and is never rendered. Part: `bubble`. Events: none",
   "The host is `display: contents`, so wrapping a trigger leaves the trigger's box unchanged",
   // show and hide
@@ -1673,10 +1688,13 @@ const tooltipFragments = [
   "The trigger carries its own accessible name: the tooltip never names it. The bubble only repeats or supplements what is available otherwise, so it never carries essential information; touch input shows no bubble, except on a text-field trigger, which shows it on any focus",
   "Without `describes`, the bubble is hidden from assistive technology and the trigger gets no description from the tooltip: use it when the text repeats the trigger's name",
   "Set `describes` when the text adds to the trigger's name",
-  "With `describes`, the tooltip adds one hidden `span` with `slot=\"description\"` and `role=\"tooltip\"` to its own children, its text set as text, and that span's id to the trigger's `aria-describedby`, keeping the ids the host put there; it puts both back when a re-render of the host's template removes them, and moves the id when the trigger is replaced",
+  "For a trigger that takes focus itself (a native control or a custom element focusable as its host), `describes` adds one hidden `span` with `slot=\"description\"` and `role=\"tooltip\"` to the tooltip's own children.",
+  "The tooltip sets the span's content as plain text and adds its ID to the trigger's `aria-describedby`, preserving the host's IDs.",
+  "It restores both the span and its ID if a host re-render removes them and moves the ID when the trigger changes.",
+  "No id reference crosses a shadow root.",
   // the stated limits
   "Triggers are buttons and links. A text field matches `:focus-visible` on any focus, so around one the bubble shows on focus however it arrives, by a click or a tap too",
-  "`describes` is supported only when the trigger is itself the focusable element (a native control, or a custom element focusable as its host): a custom element whose inner control takes focus cannot be described from outside its shadow root",
+  "Other custom elements that focus an inner control do not support `describes`.",
   "On touch there is no hover, and a tap on a button or link does not give keyboard focus, so a tap shows no bubble",
   "In an engine without the Popover API (below the engine floor) the tooltip shows nothing and throws nothing",
   // #7's and #12's usage
@@ -1692,6 +1710,18 @@ describe("packages/elements/README.md: ocelle-tooltip (008)", () => {
 
   it.each(tooltipFragments)("states: %s", (fragment) => {
     expect(readme).toContain(flat(fragment));
+  });
+
+  it("shows a named icon-only button and explains when its inner control receives supplemental help", () => {
+    const section = flat(/^## `ocelle-tooltip`\n([\s\S]*?)(?=^## )/m.exec(text)?.[1] ?? "");
+    expect(section).toContain('<ocelle-tooltip text="Copies the current page address" describes> <ocelle-button label="Copy link"><ocelle-icon slot="icon" name="copy"></ocelle-icon></ocelle-button> </ocelle-tooltip>');
+    expect(section).toContain("The painted bubble stays hidden from assistive technology in both modes.");
+    expect(section).toContain("For an icon-only `ocelle-button`, place the button directly inside the tooltip and give it a `label`.");
+    expect(section).toContain("In button mode, the inner native button keeps its name. It appends the tooltip text once after any existing description.");
+    expect(section).toContain("Turning off `describes` or clearing the tooltip text removes only that contribution.");
+    expect(section).toContain("A disabled button retains the description while its bubble stays hidden.");
+    expect(section).toContain("A busy button remains keyboard-focusable and can still show the bubble.");
+    expect(section).toContain("In link mode, an enabled `ocelle-button` still shows the bubble on hover and keyboard focus, but the inner anchor keeps only its own description.");
   });
 
   it("names ocelle-tooltip in its intro, before the first section", () => {
@@ -2047,6 +2077,21 @@ describe("packages/elements/README.md overview (014 T110)", () => {
   });
 });
 
+describe("the anchored popover documentation", () => {
+  it("explains the named trigger, positioning, surface and host close API", () => {
+    const section = flat(read("README.md").split(/^## `ocelle-anchored-popover`$/m)[1]?.split(/^## /m)[0] ?? "").toLowerCase();
+    const required = ["nonmodal", "`label`", "`placement`", "`below`", "`above`", "`trigger`", "default slot", "`surface`", "`close()`", "focus"];
+    expect(required.filter((part) => !section.includes(part)), "missing popover API documentation").toEqual([]);
+  });
+
+  it("records the anchored popover and its standalone entry as a minor addition", () => {
+    const unreleased = /^## Unreleased\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(read("CHANGELOG.md"))?.[1] ?? "";
+    const paragraphs = unreleased.split(/\n\s*\n/).map(flat);
+    expect(paragraphs.some((paragraph) => paragraph.includes("`ocelle-anchored-popover`") &&
+      paragraph.includes("`@ocelle/elements/ocelle-anchored-popover.js`") && /\bminor\b/i.test(paragraph))).toBe(true);
+  });
+});
+
 describe("the app-frame integration documentation", () => {
   const frame = read("README.md").split("## App frame and navigation")[1]?.split("## Examples")[0] ?? "";
 
@@ -2201,5 +2246,20 @@ describe("THIRD_PARTY_NOTICES: the Lit entry (FR-029)", () => {
   it("ships Lit's licence text unchanged as licenses/lit-BSD-3-Clause.txt", () => {
     expect(read("licenses/lit-BSD-3-Clause.txt")).toBe(read("node_modules/lit/LICENSE"));
     expect(read("licenses/lit-BSD-3-Clause.txt")).toContain("BSD 3-Clause License");
+  });
+});
+
+// 045-manifest-dist-paths (#27, FR-011): the Manifest paragraph says the module paths are the shipped files, that each
+// element has a definition export, and how a `dist/<name>.js` element module is imported.
+describe("packages/elements/README.md: the manifest names the shipped modules (#27, FR-011)", () => {
+  /** The Manifest paragraph, flattened: from its bold lead to the blank line that ends it. */
+  const paragraph = flat(/^\*\*Manifest\.\*\*[\s\S]*?(?=\n\n)/m.exec(read("README.md"))?.[0] ?? "");
+
+  it.each([
+    "The module paths of the manifest are the shipped `dist/` files, such as `dist/ocelle-icon.js`, not the `src/` files",
+    "each element has a `custom-element-definition` export",
+    "a `dist/<name>.js` element module is imported as `@ocelle/elements/<name>.js`",
+  ])("states in the Manifest paragraph: %s", (statement) => {
+    expect(paragraph).toContain(flat(statement));
   });
 });

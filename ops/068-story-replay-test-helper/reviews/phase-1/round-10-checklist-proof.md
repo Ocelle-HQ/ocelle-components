@@ -1,0 +1,19 @@
+# Exact supplemental discovery and consumer composition
+
+The private, clean checkout tested head `30f23066bf7e932e4529afb29e648ab6fce7a8cd` on integrated main `7200ba9edcbdebe26fcfe2486a7831e60caf93ad`. GitHub synthetic merge `bcaedcb0e17c95677c4d12e3a8280e75ceaaa31a` has those ordered base and head parents and the same tree `6a63d37102aed4a764bb75dd23655bfc44948b54`. Node and pnpm came from the workspace toolchain and the frozen lockfile installed offline from the existing store. No tracked input was altered for the checks. [Exact required CI](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47400149921)
+
+## Supplemental discovery
+
+The ordinary `gates` project and `vitest.mutation.config.ts` separately passed all 114 cases in the same seven files with one worker. The exact file argument was `gates/test/story-helper-{coverage,producer-coverage,compose-coverage,descriptor-coverage,assertion-binding,cache-coverage,committed-file-coverage}.test.ts` in Bash. The configs were selected with `pnpm exec vitest run --project gates --maxWorkers 1` and `pnpm exec vitest run --config vitest.mutation.config.ts --maxWorkers 1` respectively.
+
+T010's original 13 relocated cases and four isolated exact replacement results are recorded at signed placement `7336d55c`. That receipt also holds its 17 phase and two fix-one identities. All four canonical test blobs and the declared scope still match the accepted placement. The first regular stock composer shard at `story-test-overlay.ts:91-120` succeeded in the exact hosted run. The nine- and ten-round evidence identifies the later exact typed controls separately. [Placement and physical controls](round-3-stock-proof.md) · [Later stock controls](round-9-stock-proof.md) · [Tree-header control](round-10-stock-proof.md)
+
+The T012–T014 producer, composer and descriptor returns are documented with their exact typed witnesses in the signed round-five receipt. The T016–T018 producer binding, cache and committed-file returns and T019 cancellation classification are documented in the signed round-seven receipt. The cancellation recorded there preserves the distinction between an unfinished hosted job and an individual mutant timeout. The current native and stock-config run covers both sets of files. [Round five](round-5-stock-proof.md) · [Round seven](round-7-timeout-evidence.md)
+
+## Separate consumer proof
+
+Using the exact candidate composer with TypeScript 6.0.3, the same-input #29 check parsed the declaration committed at `60b9cc76622ece20ce1e79990ecf8c19a976bbc3`, read the real producer `4ede938e92e469f87932ad568bdb4460935cd99d` and phase base `3dc4431a252d8769c3789698e7d592b1419356b1`, and bound all seven stored browser case identities to their producer source. Both source texts were in eligible effective changed ranges at lines 148 and 489. The writer and verifier independently confirmed effective Git blob `3d53b42f22351f334868481f5d5462620cc8b384` in a disposable directory. The private raw receipt SHA-256 is `090d375d8376ed09132d24f761183acfd4dbd9862c120991468d91b3ff5b1530`.
+
+The earlier seven historical browser replays and separate 43-case full original browser result remain at their recorded inputs. The earlier #111 proof remains tied to private merge `a2ff2854433f5a9900299b1cf8056587cfeafea6` of `fec7cf25` and `48df90814`. Its 391 focused and nine integration passes do not extend to an untested merge with current #111. The signed handoff calls for comparison of the shared file changes and replay of both proof routes when either change lands. [Signed compatibility evidence](verification.md)
+
+T010, T015 and T020 remain open pending the fresh exact canonical replay, complete required hosted gates and independent review. This receipt records the tested candidate without incorporating itself into that candidate's verdict.

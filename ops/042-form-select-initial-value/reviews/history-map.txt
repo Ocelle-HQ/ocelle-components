@@ -1,0 +1,3 @@
+# History fold phase-1 of codex/59-form-select-initial-value: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/codex/59-form-select-initial-value, b2866fb47242f6c32af9b744baaabaee293f5309).
+5043d0a80258146592399acca2ca1678d0ca9fef 8f2920320bd78fdef684eb1dfced5e2216cfc520
+b2866fb47242f6c32af9b744baaabaee293f5309 025581047aff468f3cde5b05797aa91ae2672871

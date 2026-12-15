@@ -1,8 +1,8 @@
 # Story extension settings. One "key: value" per line; values on one line.
 #
-# test_command   Runs the whole test suite from the repository root; exits non-zero when any test
-#                fails. Empty until the project has a test runner: the red/green check then reports
-#                "unavailable" and the review treats that as blocking for any phase with behaviour.
+# test_command   Runs the whole test suite from the repository root. In the shell fallback, exit 0
+#                means pass and exit 1 means an assertion failed. Report usage, loading and tool errors
+#                with exit 2 or another non-assertion status. With no command, checks report "unavailable".
 # focused_runner  Optional repository script for structured phase evidence.
 # setup_command  Run once in each fresh worktree before test_command (install dependencies).
 # test_pathspec  Git pathspecs, space separated, that count as test files. A red commit may change

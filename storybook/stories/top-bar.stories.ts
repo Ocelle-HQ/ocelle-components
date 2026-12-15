@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-top-bar.ts";
+import "../../packages/elements/src/ocelle-pill-tag.ts";
 import "../../packages/elements/src/ocelle-button.ts";
 
 const meta: Meta = { title: "Elements/ocelle-top-bar" };
@@ -30,4 +31,10 @@ export const MenuExpanded: StoryObj = { render: () => bar(" show-menu menu-expan
 export const Focused: StoryObj = { render: () => `<story-top-bar-focus>${bar(" show-menu", settings)}</story-top-bar-focus>` };
 export const Narrow: StoryObj = {
   render: () => `<div data-story="top-bar-narrow">${bar(' show-menu menu-label="Navigation öffnen"', settings, "Eine sehr lange Übersetzung des Produktnamens")}</div>`,
+};
+
+export const BrandAccessory: StoryObj = {
+  render: () => `<div data-story="top-bar-narrow">${bar(' show-menu menu-label="Navigation öffnen"',
+    '<ocelle-pill-tag slot="brand-accessory" density="compact">Beta</ocelle-pill-tag>' + settings,
+    "Eine sehr lange Übersetzung des Produktnamens")}</div>`,
 };

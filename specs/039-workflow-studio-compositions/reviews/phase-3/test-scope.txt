@@ -1,0 +1,9 @@
+implementation-story storybook/stories/workflow-studio-catalog-upgrades.stories.ts
+storybook/test/unit/browser/workflow-studio.test.ts
+# Built validation follows changes to storybook/test/integration/workflow-studio.test.ts.
+# The primary phase red and final green include that changed file.
+packages/elements/test/browser/workflow-studio.test.ts
+ci-only gates/test/integration/axe.test.ts
+ci-only gates/test/integration/visual.test.ts
+ci-only gates/test/integration/visual-capture.test.ts
+ci-only gates/test/integration/visual-findings.test.ts

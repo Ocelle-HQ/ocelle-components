@@ -1,0 +1,41 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: a11y-security
+findings:
+  - id: PLAN-A11Y-SECURITY-1-001
+    severity: 3
+    title: "Named focus needs an outline check before and during the handoff"
+    evidence:
+      - artifact: "plan.md Phase 1 step 4 says to measure the named control separately. Phase 2 step 3 assumes the initiator or recovery control is visible."
+      - artifact: "spec.md User Story 2 scenarios 1–3 require focus to remain visible through Reveal and host updates."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:1859–1865 uses only getBoundingClientRect() to choose named recovery. Lines 1933–1945 focus the initiator before consulting clip geometry, and lines 1989–1994 check only the initiator's border box before recovery or blur."
+      - code: "packages/elements/src/control.ts:212–218 gives the named controls an outline with separate token width and offset. The canvas adopts these styles at packages/elements/src/ocelle-workflow-canvas.ts:675."
+    claim: |
+      A custom boundary can clear the named control's border box while crossing its focus ring. With the existing named-control checks, a keyboard user can operate Reveal or Follow and be left on an initiator or recovery control whose focus ring is clipped. The plan checks the whole outline for map actions, but leaves the same failure open for the controls that must retain visible focus through the handoff.
+    remedies:
+      - "Require current full-outlined visibility for the named initiator and recovery controls before assigning or retaining focus, with an explicit safe fallback if a control fails that proof. Add a trusted keyboard test where the control's box fits, its ring is clipped, and a visible fallback exists. Assert focus ownership, request count, and unchanged host scroll before and after the viewport update."
+  - id: PLAN-A11Y-SECURITY-1-002
+    severity: 3
+    title: "Inherited SVG clip rules can change accessibility eligibility at rest"
+    evidence:
+      - artifact: "plan.md Phase 1 step 5 covers canvas ancestors, the SVG definition, its geometry and ID/child replacement. Verification changes the CSS property or SVG path data. It does not identify inherited computed clipping inputs outside the definition subtree."
+      - artifact: "spec.md FR-003 and User Story 1 scenario 6 require removal and restoration of the same native action before input when a supported host clip changes with fixed canvas inputs and bounds."
+      - code: "packages/elements/src/ocelle-workflow-canvas.ts:1819–1834 observes only composed ancestors of the map. A sibling SVG definition can inherit clip-rule from an SVG ancestor outside that set."
+      - code: "A pinned headless Chromium probe changed only an ancestor defs element's clip-rule attribute from nonzero to evenodd on two same-winding nested paths. The computed path rule changed and the center lost its painted hit, while the clip URL, definition markup, target bounds, and outer-edge hit were identical."
+    claim: |
+      An observer that follows only the clipPath node, its descendants, replacements and the canvas ancestor chain can miss an ordinary supported declarative edit to an SVG ancestor. The old proof can leave the occluded action in the accessibility tree until another event forces a live recomputation. That contradicts the required idle behavior even though input-time capture still works.
+    remedies:
+      - "Track relevant inherited clipping inputs from the resolved definition's ancestor chain and invalidate computed geometry on changes there. Add a strict-CSP idle test toggling an inherited clip-rule over nested same-winding contours while the local reference, definition markup and pane bounds stay fixed. Check the raw accessibility tree before input, the same native action on re-exposure, and zero host-only requests."
+  - id: PLAN-A11Y-SECURITY-1-003
+    severity: 2
+    title: "Custom clip verification omits display preferences for visible focus"
+    evidence:
+      - artifact: "plan.md Verification covers focus and accessibility under custom geometry and retains the existing workflow tests. It never pairs a new clip with the light, dark or forced-colors settings."
+      - code: ".specify/memory/constitution.md:45–59 requires visible keyboard focus and accessible behavior in both themes and forced colors. packages/elements/src/ocelle-workflow-node.ts:294–295 changes the compact action's focus outline color in forced colors."
+      - code: "packages/elements/test/browser/workflow-canvas.test.ts:1901–1913 and :1939–1947 already exercise three display settings and observe focus cues, on a pane whose supplied CSS only sets dimensions. They do not test the custom clip predicate or the named focus handoff."
+    claim: |
+      The original display-setting regression can pass while the new path misclassifies or obscures the focus outline in forced colors. Current plan coverage can establish focus ownership without exercising visible keyboard focus on the new geometry in all required display settings.
+    remedies:
+      - "Run one representative custom-clip keyboard eligibility and named-handoff fixture in light, dark and forced colors. Assert the focus outline is visible on the eligible action or verified recovery control and that clipped peers stay out of native keyboard and accessibility navigation."

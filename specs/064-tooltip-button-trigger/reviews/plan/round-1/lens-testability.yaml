@@ -1,0 +1,76 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: testability
+findings:
+  - id: PLAN-TESTABILITY-1-001
+    severity: 3
+    title: "The planned relationship reader can confuse an obsolete element with its replacement"
+    evidence:
+      - artifact: "specs/064-tooltip-button-trigger/spec.md:31–37,69 requires actual retained and obsolete relationships on the same reattached control. plan.md:33–34 calls the actual relationship check conditional on what the harness can inspect."
+      - code: "packages/elements/test/scenarios/driver.ts:1078–1083, packages/elements/test/in-process.ts:1321–1324 and packages/elements/test/browser/driver.ts:1421–1427 return only IDs or tag/class strings from reflected. packages/elements/test/commands.ts:417–425 returns computed text for the single AX target."
+    claim: |
+      Exact text and an ordered list of IDs can agree while a stale reference still points at an obsolete object with that ID. The written plan permits omitting a relation check when the existing reader cannot distinguish objects. This can pass both harnesses even though the exact owner or the original trigger was replaced by a lookalike.
+    remedies:
+      - "Require a page-side identity witness in both harnesses. Hold the original button and its relationship elements before the transition, read the actual native control's ordered reflection after the transition, and compare each reference by object identity and connection. Return plain observed booleans and ordered identities through a scenario probe. Include a controlled replacement with a reused descriptive ID or identical label to show why the text and ID checks alone cannot pass the witness."
+  - id: PLAN-TESTABILITY-1-002
+    severity: 3
+    title: "The inner-button AX read misses an independently exposed painted bubble"
+    evidence:
+      - artifact: "specs/064-tooltip-button-trigger/spec.md:21–24,60 requires exact inner-button text and zero duplicate accessible bubble text. plan.md:32 names the existing inner AX read but does not require a subtree assertion while the bubble is visibly shown."
+      - code: "packages/elements/test/commands.ts:404–425 asks for the single target AX node with fetchRelatives false. packages/elements/test/scenarios/driver.ts:539–545 has a separate AX subtree reader. packages/elements/src/ocelle-tooltip.ts:236 renders the bubble separately from the trigger and hidden description slot."
+    claim: |
+      Removing the bubble's aria-hidden can expose its own accessible text while producing the same correct native-button AX description. The named inner-control observation cannot detect that regression or prove the duplicate-text requirement when open.
+    remedies:
+      - "For both default and describes fixtures, prove the bubble is painted and then read an identified enclosing AX subtree that contains the trigger and can include the visible bubble. Assert exact name and description on the native button and zero separate bubble text nodes. Include an AX-positive witness with an exposed fixture string so an empty or incorrectly scoped subtree cannot satisfy the negative."
+  - id: PLAN-TESTABILITY-1-003
+    severity: 3
+    title: "The transfer witness does not establish that old cleanup runs last"
+    evidence:
+      - artifact: "specs/064-tooltip-button-trigger/plan.md:34 calls for detecting late cleanup that clears a new contribution. spec.md:37 and quickstart.md:3 describe transfer and the final relationship without a required new-owner-before-old-cleanup sequence."
+      - code: "packages/elements/src/ocelle-tooltip.ts:386–395 handles slotchange by unlinking its former trigger, replacing the selected trigger and then applying the description. Its separate disconnect cleanup is at lines 222–226."
+    claim: |
+      A normal transfer may let the first tooltip finish cleanup before the second tooltip contributes. The final AX and reference assertions can pass even when an unconditional old-owner release would erase a contribution that is already active. The plan does not require the test to observe the race order that makes the defect visible.
+    remedies:
+      - "Add a deterministic ownership-order control using actual tooltip updates. Establish and observe the new owner's relationship on the same real button, then cause the old owner's delayed cleanup to finish and assert that the new reference and text survive while the old reference stays absent. Record the observed order and keep a separate normal transfer control."
+  - id: PLAN-TESTABILITY-1-004
+    severity: 3
+    title: "The disabled witnesses can miss a delayed show or same-frame popover flash"
+    evidence:
+      - artifact: "specs/064-tooltip-button-trigger/plan.md:41–42 calls for initial and shown-to-disabled controls and anticipates checks at open, pending and follow sites. It does not specify the elapsed observation window or a disable-before-expiry sequence."
+      - code: "packages/elements/src/ocelle-tooltip.ts:261–269 defers hover through a timer, and lines 303–312 call showPopover before the follow check at 333–338. packages/elements/test/scenarios/tooltip.ts:614–640 has a deadline witness for pending native hover and packages/elements/test/scenarios/probe.ts:78 listens for synchronous beforetoggle."
+    claim: |
+      An immediate hidden snapshot can pass before a timer later opens the bubble. A single post-render sample also misses opening followed by a synchronous hide. Initial disabled and already-shown disabled fixtures leave a disabled transition after trusted hover but before expiry unproved.
+    remedies:
+      - "In both harnesses hold trusted hover past a measured delay that opens an equivalent enabled control. Record synchronous beforetoggle openings and the painted interval while disabled. Include a separate initially enabled hover that is disabled before the measured first show deadline, and verify zero shows through that deadline plus a fresh enabled entry. Reuse the timed scenario helper or a positive timing witness so a late test input is never counted as success."
+  - id: PLAN-TESTABILITY-1-005
+    severity: 2
+    title: "The planned composition harnesses do not prove reciprocal single-entry isolation"
+    evidence:
+      - artifact: "specs/064-tooltip-button-trigger/plan.md:20,24–25,36 requires single-element import isolation and identifies only the existing tooltip composition suites. quickstart.md:7–9 runs just those suites."
+      - code: "packages/elements/test/tooltip.test.ts:3–7 imports no real button. packages/elements/test/browser/fixtures/tooltip.html:8 loads the aggregate. packages/elements/test/entry-tooltip.test.ts:8–17 omits an unregistered-button assertion and packages/elements/test/entry-button.test.ts:8–14 omits an unregistered-tooltip assertion."
+    claim: |
+      The aggregate has both definitions before a composition test runs. The in-process suite could begin passing simply because a forbidden new tooltip-to-button import registers the missing real button. The existing isolated entry tests omit the new reciprocal pair, so requiring all existing hosted checks leaves this regression undetected.
+    remedies:
+      - "Declare an explicit real button import in the in-process composition suite. Assign both isolated entry test files to the phase and assert in their existing isolated realms that loading one entry leaves the other unregistered. Keep the aggregate fixture as the independent strict-CSP composition control and include the two entry tests in focused scope."
+  - id: PLAN-TESTABILITY-1-006
+    severity: 3
+    title: "The root-boundary plan lacks a supported author shadow-root witness"
+    evidence:
+      - artifact: "specs/064-tooltip-button-trigger/spec.md:53 requires author IDs to resolve in the trigger's document or shadow root. plan.md:34 names a negative unsupported-root control, and quickstart.md:3 allows a document-only fixture."
+      - code: "packages/elements/src/control.ts:176–187 resolves IDs through host.getRootNode().getElementById. packages/elements/src/ocelle-button.ts:648–653 reflects the resolved author elements on the inner control."
+    claim: |
+      A document-only fixture and a cross-root rejection can both pass if the new compositor accepts only document roots or resolves a plausible document element with the same ID. They leave the supported same-shadow-root positive behavior unproved.
+    remedies:
+      - "Add a positive fixture in an open author shadow root in both harnesses, with tooltip, trigger and author descriptions all in that root, and a same-ID document decoy with distinct text. Prove the exact scoped references and AX text before and after real reattachment. Pair it with an independently established cross-root negative."
+  - id: PLAN-TESTABILITY-1-007
+    severity: 2
+    title: "Distinct descriptions alone cannot prove preservation of repeated authored wording"
+    evidence:
+      - artifact: "specs/064-tooltip-button-trigger/spec.md:31,54 preserves repetition and the semantics of two author descriptions with the same words. plan.md:33 and quickstart.md:3 prescribe distinct strings."
+      - code: "packages/elements/src/control.ts:180–187 preserves each resolved element in the supplied ID order. packages/elements/test/scenarios/driver.ts:1078–1083 can observe ordered references independently of Chromium's computed description text."
+    claim: |
+      A text-based deduplicator can pass every planned distinct-string case and still remove one of two separate author references when they contain the same words. Browser text normalization may conceal the lost relationship.
+    remedies:
+      - "Add two authored elements with distinct IDs and identical text. Record the button-alone ordered relations and exact AX text with the pinned browser, then require the same authored sequence when the tooltip attaches, updates and unlinks. Count distinct element relationships as well as the tooltip's one additional contribution."
