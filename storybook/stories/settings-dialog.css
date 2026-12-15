@@ -34,6 +34,7 @@
 }
 
 [data-story="settings-dialog"] section {
+  background: var(--ocelle-color-sheet);
   align-self: stretch;
 }
 
