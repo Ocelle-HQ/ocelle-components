@@ -4,6 +4,8 @@ import { page } from "vitest/browser";
 import "../../../../packages/elements/src/ocelle-dialog.ts";
 import "../../../../packages/elements/src/ocelle-button.ts";
 import "../../../../packages/elements/src/ocelle-nav-item.ts";
+import "../../../../packages/elements/src/ocelle-disclosure.ts";
+import "../../../../packages/elements/src/ocelle-scroller.ts";
 
 // An empty glob keeps the pre-scaffold replay in the assertion path.
 type Recipe = typeof import("../../../stories/settings-dialog.ts");
@@ -72,4 +74,48 @@ it("routes host labels, content and actions without losing the current destinati
   expect(current()).toEqual(["#appearance/colors"]);
   await shortcuts.click();
   expect(host.querySelector("h4")).toBeNull();
+});
+
+it("keeps disclosure state separate from destinations and routes host choices", async () => {
+  const load = settings["../../../stories/settings-dialog.ts"];
+  if (!load) throw new Error("Missing settings recipe");
+  const { renderSettingsDialog } = await load();
+  const select = vi.fn();
+  const colors = {
+    id: "palette", label: "Palette", action: "Reset", apply: vi.fn(),
+    content: [{ title: "Contrast", text: "Balanced" }],
+    choices: [{ label: "Warm", apply: select }, { label: "Cool", apply: vi.fn() }],
+  };
+  const host = renderSettingsDialog([
+    { id: "appearance", label: "Appearance", sections: [colors] },
+    { id: "keys", label: "Shortcuts", sections: [colors] },
+  ]);
+  await openSettings(host);
+  expect(host.querySelector("h3")?.textContent).toBe("Appearance");
+  const disclosures = host.querySelectorAll("ocelle-disclosure");
+  expect(disclosures.length).toBe(2);
+  const group = disclosures.item(0);
+  expect(group.open).toBe(true);
+  expect(disclosures.item(1).open).toBe(false);
+  expect(group.querySelector('[slot="summary"]')?.textContent).toBe("Appearance sections");
+  expect(group.querySelector('[slot="icon"]')?.childNodes.length).toBe(0);
+  const child = group.querySelector("ocelle-nav-item");
+  const anchor = child?.shadowRoot?.querySelector("a");
+  if (!anchor) throw new Error("Missing Palette link");
+  await page.getByRole("link", { name: "Palette", exact: true }).click();
+  expect(host.querySelector("h3")?.textContent).toBe("Appearance / Palette");
+  anchor.focus();
+  group.open = false;
+  await group.updateComplete;
+  expect(group.shadowRoot?.activeElement?.localName).toBe("summary");
+  expect(anchor.getAttribute("aria-current")).toBe("page");
+  expect(host.querySelector("h3")?.textContent).toBe("Appearance / Palette");
+  const scroller = host.querySelector("ocelle-scroller");
+  expect(scroller?.label).toBe("Palette choices");
+  expect(scroller?.parentElement?.className).toBe("settings-choices");
+  expect(scroller?.firstElementChild?.localName).toBe("div");
+  expect(scroller?.querySelectorAll("ocelle-button").length).toBe(2);
+  await page.getByRole("button", { name: "Warm" }).click();
+  expect(select).toHaveBeenCalledTimes(1);
+  expect(colors.choices[1]?.apply).not.toHaveBeenCalled();
 });
