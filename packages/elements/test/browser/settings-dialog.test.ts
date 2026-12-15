@@ -1,43 +1,25 @@
 import { existsSync } from "node:fs";
-import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Browser, Locator } from "playwright";
+import type { Locator, Page } from "playwright";
 import { build } from "vite";
-import { expect, inject, it } from "vitest";
+import { expect, inject, it, onTestFinished } from "vitest";
 import { clean, launch, policy, serve, visit } from "./serve.ts";
-import type { Served } from "./serve.ts";
 
 const built = inject("elementsFixture");
-const recipeSource = new URL("../../../../storybook/stories/settings-dialog.ts", import.meta.url);
-const stylesheetSource = new URL("../../../../storybook/stories/settings-dialog.css", import.meta.url);
-const script = "settings-dialog.js";
-const stylesheet = "settings-dialog.css";
+const stories = new URL("../../../../storybook/stories/", import.meta.url);
 
 function hasFocus(control: Locator): Promise<boolean> {
-  return control.evaluate((element) => {
-    let active = document.activeElement;
-    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-    return active === element;
-  });
+  return control.evaluate(element => element.matches(":focus") && !element.shadowRoot?.activeElement);
 }
 
-it("runs the shared recipe with the built elements under strict CSP and keeps the header fixed while each settings column scrolls", async () => {
-  expect({ recipe: existsSync(recipeSource), stylesheet: existsSync(stylesheetSource) }, "the settings recipe assets exist").toEqual({
-    recipe: true,
-    stylesheet: true,
-  });
-
-  const temporary = await mkdtemp(join(tmpdir(), "ocelle-settings-csp-"));
-  let server: Served | undefined;
-  let browser: Browser | undefined;
-  try {
-    const entry = join(temporary, "mount.ts");
-    const staged = join(temporary, "staged");
-    // Mount the shared recipe from a same-origin module. The fixture's aggregate supplies the custom elements.
-    await writeFile(entry, `
-
+async function bundleSettings(directory: string): Promise<string> {
+  const recipeSource = new URL("settings-dialog.ts", stories);
+  expect(existsSync(recipeSource), "the settings recipe exists").toBe(true);
+  const entry = join(directory, "mount.ts");
+  await writeFile(entry, `
       import { renderSettingsDialog } from ${JSON.stringify(fileURLToPath(recipeSource))};
       const categories = Array.from({ length: 18 }, (_, i) => ({
         id: "group-" + i, label: i === 0 ? "Appearance" : "Group " + i,
@@ -45,37 +27,49 @@ it("runs the shared recipe with the built elements under strict CSP and keeps th
           content: Array.from({ length: 12 }, (_, j) => ({ title: "Palette " + j, text: "Sample tone " + j })) }],
       }));
       document.getElementById("recipe-host").append(renderSettingsDialog(categories));
-    `);
-    await build({
-      configFile: false,
-      root: temporary,
-      logLevel: "error",
-      build: { outDir: staged, lib: { entry, formats: ["es"], fileName: () => script } },
-    });
-    await copyFile(stylesheetSource, join(staged, stylesheet));
+  `);
+  const outDir = join(directory, "dist");
+  await build({
+    root: directory,
+    configFile: false,
+    logLevel: "error",
+    build: { outDir, lib: { entry, formats: ["es"], fileName: () => "settings-dialog.js" } },
+  });
+  return join(outDir, "settings-dialog.js");
+}
 
-    server = await serve(built);
-    browser = await launch();
-    const { page, finish } = await visit(browser, server.origin, "settings-dialog.html", ["ocelle-elements.js", script, stylesheet]);
-    expect(await page.evaluate(() => customElements.get("ocelle-dialog") !== undefined)).toBe(true);
+// Keep the packaged element aggregate on the fixture server. Only the host assets need routes.
+async function withSettings(exercise: (page: Page) => Promise<void>): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), "settings-dialog-"));
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  const script = await bundleSettings(directory);
+  const css = fileURLToPath(new URL("settings-dialog.css", stories));
+  expect(existsSync(css), "the settings stylesheet exists").toBe(true);
+  const server = await serve(built);
+  onTestFinished(() => server.close());
+  const browser = await launch();
+  onTestFinished(() => browser.close());
+  const { page, finish } = await visit(browser, server.origin, "settings-dialog.html", [
+    "ocelle-elements.js", "settings-dialog.js", "settings-dialog.css",
+  ]);
+  expect(await page.evaluate(() => customElements.get("ocelle-dialog") !== undefined)).toBe(true);
+  const stylesheet = server.origin + "/settings-dialog.css";
+  const moduleUrl = server.origin + "/settings-dialog.js";
+  for (const [url, path, contentType] of [
+    [stylesheet, css, "text/css"],
+    [moduleUrl, script, "text/javascript"],
+  ] as const) {
+    await page.route(url, route => route.fulfill({ path, contentType, headers: { "Content-Security-Policy": policy } }));
+  }
+  await page.addStyleTag({ url: stylesheet });
+  expect(await page.evaluate(url => Array.from(document.styleSheets).some(sheet => sheet.href === url), stylesheet)).toBe(true);
+  await page.addScriptTag({ type: "module", url: moduleUrl });
+  await exercise(page);
+  expect(await finish()).toEqual(clean);
+}
 
-    // The standard fixture server has a fixed file list. Serve the staged assets at their same-origin URLs.
-    const scriptUrl = `${server.origin}/${script}`;
-    const stylesheetUrl = `${server.origin}/${stylesheet}`;
-    await page.route(scriptUrl, (route) => route.fulfill({
-      path: join(staged, script),
-      contentType: "text/javascript; charset=utf-8",
-      headers: { "Content-Security-Policy": policy },
-    }));
-    await page.route(stylesheetUrl, (route) => route.fulfill({
-      path: join(staged, stylesheet),
-      contentType: "text/css; charset=utf-8",
-      headers: { "Content-Security-Policy": policy },
-    }));
-    await page.addStyleTag({ url: stylesheetUrl });
-    expect(await page.evaluate((url) => Array.from(document.styleSheets).some((sheet) => sheet.href === url), stylesheetUrl)).toBe(true);
-    await page.addScriptTag({ type: "module", url: scriptUrl });
-
+it("runs the shared recipe with the built elements under strict CSP and keeps the header fixed while each settings column scrolls", async () => {
+  await withSettings(async page => {
     await page.setViewportSize({ width: 1200, height: 480 });
     await page.getByRole("button", { name: "Open settings" }).click();
     const modal = page.getByRole("dialog", { name: "Settings" });
@@ -144,10 +138,5 @@ it("runs the shared recipe with the built elements under strict CSP and keeps th
     await close.click();
     await modal.waitFor({ state: "hidden" });
     expect(await modal.isVisible()).toBe(false);
-    expect(await finish()).toEqual(clean);
-  } finally {
-    await browser?.close();
-    await server?.close();
-    await rm(temporary, { recursive: true, force: true });
-  }
+  });
 }, 45_000);
