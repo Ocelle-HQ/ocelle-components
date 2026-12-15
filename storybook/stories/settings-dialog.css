@@ -115,7 +115,11 @@
   [data-story="settings-dialog"] section {
     overflow: visible;
   }
+}
 
+/* At 200% text the two-column minimum (44rem) is 1408 CSS pixels.
+   The normal 68rem dialog never reaches it, even on a large display. */
+@container settings-body (inline-size < 44rem) or (inline-size >= 1408px) {
   [data-story="settings-dialog"] ocelle-scroller > div {
     box-sizing: border-box;
     max-inline-size: calc(var(--ocelle-measure-container) - 2 * (var(--ocelle-focus-offset) + var(--ocelle-focus-width)));

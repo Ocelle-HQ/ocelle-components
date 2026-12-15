@@ -84,6 +84,10 @@ it("wraps every Color scheme choice at 200% text even when the desktop columns r
     })).toBe(width !== 320);
     expect(await strip.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
     await expect.poll(() => group.count()).toBe(0);
+    const edges = await strip.evaluate(el => {
+      const { left, right } = el.getBoundingClientRect();
+      return { left, right };
+    });
     await heading.focus();
     await page.keyboard.press("Tab");
     expect(await page.getByRole("button", { name: "Use system colors" }).evaluate(el => el.matches(":focus"))).toBe(true);
@@ -91,13 +95,14 @@ it("wraps every Color scheme choice at 200% text even when the desktop columns r
     expect(await page.getByRole("region", { name: "Color scheme details" }).evaluate(el => el.matches(":focus"))).toBe(true);
     for (const choice of await choices.all()) {
       await page.keyboard.press("Tab");
-      expect(await choice.evaluate(el => {
+      expect(await choice.evaluate((el, box) => {
         const bounds = el.getBoundingClientRect();
         const style = getComputedStyle(el);
         const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
         return el.matches(":focus-visible") && style.outlineStyle !== "none" && ring > 0
+          && bounds.left >= box.left + ring && bounds.right + ring <= box.right
           && bounds.left >= ring && bounds.right + ring <= innerWidth && bounds.top >= 0 && bounds.bottom <= innerHeight;
-      })).toBe(true);
+      }, edges)).toBe(true);
       expect(await strip.evaluate(el => el.scrollLeft)).toBe(0);
     }
   }
