@@ -1,0 +1,40 @@
+name: PR 162 public Sonar findings
+on:
+  push:
+    branches: [ci/162-public-sonar]
+permissions: {}
+jobs:
+  lookup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Read public dashboard and current issues
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error
+          for path in [
+              "dashboard?id=Ocelle-HQ_ocelle-components&pullRequest=162",
+              "project/issues?id=Ocelle-HQ_ocelle-components&pullRequest=162&issueStatuses=OPEN,CONFIRMED&sinceLeakPeriod=true",
+              "api/qualitygates/project_status?projectKey=Ocelle-HQ_ocelle-components&pullRequest=162",
+              "api/issues/search?componentKeys=Ocelle-HQ_ocelle-components&pullRequest=162&resolved=false&ps=500",
+          ]:
+              try:
+                  with urllib.request.urlopen("https://sonarcloud.io/" + path, timeout=15) as result:
+                      print(path, result.status)
+                      if path.startswith("api/"):
+                          data=json.load(result)
+                          for condition in data.get("projectStatus",{}).get("conditions",[]):
+                              if condition["status"]=="ERROR":
+                                  print(json.dumps(condition))
+                          for issue in data.get("issues",[]):
+                              print(json.dumps({key:issue.get(key) for key in ["key","rule","component","line","status","message"]}))
+              except urllib.error.HTTPError as error:
+                  print(path,error.code)
+          import urllib.parse
+          root="https://sonarcloud.io/api/"
+          tree=json.load(urllib.request.urlopen(root+"measures/component_tree?component=Ocelle-HQ_ocelle-components&pullRequest=162&metricKeys=new_duplicated_lines_density,new_duplicated_lines&qualifiers=FIL&ps=500"))
+          for f in tree["components"]:
+              if any(float(p["value"])>0 for m in f["measures"] for p in (m.get("periods") or ([m["period"]] if "period" in m else []))):
+                  print(f["path"],f["measures"])
+                  print(json.load(urllib.request.urlopen(root+"duplications/show?pullRequest=162&key="+urllib.parse.quote(f["key"]))))
+          PY
