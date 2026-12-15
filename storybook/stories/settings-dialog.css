@@ -10,7 +10,6 @@
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  grid-template-rows: minmax(0, 1fr);
   gap: var(--ocelle-space-6);
 }
 
@@ -24,6 +23,7 @@
 }
 
 [data-story="settings-dialog"] article {
+  min-block-size: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
