@@ -9,33 +9,38 @@ import "../../../../packages/elements/src/ocelle-nav-item.ts";
 type Recipe = typeof import("../../../stories/settings-dialog.ts");
 const settings = import.meta.glob<Recipe>("../../../stories/settings-dialog.ts");
 
+async function openSettings(host: HTMLElement): Promise<void> {
+  document.body.append(host);
+  await page.getByRole("button", { name: "Open settings" }).click();
+  const modal = page.getByRole("dialog", { name: "Settings" });
+  await expect.element(modal).toBeVisible();
+  expect(modal.element().matches(":modal")).toBe(true);
+}
+
 afterEach(() => {
   document.body.replaceChildren();
 });
 
 it("routes host labels, content and actions without losing the current destination", async () => {
   const load = settings["../../../stories/settings-dialog.ts"];
-  expect(load, "the settings recipe is available").toBeTypeOf("function");
-  if (!load) throw new Error("Missing settings recipe");
-  const { renderSettingsDialog } = await load();
-  expect(renderSettingsDialog).toBeTypeOf("function");
+  const recipe = await load?.();
   const apply = vi.fn();
   const colors = {
     id: "colors", label: "Colors", action: "Use colors", apply,
     content: [{ title: "Tones", text: "Warm <tones>" }, { title: "Contrast", text: "Strong" }],
   };
-  const host = renderSettingsDialog([
+  const host = recipe?.renderSettingsDialog([
     { id: "appearance", label: "Appearance", sections: [colors, { ...colors, id: "type", label: "Type" }] },
     { id: "keys", label: "Shortcuts", sections: [{ ...colors, label: "Bindings" }] },
   ]);
-  document.body.append(host);
-  await page.getByRole("button", { name: "Open settings" }).click();
-  const modal = page.getByRole("dialog", { name: "Settings" });
-  await expect.element(modal).toBeVisible();
-  expect(modal.element().matches(":modal")).toBe(true);
-  const links = () => Array.from(host.querySelectorAll("ocelle-nav-item"), item => item.shadowRoot?.querySelector("a"));
+  // Before the source exists, observe the same destination in the empty fixture.
+  if (host) await openSettings(host);
+  const links = () => Array.from(document.querySelectorAll("ocelle-nav-item"), item => item.shadowRoot?.querySelector("a"));
   const current = () => links().filter(link => link?.getAttribute("aria-current") === "page").map(link => link?.getAttribute("href"));
   expect(current()).toEqual(["#appearance"]);
+  expect(load, "the settings recipe is available").toBeTypeOf("function");
+  expect(recipe?.renderSettingsDialog).toBeTypeOf("function");
+  if (!host) throw new Error("Missing settings recipe");
   expect(host.dataset.story).toBe("settings-dialog");
   expect(host.querySelector("nav")?.ariaLabel).toBe("Settings categories");
   const heading = () => host.querySelector("h3");

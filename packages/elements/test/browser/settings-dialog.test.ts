@@ -15,8 +15,9 @@ function hasFocus(control: Locator): Promise<boolean> {
   return control.evaluate(element => element.matches(":focus") && !element.shadowRoot?.activeElement);
 }
 
+const recipeSource = new URL("settings-dialog.ts", stories);
+
 async function bundleSettings(directory: string): Promise<string> {
-  const recipeSource = new URL("settings-dialog.ts", stories);
   expect(existsSync(recipeSource), "the settings recipe exists").toBe(true);
   const entry = join(directory, "mount.ts");
   await writeFile(entry, `
@@ -40,11 +41,6 @@ async function bundleSettings(directory: string): Promise<string> {
 
 // Keep the packaged element aggregate on the fixture server. Only the host assets need routes.
 async function withSettings(exercise: (page: Page) => Promise<void>): Promise<void> {
-  const directory = await mkdtemp(join(tmpdir(), "settings-dialog-"));
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
-  const script = await bundleSettings(directory);
-  const css = fileURLToPath(new URL("settings-dialog.css", stories));
-  expect(existsSync(css), "the settings stylesheet exists").toBe(true);
   const server = await serve(built);
   onTestFinished(() => server.close());
   const browser = await launch();
@@ -53,28 +49,21 @@ async function withSettings(exercise: (page: Page) => Promise<void>): Promise<vo
     "ocelle-elements.js", "settings-dialog.js", "settings-dialog.css",
   ]);
   expect(await page.evaluate(() => customElements.get("ocelle-dialog") !== undefined)).toBe(true);
-  const stylesheet = server.origin + "/settings-dialog.css";
-  const moduleUrl = server.origin + "/settings-dialog.js";
-  for (const [url, path, contentType] of [
-    [stylesheet, css, "text/css"],
-    [moduleUrl, script, "text/javascript"],
-  ] as const) {
-    await page.route(url, route => route.fulfill({ path, contentType, headers: { "Content-Security-Policy": policy } }));
-  }
-  await page.addStyleTag({ url: stylesheet });
-  expect(await page.evaluate(url => Array.from(document.styleSheets).some(sheet => sheet.href === url), stylesheet)).toBe(true);
-  await page.addScriptTag({ type: "module", url: moduleUrl });
+  await page.setViewportSize({ width: 1200, height: 480 });
+  expect(await page.locator("#recipe-host").count()).toBe(1);
+  // On the pre-scaffold base the same fixture is served without the host assets.
+  if (existsSync(recipeSource)) await installSettings(page, server.origin);
   await exercise(page);
   expect(await finish()).toEqual(clean);
 }
 
 it("runs the shared recipe with the built elements under strict CSP and keeps the header fixed while each settings column scrolls", async () => {
   await withSettings(async page => {
-    await page.setViewportSize({ width: 1200, height: 480 });
-    await page.getByRole("button", { name: "Open settings" }).click();
+    const content = page.locator("ocelle-dialog");
+    const category = content.getByRole("link", { name: "Appearance", exact: true });
+    expect(await category.isVisible(), "the host category is available").toBe(true);
+    expect(existsSync(recipeSource)).toBe(true);
     const modal = page.getByRole("dialog", { name: "Settings" });
-    expect(await modal.isVisible()).toBe(true);
-    expect(await modal.evaluate((el) => el.matches(":modal"))).toBe(true);
     const header = modal.getByRole("heading", { name: "Settings", exact: true });
     const close = modal.getByRole("button", { name: "Close", exact: true });
     const frame = () => Promise.all([modal.boundingBox(), header.boundingBox(), close.boundingBox()]);
@@ -94,9 +83,6 @@ it("runs the shared recipe with the built elements under strict CSP and keeps th
         backdrop: color(getComputedStyle(panel, "::backdrop").backgroundColor) === color(styles.getPropertyValue("--ocelle-color-overlay")),
       };
     })).toEqual({ sheet: true, backdrop: true });
-    const content = page.locator("ocelle-dialog");
-    const category = content.getByRole("link", { name: "Appearance", exact: true });
-    expect(await category.isVisible(), "the host category is available").toBe(true);
     expect(await page.locator("ocelle-dialog > nav").evaluate(el => el.assignedSlot?.closest("dialog")?.matches(":modal"))).toBe(true);
     await category.press("Enter");
     expect(await hasFocus(content.getByRole("heading", { name: "Appearance", exact: true }))).toBe(true);
@@ -140,3 +126,26 @@ it("runs the shared recipe with the built elements under strict CSP and keeps th
     expect(await modal.isVisible()).toBe(false);
   });
 }, 45_000);
+
+async function installSettings(page: Page, origin: string): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), "settings-dialog-"));
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  const script = await bundleSettings(directory);
+  const css = fileURLToPath(new URL("settings-dialog.css", stories));
+  expect(existsSync(css), "the settings stylesheet exists").toBe(true);
+  const stylesheet = origin + "/settings-dialog.css";
+  const moduleUrl = origin + "/settings-dialog.js";
+  for (const [url, path, contentType] of [
+    [stylesheet, css, "text/css"],
+    [moduleUrl, script, "text/javascript"],
+  ] as const) {
+    await page.route(url, route => route.fulfill({ path, contentType, headers: { "Content-Security-Policy": policy } }));
+  }
+  await page.addStyleTag({ url: stylesheet });
+  expect(await page.evaluate(url => Array.from(document.styleSheets).some(sheet => sheet.href === url), stylesheet)).toBe(true);
+  await page.addScriptTag({ type: "module", url: moduleUrl });
+  await page.getByRole("button", { name: "Open settings" }).click();
+  const modal = page.getByRole("dialog", { name: "Settings" });
+  expect(await modal.isVisible()).toBe(true);
+  expect(await modal.evaluate((el) => el.matches(":modal"))).toBe(true);
+}
