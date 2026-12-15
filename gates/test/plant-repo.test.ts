@@ -47,6 +47,7 @@ describe("configurationSet", () => {
       "packages/tokens/contrast/pairs.json",
       "packages/elements/src",
       "packages/elements/architecture",
+      "packages/elements/test",
       "packages/elements/scripts/manifest.ts",
       "packages/elements/custom-elements-manifest.config.mjs",
       "packages/elements/custom-elements.json",

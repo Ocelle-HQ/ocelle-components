@@ -63,11 +63,12 @@ const tokenFiles = [
 
 /**
  * The element files the manifest and architecture gates and the element plants read (005 research.md R-12,
- * 076 contracts/architecture-gate.md): the element source, the architecture inventory and declaration-surface
- * baseline, the manifest script, its analyzer configuration and the committed manifest. The last three land with
- * the manifest generator (005 phase 2) and may be absent until then.
+ * 076 contracts/architecture-gate.md): the element source - including the co-located tests of 076, which import the
+ * in-process driver and the scenario bodies - the architecture inventory and declaration-surface baseline, the test
+ * helpers those tests import, the manifest script, its analyzer configuration and the committed manifest. The last
+ * three land with the manifest generator (005 phase 2) and may be absent until then.
  */
-const elementFiles = ["packages/elements/src", "packages/elements/architecture"];
+const elementFiles = ["packages/elements/src", "packages/elements/architecture", "packages/elements/test"];
 const optionalElementFiles = [
   "packages/elements/scripts/manifest.ts",
   "packages/elements/custom-elements-manifest.config.mjs",
