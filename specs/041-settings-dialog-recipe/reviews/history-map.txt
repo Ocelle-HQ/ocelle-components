@@ -1,0 +1,11 @@
+# History fold phase-1 of workflow/issue-88: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/workflow/issue-88, 73716a27d9c124663861eace9e4d5139cc247016).
+8823b5d010b44bc4e4ad30e083fadfa188fadc54 beafb4ec7fa40b442f555330b97a46a6b9e885f9
+9255a46ae63c468d8f50a72cb50d8f7070eb23c9 af71f9f3ee1e7faeb33562785b62f62d0a91133e
+73716a27d9c124663861eace9e4d5139cc247016 ef7ccb8fb4a4cb74e517b87325ea291616d2d2e6
+
+# History fold phase-2 of workflow/issue-88: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-2/workflow/issue-88, 16692dfe1ca81482405dcb1aa779a55e06ac0c8a).
+adcf82cb820eba8717d45f6e3113420aadbf61b4 1b9c9be5e5cd07f05aa12fd30526c4d353e577f8
+4f2cf8f4875fc7940c3459b277d82c581322d3ac a6663ce04e42398cf3cad50e19ba11eb22a0c80e
+fc57e2acf16c4acbcf77eb233d4f2c9e7162bbfb 62fc3b9c99878bac82ebe5785f3b0b868ec5a3d7
+60622989647d9d5378b90c236757e6a0e64982a2 49520e2f7bac530f29a3164c5dfaec831f7bfc4a
+16692dfe1ca81482405dcb1aa779a55e06ac0c8a 1983625b55ba1acfdd9f29cf5df4ba5083abc05a
