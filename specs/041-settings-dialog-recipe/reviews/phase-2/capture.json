@@ -1,0 +1,47 @@
+{
+  "repository": "Ocelle-HQ/ocelle-components",
+  "pullRequest": 162,
+  "head": "e6f795cc58638b33d5a7520f54ed30cdfa86e84f",
+  "base": "d0ae6950a322620cfd579bf2f13d6a3815c07c80",
+  "testedMerge": "9faa7a3053a3728924764cfdb9c60a78190adc52",
+  "runId": "49560424518",
+  "attempt": "1",
+  "pin": {
+    "image": "mcr.microsoft.com/playwright",
+    "digest": "sha256:ee15712262f017b8157421b212b12099146645f44b1bc5c0514cbbe6a229b1d0",
+    "platform": "linux/amd64",
+    "tag": "v1.64.1-noble",
+    "node": "26.13.0",
+    "browser": "chromium_headless_shell-1248"
+  },
+  "engines": [
+    "docker",
+    "podman"
+  ],
+  "files": [
+    {
+      "name": "recipes-settings-dialog--user-opens.light.png",
+      "sha256": "9f4f8795747b944a80c8c76c3d8cc032e71e5269ba1fbe36aed1d4d342ea4317"
+    },
+    {
+      "name": "recipes-settings-dialog--user-opens.dark.png",
+      "sha256": "cde5c5842816581cc2c3fbba46ee8b8250abee8fd00b9337c290cf1592c036e4"
+    },
+    {
+      "name": "recipes-settings-dialog--open-landing.light.png",
+      "sha256": "075b5c449c8627d23066db82e08dbfb6c933d109e3a3f8be64a0a4f485c08df1"
+    },
+    {
+      "name": "recipes-settings-dialog--open-landing.dark.png",
+      "sha256": "3b9ab64437abcd647422f5ce8b7ca70e330e91113114f5a838c5f67a977b1a63"
+    },
+    {
+      "name": "recipes-settings-dialog--open-detail.light.png",
+      "sha256": "855d4dc5269f5fcb9af2a182b62f76e9145466ec482c2eeca94ec4d1101de2c8"
+    },
+    {
+      "name": "recipes-settings-dialog--open-detail.dark.png",
+      "sha256": "13016c53fd3f30f3c10dcd113d4dbc9208cf2fc3b6d9eb3038435caf046023fc"
+    }
+  ]
+}
