@@ -103,3 +103,34 @@ The integrated run took 149.693 s including setup and cleanup. Page wall times s
 Merge `fd8f8dc9766562155027f3d7f9c324e11298bf38` incorporated main `7913a21c3ac49da8c07e4d90bf52d9529ae5ff97`. The upstream changes add the Unit text-rasterization observation and its documentation. The build still uses the explicit `vite.browser.config.ts` library entry, its unchanged source tree and unchanged dependency pins. The build recipe has no Git revision input. The standalone benchmark still uses the same driver, strict-CSP server, page helpers, fixtures, token sources and styles. The measured candidate remains `4603604819ec9888e23863cc1df77441b3c69f5e` for the bundle and driver digests above. [Browser build recipe](../../packages/elements/vite.browser.config.ts) · [Benchmark driver](../../packages/elements/test/browser/workflow-canvas-clipping-benchmark.ts)
 
 Both phase replay pins now use the integrated main revision. The original Phase 1 base and red remain `16dcc7c3cd40732f91d99c3b07cc80bb4e2de37b` and `d094ffd8d69034698e1d5a12d235e97c583925e8`. The original Phase 2 base and red remain `63f6e1c80333be85bfba443d02bdaf6700cf9388` and `ba940a0693b12ff3e284a2b7e60824d3d1ad31fb`. The upstream Vitest configuration and browser command additions are inputs to the canonical phase checks. Both integrated replays and the required hosted checks remain due. [Phase 1 replay pin](reviews/phase-1/replay-upstream.sha) · [Phase 2 replay pin](reviews/phase-2/replay-upstream.sha)
+
+## T027 matched run after visual review
+
+The [standard driver](quickstart.md) exited 0 after 156.60 s. All 36 trials completed with no missing samples, omitted pages, candidate misses or diagnostic errors. Each trial used ten warmups and 40 measurements. Both clean worktrees used frozen installs and Vite browser builds on Linux x64, Node 26.13.0, pnpm 12.16.1, Playwright 1.64.1, Chromium 156.0.8078.4 and Vite 8.3.5. Raw result SHA-256 `b86d353d79ab8ca75be6fd903d39eb4f75314b18dcca84d959e0f17c3900c02f`.
+
+Baseline `81f6b5ea41140459dbf8622bbf8c4b4e13372678`, tree `d12dbb23b467edc9de93057d83f2c87bbed2c523`, lockfile SHA-256 `844f5846b9d9baf66dc658c435cd7af0cf7e7e4b51bfacf9ce3fac5a02d012ab`, 389,477 bytes, served bundle SHA-256 `6a4993dc46a495ec69f0fdc2aaf89ce784a6971dee50dbdc84dbe230d65b2f4d`.
+
+Candidate `d52cf206d8cedfbc8cabc9a28396e41ed84de2d8`, tree `ed04ef0582eb487d27ad6ce7fd358f4fd71bdce0`, lockfile SHA-256 `e2b5615b2626c9083bff05e23957c66f585f63f7edcf599e5382fa75f516ec2b`, 431,849 bytes, served bundle SHA-256 `9c0cdfaa269a77ee260303555065b2d70ab60fa2c857f8c57ed0610bae403726`.
+
+All 18 candidate trials intercepted the clipped target and issued a named viewport proposal. Six polygon baseline trials did the same. The other 12 baseline trials emitted requests and focused a clipped target. For 96-node CSS and SVG clips the candidate median ranged from 134.25 to 152.15 ms versus 30.30 to 37.30 ms on the baseline. These end-to-end timings include the cost of verifying clipping and updating action eligibility. The baseline missed both behaviors on these cases.
+
+| Nodes | Clip | Trial | First | Baseline median / p95 (ms) | Candidate median / p95 (ms) |
+| ---: | --- | ---: | --- | ---: | ---: |
+| 12 | polygon | 1 | baseline | 31.25 / 36.40 | 30.70 / 40.00 |
+| 12 | polygon | 2 | candidate | 30.15 / 36.70 | 31.10 / 40.60 |
+| 12 | polygon | 3 | baseline | 31.50 / 36.70 | 29.95 / 40.40 |
+| 12 | custom-css | 1 | baseline | 31.10 / 37.70 | 31.05 / 39.40 |
+| 12 | custom-css | 2 | candidate | 31.50 / 32.70 | 31.65 / 37.60 |
+| 12 | custom-css | 3 | baseline | 31.55 / 33.50 | 31.60 / 32.30 |
+| 12 | local-svg | 1 | baseline | 31.85 / 32.20 | 32.00 / 32.50 |
+| 12 | local-svg | 2 | candidate | 31.60 / 32.10 | 31.80 / 32.20 |
+| 12 | local-svg | 3 | baseline | 31.90 / 32.80 | 31.70 / 32.20 |
+| 96 | polygon | 1 | baseline | 145.15 / 290.40 | 132.05 / 268.70 |
+| 96 | polygon | 2 | candidate | 136.55 / 259.60 | 151.05 / 283.60 |
+| 96 | polygon | 3 | baseline | 136.75 / 254.70 | 133.15 / 257.20 |
+| 96 | custom-css | 1 | baseline | 37.30 / 47.90 | 135.10 / 247.20 |
+| 96 | custom-css | 2 | candidate | 30.30 / 36.00 | 135.80 / 275.10 |
+| 96 | custom-css | 3 | baseline | 31.05 / 40.50 | 134.25 / 250.50 |
+| 96 | local-svg | 1 | baseline | 34.25 / 42.10 | 135.65 / 274.60 |
+| 96 | local-svg | 2 | candidate | 30.90 / 36.40 | 152.15 / 259.20 |
+| 96 | local-svg | 3 | baseline | 33.25 / 37.50 | 134.25 / 265.80 |
