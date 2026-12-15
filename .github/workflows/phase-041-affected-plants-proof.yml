@@ -10,13 +10,13 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: {ref: '4baff2cbb8d989067c1621c9c5992ab2b153307a', fetch-depth: 0, persist-credentials: false}
+        with: {ref: '07d0bfba36c626c9866798c86727f94776ff8847', fetch-depth: 0, persist-credentials: false}
       - uses: ./.github/actions/setup
       - name: Independently list the exact affected set
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "4baff2cbb8d989067c1621c9c5992ab2b153307a"
+          test "$(git rev-parse HEAD)" = "07d0bfba36c626c9866798c86727f94776ff8847"
           pnpm run gate:plants -- --affected adcf82cb820eba8717d45f6e3113420aadbf61b4 --list | tee "$RUNNER_TEMP/affected-list.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -30,16 +30,16 @@ jobs:
     steps:
       - run: df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: {ref: '4baff2cbb8d989067c1621c9c5992ab2b153307a', fetch-depth: 0, persist-credentials: false}
+        with: {ref: '07d0bfba36c626c9866798c86727f94776ff8847', fetch-depth: 0, persist-credentials: false}
       - uses: ./.github/actions/setup
       - name: Run the exact affected Plants command
         shell: bash
         run: |
           set -uo pipefail
-          test "$(git rev-parse HEAD)" = "4baff2cbb8d989067c1621c9c5992ab2b153307a" || exit 2
+          test "$(git rev-parse HEAD)" = "07d0bfba36c626c9866798c86727f94776ff8847" || exit 2
           record="$RUNNER_TEMP/affected-plants"
           mkdir -p "$record"
-          printf '%s\n' '4baff2cbb8d989067c1621c9c5992ab2b153307a' > "$record/source.sha"
+          printf '%s\n' '07d0bfba36c626c9866798c86727f94776ff8847' > "$record/source.sha"
           printf '%s\n' 'pnpm run gate:plants -- --affected adcf82cb820eba8717d45f6e3113420aadbf61b4' > "$record/command.txt"
           pnpm run gate:plants -- --affected adcf82cb820eba8717d45f6e3113420aadbf61b4 2>&1 | tee "$record/output.log"
           code=${PIPESTATUS[0]}
