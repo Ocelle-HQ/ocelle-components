@@ -21,9 +21,10 @@ and the Storybook index are all proven untouched (see the evidence index below).
   (phases 1-5), the mutation shard receipt, and the full required-suite receipt on the exact landing candidate.
 - The migration runs in dependency-ordered waves, each wave committed and pushed separately; the branch history is
   the migration record.
-- The four escalated architectural dependency conflicts (side-effect registrations, relative imports/re-exports,
-  shared modules, slot/host-provided composition) are recorded in `reviews/conflict-decisions.md` with their owners
-  and decisions; none is hidden in a task.
+- No gate weakened: the lint debt this migration introduced is cleared and the suite's three mission-side reds are
+  fixed in `9d5a9290f`; the mutation gate's two surviving Regex mutants are recorded as equivalent with reasons, not
+  disabled silently (`reviews/phase-5/mutation.md`); the remaining unit-tests reds are pre-existing environment
+  failures attributed in `reviews/phase-5/suite.md`.
 
 ## Governance
 
