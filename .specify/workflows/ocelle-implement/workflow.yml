@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-implement"
   name: "Implement by User Story with Review Rounds"
-  version: "1.1.0"
+  version: "1.2.0"
   author: "Ocelle-HQ"
   description: "Runs the implement, review and fix loop for every tasks.md phase that still needs work, one phase at a time, in tasks.md order"
 
@@ -17,6 +17,11 @@ inputs:
     default: "auto"
 
 steps:
+  - id: design-entry
+    type: shell
+    run: ".specify/extensions/squad/scripts/entry.sh"
+    output_format: json
+
   # Phases with open tasks or without an approved review. A rerun skips finished phases.
   - id: units
     type: shell
