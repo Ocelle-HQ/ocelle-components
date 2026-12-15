@@ -25,6 +25,7 @@ async function bundleSettings(directory: string): Promise<string> {
       const categories = Array.from({ length: 18 }, (_, i) => ({
         id: "group-" + i, label: i === 0 ? "Appearance" : "Group " + i,
         sections: [{ id: "colors", label: "Colors", action: "Apply colors", apply() { document.title = "Applied"; },
+          choices: Array.from({ length: 10 }, (_, n) => ({ label: "Custom palette " + n, apply() { document.title = "Palette " + n; } })),
           content: Array.from({ length: 12 }, (_, j) => ({ title: "Palette " + j, text: "Sample tone " + j })) }],
       }));
       document.getElementById("recipe-host").append(renderSettingsDialog(categories));
@@ -148,4 +149,139 @@ async function installSettings(page: Page, origin: string): Promise<void> {
   const modal = page.getByRole("dialog", { name: "Settings" });
   expect(await modal.isVisible()).toBe(true);
   expect(await modal.evaluate((el) => el.matches(":modal"))).toBe(true);
+}
+
+async function openAppearance(page: Page): Promise<Locator> {
+  const appearance = page.getByRole("link", { name: "Appearance", exact: true });
+  await appearance.click();
+  expect(await hasFocus(page.getByRole("heading", { name: "Appearance", exact: true }))).toBe(true);
+  const summary = page.locator("ocelle-disclosure").first().locator("summary");
+  expect(await summary.isVisible(), "independent category disclosure").toBe(true);
+  return summary;
+}
+
+it("separates disclosure, selection and modal keyboard focus under strict CSP", async () => {
+  await withSettings(async page => {
+    const summary = await openAppearance(page);
+    const group = page.locator("ocelle-disclosure").first();
+    const details = group.locator("details");
+    const child = group.getByRole("link", { name: "Colors" });
+    const close = page.getByRole("button", { name: "Close", exact: true });
+    const heading = page.getByRole("heading", { name: "Appearance / Colors" });
+    expect(await summary.ariaSnapshot()).toContain("Appearance sections");
+    expect(await summary.locator("ocelle-icon").isVisible()).toBe(false);
+    expect(await details.evaluate(el => el.hasAttribute("open"))).toBe(true);
+    await child.click();
+    expect(await hasFocus(heading)).toBe(true);
+    await summary.click();
+    await child.waitFor({ state: "hidden" });
+    expect(await details.evaluate(el => el.hasAttribute("open"))).toBe(false);
+    expect(await heading.isVisible()).toBe(true);
+    expect(await page.locator("nav a[aria-current]").count()).toBe(1);
+    expect(await group.locator("a").getAttribute("aria-current")).toBe("page");
+    await page.keyboard.press("Tab");
+    expect(await hasFocus(page.getByRole("link", { name: "Group 1", exact: true }))).toBe(true);
+    await page.keyboard.press("Shift+Tab");
+    expect(await hasFocus(summary)).toBe(true);
+    await page.keyboard.press("Enter");
+    await child.waitFor();
+    expect(await details.evaluate(el => el.hasAttribute("open"))).toBe(true);
+    expect(await heading.isVisible()).toBe(true);
+    await page.keyboard.press("Tab");
+    expect(await hasFocus(child)).toBe(true);
+    await page.keyboard.press("Enter");
+    expect(await hasFocus(heading)).toBe(true);
+    await page.keyboard.press("Tab");
+    expect(await hasFocus(page.getByRole("button", { name: "Apply colors" }))).toBe(true);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    const strip = page.getByRole("group", { name: "Colors choices" });
+    expect(await hasFocus(strip)).toBe(true);
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => strip.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+    await close.focus();
+    await page.keyboard.press("Shift+Tab");
+    expect(await hasFocus(page.getByRole("button", { name: "Custom palette 9" }))).toBe(true);
+    await page.keyboard.press("Tab");
+    expect(await hasFocus(close)).toBe(true);
+    await page.keyboard.press("Escape");
+    await close.waitFor({ state: "hidden" });
+    const opener = page.getByRole("button", { name: "Open settings" });
+    expect(await hasFocus(opener)).toBe(true);
+    await page.keyboard.press("Enter");
+    await close.click();
+    await close.waitFor({ state: "hidden" });
+    expect(await hasFocus(opener)).toBe(true);
+  });
+}, 45_000);
+
+it("uses the disclosure slide only when motion is allowed and keeps focus and selection visible", async () => {
+  await withSettings(async page => {
+    const summary = await openAppearance(page);
+    const details = page.locator("ocelle-disclosure").first().locator("details");
+    for (const [theme, forcedColors] of [["light", "none"], ["dark", "none"], ["light", "active"]] as const) {
+      await page.emulateMedia({ forcedColors });
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      const current = page.locator("nav a[aria-current]");
+      expect(await current.evaluate(el => {
+        const styles = getComputedStyle(el);
+        return styles.borderInlineStartStyle !== "none" && styles.color !== styles.backgroundColor;
+      })).toBe(true);
+      await current.focus();
+      await page.keyboard.press("Tab");
+      expect(await hasFocus(summary)).toBe(true);
+      expect(await summary.evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe("none");
+    }
+    const slide = () => details.evaluate(el => getComputedStyle(el, "::details-content").transitionDuration);
+    expect(await slide()).toContain("0.2s");
+    await summary.click();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await slide()).not.toContain("0.2s");
+    await summary.click();
+    expect(await details.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  });
+}, 45_000);
+
+for (const [width, scale] of [[320, 100], [1000, 200], [320, 200]] as const) {
+  it(`stacks settings and wraps every focused choice at ${width}px and ${scale}% text`, async () => {
+    await withSettings(async page => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(size => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync("html { font-size: " + size + "%; }");
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      }, scale);
+      const summary = await openAppearance(page);
+      await summary.click();
+      await page.getByRole("button", { name: "Colors", exact: true }).click();
+      expect(await hasFocus(page.getByRole("heading", { name: "Appearance / Colors" }))).toBe(true);
+      expect(await page.locator("nav").evaluate(el => el.getBoundingClientRect().bottom <= (el.nextElementSibling?.getBoundingClientRect().top ?? -1))).toBe(true);
+      const strip = page.locator("ocelle-scroller .region-box");
+      await strip.waitFor();
+      for (const box of [page.locator("html"), page.getByRole("dialog"), page.locator('[part="body"]'), strip]) {
+        expect(await box.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+      }
+      await page.keyboard.press("Tab");
+      expect(await hasFocus(page.getByRole("button", { name: "Apply colors" }))).toBe(true);
+      await page.keyboard.press("Tab");
+      expect(await hasFocus(page.getByRole("region", { name: "Colors details" }))).toBe(true);
+      for (let i = 0; i < 10; i++) {
+        await page.keyboard.press("Tab");
+        const choice = page.getByRole("button", { name: "Custom palette " + i });
+        expect(await hasFocus(choice)).toBe(true);
+        expect(await choice.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          const clearance = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          return style.outlineStyle !== "none" && box.left >= clearance && box.right + clearance <= innerWidth
+            && box.top >= 0 && box.bottom <= innerHeight;
+        })).toBe(true);
+        expect(await strip.evaluate(el => el.scrollLeft)).toBe(0);
+      }
+      const close = page.getByRole("button", { name: "Close", exact: true });
+      await close.click();
+      await close.waitFor({ state: "hidden" });
+      expect(await hasFocus(page.getByRole("button", { name: "Open settings" }))).toBe(true);
+    });
+  }, 45_000);
 }
