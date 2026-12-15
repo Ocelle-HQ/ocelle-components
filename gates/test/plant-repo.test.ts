@@ -47,10 +47,10 @@ describe("configurationSet", () => {
       "packages/tokens/contrast/pairs.json",
       "packages/elements/src",
       "packages/elements/architecture",
-      "packages/elements/test",
       "packages/elements/scripts/manifest.ts",
       "packages/elements/custom-elements-manifest.config.mjs",
       "packages/elements/custom-elements.json",
+      "packages/elements/test",
       // The Storybook workspace inputs a plant root holds since 006 (research.md R-16): the Node pin, the base
       // stylesheet and the fonts the stories read, and the workspace's manifest, configuration, scripts, stories,
       // baselines and container pin; never dist/, .generated/, .visual/, .cache/, test/ or node_modules/.
@@ -74,14 +74,16 @@ describe("configurationSet", () => {
   });
 
   // 005 research.md R-12: the element files the manifest gate and the element plants read; until the manifest
-  // generator lands (phase 2), its script, configuration and manifest may be absent and are then not copied.
-  // 006 research.md R-16: storybook/baselines may be absent too, before the first baselines are committed.
-  it("lets only the manifest script, its configuration, the manifest and storybook/baselines be absent from the repository", () => {
+  // generator lands (phase 2), its script, configuration and manifest may be absent and are then not copied; the
+  // co-located test helpers of 076 may be absent in a synthetic fixture root too. 006 research.md R-16:
+  // storybook/baselines may be absent too, before the first baselines are committed.
+  it("lets only the manifest script, its configuration, the manifest, the co-located test helpers and storybook/baselines be absent from the repository", () => {
     const set = configurationSet(["packages/tokens", "packages/elements"]);
     expect(set.filter((path) => mayBeAbsent(path))).toEqual([
       "packages/elements/scripts/manifest.ts",
       "packages/elements/custom-elements-manifest.config.mjs",
       "packages/elements/custom-elements.json",
+      "packages/elements/test",
       "storybook/baselines",
     ]);
     expect([mayBeAbsent("packages/elements/src"), mayBeAbsent("packages/elements/package.json"), mayBeAbsent("custom-elements.json")]).toEqual([false, false, false]);

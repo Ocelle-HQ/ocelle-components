@@ -66,13 +66,17 @@ const tokenFiles = [
  * 076 contracts/architecture-gate.md): the element source - including the co-located tests of 076, which import the
  * in-process driver and the scenario bodies - the architecture inventory and declaration-surface baseline, the test
  * helpers those tests import, the manifest script, its analyzer configuration and the committed manifest. The last
- * three land with the manifest generator (005 phase 2) and may be absent until then.
+ * three land with the manifest generator (005 phase 2) and may be absent until then; so may the test helpers in a
+ * synthetic fixture root that holds no repository tests.
  */
-const elementFiles = ["packages/elements/src", "packages/elements/architecture", "packages/elements/test"];
+const elementFiles = ["packages/elements/src", "packages/elements/architecture"];
 const optionalElementFiles = [
   "packages/elements/scripts/manifest.ts",
   "packages/elements/custom-elements-manifest.config.mjs",
   "packages/elements/custom-elements.json",
+  // The co-located element tests of 076 import the in-process driver and the scenario bodies; a repository holds
+  // them, a synthetic fixture root need not, so the entry may be absent.
+  "packages/elements/test",
 ];
 
 /**
