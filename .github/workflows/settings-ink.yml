@@ -10,11 +10,11 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: {ref: '92f89c006088c6527bf9e881a2b2afffa6792ad6', persist-credentials: false}
+        with: {ref: 'e6f795cc58638b33d5a7520f54ed30cdfa86e84f', persist-credentials: false}
       - uses: ./.github/actions/setup
       - run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "92f89c006088c6527bf9e881a2b2afffa6792ad6"
+          test "$(git rev-parse HEAD)" = "e6f795cc58638b33d5a7520f54ed30cdfa86e84f"
           node --input-type=module <<'JS'
           import {readFileSync,writeFileSync} from "node:fs";
           import {overridesText} from "./gates/lib/plant-repo.ts";
