@@ -248,3 +248,7 @@ pitfalls up front. Each entry names where it was found. New entries are added as
 ## Tooltip button trigger 064
 
 - When a popover changes owners, cancel the new opening and check where Escape goes. Then open the same trigger twice by keyboard and pointer. A guard that used to prevent an invisible hide and show can now prevent a visible close. [Interaction review](../../../specs/064-tooltip-button-trigger/reviews/phase-2/round-2.md)
+
+## Settings dialog 041
+
+- Test 200% text on a display wide enough to keep the split layout. Tab through every choice and measure the scroll offset and focus outline in the inner scroller. The page itself had no overflow even when the last choice required 572 pixels of horizontal movement. [Desktop regression and fix](../../../specs/041-settings-dialog-recipe/reviews/phase-2/round-1-fixes.md)
