@@ -223,10 +223,9 @@ export class CanvasPathCache {
     const key = `${rule}:${data}`;
     if (this.#paths.has(key)) return this.#paths.get(key);
     if (this.#paths.size === 32) {
-      for (const oldest of this.#paths.keys()) {
-        this.#paths.delete(oldest);
-        break;
-      }
+      // At capacity the first key is guaranteed to exist. Map preserves insertion order.
+      const oldest = this.#paths.keys().next() as IteratorYieldResult<string>;
+      this.#paths.delete(oldest.value);
     }
     const contours = normalizePath(data);
     const finite = contours?.every((contour) => contour.every((segment) => bounded(segmentBounds(segment)))) === true;
