@@ -35,3 +35,5 @@ sources:
 | 2 | User Story 2 — Reveal a clipped node by name | 8/8 | 2 | 0, 0 | approved | green | 1 | 0 | no |
 
 Review files: `specs/053-workflow-canvas-host-clipping/reviews/`.
+
+Both post-fold replay checks passed on `097fe6b515ffbc6d35e622fdf9aa44950b468b76`. The generated TDD column reads the last nested status, which is the expected failing pre-fix control in Phase 1. The authoritative top-level results are [Phase 1](../../../specs/053-workflow-canvas-host-clipping/reviews/phase-1/tdd-check.json) and [Phase 2](../../../specs/053-workflow-canvas-host-clipping/reviews/phase-2/tdd-check.json). Both have empty problem lists.
