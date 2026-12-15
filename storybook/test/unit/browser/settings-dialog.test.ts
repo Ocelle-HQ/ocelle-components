@@ -1,15 +1,24 @@
+/// <reference types="vite/client" />
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import "../../../../packages/elements/src/ocelle-dialog.ts";
 import "../../../../packages/elements/src/ocelle-button.ts";
 import "../../../../packages/elements/src/ocelle-nav-item.ts";
-import { renderSettingsDialog } from "../../../stories/settings-dialog.ts";
+
+// An empty glob keeps the pre-scaffold replay in the assertion path.
+type Recipe = typeof import("../../../stories/settings-dialog.ts");
+const settings = import.meta.glob<Recipe>("../../../stories/settings-dialog.ts");
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
 it("routes host labels, content and actions without losing the current destination", async () => {
+  const load = settings["../../../stories/settings-dialog.ts"];
+  expect(load, "the settings recipe is available").toBeTypeOf("function");
+  if (!load) throw new Error("Missing settings recipe");
+  const { renderSettingsDialog } = await load();
+  expect(renderSettingsDialog).toBeTypeOf("function");
   const apply = vi.fn();
   const colors = {
     id: "colors", label: "Colors", action: "Use colors", apply,
