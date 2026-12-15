@@ -3,7 +3,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, re
 import { join, relative } from "node:path";
 import { PNG } from "pngjs";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildCommitRepo, buildMutationRepo, buildRepoTree, buildTrackedTree } from "../../lib/plant-repo.ts";
+import { buildCommitRepo, buildMutationRepo, buildRepoTree, buildTrackedTree, configurationSet, mayBeAbsent } from "../../lib/plant-repo.ts";
 import { baseEnv, cleanUp, repo, storybookInputs, tempDir } from "./workspace.ts";
 
 // gates/lib/plant-repo.ts builds the temporary repositories of the plant job (research.md R-10, contracts/plants.md)
@@ -34,27 +34,36 @@ const configuration = [
   "gates/eslint/unchecked-expect.ts",
   "gates/stylelint/token-only.ts",
   "gates/stylelint/token-lists.ts",
-  // The token source, its overrides, the generator (with the modules they import) and the pair list, so repo-tree
+  // The token source files (the modules they import and the pair list below) and the pair list, so repo-tree
   // plants see the real token source (002 contracts/gates.md § Configuration set, research.md R-09).
   "packages/tokens/src/source.ts",
   "packages/tokens/src/overrides.ts",
   "packages/tokens/src/generate.ts",
+  "packages/tokens/src/index.ts",
   "packages/tokens/contrast/pairs.json",
   // The element source the manifest gate and the element plants read (005 research.md R-12).
   "packages/elements/src/index.ts",
 ];
 
-/**
- * The element files of the configuration set that may be absent until the manifest generator lands (005 research.md
- * R-12): each is in the temporary repository unchanged when the repository has it, and absent when it does not.
- */
-const mayBeAbsent = ["packages/elements/scripts/manifest.ts", "packages/elements/custom-elements-manifest.config.mjs", "packages/elements/custom-elements.json"];
+/** Whether two repository paths hold the same content: files byte-equal, directories holding every file of the first unchanged (a plant's tree/ may overlay more). */
+function sameContent(one: string, two: string): boolean {
+  if (lstatSync(one).isDirectory()) {
+    const walk = (dir: string, prefix: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory() ? walk(join(dir, entry.name), `${prefix}${entry.name}/`) : [`${prefix}${entry.name}`],
+      );
+    return walk(one, "").every((file) => existsSync(join(two, file)) && readFileSync(join(one, file), "utf8") === readFileSync(join(two, file), "utf8"));
+  }
+  return existsSync(two) && readFileSync(one, "utf8") === readFileSync(two, "utf8");
+}
 
+/** The configuration-set entries a repository may lack: the element scripts, test closures, gates and storybook pins. */
+const absentSet = configurationSet(["packages/tokens", "packages/styles", "packages/elements"]).filter(mayBeAbsent);
 function copiedOrAbsent(dir: string): Record<string, boolean> {
   return Object.fromEntries(
-    mayBeAbsent.map((file) => [
+    absentSet.map((file) => [
       file,
-      existsSync(join(repo, file)) ? existsSync(join(dir, file)) && readFileSync(join(dir, file), "utf8") === readFileSync(join(repo, file), "utf8") : !existsSync(join(dir, file)),
+      existsSync(join(repo, file)) ? existsSync(join(dir, file)) && sameContent(join(repo, file), join(dir, file)) : !existsSync(join(dir, file)),
     ]),
   );
 }
@@ -77,7 +86,7 @@ function copiedUnchanged(dir: string): Record<string, boolean> {
   return Object.fromEntries(
     configuration.map((file) => [
       file,
-      existsSync(join(dir, file)) && readFileSync(join(dir, file), "utf8") === readFileSync(join(repo, file), "utf8"),
+      existsSync(join(dir, file)) && sameContent(join(repo, file), join(dir, file)),
     ]),
   );
 }
@@ -92,9 +101,9 @@ const allTrue = Object.fromEntries(configuration.map((file) => [file, true]));
 function sourceRoot(without: readonly string[] = []): string {
   const root = tempDir("source-root");
   // The Storybook workspace inputs too, which the configuration set holds since 006 (research.md R-16).
-  const entries = [...configuration.filter((file) => file !== "packages/elements/src/index.ts"), "packages/elements/src", "packages/elements/architecture", "packages/elements/test", "gates/eslint", "gates/stylelint", ...storybookInputs];
-  for (const entry of entries.filter((path) => !without.includes(path))) cpSync(join(repo, entry), join(root, entry), { recursive: true });
-  for (const file of mayBeAbsent.filter((path) => existsSync(join(repo, path)))) cpSync(join(repo, file), join(root, file));
+  const entries = [...configuration.filter((file) => file !== "packages/elements/src/index.ts"), "packages/elements/src", "packages/elements/architecture", "packages/elements/scripts", "packages/elements/test", "packages/tokens/test", "packages/tokens/scripts", "gates/lib", "gates/types", "README.md", "specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg", "packages/elements/vite.browser.config.ts", "gates/eslint", "gates/stylelint", ...storybookInputs];
+  for (const entry of entries.filter((path) => !without.includes(path) && existsSync(join(repo, path)))) cpSync(join(repo, entry), join(root, entry), { recursive: true });
+  for (const file of absentSet.filter((path) => existsSync(join(repo, path)))) cpSync(join(repo, file), join(root, file), { recursive: true });
   symlinkSync(join(repo, "node_modules"), join(root, "node_modules"), "dir");
   mkdirSync(join(root, "packages/styles/node_modules"));
   return root;
@@ -127,8 +136,8 @@ describe("buildRepoTree", () => {
     expect(readlinkSync(join(into, "node_modules"))).toBe(join(repo, "node_modules"));
     expect(packageModules).toContain("packages/styles/node_modules");
     expect(linkedModules(into)).toEqual(allLinked);
-    expect(copiedOrAbsent(into)).toEqual(Object.fromEntries(mayBeAbsent.map((file) => [file, true])));
-    expect(existsSync(join(into, "packages/tokens/src/index.ts"))).toBe(false);
+    expect(copiedOrAbsent(into)).toEqual(Object.fromEntries(absentSet.map((file) => [file, true])));
+    expect(existsSync(join(into, "storybook/test"))).toBe(false);
     expect(existsSync(join(into, "tree"))).toBe(false);
   });
 
@@ -501,10 +510,10 @@ describe("the configuration set of a repository root without some node_modules o
 
   it("builds from a repository root without the element files that may be absent, leaving them out", async () => {
     const root = sourceRoot();
-    for (const file of mayBeAbsent) rmSync(join(root, file), { force: true });
+    for (const file of absentSet) rmSync(join(root, file), { recursive: true, force: true });
     const tree = tempDir("repo-tree");
     await buildRepoTree(root, join(fixtures, "empty-plant"), tree);
-    expect(Object.fromEntries(mayBeAbsent.map((file) => [file, existsSync(join(tree, file))]))).toEqual(Object.fromEntries(mayBeAbsent.map((file) => [file, false])));
+    expect(Object.fromEntries(absentSet.map((file) => [file, existsSync(join(tree, file))]))).toEqual(Object.fromEntries(absentSet.map((file) => [file, false])));
     expect(existsSync(join(tree, "stryker.elements.config.json"))).toBe(true);
   }, timeout);
 });

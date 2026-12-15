@@ -44,13 +44,21 @@ describe("configurationSet", () => {
       "packages/tokens/src/source.ts",
       "packages/tokens/src/overrides.ts",
       "packages/tokens/src/generate.ts",
+      "packages/tokens/src/index.ts",
       "packages/tokens/contrast/pairs.json",
       "packages/elements/src",
       "packages/elements/architecture",
-      "packages/elements/scripts/manifest.ts",
+      "packages/elements/scripts",
       "packages/elements/custom-elements-manifest.config.mjs",
       "packages/elements/custom-elements.json",
       "packages/elements/test",
+      "packages/tokens/test",
+      "packages/tokens/scripts",
+      "gates/lib",
+      "gates/types",
+      "README.md",
+      "specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg",
+      "packages/elements/vite.browser.config.ts",
       // The Storybook workspace inputs a plant root holds since 006 (research.md R-16): the Node pin, the base
       // stylesheet and the fonts the stories read, and the workspace's manifest, configuration, scripts, stories,
       // baselines and container pin; never dist/, .generated/, .visual/, .cache/, test/ or node_modules/.
@@ -77,13 +85,20 @@ describe("configurationSet", () => {
   // generator lands (phase 2), its script, configuration and manifest may be absent and are then not copied; the
   // co-located test helpers of 076 may be absent in a synthetic fixture root too. 006 research.md R-16:
   // storybook/baselines may be absent too, before the first baselines are committed.
-  it("lets only the manifest script, its configuration, the manifest, the co-located test helpers and storybook/baselines be absent from the repository", () => {
+  it("lets only the element scripts, their configuration and manifest, the co-located test closure and storybook/baselines be absent from the repository", () => {
     const set = configurationSet(["packages/tokens", "packages/elements"]);
     expect(set.filter((path) => mayBeAbsent(path))).toEqual([
-      "packages/elements/scripts/manifest.ts",
+      "packages/elements/scripts",
       "packages/elements/custom-elements-manifest.config.mjs",
       "packages/elements/custom-elements.json",
       "packages/elements/test",
+      "packages/tokens/test",
+      "packages/tokens/scripts",
+      "gates/lib",
+      "gates/types",
+      "README.md",
+      "specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg",
+      "packages/elements/vite.browser.config.ts",
       "storybook/baselines",
     ]);
     expect([mayBeAbsent("packages/elements/src"), mayBeAbsent("packages/elements/package.json"), mayBeAbsent("custom-elements.json")]).toEqual([false, false, false]);

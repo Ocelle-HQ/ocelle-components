@@ -58,6 +58,7 @@ const tokenFiles = [
   "packages/tokens/src/source.ts",
   "packages/tokens/src/overrides.ts",
   "packages/tokens/src/generate.ts",
+  "packages/tokens/src/index.ts",
   "packages/tokens/contrast/pairs.json",
 ];
 
@@ -71,12 +72,23 @@ const tokenFiles = [
  */
 const elementFiles = ["packages/elements/src", "packages/elements/architecture"];
 const optionalElementFiles = [
-  "packages/elements/scripts/manifest.ts",
+  // The co-located element tests and the repository's node tests read these: the scripts the node tests import,
+  // the manifest script, its configuration and the committed manifest.
+  "packages/elements/scripts",
   "packages/elements/custom-elements-manifest.config.mjs",
   "packages/elements/custom-elements.json",
-  // The co-located element tests of 076 import the in-process driver and the scenario bodies; a repository holds
-  // them, a synthetic fixture root need not, so the entry may be absent.
+  // The co-located element tests of 076 import the in-process driver, the scenario bodies and the fixture
+  // stylesheets, and those import further helpers of packages/elements/test, gates/lib and packages/tokens/test -
+  // the closure is the directories, not a file list: a repository holds them, a synthetic fixture root holds none.
   "packages/elements/test",
+  "packages/tokens/test",
+  "packages/tokens/scripts",
+  "gates/lib",
+  "gates/types",
+  // Two raw imports reach outside packages: the repository README and the brand-mark reference SVG.
+  "README.md",
+  "specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg",
+  "packages/elements/vite.browser.config.ts",
 ];
 
 /**
