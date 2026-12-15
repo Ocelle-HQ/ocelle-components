@@ -640,7 +640,7 @@ async function removeDirWithRetry(dir: string): Promise<void> {
       return;
     } catch (error) {
       if (attempt >= 4 || (error as NodeJS.ErrnoException).code !== "ENOTEMPTY") throw error;
-      const settle = Promise.withResolvers<void>();
+      const settle = Promise.withResolvers<undefined>();
       setTimeout(settle.resolve, 200 * (attempt + 1));
       await settle.promise;
     }
