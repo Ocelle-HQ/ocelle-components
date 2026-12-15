@@ -1,0 +1,26 @@
+name: Settings color ink comparison
+on:
+  push:
+    branches: [ci/162-settings-ink]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '92f89c006088c6527bf9e881a2b2afffa6792ad6', persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "92f89c006088c6527bf9e881a2b2afffa6792ad6"
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from "node:fs";
+          import {overridesText} from "./gates/lib/plant-repo.ts";
+          const delta=JSON.parse(readFileSync("gates/plants/visual/fail-token-changed/delta.json","utf8"));
+          writeFileSync("packages/tokens/src/overrides.ts",overridesText(delta.tokens));
+          JS
+          pnpm --filter './packages/*' -r build
+          pnpm run visual:update -- --engine both --stories recipes-settings-dialog--user-opens,recipes-settings-dialog--open-landing,recipes-settings-dialog--open-detail --remove-docker-image
+          sha256sum storybook/baselines/recipes-settings-dialog--*.png
