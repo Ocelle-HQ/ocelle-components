@@ -1,0 +1,3 @@
+# Only the strict CSP suite serves the new settings-dialog.html. The unit suite imports the shared recipe.
+packages/elements/test/browser/settings-dialog.test.ts
+storybook/test/unit/browser/settings-dialog.test.ts
