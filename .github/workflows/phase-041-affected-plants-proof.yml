@@ -10,14 +10,14 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: {ref: 'f137bc85d821537a232008c9f7a73ff6df9ea012', fetch-depth: 0, persist-credentials: false}
+        with: {ref: '4baff2cbb8d989067c1621c9c5992ab2b153307a', fetch-depth: 0, persist-credentials: false}
       - uses: ./.github/actions/setup
       - name: Independently list the exact affected set
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "f137bc85d821537a232008c9f7a73ff6df9ea012"
-          pnpm run gate:plants -- --affected a3c0b349bda7d3a3a0c88fb155e4041074cbafac --list | tee "$RUNNER_TEMP/affected-list.txt"
+          test "$(git rev-parse HEAD)" = "4baff2cbb8d989067c1621c9c5992ab2b153307a"
+          pnpm run gate:plants -- --affected adcf82cb820eba8717d45f6e3113420aadbf61b4 --list | tee "$RUNNER_TEMP/affected-list.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: affected-plants-selection
@@ -30,18 +30,18 @@ jobs:
     steps:
       - run: df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: {ref: 'f137bc85d821537a232008c9f7a73ff6df9ea012', fetch-depth: 0, persist-credentials: false}
+        with: {ref: '4baff2cbb8d989067c1621c9c5992ab2b153307a', fetch-depth: 0, persist-credentials: false}
       - uses: ./.github/actions/setup
       - name: Run the exact affected Plants command
         shell: bash
         run: |
           set -uo pipefail
-          test "$(git rev-parse HEAD)" = "f137bc85d821537a232008c9f7a73ff6df9ea012" || exit 2
+          test "$(git rev-parse HEAD)" = "4baff2cbb8d989067c1621c9c5992ab2b153307a" || exit 2
           record="$RUNNER_TEMP/affected-plants"
           mkdir -p "$record"
-          printf '%s\n' 'f137bc85d821537a232008c9f7a73ff6df9ea012' > "$record/source.sha"
-          printf '%s\n' 'pnpm run gate:plants -- --affected a3c0b349bda7d3a3a0c88fb155e4041074cbafac' > "$record/command.txt"
-          pnpm run gate:plants -- --affected a3c0b349bda7d3a3a0c88fb155e4041074cbafac 2>&1 | tee "$record/output.log"
+          printf '%s\n' '4baff2cbb8d989067c1621c9c5992ab2b153307a' > "$record/source.sha"
+          printf '%s\n' 'pnpm run gate:plants -- --affected adcf82cb820eba8717d45f6e3113420aadbf61b4' > "$record/command.txt"
+          pnpm run gate:plants -- --affected adcf82cb820eba8717d45f6e3113420aadbf61b4 2>&1 | tee "$record/output.log"
           code=${PIPESTATUS[0]}
           printf '%s\n' "$code" > "$record/exit.txt"
           exit "$code"
