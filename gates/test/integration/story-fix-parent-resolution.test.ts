@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
@@ -36,16 +36,23 @@ function commit(root: string, title: string): string {
 }
 
 function copyStockTools(root: string): void {
-  const sources = git(repository, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--",
+  // The stock tools are copied from HEAD's blobs, never from the working tree: the fixture replays the committed
+  // tool code, and the checkout can legitimately carry uncommitted mission edits (the 076 orchestrator fixes in
+  // gates/lib) that must not leak into the replay. The former "working tree equals HEAD" guard refused a dirty
+  // checkout to catch exactly that leak; reading the committed bytes keeps the guarantee — the fixture's stock
+  // tools are HEAD's blobs by construction — independent of the checkout's dirt.
+  const entries = git(repository, "ls-tree", "-r", "-z", "HEAD", "--",
     "gates/bin/story-evidence.ts", "gates/lib", ".specify/scripts/bash", ".specify/extensions/story/scripts",
     config, "tooling/speckit/bin/redact-sandbox-paths.sh").split("\0").filter(Boolean);
-  for (const path of sources) {
-    const source = join(repository, path);
-    const metadata = lstatSync(source);
-    expect(metadata.isFile()).toBe(true);
-    expect(git(repository, "hash-object", "--no-filters", "--", path)).toBe(git(repository, "rev-parse", `HEAD:${path}`));
-    write(root, path, readFileSync(source));
-    chmodSync(join(root, path), metadata.mode & 0o777);
+  for (const entry of entries) {
+    const [meta, path] = entry.split("\t");
+    const [mode, type, sha] = (meta ?? "").split(" ");
+    if (type !== "blob" || (mode !== "100644" && mode !== "100755") || path === undefined || sha === undefined) {
+      throw new Error(`Unexpected stock tool tree entry: ${entry}`);
+    }
+    const bytes = execFileSync("git", ["cat-file", "blob", sha], { cwd: repository, env: fixtureEnvironment() });
+    write(root, path, bytes);
+    chmodSync(join(root, path), mode === "100755" ? 0o755 : 0o644);
   }
   // Fixture-only dependency linking leaves the copied stock command and native worker untouched.
   write(root, config, readFileSync(join(root, config), "utf8").replace(/^setup_command:.*$/m,

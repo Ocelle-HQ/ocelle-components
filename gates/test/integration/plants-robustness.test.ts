@@ -53,6 +53,8 @@ const copied = [
   pairsPath,
   // The element source of the configuration set (005 research.md R-12).
   "packages/elements/src",
+  // The architecture inventory and baseline the architecture gate reads (076 contracts/architecture-gate.md).
+  "packages/elements/architecture",
   // The Storybook workspace inputs of the configuration set (006 research.md R-16).
   ...storybookInputs,
 ];
@@ -183,7 +185,7 @@ afterEach(cleanUp);
 
 describe("contrast and brand-rules plants under neighbouring changes", () => {
   it("has the two gates' plants and the registry's", () => {
-    expect({ others: otherGates.length, plants: plantCount() }).toEqual({ others: 16, plants: 39 });
+    expect({ others: otherGates.length, plants: plantCount() }).toEqual({ others: 17, plants: 39 });
   });
 
   it.each([

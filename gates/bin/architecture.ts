@@ -1,8 +1,14 @@
-// The architecture gate scaffold (076-ands-m01-component-architecture T006; contracts/architecture-gate.md):
+// The architecture gate (076-ands-m01-component-architecture T006; contracts/architecture-gate.md):
 // rules R1–R8 checked against `packages/elements/architecture/inventory.json` and the frozen declaration-surface
-// baseline `packages/elements/architecture/public-api-baseline.json`, under the 0/1/2 exit contract. Unregistered
-// in gates/gates.json until Phase 4: the gate is red on the unmigrated tree by design (T006 makes the T003 red
-// suite green against its synthetic fixture, which is a tree the gate can pass).
+// baseline `packages/elements/architecture/public-api-baseline.json`, under the 0/1/2 exit contract.
+//
+// The edge model is the inventory's: the dependency edges of R2–R5 are the static imports of each element module
+// (`src/components/<layer>/<tag>/<tag>.ts`), the same edges the inventory generator records; a bare (side-effect)
+// import is a registration edge, exempt from R3's direction rule and declared under R5 (research.md R-04 lists
+// registration among the legitimate kinds). Co-located tests and stories are test infrastructure outside the
+// architecture graph (research.md R-09; the generator records no edge of theirs). The inventory's `imports`
+// identities are the generator's: an element-module target by its tag, every other target by its src-relative
+// path, and a side-effect import of an element module by the `registration` kind.
 //
 // What the gate does not prove (issue #151, contracts/architecture-gate.md): static imports, re-exports,
 // side-effect imports and declared composition edges. Runtime-only composition, dynamic tag creation and
@@ -20,6 +26,8 @@ const baselinePath = "packages/elements/architecture/public-api-baseline.json";
 const srcRoot = "packages/elements/src";
 /** Layer names in dependency order: atoms never import a higher layer (R3). */
 const layers = ["atoms", "molecules", "organisms", "templates"] as const;
+/** The generator's element-module file name pattern (packages/elements/scripts/inventory.ts). */
+const elementPattern = /^ocelle-[\w-]+\.ts$/;
 
 interface ImportRecord {
   readonly kind: string;
@@ -47,22 +55,31 @@ interface Inventory {
   readonly unowned?: readonly unknown[];
 }
 
+/** One baseline entry: its pre-migration flat module path, its element class and its public types (T005, R-05). */
 interface BaselineModule {
   readonly module?: string;
-  readonly members?: readonly string[];
+  readonly publicTypes?: readonly string[];
 }
 
-/** A resolved relative import: the importer file and its target, both repo-relative slash paths. */
+/** A relative specifier of a source: its text and whether it is a bare (side-effect) import. */
+interface Specifier {
+  readonly text: string;
+  readonly sideEffect: boolean;
+}
+
+/** A resolved relative import: the importer file, its target and its side-effect flag, repo-relative slash paths. */
 interface ScanEdge {
   readonly from: string;
   readonly target: string;
+  readonly sideEffect: boolean;
 }
 
-/** A cross-component edge under analysis: importer file, source tag and target tag. */
+/** A cross-component edge under analysis: importer file, source tag, target tag and side-effect flag. */
 interface ComponentEdge {
   readonly from: string;
   readonly srcTag: string;
   readonly targetTag: string;
+  readonly sideEffect: boolean;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -80,32 +97,38 @@ function asStringArray(value: unknown): readonly string[] | undefined {
 /** Every file under `dir`, sorted; `dir` must exist. */
 function walkFiles(dir: string): readonly string[] {
   const out: string[] = [];
-  const visit = (current: string): void => {
-    for (const entry of readdirSync(current, { withFileTypes: true })) {
+  const walk = (current: string): void => {
+    for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
       const path = join(current, entry.name);
-      if (entry.isDirectory()) visit(path);
-      else out.push(path);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.isFile()) out.push(path);
     }
   };
-  visit(dir);
-  return out.sort();
+  walk(dir);
+  return out;
 }
 
-/** The relative specifiers of every static import, re-export and side-effect import in a source file. */
-function specifiers(text: string): readonly string[] {
+/**
+ * The relative import and re-export specifiers of a source, in source order, each with its side-effect flag: a
+ * bare import (no import clause, no `from`) is a side-effect import (the generator's rule, mirrored).
+ */
+function specifiers(text: string): readonly Specifier[] {
   const pattern = /(?:\bimport|\bexport)\s*(?:type\s*)?(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)?\s*(?:from\s*)?["']([^"']+)["']/g;
-  const out: string[] = [];
+  const out: Specifier[] = [];
   for (const match of text.matchAll(pattern)) {
     const spec = match[1];
-    if (spec?.startsWith(".")) out.push(spec);
+    const whole = match[0];
+    if (spec?.startsWith(".") && whole !== undefined) {
+      out.push({ text: spec, sideEffect: !/\bfrom\b/.test(whole) && !whole.includes("{") && !whole.includes("*") });
+    }
   }
   return out;
 }
 
-/** The export member names of a barrel file: named re-exports plus local `export const/…/class` declarations. */
+/** The export member names of a barrel file: named re-exports (value and type) plus local `export const/…/class` declarations. */
 function barrelExports(text: string): readonly string[] {
   const names = new Set<string>();
-  for (const match of text.matchAll(/export\s*\{([^}]*)\}/g)) {
+  for (const match of text.matchAll(/export\s+(?:type\s+)?\{([^}]*)\}/g)) {
     for (const part of (match[1] ?? "").split(",")) {
       const name = part.trim().split(/\s+as\s+/).pop()?.trim();
       if (name !== undefined && name !== "") names.add(name);
@@ -151,19 +174,25 @@ function classifySpecifier(spec: string): string | undefined {
   return undefined;
 }
 
-/** The sorted `kind:target` records of the architecture edges a set of files makes outside their own directory. */
-function scanImports(files: readonly string[], ownDir: string): readonly string[] {
-  const out = new Set<string>();
-  const own = ownDir.startsWith("src/") ? ownDir.slice("src/".length) : ownDir;
-  for (const file of files) {
-    for (const spec of specifiers(readFileSync(file, "utf8"))) {
-      const target = classifySpecifier(spec);
-      if (target === undefined) continue;
-      if (own !== "" && (target === own || target.startsWith(`${own}/`))) continue;
-      out.add(`implementation:${target}`);
-    }
+/**
+ * The src-relative normalized target of a relative specifier of `srcRelative` (a src-relative path), or undefined
+ * when it escapes `src/` — the generator's resolution, which the inventory's identities and consumers are built on.
+ */
+function resolveTarget(srcRelative: string, text: string): string | undefined {
+  const parts = srcRelative.split("/").slice(0, -1);
+  for (const segment of text.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") parts.pop();
+    else parts.push(segment);
   }
-  return [...out].sort();
+  const target = parts.join("/");
+  if (target === "" || target === ".." || target.startsWith("../")) return undefined;
+  return target;
+}
+
+/** The element tag of an element module's file name (the generator's identity of an element-module target). */
+function tagOf(file: string): string {
+  return basename(file).replace(/\.ts$/, "");
 }
 
 export function run(argv: readonly string[], io: Io): number {
@@ -211,10 +240,10 @@ export function run(argv: readonly string[], io: Io): number {
   const importsOf = new Map<string, readonly ScanEdge[]>();
   for (const file of sourceFiles) {
     const edges: ScanEdge[] = [];
-    for (const spec of specifiers(readFileSync(file, "utf8"))) {
-      const target = classifySpecifier(spec);
+    for (const { text, sideEffect } of specifiers(readFileSync(file, "utf8"))) {
+      const target = classifySpecifier(text);
       if (target === undefined) continue;
-      edges.push({ from: rel(file), target });
+      edges.push({ from: rel(file), target, sideEffect });
     }
     importsOf.set(file, edges);
   }
@@ -250,23 +279,29 @@ export function run(argv: readonly string[], io: Io): number {
     }
   }
 
-  // R2 private-import: an import resolving into another component's directory that is not that
-  // component's barrel `index.ts`.
-  for (const record of records) {
+  /** The element module of a record's directory: the one file whose imports are the inventory's edge model. */
+  const elementModule = (record: ElementRecord): string | undefined => {
     const tag = record.tag;
     const dir = record.dir;
-    if (tag === undefined || dir === undefined) continue;
-    const ownFiles = walkFiles(join(root, "packages/elements", dir));
-    for (const file of ownFiles) {
-      for (const edge of importsOf.get(file) ?? []) {
-        const target = componentOf(edge.target);
-        if (target === undefined || target.tag === tag || target.barrel) continue;
-        finding(
-          edge.from,
-          "private-import",
-          `${tag} imports ${target.tag}'s private module ${repoRel(edge.target)}`,
-        );
-      }
+    if (tag === undefined || dir === undefined) return undefined;
+    const file = join(root, "packages/elements", dir, `${tag}.ts`);
+    return existsSync(file) ? file : undefined;
+  };
+
+  // R2 private-import: an element module importing another component's directory through a path that is not
+  // that component's barrel `index.ts`.
+  for (const record of records) {
+    const tag = record.tag;
+    const module = elementModule(record);
+    if (tag === undefined || module === undefined) continue;
+    for (const edge of importsOf.get(module) ?? []) {
+      const target = componentOf(edge.target);
+      if (target === undefined || target.tag === tag || target.barrel) continue;
+      finding(
+        edge.from,
+        "private-import",
+        `${tag} imports ${target.tag}'s private module ${repoRel(edge.target)}`,
+      );
     }
   }
 
@@ -283,25 +318,26 @@ export function run(argv: readonly string[], io: Io): number {
   };
   for (const record of records) {
     const tag = record.tag;
-    const dir = record.dir;
-    if (tag === undefined || dir === undefined) continue;
-    for (const file of walkFiles(join(root, "packages/elements", dir))) {
-      for (const edge of importsOf.get(file) ?? []) {
-        const target = componentOf(edge.target);
-        if (target === undefined || target.tag === tag) continue;
-        const key = `${edge.from}→${target.tag}`;
-        if (seenEdges.has(key)) continue;
-        seenEdges.add(key);
-        componentEdges.push({ from: edge.from, srcTag: tag, targetTag: target.tag });
-      }
+    const module = elementModule(record);
+    if (tag === undefined || module === undefined) continue;
+    for (const edge of importsOf.get(module) ?? []) {
+      const target = componentOf(edge.target);
+      if (target === undefined || target.tag === tag) continue;
+      const key = `${edge.from}→${target.tag}`;
+      if (seenEdges.has(key)) continue;
+      seenEdges.add(key);
+      componentEdges.push({ from: edge.from, srcTag: tag, targetTag: target.tag, sideEffect: edge.sideEffect });
     }
   }
 
-  // R3 layer-direction: an implementation/registration edge flowing upward. Upward edges are reported here
-  // and excluded from R4's cycle graph: the illegal edge is already named, and the cycle check runs on the
-  // legal (downward or same-layer) structure (the R3 test's atom↔molecule pair must fire R3 alone).
+  // R3 layer-direction: an implementation edge flowing upward. A side-effect (registration) import is exempt
+  // from the direction rule — it is a declaration-surface edge (R5), not an implementation dependency (R-04).
+  // Upward edges are reported here and excluded from R4's cycle graph: the illegal edge is already named, and
+  // the cycle check runs on the legal (downward or same-layer) structure (the R3 test's atom↔molecule pair must
+  // fire R3 alone).
   const upward = new Set<string>();
   for (const edge of componentEdges) {
+    if (edge.sideEffect) continue;
     const from = layerIndex(edge.srcTag);
     const to = layerIndex(edge.targetTag);
     const srcLayer = layerOf.get(edge.srcTag);
@@ -333,16 +369,14 @@ export function run(argv: readonly string[], io: Io): number {
       addGraphEdge(srcRel, target.tag);
     }
   }
-  // Component → shared edges and shared → component edges join the graph; shared → component edges are also
+  // Element-module → shared edges and shared → component edges join the graph; shared → component edges are also
   // R6 findings, but a cycle through them is reported once by each rule that owns its half.
   for (const record of records) {
     const tag = record.tag;
-    const dir = record.dir;
-    if (tag === undefined || dir === undefined) continue;
-    for (const file of walkFiles(join(root, "packages/elements", dir))) {
-      for (const edge of importsOf.get(file) ?? []) {
-        if (edge.target.startsWith("shared/")) addGraphEdge(tag, edge.target);
-      }
+    const module = elementModule(record);
+    if (tag === undefined || module === undefined) continue;
+    for (const edge of importsOf.get(module) ?? []) {
+      if (edge.target.startsWith("shared/")) addGraphEdge(tag, edge.target);
     }
   }
   const nodes = [...new Set([...records.map((record) => record.tag).filter((tag): tag is string => tag !== undefined), ...sharedRel.values()])].sort();
@@ -406,7 +440,8 @@ export function run(argv: readonly string[], io: Io): number {
     }
   }
 
-  // R7 barrel: each barrel's export set equals the CEM class plus the frozen baseline's public members.
+  // R7 barrel: each barrel's export set equals the CEM class plus the frozen baseline's public types, read at the
+  // baseline's pre-migration flat module path `src/<tag>.ts` (T005 records entry modules under their flat paths).
   for (const record of records) {
     const tag = record.tag;
     const dir = record.dir;
@@ -415,9 +450,8 @@ export function run(argv: readonly string[], io: Io): number {
     if (!existsSync(indexFile)) continue;
     const expected = new Set<string>([cemClass(tag)]);
     for (const module of baselineModules) {
-      const modulePath = asString(module.module);
-      if (!modulePath?.startsWith(`${dir}/`)) continue;
-      for (const member of asStringArray(module.members) ?? []) expected.add(member);
+      if (asString(module.module) !== `src/${tag}.ts`) continue;
+      for (const member of asStringArray(module.publicTypes) ?? []) expected.add(member);
     }
     const actual = new Set(barrelExports(readFileSync(indexFile, "utf8")));
     const differing = [...new Set([...expected, ...actual])].filter((name) => !expected.has(name) || !actual.has(name)).sort();
@@ -426,7 +460,9 @@ export function run(argv: readonly string[], io: Io): number {
     }
   }
 
-  // R8 inventory: completeness and consistency of the inventory against the tree and a fresh source scan.
+  // R8 inventory: completeness and consistency of the inventory against the tree and a fresh source scan, on the
+  // generator's edge model (the element module's imports, element-module targets by tag and side-effect imports
+  // of element modules as `registration`).
   const inventoryFinding = (message: string): void => { finding(inventoryPath, "inventory", message); };
   const seenTags = new Set<string>();
   for (const record of records) {
@@ -461,11 +497,29 @@ export function run(argv: readonly string[], io: Io): number {
         inventoryFinding(`stale record for ${tag}: owned file ${owned} does not exist`);
       }
     }
-    const ownFiles = walkFiles(join(root, "packages/elements", dir));
+    const module = elementModule(record);
+    const freshEdges = new Set<string>();
+    if (module !== undefined) {
+      const srcRelative = relative(srcDir, module).split("\\").join("/");
+      for (const { text, sideEffect } of specifiers(readFileSync(module, "utf8"))) {
+        if (!text.startsWith(".")) continue;
+        const target = resolveTarget(srcRelative, text);
+        if (target === undefined) continue;
+        const isElement = elementPattern.test(basename(target)) && existsSync(join(srcDir, target));
+        const identity = isElement ? tagOf(target) : target;
+        freshEdges.add(`${sideEffect && isElement ? "registration" : "implementation"}:${identity}`);
+      }
+    }
+    const byTargetThenKind = (a: string, b: string): number => {
+      const aTarget = a.slice(a.indexOf(":") + 1);
+      const bTarget = b.slice(b.indexOf(":") + 1);
+      return aTarget === bTarget ? (a === b ? 0 : a < b ? -1 : 1) : aTarget < bTarget ? -1 : 1;
+    };
+    const fresh = [...freshEdges].sort(byTargetThenKind);
     const scanned = (record.imports ?? [])
-      .map((importRecord) => `${asString(importRecord.kind) ?? ""}:${asString(importRecord.target) ?? ""}`)
-      .sort();
-    const fresh = scanImports(ownFiles, dir);
+      .map((importRecord) => ({ kind: asString(importRecord.kind) ?? "", target: asString(importRecord.target) ?? "" }))
+      .sort((a, b) => (a.target === b.target ? (a.kind === b.kind ? 0 : a.kind < b.kind ? -1 : 1) : a.target < b.target ? -1 : 1))
+      .map(({ kind, target }) => `${kind}:${target}`);
     if (JSON.stringify(scanned) !== JSON.stringify(fresh)) {
       inventoryFinding(`stale record for ${tag}: imports disagree with the source scan`);
     }
@@ -485,11 +539,18 @@ export function run(argv: readonly string[], io: Io): number {
       inventoryFinding("stale record: a shared record has no path or consumers");
       continue;
     }
-    const fresh = [...tags].filter((tag) => {
-      const record = records.find((candidate) => candidate.tag === tag);
-      return (scanImports(record?.dir !== undefined ? walkFiles(join(root, "packages/elements", record.dir ?? "")) : [], record?.dir ?? "")).includes(`implementation:${path.startsWith("src/") ? path.slice("src/".length) : path}`);
-    }).sort();
-    if (JSON.stringify([...consumers].sort()) !== JSON.stringify(fresh)) {
+    const sharedTarget = path.startsWith("src/") ? path.slice("src/".length) : path;
+    const fresh = new Set<string>();
+    for (const file of sourceFiles) {
+      const srcRelative = relative(srcDir, file).split("\\").join("/");
+      const identity = elementPattern.test(basename(srcRelative)) ? tagOf(srcRelative) : srcRelative;
+      for (const { text } of specifiers(readFileSync(file, "utf8"))) {
+        if (!text.startsWith(".")) continue;
+        const target = resolveTarget(srcRelative, text);
+        if (target !== undefined && target === sharedTarget) fresh.add(identity);
+      }
+    }
+    if (JSON.stringify([...consumers].sort()) !== JSON.stringify([...fresh].sort())) {
       inventoryFinding(`stale record: shared ${path} consumers disagree with the source scan`);
     }
   }

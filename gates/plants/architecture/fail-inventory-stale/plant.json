@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "The committed inventory recording an import target the source no longer has (R8): a stale record, never a silent pass.",
+  "findings": [
+    {
+      "location": "packages/elements/architecture/inventory.json",
+      "rule": "inventory",
+      "message": "stale record for ocelle-button: imports disagree with the source scan"
+    }
+  ]
+}

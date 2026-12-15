@@ -54,6 +54,9 @@ const copied = [
   "packages/tokens/contrast/pairs.json",
   // The element source of the configuration set (005 research.md R-12).
   "packages/elements/src",
+  // The architecture inventory of the configuration set (076 contracts/architecture-gate.md): the plant repository
+  // builder requires it in the root, so the temporary root copies it too.
+  "packages/elements/architecture",
   // The Storybook workspace inputs of the configuration set (006 research.md R-16).
   ...storybookInputs,
 ];
@@ -454,7 +457,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
       .replace("## Required checks", "## Required checks <!-- heading note -->")
       .replace("`pnpm run gate:typecheck` | |", "`pnpm run gate:typecheck` <!-- job note --> | |");
     write(path, commented);
-    expect(await verdict()).toEqual({ code: 0, stdout: [`plants: ${String(count)} plants of 18 gates and the registry judged, every plant as expected`], stderr: [] });
+    expect(await verdict()).toEqual({ code: 0, stdout: [`plants: ${String(count)} plants of 19 gates and the registry judged, every plant as expected`], stderr: [] });
   }, timeout);
 
   it.each([
@@ -496,7 +499,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
       .replace("| --- | --- | --- | --- |", "  | :--- | ---: | :---: | --- |\t")
       .replace("`pnpm run gate:typecheck` | |", "`pnpm run gate:typecheck` | <em>descriptive note</em> <!-- cell note --> |");
     write(path, visible);
-    expect(await verdict()).toEqual({ code: 0, stdout: [`plants: ${String(count)} plants of 18 gates and the registry judged, every plant as expected`], stderr: [] });
+    expect(await verdict()).toEqual({ code: 0, stdout: [`plants: ${String(count)} plants of 19 gates and the registry judged, every plant as expected`], stderr: [] });
   }, timeout);
 
   it("--verdict uses visible inventory with comments, examples, quoted names and escaped descriptions", async () => {
@@ -504,13 +507,13 @@ describe("plant job (gates/bin/plants.ts)", () => {
     const path = join(root, contractPath);
     const example = "## Helper jobs\nGate IDs: +3\n| fake | table |\n| --- | --- |";
     const visible = readFileSync(path, "utf8")
-      .replace("Gate IDs: 18", `<!--\n${example}\n-->\n\n\`\`\`md\n${example}\n<!-- literal inside the fence\n\`\`\`\n\n    ${example.replaceAll("\n", "\n    ")}\n\nGate IDs: 18`)
+      .replace("Gate IDs: 19", `<!--\n${example}\n-->\n\n\`\`\`md\n${example}\n<!-- literal inside the fence\n\`\`\`\n\n    ${example.replaceAll("\n", "\n    ")}\n\nGate IDs: 19`)
       .replace("`pnpm run gate:typecheck` | |", "`pnpm run gate:typecheck` | callable `inputs.base \\|\\| github.event.pull_request.base.sha` and \\<!-- literal marker |")
       .replaceAll("\n", "\r\n");
     write(path, visible);
     const workflow = join(root, workflowPath);
     write(workflow, readFileSync(workflow, "utf8").replace("    name: Typecheck", '    name: "Typecheck" # exact spelling').replace("    name: Code lint", "    'name': 'Code lint'"));
-    expect(await verdict()).toEqual({ code: 0, stdout: [`plants: ${String(count)} plants of 18 gates and the registry judged, every plant as expected`], stderr: [] });
+    expect(await verdict()).toEqual({ code: 0, stdout: [`plants: ${String(count)} plants of 19 gates and the registry judged, every plant as expected`], stderr: [] });
   }, timeout);
 
   it("--verdict exits 2 when the required live contract cannot be read", async () => {
@@ -538,14 +541,16 @@ describe("plant job (gates/bin/plants.ts)", () => {
     const run = () => runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD"], { cwd: root, env: baseEnv() });
     const control = await run();
     expect({ code: control.code, last: control.stdout.at(-1), times: times(control.stderr) }).toEqual({
-      code: 1, last: "plants: 50 problems in 1 plant (affected since HEAD; not the Plants check)", times: [`note: plant time: plants/${name}: <s> s`],
+      // 076 (#151) registers the architecture gate and the fixture root holds no plants for it, so its three
+      // missing-plant findings join the other gates' (50 became 53).
+      code: 1, last: "plants: 53 problems in 1 plant (affected since HEAD; not the Plants check)", times: [`note: plant time: plants/${name}: <s> s`],
     });
     if (kind === "directory") mkdirSync(override);
     else symlinkSync("missing-contract.md", override);
     const ran = await run();
     expect({ code: ran.code, stdout: ran.stdout, times: times(ran.stderr) }).toEqual({
       code: 1,
-      stdout: [...control.stdout.slice(0, -1), `${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${folder}/ci-checks.md cannot be read)`, "plants: 51 problems in 1 plant (affected since HEAD; not the Plants check)"],
+      stdout: [...control.stdout.slice(0, -1), `${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${folder}/ci-checks.md cannot be read)`, "plants: 54 problems in 1 plant (affected since HEAD; not the Plants check)"],
       times: [`note: plant time: plants/${name}: <s> s`],
     });
   }, timeout);
@@ -576,7 +581,8 @@ describe("plant job (gates/bin/plants.ts)", () => {
           ...missing("visual", []),
           ...missing("axe", []),
           ...missing("sandbox-paths", []),
-          "plants: 50 problems in 6 plants",
+          ...missing("architecture", []),
+          "plants: 53 problems in 6 plants",
         ],
         stderr: rootPlants.map((plant) => `note: plant time: ${plant}: <s> s`),
       });
@@ -665,7 +671,8 @@ describe("plant job (gates/bin/plants.ts)", () => {
           ...missing("visual", []),
           ...missing("axe", []),
           ...missing("sandbox-paths", []),
-          "plants: 50 problems in 1 plant (affected since HEAD; not the Plants check)",
+          ...missing("architecture", []),
+          "plants: 53 problems in 1 plant (affected since HEAD; not the Plants check)",
         ],
         stderr: [`note: affected: config-copies/pass-equal-copies, by ${plant}`, "note: plant time: config-copies/pass-equal-copies: <s> s"],
       });
@@ -714,7 +721,8 @@ describe("plant job (gates/bin/plants.ts)", () => {
           ...missing("visual", []),
           ...missing("axe", []),
           ...missing("sandbox-paths", []),
-          "plants: 50 problems in 2 plants (affected since HEAD; not the Plants check)",
+          ...missing("architecture", []),
+          "plants: 53 problems in 2 plants (affected since HEAD; not the Plants check)",
         ],
         notes: [`note: affected: mutation/error-unresolvable-base, by ${String(untracked[0])}`, `note: affected: signoff/fail-no-trailer, by ${String(untracked[1])}`],
         times: ["note: plant time: mutation/error-unresolvable-base: <s> s", "note: plant time: signoff/fail-no-trailer: <s> s"],
@@ -742,7 +750,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
       expect({ code: ran.code, first: ran.stdout[0], last: ran.stdout.at(-1), stderr: ran.stderr }).toEqual({
         code: 1,
         first: expect.stringMatching(/^specs\/001-repository-foundation\/contracts\/ci-checks\.md: plants: invalid-ci-contract: /) as unknown,
-        last: "plants: 51 problems in 0 plants (affected since HEAD; not the Plants check)",
+        last: "plants: 54 problems in 0 plants (affected since HEAD; not the Plants check)",
         stderr: ["fail-gate-without-entry", "pass-matching"].map((name) => `note: affected: plants/${name}, by ${contractPath}`),
       });
     },
@@ -829,7 +837,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
       write(path, source.replaceAll("\n", ending));
       expect(await verdict()).toEqual({
         code: 0,
-        stdout: [`plants: ${String(count)} plants of 18 gates and the registry judged, every plant as expected`],
+        stdout: [`plants: ${String(count)} plants of 19 gates and the registry judged, every plant as expected`],
         stderr: [],
       });
 

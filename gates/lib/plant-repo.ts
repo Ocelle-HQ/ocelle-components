@@ -62,11 +62,12 @@ const tokenFiles = [
 ];
 
 /**
- * The element files the manifest gate and the element plants read (005 research.md R-12): the element source, the
- * manifest script, its analyzer configuration and the committed manifest. The last three land with the manifest
- * generator (005 phase 2) and may be absent until then.
+ * The element files the manifest and architecture gates and the element plants read (005 research.md R-12,
+ * 076 contracts/architecture-gate.md): the element source, the architecture inventory and declaration-surface
+ * baseline, the manifest script, its analyzer configuration and the committed manifest. The last three land with
+ * the manifest generator (005 phase 2) and may be absent until then.
  */
-const elementFiles = ["packages/elements/src"];
+const elementFiles = ["packages/elements/src", "packages/elements/architecture"];
 const optionalElementFiles = [
   "packages/elements/scripts/manifest.ts",
   "packages/elements/custom-elements-manifest.config.mjs",
@@ -245,6 +246,11 @@ export interface Delta {
    * breaking plant break-missing (005 research.md R-06, R-12): closed, its one value is "absent".
    */
   readonly manifest?: "absent";
+  /**
+   * Removes the committed architecture inventory, which the configuration set copies, for the architecture gate's
+   * error plant error-missing-inventory (076 contracts/architecture-gate.md): closed, its one value is "absent".
+   */
+  readonly inventory?: "absent";
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -268,7 +274,7 @@ function isPairChange(value: unknown): boolean {
   return "set" in value ? isObject(value.set) && !("remove" in value) : value.remove === true;
 }
 
-const deltaKeys = new Set(["tokens", "pairs", "pairsList", "generator", "manifest", "exceptions", "baselines"]);
+const deltaKeys = new Set(["tokens", "pairs", "pairsList", "generator", "manifest", "inventory", "exceptions", "baselines"]);
 const baselineEdits = ["one-pixel", "reencode", "remove"];
 
 /** Whether a value is one baseline edit: exactly a non-empty `file` and a known `edit`. */
@@ -288,7 +294,7 @@ export function parseDelta(text: string): Delta {
   if (!isObject(value)) throw new Error("delta.json is not an object");
   const unknown = Object.keys(value).find((key) => !deltaKeys.has(key));
   if (unknown !== undefined) throw new Error(`delta.json: unknown key ${unknown}`);
-  const { tokens, pairs, pairsList, generator, manifest } = value;
+  const { tokens, pairs, pairsList, generator, manifest, inventory } = value;
   if (tokens !== undefined) {
     if (!Array.isArray(tokens)) throw new Error("delta.json: tokens must be a list of token overrides");
     const bad = tokens.findIndex((item) => !isTokenOverride(item));
@@ -305,6 +311,7 @@ export function parseDelta(text: string): Delta {
   if (pairs !== undefined && pairsList !== undefined) throw new Error("delta.json: pairs and pairsList exclude each other");
   if (generator !== undefined && generator !== "wrapped") throw new Error('delta.json: generator must be "wrapped"');
   if (manifest !== undefined && manifest !== "absent") throw new Error('delta.json: manifest must be "absent"');
+  if (inventory !== undefined && inventory !== "absent") throw new Error('delta.json: inventory must be "absent"');
   if (value.exceptions !== undefined && value.exceptions !== "repository") throw new Error('delta.json: exceptions must be "repository"');
   const { baselines } = value;
   if (baselines !== undefined) {
@@ -326,6 +333,7 @@ const pairsFile = "packages/tokens/contrast/pairs.json";
 const exceptionsFile = "storybook/a11y-exceptions.json";
 const baselinesDir = "storybook/baselines";
 const manifestFile = "packages/elements/custom-elements.json";
+const inventoryFile = "packages/elements/architecture/inventory.json";
 
 /** The problems of a plant's tree/ (paths relative to it) against its delta: files a plant changes only by delta. */
 export function treeProblems(treePaths: readonly string[], delta: Delta | undefined, repositoryBaselines: readonly string[]): string[] {
@@ -347,6 +355,7 @@ export function treeProblems(treePaths: readonly string[], delta: Delta | undefi
     if (!repositoryBaselines.includes(file)) problems.push(`delta.json baselines: ${file} is not a repository baseline`);
   }
   if (holds.has(manifestFile) && delta?.manifest === "absent") problems.push(`tree/ holds ${manifestFile} and delta.json removes it with manifest "absent"`);
+  if (holds.has(inventoryFile) && delta?.inventory === "absent") problems.push(`tree/ holds ${inventoryFile} and delta.json removes it with inventory "absent"`);
   return problems;
 }
 
@@ -549,6 +558,8 @@ async function readDelta(plant: string, repositoryBaselines: readonly string[]):
 async function applyDelta(delta: Delta, into: string): Promise<void> {
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts 'removes the committed manifest for manifest "absent", and keeps it without the part'
   if (delta.manifest === "absent") await rm(join(into, manifestFile), { force: true });
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts 'removes the committed architecture inventory for inventory "absent", and keeps it without the part'
+  if (delta.inventory === "absent") await rm(join(into, inventoryFile), { force: true });
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "moves the real generator to generate.real.ts and places the plant's wrapper for generator wrapped (and not without a delta)"
   if (delta.generator === "wrapped") checkWrapper(await readFile(join(into, generatorFile), "utf8"));
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "writes the delta's token overrides as overrides.ts and applies its pair changes by key, one entry per line"

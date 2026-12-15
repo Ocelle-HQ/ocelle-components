@@ -42,6 +42,8 @@ export const fr020: readonly string[] = [
   "axe",
   // op 023 (#60): the sandbox-paths gate.
   "sandbox-paths",
+  // 076 (#151): the architecture gate.
+  "architecture",
 ];
 
 /** The id of the plant job in ci.yml; it is not a gate. */

@@ -1,5 +1,5 @@
 {
-  "base": "a123a2f96be0d8cf3bb66ab351f4ac785401c3e6",
+  "base": "67c5c377d740e0f69702d5c519d5df348245b189",
   "elements": [
     {
       "ambiguous": null,
@@ -474,7 +474,13 @@
     {
       "ambiguous": null,
       "composition": [],
-      "declaredEdges": [],
+      "declaredEdges": [
+        {
+          "justification": "The dialog close control registers ocelle-icon through an atoms-barrel import.",
+          "kind": "registration",
+          "target": "ocelle-icon"
+        }
+      ],
       "dir": "src/components/organisms/ocelle-dialog",
       "imports": [
         {
@@ -551,7 +557,13 @@
     {
       "ambiguous": null,
       "composition": [],
-      "declaredEdges": [],
+      "declaredEdges": [
+        {
+          "justification": "The drawer close control registers ocelle-icon through an atoms-barrel import.",
+          "kind": "registration",
+          "target": "ocelle-icon"
+        }
+      ],
       "dir": "src/components/organisms/ocelle-drawer",
       "imports": [
         {

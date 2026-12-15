@@ -100,7 +100,7 @@ it.each<readonly [line: string, description: string]>([
   ["\tGate IDs: 999", "a tab"],
   ["  \tGate IDs: 999", "spaces followed by a tab"],
 ] as const)("keeps an indented count out of the live inventory with %s (%s)", (line) => {
-  expect(check(contract.replace("Gate IDs: 18", `${line}\n\nGate IDs: 18`))).toEqual([]);
+  expect(check(contract.replace("Gate IDs: 19", `${line}\n\nGate IDs: 19`))).toEqual([]);
 });
 
 it.each([
@@ -142,18 +142,18 @@ it("keeps subsequent comments active after equal-length inline code and inert af
 });
 
 it.each([
-  { token: "\t 18", finding: [] },
-  { token: " 123", finding: [{ location: { path: ciContractPath }, gate: "plants", rule: "contract-gate-count", message: "Gate IDs is 123, expected 18" }] },
-  { token: " 0", finding: [{ location: { path: ciContractPath }, gate: "plants", rule: "contract-gate-count", message: "Gate IDs is 0, expected 18" }] },
+  { token: "\t 19", finding: [] },
+  { token: " 123", finding: [{ location: { path: ciContractPath }, gate: "plants", rule: "contract-gate-count", message: "Gate IDs is 123, expected 19" }] },
+  { token: " 0", finding: [{ location: { path: ciContractPath }, gate: "plants", rule: "contract-gate-count", message: "Gate IDs is 0, expected 19" }] },
   ...[" +18", " -18", "018", " 018", "\u00a0 18", " prefix 18", " 18 extra", " 9007199254740992"].map((token) => ({
     token, finding: invalid("Gate IDs must appear once before the table as a canonical nonnegative decimal integer"),
   })),
 ])("checks the exact spelling and value of a gate count with token $token", ({ token, finding }) => {
-  expect(check(contract.replace("Gate IDs: 18", `Gate IDs:${token}`))).toEqual(finding);
+  expect(check(contract.replace("Gate IDs: 19", `Gate IDs:${token}`))).toEqual(finding);
 });
 
 it("requires the count before the visible canonical table", () => {
-  const edited = contract.replace("Gate IDs: 18\n", "").replace(section, `Gate IDs: 18\n\n${section}`);
+  const edited = contract.replace("Gate IDs: 19\n", "").replace(section, `Gate IDs: 18\n\n${section}`);
   expect(check(edited)).toEqual(invalid("Gate IDs must appear once before the table as a canonical nonnegative decimal integer"));
 });
 
@@ -198,7 +198,7 @@ it.each(["", "**Typecheck**", "Typecheck\tname"])("requires a nonempty plain-tex
 
 it("keeps separate syntax diagnostics for the two inventory tables and supports CRLF", () => {
   expect(check(contract.replaceAll("\n", "\r\n"))).toEqual([]);
-  expect(check(contract.replace("Gate IDs: 18", "Gate IDs:\r18"))).toEqual(invalid("CI contract contains a bare carriage return. Use LF or CRLF"));
+  expect(check(contract.replace("Gate IDs: 19", "Gate IDs:\r18"))).toEqual(invalid("CI contract contains a bare carriage return. Use LF or CRLF"));
   expect(check(contract.replace(requiredHeader, "| Different | Job id | Job runs | Checkout and limits |"))).toEqual(invalid("Required checks has no matching table header"));
   expect(check(contract.replace("| Job id | Runs | Checkout and limits |", "| Different | Runs | Checkout and limits |"))).toEqual(invalid("Helper jobs has no matching table header"));
   expect(check(contract.replace("`mutation-plan`", "prefix `mutation-plan`"))).toEqual(invalid("Helper jobs table row must contain one backtick-delimited workflow job ID"));

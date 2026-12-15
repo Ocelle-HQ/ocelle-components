@@ -13,7 +13,8 @@
 // the inventory; a reference to a source that is not there rejects the generator. publicMembers are the CEM's
 // `js` exports of the element's module merged with the committed declaration-surface baseline's class and public
 // types (architecture/public-api-baseline.json, T005; absent until it is generated, the CEM alone). declaredEdges
-// and composition are authored through this script's authoring mode (R-04) and are empty until then; hand-editing
+// and composition are the authored fields (R-04): regeneration carries them over from the previous inventory per
+// tag, so authored declarations survive; they are empty on a fresh scan. Hand-editing
 // generated facts is a review finding. `node packages/elements/scripts/inventory.ts` (the package's
 // `architecture:inventory` script) writes the file; the architecture gate (T006) regenerates the same into memory and compares (R8: a
 // stale inventory is a finding, never a silent pass).
@@ -38,7 +39,7 @@ interface Classification {
   readonly ambiguous?: string;
 }
 
-/** One row per Component (data-model.md § InventoryEntry); the authored fields (`declaredEdges`, `composition`, `ambiguous`) are empty until the authoring mode lands. */
+/** One row per Component (data-model.md § InventoryEntry); the authored fields (`declaredEdges`, `composition`, `ambiguous`) are carried over from the previous inventory until the authoring mode lands. */
 export interface ElementEntry {
   readonly tag: string;
   readonly layer: Layer;
@@ -237,6 +238,23 @@ function specifiers(text: string): Specifier[] {
   return found;
 }
 
+/** The declared edges the previous inventory authored per tag, carried over on regeneration (R-04). */
+function priorDeclaredEdges(root: string): ReadonlyMap<string, readonly unknown[]> {
+  const file = join(root, inventoryFile);
+  if (!existsSync(file)) return new Map();
+  const prior: unknown = JSON.parse(readFileSync(file, "utf8"));
+  const out = new Map<string, readonly unknown[]>();
+  if (isObject(prior) && Array.isArray(prior.elements)) {
+    for (const element of prior.elements) {
+      if (!isObject(element)) continue;
+      const tag = element.tag;
+      const declared = element.declaredEdges;
+      if (typeof tag === "string" && Array.isArray(declared) && declared.length > 0) out.set(tag, declared);
+    }
+  }
+  return out;
+}
+
 /**
  * The inventory of the tree under `root`, recorded at `base` (the git sha the scan ran at, as the CLI records).
  * Throws for an element without a classification, a component whose directory disagrees with one, a reference to
@@ -257,6 +275,7 @@ export function generate(root: string, base: string): Inventory {
   const sharedRel = new Set(sharedPaths.map(fromSrc));
   const members = publicMemberNames(root);
   const baselines = baselinePublicTypes(root);
+  const priorDeclared = priorDeclaredEdges(root);
 
   const entries: ElementEntry[] = [];
   const ownedSources = new Set<string>();
@@ -285,7 +304,7 @@ export function generate(root: string, base: string): Inventory {
       owned,
       publicMembers,
       imports: importsOf(path, srcDir, elementSet),
-      declaredEdges: [],
+      declaredEdges: priorDeclared.get(tag) ?? [],
       composition: [],
       ambiguous: entry.ambiguous ?? null,
     });

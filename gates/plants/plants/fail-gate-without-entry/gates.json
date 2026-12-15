@@ -135,5 +135,13 @@
     "plantCommand": "node gates/bin/sandbox-paths.ts --root {root}",
     "plantForm": "tracked-tree",
     "scope": "every tracked file of the checkout but the four allowed files of gates/lib/sandbox-paths.ts (op 023, #60): no line may match the sandbox-path rule"
+  },
+  {
+    "id": "architecture",
+    "check": "Architecture",
+    "command": "pnpm run gate:architecture",
+    "plantCommand": "node gates/bin/architecture.ts --root {root}",
+    "plantForm": "repo-tree",
+    "scope": "the migrated component tree against packages/elements/architecture/inventory.json and the declaration-surface baseline: placement (R1), private imports (R2), layer direction (R3), cycles (R4), undeclared edges (R5), the shared boundary (R6), barrel export sets (R7) and inventory freshness (R8), with the element module's static imports as the edge model and side-effect imports of element modules exempt from R3 as registration edges (076 contracts/architecture-gate.md)"
   }
 ]

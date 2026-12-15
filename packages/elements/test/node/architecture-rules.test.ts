@@ -126,7 +126,7 @@ const styles = `export const styles = ".host { display: block; }";\n`;
 function fixture(): Record<string, string> {
   return {
     [`${atomAIndex}`]: `export { OcelleAtomA } from "./ocelle-atom-a.ts";\n`,
-    [atomAImpl]: `import { base } from "../../shared/control.ts";\n\nexport class OcelleAtomA extends HTMLElement {}\n\nvoid base;\n`,
+    [atomAImpl]: `import { base } from "../../../shared/control.ts";\n\nexport class OcelleAtomA extends HTMLElement {}\n\nvoid base;\n`,
     [`${atomADir}/ocelle-atom-a.styles.ts`]: styles,
     [`${atomBDir}/index.ts`]: `export { OcelleAtomB } from "./ocelle-atom-b.ts";\n`,
     [atomBImpl]: `export class OcelleAtomB extends HTMLElement {}\n`,
@@ -180,7 +180,7 @@ describe("architecture gate on a root", () => {
     // finding. The inventory records the planted edge so only R2 can fire.
     const inv = inventory();
     const mol = (inv.elements as Json[])[2] as Json;
-    (mol.imports as Json[])[0] = { kind: "implementation", target: "components/atoms/ocelle-atom-a/ocelle-atom-a.ts" };
+    (mol.imports as Json[])[0] = { kind: "implementation", target: "ocelle-atom-a" };
     const ran = await gateRun(root({
       [inventoryPath]: `${JSON.stringify(inv, null, 2)}\n`,
       [molAImpl]: `import { OcelleAtomA } from "../../atoms/ocelle-atom-a/ocelle-atom-a.ts";\n\nexport class OcelleMolA extends HTMLElement {}\n\nvoid OcelleAtomA;\n`,
@@ -205,7 +205,7 @@ describe("architecture gate on a root", () => {
     (atomA.declaredEdges as Json[]).push({ kind: "implementation", target: "ocelle-mol-a", justification: "Upward for the rule test only." });
     const ran = await gateRun(root({
       [inventoryPath]: `${JSON.stringify(inv, null, 2)}\n`,
-      [atomAImpl]: `import { base } from "../../shared/control.ts";\nimport { OcelleMolA } from "../../molecules/ocelle-mol-a/index.ts";\n\nexport class OcelleAtomA extends HTMLElement {}\n\nvoid base;\nvoid OcelleMolA;\n`,
+      [atomAImpl]: `import { base } from "../../../shared/control.ts";\nimport { OcelleMolA } from "../../molecules/ocelle-mol-a/index.ts";\n\nexport class OcelleAtomA extends HTMLElement {}\n\nvoid base;\nvoid OcelleMolA;\n`,
     }));
     expect(ran).toEqual({
       code: 1,
@@ -230,7 +230,7 @@ describe("architecture gate on a root", () => {
     (atomB.declaredEdges as Json[]).push({ kind: "implementation", target: "ocelle-atom-a", justification: "Same-layer cycle for the rule test only." });
     const ran = await gateRun(root({
       [inventoryPath]: `${JSON.stringify(inv, null, 2)}\n`,
-      [atomAImpl]: `import { base } from "../../shared/control.ts";\nimport { OcelleAtomB } from "../../atoms/ocelle-atom-b/index.ts";\n\nexport class OcelleAtomA extends HTMLElement {}\n\nvoid base;\nvoid OcelleAtomB;\n`,
+      [atomAImpl]: `import { base } from "../../../shared/control.ts";\nimport { OcelleAtomB } from "../../atoms/ocelle-atom-b/index.ts";\n\nexport class OcelleAtomA extends HTMLElement {}\n\nvoid base;\nvoid OcelleAtomB;\n`,
       [atomBImpl]: `import { OcelleAtomA } from "../../atoms/ocelle-atom-a/index.ts";\n\nexport class OcelleAtomB extends HTMLElement {}\n\nvoid OcelleAtomA;\n`,
     }));
     expect(ran).toEqual({
@@ -270,7 +270,7 @@ describe("architecture gate on a root", () => {
     // shared module gains a component import; the target component is a leaf of the fixture, so no cycle
     // (R4) and no other rule can fire.
     const ran = await gateRun(root({
-      [sharedControl]: `import { OcelleAtomB } from "../../components/atoms/ocelle-atom-b/index.ts";\n\nexport const base = "base";\n`,
+      [sharedControl]: `import { OcelleAtomB } from "../components/atoms/ocelle-atom-b/index.ts";\n\nexport const base = "base";\n`,
     }));
     expect(ran).toEqual({
       code: 1,

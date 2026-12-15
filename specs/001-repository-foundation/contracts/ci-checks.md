@@ -11,8 +11,8 @@ Security (research.md R-16):
 
 ## Required checks
 
-Gate IDs: 18
-Required check names: 19
+Gate IDs: 19
+Required check names: 20
 
 | Check | Job id | Job runs | Checkout and limits |
 | --- | --- | --- | --- |
@@ -34,6 +34,7 @@ Required check names: 19
 | Visual regression | `visual` | `pnpm run gate:visual -- --engine both --remove-docker-image` (job id `visual`; since 006); then the pin record step, uploaded as the artifact `pin-record`, and on failure the artifact `visual` (`storybook/.visual/`) (006 contracts/gates.md § The registry) | |
 | Accessibility | `axe` | `pnpm run gate:axe` (job id `axe`; since 006) | |
 | Sandbox paths | `sandbox-paths` | `pnpm run gate:sandbox-paths` (job id `sandbox-paths`; since op 023); binary files are skipped by content alone, so no `.gitattributes` exempts a file (op 023 operator round 4) | |
+| Architecture | `architecture` | `pnpm run gate:architecture` (job id `architecture`; since 076) | |
 | Plants | `plants` | verdict job `plants`: `needs: [plants-plan, plants-shard]`, `if: always()`; downloads every `plant-shard-*` artifact into `storybook/.visual/plant-shards/` (`actions/download-artifact` pinned by SHA, `merge-multiple`) and runs `pnpm run gate:plants -- --verdict storybook/.visual/plant-shards` (since 006; 006 contracts/gates.md § The registry) | |
 
 ## Helper jobs
