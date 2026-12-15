@@ -43,6 +43,22 @@ The recipe updates the primary button in place when moving from Choose to Confir
 same native control. The step indicator supplies progress semantics and the host owns navigation.
 A separate browser fixture mounts the same recipe with external assets under strict CSP.
 
+## Settings dialog recipe
+
+Open **Recipes → Settings dialog → User Opens** and select **Open settings**. The **Appearance**
+link opens its landing page. Use **Appearance sections** to show or hide child links without
+changing the page. Select **Color scheme** and press Tab to reach **Use system colors**, then
+the scrollable details and, when the palette is wider than its pane, the arrow-key scroller.
+**Open Landing** and **Open Detail** show these two views directly in the modal.
+
+Supply categories, sections, choice labels and action handlers to `renderSettingsDialog` in
+[settings-dialog.ts](stories/settings-dialog.ts). Use stable URL-safe IDs within each level.
+The example announces a preview in the footer and saves nothing. Import the dialog, button,
+nav item, disclosure and scroller elements and load [the recipe stylesheet](stories/settings-dialog.css).
+The dialog owns the header, Close button, backdrop and focus return. The grid bounds each column
+independently. When the columns stack, its body scrolls and the choices wrap within the scroller’s
+focus clearance.
+
 ## Baselines
 
 - Baselines are committed in `storybook/baselines/`, one file per story and theme, named `<story-id>.<theme>.png`.

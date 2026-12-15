@@ -243,12 +243,12 @@ it("uses the disclosure slide only when motion is allowed and keeps focus and se
 }, 45_000);
 
 for (const [width, scale] of [[320, 100], [1000, 200], [320, 200]] as const) {
-  it(`stacks settings and wraps every focused choice at ${width}px and ${scale}% text`, async () => {
+  it(`stacks settings and wraps every focused choice at ${String(width)}px and ${String(scale)}% text`, async () => {
     await withSettings(async page => {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(size => {
         const sheet = new CSSStyleSheet();
-        sheet.replaceSync("html { font-size: " + size + "%; }");
+        sheet.replaceSync("html { font-size: " + String(size) + "%; }");
         document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
       }, scale);
       const summary = await openAppearance(page);
@@ -267,7 +267,7 @@ for (const [width, scale] of [[320, 100], [1000, 200], [320, 200]] as const) {
       expect(await hasFocus(page.getByRole("region", { name: "Colors details" }))).toBe(true);
       for (let i = 0; i < 10; i++) {
         await page.keyboard.press("Tab");
-        const choice = page.getByRole("button", { name: "Custom palette " + i });
+        const choice = page.getByRole("button", { name: "Custom palette " + String(i) });
         expect(await hasFocus(choice)).toBe(true);
         expect(await choice.evaluate(el => {
           const box = el.getBoundingClientRect();
