@@ -17,6 +17,13 @@ landing candidate (`reviews/phase-5/suite.md`), not a second multi-hour run of t
     `packages/elements/test`, so the co-located tests' imports of the in-process driver and scenario bodies did not
     resolve in the plants tree. Fixed in `a3eb7e7624` (`configurationSet` gains `packages/elements/test`); the
     plant-repo unit suite (120 tests) passes with the new entry.
+  - the same class recurred in the rm-2 run for the rest of the closure: the plants tree also lacked the element and
+    token test helpers' own imports (the in-process driver's gates imports, `gates/lib/axe-rules.ts`, the token
+    scripts and the `gates/types/pngjs.d.ts` ambient declarations) and the token src index the node tests read. Fixed
+    in `9e5da797a`: the configuration set holds `packages/elements/test`, `packages/tokens/test`, the element and
+    token scripts, `gates/lib`, `gates/types` and the token src files incl. `index.ts`. A simulated plant root built
+    from these entries typechecks with zero errors; the plant-repo unit suite (120 tests) and the integration
+    plant-repo suite (37 tests) pass on it.
   - the visual plants could not run: `visual: could not run: the image cannot be obtained: See 'podman buildx
     --help'` - this machine has no container engine; the same plants run under docker in CI. Pre-existing
     environment, attributed like the unit-tests reds in `suite.md`.
