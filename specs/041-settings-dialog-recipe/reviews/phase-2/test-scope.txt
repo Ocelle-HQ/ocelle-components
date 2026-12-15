@@ -1,0 +1,9 @@
+implementation-story storybook/stories/settings-dialog.stories.ts
+storybook/test/unit/browser/settings-dialog.test.ts
+packages/elements/test/browser/settings-dialog.test.ts
+storybook/test/integration/settings-dialog.test.ts
+ci-only gates/test/integration/axe.test.ts
+ci-only gates/test/integration/visual.test.ts
+ci-only gates/test/integration/visual-capture.test.ts
+ci-only gates/test/integration/visual-findings.test.ts
+gates/test/integration/plant-repo.test.ts

@@ -5,9 +5,12 @@ import { serve } from "../../../gates/lib/storybook-serve.ts";
 it("publishes the three settings recipes with settled navigation in each open example", async () => {
   const server = await serve(inject("storybook").out);
   onTestFinished(() => server.close());
-  const browser = await chromium.launch({ executablePath: process.env.OCELLE_CHROMIUM_PATH || undefined });
+  const executablePath = process.env.OCELLE_CHROMIUM_PATH;
+  const browser = await chromium.launch(executablePath ? { executablePath } : {});
   onTestFinished(() => browser.close());
   const page = await browser.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
   const index = await page.request.get(server.origin + "/index.json");
   expect(index.ok()).toBe(true);
   const { entries } = await index.json() as { entries: Record<string, unknown> };
@@ -44,4 +47,5 @@ it("publishes the three settings recipes with settled navigation in each open ex
     const detail = page.getByRole("region", { name: "Color scheme details" });
     expect(await detail.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
   }
+  expect(errors).toEqual([]);
 }, 60_000);
