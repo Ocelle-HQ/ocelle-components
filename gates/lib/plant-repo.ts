@@ -87,6 +87,10 @@ const optionalElementFiles = [
   "gates/types",
   // Two raw imports reach outside packages: the repository README and the brand-mark reference SVG.
   "README.md",
+  // The elements build script copies the root licence files into dist/, so a plant tree without them fails its build.
+  "LICENSE",
+  "NOTICE",
+  "THIRD_PARTY_NOTICES",
   "specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg",
   "packages/elements/vite.browser.config.ts",
 ];
