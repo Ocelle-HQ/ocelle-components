@@ -60,6 +60,7 @@ describe("configurationSet", () => {
       "LICENSE",
       "NOTICE",
       "THIRD_PARTY_NOTICES",
+      "specs/002-design-tokens",
       "specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg",
       "packages/elements/vite.browser.config.ts",
       // The Storybook workspace inputs a plant root holds since 006 (research.md R-16): the Node pin, the base
@@ -103,6 +104,7 @@ describe("configurationSet", () => {
       "LICENSE",
       "NOTICE",
       "THIRD_PARTY_NOTICES",
+      "specs/002-design-tokens",
       "specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg",
       "packages/elements/vite.browser.config.ts",
       "storybook/baselines",
