@@ -24,6 +24,11 @@ landing candidate (`reviews/phase-5/suite.md`), not a second multi-hour run of t
     token scripts, `gates/lib`, `gates/types` and the token src files incl. `index.ts`. A simulated plant root built
     from these entries typechecks with zero errors; the plant-repo unit suite (120 tests) and the integration
     plant-repo suite (37 tests) pass on it.
+  - the rm-5 run then judged all 347 plants and reported 74 problems, one root cause: the elements build script copies
+    the root `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES` into `dist/`, and the configuration set did not hold them,
+    so every unit-tests and mutation plant that runs the build died with it. Fixed in `deb8ca2dd` (the three root
+    licence files join the set); a simulated plant tree builds with them. The same run's two signoff findings were
+    the unsigned fix commits, rewritten with `Signed-off-by` by the same rebase.
   - the visual plants could not run: `visual: could not run: the image cannot be obtained: See 'podman buildx
     --help'` - this machine has no container engine; the same plants run under docker in CI. Pre-existing
     environment, attributed like the unit-tests reds in `suite.md`.
