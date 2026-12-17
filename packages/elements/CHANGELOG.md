@@ -5,6 +5,8 @@ entry points and the browser build's file path (constitution VII).
 
 ## Unreleased
 
+**Workflow Canvas respects custom host clips (#95, PATCH).** Curved and nonconvex CSS paths and supported local SVG clips now govern native action visibility and focus. Named Reveal and Follow keep focus on a verified named control until the host exposes the original action.
+
 **Tooltip help for icon-only buttons (#56, PATCH).** When an icon-only `ocelle-button` directly triggers
 `ocelle-tooltip` in button mode, `describes` adds help to the inner native button while preserving its name and
 existing description. A disabled button hides the bubble. A busy button still shows help on hover or keyboard focus.

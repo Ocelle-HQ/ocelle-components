@@ -1,5 +1,11 @@
 # Spec Kit Flows Diary
 
+## 2026-12-15
+
+* The [wide settings dialog](../../specs/041-settings-dialog-recipe/reviews/phase-2/round-1-fixes.md) needed a 200% text test that kept both columns visible. The narrower test stacked the columns and hid 572 pixels of excess width.
+* Recurred (first: 2026-11-26). The [041 summary](runs/041-settings-dialog-recipe.md) captured a nested red check even though the [phase replay](../../specs/041-settings-dialog-recipe/reviews/phase-2/tdd-check.json) passed. Follow-up candidate, seen in at least four missions.
+* The [unit shard report](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49561622538/job/152602992136) isolated a stale Storybook build count after the theme counts were current. Search for both the story count and the theme count before adding new examples.
+
 ## 2026-12-14
 
 * The [second tooltip review](../../specs/064-tooltip-button-trigger/reviews/phase-2/round-2.md) found that reversing two popover operations invalidated an existing Mutation exception. A real hover over the focused button distinguished both forced branches. [The new run](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/49225182127) passed without the exception.

@@ -1,0 +1,15 @@
+# Required canvas Mutation follow-up
+
+The required Mutation result from initial PR #140 run 47301242728 remains open. Attempt 1 tested synthetic merge `0462ab4c9a532ef7a2d8fcb3923502866ea977b3`, tree `8a61caf47318fce8646b7b109e9171ada1859db1`, with ordered parents `3b61feff1b9fd686c0890a696f38a1bc7516bc38` and `1782a1aea31867cbc80faee1ad31a57e6a0e8fd6`. The stock plan contained 38 shards. Thirty-six produced 490 surviving mutants and 487 uncovered mutants. A separate custom-clip shard stopped during the initial test run and emitted no report, and one viewport shard passed. These are historical outcomes of the tested merge. [Required run](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47301242728) · [Plan](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47301242728/job/144933032757) · [Mutation aggregate](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47301242728/job/144956875869)
+
+| Historical changed source | Survived | NoCoverage |
+| --- | ---: | ---: |
+| `workflow-canvas-custom-clip.ts` | 279 | 441 |
+| `workflow-canvas-viewport.ts` | 89 | 43 |
+| `ocelle-workflow-canvas.ts` | 122 | 3 |
+
+The clip selector `331–360` emitted a failure from the stock initial test arm. Its exact failing task, hook or assertion and the reason remain unknown. The viewport selector `582–584` passed separately. The historical typed totals exclude both. The initial result warrants one exact historical diagnostic under the original configuration. [Initial-test job](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47301242728/job/144933254350) · [Passing viewport job](https://github.com/Ocelle-HQ/ocelle-components/actions/runs/47301242728/job/144933254625)
+
+The scoped follow-up starts at clean signed `78e2cfb4c004f928846bacc5c95f49578c8260d0` with current main `7913a21c3ac49da8c07e4d90bf52d9529ae5ff97`. The integrated T023 code has a passing local focused receipt for 14 source cases and 16 built cases. T025's separate driver and lint correction is integrated. Neither result assigns statuses to the old hosted rows or supplies a fresh Mutation verdict. Retain the verified rectangular filters on the approved HTML host path, the existing conservative SVG checks and all prior signed evidence. [Filter correction](https://github.com/Ocelle-HQ/ocelle-components/commit/5599f16970c72789ef5cf8af98c9185d23f43889) · [Round 2 scope](round-2-fix-plan.md)
+
+Authorize three path-disjoint test-only returns through ordinary source browser suites. Start with one representative exact group per return on the current stock candidate. Require candidate plan and report evidence before claiming any row remains or is resolved. Preserve all earlier genuine red identities, trusted input, actual painted outline/focus and diagnostic coverage, built and source routes, and normal required gates. The separate historical initial-run diagnosis and Phase 1/2 routing are specified in the bounded plan. [Mutation plan](round-3-mutation-plan.md) · [Tasks](../../tasks.md)
