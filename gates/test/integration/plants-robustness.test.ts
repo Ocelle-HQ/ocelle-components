@@ -50,6 +50,7 @@ const copied = [
   "packages/tokens/src/source.ts",
   "packages/tokens/src/overrides.ts",
   "packages/tokens/src/generate.ts",
+  "packages/tokens/src/index.ts",
   pairsPath,
   // The element source of the configuration set (005 research.md R-12).
   "packages/elements/src",
