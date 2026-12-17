@@ -82,6 +82,8 @@ const optionalElementFiles = [
   // the closure is the directories, not a file list: a repository holds them, a synthetic fixture root holds none.
   "packages/elements/test",
   "packages/tokens/test",
+  // The architecture-rules test spawns gates/bin/architecture.ts from the tree.
+  "gates/bin",
   "packages/tokens/scripts",
   "gates/lib",
   "gates/types",
