@@ -99,6 +99,11 @@ const optionalElementFiles = [
   "packages/elements/README.md",
   "packages/styles/README.md",
   "packages/tokens/README.md",
+  // The pack list test and the readme tests open the license folder and the package changelogs.
+  "packages/elements/licenses",
+  "packages/elements/CHANGELOG.md",
+  "packages/styles/CHANGELOG.md",
+  "packages/tokens/CHANGELOG.md",
   "specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg",
   "packages/elements/vite.browser.config.ts",
 ];
