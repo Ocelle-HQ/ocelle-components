@@ -93,6 +93,10 @@ const optionalElementFiles = [
   "THIRD_PARTY_NOTICES",
   // The tokens role-mapping test scans the feature directory's mapping tables, outside the packages.
   "specs/002-design-tokens",
+  // The element browser scenario, the readme tests and the style/token build tests open the package READMEs.
+  "packages/elements/README.md",
+  "packages/styles/README.md",
+  "packages/tokens/README.md",
   "specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg",
   "packages/elements/vite.browser.config.ts",
 ];
