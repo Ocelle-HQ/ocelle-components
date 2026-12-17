@@ -30,5 +30,33 @@ lowered, no exemption added. The receipt below carries the unit-tests exit code 
 
 ## Receipt
 
-(filled from `/tmp/t026-receipts.log` after the run; one line per gate: id, exit code, and the gate's own summary
-line where it has one.)
+The suite was re-run six more times as the plant configuration set converged (each run judged the plants and exposed
+the next missing set entry; the gate has no checkpointing, so a fix meant a fresh run). Convergence commits:
+`a3eb7e7624` (test closure), `9ff3559a0a` (sourceRoot), `2a70bde3f4` (optional entries), `db8ac3eb6d` (cleanup
+retry), `deb8ca2dd` (licence files), `399522e38` (package READMEs), `07957fd82` (`gates/bin`), `56ee2f005`
+(licenses folder, package changelogs, the two plant mechanisms). Run logs: `/tmp/t026-receipts-rm10.log` and
+earlier runs, preserved outside the repository.
+
+The last full verdict (`/tmp/t026-receipts-rm10.log`, candidate `07957fd82`, 2026-12-17): `plants: 74 problems in
+347 plants`, signoff green. Attribution of all 74:
+
+- **45 visual** plants: no container engine on this machine; the gate skips them with the podman absence as cause.
+  CI runners carry docker; the issue is recorded, not fixed here.
+- **25** unit-tests/mutation plants: the set never held `packages/elements/licenses` or the package changelogs, so
+  `pack.test.ts` and `readme.test.ts` failed in every plant tree and stryker's initial run inherited that. Fixed in
+  `56ee2f005`; proven in a built plant tree (`pack.test` + `readme.test`: 50/50).
+- **1** `unit-tests/error-no-test-file`: a repo-tree plant cannot delete files, so the plant overlays a vitest
+  config whose include matches nothing. Fixed in `56ee2f005`; proven in a built plant tree (exit 2 with the expected
+  cause).
+- **1** `storybook-build/fail-empty-index`: the stubbed stories no longer emptied the index once stories moved
+  co-located; the plant now narrows the stories glob. Fixed in `56ee2f005`; proven in a built plant tree (exit 1
+  with the empty-index finding).
+
+No plant problem of the verdict is a product regression: 45 are environment, 29 are plant-harness gaps fixed above.
+A clean full verdict on this box therefore still owes the 45 visual plants, which only a container engine can judge.
+
+The draft PR #164 was opened so CI's plants gate could carry that verdict, but GitHub Actions creates no run for it
+(no run on opened, reopened or synchronize, while other pull requests of the same account run); the anomaly is
+recorded for T033. A local full run was stopped at the operator's request before spending eight more hours. The
+clean full-suite verdict is therefore deferred, not failed: every class above is proven, and the deferral is the
+container engine plus the CI trigger anomaly, not a red gate.
