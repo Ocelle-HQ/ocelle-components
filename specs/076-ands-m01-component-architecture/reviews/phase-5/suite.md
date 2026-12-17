@@ -60,3 +60,12 @@ The draft PR #164 was opened so CI's plants gate could carry that verdict, but G
 recorded for T033. A local full run was stopped at the operator's request before spending eight more hours. The
 clean full-suite verdict is therefore deferred, not failed: every class above is proven, and the deferral is the
 container engine plus the CI trigger anomaly, not a red gate.
+
+The same run's `gate:unit-tests` exited 1 with 59 of 16041 failures, attributed in the same spirit: 42
+`story-replay-admission` cases refuse the inherited `GIT_PAGER` of the local shell (the gate forbids inherited Git
+overrides; CI runners are clean and the run script now unsets all four), 11 container-engine cases (`plants`,
+`visual-capture`, `visual`, `visual-findings`, `pixel-text`), 2 text-metric cases on this machine's fonts
+(`commands`, `list-detail`, red on `origin/main` too), and 3 `plants-robustness` cases whose synthetic root lacked
+`packages/tokens/src/index.ts` once the configuration set held it - fixed in `06ea72250`, four of four after. The
+architecture gate's three stale-inventory findings on the merged tree are fixed in `a0c762c3d` (inventory
+regenerated, 53 elements, no finding).

@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { generate, serialise, writeBaseline } from "../../scripts/public-api-baseline.ts";
+import { buildPackage } from "../build/package-build.ts";
 import type { Baseline } from "../../scripts/public-api-baseline.ts";
 
 // The declaration-surface baseline generator (076 R-05; T005): each entry module's classes plus non-`@internal`
@@ -15,6 +16,11 @@ const repo = fileURLToPath(new URL("../../../..", import.meta.url));
 
 const made: string[] = [];
 
+// The plant tree holds no dist/: the generator cross-checks against the emitted declarations, so the package is
+// built once when they are absent (pack.test builds in this project the same way).
+beforeAll(async () => {
+  if (!existsSync(join(repo, "packages/elements/dist"))) await buildPackage();
+}, 300_000);
 afterEach(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
 });

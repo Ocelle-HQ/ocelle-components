@@ -171,11 +171,12 @@ async function keepCaptures(tools: VisualCopyTools, root: string, path: string, 
 export async function runPlant(tools: RunnerTools, root: string, gate: Gate, path: string, plant: Plant): Promise<PlantRun> {
   const into = await tools.tempDir(`ocelle-plant-${gate.id}-`);
   try {
-    const built = await tools.build[gate.plantForm](join(root, path), into, plant).catch((error: unknown) => {
+    const form = plant.form ?? gate.plantForm;
+    const built = await tools.build[form](join(root, path), into, plant).catch((error: unknown) => {
       throw new Error(`${path}: cannot build its temporary repository (${errorText(error)})`, { cause: error });
     });
     const engine = engineValue(plant, tools.env ?? {});
-    const [command, ...args] = plantArgs(gate.plantCommand, { ...plantValues(gate.plantForm, into, built, plant), engine });
+    const [command, ...args] = plantArgs(gate.plantCommand, { ...plantValues(form, into, built, plant), engine });
     const ran = await tools.run(command === "node" ? tools.node : String(command), args);
     const commits = built.commits === undefined ? {} : { commits: built.commits };
     const findings = plant.findings ?? [];

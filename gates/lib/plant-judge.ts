@@ -9,6 +9,7 @@
 // the report lines it expects in `reports`, compared with the run's report lines as a multiset, by location and rule
 // (and a message substring where given), and `records` compares the run's `record` lines only.
 import { oneLine, plural } from "./findings.ts";
+import type { PlantForm } from "./registry.ts";
 
 /** One expected finding of a fail plant. */
 export interface ExpectedFinding {
@@ -46,6 +47,8 @@ export interface Plant {
   readonly cause?: string;
   /** The base the plant presents to its gate (`{base}`) instead of its temporary repository's base commit. */
   readonly base?: string;
+  /** The plant form its gate runs it in, overriding the gate's form; a tracked-tree plant reaches states a repo-tree overlay cannot express. */
+  readonly form?: PlantForm;
   /**
    * The links its plant root goes without: only `storybook/node_modules`, for a Storybook plant whose input is the
    * Storybook dependencies not installed (006 research.md R-16).
@@ -62,8 +65,9 @@ export interface Plant {
 /** The gates that build the Storybook in their plant roots (006 research.md R-07, R-16). */
 export const storybookGates: readonly string[] = ["storybook-build", "visual", "axe"];
 
-const keys = new Set(["expect", "why", "findings", "records", "reports", "cause", "base", "unlinked", "engine", "baselinesOf", "captureAlone"]);
+const keys = new Set(["expect", "why", "findings", "records", "reports", "cause", "base", "unlinked", "engine", "baselinesOf", "captureAlone", "form"]);
 const engines = ["both", "host", "missing"] as const;
+const forms: readonly PlantForm[] = ["repo-tree", "commit-repo", "mutation-repo", "tracked-tree", "workspace"];
 const unlinkable = "storybook/node_modules";
 
 function isText(value: unknown): value is string {
@@ -161,6 +165,10 @@ export function parsePlant(text: string): Plant | string {
     if (expect === "pass") return "a pass plant may not set base";
     if (!isText(fields.base)) return "base must be a non-empty string";
     plant = { ...plant, base: fields.base };
+  }
+  if (fields.form !== undefined) {
+    if (typeof fields.form !== "string" || !forms.includes(fields.form as PlantForm)) return `form must be one of ${forms.join(", ")}`;
+    plant = { ...plant, form: fields.form as PlantForm };
   }
   if (fields.unlinked !== undefined) {
     const { unlinked } = fields;

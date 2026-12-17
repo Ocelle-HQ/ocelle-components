@@ -58,6 +58,10 @@ sandbox paths they stand for (built at run time, so no plant file holds one), an
 copies no configuration set and links no `node_modules`; an empty or missing `tree/` gives a checkout that tracks no
 file.
 
+A plant may set `"form"` to run in a form other than its gate's (076 #151: `unit-tests/error-no-test-file` is a
+tracked tree, because a repo-tree overlay can neither delete the test files nor carry the vitest configuration the
+rule of the same name forbids).
+
 **The split plant job (006 plan decisions 23 and 24).** `gate:plants` has three modes besides the single run (every
 plant in one process, the registry check first), which stays what runs locally:
 - `--plan` prints the shard numbers as one JSON line, `[1,2,…,n]`. The first shards hold the other plants (every
