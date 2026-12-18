@@ -77,6 +77,23 @@ describe("flattenDist on a migrated emit (contracts/component-inventory.md)", ()
     expect(result.rewritten).toEqual(["components/atoms/ocelle-button/index.js", "ocelle-button.d.ts", "ocelle-button.js"]);
   });
 
+  // Kill path for the dynamic-import alternative (076 T020): `import("…")` is rewritten through the move map just
+  // like `from "…"`. A specifier pattern that drops the whitespace optional around the parenthesis stops matching
+  // here and leaves the nested specifier in place.
+  it("rewrites a dynamic import specifier against the move map", () => {
+    const root = pkg({
+      "dist/components/atoms/ocelle-button/ocelle-button.js":
+        `const load = () => import("../../../shared/control.js");\nexport {};\n`,
+      "dist/shared/control.js": `export class Control {}\n`,
+    });
+    const result = flattenDist(root);
+    expect(result.moved).toEqual(["components/atoms/ocelle-button/ocelle-button.js", "shared/control.js"]);
+    expect(result.rewritten).toEqual(["ocelle-button.js"]);
+    expect(readFileSync(join(root, "dist/ocelle-button.js"), "utf8")).toBe(
+      `const load = () => import("./control.js");\nexport {};\n`,
+    );
+  });
+
   it("moves shared modules to their flat names and the source map with them, content untouched", () => {
     const root = pkg(migrated());
     flattenDist(root);
@@ -106,6 +123,25 @@ describe("flattenDist on a migrated emit (contracts/component-inventory.md)", ()
     expect(existsSync(join(root, "dist/components/atoms/ocelle-button/ocelle-button.js"))).toBe(false);
   });
 
+  // Kill path for prune's recursion (076 T020): a barrel-less element leaves its nested directory empty once the
+  // move empties it. A prune that does not recurse into subdirectories, or does not test entries as directories,
+  // leaves the empty `components/…` tree behind; the whole nested tree must disappear here.
+  it("removes a barrel-less element's emptied nested directory — prune recurses into subdirectories", () => {
+    const root = pkg({
+      "dist/components/atoms/ocelle-badge/ocelle-badge.js": `import "../../../shared/control.js";\nexport class OcelleBadge {}\n`,
+      "dist/components/atoms/ocelle-badge/ocelle-badge.d.ts": `export declare class OcelleBadge {}\n`,
+      "dist/shared/control.js": `export class Control {}\n`,
+    });
+    const result = flattenDist(root);
+    expect(result.moved).toEqual([
+      "components/atoms/ocelle-badge/ocelle-badge.d.ts",
+      "components/atoms/ocelle-badge/ocelle-badge.js",
+      "shared/control.js",
+    ]);
+    expect(existsSync(join(root, "dist/components"))).toBe(false);
+    expect(existsSync(join(root, "dist/shared"))).toBe(false);
+  });
+
   it("is idempotent — a second pass moves nothing and rewrites nothing", () => {
     const root = pkg(migrated());
     flattenDist(root);
@@ -133,5 +169,56 @@ describe("flattenDist on the flat tree (identity, ANDS-M01-IR-001)", () => {
     for (const [path, text] of Object.entries(files)) {
       expect(readFileSync(join(root, path), "utf8")).toBe(text);
     }
+  });
+});
+
+// Kill path: the guards of the emitted-file walk, one mutation per test. The walk reads `dist` only when it
+// exists and never enters `dist/browser/`; it pushes only the `.js` and `.d.ts` files, at any depth but the
+// browser bundle's — a walk that drops the exists-check, the skip, the prefix check or the anchored pattern
+// rewrites or throws where the step below pins silence.
+describe("flattenDist's emitted-file guards (076 T020)", () => {
+  it("is an identity that does not throw when dist/ is absent — the walk never reads a directory that is not there", () => {
+    const root = pkg({ "src/x.ts": "export {};\n" });
+    const result = flattenDist(root);
+    expect(result.moved).toEqual([]);
+    expect(result.rewritten).toEqual([]);
+  });
+
+  it("never rewrites the browser bundle, even when its specifiers resolve through the move map", () => {
+    const root = pkg({
+      "dist/browser/ocelle-elements.js": `import "../shared/control.js";\nexport {};\n`,
+      "dist/shared/control.js": `export class Control {}\n`,
+    });
+    const result = flattenDist(root);
+    expect(result.moved).toEqual(["shared/control.js"]);
+    expect(result.rewritten).toEqual([]);
+    expect(readFileSync(join(root, "dist/browser/ocelle-elements.js"), "utf8")).toBe(`import "../shared/control.js";\nexport {};\n`);
+  });
+
+  it("rewrites a nested browser directory's retained index file — the skip is the top-level bundle, not every browser directory", () => {
+    const root = pkg({
+      "dist/shared/control.js": `export class Control {}\n`,
+      "dist/shared/browser/index.js": `import "../../shared/control.js";\nexport {};\n`,
+    });
+    const result = flattenDist(root);
+    expect(result.moved).toEqual(["shared/control.js"]);
+    expect(result.rewritten).toEqual(["shared/browser/index.js"]);
+    expect(readFileSync(join(root, "dist/shared/browser/index.js"), "utf8")).toBe(`import "../../control.js";\nexport {};\n`);
+  });
+
+  it("takes only the .js and .d.ts files, leaving a source map's resolvable specifier unrewritten", () => {
+    const root = pkg({
+      "dist/components/atoms/ocelle-button/ocelle-button.js": `import "../../../shared/control.js";\nexport class OcelleButton {}\n`,
+      "dist/components/atoms/ocelle-button/ocelle-button.js.map": `import "../../../shared/control.js";\n`,
+      "dist/shared/control.js": `export class Control {}\n`,
+    });
+    const result = flattenDist(root);
+    expect(result.moved).toEqual([
+      "components/atoms/ocelle-button/ocelle-button.js",
+      "components/atoms/ocelle-button/ocelle-button.js.map",
+      "shared/control.js",
+    ]);
+    expect(result.rewritten).toEqual(["ocelle-button.js"]);
+    expect(readFileSync(join(root, "dist/ocelle-button.js.map"), "utf8")).toBe(`import "../../../shared/control.js";\n`);
   });
 });

@@ -368,6 +368,13 @@ describe("parseDelta", () => {
     expect(parseDelta('{"tokens":[],"manifest":"absent"}')).toEqual({ tokens: [], manifest: "absent" });
   });
 
+  // 076 contracts/architecture-gate.md § Plants: the architecture gate's error plant error-missing-inventory removes
+  // the committed inventory by the closed delta part `inventory: "absent"`.
+  it('reads inventory "absent", the one value of the inventory part', () => {
+    expect(parseDelta('{"inventory":"absent"}')).toEqual({ inventory: "absent" });
+    expect(parseDelta('{"tokens":[],"inventory":"absent"}')).toEqual({ tokens: [], inventory: "absent" });
+  });
+
   it.each([
     { text: "{", problem: /^delta\.json is not valid JSON/ },
     { text: "[]", problem: /^delta\.json is not an object$/ },
@@ -407,6 +414,9 @@ describe("parseDelta", () => {
     { text: '{"manifest":"missing"}', problem: /^delta\.json: manifest must be "absent"$/ },
     { text: '{"manifest":true}', problem: /^delta\.json: manifest must be "absent"$/ },
     { text: '{"manifest":null}', problem: /^delta\.json: manifest must be "absent"$/ },
+    { text: '{"inventory":"missing"}', problem: /^delta\.json: inventory must be "absent"$/ },
+    { text: '{"inventory":true}', problem: /^delta\.json: inventory must be "absent"$/ },
+    { text: '{"inventory":null}', problem: /^delta\.json: inventory must be "absent"$/ },
   ])("rejects $text", ({ text, problem }) => {
     expect(() => parseDelta(text)).toThrow(problem);
   });
@@ -438,6 +448,12 @@ describe("treeProblems", () => {
     const manifest = "packages/elements/custom-elements.json";
     expect([treeProblems([manifest], undefined, []), treeProblems([manifest], {}, []), treeProblems(["packages/elements/src/x.ts"], { manifest: "absent" }, [])]).toEqual([[], [], []]);
     expect(treeProblems([manifest], { manifest: "absent" }, [])).toEqual([`tree/ holds ${manifest} and delta.json removes it with manifest "absent"`]);
+  });
+
+  it('rejects the committed inventory in tree/ when the delta removes it, and accepts it otherwise (076)', () => {
+    const inventory = "packages/elements/architecture/inventory.json";
+    expect([treeProblems([inventory], undefined, []), treeProblems([inventory], {}, []), treeProblems(["packages/elements/src/x.ts"], { inventory: "absent" }, [])]).toEqual([[], [], []]);
+    expect(treeProblems([inventory], { inventory: "absent" }, [])).toEqual([`tree/ holds ${inventory} and delta.json removes it with inventory "absent"`]);
   });
 
   it("accepts overrides.ts only when the delta has no tokens part", () => {

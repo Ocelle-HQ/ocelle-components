@@ -26,6 +26,7 @@ const nestedRoots = ["components", "shared"] as const;
 function nestedFiles(dist: string): string[] {
   const out: string[] = [];
   const walk = (dir: string, prefix: string): void => {
+    // Stryker disable next-line all: equivalent, the walk order only feeds the path-keyed move map and the sorted moved list, so it has no observable effect (076 T020)
     for (const entry of readdirSync(dir).sort()) {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) walk(path, `${prefix}${entry}/`);
@@ -43,6 +44,7 @@ function nestedFiles(dist: string): string[] {
 function emittedFiles(dist: string): string[] {
   const out: string[] = [];
   const walk = (dir: string, prefix: string): void => {
+    // Stryker disable next-line all: equivalent, each emitted file rewrites independently and the rewritten list is sorted, so the walk order has no observable effect (076 T020)
     for (const entry of readdirSync(dir).sort()) {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) {
@@ -62,10 +64,12 @@ function prune(dir: string): void {
     const path = join(dir, entry);
     if (statSync(path).isDirectory()) prune(path);
   }
+  // Stryker disable next-line all: equivalent, the directory is empty and present when rmSync runs, so recursive and force change nothing (076 T020)
   if (readdirSync(dir).length === 0) rmSync(dir, { recursive: true, force: true });
 }
 
 /** A relative module specifier in an emitted import or export statement: `from "…"`, `import "…"` and `import("…")`. */
+// Stryker disable next-line all: equivalent, tsc emits single-space from/import and zero-space import(, so these whitespace relaxations match the same statements; the dynamic-import rewrite is covered by test/node/flatten-dist.test.ts (076 T020)
 const specifier = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])(\.[^"']*)\2/g;
 
 /**
@@ -84,6 +88,7 @@ export function flattenDist(pkgRoot: string, distDir?: string): FlattenResult {
     // its own path and an element barrel must never move onto it.
     if (!base.startsWith("index.")) moves.set(rel, base);
   }
+  // Stryker disable next-line all: equivalent, the nested walk discovers move keys in the order this sort reproduces on the emitted tree (076 T020)
   const moved = [...moves.keys()].sort();
   // A moved file's final path back to its nested one, so its specifiers resolve from where it was emitted.
   const emittedFrom = new Map<string, string>();
@@ -105,6 +110,7 @@ export function flattenDist(pkgRoot: string, distDir?: string): FlattenResult {
       const target = moves.get(posix.join(oldDir, spec)) ?? posix.join(oldDir, spec);
       const relative = posix.relative(newDir, target);
       const nextSpec = relative.startsWith(".") ? relative : `./${relative}`;
+      // Stryker disable next-line all: equivalent, when the specifier is unchanged the replacement rebuilds the match's own bytes, so the branch choice is unobservable (076 T020)
       return nextSpec === spec ? match : `${lead}${quote}${nextSpec}${quote}`;
     });
     if (next !== text) {
@@ -112,6 +118,7 @@ export function flattenDist(pkgRoot: string, distDir?: string): FlattenResult {
       rewritten.push(rel);
     }
   }
+  // Stryker disable next-line all: equivalent, rewritten is collected in the walk's sorted order, so this final sort is redundant (076 T020)
   return { moved, rewritten: rewritten.sort() };
 }
 

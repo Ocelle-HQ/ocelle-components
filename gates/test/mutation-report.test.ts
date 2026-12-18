@@ -810,6 +810,26 @@ describe("normalized initial test evidence", () => {
     expect(mutationReport.initialTestRun(run(line("24:12:11", "INFO", start), line("09:60:12", "ERROR", failed)), 1000)).toBeUndefined();
   });
 
+  it("reads the names from stdout when stdout holds the pair, keeping at most the first three", () => {
+    const stdout = `${begins}\n${line("09:12:12", "ERROR", failed)}\n\tone\n\ttwo\n\tthree\n\tfour`;
+    expect(mutationReport.initialTestRun(run(stdout), 1000)).toEqual({ kind: "failed tests", loggedSeconds: 1, names: ["one", "two", "three"] });
+  });
+
+  it("skips an empty name and a repeated name, and stops at the first line that is not a name", () => {
+    const named = `${begins}\n${line("09:12:12", "ERROR", failed)}\n\t\n\tname\n\tname\nmid\ttab line`;
+    expect(mutationReport.initialTestRun(run("ordinary output", named), 1000)).toEqual({ kind: "failed tests", loggedSeconds: 1, names: ["name"] });
+  });
+
+  it("finds the failed record by its ending, not by a line that only starts with the record", () => {
+    const decoy = `${failed} and the summary repeats it`;
+    const named = `${begins}\n${decoy}\n${line("09:12:12", "ERROR", failed)}\n\tnamed test`;
+    expect(mutationReport.initialTestRun(run("ordinary output", named), 1000)).toEqual({ kind: "failed tests", loggedSeconds: 1, names: ["named test"] });
+  });
+
+  it("reads no names from a stream that holds no failed record, however indented it is", () => {
+    expect(mutationReport.initialTestRun(run("\tindented line\nordinary output", `${begins}\n${line("09:12:12", "ERROR", failed)}`), 1000)).toEqual({ kind: "failed tests", loggedSeconds: 1 });
+  });
+
   it.each([
     { label: "a missing outcome", stdout: begins, stderr: "" },
     { label: "the outcome before its start", stdout: `${passes}\n${begins}`, stderr: "" },
@@ -868,6 +888,7 @@ describe("normalized initial test evidence", () => {
     expect(mutationReport.initialRunDiagnostic({ kind: "failed tests", loggedSeconds: undefined }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): failed tests`);
     expect(mutationReport.initialRunDiagnostic({ kind: "failed tests", loggedSeconds: 4 }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): failed tests; 4 s between logger records`);
     expect(mutationReport.initialRunDiagnostic({ kind: "failed tests", loggedSeconds: 4, names: ["a test", "b test"] }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): failed tests; failing tests: a test; b test; 4 s between logger records`);
+    expect(mutationReport.initialRunDiagnostic({ kind: "failed tests", loggedSeconds: undefined, names: [] }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): failed tests`);
     expect(mutationReport.initialRunDiagnostic({ kind: "deadline", loggedSeconds: 3 }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): deadline reached; configured limit 2700000 ms; 3 s between logger records`);
     expect(mutationReport.initialRunDiagnostic({ kind: "deadline", loggedSeconds: undefined }, config, undefined)).toBe(`mutation: initial test run (${config}): deadline reached; configured limit unavailable`);
   });

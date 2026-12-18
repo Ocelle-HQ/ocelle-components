@@ -1204,6 +1204,16 @@ describe("affectedPlants: element, token and imported gate entry paths (op 016, 
     expect(paths.map((path) => select([path]))).toEqual(paths.map(element));
   });
 
+  // 076 (ed5364ab9): the architecture gate's plants read the committed inventory and the element source tree, so an
+  // element source path selects every architecture plant beside the manifest plants.
+  it("scenario 12b: an element source path also selects every architecture plant", () => {
+    const architecturePlants = [...plants, { name: "architecture/pass-repository" }, { name: "architecture/error-missing-inventory" }];
+    const path = "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts";
+    expect(view(affectedPlants({ plants: architecturePlants, gates: [...gates, "architecture"], changed: [path] }))).toEqual({
+      plants: by(path, ["contrast/repository-values", "brand-rules/repository-values", "manifest/pass-reordered", "manifest/fail-stale-property", "manifest/pass-repository", "storybook-build/pass-repository", "visual/pass-repository", "visual/fail-token-changed", "visual/fail-one-pixel", "visual/fail-missing-baseline", "visual/fail-same-pixels-other-bytes", "axe/pass-repository", "architecture/pass-repository", "architecture/error-missing-inventory"]),
+    });
+  });
+
   it("scenario 13: the token source or the contrast pairs select the repository-content plants and every contrast, brand-rules and style-lint plant, and no other", () => {
     const paths = ["packages/tokens/src/source.ts", "packages/tokens/contrast/pairs.json"];
     expect(paths.map((path) => select([path]))).toEqual(paths.map(token));

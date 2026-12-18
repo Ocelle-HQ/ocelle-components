@@ -72,6 +72,7 @@ function dryRunFailNames(stream: string): string[] {
   const names: string[] = [];
   for (const line of lines.slice(start + 1)) {
     if (!line.startsWith("\t") || line.startsWith("\t\t")) break;
+  // Stryker disable next-line MethodExpression: equivalent, every line that reaches here starts with exactly one tab, so trim() erases it as slice(1) does, and the names Stryker lists carry no edge whitespace
     const name = line.slice(1).trim();
     if (name !== "" && !names.includes(name)) names.push(name);
   }
