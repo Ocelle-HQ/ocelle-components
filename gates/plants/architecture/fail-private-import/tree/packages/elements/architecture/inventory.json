@@ -1,5 +1,5 @@
 {
-  "base": "67c5c377d740e0f69702d5c519d5df348245b189",
+  "base": "17061350305a43d3ea12627820d603098f01d22e",
   "elements": [
     {
       "ambiguous": null,
@@ -1960,10 +1960,6 @@
       "imports": [
         {
           "kind": "implementation",
-          "target": "components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.styles.ts"
-        },
-        {
-          "kind": "implementation",
           "target": "components/organisms/ocelle-workflow-node/index.ts"
         },
         {
@@ -1973,6 +1969,10 @@
         {
           "kind": "implementation",
           "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/workflow-canvas-custom-clip.ts"
         },
         {
           "kind": "implementation",
@@ -2456,6 +2456,19 @@
     },
     {
       "consumers": [
+        "shared/workflow-canvas-custom-clip.ts"
+      ],
+      "path": "src/shared/workflow-canvas-clip-geometry.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-workflow-canvas",
+        "shared/workflow-canvas-viewport.ts"
+      ],
+      "path": "src/shared/workflow-canvas-custom-clip.ts"
+    },
+    {
+      "consumers": [
         "ocelle-workflow-canvas"
       ],
       "path": "src/shared/workflow-canvas-edit.ts"
@@ -2478,6 +2491,8 @@
         "components/organisms/ocelle-workflow-canvas/workflow-canvas-grid.test.ts",
         "components/organisms/ocelle-workflow-canvas/workflow-canvas.touch.test.ts",
         "ocelle-workflow-canvas",
+        "shared/workflow-canvas-clip-geometry.ts",
+        "shared/workflow-canvas-custom-clip.ts",
         "shared/workflow-canvas-edit.ts",
         "shared/workflow-canvas-graph.ts",
         "shared/workflow-canvas-viewport.ts"
@@ -2486,7 +2501,10 @@
     },
     {
       "consumers": [
-        "ocelle-workflow-canvas"
+        "components/organisms/ocelle-workflow-canvas/workflow-canvas-fit-geometry.test.ts",
+        "ocelle-workflow-canvas",
+        "shared/workflow-canvas-clip-geometry.ts",
+        "shared/workflow-canvas-custom-clip.ts"
       ],
       "path": "src/shared/workflow-canvas-viewport.ts"
     }
