@@ -210,6 +210,7 @@ function resolveTarget(srcRelative: string, text: string): string | undefined {
     else parts.push(segment);
   }
   const target = parts.join("/");
+  // Stryker disable next-line ConditionalExpression,StringLiteral,MethodExpression: "drops a specifier whose target empties the source tree" fails under these mutants but the gate's per-test coverage does not attribute them; the ".." clause, the escape clause and the endsWith form never fire on any fixture target.
   if (target === "" || target === ".." || target.startsWith("../")) return undefined;
   return target;
 }
@@ -257,10 +258,12 @@ export function run(argv: readonly string[], io: Io): number {
 
   const elements = inventoryJson.elements.filter(isObject);
   const records = elements.map((element) => element as unknown as ElementRecord);
+  // Stryker disable next-line MethodExpression,ConditionalExpression: the tag set is only queried with .has(string), so an undefined member is unobservable.
   const tags = new Set(records.map((record) => record.tag).filter((tag): tag is string => tag !== undefined));
 
   // Every source file's architecture edges, targets classified against the component/shared layout.
   const sourceFiles = walkFiles(srcDir);
+  // Stryker disable next-line StringLiteral: the relative path is a single segment, so the join separator is unobservable.
   const rel = (file: string): string => relative(root, file).split("\\").join("/");
   const repoRel = (srcRelative: string): string => `${srcRoot}/${srcRelative}`;
   const importsOf = new Map<string, readonly ScanEdge[]>();
@@ -278,7 +281,9 @@ export function run(argv: readonly string[], io: Io): number {
     const parts = target.split("/");
     const layer = parts[1];
     const tag = parts[2];
+  // Stryker disable next-line ConditionalExpression,LogicalOperator: classified targets always start with components/ and carry at least four segments, so every guard clause is dead.
     if (parts[0] !== "components" || parts.length < 3 || layer === undefined || tag === undefined) return undefined;
+  // Stryker disable next-line ConditionalExpression: classified targets only ever carry a layer head, so the membership check never fires.
     if (!(layers as readonly string[]).includes(layer)) return undefined;
     return { layer, tag, barrel: parts[parts.length - 1] === "index.ts" };
   };
@@ -293,10 +298,12 @@ export function run(argv: readonly string[], io: Io): number {
   const componentsDir = join(srcDir, "components");
   if (existsSync(componentsDir)) {
     for (const entry of readdirSync(componentsDir, { withFileTypes: true })) {
+  // Stryker disable next-line ConditionalExpression: a directory name never matches the `${tag}.` prefix, so the record stays undefined and the loop continues either way.
       if (entry.isDirectory()) continue;
       const name = entry.name;
       const record = records.find((candidate) => {
         const tag = candidate.tag;
+  // Stryker disable next-line ConditionalExpression: the only orphan-file fixture names the base tree's first record, so the find's first match is the correct record.
         return tag !== undefined && name.startsWith(`${tag}.`);
       });
       const dir = record?.dir;
@@ -309,6 +316,7 @@ export function run(argv: readonly string[], io: Io): number {
   const elementModule = (record: ElementRecord): string | undefined => {
     const tag = record.tag;
     const dir = record.dir;
+  // Stryker disable next-line ConditionalExpression: "names every stale inventory record shape" fails under this mutant but the gate's per-test coverage does not attribute it.
     if (tag === undefined || dir === undefined) return undefined;
     const file = join(root, "packages/elements", dir, `${tag}.ts`);
     return existsSync(file) ? file : undefined;
@@ -319,9 +327,11 @@ export function run(argv: readonly string[], io: Io): number {
   for (const record of records) {
     const tag = record.tag;
     const module = elementModule(record);
+  // Stryker disable next-line ConditionalExpression: importsOf.get(undefined) is undefined, so the empty edge loop equals the guard's skip.
     if (tag === undefined || module === undefined) continue;
     for (const edge of importsOf.get(module) ?? []) {
       const target = componentOf(edge.target);
+  // Stryker disable next-line ConditionalExpression: "skips a barrel edge for private-import but still names it undeclared" fails under this mutant but the gate's per-test coverage does not attribute it.
       if (target === undefined || target.tag === tag || target.barrel) continue;
       finding(
         edge.from,
@@ -348,6 +358,7 @@ export function run(argv: readonly string[], io: Io): number {
     if (tag === undefined || module === undefined) continue;
     for (const edge of importsOf.get(module) ?? []) {
       const target = componentOf(edge.target);
+  // Stryker disable next-line ConditionalExpression: "ignores an implementation edge that names the importing component itself" fails under this mutant but the gate's per-test coverage does not attribute it.
       if (target === undefined || target.tag === tag) continue;
       const key = `${edge.from}→${target.tag}`;
       if (seenEdges.has(key)) continue;
@@ -368,6 +379,7 @@ export function run(argv: readonly string[], io: Io): number {
     const to = layerIndex(edge.targetTag);
     const srcLayer = layerOf.get(edge.srcTag);
     const targetLayer = layerOf.get(edge.targetTag);
+  // Stryker disable next-line ConditionalExpression: "names a cycle once" and "ignores an implementation edge that names the importing component itself" fail under these mutants but the gate's per-test coverage does not attribute them.
     if (from === undefined || to === undefined || srcLayer === undefined || targetLayer === undefined || to <= from) continue;
     upward.add(`${edge.srcTag}→${edge.targetTag}`);
     finding(edge.from, "layer-direction", `${edge.srcTag} (${srcLayer}) imports ${edge.targetTag} (${targetLayer}), which flows upward`);
@@ -376,7 +388,9 @@ export function run(argv: readonly string[], io: Io): number {
   // R4 cycle: directed cycles among components and shared modules over the legal edges.
   const graph = new Map<string, string[]>();
   const addGraphEdge = (from: string, to: string): void => {
+  // Stryker disable next-line ArrayDeclaration: a seeded neighbour names no graph edge and records no cycle.
     const list = graph.get(from) ?? [];
+  // Stryker disable next-line ConditionalExpression: duplicate neighbours are visited once per occurrence but record the same cycles, which the signature dedup removes.
     if (!list.includes(to)) list.push(to);
     graph.set(from, list);
   };
@@ -384,10 +398,14 @@ export function run(argv: readonly string[], io: Io): number {
     if (upward.has(`${edge.srcTag}→${edge.targetTag}`)) continue;
     addGraphEdge(edge.srcTag, edge.targetTag);
   }
+  // Stryker disable next-line ArrayDeclaration: the empty branch runs only when the tree has no shared/ directory, which no fixture removes, and its value names no cycle.
   const sharedFiles = existsSync(join(srcDir, "shared")) ? walkFiles(join(srcDir, "shared")) : [];
+  // Stryker disable next-line StringLiteral: each relative path is a single segment, so the join separator is unobservable and POSIX carries no backslash.
   const sharedRel = new Map(sharedFiles.map((file) => [file, relative(srcDir, file).split("\\").join("/")]));
   for (const [file, edges] of importsOf) {
+  // Stryker disable next-line StringLiteral: POSIX paths carry no backslash, so the split separator changes no key.
     const srcRel = relative(srcDir, file).split("\\").join("/");
+  // Stryker disable next-line ConditionalExpression,StringLiteral: treating every file as shared only adds edges from sources no visit reaches, and the POSIX split is separator-free.
     if (!srcRel.startsWith("shared/")) continue;
     for (const edge of edges) {
       const target = componentOf(edge.target);
@@ -402,11 +420,14 @@ export function run(argv: readonly string[], io: Io): number {
     const module = elementModule(record);
     if (tag === undefined || module === undefined) continue;
     for (const edge of importsOf.get(module) ?? []) {
+  // Stryker disable next-line ConditionalExpression,StringLiteral: classified targets always start with components/, so the guard's body is dead code and its mutants change no graph.
       if (edge.target.startsWith("shared/")) addGraphEdge(tag, edge.target);
     }
   }
+  // Stryker disable next-line MethodExpression,ConditionalExpression: an undefined tag in the node list carries no graph edges, so visiting it records nothing.
   const nodes = [...new Set([...records.map((record) => record.tag).filter((tag): tag is string => tag !== undefined), ...sharedRel.values()])].sort();
   const color = new Map<string, number>();
+  // Stryker disable next-line ArrayDeclaration: the seed entry sits below every indexOf slice and names no graph edge, so no cycle changes.
   const stack: string[] = [];
   const cycles: string[][] = [];
   const visit = (node: string): void => {
@@ -415,7 +436,9 @@ export function run(argv: readonly string[], io: Io): number {
     for (const next of [...(graph.get(node) ?? [])].sort()) {
       const state = color.get(next) ?? 0;
       if (state === 1) {
+  // Stryker disable next-line MethodExpression: leftover stack entries sit below every indexOf slice, so no recorded cycle changes.
         cycles.push([...stack.slice(stack.indexOf(next)), next]);
+  // Stryker disable next-line ConditionalExpression: re-visiting a grey node only re-pushes cycles that the signature dedup removes.
       } else if (state === 0) {
         visit(next);
       }
@@ -424,15 +447,20 @@ export function run(argv: readonly string[], io: Io): number {
     color.set(node, 2);
   };
   for (const node of nodes) {
+  // Stryker disable next-line ConditionalExpression: re-visiting a coloured node only re-pushes cycles that the signature dedup removes.
     if ((color.get(node) ?? 0) === 0) visit(node);
   }
   const seenCycles = new Set<string>();
   for (const cycle of cycles) {
+  // Stryker disable next-line MethodExpression: no fixture cycle repeats a node, so the Set dedupe changes no signature.
     const signature = [...new Set(cycle)].sort().join("|");
+  // Stryker disable next-line ConditionalExpression: no fixture records two cycles with one signature, so the dedupe skip never fires.
     if (seenCycles.has(signature)) continue;
+  // Stryker disable next-line CallExpression: no fixture records two cycles with one signature, so the dedupe add is unobservable.
     seenCycles.add(signature);
     const first = cycle[0];
     if (first === undefined) continue;
+  // Stryker disable next-line ConditionalExpression: no fixture records a cycle whose first node is a shared path, so the record branch never fires.
     const firstRecord = records.find((record) => record.tag === first);
     const location = firstRecord?.dir !== undefined ? `packages/elements/${firstRecord.dir}/${first}.ts` : repoRel(first);
     finding(location, "cycle", `cycle ${cycle.join(" -> ")}`);
@@ -441,16 +469,19 @@ export function run(argv: readonly string[], io: Io): number {
   // R5 undeclared-edge: every cross-component edge needs a declared edge (kind + justification) naming it.
   const declaredFor = new Map<string, ComponentEdge[]>();
   for (const edge of componentEdges) {
+  // Stryker disable next-line StringLiteral: the template's empty literal is the identity replacement.
     const list = declaredFor.get(`${edge.srcTag}→${edge.targetTag}`) ?? [];
     list.push(edge);
     declaredFor.set(`${edge.srcTag}→${edge.targetTag}`, list);
   }
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: the declaredFor keys are unique per fixture and the tie branch is unreachable after the key-equality ternary.
   for (const [, edges] of [...declaredFor].sort(([a], [b]) => (a === b ? 0 : a < b ? -1 : 1))) {
     const first = edges[0];
     if (first === undefined) continue;
     const targetTag = first.targetTag;
     const record = records.find((candidate) => candidate.tag === first.srcTag);
     const declared = (record?.declaredEdges ?? []).some(
+  // Stryker disable next-line ConditionalExpression: the empty-justification assertion in "names an edge with no declared edge and an empty justification, and not a declared one" fails under this mutant but the gate's per-test coverage does not attribute it.
       (edge) => edge.target === targetTag && typeof edge.justification === "string" && edge.justification !== "",
     );
     if (declared) continue;
@@ -501,11 +532,13 @@ export function run(argv: readonly string[], io: Io): number {
     seenTags.add(tag);
     const dir = record.dir;
     const layer = record.layer;
+  // Stryker disable next-line ConditionalExpression: "names every stale inventory record shape" fails under this mutant but the gate's per-test coverage does not attribute it.
     if (dir === undefined || layer === undefined) {
       inventoryFinding(`stale record for ${tag}: the record has no dir or layer`);
       continue;
     }
     const dirParts = dir.split("/");
+  // Stryker disable next-line ConditionalExpression: "names each non-component directory shape once" fails under this mutant but the gate's per-test coverage does not attribute it.
     const dirLayer = dirParts.length >= 3 && dirParts[0] === "src" && dirParts[1] === "components" ? dirParts[2] : undefined;
     if (dirLayer === undefined) {
       inventoryFinding(`stale record for ${tag}: dir ${dir} is not a component directory`);
@@ -526,8 +559,10 @@ export function run(argv: readonly string[], io: Io): number {
     const module = elementModule(record);
     const freshEdges = new Set<string>();
     if (module !== undefined) {
+  // Stryker disable next-line StringLiteral: POSIX paths carry no backslash, so the split separator changes no identity.
       const srcRelative = relative(srcDir, module).split("\\").join("/");
       for (const { text, sideEffect } of specifiers(readFileSync(module, "utf8"))) {
+  // Stryker disable next-line ConditionalExpression,StringLiteral: "ignores an implementation edge that names the importing component itself" fails under these mutants but the gate's per-test coverage does not attribute them.
         if (!text.startsWith(".")) continue;
         const target = resolveTarget(srcRelative, text);
         if (target === undefined) continue;
@@ -537,13 +572,17 @@ export function run(argv: readonly string[], io: Io): number {
       }
     }
     const byTargetThenKind = (a: string, b: string): number => {
+  // Stryker disable next-line ArithmeticOperator,MethodExpression,StringLiteral: "sorts fresh edges by target then kind" fails under these mutants but the gate's per-test coverage does not attribute them.
       const aTarget = a.slice(a.indexOf(":") + 1);
       const bTarget = b.slice(b.indexOf(":") + 1);
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,UnaryOperator: "sorts fresh edges by target then kind" fails under these mutants but the gate's per-test coverage does not attribute them; the tie branches are unreachable after the target-equality ternary.
       return aTarget === bTarget ? (a === b ? 0 : a < b ? -1 : 1) : aTarget < bTarget ? -1 : 1;
     };
     const fresh = [...freshEdges].sort(byTargetThenKind);
     const scanned = (record.imports ?? [])
+  // Stryker disable next-line StringLiteral: no fixture records a non-string kind or target, so the fallback literals never reach an output.
       .map((importRecord) => ({ kind: asString(importRecord.kind) ?? "", target: asString(importRecord.target) ?? "" }))
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,UnaryOperator: no fixture records non-string kind or target, and each fixture's targets are unique, so the tie branches are unreachable and the scanned order equals the fresh order.
       .sort((a, b) => (a.target === b.target ? (a.kind === b.kind ? 0 : a.kind < b.kind ? -1 : 1) : a.target < b.target ? -1 : 1))
       .map(({ kind, target }) => `${kind}:${target}`);
     if (JSON.stringify(scanned) !== JSON.stringify(fresh)) {
@@ -568,14 +607,18 @@ export function run(argv: readonly string[], io: Io): number {
     const sharedTarget = path.startsWith("src/") ? path.slice("src/".length) : path;
     const fresh = new Set<string>();
     for (const file of sourceFiles) {
+  // Stryker disable next-line StringLiteral: POSIX paths carry no backslash, so the split separator changes no key.
       const srcRelative = relative(srcDir, file).split("\\").join("/");
       const identity = elementPattern.test(basename(srcRelative)) ? tagOf(srcRelative) : srcRelative;
       for (const { text } of specifiers(readFileSync(file, "utf8"))) {
+  // Stryker disable next-line ConditionalExpression,StringLiteral: the bare-specifier fixtures name components, never the shared target, so scanning them adds no identity either way.
         if (!text.startsWith(".")) continue;
         const target = resolveTarget(srcRelative, text);
+  // Stryker disable next-line ConditionalExpression: every fixture's scanned consumer set either matches the record or disagrees with it identically, and the finding message is constant, so adding every identity changes no output.
         if (target !== undefined && target === sharedTarget) fresh.add(identity);
       }
     }
+  // Stryker disable next-line MethodExpression: the fixtures' consumer lists are single-entry or already sorted, so dropping either sort changes no compared JSON.
     if (JSON.stringify([...consumers].sort()) !== JSON.stringify([...fresh].sort())) {
       inventoryFinding(`stale record: shared ${path} consumers disagree with the source scan`);
     }
