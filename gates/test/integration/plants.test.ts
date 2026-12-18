@@ -13,6 +13,10 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   return { ...actual, open: vi.fn(actual.open), readlink: vi.fn(actual.readlink) };
 });
 
+// The engine decision is pinned: the repository's runners hold a container engine, development machines do not, and
+// the plant job's verdict must not depend on which side it runs on (076 CI run a05d0d7d5, plants.test cases).
+const plantsEnv = (): Record<string, string> => ({ ...baseEnv(), OCELLE_VISUAL_ENGINE: "missing" });
+
 // The plant job end to end (research.md R-08 kind 3, R-10; phase 4 review round 1, R1-09 and R1-11):
 // `gates/bin/plants.ts --root <tmp>` from a different working directory, on a temporary repository that holds the
 // repository's registry, workflow, gate scripts and configuration set (node_modules linked) and the plants of
@@ -51,6 +55,7 @@ const copied = [
   "packages/tokens/src/source.ts",
   "packages/tokens/src/overrides.ts",
   "packages/tokens/src/generate.ts",
+  "packages/tokens/src/index.ts",
   "packages/tokens/contrast/pairs.json",
   // The element source of the configuration set (005 research.md R-12).
   "packages/elements/src",
@@ -156,7 +161,7 @@ function selectionRoot(nested = false) {
   git("-C", checkout, "add", "-A");
   git("commit", "-qm", "selection root");
   git("tag", "phase-base");
-  const run = (...args: readonly string[]) => runGate("gates/bin/plants.ts", ["--root", root, ...args], { cwd: root, env: baseEnv() });
+  const run = (...args: readonly string[]) => runGate("gates/bin/plants.ts", ["--root", root, ...args], { cwd: root, env: plantsEnv() });
   const list = () => run("--affected", "phase-base", "--list");
   const count = gates.length * kinds.length + 2;
   const listed = (selected: number, stderr: readonly string[]) => ({ code: 0, stdout: [`plants: affected since phase-base: ${String(selected)} of ${String(count)} plants selected, none judged (--list)`], stderr });
@@ -177,7 +182,7 @@ async function contractVerdict() {
     readdirSync(join(root, plantPath, id), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => `${id}/${name}`));
   const positions = plantShards(cases, shardSize, otherShardSize);
   const reports = tempDir("plants-contract-reports");
-  const run = (...args: string[]) => runGate("gates/bin/plants.ts", ["--root", root, ...args], { cwd: root, env: baseEnv() });
+  const run = (...args: string[]) => runGate("gates/bin/plants.ts", ["--root", root, ...args], { cwd: root, env: plantsEnv() });
   const plan = await run("--plan");
   expect(plan).toEqual({ code: 0, stdout: [JSON.stringify(positions.map((_, index) => index + 1))], stderr: [] });
   for (const [index, assigned] of positions.entries()) {
@@ -380,7 +385,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
         });
         try {
           const code = await runPlants(["--root", root, "--affected", "phase-base", "--list"], {
-            cwd: root, env: baseEnv(), out: (line) => stdout.push(line), err: (line) => stderr.push(line),
+            cwd: root, env: plantsEnv(), out: (line) => stdout.push(line), err: (line) => stderr.push(line),
           });
           return { code, stdout, stderr, reads: readFile.mock.calls.length, closes: close.mock.calls.length };
         } finally {
@@ -538,7 +543,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
     write(join(root, folder, "plant.json"), JSON.stringify({ expect: "pass", why: "A readable registry and workflow with optional fixture contract" }));
     cpSync(join(root, registryPath), join(root, folder, "gates.json"));
     cpSync(join(root, workflowPath), join(root, folder, "ci.yml"));
-    const run = () => runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD"], { cwd: root, env: baseEnv() });
+    const run = () => runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD"], { cwd: root, env: plantsEnv() });
     const control = await run();
     expect({ code: control.code, last: control.stdout.at(-1), times: times(control.stderr) }).toEqual({
       // 076 (#151) registers the architecture gate and the fixture root holds no plants for it, so its three
@@ -559,7 +564,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
     "plants --root <tmp> runs each plant form through its gate and judges it",
     async () => {
       const root = plantsRoot();
-      const ran = await runGate("gates/bin/plants.ts", ["--root", root], { cwd: tempDir("cwd"), env: baseEnv() });
+      const ran = await runGate("gates/bin/plants.ts", ["--root", root], { cwd: tempDir("cwd"), env: plantsEnv() });
       expect({ code: ran.code, stdout: ran.stdout, stderr: [...ran.stderr].map(timeless).sort() }).toEqual({
         code: 1,
         stdout: [
@@ -625,7 +630,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
     async () => {
       const root = plantsRoot();
       for (let index = 1; index <= 5; index += 1) write(join(root, `gates/plants/visual/case-${String(index)}/tree/x.txt`), "x");
-      const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--verdict", tempDir("reports")], { cwd: tempDir("cwd"), env: baseEnv() });
+      const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--verdict", tempDir("reports")], { cwd: tempDir("cwd"), env: plantsEnv() });
       expect({ code: ran.code, stderr: ran.stderr }).toEqual({
         code: 2,
         stderr: [1, 2, 3, 4, 5, 6].map((k) => `plants: could not run: shard ${String(k)} of 6 reported no result`),
@@ -649,7 +654,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
       git("commit", "-q", "-m", "plants root");
       const plant = "gates/plants/config-copies/pass-equal-copies/plant.json";
       write(join(root, plant), JSON.stringify({ expect: "pass", why: "Fixture: two equal story configuration copies, changed since HEAD." }));
-      const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD"], { cwd: tempDir("cwd"), env: baseEnv() });
+      const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD"], { cwd: tempDir("cwd"), env: plantsEnv() });
       expect({ code: ran.code, stdout: ran.stdout, stderr: ran.stderr.map(timeless) }).toEqual({
         code: 1,
         stdout: [
@@ -676,7 +681,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
         ],
         stderr: [`note: affected: config-copies/pass-equal-copies, by ${plant}`, "note: plant time: config-copies/pass-equal-copies: <s> s"],
       });
-      const unresolved = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "no-such-ref"], { cwd: tempDir("cwd"), env: baseEnv() });
+      const unresolved = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "no-such-ref"], { cwd: tempDir("cwd"), env: plantsEnv() });
       expect(unresolved).toEqual({ code: 2, stdout: [], stderr: ["plants: could not run: --affected no-such-ref does not resolve to a commit; pass the phase's base.sha"] });
     },
     timeout,
@@ -699,7 +704,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
       const untracked = ["gates/plants/mutation/error-unresolvable-base/notes.txt", "gates/plants/signoff/fail-no-trailer/notes.txt"];
       for (const path of untracked) write(join(root, path), "An untracked file, not ignored.\n");
       write(join(root, "gates/plants/pins/error-invalid-json/scratch.ignored"), "An ignored file.\n");
-      const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD"], { cwd: tempDir("cwd"), env: baseEnv() });
+      const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD"], { cwd: tempDir("cwd"), env: plantsEnv() });
       expect({ code: ran.code, stdout: ran.stdout, notes: ran.stderr.filter((line) => !line.startsWith("note: plant time: ")), times: times(ran.stderr) }).toEqual({
         code: 1,
         stdout: [
@@ -746,7 +751,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
       git("add", "-A");
       git("commit", "-q", "-m", "plants root");
       write(join(root, contractPath), "## Required checks\n");
-      const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD", "--list"], { cwd: tempDir("cwd"), env: baseEnv() });
+      const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD", "--list"], { cwd: tempDir("cwd"), env: plantsEnv() });
       expect({ code: ran.code, first: ran.stdout[0], last: ran.stdout.at(-1), stderr: ran.stderr }).toEqual({
         code: 1,
         first: expect.stringMatching(/^specs\/001-repository-foundation\/contracts\/ci-checks\.md: plants: invalid-ci-contract: /) as unknown,
@@ -815,7 +820,7 @@ describe("plant job (gates/bin/plants.ts)", () => {
       const stdout: string[] = [];
       const stderr: string[] = [];
       const code = await runPlants(["--root", root, "--affected", "phase-base", "--list"], {
-        cwd: root, env: baseEnv(), out: (line) => stdout.push(line), err: (line) => stderr.push(line),
+        cwd: root, env: plantsEnv(), out: (line) => stdout.push(line), err: (line) => stderr.push(line),
       });
       expect({ code, stdout, stderr }).toEqual(full(config));
     } finally {
@@ -962,7 +967,7 @@ it("--affected uses a regular or symlinked local registry contract before the sh
   write(join(root, descriptor), JSON.stringify({ expect: "pass", why: "Select only the valid local contract" }));
   const missingPlants = (JSON.parse(registry) as { id: string }[]).flatMap(({ id }) => missing(id, []));
   const observe = async () => {
-    const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD"], { cwd: tempDir("cwd"), env: baseEnv() });
+    const ran = await runGate("gates/bin/plants.ts", ["--root", root, "--affected", "HEAD"], { cwd: tempDir("cwd"), env: plantsEnv() });
     return { ...ran, stderr: ran.stderr.map(timeless) };
   };
   const expected = {

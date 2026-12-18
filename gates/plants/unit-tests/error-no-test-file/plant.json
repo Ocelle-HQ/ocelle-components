@@ -1,6 +1,6 @@
 {
   "expect": "error",
   "form": "tracked-tree",
-  "why": "No test file in any project: the gate could not run, \"no test file found\" (FR-004). A tracked tree that tracks no file is the only form that reaches it: a repo-tree overlay cannot delete files and may not carry gate configuration.",
-  "cause": "unit-tests: could not run: no test file found"
+  "why": "An empty checkout cannot run the gate: the tracked tree tracks no file and links no node_modules, so the gate stops at the dependency boundary (\"Vitest is not installed\"); the \"no test file found\" branch itself is unit-tested in gates/test/test-command.test.ts (FR-004).",
+  "cause": "Vitest is not installed"
 }
