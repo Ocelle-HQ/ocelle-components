@@ -255,4 +255,133 @@ describe("architecture gate", () => {
     expect(result.code).toBe(1);
     expect(result.out[0]).toContain("imports disagree with the source scan");
   });
+
+  // Mutation-kill fixtures for the scanner's source surface (S076 review round 2): each shapes a specifier or tree
+  // the scan must read exactly one way, so a mutant that changes the reading flips the assertion below.
+
+  it("skips a symlinked shared module instead of scanning it (R6)", () => {
+    const root = fixture({
+      "packages/elements/src/shared/imports.ts": 'export const x = 1;\nimport "../components/atoms/ocelle-atom-a/ocelle-atom-a.ts";\n',
+    });
+    symlinkSync(join(root, "packages/elements/src/shared/imports.ts"), join(root, "packages/elements/src/shared/link.ts"));
+    const result = gate(root);
+    expect(result.out.filter((line) => line.includes("shared-boundary"))).toHaveLength(1);
+  });
+
+  it("reads every specifier shape the scanner's pattern mirrors", () => {
+    const shapes: readonly [string, string][] = [
+      ["star-as with two spaces before as", 'import *  as ns from "../../../shared/util.ts";\n'],
+      ["star-as with two spaces after as", 'import * as  ns from "../../../shared/util.ts";\n'],
+      ["star-as with a multi-character name", 'import * as ns from "../../../shared/util.ts";\n'],
+      ["star-as with a one-character name", 'import * as n from "../../../shared/util.ts";\n'],
+      ["from without a space before its quote", 'import { util } from"../../../shared/util.ts";\n'],
+      ["from without a space at all", 'import { util }from"../../../shared/util.ts";\n'],
+      ["a default import clause", 'import utilDefault from "../../../shared/util.ts";\n'],
+      ["a type import without a space after type", 'import type{ util } from"../../../shared/util.ts";\n'],
+      ["import without a space before its clause", 'import{ util } from "../../../shared/util.ts";\n'],
+    ];
+    for (const [name, line] of shapes) {
+      const result = gate(fixture({
+        "packages/elements/src/components/molecules/ocelle-mol-a/ocelle-mol-a.ts": `export class OcelleMolA {}\n${line}`,
+      }));
+      expect(result.code, name).toBe(0);
+    }
+  });
+
+  it("does not read a quoted word after type as a specifier", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/molecules/ocelle-mol-a/ocelle-mol-a.ts": 'export class OcelleMolA {}\nimport type"from" "../../../shared/util.ts";\n',
+      [inventoryPath]: JSON.stringify({
+        elements: [
+          { tag: "ocelle-atom-a", layer: "atoms", dir: "src/components/atoms/ocelle-atom-a", owned: ["ocelle-atom-a.ts", "index.ts"], imports: [] },
+          { tag: "ocelle-atom-b", layer: "atoms", dir: "src/components/atoms/ocelle-atom-b", owned: ["ocelle-atom-b.ts", "index.ts"], imports: [] },
+          { tag: "ocelle-mol-a", layer: "molecules", dir: "src/components/molecules/ocelle-mol-a", owned: ["ocelle-mol-a.ts", "index.ts"], imports: [] },
+        ],
+        shared: [{ path: "src/shared/util.ts", consumers: [] }],
+      }),
+    }));
+    expect(result.code).toBe(0);
+  });
+
+  it("ignores a bare specifier that names a component path", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport { x } from "components/atoms/ocelle-atom-b/index.ts";\n',
+    }));
+    expect(result.code).toBe(0);
+  });
+
+  it("names a namespace import of a private module under its implementation kind", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport * as ns from "../../atoms/ocelle-atom-b/ocelle-atom-b.ts";\nimport utilDefault from "../../atoms/ocelle-atom-b/ocelle-atom-b.ts";\n',
+      [inventoryPath]: JSON.stringify({
+        elements: [
+          { tag: "ocelle-atom-a", layer: "atoms", dir: "src/components/atoms/ocelle-atom-a", owned: ["ocelle-atom-a.ts", "index.ts"], imports: [{ kind: "implementation", target: "ocelle-atom-b" }] },
+          { tag: "ocelle-atom-b", layer: "atoms", dir: "src/components/atoms/ocelle-atom-b", owned: ["ocelle-atom-b.ts", "index.ts"], imports: [] },
+          { tag: "ocelle-mol-a", layer: "molecules", dir: "src/components/molecules/ocelle-mol-a", owned: ["ocelle-mol-a.ts", "index.ts"], imports: [{ kind: "implementation", target: "shared/util.ts" }], declaredEdges: [] },
+        ],
+        shared: [{ path: "src/shared/util.ts", consumers: ["ocelle-mol-a"] }],
+      }),
+    }));
+    expect(has(result.out, "imports disagree")).toBe(false);
+    expect(has(result.out, "private-import")).toBe(true);
+  });
+
+  it("reads barrel export shapes the export patterns mirror (R7)", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/atoms/ocelle-atom-a/index.ts":
+        "export class OcelleAtomA {}\n" +
+        'export  { OcelleAtomAProps } from "./ocelle-atom-a.ts";\n' +
+        'export type  { OcelleAtomAProps2 } from "./ocelle-atom-a.ts";\n' +
+        "export {}\n" +
+        "export const  AtomAConst = 1;\n" +
+        "export  const AtomADouble = 2;\n" +
+        "export declare  const AtomADeclare = 3;\n" +
+        'export { OcelleAtomAProps   as OcelleAtomAProps3 } from "./ocelle-atom-a.ts";\n' +
+        'export { OcelleAtomAProps4 as  OcelleAtomAProps4 } from "./ocelle-atom-a.ts";\n',
+      [baselinePath]: JSON.stringify({ modules: [{ module: "src/ocelle-atom-a.ts", publicTypes: ["OcelleAtomAProps", "OcelleAtomAProps2", "OcelleAtomAProps3", "OcelleAtomAProps4", "AtomAConst", "AtomADouble", "AtomADeclare"] }] }),
+    }));
+    expect(result.code).toBe(0);
+  });
+
+  it("does not read a stray file in a layer directory as a component", () => {
+    const result = gate(fixture({ "packages/elements/src/components/atoms/notes.txt": "notes\n" }));
+    expect(result.code).toBe(0);
+  });
+
+  it("classifies a ./-prefixed component specifier after stripping its run", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/molecules/ocelle-mol-a/ocelle-mol-a.ts": 'export class OcelleMolA {}\nimport { OcelleAtomB } from "./atoms/ocelle-atom-b/index.ts";\n',
+    }));
+    expect(has(result.out, "undeclared-edge")).toBe(true);
+  });
+
+  it("names a cycle through a shared module (R4/R6)", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport { util } from "../../../shared/util.ts";\n',
+      "packages/elements/src/shared/util.ts": 'export const util = 1;\nimport "../components/atoms/ocelle-atom-a/ocelle-atom-a.ts";\n',
+      [inventoryPath]: JSON.stringify({
+        elements: [
+          { tag: "ocelle-atom-a", layer: "atoms", dir: "src/components/atoms/ocelle-atom-a", owned: ["ocelle-atom-a.ts", "index.ts"], imports: [{ kind: "implementation", target: "shared/util.ts" }] },
+          { tag: "ocelle-atom-b", layer: "atoms", dir: "src/components/atoms/ocelle-atom-b", owned: ["ocelle-atom-b.ts", "index.ts"], imports: [] },
+          { tag: "ocelle-mol-a", layer: "molecules", dir: "src/components/molecules/ocelle-mol-a", owned: ["ocelle-mol-a.ts", "index.ts"], imports: [{ kind: "implementation", target: "shared/util.ts" }], declaredEdges: [] },
+        ],
+        shared: [{ path: "src/shared/util.ts", consumers: ["ocelle-atom-a", "ocelle-mol-a"] }],
+      }),
+    }));
+    expect(has(result.out, "cycle")).toBe(true);
+  });
+
+  it("normalizes dot and empty segments away in relative targets", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/molecules/ocelle-mol-a/ocelle-mol-a.ts": 'export class OcelleMolA {}\nimport { util } from "../../.././shared/util.ts";\nimport { util } from "../../../shared//util.ts";\n',
+    }));
+    expect(result.code).toBe(0);
+  });
+
+  it("drops a specifier whose target empties the source tree", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport { x } from "../../../..";\n',
+    }));
+    expect(result.code).toBe(0);
+  });
 });

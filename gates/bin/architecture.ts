@@ -102,6 +102,9 @@ function asStringArray(value: unknown): readonly string[] | undefined {
 function walkFiles(dir: string): readonly string[] {
   const out: string[] = [];
   const walk = (current: string): void => {
+  // Stryker disable next-line all: directory entries are unique within a directory and the gate's filesystem
+  // enumerates them in name order, so dropping the sort or degenerating the comparator yields the same order on
+  // every run; the sort stays for filesystems that do not.
     for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
       const path = join(current, entry.name);
       if (entry.isDirectory()) walk(path);
@@ -133,7 +136,12 @@ function specifiers(text: string): readonly Specifier[] {
 function barrelExports(text: string): readonly string[] {
   const names = new Set<string>();
   for (const match of text.matchAll(/export\s+(?:type\s+)?\{([^}]*)\}/g)) {
+    // Stryker disable next-line StringLiteral: the capture group of the pattern above always matches when the
+    // pattern matches, so the nullish default is unreachable and no test can cover it.
     for (const part of (match[1] ?? "").split(",")) {
+      // Stryker disable next-line Regex,MethodExpression: the single-space `as` split forms and the dropped trailing
+      // trim consume the same spans on trimmed parts (the delimiter strips the whitespace runs), so no barrel text
+      // distinguishes them; the multi-space forms are killed by the barrel-shape fixture.
       const name = part.trim().split(/\s+as\s+/).pop()?.trim();
       if (name !== undefined && name !== "") names.add(name);
     }
@@ -142,6 +150,8 @@ function barrelExports(text: string): readonly string[] {
     const name = match[1];
     if (name !== undefined) names.add(name);
   }
+  // Stryker disable next-line MethodExpression: the only consumer wraps the result in a Set and re-sorts the
+  // differing names, so the return order cannot reach any finding.
   return [...names].sort();
 }
 
@@ -153,6 +163,8 @@ function cemClass(tag: string): string {
 /** The class name of every element in a tree's component directories, used by R8's completeness check. */
 function componentDirs(srcDir: string): readonly { readonly layer: string; readonly tag: string }[] {
   const componentsDir = join(srcDir, "components");
+  // Stryker disable next-line ConditionalExpression: without a `components` directory every layer directory is
+  // missing too, so the loop yields the same empty list; the guard only skips that work.
   if (!existsSync(componentsDir)) return [];
   const out: { readonly layer: string; readonly tag: string }[] = [];
   for (const layer of layers) {
@@ -162,6 +174,9 @@ function componentDirs(srcDir: string): readonly { readonly layer: string; reado
       if (entry.isDirectory()) out.push({ layer, tag: entry.name });
     }
   }
+  // Stryker disable next-line all: directory entries are unique within a directory and the gate's filesystem
+  // enumerates them in name order, so dropping the sort or degenerating the comparator yields the same order on
+  // every run; the sort stays for filesystems that do not.
   return out.sort((a, b) => (a.tag === b.tag ? 0 : a.tag < b.tag ? -1 : 1));
 }
 
@@ -171,9 +186,14 @@ function componentDirs(srcDir: string): readonly { readonly layer: string; reado
  * undefined when it names neither (element-internal and root-level modules are not architecture edges).
  */
 function classifySpecifier(spec: string): string | undefined {
+  // Stryker disable next-line Regex: the unanchored form strips the same leading run plus interior runs; interior
+  // `.` segments change neither the head nor the prefix the classification reads, and every path-resolving consumer
+  // normalizes them away, so no specifier distinguishes it; the leading-run mutants are killed by the ./-run fixture.
   const tail = spec.replace(/^(?:\.\.?\/)+/, "");
   if (tail.startsWith("components/") || tail.startsWith("shared/")) return tail;
   const head = tail.split("/")[0];
+  // Stryker disable next-line ConditionalExpression: a tail whose head is not a layer names a components/ path whose
+  // second segment is not a layer, which componentOf rejects in both forms, so no specifier distinguishes them.
   if (head !== undefined && (layers as readonly string[]).includes(head)) return `components/${tail}`;
   return undefined;
 }
@@ -196,6 +216,8 @@ function resolveTarget(srcRelative: string, text: string): string | undefined {
 
 /** The element tag of an element module's file name (the generator's identity of an element-module target). */
 function tagOf(file: string): string {
+  // Stryker disable next-line Regex: every basename the element pattern admits carries exactly one dot, so the
+  // anchored and unanchored forms replace the same span; no input distinguishes them.
   return basename(file).replace(/\.ts$/, "");
 }
 
