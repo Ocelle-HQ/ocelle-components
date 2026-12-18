@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { PNG } from "pngjs";
 import { afterEach, describe, expect, it } from "vitest";
@@ -71,11 +71,15 @@ function copiedOrAbsent(dir: string): Record<string, boolean> {
 /** Each package's own node_modules in the repository, which the temporary repository links (005 research.md R-12). */
 const packageModules = ["packages/tokens", "packages/styles", "packages/elements"].map((dir) => `${dir}/node_modules`).filter((path) => existsSync(join(repo, path)));
 
+/** Each package's node_modules in the temporary repository: "materialized" for a real directory of symlinks, false for none. */
 function linkedModules(dir: string): Record<string, string | false> {
-  return Object.fromEntries(packageModules.map((path) => [path, lstatSync(join(dir, path), { throwIfNoEntry: false })?.isSymbolicLink() === true && readlinkSync(join(dir, path))]));
+  return Object.fromEntries(packageModules.map((path) => {
+    const stat = lstatSync(join(dir, path), { throwIfNoEntry: false });
+    return [path, stat !== undefined && stat.isDirectory() && !stat.isSymbolicLink() ? "materialized" : false];
+  }));
 }
 
-const allLinked = Object.fromEntries(packageModules.map((path) => [path, join(repo, path)]));
+const allLinked = Object.fromEntries(packageModules.map((path) => [path, "materialized"]));
 
 function git(dir: string, args: readonly string[]): string {
   return execFileSync("git", args, { cwd: dir, env: baseEnv(), encoding: "utf8" }).trim();
@@ -109,12 +113,13 @@ function sourceRoot(without: readonly string[] = []): string {
   return root;
 }
 
-/** For each package directory of sourceRoot(): its node_modules link in the temporary repository, or false for none. */
+/** For each package directory of sourceRoot(): its node_modules materialization in the temporary repository, or false for none. */
 function packageLinks(dir: string): Record<string, string | false> {
   return Object.fromEntries(
     ["packages/tokens", "packages/styles", "packages/elements"].map((pkg) => {
       const path = `${pkg}/node_modules`;
-      return [path, lstatSync(join(dir, path), { throwIfNoEntry: false }) === undefined ? false : readlinkSync(join(dir, path))];
+      const stat = lstatSync(join(dir, path), { throwIfNoEntry: false });
+      return [path, stat !== undefined && stat.isDirectory() && !stat.isSymbolicLink() ? "materialized" : false];
     }),
   );
 }
@@ -126,16 +131,15 @@ const timeout = 60_000;
 afterEach(cleanUp);
 
 describe("buildRepoTree", () => {
-  it("copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules", async () => {
+  it("copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules", async () => {
     const into = tempDir("repo-tree");
     await buildRepoTree(repo, join(fixtures, "tree-plant"), into);
     expect(copiedUnchanged(into)).toEqual(allTrue);
     expect(readFileSync(join(into, "packages/tokens/src/x.ts"), "utf8")).toBe("export const x = 1;\n");
     expect(readFileSync(join(into, "gates/lib/y.ts"), "utf8")).toBe("export const y = 2;\n");
-    expect(lstatSync(join(into, "node_modules")).isSymbolicLink()).toBe(true);
-    expect(readlinkSync(join(into, "node_modules"))).toBe(join(repo, "node_modules"));
-    expect(packageModules).toContain("packages/styles/node_modules");
+    expect(lstatSync(join(into, "node_modules")).isSymbolicLink()).toBe(false);
     expect(linkedModules(into)).toEqual(allLinked);
+    expect(packageModules).toContain("packages/styles/node_modules");
     expect(copiedOrAbsent(into)).toEqual(Object.fromEntries(absentSet.map((file) => [file, true])));
     expect(existsSync(join(into, "storybook/test"))).toBe(false);
     expect(existsSync(join(into, "tree"))).toBe(false);
@@ -205,21 +209,20 @@ describe("buildRepoTree: the Storybook workspace (006 research.md R-16)", () => 
     expect(read(into, "storybook/package.json")).toBe(read(fake, "storybook/package.json"));
   });
 
-  it("links storybook/node_modules to the real path of the repository's, beside node_modules", async () => {
+  it("materializes storybook/node_modules beside node_modules", async () => {
     const into = tempDir("repo-tree");
     await buildRepoTree(repo, join(fixtures, "empty-plant"), into);
     expect(existsSync(join(into, "storybook/node_modules"))).toBe(true);
-    expect(lstatSync(join(into, "storybook/node_modules")).isSymbolicLink()).toBe(true);
-    expect(readlinkSync(join(into, "storybook/node_modules"))).toBe(realpathSync(join(repo, "storybook/node_modules")));
-    expect(readlinkSync(join(into, "node_modules"))).toBe(join(repo, "node_modules"));
+    expect(lstatSync(join(into, "storybook/node_modules")).isSymbolicLink()).toBe(false);
+    expect(readdirSync(join(into, "node_modules")).length).toBe(readdirSync(join(repo, "node_modules")).length);
   });
 
-  it('removes only the storybook/node_modules link for unlinked ["storybook/node_modules"]', async () => {
+  it('removes only the storybook/node_modules materialization for unlinked ["storybook/node_modules"]', async () => {
     const into = tempDir("repo-tree");
     await buildRepoTree(repo, join(fixtures, "empty-plant"), into, { expect: "error", why: "w", cause: "c", unlinked: ["storybook/node_modules"] });
     expect(read(into, "storybook/package.json")).toBe(read(repo, "storybook/package.json"));
     expect(() => lstatSync(join(into, "storybook/node_modules"))).toThrow(expect.objectContaining({ code: "ENOENT" }) as Error);
-    expect(readlinkSync(join(into, "node_modules"))).toBe(join(repo, "node_modules"));
+    expect(lstatSync(join(into, "node_modules")).isDirectory()).toBe(true);
   });
 
   // Since 006 phase 3 the repository holds storybook/baselines/; a root built from a repository with one more baseline
@@ -461,7 +464,7 @@ describe("buildCommitRepo", () => {
 
 describe("buildMutationRepo", () => {
   it(
-    "commits the configuration set with base/, then head/ (files only in base/ deleted), node_modules linked and untracked",
+    "commits the configuration set with base/, then head/ (files only in base/ deleted), node_modules materialized and untracked",
     async () => {
       const into = tempDir("mutation-repo");
       const { base } = await buildMutationRepo(repo, join(fixtures, "mutation-plant"), into);
@@ -475,14 +478,14 @@ describe("buildMutationRepo", () => {
         "D\tpackages/tokens/src/gone.ts\nM\tpackages/tokens/src/x.ts",
       );
       expect(git(into, ["status", "--porcelain"])).toBe("");
-      expect(lstatSync(join(into, "node_modules")).isSymbolicLink()).toBe(true);
+      expect(lstatSync(join(into, "node_modules")).isDirectory()).toBe(true);
       expect(linkedModules(into)).toEqual(allLinked);
       expect(baseFiles.filter((path) => path.split("/").includes("node_modules"))).toEqual([]);
       expect(copiedUnchanged(into)).toEqual(allTrue);
-      // 006 research.md R-16: the Storybook workspace is committed with the configuration set, its node_modules linked
+      // 006 research.md R-16: the Storybook workspace is committed with the configuration set, its node_modules materialized
       // and untracked like the root's.
       expect(baseFiles).toEqual(expect.arrayContaining(["storybook/package.json", "storybook/.storybook/main.ts", "storybook/visual/container.json", ".node-version"]));
-      expect(lstatSync(join(into, "storybook/node_modules")).isSymbolicLink()).toBe(true);
+      expect(lstatSync(join(into, "storybook/node_modules")).isDirectory()).toBe(true);
       expect(baseFiles.filter((file) => file.includes("node_modules"))).toEqual([]);
     },
     timeout,
@@ -490,13 +493,13 @@ describe("buildMutationRepo", () => {
 });
 
 describe("the configuration set of a repository root without some node_modules or entries (005 research.md R-12)", () => {
-  it("links the node_modules of a package that has its own, and none for a package without", async () => {
+  it("materializes the node_modules of a package that has its own, and none for a package without", async () => {
     const root = sourceRoot();
-    const expected = { "packages/tokens/node_modules": false, "packages/styles/node_modules": join(root, "packages/styles/node_modules"), "packages/elements/node_modules": false };
+    const expected = { "packages/tokens/node_modules": false, "packages/styles/node_modules": "materialized", "packages/elements/node_modules": false };
     const tree = tempDir("repo-tree");
     await buildRepoTree(root, join(fixtures, "empty-plant"), tree);
     expect(packageLinks(tree)).toEqual(expected);
-    expect(readlinkSync(join(tree, "node_modules"))).toBe(join(root, "node_modules"));
+    expect(lstatSync(join(tree, "node_modules")).isDirectory()).toBe(true);
     const mutation = tempDir("mutation-repo");
     await buildMutationRepo(root, join(fixtures, "mutation-plant"), mutation);
     expect(packageLinks(mutation)).toEqual(expected);
