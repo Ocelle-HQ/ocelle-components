@@ -154,7 +154,8 @@ describe("architecture gate", () => {
       "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport "../../molecules/ocelle-mol-a/ocelle-mol-a.ts";\n',
     }));
     expect(result.code).toBe(1);
-    expect(result.out[0]).toContain("private-import");
+    expect(result.out).toHaveLength(4);
+    expect(result.out[0]).toBe("packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts: architecture: private-import: ocelle-atom-a imports ocelle-mol-a's private module packages/elements/src/components/molecules/ocelle-mol-a/ocelle-mol-a.ts");
   });
 
   it("names an upward implementation edge and exempts the side-effect one (R3)", () => {
@@ -180,11 +181,18 @@ describe("architecture gate", () => {
     const result = gate(fixture({
       "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport "../../atoms/ocelle-atom-b/index.ts";\n',
       "packages/elements/src/components/atoms/ocelle-atom-b/ocelle-atom-b.ts": 'export class OcelleAtomB {}\nimport "../../atoms/ocelle-atom-a/index.ts";\n',
+      [inventoryPath]: JSON.stringify({
+        elements: [
+          { tag: "ocelle-atom-a", layer: "atoms", dir: "src/components/atoms/ocelle-atom-a", owned: ["ocelle-atom-a.ts", "index.ts"], imports: [{ kind: "implementation", target: "components/atoms/ocelle-atom-b/index.ts" }], declaredEdges: [{ target: "ocelle-atom-b", justification: "barrel" }] },
+          { tag: "ocelle-atom-b", layer: "atoms", dir: "src/components/atoms/ocelle-atom-b", owned: ["ocelle-atom-b.ts", "index.ts"], imports: [{ kind: "implementation", target: "components/atoms/ocelle-atom-a/index.ts" }], declaredEdges: [{ target: "ocelle-atom-a", justification: "barrel" }] },
+          { tag: "ocelle-mol-a", layer: "molecules", dir: "src/components/molecules/ocelle-mol-a", owned: ["ocelle-mol-a.ts", "index.ts"], imports: [{ kind: "implementation", target: "shared/util.ts" }], declaredEdges: [] },
+        ],
+        shared: [{ path: "src/shared/util.ts", consumers: ["ocelle-mol-a"] }],
+      }),
     }));
     expect(result.code).toBe(1);
-    const cycles = result.out.filter((line) => line.includes("cycle"));
-    expect(cycles).toHaveLength(1);
-    expect(cycles[0]).toContain("cycle ocelle-atom-a -> ocelle-atom-b -> ocelle-atom-a");
+    expect(result.out).toHaveLength(2);
+    expect(result.out[0]).toBe("packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts: architecture: cycle: cycle ocelle-atom-a -> ocelle-atom-b -> ocelle-atom-a");
   });
 
   it("names an edge with no declared edge and an empty justification, and not a declared one (R5)", () => {
@@ -205,7 +213,8 @@ describe("architecture gate", () => {
   it("names a shared module importing a component (R6)", () => {
     const result = gate(fixture({ "packages/elements/src/shared/util.ts": 'export const util = 1;\nimport "../components/atoms/ocelle-atom-a/ocelle-atom-a.ts";\n' }));
     expect(result.code).toBe(1);
-    expect(has(result.out, "shared-boundary")).toBe(true);
+    expect(result.out).toHaveLength(2);
+    expect(result.out[0]).toBe("packages/elements/src/shared/util.ts: architecture: shared-boundary: util.ts imports component ocelle-atom-a");
   });
 
   it("names a barrel whose export set differs from the CEM class plus baseline members (R7)", () => {
@@ -213,7 +222,8 @@ describe("architecture gate", () => {
       "packages/elements/src/components/atoms/ocelle-atom-a/index.ts": 'export class OcelleAtomA {}\nexport { OcelleAtomA as Atom } from "./ocelle-atom-a.ts";\nexport declare const AtomAProps: number;\n',
     }));
     expect(result.code).toBe(1);
-    expect(has(result.out, "barrel")).toBe(true);
+    expect(result.out).toHaveLength(2);
+    expect(result.out[0]).toBe("packages/elements/src/components/atoms/ocelle-atom-a/index.ts: architecture: barrel: export set differs from the CEM class plus the baseline members: Atom, AtomAProps, OcelleAtomAProps");
   });
 
   it("names every stale inventory record shape (R8)", () => {
@@ -240,8 +250,8 @@ describe("architecture gate", () => {
     const base = JSON.parse(baseTree()[inventoryPath] ?? "") as { elements: Record<string, unknown>[]; shared: Record<string, unknown>[] };
     const missingRecord = gate(fixture({ [inventoryPath]: JSON.stringify({ elements: base.elements.slice(0, 1), shared: base.shared }) }));
     expect(has(missingRecord.out, "missing record for ocelle-atom-b")).toBe(true);
-    const unowned = gate(fixture({ [inventoryPath]: JSON.stringify({ elements: base.elements, shared: base.shared, unowned: ["src/orphan.ts"] }) }));
-    expect(has(unowned.out, "unowned files recorded: src/orphan.ts")).toBe(true);
+    const unowned = gate(fixture({ [inventoryPath]: JSON.stringify({ elements: base.elements, shared: base.shared, unowned: ["src/orphan.ts", "src/orphan2.ts"] }) }));
+    expect(has(unowned.out, "unowned files recorded: src/orphan.ts, src/orphan2.ts")).toBe(true);
     const consumers = gate(fixture({ [inventoryPath]: JSON.stringify({ elements: base.elements, shared: [{ path: "shared/util.ts", consumers: [] }] }) }));
     expect(has(consumers.out, "consumers disagree with the source scan")).toBe(true);
     const noConsumers = gate(fixture({ [inventoryPath]: JSON.stringify({ elements: base.elements, shared: [{ path: "src/shared/util.ts" }] }) }));
@@ -265,7 +275,7 @@ describe("architecture gate", () => {
     });
     symlinkSync(join(root, "packages/elements/src/shared/imports.ts"), join(root, "packages/elements/src/shared/link.ts"));
     const result = gate(root);
-    expect(result.out.filter((line) => line.includes("shared-boundary"))).toHaveLength(1);
+    expect(result.out[0]).toBe("packages/elements/src/shared/imports.ts: architecture: shared-boundary: imports.ts imports component ocelle-atom-a");
   });
 
   it("reads every specifier shape the scanner's pattern mirrors", () => {
@@ -344,7 +354,7 @@ describe("architecture gate", () => {
   });
 
   it("does not read a stray file in a layer directory as a component", () => {
-    const result = gate(fixture({ "packages/elements/src/components/atoms/notes.txt": "notes\n" }));
+    const result = gate(fixture({ "packages/elements/src/components/notes.txt": "notes\n", "packages/elements/src/components/atoms/notes.txt": "notes\n" }));
     expect(result.code).toBe(0);
   });
 
@@ -368,7 +378,9 @@ describe("architecture gate", () => {
         shared: [{ path: "src/shared/util.ts", consumers: ["ocelle-atom-a", "ocelle-mol-a"] }],
       }),
     }));
-    expect(has(result.out, "cycle")).toBe(true);
+    expect(result.out).toHaveLength(3);
+    expect(result.out[0]).toBe("packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts: architecture: cycle: cycle ocelle-atom-a -> shared/util.ts -> ocelle-atom-a");
+    expect(result.out[1]).toBe("packages/elements/src/shared/util.ts: architecture: shared-boundary: util.ts imports component ocelle-atom-a");
   });
 
   it("normalizes dot and empty segments away in relative targets", () => {
@@ -382,6 +394,168 @@ describe("architecture gate", () => {
     const result = gate(fixture({
       "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport { x } from "../../../..";\n',
     }));
+    expect(result.code).toBe(0);
+  });
+
+  it("names a private import whose target omits the file extension (R2)", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/molecules/ocelle-mol-a/ocelle-mol-a.ts": 'export class OcelleMolA {}\nimport { util } from "../../../shared/util.ts";\nimport { B } from "../../atoms/ocelle-atom-b";\n',
+    }));
+    expect(result.code).toBe(1);
+    expect(has(result.out, "private-import")).toBe(true);
+  });
+
+  it("names a missing component directory per record instead of walking components (R8)", () => {
+    const root = fixture();
+    rmSync(join(root, "packages/elements/src/components"), { recursive: true, force: true });
+    const result = gate(root);
+    expect(result.code).toBe(1);
+    expect(has(result.out, "does not exist")).toBe(true);
+  });
+
+  it("skips a barrel edge for private-import but still names it undeclared (R2/R5)", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/molecules/ocelle-mol-a/ocelle-mol-a.ts": 'export class OcelleMolA {}\nimport { util } from "../../../shared/util.ts";\nimport { B } from "../atoms/ocelle-atom-b/index.ts";\n',
+    }));
+    expect(result.out).toHaveLength(3);
+    expect(result.out[0]).toBe("packages/elements/src/components/molecules/ocelle-mol-a/ocelle-mol-a.ts: architecture: undeclared-edge: ocelle-mol-a imports ocelle-atom-b with no declared edge");
+  });
+
+  it("ignores an implementation edge that names the importing component itself (R3/R5)", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport { A } from "atoms/ocelle-atom-a/ocelle-atom-a.ts";\n',
+    }));
+    expect(result.code).toBe(0);
+  });
+
+  it("names an upward edge once per key however many imports repeat it (R3/R5)", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport { B } from "../molecules/ocelle-mol-a/index.ts";\nimport { B } from "../molecules/ocelle-mol-a/index.ts";\n',
+    }));
+    expect(result.out).toHaveLength(4);
+    expect(result.out[0]).toBe("packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts: architecture: layer-direction: ocelle-atom-a (atoms) imports ocelle-mol-a (molecules), which flows upward");
+    expect(result.out[1]).toBe("packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts: architecture: undeclared-edge: ocelle-atom-a imports ocelle-mol-a with no declared edge");
+  });
+
+  it("keeps a same-layer duplicate edge out of the direction rule (R3)", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport { B } from "../atoms/ocelle-atom-b/index.ts";\nimport { B } from "../atoms/ocelle-atom-b/index.ts";\n',
+    }));
+    expect(result.out).toHaveLength(3);
+    expect(result.out[0]).toBe("packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts: architecture: undeclared-edge: ocelle-atom-a imports ocelle-atom-b with no declared edge");
+  });
+
+  it("names each cycle of a two-cycle fan once (R4)", () => {
+    const result = gate(fixture({
+      [inventoryPath]: JSON.stringify({
+        elements: [
+          { tag: "ocelle-atom-a", layer: "atoms", dir: "src/components/atoms/ocelle-atom-a", owned: ["ocelle-atom-a.ts", "index.ts"], imports: [] },
+          { tag: "ocelle-atom-b", layer: "atoms", dir: "src/components/atoms/ocelle-atom-b", owned: ["ocelle-atom-b.ts", "index.ts"], imports: [] },
+          { tag: "ocelle-atom-c", layer: "atoms", dir: "src/components/atoms/ocelle-atom-c", owned: ["ocelle-atom-c.ts", "index.ts"], imports: [] },
+        ],
+        shared: [{ path: "src/shared/util.ts", consumers: ["ocelle-mol-a"] }],
+      }),
+      "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport { B } from "../atoms/ocelle-atom-c/ocelle-atom-c.ts";\nimport { C } from "../atoms/ocelle-atom-b/ocelle-atom-b.ts";\n',
+      "packages/elements/src/components/atoms/ocelle-atom-b/ocelle-atom-b.ts": 'export class OcelleAtomB {}\nimport { A } from "../atoms/ocelle-atom-a/ocelle-atom-a.ts";\n',
+      "packages/elements/src/components/atoms/ocelle-atom-c/ocelle-atom-c.ts": 'export class OcelleAtomC {}\nimport { A } from "../atoms/ocelle-atom-a/ocelle-atom-a.ts";\n',
+      "packages/elements/src/components/atoms/ocelle-atom-c/index.ts": "export class OcelleAtomC {}\n",
+    }));
+    const cycles = result.out.filter((line) => line.includes("cycle"));
+    expect(cycles).toHaveLength(2);
+    expect(cycles[0]).toContain("cycle ocelle-atom-a -> ocelle-atom-b -> ocelle-atom-a");
+    expect(cycles[1]).toContain("cycle ocelle-atom-a -> ocelle-atom-c -> ocelle-atom-a");
+  });
+
+  it("names undeclared edges in sorted key order (R5)", () => {
+    const result = gate(fixture({
+      [inventoryPath]: JSON.stringify({
+        elements: [
+          { tag: "ocelle-atom-b", layer: "atoms", dir: "src/components/atoms/ocelle-atom-b", owned: ["ocelle-atom-b.ts", "index.ts"], imports: [{ kind: "implementation", target: "components/molecules/ocelle-mol-a/index.ts" }] },
+          { tag: "ocelle-atom-a", layer: "atoms", dir: "src/components/atoms/ocelle-atom-a", owned: ["ocelle-atom-a.ts", "index.ts"], imports: [{ kind: "implementation", target: "components/molecules/ocelle-mol-a/index.ts" }] },
+          { tag: "ocelle-mol-a", layer: "molecules", dir: "src/components/molecules/ocelle-mol-a", owned: ["ocelle-mol-a.ts", "index.ts"], imports: [{ kind: "implementation", target: "shared/util.ts" }], declaredEdges: [] },
+        ],
+        shared: [{ path: "src/shared/util.ts", consumers: ["ocelle-mol-a"] }],
+      }),
+      "packages/elements/src/components/atoms/ocelle-atom-b/ocelle-atom-b.ts": 'export class OcelleAtomB {}\nimport { A } from "../../molecules/ocelle-mol-a/index.ts";\n',
+      "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport { A } from "../../molecules/ocelle-mol-a/index.ts";\n',
+    }));
+    expect(result.out).toHaveLength(5);
+    expect(result.out[2]).toContain("ocelle-atom-a imports ocelle-mol-a with no declared edge");
+    expect(result.out[3]).toContain("ocelle-atom-b imports ocelle-mol-a with no declared edge");
+  });
+
+  it("reads a baseline entry without public types as an empty member list (R7)", () => {
+    const result = gate(fixture({ [baselinePath]: JSON.stringify({ modules: [{ module: "src/ocelle-atom-a.ts", publicTypes: ["OcelleAtomAProps"] }, { module: "src/ocelle-atom-b.ts" }] }) }));
+    expect(result.code).toBe(0);
+  });
+
+  it("names a baseline public type the barrel does not export (R7)", () => {
+    const result = gate(fixture({ "packages/elements/src/components/atoms/ocelle-atom-a/index.ts": "export class OcelleAtomA {}\n" }));
+    expect(result.code).toBe(1);
+    expect(has(result.out, "barrel")).toBe(true);
+  });
+
+  it("names each non-component directory shape once (R8)", () => {
+    const result = gate(fixture({
+      [inventoryPath]: JSON.stringify({
+        elements: [
+          { tag: "ocelle-atom-d", layer: "atoms", dir: "src/components/ocelle-atom-d", owned: [], imports: [] },
+          { tag: "ocelle-atom-e", layer: "atoms", dir: "x/components/ocelle-atom-e", owned: [], imports: [] },
+          { tag: "ocelle-atom-f", layer: "atoms", dir: "src/x/components/ocelle-atom-f", owned: [], imports: [] },
+          { tag: "ocelle-atom-g", layer: "atoms", dir: "src/components/ocelle-atom-g/x/y", owned: [], imports: [] },
+          { tag: "ocelle-atom-h", layer: "atoms", dir: "src/components/atoms/ocelle-atom-h", imports: [] },
+          { tag: "ocelle-atom-a", layer: "atoms", dir: "src/components/atoms/ocelle-atom-a", owned: ["ocelle-atom-a.ts", "index.ts"], imports: [] },
+          { tag: "ocelle-atom-b", layer: "atoms", dir: "src/components/atoms/ocelle-atom-b", owned: ["ocelle-atom-b.ts", "index.ts"], imports: [] },
+          { tag: "ocelle-mol-a", layer: "molecules", dir: "src/components/molecules/ocelle-mol-a", owned: ["ocelle-mol-a.ts", "index.ts"], imports: [{ kind: "implementation", target: "shared/util.ts" }], declaredEdges: [] },
+        ],
+        shared: [{ path: "src/shared/util.ts", consumers: ["ocelle-mol-a"] }],
+      }),
+      "packages/elements/src/components/atoms/ocelle-atom-h/ocelle-atom-h.ts": "export class OcelleAtomH {}\n",
+      "packages/elements/src/components/atoms/ocelle-atom-h/index.ts": "export class OcelleAtomH {}\n",
+    }));
+    expect(result.out).toHaveLength(7);
+    expect(result.out[0]).toContain("stale record for ocelle-atom-d: layer atoms disagrees with its directory placement ocelle-atom-d");
+    expect(result.out[1]).toContain("stale record for ocelle-atom-d: dir src/components/ocelle-atom-d does not exist");
+    expect(result.out[2]).toContain("stale record for ocelle-atom-e: dir x/components/ocelle-atom-e is not a component directory");
+    expect(result.out[3]).toContain("stale record for ocelle-atom-f: dir src/x/components/ocelle-atom-f is not a component directory");
+    expect(result.out[4]).toContain("stale record for ocelle-atom-g: layer atoms disagrees with its directory placement ocelle-atom-g");
+    expect(result.out[5]).toContain("stale record for ocelle-atom-g: dir src/components/ocelle-atom-g/x/y does not exist");
+  });
+
+  it("records a side-effect import of an element module as registration (R8)", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport "../ocelle-atom-b/ocelle-atom-b.ts";\n',
+      [inventoryPath]: JSON.stringify({
+        elements: [
+          { tag: "ocelle-atom-a", layer: "atoms", dir: "src/components/atoms/ocelle-atom-a", owned: ["ocelle-atom-a.ts", "index.ts"], imports: [{ kind: "registration", target: "ocelle-atom-b" }] },
+          { tag: "ocelle-atom-b", layer: "atoms", dir: "src/components/atoms/ocelle-atom-b", owned: ["ocelle-atom-b.ts", "index.ts"], imports: [] },
+          { tag: "ocelle-mol-a", layer: "molecules", dir: "src/components/molecules/ocelle-mol-a", owned: ["ocelle-mol-a.ts", "index.ts"], imports: [{ kind: "implementation", target: "shared/util.ts" }], declaredEdges: [] },
+        ],
+        shared: [{ path: "src/shared/util.ts", consumers: ["ocelle-mol-a"] }],
+      }),
+    }));
+    expect(result.code).toBe(0);
+    expect(has(result.out, "imports disagree")).toBe(false);
+  });
+
+  it("sorts fresh edges by target then kind (R8)", () => {
+    const result = gate(fixture({
+      "packages/elements/src/components/atoms/ocelle-atom-a/ocelle-atom-a.ts": 'export class OcelleAtomA {}\nimport { util } from "../../../shared/util.ts";\nimport "../ocelle-atom-b/ocelle-atom-b.ts";\n',
+      [inventoryPath]: JSON.stringify({
+        elements: [
+          { tag: "ocelle-atom-a", layer: "atoms", dir: "src/components/atoms/ocelle-atom-a", owned: ["ocelle-atom-a.ts", "index.ts"], imports: [{ kind: "implementation", target: "shared/util.ts" }, { kind: "registration", target: "ocelle-atom-b" }] },
+          { tag: "ocelle-atom-b", layer: "atoms", dir: "src/components/atoms/ocelle-atom-b", owned: ["ocelle-atom-b.ts", "index.ts"], imports: [] },
+          { tag: "ocelle-mol-a", layer: "molecules", dir: "src/components/molecules/ocelle-mol-a", owned: ["ocelle-mol-a.ts", "index.ts"], imports: [{ kind: "implementation", target: "shared/util.ts" }], declaredEdges: [] },
+        ],
+        shared: [{ path: "src/shared/util.ts", consumers: ["ocelle-atom-a", "ocelle-mol-a"] }],
+      }),
+    }));
+    expect(has(result.out, "imports disagree")).toBe(false);
+  });
+
+  it("drops a non-object shared record instead of reading it (R8)", () => {
+    const base = JSON.parse(baseTree()[inventoryPath] ?? "") as { elements: Record<string, unknown>[] };
+    const result = gate(fixture({ [inventoryPath]: JSON.stringify({ elements: base.elements, shared: [42] }) }));
     expect(result.code).toBe(0);
   });
 });
