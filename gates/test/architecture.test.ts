@@ -120,7 +120,7 @@ describe("architecture gate", () => {
         }),
       });
       const result = gate(root);
-      expect(has(result.out, "an element record has no tag"), JSON.stringify(entry)).toBe(false);
+      expect(has(result.out, "an element record has no tag")).toBe(false);
     }
   });
 
@@ -220,19 +220,19 @@ describe("architecture gate", () => {
     const base = JSON.parse(baseTree()[inventoryPath] ?? "") as { elements: Record<string, unknown>[]; shared: Record<string, unknown>[] };
     const variants: readonly [string, (elements: Record<string, unknown>[]) => void, string][] = [
       ["a record with no tag", (elements) => elements.push({ layer: "atoms", dir: "src/components/atoms/ocelle-atom-a", imports: [] }), "an element record has no tag"],
-      ["a record recorded twice", (elements) => elements.push(structuredClone(elements[0] as Record<string, unknown>)), "recorded more than once"],
+      ["a record recorded twice", (elements) => elements.push(structuredClone({ tag: "ocelle-atom-a", layer: "atoms", dir: "src/components/atoms/ocelle-atom-a", owned: ["ocelle-atom-a.ts", "index.ts"], imports: [] })), "recorded more than once"],
       ["a record with no dir or layer", (elements) => elements.push({ tag: "ocelle-ghost", imports: [] }), "the record has no dir or layer"],
       ["a record whose dir is not a component directory", (elements) => elements.push({ tag: "ocelle-ghost", layer: "atoms", dir: "src/ghost", imports: [] }), "is not a component directory"],
       ["a record whose layer disagrees with its directory", (elements) => elements.push({ tag: "ocelle-atom-a", layer: "molecules", dir: "src/components/atoms/ocelle-atom-a", owned: ["ocelle-atom-a.ts", "index.ts"], imports: [] }), "disagrees with its directory placement"],
       ["a record whose dir does not exist", (elements) => elements.push({ tag: "ocelle-ghost", layer: "atoms", dir: "src/components/atoms/ocelle-ghost", imports: [] }), "does not exist"],
       ["a record whose owned file does not exist", (elements) => elements.push({ tag: "ocelle-atom-b", layer: "atoms", dir: "src/components/atoms/ocelle-atom-b", owned: ["gone.ts"], imports: [] }), "owned file gone.ts does not exist"],
-      ["a record whose imports disagree with the scan", (elements) => { (elements[2] as Record<string, unknown>).imports = []; }, "imports disagree with the source scan"],
+      ["a record whose imports disagree with the scan", (elements) => { const mol = elements.find((record) => record.tag === "ocelle-mol-a"); if (mol !== undefined) mol.imports = []; }, "imports disagree with the source scan"],
     ];
-    for (const [label, mutate, message] of variants) {
+    for (const [, mutate, message] of variants) {
       const elements = structuredClone(base.elements);
       mutate(elements);
       const result = gate(fixture({ [inventoryPath]: JSON.stringify({ elements, shared: base.shared }) }));
-      expect(has(result.out, message), label).toBe(true);
+      expect(has(result.out, message)).toBe(true);
     }
   });
 
