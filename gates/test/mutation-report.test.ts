@@ -804,6 +804,8 @@ describe("normalized initial test evidence", () => {
   it("recognizes a complete pair on stderr and ignores a run with no owner or no matching records", () => {
     const stderr = `${begins}\n${line("09:12:12", "ERROR", failed)}`;
     expect(mutationReport.initialTestRun(run("ordinary output", stderr), 1000)).toEqual({ kind: "failed tests", loggedSeconds: 1 });
+    const named = `${begins}\n${line("09:12:12", "ERROR", failed)}\n\tnamed test\n\t\terror text under the name`;
+    expect(mutationReport.initialTestRun(run("ordinary output", named), 1000)).toEqual({ kind: "failed tests", loggedSeconds: 1, names: ["named test"] });
     expect(mutationReport.initialTestRun({ stdout: begins, stderr, exitCode: 0 }, 1000)).toBeUndefined();
     expect(mutationReport.initialTestRun(run(line("24:12:11", "INFO", start), line("09:60:12", "ERROR", failed)), 1000)).toBeUndefined();
   });
@@ -865,6 +867,7 @@ describe("normalized initial test evidence", () => {
     expect(mutationReport.initialRunDiagnostic({ kind: "indeterminate" }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): cause indeterminate`);
     expect(mutationReport.initialRunDiagnostic({ kind: "failed tests", loggedSeconds: undefined }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): failed tests`);
     expect(mutationReport.initialRunDiagnostic({ kind: "failed tests", loggedSeconds: 4 }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): failed tests; 4 s between logger records`);
+    expect(mutationReport.initialRunDiagnostic({ kind: "failed tests", loggedSeconds: 4, names: ["a test", "b test"] }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): failed tests; failing tests: a test; b test; 4 s between logger records`);
     expect(mutationReport.initialRunDiagnostic({ kind: "deadline", loggedSeconds: 3 }, config, 2_700_000)).toBe(`mutation: initial test run (${config}): deadline reached; configured limit 2700000 ms; 3 s between logger records`);
     expect(mutationReport.initialRunDiagnostic({ kind: "deadline", loggedSeconds: undefined }, config, undefined)).toBe(`mutation: initial test run (${config}): deadline reached; configured limit unavailable`);
   });
