@@ -33,3 +33,12 @@ landing candidate (`reviews/phase-5/suite.md`), not a second multi-hour run of t
     --help'` - this machine has no container engine; the same plants run under docker in CI. Pre-existing
     environment, attributed like the unit-tests reds in `suite.md`.
 - The receipt below is the plants gate's own verdict on the final candidate.
+  Run `50534852085`, head `6c39143ed` (19 Dec 2026): plants plan and all 77 CI shards success. The two reds carried
+  on `539c89fad` were plant-root defects, not gate defects. The repo-tree root has no git history of its own, so
+  `fail-gates-test`'s revision lookup returned empty and its aggregate finding carried the wrong message; and
+  `fail-mixed-survivors`' planted `src/x.ts` left the committed inventory stale, killing the mutation initial run.
+  Both fixtures now take their root inputs from the producing checkout named in the materialized workspace state
+  file (`6c39143ed`), verified by building each root in-process and running the plant's own tests inside it:
+  `fail-gates-test` emits exactly its two expected findings and `pass-affected-selector-consumers` passes. A stray
+  empty nested `.git` under `fail-gates-test/` (zero commits, zero content) was removed; it broke `git add -A` in
+  sibling repo-tree builds.
