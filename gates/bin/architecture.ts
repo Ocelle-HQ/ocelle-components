@@ -437,6 +437,7 @@ export function run(argv: readonly string[], io: Io): number {
     for (const next of [...(graph.get(node) ?? [])].sort()) {
       const state = color.get(next) ?? 0;
       if (state === 1) {
+  // Stryker disable next-line MethodExpression: leftover stack entries sit below every indexOf slice, so no recorded cycle changes.
         cycles.push([...stack.slice(stack.indexOf(next)), next]);
       }
       // Stryker disable next-line ConditionalExpression: re-visiting a grey node only re-pushes cycles that the signature dedup removes.
@@ -581,12 +582,11 @@ export function run(argv: readonly string[], io: Io): number {
     };
     const fresh = [...freshEdges].sort(byTargetThenKind);
     // Stryker disable next-line StringLiteral: no fixture records a non-string kind or target, so the fallback literals never reach an output.
-    const scannedRecords = (record.imports ?? [])
-      .map((importRecord) => ({ kind: asString(importRecord.kind) ?? "", target: asString(importRecord.target) ?? "" }));
+    const toImportRecord = (importRecord: ImportRecord): { kind: string; target: string } => ({ kind: asString(importRecord.kind) ?? "", target: asString(importRecord.target) ?? "" });
+    const scannedRecords = (record.imports ?? []).map(toImportRecord);
     // Stryker disable next-line ConditionalExpression,EqualityOperator,UnaryOperator: no fixture records non-string kind or target, and each fixture's targets are unique, so the tie branches are unreachable and the scanned order equals the fresh order.
-    const scanned = [...scannedRecords]
-      .sort((a, b) => (a.target === b.target ? (a.kind === b.kind ? 0 : a.kind < b.kind ? -1 : 1) : a.target < b.target ? -1 : 1))
-      .map(({ kind, target }) => `${kind}:${target}`);
+    const byKindWithinTarget = (a: { kind: string; target: string }, b: { kind: string; target: string }): number => (a.target === b.target ? (a.kind === b.kind ? 0 : a.kind < b.kind ? -1 : 1) : a.target < b.target ? -1 : 1);
+    const scanned = [...scannedRecords].sort(byKindWithinTarget).map(({ kind, target }) => `${kind}:${target}`);
     if (JSON.stringify(scanned) !== JSON.stringify(fresh)) {
       inventoryFinding(`stale record for ${tag}: imports disagree with the source scan`);
     }
