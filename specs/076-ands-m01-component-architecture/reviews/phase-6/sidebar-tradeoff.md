@@ -32,3 +32,9 @@ Per FR-010 / US4-2 and contract R-07, presented for the operator; baselines were
 Accept flat navigation for mission 076 (layering documented in the inventory and in
 `gates/README.md`'s architecture section instead of the sidebar), or schedule a follow-up
 mission for a title-aware sidebar once a Storybook upgrade is approved.
+
+## Decision (operator, 2026-12-19)
+
+Option 1 accepted for mission 076 (flat navigation; layering documented in the inventory and `gates/README.md`),
+**and** a follow-up mission is scheduled for a title-aware sidebar once a Storybook upgrade is approved. The
+follow-up is tracked as its own issue; it stays open until the upgrade decision exists.
