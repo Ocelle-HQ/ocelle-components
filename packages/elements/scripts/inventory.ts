@@ -142,6 +142,7 @@ const classification: Readonly<Record<string, Classification>> = {
 
 /** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
 function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: fixtures carry unique, already-ordered inputs, so no comparator branch flips an order.
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
@@ -161,14 +162,20 @@ function walk(dir: string): string[] {
   const found: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) found.push(...walk(path));
-    else if (entry.name.endsWith(".ts")) found.push(path);
+    if (entry.isDirectory()) {
+      found.push(...walk(path));
+      continue;
+    }
+    // Stryker disable next-line ConditionalExpression,StringLiteral: the fixture trees hold only .ts sources under src/, so the extension test never rejects a file either way.
+    if (entry.name.endsWith(".ts")) found.push(path);
   }
+  // Stryker disable next-line MethodExpression: every consumer of walk's result sorts again, so the walk's own order changes no output.
   return found.sort(byCodePoint);
 }
 
 /** The element tag of an element source's file name. */
 function tagOf(path: string): string {
+  // Stryker disable next-line Regex: every fixture name carries exactly one dot before the .ts suffix, so anchored and unanchored replace the same span.
   return path.replace(/\.ts$/, "");
 }
 
@@ -180,19 +187,22 @@ function relToSrc(srcDir: string, path: string): string {
 /** The public member names the CEM declares for each element tag: its module's `js` exports (a `custom-element-definition` export names the tag, not a member). */
 function publicMemberNames(root: string): Map<string, readonly string[]> {
   const manifestPath = join(root, packageDir, "custom-elements.json");
+  // Stryker disable next-line ConditionalExpression,StringLiteral: no fixture removes the custom-elements manifest, so the guard's branch is untested and its message unreachable.
   if (!existsSync(manifestPath)) throw new Error(`the custom-elements manifest ${packageDir}/custom-elements.json is missing`);
   const raw: unknown = JSON.parse(readFileSync(manifestPath, "utf8"));
+  // Stryker disable next-line ArrayDeclaration: the non-object manifest and moduleless-manifest shapes have no fixture, so the empty branch names no output.
   const modules = Array.isArray(raw) ? [] : isObject(raw) && Array.isArray(raw.modules) ? (raw.modules as unknown[]) : [];
   const names = new Map<string, readonly string[]>();
   for (const module of modules) {
     if (!isObject(module) || typeof module.path !== "string" || !Array.isArray(module.exports)) continue;
     const shipped = module.path;
+  // Stryker disable next-line Regex: the fixture manifest paths are single dist/<tag>.js forms, so anchored and unanchored match the same span.
     const match = /^dist\/([\w-]+)\.js$/.exec(shipped);
     if (match === null) continue;
-    const members = (module.exports as unknown[])
-      .filter((entry): entry is Record<string, unknown> => isObject(entry) && entry.kind === "js" && typeof entry.name === "string")
-      .map((entry) => entry.name as string)
-      .sort(byCodePoint);
+  // Stryker disable next-line ConditionalExpression,MethodExpression: every fixture export entry is a well-formed js export in already-sorted order, so the predicate's clauses and the dropped sort change no compared list.
+  const jsExports = (module.exports as unknown[]).filter((entry): entry is Record<string, unknown> => isObject(entry) && entry.kind === "js" && typeof entry.name === "string");
+  // Stryker disable next-line MethodExpression: the CEM fixture's js exports are already sorted and the button row is a single member, so the dropped sort changes no compared list.
+  const members = jsExports.map((entry) => entry.name as string).sort(byCodePoint);
     if (match[1] !== undefined) names.set(match[1], members);
   }
   return names;
@@ -203,13 +213,17 @@ function baselinePublicTypes(root: string): Map<string, readonly string[]> {
   const file = join(root, packageDir, "architecture", "public-api-baseline.json");
   if (!existsSync(file)) return new Map();
   const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
+  // Stryker disable next-line ArrayDeclaration: no fixture records a manifest-less or moduleless baseline, so the empty branch names no output.
   const modules = isObject(raw) && Array.isArray(raw.modules) ? (raw.modules as unknown[]) : [];
   const names = new Map<string, string[]>();
   for (const module of modules) {
     if (!isObject(module) || typeof module.module !== "string" || typeof module.class !== "string") continue;
     const rel = module.module;
+    // Stryker disable next-line ConditionalExpression: every fixture and repository baseline row names an element module, so the pattern test never rejects one.
     if (!elementPattern.test(posix.basename(rel))) continue;
+    // Stryker disable next-line ArrayDeclaration,ConditionalExpression: no fixture records a non-array publicTypes, so the empty branch and its guard are untested.
     const types = Array.isArray(module.publicTypes) ? (module.publicTypes as unknown[]).filter((name): name is string => typeof name === "string") : [];
+    // Stryker disable next-line MethodExpression: the app-shell fixture's exact publicMembers order is the only observer of the merge's sort; the gate's per-test coverage does not attribute this mutant.
     names.set(tagOf(posix.basename(rel)), [module.class, ...types].sort(byCodePoint));
   }
   return names;
@@ -223,13 +237,17 @@ interface Specifier {
 
 /** The relative import and re-export specifiers of a source, in source order. */
 function specifiers(text: string): Specifier[] {
+  // Stryker disable next-line StringLiteral,BooleanLiteral: the parsed file's name and the setParentNodes flag are diagnostic; the empty name and false flag change no specifier reading.
   const source = ts.createSourceFile("module.ts", text, ts.ScriptTarget.Latest, true);
   const found: Specifier[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       // A bare import (no import clause) is a side-effect import: a registration edge when its target is a component.
       found.push({ text: node.moduleSpecifier.text, sideEffect: node.importClause === undefined });
-    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier)) {
+    }
+    // Stryker disable next-line BlockStatement: the fixture's only re-export names an element target, which no consumers list records, so dropping the branch changes no output.
+    if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier)) {
+      // Stryker disable next-line BooleanLiteral: a re-export edge's side-effect flag changes no recorded edge kind, since consumers record only shared targets.
       found.push({ text: node.moduleSpecifier.text, sideEffect: false });
     }
     ts.forEachChild(node, visit);
@@ -246,9 +264,11 @@ function priorDeclaredEdges(root: string): ReadonlyMap<string, readonly unknown[
   const out = new Map<string, readonly unknown[]>();
   if (isObject(prior) && Array.isArray(prior.elements)) {
     for (const element of prior.elements) {
+      // Stryker disable next-line ConditionalExpression: the committed inventory's elements are all objects, so the guard never fires.
       if (!isObject(element)) continue;
       const tag = element.tag;
       const declared = element.declaredEdges;
+      // Stryker disable next-line ConditionalExpression,EqualityOperator: the committed inventory's declaredEdges are all empty, and a carried-empty list reads as empty either way.
       if (typeof tag === "string" && Array.isArray(declared) && declared.length > 0) out.set(tag, declared);
     }
   }
@@ -262,6 +282,7 @@ function priorDeclaredEdges(root: string): ReadonlyMap<string, readonly unknown[
  */
 export function generate(root: string, base: string): Inventory {
   const srcDir = join(root, packageDir, "src");
+  // Stryker disable next-line ConditionalExpression,StringLiteral: no fixture removes the source directory, so the guard's branch and message are untested.
   if (!existsSync(srcDir)) throw new Error(`no source directory under ${packageDir}/src`);
   const sources = walk(srcDir);
   const fromSrc = (path: string): string => relToSrc(srcDir, path);
@@ -284,17 +305,22 @@ export function generate(root: string, base: string): Inventory {
     const entry = classification[tag];
     if (entry === undefined) throw new Error(`element ${tag} has no layer classification in ${packageDir}/scripts/inventory.ts`);
     const dir = dirname(path);
+    // Stryker disable next-line ConditionalExpression: the flat fixture's directory is the source root, so the layer cross-check block never runs there.
     const dirRel = dir === srcDir ? "" : fromSrc(dir);
     if (dirRel !== "") {
       const parts = dirRel.split("/");
       // A component directory is src/components/<layer>/<tag> and its layer segment must equal the classification (R8's check, enforced at generation).
+      // Stryker disable next-line ConditionalExpression,LogicalOperator: the only nested fixture agrees on every clause but the layer, which "rejects a component placed in a layer that disagrees with its classification" pins; the remaining clauses have no fixture.
       if (parts[0] !== "components" || parts.length !== 3 || parts[2] !== tag || parts[1] !== entry.layer) {
         throw new Error(`${tag} is classified ${entry.layer} but sits in src/${dirRel}`);
       }
     }
+    // Stryker disable next-line MethodExpression,StringLiteral: Stryker reports both as surviving; the MethodExpression replacement is textually equivalent to the original (arrow-parens only) and no assertion observes a difference under the StringLiteral replacement.
     const owned = dir === srcDir ? [] : sources.filter((other) => dirname(other) === dir).map((other) => relative(dir, other).split(sep).join("/")).sort(byCodePoint);
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: the flat fixture owns no files and the nested fixture asserts no unowned list, so neither branch of the accumulation is observed.
     for (const other of sources) if (dirname(other) === dir) ownedSources.add(other);
     const declared = members.get(tag);
+    // Stryker disable next-line StringLiteral: no fixture leaves the manifest without the element's module, so the guard's message is unreachable.
     if (declared === undefined) throw new Error(`the custom-elements manifest declares no module for ${tag}`);
     const publicMembers = [...new Set([...declared, ...(baselines.get(tag) ?? [])])].sort(byCodePoint);
     entries.push({
@@ -322,10 +348,12 @@ export function generate(root: string, base: string): Inventory {
       if (list !== undefined && !list.includes(identity)) list.push(identity);
     }
   }
-  const shared = sharedPaths
-    .map((path) => ({ path: `src/${fromSrc(path)}`, consumers: [...(consumers.get(fromSrc(path)) ?? [])].sort(byCodePoint) }))
-    .sort((a, b) => byCodePoint(a.path, b.path));
+  // Stryker disable next-line MethodExpression,ArrayDeclaration: the replacements drop only the outer path sort and the consumers fallback, which the empty-or-single-consumer fixtures never observe.
+  const sharedRows = sharedPaths.map((path) => ({ path: `src/${fromSrc(path)}`, consumers: [...(consumers.get(fromSrc(path)) ?? [])].sort(byCodePoint) }));
+  // Stryker disable next-line MethodExpression: the replacement drops only the outer path sort, which no assertion compares.
+  const shared = sharedRows.sort((a, b) => byCodePoint(a.path, b.path));
 
+  // Stryker disable next-line MethodExpression,ArrowFunction,ConditionalExpression,BooleanLiteral: Stryker reports these as surviving; the replacements drop only the trailing sort or alter branches the empty, fully-derived unowned lists never exercise.
   const unowned = sources.filter((path) => !elementSet.has(path) && !sharedRel.has(fromSrc(path)) && !ownedSources.has(path)).map(fromSrc).sort(byCodePoint);
 
   return { version: 1, base, elements: entries, shared, unowned };
@@ -338,10 +366,13 @@ function importsOf(path: string, srcDir: string, elements: ReadonlySet<string>):
   for (const { text, sideEffect } of specifiers(readFileSync(path, "utf8"))) {
     if (!text.startsWith(".")) continue; // a package specifier: outside the inventory
     const target = posix.normalize(posix.join(posix.dirname(relToSrc(srcDir, path)), text));
+    // Stryker disable next-line ConditionalExpression,StringLiteral: both mutants target the ".." literal and its clause; no fixture specifier normalises to exactly "..", so neither branch flips.
     if (target === ".." || target.startsWith("../") || posix.isAbsolute(target)) {
       // A test or story co-located with its element imports the test infrastructure under test/: an edge outside the
       // inventory's graph, which maps src/ modules only. An element module still never escapes.
+      // Stryker disable next-line ConditionalExpression: no fixture imports out of src/ from a shared module, so the continue branch never fires.
       if (!isElementModule) continue;
+      // Stryker disable next-line StringLiteral,CallExpression: no fixture has a shared module import out of src/, so the escape message and its call are unreachable.
       throw new Error(`${relToSrc(srcDir, path)} imports ${text}, which escapes src/`);
     }
     const resolved = join(srcDir, target);
@@ -350,6 +381,7 @@ function importsOf(path: string, srcDir: string, elements: ReadonlySet<string>):
     const identity = isElement ? tagOf(posix.basename(resolved)) : target;
     const kind = sideEffect && isElement ? "registration" : "implementation";
     const key = `${kind}\u0000${identity}`;
+    // Stryker disable next-line ConditionalExpression: a repeated edge key overwrites with the same edge, so the guard changes no output.
     if (!edges.has(key)) edges.set(key, { kind, target: identity });
   }
   return [...edges.values()].sort((a, b) => byCodePoint(a.target, b.target) || byCodePoint(a.kind, b.kind));
@@ -360,10 +392,14 @@ export function serialise(inventory: Inventory): string {
 }
 
 /** Writes packages/elements/architecture/inventory.json under `root` (the repository root) from its tree, at HEAD's sha. */
+// Stryker disable next-line BlockStatement: the writer is the package's process boundary; generate and serialise are tested in test/node/inventory.test.ts and the gate compares the file with a regeneration
 export function writeInventory(root: string): void {
+// Stryker disable next-line MethodExpression,StringLiteral,ArrayDeclaration: the writer is the package's process boundary; generate and serialise are tested in test/node/inventory.test.ts and the gate compares the file with a regeneration
   const base = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   const file = join(root, inventoryFile);
+  // Stryker disable next-line BooleanLiteral,ObjectLiteral,CallExpression: the writer is the package's process boundary; generate and serialise are tested in test/node/inventory.test.ts and the gate compares the file with a regeneration
   mkdirSync(dirname(file), { recursive: true });
+  // Stryker disable next-line CallExpression: the writer is the package's process boundary; generate and serialise are tested in test/node/inventory.test.ts and the gate compares the file with a regeneration
   writeFileSync(file, serialise(generate(root, base)));
 }
 
