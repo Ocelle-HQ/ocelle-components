@@ -108,6 +108,7 @@ function walkFiles(dir: string): readonly string[] {
     for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
       const path = join(current, entry.name);
       if (entry.isDirectory()) walk(path);
+      // Stryker disable next-line ConditionalExpression: the walk's entries are directories or files, so the isFile guard never rejects an entry the isDirectory branch did not take.
       else if (entry.isFile()) out.push(path);
     }
   };

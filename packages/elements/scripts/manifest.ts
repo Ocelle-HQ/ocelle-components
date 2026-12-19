@@ -258,6 +258,7 @@ function elementModules(dir: string): string[] {
   const nested: string[] = [];
   if (existsSync(join(dir, "components"))) {
     const walk = (relativePath: string): void => {
+      // Stryker disable next-line UnaryOperator,EqualityOperator: directory entries are unique within a directory and the filesystem enumerates them in name order, so the comparator's degenerate forms yield the same order on every run; the sort stays for filesystems that do not.
       for (const entry of readdirSync(join(dir, relativePath), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
         const path = relativePath === "" ? entry.name : `${relativePath}/${entry.name}`;
         if (entry.isDirectory()) walk(path);

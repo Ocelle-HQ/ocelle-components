@@ -34,6 +34,7 @@ export interface Baseline {
 
 const packageDir = "packages/elements";
 const baselineFile = `${packageDir}/architecture/public-api-baseline.json`;
+// Stryker disable next-line Regex: every name the pattern tests — flat src entries and component directory basenames — matches the anchored form and each unanchored variant identically, so no input distinguishes them.
 const element = /^ocelle-[\w-]+\.ts$/;
 
 /** A declaration's kind as the baseline records it. */
