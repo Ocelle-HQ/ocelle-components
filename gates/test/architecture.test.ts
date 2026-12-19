@@ -294,7 +294,7 @@ describe("architecture gate", () => {
       const result = gate(fixture({
         "packages/elements/src/components/molecules/ocelle-mol-a/ocelle-mol-a.ts": `export class OcelleMolA {}\n${line}`,
       }));
-      expect(result.code, name).toBe(0);
+      expect(result.code).toBe(0, name);
     }
   });
 
