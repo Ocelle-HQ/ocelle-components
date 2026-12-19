@@ -2,8 +2,8 @@
 
 ## Required checks
 
-Gate IDs: 18
-Required check names: 19
+Gate IDs: 19
+Required check names: 20
 
 | Check | Job id | Job runs | Checkout and limits |
 | --- | --- | --- | --- |
@@ -24,6 +24,7 @@ Required check names: 19
 | Visual regression | `visual` | `pnpm run gate:visual -- --engine both` | |
 | Accessibility | `axe` | `pnpm run gate:axe` | |
 | Sandbox paths | `sandbox-paths` | `pnpm run gate:sandbox-paths` | |
+| Architecture | `architecture` | `pnpm run gate:architecture` | |
 | Plants | `plants` | Plants verdict | |
 
 ## Helper jobs

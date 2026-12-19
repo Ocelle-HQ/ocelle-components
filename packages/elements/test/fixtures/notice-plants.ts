@@ -3,11 +3,11 @@
 // element class overriding one protected method of `OcelleNotice`, or an element whose protected `createAnnouncer()`
 // returns a class derived from `Announcer` with one protected step overridden. Test fixtures only, shipped in no
 // package. test/plants.test.ts defines each under its tag in process; test/browser/plants-entry.ts defines them for the
-// fixture pages. The protected names below are the seams src/live.ts and src/ocelle-notice.ts declare in green; the
+// fixture pages. The protected names below are the seams src/shared/live.ts and src/ocelle-notice.ts declare in green; the
 // tests run untyped (the typecheck gate runs at the phase's end), so the plants load against the scaffold too.
 import type { PropertyValues } from "lit";
-import { afterTask, Announcer } from "../../src/live.ts";
-import { OcelleNotice } from "../../src/ocelle-notice.ts";
+import { afterTask, Announcer } from "../../src/shared/live.ts";
+import { OcelleNotice } from "../../src/components/atoms/ocelle-notice/ocelle-notice.ts";
 
 type Read = () => { readonly text: string; readonly politeness: "polite" | "assertive" };
 

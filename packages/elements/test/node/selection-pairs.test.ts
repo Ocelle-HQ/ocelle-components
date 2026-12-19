@@ -16,52 +16,52 @@ const withoutCanvasBar = pairs.filter((entry) => !(entry.theme === "light" && en
 
 describe("the listbox's, the tabs', the segmented choice's, the copy field's and the link's colour pairs (FR-058, R-15, R-17)", () => {
   it("ocelle-option paints exactly R-15's tokens per role, every R-15 pair checked in pairs.json, and the planted copy without the light canvas bar row reports it", () => {
-    const option = styleTemplate(read("../../src/ocelle-option.ts"));
+    const option = styleTemplate(read("../../src/components/atoms/ocelle-option/ocelle-option.ts") + read("../../src/components/atoms/ocelle-option/ocelle-option.styles.ts"));
     expect(selectionPairs(option, optionRows.pairs, pairs)).toEqual({ painted: optionRows.painted, missing: [] });
     expect(selectionPairs(option, optionRows.pairs, withoutCanvasBar)).toEqual({ painted: optionRows.painted, missing: ["color-accent-strong on color-canvas in light"] });
   });
 
   it("ocelle-listbox paints no colour token of its own", () => {
-    const listbox = styleTemplate(read("../../src/ocelle-listbox.ts"));
+    const listbox = styleTemplate(read("../../src/components/molecules/ocelle-listbox/ocelle-listbox.ts") + read("../../src/components/molecules/ocelle-listbox/ocelle-listbox.styles.ts"));
     expect(listbox).not.toBe("");
     expect(selectionPairs(listbox, listboxRows.pairs, pairs)).toEqual({ painted: listboxRows.painted, missing: [] });
   });
 
   it("ocelle-tab paints exactly R-15's tokens per role, every R-15 pair checked in pairs.json, and the planted copy without the light canvas bar row reports it (014 phase 3)", () => {
-    const tab = styleTemplate(read("../../src/ocelle-tab.ts"));
+    const tab = styleTemplate(read("../../src/components/atoms/ocelle-tab/ocelle-tab.ts") + read("../../src/components/atoms/ocelle-tab/ocelle-tab.styles.ts"));
     expect(selectionPairs(tab, tabRows.pairs, pairs)).toEqual({ painted: tabRows.painted, missing: [] });
     expect(selectionPairs(tab, tabRows.pairs, withoutCanvasBar)).toEqual({ painted: tabRows.painted, missing: ["color-accent-strong on color-canvas in light"] });
   });
 
   it("ocelle-tab-panel paints only its focus outline in color-focus, every pair checked; ocelle-tabs paints no colour token of its own (014 phase 3)", () => {
-    const panel = styleTemplate(read("../../src/ocelle-tab-panel.ts"));
-    const tabs = styleTemplate(read("../../src/ocelle-tabs.ts"));
+    const panel = styleTemplate(read("../../src/components/molecules/ocelle-tab-panel/ocelle-tab-panel.ts") + read("../../src/components/molecules/ocelle-tab-panel/ocelle-tab-panel.styles.ts"));
+    const tabs = styleTemplate(read("../../src/components/molecules/ocelle-tabs/ocelle-tabs.ts") + read("../../src/components/molecules/ocelle-tabs/ocelle-tabs.styles.ts"));
     expect({ panelSheet: panel !== "", tabsSheet: tabs !== "" }).toEqual({ panelSheet: true, tabsSheet: true });
     expect(selectionPairs(panel, tabPanelRows.pairs, pairs)).toEqual({ painted: tabPanelRows.painted, missing: [] });
     expect(selectionPairs(tabs, tabsRows.pairs, pairs)).toEqual({ painted: tabsRows.painted, missing: [] });
   });
 
   it("ocelle-segment paints exactly R-15's tokens per role, every R-15 pair checked in pairs.json, and the planted copy without the light canvas bar row reports it (014 phase 4)", () => {
-    const segment = styleTemplate(read("../../src/ocelle-segment.ts"));
+    const segment = styleTemplate(read("../../src/components/atoms/ocelle-segment/ocelle-segment.ts") + read("../../src/components/atoms/ocelle-segment/ocelle-segment.styles.ts"));
     expect(selectionPairs(segment, segmentRows.pairs, pairs)).toEqual({ painted: segmentRows.painted, missing: [] });
     expect(selectionPairs(segment, segmentRows.pairs, withoutCanvasBar)).toEqual({ painted: segmentRows.painted, missing: ["color-accent-strong on color-canvas in light"] });
   });
 
   it("ocelle-segmented-choice paints no colour token of its own (014 phase 4)", () => {
-    const group = styleTemplate(read("../../src/ocelle-segmented-choice.ts"));
+    const group = styleTemplate(read("../../src/components/atoms/ocelle-segmented-choice/ocelle-segmented-choice.ts") + read("../../src/components/atoms/ocelle-segmented-choice/ocelle-segmented-choice.styles.ts"));
     expect({ sheet: group !== "" }).toEqual({ sheet: true });
     expect(selectionPairs(group, segmentedChoiceRows.pairs, pairs)).toEqual({ painted: segmentedChoiceRows.painted, missing: [] });
   });
 
   it("ocelle-copy-field paints exactly R-15's tokens per role, every R-15 pair checked in pairs.json, and the planted copy without the light inset divider row reports it (014 phase 5)", () => {
-    const field = styleTemplate(read("../../src/ocelle-copy-field.ts"));
+    const field = styleTemplate(read("../../src/components/atoms/ocelle-copy-field/ocelle-copy-field.ts") + read("../../src/components/atoms/ocelle-copy-field/ocelle-copy-field.styles.ts"));
     const withoutInsetDivider = pairs.filter((entry) => !(entry.theme === "light" && entry.fg === "color-accent-strong" && entry.bg === "color-inset"));
     expect(selectionPairs(field, copyFieldRows.pairs, pairs)).toEqual({ painted: copyFieldRows.painted, missing: [] });
     expect(selectionPairs(field, copyFieldRows.pairs, withoutInsetDivider)).toEqual({ painted: copyFieldRows.painted, missing: ["color-accent-strong on color-inset in light"] });
   });
 
   it("ocelle-link paints exactly R-15's tokens per role, every R-15 pair checked in pairs.json, and the planted copy without the light rail link row reports it (014 phase 6)", () => {
-    const link = styleTemplate(read("../../src/ocelle-link.ts"));
+    const link = styleTemplate(read("../../src/components/atoms/ocelle-link/ocelle-link.ts") + read("../../src/components/atoms/ocelle-link/ocelle-link.styles.ts"));
     const withoutRailLink = pairs.filter((entry) => !(entry.theme === "light" && entry.fg === "color-link" && entry.bg === "color-rail"));
     expect(selectionPairs(link, linkRows.pairs, pairs)).toEqual({ painted: linkRows.painted, missing: [] });
     expect(selectionPairs(link, linkRows.pairs, withoutRailLink)).toEqual({ painted: linkRows.painted, missing: ["color-link on color-rail in light"] });

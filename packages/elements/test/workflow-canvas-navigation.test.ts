@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-type NavigationModule = typeof import("../src/workflow-canvas-navigation.ts");
+type NavigationModule = typeof import("../src/shared/workflow-canvas-navigation.ts");
 
 // Report absent results through the same assertions when replaying before the module existed.
-const navigation = import.meta.glob<NavigationModule>("../src/workflow-canvas-navigation.ts", { eager: true })["../src/workflow-canvas-navigation.ts"];
+const navigation = import.meta.glob<NavigationModule>("../src/shared/workflow-canvas-navigation.ts", { eager: true })["../src/shared/workflow-canvas-navigation.ts"];
 const noResult = (): undefined => undefined;
 const {
   navigateWorkflowCanvas,

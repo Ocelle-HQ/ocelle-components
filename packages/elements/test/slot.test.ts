@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import "../src/ocelle-icon.ts";
+import "../src/components/atoms/ocelle-icon/ocelle-icon.ts";
 import "./fixtures/test-host.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { slotScenarios } from "./scenarios/slot.ts";

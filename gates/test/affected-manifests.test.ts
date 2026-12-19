@@ -185,8 +185,9 @@ describe("affected manifest field families", () => {
         customElements: "custom-elements.json",
         dependencies: { "@ocelle/tokens": "^1.0.0" },
         peerDependencies: { "@ocelle/styles": "^1.0.0" },
+        devDependencies: { vitest: "^5.0.0" },
       },
-      disallowed: { devDependencies: { vitest: "^5.0.0" } },
+      disallowed: { engines: { node: "26.13.0" } },
     },
     {
       path: tokens,

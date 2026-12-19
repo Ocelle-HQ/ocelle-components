@@ -2,10 +2,10 @@
 // the repository's configuration set (with the token source since 002, contracts/gates.md § Configuration set),
 // `commit-repo` builds a git history from a plant's commits.txt on an empty signed-off base commit, and
 // `mutation-repo` commits the configuration set with the plant's `base/`, then its `head/`, and since op 023
-// `tracked-tree` commits the plant's `tree/` alone, its sandbox markers expanded (expandMarkers). node_modules is linked from
+// `tracked-tree` commits the plant's `tree/` alone, its sandbox markers expanded (expandMarkers). node_modules is materialized from
 // the repository in each but a tracked-tree root. A repo-tree plant may state its change of the token source, the pair list or the generator
 // in a delta.json, by key (002 contracts/gates.md § Configuration set, *Plant deltas*). Since 006 (research.md R-16)
-// the configuration set holds the Storybook workspace, storybook/node_modules is linked as well (unless plant.json
+// the configuration set holds the Storybook workspace, storybook/node_modules is materialized as well (unless plant.json
 // lists it in `unlinked`), and a repo-tree root gets its own storybook/a11y-exceptions.json (with the repository's
 // entries and their plan files for delta.json `exceptions: "repository"`). The decisions (configurationSet,
 // packagePaths, carriesConfiguration, parseCommits, recordsOf, parentRecords, identityEnv, baseCommit, ignoreMissing,
@@ -58,19 +58,54 @@ const tokenFiles = [
   "packages/tokens/src/source.ts",
   "packages/tokens/src/overrides.ts",
   "packages/tokens/src/generate.ts",
+  "packages/tokens/src/index.ts",
   "packages/tokens/contrast/pairs.json",
 ];
 
 /**
- * The element files the manifest gate and the element plants read (005 research.md R-12): the element source, the
- * manifest script, its analyzer configuration and the committed manifest. The last three land with the manifest
- * generator (005 phase 2) and may be absent until then.
+ * The element files the manifest and architecture gates and the element plants read (005 research.md R-12,
+ * 076 contracts/architecture-gate.md): the element source - including the co-located tests of 076, which import the
+ * in-process driver and the scenario bodies - the architecture inventory and declaration-surface baseline, the test
+ * helpers those tests import, the manifest script, its analyzer configuration and the committed manifest. The last
+ * three land with the manifest generator (005 phase 2) and may be absent until then; so may the test helpers in a
+ * synthetic fixture root that holds no repository tests.
  */
-const elementFiles = ["packages/elements/src"];
+const elementFiles = ["packages/elements/src", "packages/elements/architecture"];
 const optionalElementFiles = [
-  "packages/elements/scripts/manifest.ts",
+  // The co-located element tests and the repository's node tests read these: the scripts the node tests import,
+  // the manifest script, its configuration and the committed manifest.
+  "packages/elements/scripts",
   "packages/elements/custom-elements-manifest.config.mjs",
   "packages/elements/custom-elements.json",
+  // The co-located element tests of 076 import the in-process driver, the scenario bodies and the fixture
+  // stylesheets, and those import further helpers of packages/elements/test, gates/lib and packages/tokens/test -
+  // the closure is the directories, not a file list: a repository holds them, a synthetic fixture root holds none.
+  "packages/elements/test",
+  "packages/tokens/test",
+  // The architecture-rules test spawns gates/bin/architecture.ts from the tree.
+  "gates/bin",
+  "packages/tokens/scripts",
+  "gates/lib",
+  "gates/types",
+  // Two raw imports reach outside packages: the repository README and the brand-mark reference SVG.
+  "README.md",
+  // The elements build script copies the root licence files into dist/, so a plant tree without them fails its build.
+  "LICENSE",
+  "NOTICE",
+  "THIRD_PARTY_NOTICES",
+  // The tokens role-mapping test scans the feature directory's mapping tables, outside the packages.
+  "specs/002-design-tokens",
+  // The element browser scenario, the readme tests and the style/token build tests open the package READMEs.
+  "packages/elements/README.md",
+  "packages/styles/README.md",
+  "packages/tokens/README.md",
+  // The pack list test and the readme tests open the license folder and the package changelogs.
+  "packages/elements/licenses",
+  "packages/elements/CHANGELOG.md",
+  "packages/styles/CHANGELOG.md",
+  "packages/tokens/CHANGELOG.md",
+  "specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg",
+  "packages/elements/vite.browser.config.ts",
 ];
 
 /**
@@ -113,8 +148,8 @@ export function mayBeAbsent(path: string): boolean {
 }
 
 /**
- * The node_modules directories linked into a temporary repository: the root's and each package's own, so a dependency
- * of one package only (lit, of @ocelle/elements) resolves for its source (005 research.md R-12).
+ * The node_modules directories materialized into a temporary repository: the root's and each package's own, so a
+ * dependency of one package only (lit, of @ocelle/elements) resolves for its source (005 research.md R-12).
  */
 export function nodeModulesLinks(packageDirs: readonly string[]): string[] {
   return ["node_modules", ...packageDirs.map((dir) => `${dir}/node_modules`)];
@@ -245,6 +280,11 @@ export interface Delta {
    * breaking plant break-missing (005 research.md R-06, R-12): closed, its one value is "absent".
    */
   readonly manifest?: "absent";
+  /**
+   * Removes the committed architecture inventory, which the configuration set copies, for the architecture gate's
+   * error plant error-missing-inventory (076 contracts/architecture-gate.md): closed, its one value is "absent".
+   */
+  readonly inventory?: "absent";
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -268,7 +308,7 @@ function isPairChange(value: unknown): boolean {
   return "set" in value ? isObject(value.set) && !("remove" in value) : value.remove === true;
 }
 
-const deltaKeys = new Set(["tokens", "pairs", "pairsList", "generator", "manifest", "exceptions", "baselines"]);
+const deltaKeys = new Set(["tokens", "pairs", "pairsList", "generator", "manifest", "inventory", "exceptions", "baselines"]);
 const baselineEdits = ["one-pixel", "reencode", "remove"];
 
 /** Whether a value is one baseline edit: exactly a non-empty `file` and a known `edit`. */
@@ -288,7 +328,7 @@ export function parseDelta(text: string): Delta {
   if (!isObject(value)) throw new Error("delta.json is not an object");
   const unknown = Object.keys(value).find((key) => !deltaKeys.has(key));
   if (unknown !== undefined) throw new Error(`delta.json: unknown key ${unknown}`);
-  const { tokens, pairs, pairsList, generator, manifest } = value;
+  const { tokens, pairs, pairsList, generator, manifest, inventory } = value;
   if (tokens !== undefined) {
     if (!Array.isArray(tokens)) throw new Error("delta.json: tokens must be a list of token overrides");
     const bad = tokens.findIndex((item) => !isTokenOverride(item));
@@ -305,6 +345,7 @@ export function parseDelta(text: string): Delta {
   if (pairs !== undefined && pairsList !== undefined) throw new Error("delta.json: pairs and pairsList exclude each other");
   if (generator !== undefined && generator !== "wrapped") throw new Error('delta.json: generator must be "wrapped"');
   if (manifest !== undefined && manifest !== "absent") throw new Error('delta.json: manifest must be "absent"');
+  if (inventory !== undefined && inventory !== "absent") throw new Error('delta.json: inventory must be "absent"');
   if (value.exceptions !== undefined && value.exceptions !== "repository") throw new Error('delta.json: exceptions must be "repository"');
   const { baselines } = value;
   if (baselines !== undefined) {
@@ -326,6 +367,7 @@ const pairsFile = "packages/tokens/contrast/pairs.json";
 const exceptionsFile = "storybook/a11y-exceptions.json";
 const baselinesDir = "storybook/baselines";
 const manifestFile = "packages/elements/custom-elements.json";
+const inventoryFile = "packages/elements/architecture/inventory.json";
 
 /** The problems of a plant's tree/ (paths relative to it) against its delta: files a plant changes only by delta. */
 export function treeProblems(treePaths: readonly string[], delta: Delta | undefined, repositoryBaselines: readonly string[]): string[] {
@@ -347,6 +389,7 @@ export function treeProblems(treePaths: readonly string[], delta: Delta | undefi
     if (!repositoryBaselines.includes(file)) problems.push(`delta.json baselines: ${file} is not a repository baseline`);
   }
   if (holds.has(manifestFile) && delta?.manifest === "absent") problems.push(`tree/ holds ${manifestFile} and delta.json removes it with manifest "absent"`);
+  if (holds.has(inventoryFile) && delta?.inventory === "absent") problems.push(`tree/ holds ${inventoryFile} and delta.json removes it with inventory "absent"`);
   return problems;
 }
 
@@ -486,34 +529,54 @@ async function git(dir: string, args: readonly string[], env: Record<string, str
 }
 
 /**
- * Copies the configuration set of `repo` into `into` (an entry that may be absent is skipped when it is) and links
- * `repo`'s node_modules there: the root's, each package's own that exists, and storybook/node_modules unless unlinked.
+ * Materializes `source` (a repository node_modules directory) into `dest` as a real directory whose top-level
+ * entries are absolute symlinks to `source`'s entries: Stryker's inner sandbox copies real directories but skips
+ * symlinked ones, so a linked node_modules would leave the inner sandbox without dependencies (076 plants diagnosis).
  */
-// Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+// Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "materializes a repository node_modules directory as a real directory of absolute symlinks"
+async function materializeNodeModules(source: string, dest: string): Promise<void> {
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "materializes a repository node_modules directory as a real directory of absolute symlinks"
+  if (!existsSync(source)) return;
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "materializes a repository node_modules directory as a real directory of absolute symlinks"
+  await mkdir(dest, { recursive: true });
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "materializes a repository node_modules directory as a real directory of absolute symlinks"
+  for (const entry of await readdir(source)) {
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "materializes a repository node_modules directory as a real directory of absolute symlinks"
+    await symlink(join(source, entry), join(dest, entry));
+  }
+}
+
+/**
+ * Copies the configuration set of `repo` into `into` (an entry that may be absent is skipped when it is) and
+ * materializes `repo`'s node_modules there: a real directory whose top-level entries are absolute symlinks to the
+ * repository's, because Stryker's inner sandbox copies real directories but skips symlinked ones (076 plants
+ * diagnosis), so a linked directory would leave the inner sandbox without its dependencies.
+ */
+// Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
 async function copyConfiguration(repo: string, into: string, unlinked?: readonly string[]): Promise<void> {
-  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
   const packages = packagePaths(directoryNames(await readdir(join(repo, "packages"), { withFileTypes: true })));
-  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
   for (const path of configurationSet(packages)) {
-    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
     const copied = cp(join(repo, path), join(into, path), { recursive: true });
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "rejects building from a repository root without %s, naming it" and "builds from a repository root without the element files that may be absent, leaving them out", and "buildRepoTree: the Storybook workspace (006 research.md R-16) copies storybook/baselines when the repository holds it"
     await (mayBeAbsent(path) ? copied.catch(ignoreMissing) : copied);
   }
-  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
   for (const path of nodeModulesLinks(packages)) {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "links the node_modules of a package that has its own, and none for a package without"
     if (path !== "node_modules" && !existsSync(join(repo, path))) continue;
-    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
-    await symlink(join(repo, path), join(into, path), "dir");
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
+    await materializeNodeModules(join(repo, path), join(into, path));
   }
   // The Storybook workspace's node_modules, by its real path, unless the plant lists it as unlinked (006 research.md R-16).
-  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree: the Storybook workspace (006 research.md R-16) removes only the storybook/node_modules link for unlinked ["storybook/node_modules"]"
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree: the Storybook workspace (006 research.md R-16) removes only the storybook/node_modules materialization for unlinked ["storybook/node_modules"]"
   for (const path of moduleLinks(unlinked).filter((link) => link !== "node_modules")) {
-    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree: the Storybook workspace (006 research.md R-16) links storybook/node_modules to the real path of the repository's, beside node_modules"
-    const target = (await realpath(join(repo, path)).catch(ignoreMissing)) ?? join(repo, path);
-    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree: the Storybook workspace (006 research.md R-16) links storybook/node_modules to the real path of the repository's, beside node_modules"
-    await symlink(target, join(into, path), "dir");
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree: the Storybook workspace (006 research.md R-16) materializes storybook/node_modules beside node_modules"
+    const source = (await realpath(join(repo, path)).catch(ignoreMissing)) ?? join(repo, path);
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree: the Storybook workspace (006 research.md R-16) materializes storybook/node_modules beside node_modules"
+    await materializeNodeModules(source, join(into, path));
   }
 }
 
@@ -525,19 +588,19 @@ async function layOver(plant: string, part: string, into: string): Promise<void>
 }
 
 /** The plant's delta.json, if it has one, checked against its tree/ and the repository's baselines (the plant job's check of the plant's files). */
-// Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+// Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
 async function readDelta(plant: string, repositoryBaselines: readonly string[]): Promise<Delta | undefined> {
-  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
   const text = await readFile(join(plant, "delta.json"), "utf8").catch(ignoreMissing);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "fails to build $plant, naming the key or file"
   const delta = text === undefined ? undefined : parseDelta(text);
-  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
   const tree = join(plant, "tree");
-  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
   const problems = treeProblems(filePaths(await readdir(tree, { recursive: true, withFileTypes: true }).catch(() => []), tree), delta, repositoryBaselines);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "fails to build $plant, naming the key or file"
   if (problems.length > 0) throw new Error(problems.join("; "));
-  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
   return delta;
 }
 
@@ -549,6 +612,8 @@ async function readDelta(plant: string, repositoryBaselines: readonly string[]):
 async function applyDelta(delta: Delta, into: string): Promise<void> {
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts 'removes the committed manifest for manifest "absent", and keeps it without the part'
   if (delta.manifest === "absent") await rm(join(into, manifestFile), { force: true });
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts 'removes the committed architecture inventory for inventory "absent", and keeps it without the part'
+  if (delta.inventory === "absent") await rm(join(into, inventoryFile), { force: true });
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "moves the real generator to generate.real.ts and places the plant's wrapper for generator wrapped (and not without a delta)"
   if (delta.generator === "wrapped") checkWrapper(await readFile(join(into, generatorFile), "utf8"));
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "writes the delta's token overrides as overrides.ts and applies its pair changes by key, one entry per line"
@@ -603,13 +668,13 @@ async function repositoryExceptions(repo: string, into: string): Promise<string>
  * "repository"` the repository's plan files are copied before tree/ is laid over them, and its entries follow the
  * tree's (006 research.md R-16).
  */
-// Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+// Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
 export async function buildRepoTree(repo: string, plant: string, into: string, spec?: Plant): Promise<void> {
-  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
   await copyConfiguration(repo, into, spec?.unlinked);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree: baselines (006 research.md R-11, R-16) applies one-pixel, reencode and remove to the repository's current baselines, and leaves the others as they are"
   const repositoryBaselines = await readdir(join(repo, baselinesDir)).catch(() => []);
-  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
   const delta = await readDelta(plant, repositoryBaselines);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree: baselines (006 research.md R-11, R-16) applies one-pixel, reencode and remove to the repository's current baselines, and leaves the others as they are"
   for (const edit of delta?.baselines ?? []) await applyBaselineEdit(join(into, baselinesDir, edit.file), edit.edit);
@@ -619,7 +684,7 @@ export async function buildRepoTree(repo: string, plant: string, into: string, s
   const repository = delta?.exceptions === "repository" ? await repositoryExceptions(repo, into) : undefined;
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "moves the real generator to generate.real.ts and places the plant's wrapper for generator wrapped (and not without a delta)"
   if (delta?.generator === "wrapped") await rename(join(into, generatorFile), join(into, "packages/tokens/src/generate.real.ts"));
-  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "copies the configuration set unchanged, lays tree/ over it at repository paths, and materializes node_modules"
   await layOver(plant, "tree", into);
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree: the Storybook workspace (006 research.md R-16) writes storybook/a11y-exceptions.json as [] when the tree supplies none, and keeps the tree's own"
   await writeFile(join(into, exceptionsFile), rootExceptions(await readFile(join(into, exceptionsFile), "utf8").catch(ignoreMissing), repository));

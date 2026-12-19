@@ -420,7 +420,7 @@ const flushCases = [
 /**
  * The accessibility nodes of the element `id` and its shadow tree that carry meaning: every node but an unnamed
  * `generic` one. Chromium 153 exposes the host of an `ocelle-button` as an unnamed `generic` node (as it does a host
- * with an `id`, mission 005's finding, src/naming.ts `expose`), which no screen reader announces (US1-1 below).
+ * with an `id`, mission 005's finding, src/shared/naming.ts `expose`), which no screen reader announces (US1-1 below).
  */
 export async function meaningful(driver: Driver, id: string): Promise<unknown[]> {
   return (await driver.ax(id)).filter((node) => node.role !== "generic" || node.name !== "");

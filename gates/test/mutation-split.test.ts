@@ -436,7 +436,7 @@ describe("mutation gate: initial test run diagnostics", () => {
     expect(result.code).toBe(2);
     expect(result.out).toEqual([]);
     expect(result.err).toEqual([
-      "mutation: initial test run (stryker.config.json): failed tests",
+      "mutation: initial test run (stryker.config.json): failed tests; failing tests: broken fixture",
       "mutation: could not run: Stryker wrote no report (There were failed tests in the initial test run.); run pnpm test and check stryker.config.json",
     ]);
   });
@@ -485,7 +485,7 @@ describe("mutation gate: initial test run diagnostics", () => {
     expect(result.code).toBe(2);
     expect(result.out).toEqual([]);
     expect(result.err).toEqual([
-      "mutation: initial test run (stryker.config.json): failed tests",
+      "mutation: initial test run (stryker.config.json): failed tests; failing tests: broken fixture",
       "mutation: could not run: Stryker wrote no report (There were failed tests in the initial test run.); run pnpm test and check stryker.config.json",
     ]);
   });

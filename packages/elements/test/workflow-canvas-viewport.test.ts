@@ -8,8 +8,8 @@ import {
   canvasViewportPoint,
   effectiveCanvasClip,
   isInsideCanvasClip,
-} from "../src/workflow-canvas-viewport.ts";
-import type { CanvasBounds } from "../src/workflow-canvas-viewport.ts";
+} from "../src/shared/workflow-canvas-viewport.ts";
+import type { CanvasBounds } from "../src/shared/workflow-canvas-viewport.ts";
 
 const svg = "http://www.w3.org/2000/svg";
 const view = { x: 37, y: -23, scale: 2.5 };
@@ -234,7 +234,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("retains native convex testing when the inset uses an SVG geometry box", async () => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { map, pane } = viewportFixture(250, 170);
     const clipPath = "inset(2px 4px 75% 20px) fill-box";
     pane.style.cssText += `overflow: visible; clip-path: ${clipPath};`;
@@ -288,7 +288,7 @@ describe("workflow canvas viewport geometry", () => {
     { name: "extension before start", points: [[30, 30], [50, 50], [45, 30]], crosses: false },
     { name: "extension beyond end", points: [[-30, -30], [-5, -5], [-40, -5]], crosses: false },
   ] as const)("checks every polygon segment for an interior outline crossing at the $name", async ({ points, crosses }) => {
-    const { canvasContourCrossesOutline } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasContourCrossesOutline } = await import("../src/shared/workflow-canvas-viewport.ts");
     const [first, ...rest] = points;
     const outline = { left: 0, top: 0, right: 20, bottom: 20 };
 
@@ -457,7 +457,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("includes each bounded cross-section cell and contact of a translated diagonal edge", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const outline = { left: 0, top: 0, right: 6, bottom: 4 };
     const sections = canvasClipSections(outline, {
       bounds: { left: 10, top: 20, right: 30, bottom: 40 },
@@ -472,7 +472,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("includes each vertex contact and the closing edge of an oblique polygon", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const sections = canvasClipSections({ left: 0, top: 0, right: 6, bottom: 4 }, {
       bounds: { left: 0, top: 0, right: 50, bottom: 50 },
       contours: [[{ x: 10, y: 10 }, { x: 42, y: 14 }, { x: 24, y: 44 }]],
@@ -486,7 +486,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("retains a single outline center when both clip dimensions are an exact fit", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const sections = canvasClipSections({ left: 0, top: 0, right: 6, bottom: 4 }, {
       bounds: { left: 10, top: 20, right: 16, bottom: 24 }, contours: [], ellipses: [],
     });
@@ -500,13 +500,13 @@ describe("workflow canvas viewport geometry", () => {
     ["width", { left: 10, top: 20, right: 15, bottom: 40 }],
     ["height", { left: 10, top: 20, right: 30, bottom: 23 }],
   ] as const)("has no cross-section when the outline exceeds the clip %s", async (_axis, bounds) => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
 
     expect(canvasClipSections({ left: 0, top: 0, right: 6, bottom: 4 }, { bounds, contours: [], ellipses: [] })).toBeUndefined();
   });
 
   it("clamps the ellipse center into the rectangular domain and bounds curved row intervals", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const sections = canvasClipSections({ left: 0, top: 0, right: 6, bottom: 4 }, {
       bounds: { left: 8, top: 23, right: 17, bottom: 42 },
       contours: [],
@@ -525,7 +525,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("keeps the common row of two ellipse sections that meet at their outline boundaries", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const sections = canvasClipSections({ left: 0, top: 0, right: 4, bottom: 2 }, {
       bounds: { left: 0, top: 0, right: 30, bottom: 35 },
       contours: [],
@@ -543,7 +543,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("limits columns by the farthest corner when the ellipse center is below the map", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const sections = canvasClipSections({ left: 0, top: 0, right: 4, bottom: 2 }, {
       bounds: { left: 0, top: 10, right: 35, bottom: 20 },
       contours: [],
@@ -558,7 +558,7 @@ describe("workflow canvas viewport geometry", () => {
   });
 
   it("rejects a rectangular domain beyond the farthest reachable rows of an ellipse", async () => {
-    const { canvasClipSections } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipSections } = await import("../src/shared/workflow-canvas-viewport.ts");
     const sections = canvasClipSections({ left: 0, top: 0, right: 4, bottom: 2 }, {
       bounds: { left: 2, top: 23, right: 30, bottom: 35 },
       contours: [],
@@ -604,7 +604,7 @@ async function refreshGeometry(canvas: WorkflowCanvas): Promise<void> {
 
 async function customPaneFixture(transform = "none") {
   const { inProcessDriver } = await import("./in-process.ts");
-  await import("../src/ocelle-workflow-canvas.ts");
+  await import("../src/components/organisms/ocelle-workflow-canvas/index.ts");
   await inProcessDriver().mount("");
 
   const host = document.createElement("section");
@@ -718,7 +718,7 @@ describe("winding of custom clip contours", () => {
     ["wide quadratic", "M227 188 Q133 184 133 86 L93 221 Z", 227, 188, false],
     ["narrow quadratic", "M67 121 Q40 57 79 162 L108 244 Z", 67, 121, false],
   ] as const)("distinguishes an inner %s hole from a redundant contour by winding", async (_name, inner, x, y, clockwise) => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { pane, map } = viewportFixture(400, 300);
     const { left, top } = pane.getBoundingClientRect();
     // The outline straddles the starting vertex. Reversing only the outer loop
@@ -753,7 +753,7 @@ describe("CSS path outlines in the rendered viewport", () => {
     ["first implicit close", "M30 60 H130 V240 H30 M170 60 H270 V240 H170", 40, 70, 150, 70],
     ["last implicit close", "M30 60 H130 V240 H30 M170 60 H270 V240 H170", 180, 70, 150, 70],
   ] as const)("matches native hit testing for %s", async (_name, data, x, y, outsideX, outsideY) => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { pane, map } = viewportFixture(400, 300);
     const { left, top } = pane.getBoundingClientRect();
     const at = (u: number, v: number) => ({
@@ -771,7 +771,7 @@ describe("CSS path outlines in the rendered viewport", () => {
   });
 
   it("admits the final allowed path segment and rejects additional segments even when the paint is unchanged", async () => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { pane, map } = viewportFixture(400, 300);
     const { left, top } = pane.getBoundingClientRect();
     const outline = { left: left + 40, right: left + 60, top: top + 40, bottom: top + 60 };
@@ -795,7 +795,7 @@ describe("CSS path outlines in the rendered viewport", () => {
     ["separated double turn", "M400 160 C460 -180 550 420 600 130", 20, true],
     ["long rotated arc", "M400 160 A120 95 30 1 1 600 150", 10, false],
   ] as const)("distinguishes a remote strip across a %s from a clear strip", async (_name, curve, y, clear) => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { pane, map } = viewportFixture(400, 300);
     const { left, top } = pane.getBoundingClientRect();
     const outline = { left: left + 58, top: top + 58, right: left + 62, bottom: top + 62 };
@@ -818,7 +818,7 @@ describe("CSS path outlines in the rendered viewport", () => {
     ["closing retrace from the left", "l-21 77 L500 350 L500 120", false],
     ["closing retrace from the right", "l80 0 L500 350 L500 120", false],
   ] as const)("checks the entire second contour for a %s", async (_name, sides, simple) => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { pane, map } = viewportFixture(400, 300);
     const { left, top } = pane.getBoundingClientRect();
     pane.style.clipPath = `path("M20 20 H120 V120 H20 Z M500 200 ${sides} Z")`;
@@ -830,7 +830,7 @@ describe("CSS path outlines in the rendered viewport", () => {
   });
 
   it("keeps the contour comparison bounded even with fewer than 128 commands", async () => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { pane, map } = viewportFixture(400, 300);
     const { left, top } = pane.getBoundingClientRect();
     // Every quadratic adds two monotone pieces. The second contour alone needs
@@ -846,7 +846,7 @@ describe("CSS path outlines in the rendered viewport", () => {
   });
 
   it("checks the serialized path budget before accepting a visible square", async () => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { pane, map } = viewportFixture(400, 300);
     const { left, top } = pane.getBoundingClientRect();
     // Moves without drawing leave the outline and segment count unchanged.
@@ -867,7 +867,7 @@ describe("CSS path outlines in the rendered viewport", () => {
     ["narrow triangle", "M0 0 H0.001 V0.001 Z", "M0 0 H0.0001 V0.0001 Z"],
     ["long nearly flat triangle", "M0 0 H9000000 V0.00001 Z", "M0 0 H9000000 V0.0000005 Z"],
   ] as const)("withholds proof outside the numerical bounds for a %s", async (_name, admitted, rejected) => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { pane, map } = viewportFixture(400, 300);
     const { left, top } = pane.getBoundingClientRect();
     const proofs = [admitted, rejected].map((extra) => {
@@ -1179,7 +1179,7 @@ describe("rectangular host effects on workflow actions", () => {
 });
 
 it("keeps a full outline inside a local SVG rounded rect while rejecting a corner-cut peer", async () => {
-  const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+  const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
   const fixture = await customPaneFixture();
   const { canvas, root, pane, map, outline, inert } = fixture;
   const actionIds = ["target", "peer", "lower"];
@@ -1231,7 +1231,7 @@ it("keeps a full outline inside a local SVG rounded rect while rejecting a corne
 it.each([{ rx: 0, ry: 24 }, { rx: 48, ry: 0 }])(
   "admits full native outlines in a local SVG rect with rx=$rx and ry=$ry",
   async ({ rx, ry }) => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const fixture = await customPaneFixture();
     const { canvas, root, pane, map, outline, inert } = fixture;
     const actionIds = ["target", "peer", "lower"];
@@ -1281,7 +1281,7 @@ it.each([{ rx: 0, ry: 24 }, { rx: 48, ry: 0 }])(
 it.each([{ radiusAxis: "rx", autoAxis: "ry" }, { radiusAxis: "ry", autoAxis: "rx" }] as const)(
   "uses the specified SVG rectangle $radiusAxis for the automatic $autoAxis",
   async ({ radiusAxis, autoAxis }) => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const fixture = await customPaneFixture();
     const { canvas, root, pane, map, outline, inert } = fixture;
     const actionIds = ["target", "peer", "lower"];
@@ -1329,7 +1329,7 @@ it.each([{ radiusAxis: "rx", autoAxis: "ry" }, { radiusAxis: "ry", autoAxis: "rx
 it.each([{ axis: "rx", dimension: "width" }, { axis: "ry", dimension: "height" }] as const)(
   "clamps an oversized $axis to half the SVG rectangle $dimension",
   async ({ axis }) => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const fixture = await customPaneFixture();
     const { canvas, root, pane, map } = fixture;
     const transpose = axis === "ry";
@@ -1388,7 +1388,7 @@ it.each([{ axis: "rx", dimension: "width" }, { axis: "ry", dimension: "height" }
 );
 
 it("matches native SVG ellipse paint for a contained outline and an exterior outline", async () => {
-  const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+  const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
   const fixture = await customPaneFixture();
   const { canvas, root, pane, map } = fixture;
   const cx = 180;
@@ -1438,7 +1438,7 @@ it("matches native SVG ellipse paint for a contained outline and an exterior out
 });
 
 async function localShapeFixture() {
-  const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+  const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
   const fixture = await customPaneFixture();
   const { root, pane, map, canvas } = fixture;
   await applyLocalSvg(fixture, "userSpaceOnUse", []);
@@ -1612,7 +1612,7 @@ describe("local SVG clip verification", () => {
   });
 
   it("rejects an ambiguous fragment until only one local definition remains", async () => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { clip, fixture } = await localShapeFixture();
     const path = document.createElementNS(svg, "path");
     path.setAttribute("d", outerPath(fixture.pane));
@@ -1657,7 +1657,7 @@ describe("local SVG clip verification", () => {
   });
 
   it.each(["opacity: 0", "content-visibility: hidden"])("requires a visible canvas ancestor under %s", async (css) => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { map, pane } = viewportFixture(400, 300);
     expect(canvasClipping(map).hasCustomClip).toBe(false);
     pane.style.cssText += css;
@@ -1679,7 +1679,7 @@ describe("local SVG clip verification", () => {
   });
 
   it("requires SVG geometry even when an HTML namesake has the same path data", async () => {
-    const { canvasClipping } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping } = await import("../src/shared/workflow-canvas-viewport.ts");
     const { clip, fixture } = await localShapeFixture();
     const path = document.createElement("path");
     path.style.display = "block";

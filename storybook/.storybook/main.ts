@@ -12,7 +12,7 @@ const cacheDir = fileURLToPath(new URL("../.cache/vite", import.meta.url));
 
 const config: StorybookConfig = {
   framework: { name: "@storybook/html-vite", options: {} },
-  stories: ["../stories/*.stories.ts"],
+  stories: ["../stories/*.stories.ts", "../../packages/elements/src/components/**/*.stories.ts"],
   staticDirs: ["../.generated"],
   core: { disableTelemetry: true },
   features: {

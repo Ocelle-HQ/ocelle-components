@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "An element module importing another component's implementation module instead of its barrel (R2, the SC-003 missing-component-boundary class): the private module is named.",
+  "findings": [
+    {
+      "location": "packages/elements/src/components/molecules/ocelle-facts/ocelle-facts.ts",
+      "rule": "private-import",
+      "message": "ocelle-facts imports ocelle-fact's private module packages/elements/src/components/atoms/ocelle-fact/ocelle-fact.ts"
+    }
+  ]
+}

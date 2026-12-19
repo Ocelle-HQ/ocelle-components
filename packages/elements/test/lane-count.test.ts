@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { laneName, parseCount, validCount } from "../src/lane-count.ts";
+import { laneName, parseCount, validCount } from "../src/shared/lane-count.ts";
 
 // The lane's count grammar and its name (009 spec FR-018, FR-019, US2 scenarios 5 and 6; research.md R-09;
 // data-model.md § Lane; T031), in process and without layout. The figures are written by hand from the spec: an

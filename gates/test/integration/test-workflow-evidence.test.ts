@@ -321,6 +321,9 @@ it.each([
   { label: "a Git pathspec", path: ":(glob)storybook/stories/plan.stories.ts" },
   { label: "a non-story extension", path: "storybook/stories/plan.test.ts" },
   { label: "a Windows separator", path: "storybook/stories/sub\\plan.stories.ts" },
+  { label: "a component test file", path: "packages/elements/src/components/atoms/button/button.test.ts" },
+  { label: "a component implementation file", path: "packages/elements/src/components/atoms/button/button.ts" },
+  { label: "an absolute component story path", path: "/packages/elements/src/components/atoms/button/button.stories.ts" },
 ])("rejects $label in an implementation-story declaration", ({ path }) => {
   const root = fixture();
   try {
@@ -330,7 +333,23 @@ it.each([
     const result = storyWrapper(root, "tdd-check");
     expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: "" });
     expect(JSON.parse(result.stdout) as unknown).toMatchObject({
-      status: "fail", problems: ["implementation-story requires an exact .stories.ts path under storybook/stories/"],
+      status: "fail", problems: ["implementation-story requires an exact .stories.ts path under storybook/stories/ or packages/elements/src/components/"],
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
+it("accepts a co-located component story path in an implementation-story declaration", () => {
+  const root = fixture();
+  try {
+    prepareStoryWrappers(root);
+    write(root, storyReviews + "/test-scope.txt", "implementation-story packages/elements/src/components/atoms/button/button.stories.ts\n");
+    write(root, storyReviews + "/tdd-exempt.md", "Scope validation precedes exemption.\n");
+    const result = storyWrapper(root, "tdd-check");
+    expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: "" });
+    expect(JSON.parse(result.stdout) as unknown).toMatchObject({
+      status: "fail", problems: ["implementation-story scope requires recorded local proof"],
     });
   } finally {
     rmSync(root, { force: true, recursive: true });

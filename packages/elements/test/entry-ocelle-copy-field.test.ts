@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { OcelleCopyField } from "../src/ocelle-copy-field.ts";
+import { OcelleCopyField } from "../src/components/atoms/ocelle-copy-field/ocelle-copy-field.ts";
 
 // The `ocelle-copy-field` entry point (014 research.md R-16, operator decision PLAN-CORRECTNESS-1-015 (a); contracts §
 // Entry points; T078): importing only src/ocelle-copy-field.ts defines `ocelle-copy-field` and the `ocelle-icon` it

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleFormSelect } from "../src/ocelle-form-select.ts";
+import { OcelleFormSelect } from "../src/components/atoms/ocelle-form-select/ocelle-form-select.ts";
 
 // The `ocelle-form-select` entry point (specs/010-feedback-forms FR-001, contracts/elements.md, research.md R-07; T051;
 // PLAN-CORRECTNESS-1-003 (a)): importing only src/ocelle-form-select.ts defines `ocelle-form-select` as the class it

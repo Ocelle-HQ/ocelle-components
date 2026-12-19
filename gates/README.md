@@ -39,6 +39,7 @@ and changes nothing else. The registry of gates is `gates/gates.json`; the FR-02
 | `visual` | Visual regression | `pnpm run gate:visual -- --engine both --remove-docker-image` | since 006 (FR-003 to FR-012, FR-026 to FR-028, FR-030, FR-031): every story of the built Storybook index in light and dark, captured twice in the pinned linux/amd64 container (`storybook/visual/container.json`; docker and podman in CI) and compared byte for byte with `storybook/baselines/`: `nondeterministic`, `missing-baseline`, `differs`, `stray-baseline`, and the render, `font`, `network`, `io`, `closed-shadow-root` and `pointer-target` checks; the baselines are written by `pnpm run visual:update` (`storybook/README.md`) | `fail-one-pixel`, `fail-token-changed`, `fail-same-pixels-other-bytes`, `fail-missing-baseline`, `fail-stray-baseline`, `fail-random`, `fail-below-fold`, `fail-overflow-changed`, `fail-popover-changed`, `fail-hover-style-changed`, `fail-press-style-changed`, `fail-pointer-target-below-fold`, `fail-pointer-target-missing`, `fail-closed-shadow-root`, `fail-render-throws`, `fail-throws-on-load`, `fail-other-font`, `fail-input-system-font`, `fail-font-file-missing`, `fail-font-not-loaded`, `fail-network`, `fail-same-origin-fetch`, `fail-xhr`, `fail-websocket`, `fail-beacon`, `fail-cache-api`, `fail-clipboard-write`, `fail-exec-copy`, `fail-cookie`, `fail-indexeddb`, `fail-local-storage`, `fail-session-storage`, `fail-storage-property`, `fail-storage-left-by-worker`; pass: `pass-repository`, `pass-animation-and-caret`, `pass-below-fold`, `pass-focus-below-fold`, `pass-hover-and-press`, `pass-input-font`, `pass-overflow-and-popover`, `pass-second-render`, `pass-unused-face`; breaking: `error-no-engine`, `error-host`, `error-index-pin`, `error-tag-pin`, `error-build-fails` |
 | `axe` | Accessibility | `pnpm run gate:axe` | since 006 (FR-013 to FR-016, FR-029): every story of the built Storybook index in light and dark, in the host browser with the capture's context options: axe-core 4.14.0 with the FR-016 rule set on the whole document less Storybook's harness nodes, one finding per serious or critical node of a violation or an incomplete result (`<rule>-incomplete`), the `empty`, `outside-root`, `closed-shadow-root`, `pointer-target` and render checks, and the exceptions of `storybook/a11y-exceptions.json` honoured only with their plan's Complexity Tracking row (`stale-exception`, `unrecorded-exception`); an entry's `plan` must be a feature plan, `specs/<feature>/plan.md`, or the gate exits 2 | `fail-unlabelled-button`, `fail-two-low-contrast`, `fail-incomplete`, `fail-open-shadow-unlabelled`, `fail-closed-shadow-root`, `fail-empty`, `fail-no-box`, `fail-outside-root`, `fail-hover-near-fold`, `fail-hover-reveals-unlabelled`, `fail-pointer-target-below-fold`, `fail-render-throws`, `fail-throws-on-load`, `fail-stale-exception`, `fail-unrecorded-exception`, `fail-excepted-second-node`; pass: `pass-repository`, `pass-minor-only`, `pass-excepted`, `pass-excepted-incomplete`, `pass-excepted-shadow`, `pass-second-render`; breaking: `error-build-fails`, `error-bad-exceptions`, `error-exception-plan-not-a-plan` |
 | `sandbox-paths` | Sandbox paths | `pnpm run gate:sandbox-paths` | since op 023 (#60): every tracked file of the checkout (`git grep -E -I -z`, binary by content alone: git reads no attribute from any `.gitattributes`, the user or the system, so none exempts a file), `gates/plants/` and `gates/test/fixtures/` included, but the four allowed files of `gates/lib/sandbox-paths.ts`: no line may match the sandbox-path rule (`sandboxPathRule`, the rule of `ops/023-public-repo-hygiene/op.md`); one finding per line at `path:line`, which never echoes the line and names the fix, `tooling/speckit/bin/redact-sandbox-paths.sh --in-place`; a branch in flight from before op 023 is redacted when it lands, by the sanctioned landing step of `/ocelle-land` (step 2.9), with `redact-sandbox-paths.sh --verify HEAD` as its proof that the commit is only the redaction; a root that is not the top of a git work tree, or tracks no file, exits 2; plants of the `tracked-tree` form | `fail-store-and-repo-root`, `fail-file-url-in-json`, `fail-allowed-name-elsewhere`, `fail-gitattributes-diff`; pass: `pass-near-misses`, `pass-allowed-files`, `pass-binary-file`; breaking: `error-no-tracked-file` |
+| `architecture` | Architecture | `pnpm run gate:architecture` | since 076 (#151): the migrated component tree of `packages/elements/` against `packages/elements/architecture/inventory.json` and the declaration-surface baseline `packages/elements/architecture/public-api-baseline.json` — placement (R1), private imports (R2), layer direction (R3), cycles (R4), undeclared edges (R5), the shared boundary (R6), barrel export sets (R7) and inventory freshness (R8); the element module's static imports are the edge model, and side-effect imports of element modules are registration edges exempt from R3. What the gate does not prove: runtime-only composition, dynamic tag creation and host-provided behaviour (issue #151; `specs/076-ands-m01-component-architecture/contracts/architecture-gate.md`) | `fail-placement`, `fail-private-import`, `fail-layer-direction`, `fail-cycle`, `fail-undeclared-edge`, `fail-shared-boundary`, `fail-barrel`, `fail-inventory-stale`, `error-missing-inventory`, `pass-repository`, `pass-shared-usage` |
 | `plants` | Plants | `pnpm run gate:plants` (CI: `pnpm run gate:plants -- --verdict storybook/.visual/plant-shards` after the helper jobs `plants-plan` and `plants-shard`) | `gates/plants/`, the registry and the current CI contract | registry plants in `gates/plants/plants/`: missing entry or CI job, required check row/name/ID drift, stale count, missing helper, and the CI workflow policy cases for `--skip-container`, `--shard` and `--affected`. Passing controls cover a matching inventory and the three plant jobs (`pass-split-plant-jobs`). |
 
 The plant job (`gates/bin/plants.ts`) checks that `gates/gates.json`, the gate jobs of `.github/workflows/ci.yml`
@@ -56,6 +57,10 @@ plant's `tree/` into an empty directory, replaces the markers `@SANDBOX_ROOT@` a
 sandbox paths they stand for (built at run time, so no plant file holds one), and commits the result by Plant Base. It
 copies no configuration set and links no `node_modules`; an empty or missing `tree/` gives a checkout that tracks no
 file.
+
+A plant may set `"form"` to run in a form other than its gate's (076 #151: `unit-tests/error-no-test-file` is a
+tracked tree, because a repo-tree overlay can neither delete the test files nor carry the vitest configuration the
+rule of the same name forbids).
 
 **The split plant job (006 plan decisions 23 and 24).** `gate:plants` has three modes besides the single run (every
 plant in one process, the registry check first), which stays what runs locally:
@@ -195,6 +200,33 @@ zero. These are reports to read, not findings: they change no exit code, and the
 findings; a mutation plant may assert them with `reports` in its `plant.json` (contracts/plants.md). A `--files` list
 that names one file more than once is exit 2, since one file's entries never share a shard.
 
+## Authoring a component (076, #151)
+
+Since mission 076 a component lives in `packages/elements/src/components/<layer>/<tag>/`, where `<layer>` is one of
+`atoms`, `molecules`, `organisms` or `templates` (the layer recorded in `packages/elements/architecture/inventory.json`).
+`pnpm run gate:architecture` checks the tree against that inventory and the declaration-surface baseline under rules R1–R8
+(`specs/076-ands-m01-component-architecture/contracts/architecture-gate.md`):
+
+- **Layout (R1):** the definition `<tag>.ts`, the styles `<tag>.styles.ts`, the barrel `index.ts` and the co-located
+  `*.test.ts` / `*.stories.ts` all sit in the component directory; shared modules sit in `src/shared/`; no
+  component-specific file may live outside its component directory.
+- **Barrel (R7):** the barrel's export set equals the CEM-declared element class plus the public members of the committed
+  declaration-surface baseline (`architecture/public-api-baseline.json`). Adding a public member is a reviewed-PR change:
+  update the baseline in the same PR; until then the baseline is frozen migration evidence.
+- **Edges (R3–R6):** implementation edges flow downward or skip levels; every cross-component edge is declared in
+  `architecture/inventory.json` (`declaredEdges`) with its kind and a justification, and same-layer edges always require
+  declaration; `src/shared/**` imports no component; no directed cycle among components.
+- **Inventory (R8):** every exported element appears exactly once, with `layer`, `dir`, `owned`, `imports` and
+  `composition`; a stale inventory is a finding, so adjust it in the same PR as the tree change.
+- **Styles:** extracted per component into `<tag>.styles.ts`; the stylelint token rules govern the values.
+- **Tests and stories:** co-located as `<tag>.test.ts` and `<tag>.stories.ts`; Storybook composition stories that are not
+  elements may stay in the Storybook workspace.
+
+Known conflicts are escalated, not exempted: the overlay→icon edge and the three component→component `@internal` member
+imports are recorded in issue #151 with their owners and decisions. A new conflict takes the same path — record it in
+issue #151 and the mission reviews, take the operator's decision, and only then change gate, inventory or plants; never
+exempt a violation inside a plant.
+
 ## Reproduce hosted text rasterization in pixel tests
 
 On Linux, after `pnpm run setup:online`, use the verified reference from a completed Unit test shard observation:
@@ -237,9 +269,9 @@ The `prefix` gate keeps the Storybook scope 002 gave it; it is coverage, not an 
 ## Required checks on `main`
 
 The workflow that runs on a pull request is the pull request's own `ci.yml`, so only a list kept outside the branch
-makes a gate block the merge. The ruleset (or branch protection) on `main` requires exactly these nineteen checks
-(main's fifteen since 005, since 006 Storybook build, Visual regression and Accessibility; 006 plan decision 31; and
-since op 023 Sandbox paths, which the operator adds to the ruleset after the merge):
+makes a gate block the merge. The ruleset (or branch protection) on `main` requires exactly these twenty checks
+(main's fifteen since 005, since 006 Storybook build, Visual regression and Accessibility; 006 plan decision 31; since
+op 023 Sandbox paths, and since 076 Architecture, which the operator adds to the ruleset after the merge):
 
 1. Typecheck
 2. Code lint
@@ -259,7 +291,8 @@ since op 023 Sandbox paths, which the operator adds to the ruleset after the mer
 16. Visual regression
 17. Accessibility
 18. Sandbox paths
-19. Plants
+19. Architecture
+20. Plants
 
 A change to this set is a change to the ruleset, which the operator makes. The jobs `mutation-plan` and
 `mutation-shard` serve the Mutation testing check and are not required themselves. `mutation-plan` splits the changed

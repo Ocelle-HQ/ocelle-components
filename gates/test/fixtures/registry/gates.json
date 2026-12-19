@@ -146,5 +146,13 @@
     "plantCommand": "node gates/bin/sandbox-paths.ts --root {root}",
     "plantForm": "repo-tree",
     "scope": "files"
+  },
+  {
+    "id": "architecture",
+    "check": "Architecture",
+    "command": "pnpm run gate:architecture",
+    "plantCommand": "node gates/bin/architecture.ts --root {root}",
+    "plantForm": "repo-tree",
+    "scope": "files"
   }
 ]

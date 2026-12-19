@@ -5,8 +5,8 @@ import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import type { Browser } from "playwright";
-import type { OcelleWorkflowCanvas } from "../../src/ocelle-workflow-canvas.ts";
-import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry, WorkflowCanvasViewport } from "../../src/workflow-canvas-types.ts";
+import type { OcelleWorkflowCanvas } from "../../src/components/organisms/ocelle-workflow-canvas/index.ts";
+import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry, WorkflowCanvasViewport } from "../../src/shared/workflow-canvas-types.ts";
 import { launch, policy, serve, visit } from "./serve.ts";
 import type { Recorded, Served, Visit } from "./serve.ts";
 

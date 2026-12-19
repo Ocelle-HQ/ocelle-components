@@ -1,15 +1,15 @@
 // The input's planted defects (specs/010-feedback-forms contracts/testing.md § Plants and § Plants, Seams; research.md
 // R-09; data-model.md § Plant seams; analysis G11, U7; T034). Each plant is a class derived from `ocelle-form-input`'s
 // with one rule changed: an element class overriding one protected method of `OcelleFormInput` or of its base class
-// (src/form-control.ts), or an element whose protected `createAnnouncer()` returns a class derived from phase 2's
+// (src/shared/form-control.ts), or an element whose protected `createAnnouncer()` returns a class derived from phase 2's
 // `Announcer` with one protected step overridden. Test fixtures only, shipped in no package. test/plants.test.ts
-// defines each under its tag in process. The protected names below are the seams src/form-control.ts and
+// defines each under its tag in process. The protected names below are the seams src/shared/form-control.ts and
 // src/ocelle-form-input.ts declare in green; the tests run untyped (the typecheck gate runs at the phase's end), so the
 // plants load against the scaffold too. This module imports only `OcelleFormInput`, `Announcer` and `define`.
 import { html } from "lit";
-import { define } from "../../src/define.ts";
-import { Announcer } from "../../src/live.ts";
-import { OcelleFormInput } from "../../src/ocelle-form-input.ts";
+import { define } from "../../src/shared/define.ts";
+import { Announcer } from "../../src/shared/live.ts";
+import { OcelleFormInput } from "../../src/components/atoms/ocelle-form-input/ocelle-form-input.ts";
 
 type Read = () => { readonly text: string; readonly politeness: "polite" | "assertive" };
 

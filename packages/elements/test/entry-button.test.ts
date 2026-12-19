@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleButton } from "../src/ocelle-button.ts";
+import { OcelleButton } from "../src/components/atoms/ocelle-button/ocelle-button.ts";
 
 // The `ocelle-button` entry point (012 contracts/elements-package.md § Entry points; tasks.md T018): importing only
 // src/ocelle-button.ts defines `ocelle-button` as the class it exports and no other element, neither `ocelle-icon` nor

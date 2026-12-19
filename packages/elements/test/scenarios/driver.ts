@@ -1129,7 +1129,7 @@ export interface InProcessDriver extends Driver {
   /**
    * Mounts `markup` into the element with `containerId`, the literal tag `ocelle-first-load` replaced by a fresh
    * test-only tag, arms the capture on the container, then defines the fresh tag as `class extends base {}` through
-   * `define` of src/define.ts, so the elements are upgraded by the registration (first load). Returns the fresh tag.
+   * `define` of src/shared/define.ts, so the elements are upgraded by the registration (first load). Returns the fresh tag.
    */
   registerFirstLoad(containerId: string, markup: string, base: CustomElementConstructor): Promise<string>;
   /** Makes `document.readyState` read `value` until the next `mount` or the next call (null: the real value). */

@@ -8,7 +8,7 @@ import config from "../../.storybook/main.ts";
 describe("main.ts", () => {
   it("uses @storybook/html-vite with the token stories and .generated/ as the static directory", () => {
     expect(config.framework).toEqual({ name: "@storybook/html-vite", options: {} });
-    expect(config.stories).toEqual(["../stories/*.stories.ts"]);
+    expect(config.stories).toEqual(["../stories/*.stories.ts", "../../packages/elements/src/components/**/*.stories.ts"]);
     expect(config.staticDirs).toEqual(["../.generated"]);
   });
 

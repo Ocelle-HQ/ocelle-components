@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleDataTable } from "../src/ocelle-data-table.ts";
+import { OcelleDataTable } from "../src/components/molecules/ocelle-data-table/ocelle-data-table.ts";
 
 // The `ocelle-data-table` entry point (019 FR-040; contracts/ocelle-data-table.md; tasks.md T010): importing only
 // src/ocelle-data-table.ts defines `ocelle-data-table` as the class it exports and no other element of the package,

@@ -35,6 +35,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import type { TestProject } from "vitest/node";
+import { flattenDist } from "../../scripts/flatten-dist.ts";
 
 /** What the global setup built: the directory, or the reason it could not build. */
 export type Built = { readonly dir: string } | { readonly problem: string };
@@ -60,6 +61,9 @@ function moduleBuild(dir: string): string {
   const args = [tsc, "-p", join(elements, "tsconfig.json"), "--outDir", join(host, "module"), "--declaration", "false", "--sourceMap", "false"];
   const ran = spawnSync(process.execPath, args, { cwd: elements, encoding: "utf8" });
   if (ran.status !== 0) throw new Error(`tsc exited ${String(ran.status)}: ${ran.stdout}${ran.stderr}`);
+  // The co-located layout emits nested module trees (076 T011-T013); the fixtures import flat module paths,
+  // so the emit is flattened exactly as the package build flattens dist (T020).
+  flattenDist(elements, join(host, "module"));
   mkdirSync(join(host, "node_modules"), { recursive: true });
   symlinkSync(realpathSync(join(elements, "node_modules", "lit")), join(host, "node_modules", "lit"), "dir");
   return host;

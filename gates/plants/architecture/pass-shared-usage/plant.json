@@ -1,0 +1,4 @@
+{
+  "expect": "pass",
+  "why": "A component importing a shared module it does not import yet, regenerated consistently (R6's quiet half and R8's consumer check): the gate checks with no finding."
+}

@@ -1,6 +1,6 @@
-import { deepActive } from "../../packages/elements/src/focusable.ts";
-import { below, publishedCollapse, threshold } from "../../packages/elements/src/tiers.ts";
-import type { WorkflowCanvasGraph, WorkflowCanvasViewportRequestDetail } from "../../packages/elements/src/workflow-canvas-types.ts";
+import { deepActive } from "../../packages/elements/src/shared/focusable.ts";
+import { below, publishedCollapse, threshold } from "../../packages/elements/src/shared/tiers.ts";
+import type { WorkflowCanvasGraph, WorkflowCanvasViewportRequestDetail } from "../../packages/elements/src/shared/workflow-canvas-types.ts";
 
 const interviewId = "planning-interview";
 const reviewId = "plan-revision-review";

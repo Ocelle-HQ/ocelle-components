@@ -299,7 +299,7 @@ interface PhaseScope {
   readonly shared: ReadonlyMap<string, readonly string[]>;
 }
 
-const implementationStoryPath = /^storybook\/stories\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.stories\.ts$/;
+const implementationStoryPath = /^(?:storybook\/stories|packages\/elements\/src\/components)\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.stories\.ts$/;
 
 const auditedInputs = new Set(["gates/test/fixtures/registry/ci.yml", "gates/test/fixtures/registry/gates.json"]);
 
@@ -326,7 +326,7 @@ function parseScope(contents: string | undefined): PhaseScope {
     const path = directive === undefined ? line : line.slice(directive.length).trim();
     if (directive === "implementation-story") {
       if (!implementationStoryPath.test(path)) {
-        throw new Error("implementation-story requires an exact .stories.ts path under storybook/stories/");
+        throw new Error("implementation-story requires an exact .stories.ts path under storybook/stories/ or packages/elements/src/components/");
       }
       implementationStories.add(path);
       continue;

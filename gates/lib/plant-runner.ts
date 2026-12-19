@@ -171,11 +171,12 @@ async function keepCaptures(tools: VisualCopyTools, root: string, path: string, 
 export async function runPlant(tools: RunnerTools, root: string, gate: Gate, path: string, plant: Plant): Promise<PlantRun> {
   const into = await tools.tempDir(`ocelle-plant-${gate.id}-`);
   try {
-    const built = await tools.build[gate.plantForm](join(root, path), into, plant).catch((error: unknown) => {
+    const form = plant.form ?? gate.plantForm;
+    const built = await tools.build[form](join(root, path), into, plant).catch((error: unknown) => {
       throw new Error(`${path}: cannot build its temporary repository (${errorText(error)})`, { cause: error });
     });
     const engine = engineValue(plant, tools.env ?? {});
-    const [command, ...args] = plantArgs(gate.plantCommand, { ...plantValues(gate.plantForm, into, built, plant), engine });
+    const [command, ...args] = plantArgs(gate.plantCommand, { ...plantValues(form, into, built, plant), engine });
     const ran = await tools.run(command === "node" ? tools.node : String(command), args);
     const commits = built.commits === undefined ? {} : { commits: built.commits };
     const findings = plant.findings ?? [];
@@ -467,7 +468,7 @@ function pathPlants(path: string, input: AffectedInput): readonly string[] | Ful
     return names.filter(
       (name) =>
         repositoryContentPlants.includes(name) ||
-        (element && name.startsWith("manifest/")) ||
+        (element && (name.startsWith("manifest/") || name.startsWith("architecture/"))) ||
         (token && (name.startsWith("contrast/") || name.startsWith("brand-rules/") || name.startsWith("style-lint/"))),
     );
   }
@@ -478,7 +479,7 @@ function pathPlants(path: string, input: AffectedInput): readonly string[] | Ful
  * The plants the changed paths can affect (op 016, spec.md OR-001, plan.md *Path classes*): the full set as soon as
  * one path asks for it, naming that path and why; else the selected plants in plant order, each with the first
  * changed path that selected it. A gate entry also selects the plants of the gates that import it (`gateEntryImports`);
- * an element path also selects every manifest plant, and a token path every contrast, brand-rules and style-lint plant
+ * an element path also selects every manifest and architecture plant, and a token path every contrast, brand-rules and style-lint plant
  * (operator round 3, O3-01 and O3-05).
  */
 export function affectedPlants(input: AffectedInput): Affected {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { statusOf, statuses } from "../src/status.ts";
+import { statusOf, statuses } from "../src/shared/status.ts";
 
 // The status vocabulary (018 research.md R-02; data-model.md § Status vocabulary; FR-002; tasks.md T011), in process:
 // `statusOf` returns a value of the five as itself and `"neutral"` for anything else, by an exact, case-sensitive

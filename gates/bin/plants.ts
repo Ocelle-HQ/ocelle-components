@@ -628,6 +628,25 @@ function visualCopyTools(io: Io): VisualCopyTools {
   };
 }
 
+/**
+ * Removes a plant's temporary directory. A gate's own children (stryker's vitest workers, git flushing a pack) can
+ * still be writing when cleanup starts, so a recursive removal races them and fails ENOTEMPTY; retry a bounded
+ * number of times, then give up with the error.
+ */
+async function removeDirWithRetry(dir: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rm(dir, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (attempt >= 4 || (error as NodeJS.ErrnoException).code !== "ENOTEMPTY") throw error;
+      const settle = Promise.withResolvers<undefined>();
+      setTimeout(settle.resolve, 200 * (attempt + 1));
+      await settle.promise;
+    }
+  }
+}
+
 /** The builders and gate processes of the repository at `root`. */
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
 function runnerTools(root: string, io: Io): RunnerTools {
@@ -636,7 +655,7 @@ function runnerTools(root: string, io: Io): RunnerTools {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     tempDir: (prefix) => mkdtemp(join(tmpdir(), prefix)),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
-    removeDir: (dir) => rm(dir, { recursive: true, force: true }),
+    removeDir: (dir) => removeDirWithRetry(dir),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     build: {
       // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"

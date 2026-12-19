@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import "../src/ocelle-dialog.ts";
-import "../src/ocelle-drawer.ts";
+import "../src/components/organisms/ocelle-dialog/ocelle-dialog.ts";
+import "../src/components/organisms/ocelle-drawer/ocelle-drawer.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { defineDialogStandIns } from "./scenarios/dialog.ts";
 import { entryToggleRows, runEntryToggleWitness } from "./scenarios/overlay-entry-toggle-witness.ts";

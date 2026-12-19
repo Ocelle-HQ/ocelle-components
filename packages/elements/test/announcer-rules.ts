@@ -7,8 +7,8 @@
 // `emptyStartCase`, which asserts the same, with the plant that ignores the start, which must fail it. The caller installs fake timers (setTimeout, clearTimeout and performance) and the shipped timing; the
 // case spies on `document.readyState` and restores it.
 import { assert, vi } from "vitest";
-import { announcerDefaults } from "../src/live.ts";
-import type { Announcer, Politeness, Reading } from "../src/live.ts";
+import { announcerDefaults } from "../src/shared/live.ts";
+import type { Announcer, Politeness, Reading } from "../src/shared/live.ts";
 
 /** The message every assertion of the case starts with (the plant row matches it). */
 export const emptyStartMessage = "empty-state start";

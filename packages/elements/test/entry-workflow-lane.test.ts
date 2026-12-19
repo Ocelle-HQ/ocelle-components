@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleWorkflowLane } from "../src/ocelle-workflow-lane.ts";
+import { OcelleWorkflowLane } from "../src/components/organisms/ocelle-workflow-lane/ocelle-workflow-lane.ts";
 
 // The `ocelle-workflow-lane` entry point (009 FR-030; contracts/elements.md § Entry points; T034): importing only
 // src/ocelle-workflow-lane.ts defines `ocelle-workflow-lane` as the class it exports and no other element of the

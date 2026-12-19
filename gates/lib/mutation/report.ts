@@ -38,7 +38,8 @@ export interface StrykerRun {
 
 type InitialTestRun =
   | { readonly kind: "passed"; readonly baseline: { readonly tests: number; readonly elapsedMs: number } }
-  | { readonly kind: "deadline" | "failed tests"; readonly loggedSeconds: number | undefined }
+  | { readonly kind: "deadline"; readonly loggedSeconds: number | undefined }
+  | { readonly kind: "failed tests"; readonly loggedSeconds: number | undefined; readonly names?: readonly string[] }
   | { readonly kind: "indeterminate" };
 
 interface DryRunRecord {
@@ -61,6 +62,21 @@ function dryRunRecords(stream: string, pid: number): DryRunRecord[] {
     if (owner !== String(pid) || (level !== "INFO" && level !== "ERROR") || message === undefined) return [];
     return [{ level, message, timestampSeconds: Number(hour) * 3600 + Number(minute) * 60 + Number(second) }];
   });
+}
+
+/** The test names Stryker lists under its failed-initial-run record, tab-indented in the runner stream; the indented error text under each name follows a second tab. */
+function dryRunFailNames(stream: string): string[] {
+  const lines = stripVTControlCharacters(stream).split(/\r?\n/);
+  const start = lines.findIndex((line) => line.endsWith(dryRunFailed));
+  if (start === -1) return [];
+  const names: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    if (!line.startsWith("\t") || line.startsWith("\t\t")) break;
+  // Stryker disable next-line MethodExpression: equivalent, every line that reaches here starts with exactly one tab, so trim() erases it as slice(1) does, and the names Stryker lists carry no edge whitespace
+    const name = line.slice(1).trim();
+    if (name !== "" && !names.includes(name)) names.push(name);
+  }
+  return names.slice(0, 3);
 }
 
 /** Attribute one matching start and outcome in one stream to the process we launched. */
@@ -89,7 +105,11 @@ export function initialTestRun(run: ToolRun, invocationMs: number): InitialTestR
 
   const elapsed = (complete.timestampSeconds - start.timestampSeconds + 86_400) % 86_400;
   const loggedSeconds = elapsed > 0 && elapsed * 1000 <= invocationMs ? elapsed : undefined;
-  if (complete.message === dryRunFailed) return { kind: "failed tests", loggedSeconds };
+  if (complete.message === dryRunFailed) {
+    const names = dryRunFailNames(run.stdout);
+    const listed = names.length === 0 ? dryRunFailNames(run.stderr) : names;
+    return listed.length === 0 ? { kind: "failed tests", loggedSeconds } : { kind: "failed tests", loggedSeconds, names: listed };
+  }
   if (complete.message === dryRunTimedOut) return { kind: "deadline", loggedSeconds };
   return unknown;
 }
@@ -118,7 +138,10 @@ export function initialRunDiagnostic(initial: InitialTestRun, config: string, li
   }
   if (initial.kind === "indeterminate") return `${prefix}cause indeterminate`;
   const elapsed = initial.loggedSeconds === undefined ? "" : `; ${String(initial.loggedSeconds)} s between logger records`;
-  if (initial.kind === "failed tests") return `${prefix}failed tests${elapsed}`;
+  if (initial.kind === "failed tests") {
+    const names = initial.names === undefined || initial.names.length === 0 ? "" : `; failing tests: ${initial.names.join("; ")}`;
+    return `${prefix}failed tests${names}${elapsed}`;
+  }
   const limit = limitMs === undefined ? "unavailable" : `${String(limitMs)} ms`;
   return `${prefix}deadline reached; configured limit ${limit}${elapsed}`;
 }

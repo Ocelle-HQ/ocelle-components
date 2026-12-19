@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "A barrel exporting one member beyond the CEM class and the frozen declaration-surface baseline (R7).",
+  "findings": [
+    {
+      "location": "packages/elements/src/components/atoms/ocelle-icon/index.ts",
+      "rule": "barrel",
+      "message": "export set differs from the CEM class plus the baseline members: extra"
+    }
+  ]
+}

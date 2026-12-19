@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleContextSidebar } from "../src/ocelle-context-sidebar.ts";
+import { OcelleContextSidebar } from "../src/components/organisms/ocelle-context-sidebar/ocelle-context-sidebar.ts";
 
 // The `ocelle-context-sidebar` entry point (011 FR-001, contracts/elements-package.md § Entry points; T034): importing
 // only src/ocelle-context-sidebar.ts defines `ocelle-context-sidebar` as the class it exports and no other element.

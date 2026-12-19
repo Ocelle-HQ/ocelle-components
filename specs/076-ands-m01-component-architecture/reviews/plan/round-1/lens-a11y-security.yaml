@@ -1,0 +1,28 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: a11y-security
+findings:
+  - id: PLAN-A11Y-SECURITY-1-001
+    severity: 2
+    title: "Forced-colours preservation (FR-015, Principle III) has no mechanical check in the plan's proof set; a dropped block during style extraction lands green"
+    evidence:
+      - artifact: "plan.md § Constitution Check, Principle III: 'Pass | No behavioural change; a11y, keyboard and contrast gates run unchanged' — the whole a11y guarantee rests on the gates that already exist, unchanged"
+      - artifact: "research.md R-01: 'every change to element code is a move (file path, import specifier) or a mechanical extraction (styles → <tag>.styles.ts)' — the extraction is the one step that can alter CSS content"
+      - artifact: "quickstart.md § 2: the before/after comparison is 'the packed dist/ file list and export map' — file lists and export maps, not CSS content; SC-004 likewise compares exports, entry points and manifest paths"
+      - code: "gates/lib/capture-plan.ts:42 — the visual-capture context pins forcedColors: \"none\" (reducedMotion: \"reduce\" is emulated, forced colours is not), so a lost forced-colours block changes no captured pixel"
+      - code: "gates/bin/brand-rules.ts:1-4 — rules (f) reduced-motion and (g) forced-colours are checked 'on the token source and the stylesheet the root's own generator makes from it', not on element CSS; gates/bin/axe.ts audits light and dark themes only (88 story-themes), with no forced-colours emulation"
+      - code: "probe: rg -l 'forced-colors' packages/elements/src/*.ts | wc -l → 46 source files carry forced-colours CSS (incl. shared control.ts:224, form-control.ts:141-152); rg -l 'forcedColors|forced colors' packages/elements/test → only ~16 test files emulate it (e.g. test/browser/app-shell.test.ts:58 driver.forcedColors(\"active\"), action-row, anchored-popover, workflow-canvas/node, data-table, event-timeline, evidence-chain, list-detail, nav-item, overflow-*, scroller, top-bar, workflow-board) — for the remaining elements with forced-colours CSS no test, gate or baseline observes that mode"
+    claim: |
+      FR-015 and Constitution Principle III (NON-NEGOTIABLE) require forced-colours support to survive the
+      migration. The plan's evidence set cannot prove it: the contract comparison checks file lists and export
+      maps, not content; visual regression runs with forcedColors: "none"; brand-rules never reads element CSS;
+      axe audits light/dark only. A forced-colours block dropped, re-ordered or re-written during the extraction
+      into <tag>.styles.ts — for any of the ~30 elements whose forced-colours CSS has no emulation test — lands
+      with every gate green and the PR's compatibility statement false. The plan states no check that closes
+      this hole, so the guarantee is review-only for most of the library.
+    remedies:
+      - "Add a mechanical preservation check to the plan and quickstart: before the move, record each element's @media (forced-colors) and @media (prefers-reduced-motion) blocks per component (the inventory generator can carry the counts/hashes), and after the move assert equality per element; commit the before/after receipt as FR-019 PR evidence."
+      - "Or extend the visual capture (gates/lib/capture-plan.ts) with a forced-colours pass over the existing story set, so a lost forced-colours block changes pixels and gate:visual fails; baselines for that pass are committed pre-migration like the rest."
+      - "Or extend gate:brand-rules with an element-CSS scan asserting every @media (forced-colors) block's declarations are preserved (or at least present where they exist today), with one plant per failure shape, per the constitution's 'gates are proven too'."

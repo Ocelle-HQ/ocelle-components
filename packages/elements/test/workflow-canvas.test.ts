@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, page } from "vitest/browser";
-import type { OcelleWorkflowCanvas } from "../src/ocelle-workflow-canvas.ts";
-import { OcelleWorkflowNode } from "../src/ocelle-workflow-node.ts";
-import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry, WorkflowCanvasMode, WorkflowCanvasNode, WorkflowCanvasViewport, WorkflowCanvasViewportRequestDetail } from "../src/workflow-canvas-types.ts";
+import type { OcelleWorkflowCanvas } from "../src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts";
+import { OcelleWorkflowNode } from "../src/components/organisms/ocelle-workflow-node/ocelle-workflow-node.ts";
+import type { WorkflowCanvasGraph, WorkflowCanvasLayoutEntry, WorkflowCanvasMode, WorkflowCanvasNode, WorkflowCanvasViewport, WorkflowCanvasViewportRequestDetail } from "../src/shared/workflow-canvas-types.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { workflowContrast } from "./scenarios/workflow-node.ts";
 
 const tag = "test-workflow-canvas";
 // With no source module on the phase base, mount the same unregistered tag.
-const canvasModule = import.meta.glob<typeof import("../src/ocelle-workflow-canvas.ts")>(
-  "../src/ocelle-workflow-canvas.ts", { eager: true },
-)["../src/ocelle-workflow-canvas.ts"];
+const canvasModule = import.meta.glob<typeof import("../src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts")>(
+  "../src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts", { eager: true },
+)["../src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts"];
 if (canvasModule !== undefined) customElements.define(tag, class extends canvasModule.OcelleWorkflowCanvas {});
 
 const driver = inProcessDriver();
@@ -405,7 +405,7 @@ async function previewMove(fixture: Fixture) {
 }
 
 async function assertFitCentersEitherLimitingAxis(): Promise<void> {
-  const { canvasFitViewport } = await import("../src/workflow-canvas-viewport.ts");
+  const { canvasFitViewport } = await import("../src/shared/workflow-canvas-viewport.ts");
   expect(canvasFitViewport([
     { x: 60, y: 80, width: 30, height: 20 },
     { x: 10, y: -20, width: 20, height: 25 },
@@ -417,7 +417,7 @@ async function assertFitCentersEitherLimitingAxis(): Promise<void> {
 }
 
 async function assertExactAndImpossibleFit(): Promise<void> {
-  const { canvasFitViewport } = await import("../src/workflow-canvas-viewport.ts");
+  const { canvasFitViewport } = await import("../src/shared/workflow-canvas-viewport.ts");
   const exact = { x: -5, y: 7, width: 64, height: 40 };
   expect(canvasFitViewport([exact], 80, 56, 8)).toEqual({ x: 13, y: 1, scale: 1 });
   expect(canvasFitViewport([{ ...exact, width: 65 }], 80, 56, 8)).toBeNull();
@@ -427,7 +427,7 @@ async function assertExactAndImpossibleFit(): Promise<void> {
 }
 
 async function assertMeasuredCaptureFrame(): Promise<void> {
-  const { canvasGestureFrame, sameCanvasGestureFrame } = await import("../src/workflow-canvas-viewport.ts");
+  const { canvasGestureFrame, sameCanvasGestureFrame } = await import("../src/shared/workflow-canvas-viewport.ts");
   const map = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   Object.assign(map.style, { display: "block", width: "80px", height: "60px" });
   document.body.append(map);
@@ -8067,7 +8067,7 @@ function moveNamedButtonBeyondParent(canvas: OcelleWorkflowCanvas, button: HTMLB
 describe("workflow canvas phase 2 named handoff retained evidence", () => {
   it.each(["Reveal", "Follow"] as const)("keeps verified %s focus through unverified map geometry and transfers it once", async (route) => {
     const { canvas, pane, initiator, activate, target, map, requests } = await namedHandoffFixture(route);
-    const { canvasClipping, canvasActionBounds, canvasControlOutline } = await import("../src/workflow-canvas-viewport.ts");
+    const { canvasClipping, canvasActionBounds, canvasControlOutline } = await import("../src/shared/workflow-canvas-viewport.ts");
     const scroll = [pane.scrollLeft, pane.scrollTop];
     const supplied = { graph: canvas.graph, layout: canvas.layout, viewport: canvas.viewport, selection: canvas.selectedNodeId };
     let transfers = 0;

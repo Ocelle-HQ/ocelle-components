@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleFact } from "../src/ocelle-fact.ts";
+import { OcelleFact } from "../src/components/atoms/ocelle-fact/ocelle-fact.ts";
 
 // The `ocelle-fact` entry point (013 contracts/elements.md § Modules and exports; T006): importing only
 // src/ocelle-fact.ts defines `ocelle-fact` as the class it exports and no other element. This file's own iframe holds

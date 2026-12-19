@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,7 +7,7 @@ import { generate, iconNames, normalise, serialise, shippedPath, sourcePath, wri
 import type { Manifest } from "../../scripts/manifest.ts";
 
 // The custom-elements manifest generator (005 FR-007, US1 scenario 11; research.md R-06; reviews/phase-2/spike.md § 2;
-// T017, T054), in process: the analyzer's `create` API with its Lit plugin over packages/elements/src/ocelle-*.ts, then the
+// T017, T054), in process: the analyzer's `create` API with its Lit plugin over packages/elements/src/components/**/<tag>.ts, then the
 // normaliser, which states the four empty member lists, expands the `IconName` type to the union of the icon names,
 // drops the observed `aria-label` attribute (FR-034: a standard attribute, not a member) and members and attributes
 // that are not public, and sorts keys. The raw input below is the shape the spike recorded for analyzer 0.11.0.
@@ -226,7 +226,7 @@ describe("normalise(raw, names): standard attributes (012 research.md R-15; task
   });
 });
 
-describe("iconNames(text of src/icons.ts)", () => {
+describe("iconNames(text of src/shared/icons.ts)", () => {
   it.each([
     { label: "a union, after other statements", text: 'export type Other = "x" | "y";\nexport type IconName = "close" | "menu";\n', names: ["close", "menu"] },
     { label: "one name", text: 'export type IconName = "close";\n', names: ["close"] },
@@ -260,9 +260,9 @@ const element = (tag: string): string =>
 const base = (name: string): string =>
   `import { LitElement } from "lit";\n\n/** A base. */\nexport class ${name} extends LitElement {\n  static override properties = { open: { type: Boolean, reflect: true }, label: { type: String } };\n\n  /**\n   * Whether it is open.\n   *\n   * @default false\n   */\n  declare open: boolean;\n\n  /**\n   * The label.\n   *\n   * @default undefined\n   */\n  declare label: string | undefined;\n}\n`;
 
-/** An element class `name` with the tag `tag`, a subclass of `base` imported from `module`. */
-const subclass = (tag: string, name: string, base: string, module: string): string =>
-  `import { ${base} } from "./${module}";\n\n/**\n * An element.\n *\n * @tagname ${tag}\n */\nexport class ${name} extends ${base} {}\n`;
+/** An element class `name` with the tag `tag`, a subclass of `base` imported from `specifier`. */
+const subclass = (tag: string, name: string, base: string, specifier: string): string =>
+  `import { ${base} } from "${specifier}";\n\n/**\n * An element.\n *\n * @tagname ${tag}\n */\nexport class ${name} extends ${base} {}\n`;
 
 describe("generate(root) on other element sources", () => {
   // 008 research.md R-01, operator decision "analyse, then drop it" (2026-11-14): this replaces the pinned rule
@@ -272,9 +272,9 @@ describe("generate(root) on other element sources", () => {
   // and keeps an unreferenced file outside the analyzer input.
   it("inherits from overlay.ts and a reachable helper while publishing only ordered element modules", async () => {
     const dir = root({
-      "packages/elements/src/ocelle-zeta.ts": element("ocelle-zeta"),
-      "packages/elements/src/ocelle-alpha.ts": subclass("ocelle-alpha", "Alpha", "OcelleOverlay", "overlay.ts"),
-      "packages/elements/src/ocelle-beta.ts": subclass("ocelle-beta", "Beta", "HelperBase", "helper.ts"),
+      "packages/elements/src/components/atoms/ocelle-zeta/ocelle-zeta.ts": element("ocelle-zeta"),
+      "packages/elements/src/components/atoms/ocelle-alpha/ocelle-alpha.ts": subclass("ocelle-alpha", "Alpha", "OcelleOverlay", "../../../overlay.ts"),
+      "packages/elements/src/components/atoms/ocelle-beta/ocelle-beta.ts": subclass("ocelle-beta", "Beta", "HelperBase", "../../../helper.ts"),
       "packages/elements/src/overlay.ts": base("OcelleOverlay"),
       "packages/elements/src/helper.ts": base("HelperBase"),
       "packages/elements/src/unrelated.ts": `export class HelperBase { /** An unrelated field. */ declare unrelated: boolean; }`,
@@ -306,9 +306,9 @@ describe("generate(root) on other element sources", () => {
 
   it("inherits a nested grandbase through a shared internal base and a published superclass", async () => {
     const dir = root({
-      "packages/elements/src/ocelle-alpha.ts": subclass("ocelle-alpha", "Alpha", "Middle", "form-control.ts"),
-      "packages/elements/src/ocelle-beta.ts": subclass("ocelle-beta", "Beta", "Middle", "form-control.ts"),
-      "packages/elements/src/ocelle-zeta.ts": subclass("ocelle-zeta", "Zeta", "Alpha", "ocelle-alpha.ts"),
+      "packages/elements/src/components/atoms/ocelle-alpha/ocelle-alpha.ts": subclass("ocelle-alpha", "Alpha", "Middle", "../../../form-control.ts"),
+      "packages/elements/src/components/atoms/ocelle-beta/ocelle-beta.ts": subclass("ocelle-beta", "Beta", "Middle", "../../../form-control.ts"),
+      "packages/elements/src/components/atoms/ocelle-zeta/ocelle-zeta.ts": subclass("ocelle-zeta", "Zeta", "Alpha", "../ocelle-alpha/ocelle-alpha.ts"),
       "packages/elements/src/form-control.ts": `import { Grand } from "./helpers/grand.ts";
 export class Middle extends Grand { /** The middle property. */ declare middle: string; }`,
       "packages/elements/src/helpers/grand.ts": `import { LitElement } from "lit";
@@ -353,7 +353,7 @@ export class Grand extends LitElement {
 
   it("rejects a reachable superclass cycle before calling the analyzer", async () => {
     const dir = root({
-      "packages/elements/src/ocelle-alpha.ts": subclass("ocelle-alpha", "Alpha", "First", "helpers/first.ts"),
+      "packages/elements/src/components/atoms/ocelle-alpha/ocelle-alpha.ts": subclass("ocelle-alpha", "Alpha", "First", "../../../helpers/first.ts"),
       "packages/elements/src/helpers/first.ts": `import { Second } from "./second.ts"; export class First extends Second {}`,
       "packages/elements/src/helpers/second.ts": `import { First } from "./first.ts"; export class Second extends First {}`,
     });
@@ -362,14 +362,14 @@ export class Grand extends LitElement {
 
   it("rejects a relative superclass outside the package source tree", async () => {
     const dir = root({
-      "packages/elements/src/ocelle-alpha.ts": subclass("ocelle-alpha", "Alpha", "Outside", "../outside.ts"),
+      "packages/elements/src/components/atoms/ocelle-alpha/ocelle-alpha.ts": subclass("ocelle-alpha", "Alpha", "Outside", "../../../../outside.ts"),
       "packages/elements/outside.ts": base("Outside"),
     });
-    await expect(generate(dir)).rejects.toThrow("superclass source escapes src/: ../outside.ts");
+    await expect(generate(dir)).rejects.toThrow("superclass source escapes src/: ../../../../outside.ts");
   });
 
-  it("leaves IconName unexpanded without src/icons.ts", async () => {
-    const dir = root({ "packages/elements/src/ocelle-alpha.ts": element("ocelle-alpha") });
+  it("leaves IconName unexpanded without src/shared/icons.ts", async () => {
+    const dir = root({ "packages/elements/src/components/atoms/ocelle-alpha/ocelle-alpha.ts": element("ocelle-alpha") });
     expect(nth(declaration(await generate(dir)).members, 0, "member").type).toEqual({ text: "IconName | undefined" });
   });
 });
@@ -416,8 +416,8 @@ export class ${name} extends LitElement {
 }
 `;
 
-/** An element class `name` with the tag `tag`, derived from `base` imported from `module`, with a property of its own. */
-const derived = (tag: string, name: string, base: string, module: string): string => `import { ${base} } from "./${module}";
+/** An element class `name` with the tag `tag`, derived from `base` imported from `specifier`, with a property of its own. */
+const derived = (tag: string, name: string, base: string, specifier: string): string => `import { ${base} } from "${specifier}";
 
 /**
  * An element.
@@ -447,8 +447,8 @@ describe("generate(root) on an element derived from an internal base class (spec
     const dir = root({
       "packages/elements/src/form-control.ts": controlBase("FormControl"),
       "packages/elements/src/base-control.ts": controlBase("BaseControl"),
-      "packages/elements/src/ocelle-alpha.ts": derived("ocelle-alpha", "Alpha", "FormControl", "form-control.ts"),
-      "packages/elements/src/ocelle-beta.ts": derived("ocelle-beta", "Beta", "BaseControl", "base-control.ts"),
+      "packages/elements/src/components/atoms/ocelle-alpha/ocelle-alpha.ts": derived("ocelle-alpha", "Alpha", "FormControl", "../../../form-control.ts"),
+      "packages/elements/src/components/atoms/ocelle-beta/ocelle-beta.ts": derived("ocelle-beta", "Beta", "BaseControl", "../../../base-control.ts"),
     });
     const manifest = await generate(dir);
     const modules = manifest.modules as Json[];
@@ -2268,7 +2268,21 @@ function defineCall(text: string): { tag: string; name: string } | undefined {
 // specs/045-manifest-dist-paths FR-001, FR-002, FR-004, FR-005, FR-006; SC-001: the repository's manifest names the
 // shipped modules.
 describe("generate(root) on the repository's element source: shipped paths and definition exports (specs/045-manifest-dist-paths)", () => {
-  const sourceFile = (shipped: string): string => join(repo, "packages/elements", shipped.replace(/^dist\//, "src/").replace(/\.js$/, ".ts"));
+  /** The source file a shipped `dist/<name>.js` path names: the flat `src/<name>.ts`, a shared `src/shared/<name>.ts`, or a moved `src/components/<layer>/<name>/<name>.ts` (076 R-08). */
+  const sourceFile = (shipped: string): string => {
+    const name = shipped.replace(/^dist\//, "").replace(/\.js$/, "");
+    const src = join(repo, "packages/elements", "src");
+    const flat = join(src, `${name}.ts`);
+    const shared = join(src, "shared", `${name}.ts`);
+    if (existsSync(flat)) return flat;
+    if (existsSync(shared)) return shared;
+    const components = join(src, "components");
+    if (existsSync(components)) for (const layer of readdirSync(components)) {
+      const nested = join(components, layer, name, `${name}.ts`);
+      if (existsSync(nested)) return nested;
+    }
+    return shared;
+  };
 
   it("lists 53 modules whose every path and every module reference is a dist/*.js with an existing src/*.ts", async () => {
     const manifest = await generate(repo);
@@ -2338,18 +2352,18 @@ describe("generate(root) on the repository's element source: shipped paths and d
 // specs/045-manifest-dist-paths FR-003; research.md R-02: a reference to a source that does not exist is a rejection of
 // the promise `generate` returns (not a synchronous throw), through the real `existsSync` under packages/elements.
 describe("generate(root) on a reference to another source (specs/045-manifest-dist-paths)", () => {
-  const withReference = `${element("ocelle-alpha")}export type { M } from "./missing.ts";\n`;
+  const withReference = `${element("ocelle-alpha")}export type { M } from "../../../missing.ts";\n`;
 
-  it("rejects, as a promise, with the missing-source message when ./missing.ts is absent", async () => {
-    const dir = root({ "packages/elements/src/ocelle-alpha.ts": withReference });
+  it("rejects, as a promise, with the missing-source message when ../../../missing.ts is absent", async () => {
+    const dir = root({ "packages/elements/src/components/atoms/ocelle-alpha/ocelle-alpha.ts": withReference });
     const attempts: Promise<Manifest>[] = [];
     expect(() => attempts.push(generate(dir))).not.toThrow();
     const settled = await Promise.resolve(attempts[0]).then(() => undefined, (error: unknown) => error);
-    expect(settled).toEqual(new Error('src/ocelle-alpha.ts: reference "./missing.ts" names src/missing.ts, which does not exist'));
+    expect(settled).toEqual(new Error('src/components/atoms/ocelle-alpha/ocelle-alpha.ts: reference "../../../missing.ts" names src/missing.ts, which does not exist'));
   });
 
-  it("maps ./missing.ts to dist/missing.js when the file is present", async () => {
-    const dir = root({ "packages/elements/src/ocelle-alpha.ts": withReference, "packages/elements/src/missing.ts": "export type M = string;\n" });
+  it("maps ../../../missing.ts to dist/missing.js when the file is present", async () => {
+    const dir = root({ "packages/elements/src/components/atoms/ocelle-alpha/ocelle-alpha.ts": withReference, "packages/elements/src/missing.ts": "export type M = string;\n" });
     expect(exportsOf(await generate(dir), "dist/ocelle-alpha.js")).toEqual([
       own("E", "dist/ocelle-alpha.js"),
       own("M", "dist/missing.js"),
@@ -2399,7 +2413,7 @@ describe("normalise(raw, names, exists): references the walk leaves alone, and e
 describe("generate(root) with a field overridden by an internal superclass", () => {
   it("keeps the nearer declaration's metadata and origin beside the disjoint grandbase field", async () => {
     const dir = root({
-      "packages/elements/src/ocelle-review.ts": `import { Middle } from "./form-control.ts";
+      "packages/elements/src/components/atoms/ocelle-review/ocelle-review.ts": `import { Middle } from "../../../form-control.ts";
 /** Review element.
  * @tagname ocelle-review
  */
@@ -2452,12 +2466,12 @@ export class Middle extends Grand {
 describe("generate(root) with overlapping inherited manifest rows", () => {
   it("preserves the nearest own rows, their independent kinds and the published override", async () => {
     const dir = root({
-      "packages/elements/src/ocelle-review.ts": `import { Middle } from "./form-control.ts";
+      "packages/elements/src/components/atoms/ocelle-review/ocelle-review.ts": `import { Middle } from "../../../form-control.ts";
 /** Review element.
  * @tagname ocelle-review
  */
 export class Review extends Middle {}`,
-      "packages/elements/src/ocelle-direct.ts": `import { Middle } from "./form-control.ts";
+      "packages/elements/src/components/atoms/ocelle-direct/ocelle-direct.ts": `import { Middle } from "../../../form-control.ts";
 /** Direct element.
  * @tagname ocelle-direct
  * @attr {boolean} display-label - The published attribute.
@@ -2528,7 +2542,7 @@ export class Grand {
 describe("generate(root) hosted superclass coverage", () => {
   it("follows a parent-relative import through an ancestor in the same helper file", async () => {
     const dir = root({
-      "packages/elements/src/ocelle-review.ts": `import { Middle as Middle } from "./helpers/ocelle-internal.ts";
+      "packages/elements/src/components/atoms/ocelle-review/ocelle-review.ts": `import { Middle as Middle } from "../../../helpers/ocelle-internal.ts";
 /** A review element.
  * @tagname ocelle-review
  */
@@ -2566,11 +2580,11 @@ export class Middle extends Local {
   });
 
   it.each([
-    { kind: "an alias that changes the declaring name", binding: "Base as Parent", base: "Base", message: "the manifest analyzer cannot link aliased superclass Parent in src/ocelle-review.ts" },
+    { kind: "an alias that changes the declaring name", binding: "Base as Parent", base: "Base", message: "the manifest analyzer cannot link aliased superclass Parent in src/components/atoms/ocelle-review/ocelle-review.ts" },
     { kind: "an undeclared import", binding: "Parent", base: "Other", message: "superclass Parent is not declared in src/helpers/base.ts" },
   ])("rejects $kind with its exact diagnostic", async ({ binding, base, message }) => {
     const dir = root({
-      "packages/elements/src/ocelle-review.ts": `import { ${binding} } from "./helpers/base.ts";
+      "packages/elements/src/components/atoms/ocelle-review/ocelle-review.ts": `import { ${binding} } from "../../../helpers/base.ts";
 /** A review element.
  * @tagname ocelle-review
  */
@@ -2582,7 +2596,7 @@ export class Review extends Parent {}`,
 
   function linkedSourceRoot() {
     const dir = root({
-      "packages/elements/src/ocelle-review.ts": `import { Base } from "./helpers/reference.ts";
+      "packages/elements/src/components/atoms/ocelle-review/ocelle-review.ts": `import { Base } from "../../../helpers/reference.ts";
 /** A review element.
  * @tagname ocelle-review
  */
@@ -2616,22 +2630,22 @@ export class Review extends Base {}`,
     const { symlinkSync } = await import("node:fs");
     const { dir, pkg, link } = linkedSourceRoot();
     symlinkSync(join(pkg, target), link);
-    await expect(generate(dir)).rejects.toThrow(new Error("superclass source escapes src/: helpers/reference.ts"));
+    await expect(generate(dir)).rejects.toThrow(new Error("superclass source escapes src/: ../../../helpers/reference.ts"));
   });
 
   it("rejects a duplicate class between selected source modules", async () => {
     const dir = root({
-      "packages/elements/src/ocelle-first.ts": "export class Duplicate {}",
-      "packages/elements/src/ocelle-second.ts": "export class Duplicate {}",
+      "packages/elements/src/components/atoms/ocelle-first/ocelle-first.ts": "export class Duplicate {}",
+      "packages/elements/src/components/atoms/ocelle-second/ocelle-second.ts": "export class Duplicate {}",
     });
-    await expect(generate(dir)).rejects.toThrow(new Error("ambiguous superclass declaration Duplicate in src/ocelle-first.ts and src/ocelle-second.ts"));
+    await expect(generate(dir)).rejects.toThrow(new Error("ambiguous superclass declaration Duplicate in src/components/atoms/ocelle-first/ocelle-first.ts and src/components/atoms/ocelle-second/ocelle-second.ts"));
   });
 
   it("rejects a selected local class that has the same name as an external superclass", async () => {
     const dir = root({
-      "packages/elements/src/ocelle-first.ts": `import { External } from "example-external";
+      "packages/elements/src/components/atoms/ocelle-first/ocelle-first.ts": `import { External } from "example-external";
 export class First extends External {}`,
-      "packages/elements/src/ocelle-second.ts": "export class External {}",
+      "packages/elements/src/components/atoms/ocelle-second/ocelle-second.ts": "export class External {}",
     });
     await expect(generate(dir)).rejects.toThrow(new Error("external superclass External conflicts with a selected class"));
   });

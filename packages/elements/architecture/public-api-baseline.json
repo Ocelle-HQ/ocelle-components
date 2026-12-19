@@ -1,0 +1,297 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "module": "src/ocelle-action-row.ts",
+      "class": "OcelleActionRow",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-anchored-popover.ts",
+      "class": "OcelleAnchoredPopover",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-app-shell.ts",
+      "class": "OcelleAppShell",
+      "publicTypes": [
+        "AppShellTier"
+      ]
+    },
+    {
+      "module": "src/ocelle-brand-mark.ts",
+      "class": "OcelleBrandMark",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-breadcrumbs.ts",
+      "class": "OcelleBreadcrumbs",
+      "publicTypes": [
+        "BreadcrumbItem"
+      ]
+    },
+    {
+      "module": "src/ocelle-button.ts",
+      "class": "OcelleButton",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-card.ts",
+      "class": "OcelleCard",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-code-block.ts",
+      "class": "OcelleCodeBlock",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-context-sidebar.ts",
+      "class": "OcelleContextSidebar",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-copy-field.ts",
+      "class": "OcelleCopyField",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-data-table.ts",
+      "class": "OcelleDataTable",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-dialog.ts",
+      "class": "OcelleDialog",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-disclosure.ts",
+      "class": "OcelleDisclosure",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-drawer.ts",
+      "class": "OcelleDrawer",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-empty-state.ts",
+      "class": "OcelleEmptyState",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-event-timeline.ts",
+      "class": "OcelleEventTimeline",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-evidence-chain.ts",
+      "class": "OcelleEvidenceChain",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-evidence-step.ts",
+      "class": "OcelleEvidenceStep",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-fact.ts",
+      "class": "OcelleFact",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-facts.ts",
+      "class": "OcelleFacts",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-form-input.ts",
+      "class": "OcelleFormInput",
+      "publicTypes": [
+        "FormInputType"
+      ]
+    },
+    {
+      "module": "src/ocelle-form-select.ts",
+      "class": "OcelleFormSelect",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-form-textarea.ts",
+      "class": "OcelleFormTextarea",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-icon.ts",
+      "class": "OcelleIcon",
+      "publicTypes": [
+        "IconName"
+      ]
+    },
+    {
+      "module": "src/ocelle-link.ts",
+      "class": "OcelleLink",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-list-detail.ts",
+      "class": "OcelleListDetail",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-listbox.ts",
+      "class": "OcelleListbox",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-metric.ts",
+      "class": "OcelleMetric",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-nav-item.ts",
+      "class": "OcelleNavItem",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-nav-pill.ts",
+      "class": "OcelleNavPill",
+      "publicTypes": [
+        "NavPillItem"
+      ]
+    },
+    {
+      "module": "src/ocelle-notice.ts",
+      "class": "OcelleNotice",
+      "publicTypes": [
+        "NoticeSize",
+        "NoticeTone"
+      ]
+    },
+    {
+      "module": "src/ocelle-option.ts",
+      "class": "OcelleOption",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-page-header.ts",
+      "class": "OcellePageHeader",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-personal-rail.ts",
+      "class": "OcellePersonalRail",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-pill-tag.ts",
+      "class": "OcellePillTag",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-progress.ts",
+      "class": "OcelleProgress",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-scroller.ts",
+      "class": "OcelleScroller",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-section-header.ts",
+      "class": "OcelleSectionHeader",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-segment.ts",
+      "class": "OcelleSegment",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-segmented-choice.ts",
+      "class": "OcelleSegmentedChoice",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-skip-link.ts",
+      "class": "OcelleSkipLink",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-status-indicator.ts",
+      "class": "OcelleStatusIndicator",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-step-indicator.ts",
+      "class": "OcelleStepIndicator",
+      "publicTypes": [
+        "StepIndicatorStep"
+      ]
+    },
+    {
+      "module": "src/ocelle-tab-panel.ts",
+      "class": "OcelleTabPanel",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-tab.ts",
+      "class": "OcelleTab",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-tabs.ts",
+      "class": "OcelleTabs",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-timeline-event.ts",
+      "class": "OcelleTimelineEvent",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-tooltip.ts",
+      "class": "OcelleTooltip",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-top-bar.ts",
+      "class": "OcelleTopBar",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-workflow-board.ts",
+      "class": "OcelleWorkflowBoard",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-workflow-canvas.ts",
+      "class": "OcelleWorkflowCanvas",
+      "publicTypes": [
+        "WorkflowCanvasConnection",
+        "WorkflowCanvasConnectionRequestDetail",
+        "WorkflowCanvasGraph",
+        "WorkflowCanvasLayoutEntry",
+        "WorkflowCanvasMode",
+        "WorkflowCanvasNode",
+        "WorkflowCanvasOutcome",
+        "WorkflowCanvasPoint",
+        "WorkflowCanvasPositionRequestDetail",
+        "WorkflowCanvasViewport",
+        "WorkflowCanvasViewportRequestDetail"
+      ]
+    },
+    {
+      "module": "src/ocelle-workflow-lane.ts",
+      "class": "OcelleWorkflowLane",
+      "publicTypes": []
+    },
+    {
+      "module": "src/ocelle-workflow-node.ts",
+      "class": "OcelleWorkflowNode",
+      "publicTypes": []
+    }
+  ]
+}

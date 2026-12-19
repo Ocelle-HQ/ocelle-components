@@ -1,0 +1,2714 @@
+[
+  {
+    "id": "base-styles--base-page",
+    "title": "Base styles",
+    "name": "Base page",
+    "type": "story"
+  },
+  {
+    "id": "base-styles--compact-screen",
+    "title": "Base styles",
+    "name": "Compact screen",
+    "type": "story"
+  },
+  {
+    "id": "base-styles--identifier-wrap",
+    "title": "Base styles",
+    "name": "Identifier wrap",
+    "type": "story"
+  },
+  {
+    "id": "base-styles--prose-document",
+    "title": "Base styles",
+    "name": "Prose document",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--all-slots",
+    "title": "Elements/ocelle-action-row",
+    "name": "All slots",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--busy",
+    "title": "Elements/ocelle-action-row",
+    "name": "Busy",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--card",
+    "title": "Elements/ocelle-action-row",
+    "name": "Card",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--card-right-to-left",
+    "title": "Elements/ocelle-action-row",
+    "name": "Card, right to left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--card-with-many-tags",
+    "title": "Elements/ocelle-action-row",
+    "name": "Card with many tags",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--chrome",
+    "title": "Elements/ocelle-action-row",
+    "name": "Chrome",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--chrome-current",
+    "title": "Elements/ocelle-action-row",
+    "name": "Chrome, current",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--current-focused",
+    "title": "Elements/ocelle-action-row",
+    "name": "Current, focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--current-hovered",
+    "title": "Elements/ocelle-action-row",
+    "name": "Current, hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--current-page",
+    "title": "Elements/ocelle-action-row",
+    "name": "Current page",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--current-true",
+    "title": "Elements/ocelle-action-row",
+    "name": "Current true",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--default",
+    "title": "Elements/ocelle-action-row",
+    "name": "Default",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--flush",
+    "title": "Elements/ocelle-action-row",
+    "name": "Flush",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--flush-hovered",
+    "title": "Elements/ocelle-action-row",
+    "name": "Flush, hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--focused",
+    "title": "Elements/ocelle-action-row",
+    "name": "Focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--ground-accent-low",
+    "title": "Elements/ocelle-action-row",
+    "name": "Ground accent-low",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--ground-hover-bg",
+    "title": "Elements/ocelle-action-row",
+    "name": "Ground hover-bg",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--ground-inset",
+    "title": "Elements/ocelle-action-row",
+    "name": "Ground inset",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--ground-state",
+    "title": "Elements/ocelle-action-row",
+    "name": "Ground state",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--hovered",
+    "title": "Elements/ocelle-action-row",
+    "name": "Hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--link-row",
+    "title": "Elements/ocelle-action-row",
+    "name": "Link row",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--record-current",
+    "title": "Elements/ocelle-action-row",
+    "name": "Record Current",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--record-current-unread",
+    "title": "Elements/ocelle-action-row",
+    "name": "Record Current Unread",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--record-default",
+    "title": "Elements/ocelle-action-row",
+    "name": "Record Default",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--record-unread",
+    "title": "Elements/ocelle-action-row",
+    "name": "Record Unread",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--right-to-left",
+    "title": "Elements/ocelle-action-row",
+    "name": "Right to left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--unavailable",
+    "title": "Elements/ocelle-action-row",
+    "name": "Unavailable",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-action-row--unavailable-current",
+    "title": "Elements/ocelle-action-row",
+    "name": "Unavailable, current",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-anchored-popover--appearance-closed",
+    "title": "Elements/ocelle-anchored-popover",
+    "name": "Appearance Closed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-anchored-popover--appearance-open",
+    "title": "Elements/ocelle-anchored-popover",
+    "name": "Appearance Open",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-anchored-popover--profile-closed",
+    "title": "Elements/ocelle-anchored-popover",
+    "name": "Profile Closed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-anchored-popover--profile-open",
+    "title": "Elements/ocelle-anchored-popover",
+    "name": "Profile Open",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--brand-accessory",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Brand Accessory",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--flush-block-end",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Flush Block End",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--flush-both-ends",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Flush Both Ends",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--flush-inline-end",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Flush Inline End",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--mission-collapsed",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Mission Collapsed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--mission-drawer-open",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Mission Drawer Open",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--mission-expanded",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Mission Expanded",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--mission-narrow",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Mission Narrow",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--omitted-regions",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Omitted Regions",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--personal",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Personal",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--personal-drawer-open",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Personal Drawer Open",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--personal-narrow",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Personal Narrow",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--project-collapsed",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Project Collapsed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--project-drawer-open",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Project Drawer Open",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--project-expanded",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Project Expanded",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-app-shell--project-narrow",
+    "title": "Elements/ocelle-app-shell",
+    "name": "Project Narrow",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-brand-mark--chrome",
+    "title": "Elements/ocelle-brand-mark",
+    "name": "Chrome",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-brand-mark--labelled",
+    "title": "Elements/ocelle-brand-mark",
+    "name": "Labelled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-brand-mark--main-ground",
+    "title": "Elements/ocelle-brand-mark",
+    "name": "Main ground",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-brand-mark--mono",
+    "title": "Elements/ocelle-brand-mark",
+    "name": "Mono",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-breadcrumbs--current",
+    "title": "Elements/ocelle-breadcrumbs",
+    "name": "Current",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-breadcrumbs--default",
+    "title": "Elements/ocelle-breadcrumbs",
+    "name": "Default",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-breadcrumbs--empty",
+    "title": "Elements/ocelle-breadcrumbs",
+    "name": "Empty",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-breadcrumbs--keyboard-focus",
+    "title": "Elements/ocelle-breadcrumbs",
+    "name": "Keyboard Focus",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-breadcrumbs--long-content",
+    "title": "Elements/ocelle-breadcrumbs",
+    "name": "Long Content",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--busy",
+    "title": "Elements/ocelle-button",
+    "name": "Busy",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--busy-compact",
+    "title": "Elements/ocelle-button",
+    "name": "Busy, compact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--busy-link",
+    "title": "Elements/ocelle-button",
+    "name": "Busy, link",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--busy-with-icon",
+    "title": "Elements/ocelle-button",
+    "name": "Busy, with icon",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--changing-surface",
+    "title": "Elements/ocelle-button",
+    "name": "Changing surface",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--chrome",
+    "title": "Elements/ocelle-button",
+    "name": "Chrome",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--compact",
+    "title": "Elements/ocelle-button",
+    "name": "Compact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--current",
+    "title": "Elements/ocelle-button",
+    "name": "Current",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--disabled",
+    "title": "Elements/ocelle-button",
+    "name": "Disabled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--expanded",
+    "title": "Elements/ocelle-button",
+    "name": "Expanded",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--flush",
+    "title": "Elements/ocelle-button",
+    "name": "Flush",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--flush-hovered",
+    "title": "Elements/ocelle-button",
+    "name": "Flush, hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--focused",
+    "title": "Elements/ocelle-button",
+    "name": "Focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--grounds",
+    "title": "Elements/ocelle-button",
+    "name": "Grounds",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--icon",
+    "title": "Elements/ocelle-button",
+    "name": "Icon",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--icon-only",
+    "title": "Elements/ocelle-button",
+    "name": "Icon only",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--initials-trigger",
+    "title": "Elements/ocelle-button",
+    "name": "Initials Trigger",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--initials-trigger-busy",
+    "title": "Elements/ocelle-button",
+    "name": "Initials Trigger Busy",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--initials-trigger-disabled",
+    "title": "Elements/ocelle-button",
+    "name": "Initials Trigger Disabled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--link",
+    "title": "Elements/ocelle-button",
+    "name": "Link",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--link-disabled",
+    "title": "Elements/ocelle-button",
+    "name": "Link, disabled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--link-new-tab",
+    "title": "Elements/ocelle-button",
+    "name": "Link, new tab",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--pressed",
+    "title": "Elements/ocelle-button",
+    "name": "Pressed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--primary",
+    "title": "Elements/ocelle-button",
+    "name": "Primary",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--primary-hovered",
+    "title": "Elements/ocelle-button",
+    "name": "Primary, hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--quiet",
+    "title": "Elements/ocelle-button",
+    "name": "Quiet",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--right-to-left",
+    "title": "Elements/ocelle-button",
+    "name": "Right to left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--secondary",
+    "title": "Elements/ocelle-button",
+    "name": "Secondary",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--secondary-hovered",
+    "title": "Elements/ocelle-button",
+    "name": "Secondary, hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-button--secondary-pressed",
+    "title": "Elements/ocelle-button",
+    "name": "Secondary, pressed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-card--compact",
+    "title": "Elements/ocelle-card",
+    "name": "Compact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-card--inset",
+    "title": "Elements/ocelle-card",
+    "name": "Inset",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-card--inset-compact",
+    "title": "Elements/ocelle-card",
+    "name": "Inset compact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-card--nested",
+    "title": "Elements/ocelle-card",
+    "name": "Nested",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-card--no-header",
+    "title": "Elements/ocelle-card",
+    "name": "No header",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-card--regular",
+    "title": "Elements/ocelle-card",
+    "name": "Regular",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--digest",
+    "title": "Elements/ocelle-code-block",
+    "name": "Digest",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--digest-scroll",
+    "title": "Elements/ocelle-code-block",
+    "name": "Digest scroll",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--digest-wrapping",
+    "title": "Elements/ocelle-code-block",
+    "name": "Digest wrapping",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--empty",
+    "title": "Elements/ocelle-code-block",
+    "name": "Empty",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--right-to-left",
+    "title": "Elements/ocelle-code-block",
+    "name": "Right to left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--right-to-left-scroll",
+    "title": "Elements/ocelle-code-block",
+    "name": "Right to left scroll",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--scroll-end",
+    "title": "Elements/ocelle-code-block",
+    "name": "Scroll end",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--scroll-fitting",
+    "title": "Elements/ocelle-code-block",
+    "name": "Scroll fitting",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--scroll-focused",
+    "title": "Elements/ocelle-code-block",
+    "name": "Scroll focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--scroll-middle",
+    "title": "Elements/ocelle-code-block",
+    "name": "Scroll middle",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--scroll-overflowing",
+    "title": "Elements/ocelle-code-block",
+    "name": "Scroll overflowing",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--scroll-unlabelled",
+    "title": "Elements/ocelle-code-block",
+    "name": "Scroll unlabelled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--short",
+    "title": "Elements/ocelle-code-block",
+    "name": "Short",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-code-block--wrap-long-line",
+    "title": "Elements/ocelle-code-block",
+    "name": "Wrap long line",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-context-sidebar--blank-host-aria-label",
+    "title": "Elements/ocelle-context-sidebar",
+    "name": "Blank host aria-label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-context-sidebar--empty-sections",
+    "title": "Elements/ocelle-context-sidebar",
+    "name": "Empty sections",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-context-sidebar--full",
+    "title": "Elements/ocelle-context-sidebar",
+    "name": "Full",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-context-sidebar--hidden-sections",
+    "title": "Elements/ocelle-context-sidebar",
+    "name": "Hidden sections",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-context-sidebar--host-aria-label",
+    "title": "Elements/ocelle-context-sidebar",
+    "name": "Host aria-label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-context-sidebar--label-and-host-aria-label",
+    "title": "Elements/ocelle-context-sidebar",
+    "name": "Label and host aria-label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-context-sidebar--no-footer",
+    "title": "Elements/ocelle-context-sidebar",
+    "name": "No footer",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-context-sidebar--no-head",
+    "title": "Elements/ocelle-context-sidebar",
+    "name": "No head",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-context-sidebar--one-section",
+    "title": "Elements/ocelle-context-sidebar",
+    "name": "One section",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-context-sidebar--text-in-the-slot",
+    "title": "Elements/ocelle-context-sidebar",
+    "name": "Text in the slot",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-context-sidebar--unnamed",
+    "title": "Elements/ocelle-context-sidebar",
+    "name": "Unnamed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-copy-field--compact-digest",
+    "title": "Elements/ocelle-copy-field",
+    "name": "Compact digest",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-copy-field--empty-disabled",
+    "title": "Elements/ocelle-copy-field",
+    "name": "Empty disabled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-copy-field--focused-copy-control",
+    "title": "Elements/ocelle-copy-field",
+    "name": "Focused copy control",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-copy-field--grouped-record-id",
+    "title": "Elements/ocelle-copy-field",
+    "name": "Grouped record ID",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-copy-field--revealed-digest",
+    "title": "Elements/ocelle-copy-field",
+    "name": "Revealed digest",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-copy-field--short",
+    "title": "Elements/ocelle-copy-field",
+    "name": "Short",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-copy-field--with-status",
+    "title": "Elements/ocelle-copy-field",
+    "name": "With status",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-copy-field--wrapped-long-command",
+    "title": "Elements/ocelle-copy-field",
+    "name": "Wrapped long command",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--corner-header",
+    "title": "Elements/ocelle-data-table",
+    "name": "Corner Header",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--empty-body",
+    "title": "Elements/ocelle-data-table",
+    "name": "Empty Body",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--fits",
+    "title": "Elements/ocelle-data-table",
+    "name": "Fits",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--inside-prose",
+    "title": "Elements/ocelle-data-table",
+    "name": "Inside Prose",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--no-table",
+    "title": "Elements/ocelle-data-table",
+    "name": "No Table",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--numeric-column",
+    "title": "Elements/ocelle-data-table",
+    "name": "Numeric Column",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--overflows-blank-host-aria-label",
+    "title": "Elements/ocelle-data-table",
+    "name": "Overflows Blank Host Aria Label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--overflows-named-by-caption",
+    "title": "Elements/ocelle-data-table",
+    "name": "Overflows Named By Caption",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--overflows-named-by-host-aria-label",
+    "title": "Elements/ocelle-data-table",
+    "name": "Overflows Named By Host Aria Label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--overflows-named-by-label",
+    "title": "Elements/ocelle-data-table",
+    "name": "Overflows Named By Label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--overflows-unnamed",
+    "title": "Elements/ocelle-data-table",
+    "name": "Overflows Unnamed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--right-to-left",
+    "title": "Elements/ocelle-data-table",
+    "name": "Right To Left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--row-headers",
+    "title": "Elements/ocelle-data-table",
+    "name": "Row Headers",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--row-hovered",
+    "title": "Elements/ocelle-data-table",
+    "name": "Row Hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--sticky-header-bounded",
+    "title": "Elements/ocelle-data-table",
+    "name": "Sticky Header Bounded",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--sticky-header-room-rule",
+    "title": "Elements/ocelle-data-table",
+    "name": "Sticky Header Room Rule",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--sticky-header-unbounded",
+    "title": "Elements/ocelle-data-table",
+    "name": "Sticky Header Unbounded",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--striped",
+    "title": "Elements/ocelle-data-table",
+    "name": "Striped",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--striped-even-row-hovered",
+    "title": "Elements/ocelle-data-table",
+    "name": "Striped Even Row Hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--width-320",
+    "title": "Elements/ocelle-data-table",
+    "name": "Width 320",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-data-table--wrap-anywhere",
+    "title": "Elements/ocelle-data-table",
+    "name": "Wrap Anywhere",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-dialog--default",
+    "title": "Elements/ocelle-dialog",
+    "name": "Default",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-dialog--host-aria-label",
+    "title": "Elements/ocelle-dialog",
+    "name": "Host aria-label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-dialog--long-label",
+    "title": "Elements/ocelle-dialog",
+    "name": "Long label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-dialog--long-scrolling-body",
+    "title": "Elements/ocelle-dialog",
+    "name": "Long scrolling body",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-dialog--one-line-confirmation",
+    "title": "Elements/ocelle-dialog",
+    "name": "One-line confirmation",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-dialog--open-project",
+    "title": "Elements/ocelle-dialog",
+    "name": "Open project",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-dialog--prose-with-a-table",
+    "title": "Elements/ocelle-dialog",
+    "name": "Prose with a table",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-dialog--with-footer-actions",
+    "title": "Elements/ocelle-dialog",
+    "name": "With footer actions",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-disclosure--closed",
+    "title": "Elements/ocelle-disclosure",
+    "name": "Closed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-disclosure--consumer-icon",
+    "title": "Elements/ocelle-disclosure",
+    "name": "Consumer icon",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-disclosure--focused",
+    "title": "Elements/ocelle-disclosure",
+    "name": "Focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-disclosure--hovered",
+    "title": "Elements/ocelle-disclosure",
+    "name": "Hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-disclosure--long-summary",
+    "title": "Elements/ocelle-disclosure",
+    "name": "Long summary",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-disclosure--nested",
+    "title": "Elements/ocelle-disclosure",
+    "name": "Nested",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-disclosure--open",
+    "title": "Elements/ocelle-disclosure",
+    "name": "Open",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-disclosure--right-to-left",
+    "title": "Elements/ocelle-disclosure",
+    "name": "Right to left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-drawer--chrome-ground",
+    "title": "Elements/ocelle-drawer",
+    "name": "Chrome ground",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-drawer--chrome-ground-heading-hidden",
+    "title": "Elements/ocelle-drawer",
+    "name": "Chrome ground, heading hidden",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-drawer--end",
+    "title": "Elements/ocelle-drawer",
+    "name": "End",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-drawer--long-scrolling-body",
+    "title": "Elements/ocelle-drawer",
+    "name": "Long scrolling body",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-drawer--rtl-start",
+    "title": "Elements/ocelle-drawer",
+    "name": "rtl start",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-drawer--start",
+    "title": "Elements/ocelle-drawer",
+    "name": "Start",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-empty-state--actions-only",
+    "title": "Elements/ocelle-empty-state",
+    "name": "Actions only",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-empty-state--default",
+    "title": "Elements/ocelle-empty-state",
+    "name": "Default",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-empty-state--heading-only",
+    "title": "Elements/ocelle-empty-state",
+    "name": "Heading only",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-empty-state--panel",
+    "title": "Elements/ocelle-empty-state",
+    "name": "Panel",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-empty-state--panel-loading",
+    "title": "Elements/ocelle-empty-state",
+    "name": "Panel loading",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-empty-state--refusal-with-eyebrow",
+    "title": "Elements/ocelle-empty-state",
+    "name": "Refusal with an eyebrow",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-empty-state--several-actions-narrow",
+    "title": "Elements/ocelle-empty-state",
+    "name": "Several actions (320 px)",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-empty-state--several-body-paragraphs",
+    "title": "Elements/ocelle-empty-state",
+    "name": "Several body paragraphs",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--blank-host-aria-label",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "Blank Host Aria Label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--empty",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "Empty",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--hidden-event",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "Hidden Event",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--link-in-event",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "Link In Event",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--long-identifier-wrap",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "Long Identifier Wrap",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--marked-up-times",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "Marked Up Times",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--named-by-host-aria-label",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "Named By Host Aria Label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--one-event",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "One Event",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--right-to-left",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "Right To Left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--standalone-events",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "Standalone Events",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--three-events",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "Three Events",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--width-320",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "Width 320",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-event-timeline--without-time",
+    "title": "Elements/ocelle-event-timeline",
+    "name": "Without Time",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--all-chips",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "All Chips",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--blank-host-aria-label",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Blank Host Aria Label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--empty",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Empty",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--hidden-step",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Hidden Step",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--long-step",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Long Step",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--mixed-chips",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Mixed Chips",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--named-by-host-aria-label",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Named By Host Aria Label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--right-to-left",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Right To Left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--six-steps",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Six Steps",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--standalone-steps",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Standalone Steps",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--twenty-steps",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Twenty Steps",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--unnamed",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Unnamed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--wrap-anywhere",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Wrap Anywhere",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-evidence-chain--wrapped-320",
+    "title": "Elements/ocelle-evidence-chain",
+    "name": "Wrapped 320",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--columns-shrink-to-fit",
+    "title": "Elements/ocelle-facts",
+    "name": "Columns in a shrink-to-fit host",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--compact",
+    "title": "Elements/ocelle-facts",
+    "name": "Compact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--compact-region",
+    "title": "Elements/ocelle-facts",
+    "name": "Inside a compact region",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--default",
+    "title": "Elements/ocelle-facts",
+    "name": "Default",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--grid-compact",
+    "title": "Elements/ocelle-facts",
+    "name": "Grid, compact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--grid-eight-facts",
+    "title": "Elements/ocelle-facts",
+    "name": "Grid, eight facts",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--grid-link-and-status",
+    "title": "Elements/ocelle-facts",
+    "name": "Grid, link and status value",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--grid-long-label-and-identifier",
+    "title": "Elements/ocelle-facts",
+    "name": "Grid, long label and identifier",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--grid-one-column",
+    "title": "Elements/ocelle-facts",
+    "name": "Grid, one column (300 px)",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--grid-one-fact",
+    "title": "Elements/ocelle-facts",
+    "name": "Grid, one fact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--grid-right-to-left",
+    "title": "Elements/ocelle-facts",
+    "name": "Grid, right to left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--grid-strip",
+    "title": "Elements/ocelle-facts",
+    "name": "Grid, four-field strip",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--grid-three-facts",
+    "title": "Elements/ocelle-facts",
+    "name": "Grid, three facts",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--grid-two-columns",
+    "title": "Elements/ocelle-facts",
+    "name": "Grid, two columns (600 px)",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--grid-unavailable-value",
+    "title": "Elements/ocelle-facts",
+    "name": "Grid, unavailable value",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--identifier-wrap",
+    "title": "Elements/ocelle-facts",
+    "name": "Identifier wrap",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--link-in-value",
+    "title": "Elements/ocelle-facts",
+    "name": "Link in value",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--missing-label",
+    "title": "Elements/ocelle-facts",
+    "name": "Missing label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--missing-value",
+    "title": "Elements/ocelle-facts",
+    "name": "Missing value",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--right-to-left",
+    "title": "Elements/ocelle-facts",
+    "name": "Right to left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--stacked",
+    "title": "Elements/ocelle-facts",
+    "name": "Stacked (300 px)",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-facts--stacked-wide",
+    "title": "Elements/ocelle-facts",
+    "name": "Stacked in a wide host",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-input--disabled",
+    "title": "Elements/ocelle-form-input",
+    "name": "Disabled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-input--empty",
+    "title": "Elements/ocelle-form-input",
+    "name": "Empty",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-input--filled",
+    "title": "Elements/ocelle-form-input",
+    "name": "Filled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-input--focused",
+    "title": "Elements/ocelle-form-input",
+    "name": "Focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-input--hover",
+    "title": "Elements/ocelle-form-input",
+    "name": "Hover",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-input--placeholder",
+    "title": "Elements/ocelle-form-input",
+    "name": "Placeholder",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-input--read-only",
+    "title": "Elements/ocelle-form-input",
+    "name": "Read-only",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-input--required",
+    "title": "Elements/ocelle-form-input",
+    "name": "Required",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-input--with-description",
+    "title": "Elements/ocelle-form-input",
+    "name": "With description",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-input--with-error",
+    "title": "Elements/ocelle-form-input",
+    "name": "With error",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-select--disabled",
+    "title": "Elements/ocelle-form-select",
+    "name": "Disabled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-select--empty",
+    "title": "Elements/ocelle-form-select",
+    "name": "Empty",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-select--filled",
+    "title": "Elements/ocelle-form-select",
+    "name": "Filled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-select--focused",
+    "title": "Elements/ocelle-form-select",
+    "name": "Focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-select--hover",
+    "title": "Elements/ocelle-form-select",
+    "name": "Hover",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-select--option-groups",
+    "title": "Elements/ocelle-form-select",
+    "name": "Option groups",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-select--placeholder",
+    "title": "Elements/ocelle-form-select",
+    "name": "Placeholder",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-select--required",
+    "title": "Elements/ocelle-form-select",
+    "name": "Required",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-select--with-description",
+    "title": "Elements/ocelle-form-select",
+    "name": "With description",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-select--with-error",
+    "title": "Elements/ocelle-form-select",
+    "name": "With error",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-textarea--disabled",
+    "title": "Elements/ocelle-form-textarea",
+    "name": "Disabled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-textarea--editable",
+    "title": "Elements/ocelle-form-textarea",
+    "name": "Editable",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-textarea--invalid",
+    "title": "Elements/ocelle-form-textarea",
+    "name": "Invalid",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-form-textarea--read-only",
+    "title": "Elements/ocelle-form-textarea",
+    "name": "Read-only",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-icon--appearance-action",
+    "title": "Elements/ocelle-icon",
+    "name": "Appearance Action",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-icon--close",
+    "title": "Elements/ocelle-icon",
+    "name": "Close",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-icon--history-action",
+    "title": "Elements/ocelle-icon",
+    "name": "History Action",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-icon--inbox-action",
+    "title": "Elements/ocelle-icon",
+    "name": "Inbox Action",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-icon--labelled",
+    "title": "Elements/ocelle-icon",
+    "name": "Labelled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-icon--notifications-action",
+    "title": "Elements/ocelle-icon",
+    "name": "Notifications Action",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-icon--set",
+    "title": "Elements/ocelle-icon",
+    "name": "Set",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-icon--set-right-to-left",
+    "title": "Elements/ocelle-icon",
+    "name": "Set, right to left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-icon--settings-action",
+    "title": "Elements/ocelle-icon",
+    "name": "Settings Action",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-icon--unknown-name",
+    "title": "Elements/ocelle-icon",
+    "name": "Unknown name",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-link--focused",
+    "title": "Elements/ocelle-link",
+    "name": "Focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-link--hovered",
+    "title": "Elements/ocelle-link",
+    "name": "Hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-link--in-a-paragraph",
+    "title": "Elements/ocelle-link",
+    "name": "In a paragraph",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-link--with-label",
+    "title": "Elements/ocelle-link",
+    "name": "With label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-link--wrapped-across-lines",
+    "title": "Elements/ocelle-link",
+    "name": "Wrapped across lines",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-list-detail--no-inspector",
+    "title": "Elements/ocelle-list-detail",
+    "name": "No inspector",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-list-detail--one-column-detail",
+    "title": "Elements/ocelle-list-detail",
+    "name": "One column, detail",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-list-detail--one-column-list",
+    "title": "Elements/ocelle-list-detail",
+    "name": "One column, list",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-list-detail--right-to-left",
+    "title": "Elements/ocelle-list-detail",
+    "name": "Right to left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-list-detail--three-columns",
+    "title": "Elements/ocelle-list-detail",
+    "name": "Three columns",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-list-detail--two-columns-inspector-stacked",
+    "title": "Elements/ocelle-list-detail",
+    "name": "Two columns, inspector stacked",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-listbox--disabled-option",
+    "title": "Elements/ocelle-listbox",
+    "name": "Disabled option",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-listbox--focused-option",
+    "title": "Elements/ocelle-listbox",
+    "name": "Focused option",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-listbox--hovered-option",
+    "title": "Elements/ocelle-listbox",
+    "name": "Hovered option",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-listbox--inside-an-open-dialog",
+    "title": "Elements/ocelle-listbox",
+    "name": "Inside an open dialog",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-listbox--no-selection",
+    "title": "Elements/ocelle-listbox",
+    "name": "No selection",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-listbox--option-with-icon",
+    "title": "Elements/ocelle-listbox",
+    "name": "Option with icon",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-listbox--scrolling-listbox",
+    "title": "Elements/ocelle-listbox",
+    "name": "Scrolling listbox",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-listbox--selected",
+    "title": "Elements/ocelle-listbox",
+    "name": "Selected",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-metric--empty-value",
+    "title": "Elements/ocelle-metric",
+    "name": "Empty Value",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-metric--row",
+    "title": "Elements/ocelle-metric",
+    "name": "Row",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-metric--stack",
+    "title": "Elements/ocelle-metric",
+    "name": "Stack",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-nav-item--compact",
+    "title": "Elements/ocelle-nav-item",
+    "name": "Compact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-nav-item--compact-current",
+    "title": "Elements/ocelle-nav-item",
+    "name": "Compact Current",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-nav-item--compact-focused",
+    "title": "Elements/ocelle-nav-item",
+    "name": "Compact Focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-nav-item--compact-hovered",
+    "title": "Elements/ocelle-nav-item",
+    "name": "Compact Hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-nav-item--current-page",
+    "title": "Elements/ocelle-nav-item",
+    "name": "Current Page",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-nav-item--expanded",
+    "title": "Elements/ocelle-nav-item",
+    "name": "Expanded",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-nav-item--text-only",
+    "title": "Elements/ocelle-nav-item",
+    "name": "Text Only",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-nav-pill--current",
+    "title": "Elements/ocelle-nav-pill",
+    "name": "Current",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-nav-pill--default",
+    "title": "Elements/ocelle-nav-pill",
+    "name": "Default",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-nav-pill--empty",
+    "title": "Elements/ocelle-nav-pill",
+    "name": "Empty",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-nav-pill--keyboard-focus",
+    "title": "Elements/ocelle-nav-pill",
+    "name": "Keyboard Focus",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-nav-pill--long-content",
+    "title": "Elements/ocelle-nav-pill",
+    "name": "Long Content",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-notice--announcing",
+    "title": "Elements/ocelle-notice",
+    "name": "Announcing",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-notice--compact-size",
+    "title": "Elements/ocelle-notice",
+    "name": "Compact size",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-notice--danger",
+    "title": "Elements/ocelle-notice",
+    "name": "Danger",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-notice--info",
+    "title": "Elements/ocelle-notice",
+    "name": "Info",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-notice--neutral",
+    "title": "Elements/ocelle-notice",
+    "name": "Neutral",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-notice--regular-size",
+    "title": "Elements/ocelle-notice",
+    "name": "Regular size",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-notice--success",
+    "title": "Elements/ocelle-notice",
+    "name": "Success",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-notice--warning",
+    "title": "Elements/ocelle-notice",
+    "name": "Warning",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-notice--with-heading",
+    "title": "Elements/ocelle-notice",
+    "name": "With heading",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-notice--without-heading",
+    "title": "Elements/ocelle-notice",
+    "name": "Without heading",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-page-header--compact",
+    "title": "Elements/ocelle-page-header",
+    "name": "Compact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-page-header--empty-heading",
+    "title": "Elements/ocelle-page-header",
+    "name": "Empty heading",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-page-header--filled",
+    "title": "Elements/ocelle-page-header",
+    "name": "Filled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-page-header--heading-only",
+    "title": "Elements/ocelle-page-header",
+    "name": "Heading only",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-page-header--long-heading",
+    "title": "Elements/ocelle-page-header",
+    "name": "Long heading",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-personal-rail--blank-host-aria-label",
+    "title": "Elements/ocelle-personal-rail",
+    "name": "Blank host aria-label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-personal-rail--divider-at-end",
+    "title": "Elements/ocelle-personal-rail",
+    "name": "Divider At End",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-personal-rail--horizontal",
+    "title": "Elements/ocelle-personal-rail",
+    "name": "Horizontal",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-personal-rail--host-aria-label",
+    "title": "Elements/ocelle-personal-rail",
+    "name": "Host aria-label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-personal-rail--initials-trigger",
+    "title": "Elements/ocelle-personal-rail",
+    "name": "Initials Trigger",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-personal-rail--label-and-host-aria-label",
+    "title": "Elements/ocelle-personal-rail",
+    "name": "Label and host aria-label",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-personal-rail--no-bottom",
+    "title": "Elements/ocelle-personal-rail",
+    "name": "No bottom",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-personal-rail--no-primary",
+    "title": "Elements/ocelle-personal-rail",
+    "name": "No primary",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-personal-rail--vertical",
+    "title": "Elements/ocelle-personal-rail",
+    "name": "Vertical",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-personal-rail--wrapped",
+    "title": "Elements/ocelle-personal-rail",
+    "name": "Wrapped",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--badge",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Badge",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--badge-active",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Badge, active",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--badge-hovered",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Badge, hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--button",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Button",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--compact",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Compact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--disabled",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Disabled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--disabled-wraps",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Disabled Wraps",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--focus",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Focus",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--link",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Link",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--long-text-wraps",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Long Text Wraps",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--pill-active",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Pill, active",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--pill-hovered",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Pill, hovered",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--pressed",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Pressed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--statuses",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Statuses",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--truncated",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "Truncated",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-pill-tag--with-icon",
+    "title": "Elements/ocelle-pill-tag",
+    "name": "With Icon",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-progress--compact",
+    "title": "Elements/ocelle-progress",
+    "name": "Compact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-progress--determinate",
+    "title": "Elements/ocelle-progress",
+    "name": "Determinate",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-progress--full",
+    "title": "Elements/ocelle-progress",
+    "name": "Full",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-progress--indeterminate",
+    "title": "Elements/ocelle-progress",
+    "name": "Indeterminate",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-progress--labelled",
+    "title": "Elements/ocelle-progress",
+    "name": "Labelled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-progress--labelled-compact",
+    "title": "Elements/ocelle-progress",
+    "name": "Labelled compact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-progress--right-to-left",
+    "title": "Elements/ocelle-progress",
+    "name": "Right to left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-progress--tinted-ground",
+    "title": "Elements/ocelle-progress",
+    "name": "Tinted ground",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-progress--value-text",
+    "title": "Elements/ocelle-progress",
+    "name": "Value text",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-progress--zero",
+    "title": "Elements/ocelle-progress",
+    "name": "Zero",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-scroller--fits",
+    "title": "Elements/ocelle-scroller",
+    "name": "Fits",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-scroller--overflowing-at-start",
+    "title": "Elements/ocelle-scroller",
+    "name": "Overflowing at start",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-scroller--overflowing-at-the-end",
+    "title": "Elements/ocelle-scroller",
+    "name": "Overflowing at the end",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-scroller--overflowing-in-the-middle",
+    "title": "Elements/ocelle-scroller",
+    "name": "Overflowing in the middle",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-scroller--right-to-left",
+    "title": "Elements/ocelle-scroller",
+    "name": "Right to left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-scroller--unlabelled",
+    "title": "Elements/ocelle-scroller",
+    "name": "Unlabelled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-section-header--compact",
+    "title": "Elements/ocelle-section-header",
+    "name": "Compact",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-section-header--empty-heading",
+    "title": "Elements/ocelle-section-header",
+    "name": "Empty heading",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-section-header--eyebrow-variant",
+    "title": "Elements/ocelle-section-header",
+    "name": "Eyebrow variant",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-section-header--filled",
+    "title": "Elements/ocelle-section-header",
+    "name": "Filled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-section-header--heading-only",
+    "title": "Elements/ocelle-section-header",
+    "name": "Heading only",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-section-header--long-heading",
+    "title": "Elements/ocelle-section-header",
+    "name": "Long heading",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-segmented-choice--default",
+    "title": "Elements/ocelle-segmented-choice",
+    "name": "Default",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-segmented-choice--disabled-segment",
+    "title": "Elements/ocelle-segmented-choice",
+    "name": "Disabled segment",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-segmented-choice--focused-segment",
+    "title": "Elements/ocelle-segmented-choice",
+    "name": "Focused segment",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-segmented-choice--hovered-joined-segment",
+    "title": "Elements/ocelle-segmented-choice",
+    "name": "Hovered joined segment",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-segmented-choice--hovered-segment",
+    "title": "Elements/ocelle-segmented-choice",
+    "name": "Hovered segment",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-segmented-choice--joined-one-row",
+    "title": "Elements/ocelle-segmented-choice",
+    "name": "Joined one row",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-segmented-choice--joined-wrapped",
+    "title": "Elements/ocelle-segmented-choice",
+    "name": "Joined wrapped",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-segmented-choice--pressed",
+    "title": "Elements/ocelle-segmented-choice",
+    "name": "Pressed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-segmented-choice--segment-with-icon",
+    "title": "Elements/ocelle-segmented-choice",
+    "name": "Segment with icon",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-skip-link--default",
+    "title": "Elements/ocelle-skip-link",
+    "name": "Default",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-skip-link--keyboard-focus",
+    "title": "Elements/ocelle-skip-link",
+    "name": "Keyboard Focus",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-skip-link--localized-narrow",
+    "title": "Elements/ocelle-skip-link",
+    "name": "Localized Narrow",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-status-indicator--labelled",
+    "title": "Elements/ocelle-status-indicator",
+    "name": "Labelled",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-status-indicator--tones",
+    "title": "Elements/ocelle-status-indicator",
+    "name": "Tones",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tabs--another-selected",
+    "title": "Elements/ocelle-tabs",
+    "name": "Another selected",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tabs--disabled-tab",
+    "title": "Elements/ocelle-tabs",
+    "name": "Disabled tab",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tabs--first-selected",
+    "title": "Elements/ocelle-tabs",
+    "name": "First selected",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tabs--focused-tab",
+    "title": "Elements/ocelle-tabs",
+    "name": "Focused tab",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tabs--focused-tab-panel",
+    "title": "Elements/ocelle-tabs",
+    "name": "Focused tab panel",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tabs--hovered-tab",
+    "title": "Elements/ocelle-tabs",
+    "name": "Hovered tab",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tabs--tab-with-icon",
+    "title": "Elements/ocelle-tabs",
+    "name": "Tab with icon",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tabs--wrapped-rows",
+    "title": "Elements/ocelle-tabs",
+    "name": "Wrapped rows",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tooltip--flipped-at-the-top-edge",
+    "title": "Elements/ocelle-tooltip",
+    "name": "Flipped at the top edge",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tooltip--hover-bottom",
+    "title": "Elements/ocelle-tooltip",
+    "name": "Hover bottom",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tooltip--hover-end",
+    "title": "Elements/ocelle-tooltip",
+    "name": "Hover end",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tooltip--hover-start",
+    "title": "Elements/ocelle-tooltip",
+    "name": "Hover start",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tooltip--hover-top",
+    "title": "Elements/ocelle-tooltip",
+    "name": "Hover top",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tooltip--inside-an-open-dialog",
+    "title": "Elements/ocelle-tooltip",
+    "name": "Inside an open dialog",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tooltip--long-text",
+    "title": "Elements/ocelle-tooltip",
+    "name": "Long text",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tooltip--rtl-hover-end",
+    "title": "Elements/ocelle-tooltip",
+    "name": "rtl hover end",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-tooltip--rtl-hover-start",
+    "title": "Elements/ocelle-tooltip",
+    "name": "rtl hover start",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-top-bar--brand-accessory",
+    "title": "Elements/ocelle-top-bar",
+    "name": "Brand Accessory",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-top-bar--brand-only",
+    "title": "Elements/ocelle-top-bar",
+    "name": "Brand Only",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-top-bar--focused",
+    "title": "Elements/ocelle-top-bar",
+    "name": "Focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-top-bar--menu-closed",
+    "title": "Elements/ocelle-top-bar",
+    "name": "Menu Closed",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-top-bar--menu-expanded",
+    "title": "Elements/ocelle-top-bar",
+    "name": "Menu Expanded",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-top-bar--narrow",
+    "title": "Elements/ocelle-top-bar",
+    "name": "Narrow",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-top-bar--with-actions",
+    "title": "Elements/ocelle-top-bar",
+    "name": "With Actions",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-board--five-lanes",
+    "title": "Elements/ocelle-workflow-board",
+    "name": "Five lanes",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-board--five-lanes-narrow",
+    "title": "Elements/ocelle-workflow-board",
+    "name": "Five lanes, narrow",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-board--no-lanes",
+    "title": "Elements/ocelle-workflow-board",
+    "name": "No lanes",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-board--one-lane",
+    "title": "Elements/ocelle-workflow-board",
+    "name": "One lane",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-board--right-to-left",
+    "title": "Elements/ocelle-workflow-board",
+    "name": "Right to left",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-canvas--arranging",
+    "title": "Elements/ocelle-workflow-canvas",
+    "name": "Arranging",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-canvas--branching",
+    "title": "Elements/ocelle-workflow-canvas",
+    "name": "Branching",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-canvas--combined-state",
+    "title": "Elements/ocelle-workflow-canvas",
+    "name": "Combined state",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-canvas--empty",
+    "title": "Elements/ocelle-workflow-canvas",
+    "name": "Empty",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-canvas--named-connections",
+    "title": "Elements/ocelle-workflow-canvas",
+    "name": "Named connections",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-canvas--narrow-focus",
+    "title": "Elements/ocelle-workflow-canvas",
+    "name": "Narrow focus",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-canvas--read-only",
+    "title": "Elements/ocelle-workflow-canvas",
+    "name": "Read only",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-canvas--reduced-motion",
+    "title": "Elements/ocelle-workflow-canvas",
+    "name": "Reduced motion",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-canvas--rejected-connection",
+    "title": "Elements/ocelle-workflow-canvas",
+    "name": "Rejected connection",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-lane--default-with-count",
+    "title": "Elements/ocelle-workflow-lane",
+    "name": "Default with count",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-lane--default-without-count",
+    "title": "Elements/ocelle-workflow-lane",
+    "name": "Default without count",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-lane--flat-with-count",
+    "title": "Elements/ocelle-workflow-lane",
+    "name": "Flat with count",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-lane--flat-without-count",
+    "title": "Elements/ocelle-workflow-lane",
+    "name": "Flat without count",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-lane--long-title",
+    "title": "Elements/ocelle-workflow-lane",
+    "name": "Long title",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-lane--untitled-with-count",
+    "title": "Elements/ocelle-workflow-lane",
+    "name": "Untitled with count",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--combined-focused",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Combined Focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--compact-focused",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Compact Focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--compact-invalid",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Compact Invalid",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--compact-selected",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Compact Selected",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--compact-selected-focused",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Compact Selected Focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--compact-types",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Compact Types",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--compact-waiting",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Compact Waiting",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--focused",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Focused",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--invalid",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Invalid",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--narrow",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Narrow",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--planning",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Planning",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--read-only-inspection",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Read-only inspection",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--security-review",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Security Review",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--selected",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Selected",
+    "type": "story"
+  },
+  {
+    "id": "elements-ocelle-workflow-node--waiting",
+    "title": "Elements/ocelle-workflow-node",
+    "name": "Waiting",
+    "type": "story"
+  },
+  {
+    "id": "recipes-pane-action-footer--back-and-primary",
+    "title": "Recipes/Pane action footer",
+    "name": "Back And Primary",
+    "type": "story"
+  },
+  {
+    "id": "recipes-pane-action-footer--empty",
+    "title": "Recipes/Pane action footer",
+    "name": "Empty",
+    "type": "story"
+  },
+  {
+    "id": "recipes-pane-action-footer--primary-only",
+    "title": "Recipes/Pane action footer",
+    "name": "Primary Only",
+    "type": "story"
+  },
+  {
+    "id": "recipes-pane-action-footer--secondary-and-primary",
+    "title": "Recipes/Pane action footer",
+    "name": "Secondary And Primary",
+    "type": "story"
+  },
+  {
+    "id": "tokens--colour",
+    "title": "Tokens",
+    "name": "Colour",
+    "type": "story"
+  },
+  {
+    "id": "tokens--elevation",
+    "title": "Tokens",
+    "name": "Elevation",
+    "type": "story"
+  },
+  {
+    "id": "tokens--motion",
+    "title": "Tokens",
+    "name": "Motion",
+    "type": "story"
+  },
+  {
+    "id": "tokens--shape",
+    "title": "Tokens",
+    "name": "Shape",
+    "type": "story"
+  },
+  {
+    "id": "tokens--shell",
+    "title": "Tokens",
+    "name": "Shell",
+    "type": "story"
+  },
+  {
+    "id": "tokens--size",
+    "title": "Tokens",
+    "name": "Size",
+    "type": "story"
+  },
+  {
+    "id": "tokens--space",
+    "title": "Tokens",
+    "name": "Space",
+    "type": "story"
+  },
+  {
+    "id": "tokens--type",
+    "title": "Tokens",
+    "name": "Type",
+    "type": "story"
+  },
+  {
+    "id": "workflow-studio-authoring--journey",
+    "title": "Workflow Studio/Authoring",
+    "name": "Journey",
+    "type": "story"
+  },
+  {
+    "id": "workflow-studio-catalog-upgrades--journey",
+    "title": "Workflow Studio/Catalog upgrades",
+    "name": "Journey",
+    "type": "story"
+  },
+  {
+    "id": "workflow-studio-node-upgrade--pinned-versions",
+    "title": "Workflow Studio/Node Upgrade",
+    "name": "Pinned Versions",
+    "type": "story"
+  },
+  {
+    "id": "workflow-studio-plan-revision--reviewed-plan",
+    "title": "Workflow Studio/Plan Revision",
+    "name": "Reviewed Plan",
+    "type": "story"
+  },
+  {
+    "id": "workflow-studio-run-inspection--journey",
+    "title": "Workflow Studio/Run inspection",
+    "name": "Journey",
+    "type": "story"
+  },
+  {
+    "id": "workflow-studio-software-delivery--journey",
+    "title": "Workflow Studio/Software delivery",
+    "name": "Journey",
+    "type": "story"
+  }
+]

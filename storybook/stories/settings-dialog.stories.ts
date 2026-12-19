@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/html-vite";
-import "../../packages/elements/src/ocelle-button.ts";
-import "../../packages/elements/src/ocelle-dialog.ts";
-import "../../packages/elements/src/ocelle-disclosure.ts";
-import "../../packages/elements/src/ocelle-nav-item.ts";
-import "../../packages/elements/src/ocelle-scroller.ts";
+import "../../packages/elements/src/components/atoms/ocelle-button/index.ts";
+import "../../packages/elements/src/components/organisms/ocelle-dialog/index.ts";
+import "../../packages/elements/src/components/atoms/ocelle-disclosure/index.ts";
+import "../../packages/elements/src/components/atoms/ocelle-nav-item/index.ts";
+import "../../packages/elements/src/components/organisms/ocelle-scroller/index.ts";
 import { renderSettingsDialog } from "./settings-dialog.ts";
 import "./settings-dialog.css";
 

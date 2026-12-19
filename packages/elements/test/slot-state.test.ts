@@ -1,6 +1,6 @@
 import { LitElement, css, html } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
-import { SlotState } from "../src/slot-state.ts";
+import { SlotState } from "../src/shared/slot-state.ts";
 
 // The slot-state controller (011 research.md R-03, FR-005, T003) on a test host: a Lit element whose shadow root holds
 // a default slot and a slot named `aside`, each in a wrapper that takes the class `empty` while the controller reads

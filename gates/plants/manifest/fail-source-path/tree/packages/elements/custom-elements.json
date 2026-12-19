@@ -6211,7 +6211,7 @@
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-plant.ts"
+      "path": "src/components/atoms/ocelle-plant/ocelle-plant.ts"
     },
     {
       "declarations": [

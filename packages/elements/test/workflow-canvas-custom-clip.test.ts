@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { readCanvasCustomClip } from "../src/workflow-canvas-custom-clip.ts";
-import { canvasClipping } from "../src/workflow-canvas-viewport.ts";
-import type { CanvasBounds } from "../src/workflow-canvas-viewport.ts";
+import { readCanvasCustomClip } from "../src/shared/workflow-canvas-custom-clip.ts";
+import { canvasClipping } from "../src/shared/workflow-canvas-viewport.ts";
+import type { CanvasBounds } from "../src/shared/workflow-canvas-viewport.ts";
 
 const svg = "http://www.w3.org/2000/svg";
 

@@ -645,7 +645,7 @@ export function fixtureDriver(page: Page, log: readonly string[], withBase = fal
       await updated(page);
     },
     defineSecond: async (tag) => {
-      // A second copy's guarded registration, as src/define.ts makes it: a defined tag is left as it is.
+      // A second copy's guarded registration, as src/shared/define.ts makes it: a defined tag is left as it is.
       await page.evaluate((tag) => {
         if (customElements.get(tag) === undefined) customElements.define(tag, class extends HTMLElement {});
       }, tag);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleWorkflowBoard } from "../src/ocelle-workflow-board.ts";
+import { OcelleWorkflowBoard } from "../src/components/organisms/ocelle-workflow-board/ocelle-workflow-board.ts";
 
 // The `ocelle-workflow-board` entry point (009 FR-030; contracts/elements.md § Entry points; T034): importing only
 // src/ocelle-workflow-board.ts defines `ocelle-workflow-board` as the class it exports and no other element of the

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleTab } from "../src/ocelle-tab.ts";
+import { OcelleTab } from "../src/components/atoms/ocelle-tab/ocelle-tab.ts";
 
 // The `ocelle-tab` entry point (014 research.md R-16; contracts § Entry points; T044): importing only src/ocelle-tab.ts
 // defines `ocelle-tab` as the class it exports, and not the tabs, which own tabs but are not owned by them, nor the

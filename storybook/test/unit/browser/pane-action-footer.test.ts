@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { afterEach, describe, expect, it } from "vitest";
-import type { StepIndicatorStep } from "../../../../packages/elements/src/ocelle-step-indicator.ts";
+import type { StepIndicatorStep } from "../../../../packages/elements/src/components/atoms/ocelle-step-indicator/ocelle-step-indicator.ts";
 
 type RecipeModule = typeof import("../../../stories/pane-action-footer.ts");
 type Variant = Parameters<RecipeModule["renderPaneActionFooter"]>[0];
@@ -88,8 +88,8 @@ async function mount(variant: Variant): Promise<MountedPane> {
   expect(recipe?.renderPaneActionFooter, "the shared pane footer host is implemented").toBeTypeOf("function");
   if (recipe === undefined) throw new Error("The shared pane footer host is missing.");
   await Promise.all([
-    import("../../../../packages/elements/src/ocelle-button.ts"),
-    import("../../../../packages/elements/src/ocelle-step-indicator.ts"),
+    import("../../../../packages/elements/src/components/atoms/ocelle-button/ocelle-button.ts"),
+    import("../../../../packages/elements/src/components/atoms/ocelle-step-indicator/ocelle-step-indicator.ts"),
   ]);
 
   const article = recipe.renderPaneActionFooter(variant);

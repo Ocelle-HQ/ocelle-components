@@ -98,6 +98,10 @@ jobs:
     name: Sandbox paths
     steps:
       - run: pnpm run gate:sandbox-paths
+  architecture:
+    name: Architecture
+    steps:
+      - run: pnpm run gate:architecture
   plants-plan:
     steps:
       - run: pnpm run gate:plants -- --plan

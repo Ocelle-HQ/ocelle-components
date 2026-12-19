@@ -346,7 +346,7 @@ function initialRunRepo(deadline: boolean): { readonly root: string; readonly ba
 
 describe("mutation gate with the pinned real DryRunExecutor", () => {
   it.each([
-    [false, /^mutation: initial test run \(stryker\.config\.json\): failed tests(?:; \d+ s between logger records)?$/,
+    [false, /^mutation: initial test run \(stryker\.config\.json\): failed tests(?:; failing tests: .+)?(?:; \d+ s between logger records)?$/,
       "There were failed tests in the initial test run."],
     [true, /^mutation: initial test run \(stryker\.config\.json\): deadline reached; configured limit 600 ms(?:; \d+ s between logger records)?$/,
       "initial test run reached its deadline"],

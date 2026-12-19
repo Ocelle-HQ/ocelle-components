@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleBrandMark } from "../src/ocelle-brand-mark.ts";
+import { OcelleBrandMark } from "../src/components/organisms/ocelle-brand-mark/ocelle-brand-mark.ts";
 
 // The `ocelle-brand-mark` entry point (005 FR-002, US1 scenario 17's runtime half; research.md R-02, R-11, T052):
 // importing only src/ocelle-brand-mark.ts defines `ocelle-brand-mark` as the class it exports and no other element.

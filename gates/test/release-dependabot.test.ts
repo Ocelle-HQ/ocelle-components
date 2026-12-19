@@ -23,7 +23,7 @@ function productionNames(project: Dependency): string[] {
 }
 
 it("resolves the patched development versions from release triage and leaves them out of production", () => {
-  const whyArguments = ["why", "--lockfile-only", "--recursive", "--json", "qs", "minimatch"];
+  const whyArguments = ["why", "--recursive", "--json", "qs", "minimatch"];
   const resolutions = JSON.parse(
     execFileSync("pnpm", whyArguments, { cwd: root, encoding: "utf8" }),
   ) as Resolution[];
