@@ -9,6 +9,7 @@ export const rail = '<nav slot="rail" aria-label="Konto"><a id="account" href="#
 export const sidebar = '<a slot="sidebar" href="#work" id="work">Arbeitsbereich</a><a slot="sidebar" href="#files" id="files">Dateien</a>';
 
 export function required<T>(value: T | null | undefined): T {
+  // Stryker disable next-line StringLiteral: the suite only calls required() with present elements, so the message never renders.
   if (value == null) throw new Error("Expected an element in the app shell fixture");
   return value;
 }
@@ -50,6 +51,7 @@ export async function open(shell: HTMLElementTagNameMap["ocelle-app-shell"], inp
   await expect.poll(() => panel(shell)?.matches(":modal")).toBe(true);
 }
 
+  // Stryker disable next-line BlockStatement: awaited mounts and pointer operations settle focus before focused() runs, so its poll never waits and an empty body changes no observed outcome.
 export async function focused(target: Element | null | undefined): Promise<void> {
   await expect.poll(deepActive).toBe(target);
 }
