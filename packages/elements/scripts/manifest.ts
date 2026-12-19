@@ -256,6 +256,7 @@ function superclassImport(file: TypeScript.SourceFile, name: string): string | u
  */
 function elementModules(dir: string): string[] {
   const nested: string[] = [];
+  // Stryker disable next-line ConditionalExpression,StringLiteral: without a components directory the true guard walks the root, whose entries all fail the element pattern except components itself, which recurses identically, so both degenerate forms yield the same module list.
   if (existsSync(join(dir, "components"))) {
     const walk = (relativePath: string): void => {
       // Stryker disable next-line UnaryOperator,EqualityOperator: directory entries are unique within a directory and the filesystem enumerates them in name order, so the comparator's degenerate forms yield the same order on every run; the sort stays for filesystems that do not.
