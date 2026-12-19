@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { closeSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
@@ -29,10 +29,12 @@ function canLocateConfig(root: string, name: string): boolean {
 
 it("lists the exact affected root Vitest result and none for independent root prose", () => {
   const fixtureRoot = fileURLToPath(new URL("../../", import.meta.url));
-  // The normal repo-tree builder links directly to its producing checkout. The link's target can itself be a link.
-  const modules = readlinkSync(join(fixtureRoot, "node_modules"));
-  expect(isAbsolute(modules)).toBe(true);
-  const source = dirname(modules);
+  // The repo-tree builder materializes node_modules; the workspace state file it copies names the producing checkout.
+  const state = JSON.parse(
+    readFileSync(join(fixtureRoot, "node_modules/.pnpm-workspace-state-v1.json"), "utf8"),
+  ) as { projects: Record<string, { name?: string }> };
+  const source = Object.entries(state.projects).find(([, project]) => project.name === "ocelle-components")?.[0];
+  expect(source).toBeDefined();
   const root = mkdtempSync(join(tmpdir(), "ocelle-affected-selector-"));
   try {
     const registry = "gates/gates.json";

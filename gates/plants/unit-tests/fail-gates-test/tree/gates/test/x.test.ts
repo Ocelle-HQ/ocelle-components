@@ -8,12 +8,17 @@ describe("planted gates-test", () => {
 });
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 it("the required Unit tests aggregate rejects a missing shard artifact", () => {
-  const repository = dirname(realpathSync(join(process.cwd(), "node_modules")));
+  // The repo-tree builder materializes node_modules; the workspace state file it copies names the producing checkout.
+  const state = JSON.parse(
+    readFileSync(join(process.cwd(), "node_modules/.pnpm-workspace-state-v1.json"), "utf8"),
+  ) as { projects: Record<string, { name?: string }> };
+  const repository = Object.entries(state.projects).find(([, project]) => project.name === "ocelle-components")?.[0];
+  expect(repository).toBeDefined();
   const temp = mkdtempSync(join(tmpdir(), "ocelle-unit-plant-"));
   try {
     const revision = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repository, encoding: "utf8" }).stdout.trim();
