@@ -69,6 +69,7 @@ export interface Inventory {
 
 const packageDir = "packages/elements";
 const inventoryFile = `${packageDir}/architecture/inventory.json`;
+// Stryker disable next-line Regex: both consumers test basenames, which always start with the tag and hold no dot before the suffix, so the anchored form and each unanchored variant accept and reject the same names.
 const elementPattern = /^ocelle-[\w-]+\.ts$/;
 /** The rationale anchor the ambiguous classifications point at (R-06 step 5). */
 const AMBIGUOUS = "rationale.md#classification-calls";
