@@ -106,14 +106,16 @@ function descriptionFindings(generated: unknown, sources: readonly string[]): Fi
         if (typeof entry.description !== "string" || entry.description.trim() === "") messages.push(`${element.name}.${kind}.${member} has no description`);
       }
     }
-    // Stryker disable next-line EqualityOperator: equivalent, `a < b` and `a <= b` differ only for equal strings, and a and b are never equal: membersOf keys the members by name in a Map (lines 67-69) and the six kinds (lines 28-36) are distinct and hold no dot, so within one element each message `<element>.<kind>.<member> has no description` decodes to exactly one (kind, member) pair
+    // Stryker disable next-line EqualityOperator: equivalent, == and === are identical on two strings — shippedOf(source) and element.path are both strings, no coercion; it also covers the killed !== sibling, which the location test gates/test/manifest.test.ts:320-336 still covers (Stryker disables by mutator and line only; operator decision R1-03 (a))
     const located = sources.find((source) => shippedOf(source) === element.path) ?? sourcePath(element.path);
+    // Stryker disable next-line EqualityOperator: equivalent, `a < b` and `a <= b` differ only for equal strings, and a and b are never equal: membersOf keys the members by name in a Map (lines 67-69) and the six kinds (lines 28-36) are distinct and hold no dot, so within one element each message `<element>.<kind>.<member> has no description` decodes to exactly one (kind, member) pair; it also covers the killed `a >= b` sibling, which the ordering tests gates/test/manifest.test.ts:360-394 still cover (Stryker disables by mutator and line only; operator decision R1-03 (a))
     for (const message of messages.sort((a, b) => (a < b ? -1 : 1))) findings.push({ location: { path: `packages/elements/${located}` }, gate, rule: "no-description", message });
   }
   return findings;
 }
 
 /** The findings of a committed manifest against the generated one: stale members and undescribed public members; `sources` are the discovered element source paths (076 R-08) that locate the no-description findings. */
+// Stryker disable next-line ArrayDeclaration: equivalent, shippedOf maps the injected "Stryker was here" to dist/ker was h.js (its fallback branch, packages/elements/scripts/manifest.ts:112-118), which is no element's shipped path, so find falls through to the same ?? sourcePath(element.path) fallback as the empty list and the findings are identical for every input
 export function manifestFindings(committed: unknown, generated: unknown, sources: readonly string[] = []): Finding[] {
   return [...staleFindings(committed, generated), ...descriptionFindings(generated, sources)];
 }

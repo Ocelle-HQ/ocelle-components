@@ -167,6 +167,7 @@ export function parsePlant(text: string): Plant | string {
     plant = { ...plant, base: fields.base };
   }
   if (fields.form !== undefined) {
+    // Stryker disable next-line ConditionalExpression: equivalent, forms holds only strings and Array.prototype.includes uses SameValueZero with no coercion, so forms.includes(fields.form) is false for every non-string form and replacing the guard with false leaves false || !includes(fields.form), the original condition for every input; it also covers the killed whole-condition true and false mutants, which gates/test/plant-judge.test.ts:422-433 still cover (Stryker disables by mutator and line only; operator decision R1-03 (a))
     if (typeof fields.form !== "string" || !forms.includes(fields.form as PlantForm)) return `form must be one of ${forms.join(", ")}`;
     plant = { ...plant, form: fields.form as PlantForm };
   }

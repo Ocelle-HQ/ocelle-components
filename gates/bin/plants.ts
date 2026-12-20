@@ -633,14 +633,22 @@ function visualCopyTools(io: Io): VisualCopyTools {
  * still be writing when cleanup starts, so a recursive removal races them and fails ENOTEMPTY; retry a bounded
  * number of times, then give up with the error.
  */
+// Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
 async function removeDirWithRetry(dir: string): Promise<void> {
+  // Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
   for (let attempt = 0; ; attempt += 1) {
+    // Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     try {
+      // Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
       await rm(dir, { recursive: true, force: true });
       return;
-    } catch (error) {
+    }
+    // Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
+    catch (error) {
+      // Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
       if (attempt >= 4 || (error as NodeJS.ErrnoException).code !== "ENOTEMPTY") throw error;
       const settle = Promise.withResolvers<undefined>();
+      // Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
       setTimeout(settle.resolve, 200 * (attempt + 1));
       await settle.promise;
     }
