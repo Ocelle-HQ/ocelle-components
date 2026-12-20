@@ -162,11 +162,21 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm run gate:test-lint
   # Mutation testing (research.md R-08): the plan job prints the shards of the changed lines as JSON, one shard job
-  # runs per entry (at most 75 minutes for a shard with packages/elements/src/ entries, 10 minutes for any other,
-  # FR-013, op 015 and 010 operator rounds 6 and 8), and the verdict job is the check the ruleset requires.
+  # runs per entry (at most 75 minutes for a shard with packages/elements/src/ entries, 40 for a shard with gates/
+  # entries, 10 for any other, FR-013, op 015 and 010 operator rounds 6 and 8; mission 076 phase 8 round 2 for the
+  # gates branch), and the verdict job is the check the ruleset requires.
   # elementSource(path) in gates/bin/mutation.ts uses a case-sensitive packages/elements/src/ prefix.
   # The timeout uses case-insensitive contains() on the comma-joined entries. Every element source path gets
   # the longer job limit, and a substring overmatch can only extend the limit for an otherwise general-only shard.
+  # The gates branch (mission 076 phase 8 round 2, operator decision "fix",
+  # specs/076-ands-m01-component-architecture/reviews/phase-8/round-2.md): CI run 50534852085 cancelled the
+  # gates/lib/plant-repo.ts:97-537 and gates/bin groups at the 10-minute cap. The plant-repo group is one entry —
+  # the smallest shard, which no maxEntries/maxLines bound can shrink — so the bound that covers it is the job
+  # timeout, and the shard caps in gates/lib/mutation/shards.ts stand. Measured locally on 8 cores (taskset -c
+  # 0-7, clean environment, base 587e2c3b9): the gates/bin group (8 entries, 110 lines) ran 11m21s — initial test
+  # run 95.5 s of 7168 tests, 176 mutants ≈ 9.6 min — and the single plant-repo entry ran 5m06s (37 mutants). The
+  # CI runner has 4 cores, so the gates/bin group's job is about twice its step plus setup, ~24 minutes; 40 is
+  # op 015 Q3 A (worst job × 1.5, rounded up to 5 minutes) on that projection, a 67% margin over it.
   mutation-plan:
     name: Mutation plan
     runs-on: ubuntu-24.04
@@ -190,7 +200,7 @@ jobs:
     needs: mutation-plan
     if: needs.mutation-plan.outputs.shards != '[]'
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ contains(matrix.shard.files, 'packages/elements/src/') && 75 || 10 }}
+    timeout-minutes: ${{ contains(matrix.shard.files, 'packages/elements/src/') && 75 || contains(matrix.shard.files, 'gates/') && 40 || 10 }}
     strategy:
       fail-fast: false
       matrix:
