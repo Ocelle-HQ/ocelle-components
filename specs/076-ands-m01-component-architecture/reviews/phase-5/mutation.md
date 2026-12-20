@@ -76,6 +76,7 @@ walk's two guards are mutually exclusive, so the `isFile` branch now leads and i
 | `9d799c40b` | 50454649096 | inventory 61-90 (Regex mutants); metric styles (initial-run flake); plant-repo + gates manifest/plants group (10-min non-elements shard timeout) |
 | `3f2a9e35f` | 50460823807 | plant-repo + gates manifest/plants group (10-min timeout); status-indicator (75-min element cap); segment styles (#88 initial-run flake) |
 | `539c89fad` | 50486619486 | plant-repo + gates manifest/plants group (10-min timeout); progress styles (#88 initial-run flake) |
+| `6c39143ed` | 50534852085 (attempts 1-2) | 190 of 192 mutation shards green; the two affected groups (plant-repo 97-537; gates bin group) at the 10-min non-elements cap (#40/#55/#48); the plants plan and all 77 plants shards green on the same run |
 
 On `539c89fad` — the landing candidate — every mutation shard that produced mutants is green, including the four
 recorded script lines, the architecture walk, the manifest group, the app-shell fixture and all migrated element
