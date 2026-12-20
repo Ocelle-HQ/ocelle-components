@@ -1,5 +1,13 @@
 # Spec Kit Flows Diary
 
+## 2026-12-20
+
+* Worked in [076](runs/076-ands-m01-component-architecture.md): phase rounds with one reviewer each and the backfilled verdict chain kept quality honest through two OOM kills, and records-only commits after the CI head kept the three-hour run valid — the phase-7 and phase-8 rounds verified that claim each time instead of assuming it. Keep as default.
+* Worked in [076](../../specs/076-ands-m01-component-architecture/reviews/phase-8/round-2.md): the gates/bin mutation shard was measured locally (11m21s on 8 cores) before the bound was touched; the fix is a gates-side 40-minute timeout branch in the CI expression ([T037](../../specs/076-ands-m01-component-architecture/tasks.md)), and the shard caps in `gates/lib/mutation/shards.ts` stayed. Measure a shard before changing a job cap.
+* Finding in [076](../../specs/076-ands-m01-component-architecture/reviews/phase-8/round-3.md): an insertion in T007 orphaned a Stryker directive record between record and target — the phase-5 "Directive attachment" class, which recurred as R3-01. Candidate: the mutation gate flags a record whose target line moved since anchoring.
+* Finding in [076](../../specs/076-ands-m01-component-architecture/reviews/phase-8/round-4.md): the gates/bin group's Stryker initial run flakes about half the time on `timing-setter.test.ts` under cold cache and 8-core contention (R4-01), unrelated to the change under test. Candidate: raise that test's timeout or keep it out of the gates initial run.
+* Worked in 076: one subagent at a time serialised 30-50 minute review rounds behind a single slot; the operator raised the cap to four, and mutation runs stay serial because parallel mutants collide.
+
 ## 2026-12-15
 
 * The [wide settings dialog](../../specs/041-settings-dialog-recipe/reviews/phase-2/round-1-fixes.md) needed a 200% text test that kept both columns visible. The narrower test stacked the columns and hid 572 pixels of excess width.

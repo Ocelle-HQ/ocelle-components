@@ -252,3 +252,7 @@ pitfalls up front. Each entry names where it was found. New entries are added as
 ## Settings dialog 041
 
 - Test 200% text on a display wide enough to keep the split layout. Tab through every choice and measure the scroll offset and focus outline in the inner scroller. The page itself had no overflow even when the last choice required 572 pixels of horizontal movement. [Desktop regression and fix](../../../specs/041-settings-dialog-recipe/reviews/phase-2/round-1-fixes.md)
+
+## Component architecture 076
+
+- When stories move into the component directories, prove the co-location in one pass before the migration waves: that the pinned toolchain resolves the story imports, that shared story helpers and fixtures stay reachable, and that no development-only code enters the production package or the browser bundle. The phase-4 receipt of [076](../../../specs/076-ands-m01-component-architecture/reviews/phase-4/round-1.md) is the template; reusing it would have saved a round on any future elements mission.
