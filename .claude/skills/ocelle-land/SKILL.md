@@ -45,8 +45,7 @@ $ARGUMENTS
    the operator's; never change them.
 6. **Every question to the operator is multiple choice** (AskUserQuestion; recommended option first and marked
    "(Recommended)"; a summary that stands on its own). Record every answer where the flow keeps it (rule 9).
-7. **Report faithfully.** Red is red, cancelled is cancelled, skipped is skipped, with the run link. A check that
-   failed is never "probably fine".
+7. **Report faithfully.** Red is red, cancelled is cancelled, skipped is skipped, with the exact run link and candidate. A check that failed is never "probably fine". Local environment attribution is diagnostic only; it is not acceptance evidence. An earlier run, selected shard or recorded failure cannot satisfy a required full gate. If remediation is deferred, stop before a ready-to-merge recommendation; do not lower or bypass required checks.
 8. **Personal data stays out**: no `/home/<user>` or `/root/` paths, personal email addresses, tokens or private
    keys in any commit, comment or PR body (FR-034). Check every staged diff:
    `git diff --cached | grep -nE '/home/[a-z]|/root/|PRIVATE KEY|[A-Za-z0-9._%+-]+@(gmail|outlook|hotmail|icloud)\.'`
@@ -80,8 +79,8 @@ Size it up on two axes: **old** (stale base, many commits behind `main`) and **s
 surface, gate or contract change, as opposed to a mechanical chore: a pin bump, a regenerated file, a typo).
 
 - **Mission or op PR from /ocelle-run**: substantive by definition, and not superseded or moot, because it has an
-  approved triage record. Check that every unit is done (`$S/units.sh` prints `[]`), every phase's
-  `verdict.sh` says `approved` or `accepted`, and `tdd-check.json` passes for every phase. Then record **LAND**
+  approved triage record. Check that `$S/units.sh --require-all` succeeds and `$S/units.sh` prints `[]`; independently inspect every phase's
+  review and TDD result. An operator acceptance is not evidence that checks passed. Do not repair missing approvals or red records in landing: resume the independently reviewed phase workflow. Then record **LAND**
   with the feature reference and go on. If a phase is not approved, stop: the PR is not ready to land; tell the
   operator and offer `/ocelle-run resume`.
 - **Contributor PR, or any old or substantive PR without a triage record**: delegate to `triage-tara` (the

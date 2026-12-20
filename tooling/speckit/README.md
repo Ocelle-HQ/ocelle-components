@@ -402,3 +402,39 @@ project record. A rerun of `ocelle-implement` skips phases that are done and app
 ### Mission design stage commits
 
 For a mission, `/ocelle-run` folds each approved design stage into its own signed-off commit: triage, spec, plan and tasks. Each fold preserves the exact tree, and the corresponding archived pre-fold tip retains the intermediate commits referenced by review records. Phase 1 starts from the folded tasks commit.
+
+
+## Implementation evidence hardening (issue #160, draft)
+
+The new completion gate applies to missions admitted with an `execution-contract.json`; already-started
+legacy missions and bounded ops retain their pinned review format. It must not be used to retrofit approvals
+to a mission that ran without the workflow.
+
+- `units.sh --admit-phase N` refuses to begin a later phase while earlier phases lack completion evidence.
+- `units.sh --require-phase N` checks the recorded phase outcome before folding or advancing.
+- `units.sh --require-all` refuses the feature completeness/landing handoff unless all phases pass.
+  The interactive and unattended runners invoke these checks, as does landing viability.
+- The checker reads committed task inventory, original design, phase base, review and TDD records,
+  and local or CI plants receipts. It compares the reviewed candidate with the next phase base (or
+  current HEAD), excluding feature review records and the generated run summary, so evidence-only
+  commits and content-preserving folds do not invalidate a review. Preserve archive commits per the
+  existing folding policy. A source change after its applicable review requires renewed independent
+  review. A changed approved design needs a new operator-approved design cycle; the checker does
+  not rewrite historic bases to admit the change.
+- A review must substantiate contract fidelity, mutation integrity and required checks separately.
+  The reviewer's status fields are attestations, not a sandbox or independently authenticated
+  signature. The deterministic gate validates their presence and consistency, not their substantive
+  truth. Review source, tests, every new mutation suppression and exact-candidate CI artifacts.
+  Do not declare missed coverage equivalent; do not treat cancelled or failed work as green.
+- For local execution, commit the tested source and tasks before running Plants and use a separate
+  evidence commit. Plants metadata includes source, phase base, exact candidate and exit; a verified
+  successful full CI aggregate may supply the receipt if local execution is blocked. CI evidence
+  requires independent verification; the local checker is offline and does not attest GitHub run
+  conclusions itself. Preserve unsuccessful local receipts.
+- Operator acceptance remains explicit, bound to the reviewed candidate; it cannot substitute for
+  missing/failed mandatory proof. No source or tests are changed by the checker.
+
+Focused native regression tests: `node --test tooling/speckit/test/phase-evidence.test.mjs`.
+The Git-backed fixture exercises committed review evidence, stale code changes and design drift.
+Full Spec Kit native orchestration, the hosted CI suite and folding integration must be tested before
+ratifying the draft. No current mission is changed or pre-answered by these controls.

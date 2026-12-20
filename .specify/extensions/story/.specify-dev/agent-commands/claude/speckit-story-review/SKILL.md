@@ -30,6 +30,9 @@ The input names the phase: `phase=<N>` or a bare number. If it names none, stop 
    change. If `base.sha` is missing, stop with an error: the phase was not started through the story workflow.
 3. Read `FEATURE_DIR/reviews/phase-<N>/tdd-check.json`, written by the automatic red/green check just before this
    review (run `.specify/extensions/story/scripts/tdd-check.sh <N>` yourself if it is missing or older than HEAD).
+   If it includes `replay_upstream` and `replay_base`, verify the pinned main SHA is integrated into this head.
+   Use `git diff <replay_base> HEAD` for the integrated review and retain `base.sha` as the historical anchor.
+   Rerun the check if the temporary replay snapshot is unavailable in your repository.
    - `fail`: each listed problem is a blocking finding.
    - `unavailable`: blocking unless this phase sets up the test runner or has no behaviour.
    - `exempt`: read `tdd-exempt.md`; if any test could have failed for this phase, the exemption is a blocking
@@ -57,25 +60,23 @@ The input names the phase: `phase=<N>` or a bare number. If it names none, stop 
    - If `mutation_command` is set in `.specify/extensions/story/story-config.yml`, run it on the phase's changed
      source, passing the phase base: `<mutation_command> -- --base $(cat FEATURE_DIR/reviews/phase-<N>/base.sha)`
      (here `pnpm run gate:mutation -- --base <sha>`). A surviving mutant in new or changed code is blocking unless
-     you record it as an equivalent mutant with the reason; the command lists the equivalent-mutant records it found
-     in the changed code, so read each one and its reason. Its `timeout`, `compile-error` and `zero-mutants` lines
-     are reports to read, not blocking findings.
+     you record it as an equivalent mutant with the reason; the command lists the equivalent-mutant records it found in changed code. Review every added or changed suppression in its source context, including directives the tool did not list. Equivalence means no valid input can distinguish the mutation under the contract; unexercised branches, fixture-specific behaviour, absent assertions, unattributed coverage, and timeouts are not equivalence. Require a distinguishing red test where one is possible. Separate actual survivors from initial-run failure, skipped work, cancellation, timeout, and compilation failure. A representative shard alone does not establish a successful full required mutation sweep. Verify the whole required selection and exact candidate from CI when the local box cannot prove it.
 5. Check the rest, citing file and line for every finding:
    - **Tasks:** every task of `## Phase <N>:` is ticked and its work is actually present; nothing outside this
      phase was changed without a reason.
    - **Constitution:** each principle that applies (`ocelle-` names and events, no I/O in elements, tokens only
      and the brand rules, accessibility including the shadow-root ID rule and keyboard models, strict CSP and no
      network requests, stories and baselines per state).
-   - **Plan:** the structure and decisions of `plan.md` are followed.
+   - **Plan and contract fidelity:** map every changed mechanism to the approved requirement, contract, and constitutional rule it claims to implement. Read the actual implementation, not just its passing tests. Look for rule exceptions, differences between documented and actual semantics, mismatched data generators and consumers, one-sided completeness checks, missing required records, identity changes, implicit dependencies, and outputs silently omitted. For each new or materially changed validator/gate, independently challenge its acceptance boundary with representative valid and invalid cases beyond the implementer's supplied examples in a disposable worktree (do not commit reviewer-authored source or test changes); inspect the full graph/data lifecycle where relevant. A green check that implements a weaker rule is a blocking finding. Do not invent new requirements; escalate genuine design conflicts rather than silently relaxing a contract. Record evidence or a reasoned not-applicable explanation for each relevant check under **Contract fidelity**.
    - **Checks:** run the project's checks that exist (typecheck, lint, unit, interaction, visual, axe, CSP).
      For a phase with `deferred_ci` entries, the verified same-candidate CI from step 3 supplies the full unit
      suite result and the corresponding `Visual regression` or `Accessibility` results. Run the other checks
-     as usual. A failing check is a blocking finding.
+     as usual. For any required hosted check, confirm the exact current candidate (or verified merge containing it), full planned scope and required aggregate's success. Never count an old run, skipped/cancelled shard, partial proof or attributed environment failure as passing. For new execution-contract missions, a CI-only check that cannot yet run is pending and blocks approval; request an authorized CI run, or stop and report the blocker. Include run URL, candidate SHA, gate, result and scope. Review static-analysis findings according to the agreed repository policy; do not lower thresholds.
    - **Plants:** if `plants_command` is set in `.specify/extensions/story/story-config.yml`, read
      `FEATURE_DIR/reviews/phase-<N>/plants.md` and check that its base equals `base.sha`. Then run
      `<plants_command> -- --affected <base.sha> --list`, which judges no plant, and compare its `note: affected:`
      lines with the record. Each of these is a blocking finding: a missing `plants.md`, another base, a different
-     selection, or a recorded exit other than 0. Do not judge the plants again.
+     selection, or a recorded exit other than 0. Do not judge the plants again. In an execution-contract mission, if local execution is blocked, the reviewer may use an independently verified successful exact-candidate full CI Plants aggregate, with its plan/shard artifacts and the selected plant set. Preserve the local failure as a separate receipt; write the CI receipt with `- source: ci`, `- candidate: <tested full commit SHA>`, `- run: <GitHub Actions run URL>`, the original base and `- exit: 0` only after observing success. Never invent a local exit 0. A local receipt uses `- source: local` and the tested candidate SHA.
    - **Earlier rounds:** every blocking finding of the previous round is resolved as the fix note claims, and a
      behavioural fix came with a red test (`red-commits` has a `fix-<round>` entry).
 6. Classify each finding as `blocking` (must change before the phase is accepted) or `note`. Do not invent
@@ -87,6 +88,11 @@ The input names the phase: `phase=<N>` or a bare number. If it names none, stop 
    ---
    phase: <N>
    round: <k>
+   reviewer: reviewer-renata
+   contract_check: pass | fail
+   mutation_check: pass | fail | not_applicable
+   checks_check: pass | fail
+   plants_check: pass | fail | not_applicable
    verdict: approved | changes_requested
    base: <base sha>
    head: <HEAD sha>
@@ -101,6 +107,9 @@ The input names the phase: `phase=<N>` or a bare number. If it names none, stop 
    |----|----------|-------|---------|-----------------|
    | R<k>-01 | blocking | path:line | ... | ... |
 
+   ## Contract fidelity
+   (requirement/implementation mapping, independent negative checks, escalations)
+
    ## Test quality
    (red evidence, weakened tests, vacuous assertions, mutation result)
 
@@ -111,7 +120,7 @@ The input names the phase: `phase=<N>` or a bare number. If it names none, stop 
    ```
 
    `verdict` is `approved` only when there is no blocking finding, every check passes and `tdd_check` is `pass`
-   (or a justified `exempt`); otherwise `changes_requested`.
+   (or a justified `exempt`); otherwise `changes_requested`. For execution-contract missions the four check fields are required; set `pass` only for verified evidence, `not_applicable` only with an explicit reason tied to the contract. An approval does not override the machine completion gate. Never backfill a review or TDD check from a completion claim.
 8. Commit the review file together with the evidence it rests on, and nothing else: everything new or changed
    under `FEATURE_DIR/reviews/phase-<N>/` (`tdd-check.json`, the `check-*.log` and `red-*.log` files). Message:
    `docs(review): phase <N> round <k> — <verdict>`, signed off. Do not push.

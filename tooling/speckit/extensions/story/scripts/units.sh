@@ -6,6 +6,37 @@
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 feature_dir=$(story_feature_dir)
+root=$(story_repo_root)
+mode=units
+case "${1:-}" in
+  "") ;;
+  --require-all) mode=require-all ;;
+  --require-phase) mode=require-phase ;;
+  --admit-phase) mode=admit-phase ;;
+  *) echo "story: unknown units option" >&2; exit 2 ;;
+esac
+if [[ "$mode" == require-phase || "$mode" == admit-phase ]]; then
+  [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || { echo "story: phase number required" >&2; exit 2; }
+  story_phase_table "$feature_dir/tasks.md" | cut -f1 | grep -Fx "$2" >/dev/null || { echo "story: unknown phase" >&2; exit 2; }
+fi
+# New reviewed execution-contract missions use the stricter gate. Check the first
+# phase base too, so deleting the contract during implementation is not an escape.
+feature_rel=${feature_dir#"$root"/}
+strict=false
+[[ -f "$feature_dir/execution-contract.json" ]] && strict=true
+if [[ -s "$feature_dir/reviews/phase-1/base.sha" ]]; then
+  first_base=$(tr -d '[:space:]' < "$feature_dir/reviews/phase-1/base.sha")
+  if [[ "$first_base" =~ ^([a-f0-9]{40}|[a-f0-9]{64})$ ]] && git cat-file -e "$first_base:$feature_rel/execution-contract.json" 2>/dev/null; then strict=true; fi
+fi
+if $strict; then
+  exec node "$root/tooling/speckit/bin/phase-evidence.mjs" "$mode" "$feature_rel" "${2:-}"
+fi
+# Existing pinned missions/ops retain their old review format.
+if [[ "$mode" != units ]]; then
+  pending=$("$0")
+  node -e 'const p=JSON.parse(process.argv[1]), mode=process.argv[2], n=Number(process.argv[3]); const blocked=mode==="require-all"?p:p.filter(x=>mode==="admit-phase"?x.phase<n:x.phase===n); if(blocked.length){console.error(JSON.stringify(blocked));process.exit(2)} console.log(JSON.stringify({ready:true,legacy:true}));' "$pending" "$mode" "${2:-}"
+  exit
+fi
 tasks="$feature_dir/tasks.md"
 [[ -f "$tasks" ]] || { echo "story: no tasks.md in $feature_dir" >&2; exit 1; }
 

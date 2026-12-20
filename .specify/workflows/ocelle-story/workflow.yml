@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-story"
   name: "One Phase: Implement, Review, Fix"
-  version: "1.1.0"
+  version: "1.2.0"
   author: "Ocelle-HQ"
   description: "Implements one tasks.md phase test-first, then runs red/green-checked review and fix rounds in batches of three; after each batch without approval the operator chooses more rounds, accept or stop"
 
@@ -21,6 +21,16 @@ inputs:
     default: "auto"
 
 steps:
+  - id: design-entry
+    type: shell
+    run: ".specify/extensions/squad/scripts/entry.sh"
+    output_format: json
+
+  - id: admit-phase
+    type: shell
+    run: ".specify/extensions/story/scripts/units.sh --admit-phase {{ inputs.phase }}"
+    output_format: json
+
   # Records the commit the phase starts from; the checks and the review diff from it. The phase is
   # a number input, so nothing but digits reaches the shell.
   - id: base
@@ -125,6 +135,11 @@ steps:
         type: shell
         run: ".specify/extensions/story/scripts/accept.sh {{ inputs.phase }}"
         output_format: json
+
+  - id: require-phase-evidence
+    type: shell
+    run: ".specify/extensions/story/scripts/units.sh --require-phase {{ inputs.phase }}"
+    output_format: json
 
 outputs:
   verdict:

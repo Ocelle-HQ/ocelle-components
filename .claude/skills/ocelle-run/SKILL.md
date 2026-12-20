@@ -138,7 +138,7 @@ Keep each pre-fold tip at `archive/<branch>-prefold-design-<stage>` before publi
 
 Run `$Q/entry.sh` before `$S/units.sh`. For a fresh mission this requires the current reviewed execution design; bounded ops and already-started phase replays retain their existing gate. For each unit, in order:
 
-1. Before dispatching a phase with proposed shared test harness writes, check its
+1. Before dispatching any phase, run `$S/units.sh --admit-phase N` and require exit zero. For proposed shared test harness writes, check its
    [shared test Driver handoff](../../../tooling/speckit/README.md#shared-test-driver-handoff) against the
    committed plan, current base and latest available peer revisions. Include the compared pins and ownership
    dispositions in the existing handoff. Refresh affected rows before dispatch and resolve pending overlapping
@@ -148,9 +148,9 @@ Run `$Q/entry.sh` before `$S/units.sh`. For a fresh mission this requires the cu
    - `$S/tdd-check.sh N` (it writes `tdd-check.json`; do not interpret it beyond reporting it);
    - delegate "review phase N" to `reviewer-renata`; scope `review`; run `$S/verdict.sh N`;
    - `changes_requested`: delegate "fix phase N" to `implementer-ivan` (scope `implement`) and start the next round;
-     `approved`: fold the phase (step 3), then the next unit.
+     `approved`: require `$S/units.sh --require-phase N` to succeed, then fold the phase (step 3) and continue. If evidence is stale or missing, stop and request a fresh independent review; never synthesize an approval.
    - After a batch without approval: **gate "phase N"**, options `more-rounds`, `accept`, `reject`; accept runs
-     `$S/accept.sh N` and folds the phase (step 3); after five batches only `accept`, `reject`.
+     `$S/accept.sh N`; require `$S/units.sh --require-phase N` to succeed before folding the phase (step 3); after five batches only `accept`, `reject`.
 3. **Fold the phase** once it is approved or accepted (operator decision 2026-11-04: fold during development, not at
    landing), so the branch carries a few commits per phase rather than every step:
    1. Clean tree; no merge commits on the branch (never merge `main` during a run; `/ocelle-land` does that).
@@ -161,14 +161,14 @@ Run `$Q/entry.sh` before `$S/units.sh`. For a fresh mission this requires the cu
       `base.sha`, `scaffold.sha`, `red-commits` and the `- base:` line of `plants.md`, appends to
       `reviews/history-map.txt` and commits `chore(phase-N)`. Not ok: report its problems and stop; HEAD is back
       on `OLD`.
-   4. `$S/tdd-check.sh N` must report `pass` on the new SHAs; commit its outputs alone
+   4. `$S/tdd-check.sh N` must report `pass` (or a reviewer-justified `exempt`) on the new SHAs; commit its outputs alone
       (`chore(phase-N): red/green check after the fold`).
    5. **Gate "fold phase N"**: show the commit counts (before → after) and ask, multiple choice, for the force-push:
       `git push origin $OLD:refs/heads/archive/<branch>-prefold-phase-N`, then
       `git push --force-with-lease=<branch>:$OLD origin <branch>`; or keep the history unfolded (`git reset --hard
       $OLD`, recorded as the operator's decision). Never force-push without that answer. The archive branch keeps the
       SHAs the review files name; never delete it.
-4. When every unit is done: `$S/summary.sh --commit`. **Gate "feature"**: show the summary path and its totals.
+4. When every unit is done: run `$S/units.sh --require-all` and require exit zero before `$S/summary.sh --commit`. **Gate "feature"**: show the summary path and its totals.
    Options: `approve`, `reject`.
 
 ### Parallel tasks within one phase
