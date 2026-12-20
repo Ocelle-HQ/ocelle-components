@@ -3,7 +3,7 @@ type: Run Summary
 title: 076-ands-m01-component-architecture
 description: Review rounds, findings and TDD checks per phase of 076-ands-m01-component-architecture, generated from its review files
 tags: [run, 076-ands-m01-component-architecture]
-generated: { by: process:story-summary, at: 2026-12-20T17:17:26Z }
+generated: { by: process:story-summary, at: 2026-12-20T20:41:04Z }
 sources:
   - id: p1-r1
     resource: ../../../specs/076-ands-m01-component-architecture/reviews/phase-1/round-1.md
@@ -21,13 +21,19 @@ sources:
     resource: ../../../specs/076-ands-m01-component-architecture/reviews/phase-7/round-1.md
   - id: p8-r1
     resource: ../../../specs/076-ands-m01-component-architecture/reviews/phase-8/round-1.md
+  - id: p8-r2
+    resource: ../../../specs/076-ands-m01-component-architecture/reviews/phase-8/round-2.md
+  - id: p8-r3
+    resource: ../../../specs/076-ands-m01-component-architecture/reviews/phase-8/round-3.md
+  - id: p8-r4
+    resource: ../../../specs/076-ands-m01-component-architecture/reviews/phase-8/round-4.md
 ---
 
 # Totals
 
 | Phases | Review rounds | Blocking findings | Phases past round 3 | Accepted by operator | TDD check failing now | Disputed findings |
 |---|---|---|---|---|---|---|
-| 8 | 8 | 0 | 0 | 0 | 6 | 0 |
+| 8 | 11 | 4 | 1 | 0 | 6 | 0 |
 
 # Phases
 
@@ -40,6 +46,6 @@ sources:
 | 5 | User Story 3 — Consumers and gates see zero change (Priority: P1) | 7/7 | 1 | 0 | approved | fail | 0 | 0 | no |
 | 6 | User Story 4 — Storybook navigation reflects the layers without touching story identity (Priority: P2) | 3/3 | 1 | 0 | approved | fail | 0 | 0 | no |
 | 7 | User Story 5 — The architecture outlives the migration (Priority: P2) | 4/4 | 1 | 0 | approved | fail | 0 | 0 | no |
-| 8 | Polish & Cross-Cutting Concerns | 2/2 | 1 | 0 | approved | fail | 0 | 0 | no |
+| 8 | Polish & Cross-Cutting Concerns | 3/3 | 4 | 0, 0, 4, 0 | approved | fail | 0 | 0 | no |
 
 Review files: `specs/076-ands-m01-component-architecture/reviews/`.
