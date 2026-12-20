@@ -81,8 +81,8 @@
 - [X] T023 [US3] Forced-colours preservation check: per-module `@media (forced-colors: active)` block sets before (T001) vs after identical for the ~12 element modules plus shared `control`/`form-control`/`overlay`/`overflow-region` (FR-015, quickstart § 2). Writes the check evidence under `specs/076-ands-m01-component-architecture/reviews/`. Prerequisites T020.
 - [X] T024 [US3] Visual regression against the existing committed baselines passes with no refresh (`git status` shows no baseline file touched) and `pnpm run gate:axe` is green (SC-005). Prerequisites T020.
 - [x] T025 [US3] Mutation proof: `pnpm run gate:mutation -- --base <reconciled base>` (the reconciled tree `587e2c3b9`; `f99bd33fc` is triage-time evidence only, IR-005) — changed-line selection accounts for relocations, the T012 rename-delta plant proves moved-file detection, representative plants on moved files fail for the right reason, equivalent-mutant records intact, #40/#55 timing limits respected (SC-007). Prerequisites T020.
-- [ ] T026 [US3] Full required suite on the exact landing candidate: typecheck, lint, style-lint, test-lint, unit-tests, csp, prefix, contrast, brand-rules, storybook-build, manifest, pins, config-copies, sandbox-paths, plants, signoff — no threshold lowered, moved files not blanket-exempt (FR-017, SC-006). Prerequisites T019, T021–T025.
-- [ ] T027 [US3] Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-5/plants.md`. Prerequisites T026.
+- [X] T026 [US3] Full required suite on the exact landing candidate: typecheck, lint, style-lint, test-lint, unit-tests, csp, prefix, contrast, brand-rules, storybook-build, manifest, pins, config-copies, sandbox-paths, plants, signoff — no threshold lowered, moved files not blanket-exempt (FR-017, SC-006). Prerequisites T019, T021–T025. Evidence: CI run 50534852085 on head `6c39143ed`; receipt `reviews/phase-5/suite.md`.
+- [X] T027 [US3] Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-5/plants.md`. Prerequisites T026. Evidence: receipt `reviews/phase-5/plants.md` (CI run 50534852085, plants plan and all 77 shards green on head `6c39143ed`).
 
 **Checkpoint**: zero observable change, proven against the captured baseline.
 
@@ -98,7 +98,7 @@
 
 - [X] T028 [US4] Compare the migrated Storybook build's story ID set, counts and variants against T001's baseline index — identical (IDs derive from untouched titles); record the comparison under `specs/076-ands-m01-component-architecture/reviews/`. Prerequisites T015, T021.
 - [X] T029 [US4] Record the sidebar trade-off for the operator decision (SB 10.6.5 groups the sidebar by title hierarchy only; no title-preserving grouping API; navigation stays flat this mission; the trade-off is presented per FR-010/US4-2 and R-07 — baselines are never regenerated to conceal a difference). Writes the presentation into the PR evidence (T033) and `specs/076-ands-m01-component-architecture/reviews/phase-6/`. Prerequisites T028.
-- [ ] T030 [US4] Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-6/plants.md`. Prerequisites T029.
+- [X] T030 [US4] Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-6/plants.md`. Prerequisites T029. Evidence: receipt `reviews/phase-6/plants.md` (same CI run 50534852085 full-set verdict).
 
 ---
 
@@ -112,8 +112,8 @@
 
 - [X] T031 [US5] Constitutional amendment (R-11): Principle IX "Component Co-location, Encapsulation and Atomic Design Boundaries" in `.specify/memory/constitution.md`, version 1.3.1 → 1.4.0 (MINOR), "Last Amended" updated; the text states the principle, its rationale and its relation to Principles I–VIII; operator ratifies at merge. Writes `.specify/memory/constitution.md`. Prerequisites none.
 - [x] T032 [US5] New-component authoring guide with examples in the `gates/README.md` architecture section: directory layout per layer, barrel per R-05 (CEM class + frozen baseline members), declared edges per R-04, style extraction, test/story co-location, known conflicts and the escalation path. Writes `gates/README.md`. Prerequisites T018.
-- [ ] T033 [US5] PR evidence package per FR-019: migration inventory, architecture decisions, before/after API/test/story evidence, gate receipts, the constitutional amendment, the sidebar trade-off presentation (T029), unresolved findings (the four escalated conflicts, issue #151), the explicit compatibility statement, reviewable signed-off commits, and the statement that the operator merges. Writes the PR body and `specs/076-ands-m01-component-architecture/reviews/` evidence index. Prerequisites T019, T022–T026, T029, T031, T032.
-- [ ] T034 [US5] Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-7/plants.md`. Prerequisites T033.
+- [X] T033 [US5] PR evidence package per FR-019: migration inventory, architecture decisions, before/after API/test/story evidence, gate receipts, the constitutional amendment, the sidebar trade-off presentation (T029), unresolved findings (the four escalated conflicts, issue #151), the explicit compatibility statement, reviewable signed-off commits, and the statement that the operator merges. Writes the PR body and `specs/076-ands-m01-component-architecture/reviews/` evidence index. Prerequisites T019, T022–T026, T029, T031, T032. Evidence: `reviews/evidence-index.md` and the PR #164 body (`reviews/pr-body.md`).
+- [X] T034 [US5] Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-7/plants.md`. Prerequisites T033. Evidence: receipt `reviews/phase-7/plants.md` (same CI run 50534852085 full-set verdict).
 
 ---
 
@@ -121,8 +121,8 @@
 
 **Purpose**: end-to-end validation of the delivered migration.
 
-- [ ] T035 Run the quickstart.md validation (§ 1 gate real, § 2 nothing public changed, § 3 behaviour and pixels unchanged, § 4 mutation catches moved code, § 5 full suite and record) plus its three negative checks: deleting a component barrel's public-type export fires R7; an atom importing a molecule fires R3; marking a baseline "updated" after a visual diff fires `gate:visual differs`. Writes the validation record under `specs/076-ands-m01-component-architecture/reviews/`. Prerequisites T033.
-- [ ] T036 Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-8/plants.md`. Prerequisites T035.
+- [X] T035 Run the quickstart.md validation (§ 1 gate real, § 2 nothing public changed, § 3 behaviour and pixels unchanged, § 4 mutation catches moved code, § 5 full suite and record) plus its three negative checks: deleting a component barrel's public-type export fires R7; an atom importing a molecule fires R3; marking a baseline "updated" after a visual diff fires `gate:visual differs`. Writes the validation record under `specs/076-ands-m01-component-architecture/reviews/`. Prerequisites T033. Evidence: validation record `reviews/phase-7/quickstart.md`.
+- [X] T036 Run `pnpm run gate:plants -- --affected <phase base>`; record in `specs/076-ands-m01-component-architecture/reviews/phase-8/plants.md`. Prerequisites T035. Evidence: receipt `reviews/phase-8/plants.md` (same CI run 50534852085 full-set verdict).
 
 ---
 
