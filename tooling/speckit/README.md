@@ -27,6 +27,11 @@ specify workflow remove ocelle-story && specify workflow add --dev tooling/speck
 
 Both use the same commands, scripts and record files, so run summaries and the diary compare across them.
 
+**Issue intake:** `/ocelle-issue-writing <request>` ([skill](../../.claude/skills/ocelle-issue-writing/SKILL.md))
+turns an idea or tracker request into a grounded, self-contained issue with explicit scope, dependencies,
+acceptance criteria and verification. It drafts by default; it only creates or edits GitHub issues when
+the operator explicitly requests that action. Issue authorship does not replace triage or authorize execution.
+
 **Landing:** `/ocelle-land <PR>` (`.claude/skills/ocelle-land/`) is the maintainer pass after a mission or op PR
 is ready, or on a contributor PR: viability triage, bring the branch up to date by merging `main` (never a rebase,
 which would break the red/green evidence SHAs), classify every red check, a fresh `reviewer-renata` landing review
