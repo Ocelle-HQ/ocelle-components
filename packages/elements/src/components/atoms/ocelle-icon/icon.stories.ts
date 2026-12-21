@@ -24,7 +24,7 @@ function grid(direction: "ltr" | "rtl"): string {
   return `<dl dir="${direction}">${names.map((name) => `<dt><ocelle-icon name="${name}"></ocelle-icon></dt><dd>${name}</dd>`).join("")}</dl>`;
 }
 
-export const Set: StoryObj = { name: "Set", render: () => grid("ltr") };
+export const Set: StoryObj = { name: "Set", render: () => grid("ltr") }; // NOSONAR the export name is the story title and the story id the visual baselines key on
 
 export const SetRightToLeft: StoryObj = { name: "Set, right to left", render: () => grid("rtl") };
 
