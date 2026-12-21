@@ -16,8 +16,8 @@ import { ocelleTabStyles } from "./ocelle-tab.styles.ts";
 import { define } from "../../../shared/define.ts";
 import { iconSlotStyles } from "../../../shared/icon-slot.ts";
 import { SelectionIconName } from "../../../shared/selection-icon-name.ts";
-import { attachInternalsTo } from "../../../shared/internals.ts";
-import { childValue } from "../../../shared/selection.ts";
+import { attachInternalsTo, roleInside } from "../../../shared/internals.ts";
+import { siblingValue } from "../../../shared/selection.ts";
 
 /**
  * A tab of an `ocelle-tabs`: its content is its label, with an optional leading icon; it pairs with the panel at the
@@ -66,8 +66,7 @@ export class OcelleTab extends LitElement {
    * @default the tab's index, as a string
    */
   get value(): string {
-    const siblings = [...(this.parentElement?.children ?? [])].filter((child) => child.localName === this.localName);
-    return childValue(this.getAttribute("value"), siblings.indexOf(this));
+    return siblingValue(this);
   }
 
   set value(value: string) {
@@ -81,7 +80,7 @@ export class OcelleTab extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#internals.role = this.parentElement?.localName === "ocelle-tabs" ? "tab" : null;
+    this.#internals.role = roleInside(this.parentElement, "ocelle-tabs", "tab");
   }
 
   protected override render(): unknown {

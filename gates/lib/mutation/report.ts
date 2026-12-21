@@ -24,6 +24,13 @@ import type { Finding } from "../findings.ts";
 import type { ToolRun } from "../spawn.ts";
 import type { ChangedFile } from "./ranges.ts";
 
+/** A JSON value as an object record when it is one, else undefined — the mutation report's shape guards. */
+export function record(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? value as Readonly<Record<string, unknown>>
+    : undefined;
+}
+
 /** One Stryker run as the mutation gate saw it. */
 export interface StrykerRun {
   /** The JSON report's text, or undefined when Stryker wrote none. */

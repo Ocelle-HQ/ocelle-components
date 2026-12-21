@@ -270,16 +270,21 @@ function reported(gate: string, run: PlantRun): Reported[] {
   return found;
 }
 
-/** The difference of two lists of keys: what `expected` has and `actual` lacks, and the reverse (each once). */
-function differ(what: string, expected: readonly string[], actual: readonly string[]): string | undefined {
-  const missing = [...new Set(expected.filter((key) => !actual.includes(key)))];
-  const unexpected = [...new Set(actual.filter((key) => !expected.includes(key)))];
+/** The report line of a list difference: what is missing and what is unexpected, each once, in the order of each list. */
+function difference(what: string, missing: readonly string[], unexpected: readonly string[]): string | undefined {
   if (missing.length === 0 && unexpected.length === 0) return undefined;
   const parts = [
     ...(missing.length > 0 ? [`missing ${missing.join(", ")}`] : []),
     ...(unexpected.length > 0 ? [`unexpected ${unexpected.join(", ")}`] : []),
   ];
   return `${what} differ: ${parts.join("; ")}`;
+}
+
+/** The difference of two lists of keys: what `expected` has and `actual` lacks, and the reverse (each once). */
+function differ(what: string, expected: readonly string[], actual: readonly string[]): string | undefined {
+  const missing = [...new Set(expected.filter((key) => !actual.includes(key)))];
+  const unexpected = [...new Set(actual.filter((key) => !expected.includes(key)))];
+  return difference(what, missing, unexpected);
 }
 
 /**
@@ -296,14 +301,7 @@ function differCounted(what: string, expected: readonly string[], actual: readon
       return false;
     });
   };
-  const missing = rest(expected, actual);
-  const unexpected = rest(actual, expected);
-  if (missing.length === 0 && unexpected.length === 0) return undefined;
-  const parts = [
-    ...(missing.length > 0 ? [`missing ${missing.join(", ")}`] : []),
-    ...(unexpected.length > 0 ? [`unexpected ${unexpected.join(", ")}`] : []),
-  ];
-  return `${what} differ: ${parts.join("; ")}`;
+  return difference(what, rest(expected, actual), rest(actual, expected));
 }
 
 const key = (found: { readonly location: string; readonly rule: string }): string => `${found.location} ${found.rule}`;

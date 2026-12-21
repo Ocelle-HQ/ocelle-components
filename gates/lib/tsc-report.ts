@@ -2,7 +2,7 @@
 // some configuration errors, so the verdict comes from the diagnostics' codes: TS5xxx and TS6xxx are configuration
 // and option diagnostics (exit 2, the gate could not run); every other diagnostic is a finding (exit 1).
 import { relative, resolve } from "node:path";
-import { oneLine, plural } from "./findings.ts";
+import { detail, oneLine, plural } from "./findings.ts";
 import type { Finding, GateResult } from "./findings.ts";
 
 /** One `tsc --noEmit --pretty false` run, as the typecheck gate saw it. */
@@ -49,15 +49,6 @@ function diagnostics(output: string, root: string): Diagnostic[] {
 
 function where(diagnostic: Diagnostic): string {
   return diagnostic.line === undefined ? diagnostic.path : `${diagnostic.path}:${String(diagnostic.line)}`;
-}
-
-/** The first line of tsc's output that names an error, else its first line. */
-function detail(output: string): string {
-  const lines = output
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  return lines.find((line) => /^\w*Error\b/.test(line)) ?? lines[0] ?? "no output";
 }
 
 export function classifyTsc(run: TscRun): GateResult {

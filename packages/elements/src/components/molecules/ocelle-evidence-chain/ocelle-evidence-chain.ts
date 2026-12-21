@@ -23,10 +23,11 @@
 //   (decorative). Every position is logical, so `dir="rtl"` mirrors it; in forced colours every mark is `CanvasText`.
 // Importing this module defines `ocelle-evidence-chain` and, as a container module, its item element
 // `ocelle-evidence-step`.
-import { LitElement, html, nothing } from "lit";
+import { html, nothing } from "lit";
 import { ocelleEvidenceChainStyles } from "./ocelle-evidence-chain.styles.ts";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { define } from "../../../shared/define.ts";
+import { ChildList } from "../../../shared/child-list.ts";
 import "../../atoms/ocelle-evidence-step/index.ts";
 import { resolveName } from "../../../shared/overflow-region.ts";
 
@@ -43,29 +44,8 @@ function isStep(child: Element): boolean {
  * @slot - The steps, `ocelle-evidence-step` elements, in source order. Other children, and steps with `hidden` or `aria-hidden="true"`, are not shown.
  * @csspart list - The ordered list.
  */
-export class OcelleEvidenceChain extends LitElement {
-  /** Manual slot assignment: the chain assigns each step to its item's slot (internal). @ignore */
-  static override shadowRootOptions: ShadowRootInit = { ...LitElement.shadowRootOptions, slotAssignment: "manual" };
-
-  static override properties = {
-    // Stryker disable next-line ObjectLiteral: equivalent, {} gives Lit's default options, which are type String's (attribute "label", the default converter, not reflected)
-    label: { type: String },
-  };
-
-  /** `aria-label` is observed, not a property: a non-blank host `aria-label` names the list, so its change updates the element. */
-  static override get observedAttributes(): string[] {
-    return [...super.observedAttributes, "aria-label"];
-  }
-
+export class OcelleEvidenceChain extends ChildList {
   static override styles = ocelleEvidenceChainStyles;
-
-  /**
-   * Names the list when the host has no non-blank `aria-label`; not shown. Trimmed; empty or white space counts as
-   * absent.
-   *
-   * @default undefined
-   */
-  declare label: string | undefined;
 
   readonly #mutations = new MutationObserver(() => {
     this.requestUpdate();
@@ -90,12 +70,6 @@ export class OcelleEvidenceChain extends LitElement {
     super.disconnectedCallback();
     // Stryker disable next-line CallExpression: equivalent, a kept observer only adds renders while the chain is detached, from the same children as the render connectedCallback requests on reconnection, which decides what is shown; observe() on reconnection replaces its options
     this.#mutations.disconnect();
-  }
-
-  override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
-    super.attributeChangedCallback(name, old, value);
-    // Stryker disable next-line ConditionalExpression: equivalent for the `true` variant, an update for another attribute, with no property changed, renders the same list
-    if (name === "aria-label") this.requestUpdate();
   }
 
   #steps(): Element[] {

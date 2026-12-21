@@ -32,8 +32,8 @@ import { ocelleSegmentStyles } from "./ocelle-segment.styles.ts";
 import { define } from "../../../shared/define.ts";
 import { iconSlotStyles } from "../../../shared/icon-slot.ts";
 import { SelectionIconName } from "../../../shared/selection-icon-name.ts";
-import { attachInternalsTo, rowStates } from "../../../shared/internals.ts";
-import { childValue } from "../../../shared/selection.ts";
+import { attachInternalsTo, roleInside, rowStates } from "../../../shared/internals.ts";
+import { siblingValue } from "../../../shared/selection.ts";
 import type { Row } from "../../../shared/segment-row.ts";
 
 /**
@@ -82,8 +82,7 @@ export class OcelleSegment extends LitElement {
    * @default the segment's index, as a string
    */
   get value(): string {
-    const siblings = [...(this.parentElement?.children ?? [])].filter((child) => child.localName === this.localName);
-    return childValue(this.getAttribute("value"), siblings.indexOf(this));
+    return siblingValue(this);
   }
 
   set value(value: string) {
@@ -97,7 +96,7 @@ export class OcelleSegment extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#internals.role = this.parentElement?.localName === "ocelle-segmented-choice" ? "button" : null;
+    this.#internals.role = roleInside(this.parentElement, "ocelle-segmented-choice", "button");
   }
 
   /**

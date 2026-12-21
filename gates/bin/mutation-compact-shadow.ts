@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { changedFiles, mutateSpecs, scopePathspecs, unusableMutatePaths } from "../lib/mutation/ranges.ts";
 import { compactElementShards, planShards, selectFiles } from "../lib/mutation/shards.ts";
+import { record } from "../lib/mutation/report.ts";
 
 export interface ComparisonPins {
   readonly repository: string;
@@ -76,11 +77,6 @@ interface ComparisonResult {
   readonly verdict?: number;
   readonly baselineMs?: { readonly controls: number; readonly candidate: number };
   readonly coverage?: readonly { readonly arm: string; readonly witness: CoverageWitness; readonly mutant: string }[];
-}
-
-function record(value: unknown): Readonly<Record<string, unknown>> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Readonly<Record<string, unknown>> : undefined;
 }
 
 function ordered(actual: unknown, expected: readonly string[]): boolean {

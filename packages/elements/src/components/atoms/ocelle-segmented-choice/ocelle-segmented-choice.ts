@@ -30,7 +30,7 @@ import { attachInternalsTo, rowStates } from "../../../shared/internals.ts";
 import { accessibleName } from "../../../shared/naming.ts";
 import { OcelleSegment } from "../ocelle-segment/index.ts";
 import { RovingController } from "../../../shared/roving.ts";
-import { SelectionModel, childValue } from "../../../shared/selection.ts";
+import { SelectionModel, childValue, childOf, childOfEvent, entryNodes, focusLeft, isDisabled, observedChanges, removedOf, wireSelectionGroup, write } from "../../../shared/selection.ts";
 import type { Row } from "../../../shared/segment-row.ts";
 import type { Entry } from "../../../shared/selection.ts";
 
@@ -79,14 +79,14 @@ export class OcelleSegmentedChoice extends LitElement {
 
   readonly #internals = attachInternalsTo(this);
   readonly #observer = new MutationObserver((records) => {
-    this.#apply(this.#model.delivered(removedOf(records), focusLeft()));
+    this.#apply(this.#model.delivered(removedOf(records, OcelleSegment), focusLeft()));
   });
   readonly #sizes = new ResizeObserver(() => {
     this.#regroup();
   });
   readonly #model = new SelectionModel<OcelleSegment>("segments", {
     read: () => this.#segments().map((node, index): Entry<OcelleSegment> => ({ node, value: childValue(node.getAttribute("value"), index), disabled: node.hasAttribute("disabled") })),
-    take: () => removedOf(this.#observer.takeRecords()),
+    take: () => removedOf(this.#observer.takeRecords(), OcelleSegment),
   });
   /** The segments this group wrote attributes on, so it can remove them from a segment that leaves. */
   #owned = new Set<OcelleSegment>();
@@ -98,16 +98,13 @@ export class OcelleSegmentedChoice extends LitElement {
     new RovingController(this, {
       axis: "both",
       wrap: true,
-      children: () => this.#model.entries.map((entry) => entry.node),
+      children: () => entryNodes(this.#model.entries),
       enabled: (child) => !child.hasAttribute("disabled"),
       choose: (child) => {
         this.#press(child as OcelleSegment);
       },
     });
-    this.addEventListener("focusin", this.#focusin, { capture: true });
-    this.addEventListener("focusout", this.#focusout, { capture: true });
-    this.addEventListener("mousedown", this.#mousedown);
-    this.addEventListener("click", this.#click);
+    wireSelectionGroup(this, { focusin: this.#focusin, focusout: this.#focusout, mousedown: this.#mousedown, click: this.#click });
   }
 
   /**
@@ -136,7 +133,7 @@ export class OcelleSegmentedChoice extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#observer.observe(this, { childList: true, subtree: true, attributes: true, attributeFilter: ["value", "disabled"] });
+    this.#observer.observe(this, observedChanges);
     this.#apply(this.#model.batch());
   }
 
@@ -205,21 +202,16 @@ export class OcelleSegmentedChoice extends LitElement {
 
   /** The segment of the group that `target` is, or null. */
   #childOf(target: EventTarget | null): OcelleSegment | null {
-    return this.#model.entries.find((entry) => entry.node === target)?.node ?? null;
+    return childOf(this.#model.entries, target);
   }
 
   /** The segment of the group an event came from, or null. */
   #segmentOf(event: Event): OcelleSegment | null {
-    const entries = this.#model.entries;
-    for (const node of event.composedPath()) {
-      const found = entries.find((entry) => entry.node === node);
-      if (found !== undefined) return found.node;
-    }
-    return null;
+    return childOfEvent(this.#model.entries, event);
   }
 
   #isDisabled(segment: OcelleSegment): boolean {
-    return this.#model.entries.find((entry) => entry.node === segment)?.disabled === true;
+    return isDisabled(this.#model.entries, segment);
   }
 
   /** A user press of `segment`, with the change event when it changed the press. */
@@ -268,25 +260,6 @@ function exposeAs(internals: ElementInternals, role: string): void {
 function setRows(segment: OcelleSegment, row: Row | null): void {
   const method = (segment as Partial<Record<typeof rowStates, unknown>>)[rowStates];
   if (typeof method === "function") (method as (row: Row | null) => void).call(segment, row);
-}
-
-/** The segments each record removed, one list per record. */
-function removedOf(records: readonly MutationRecord[]): OcelleSegment[][] {
-  return records.map((record) => [...record.removedNodes].filter((node): node is OcelleSegment => node instanceof OcelleSegment));
-}
-
-/** Whether focus has left for nowhere: `document.activeElement` is the body or null (research R-03). */
-function focusLeft(): boolean {
-  const active = document.activeElement;
-  // Stryker disable next-line ConditionalExpression,LogicalOperator: equivalent in Chromium for `active === null` forced `false` only, as Chromium reports the body, never null, when nothing has focus (phase 2 review round 1, R1-03; kept for engines that report null); the line's other mutants are not equivalent and fail the R-03 bodies
-  return active === null || active === document.body;
-}
-
-/** Sets (or with null removes) an attribute of `element` only when it differs, so a no-op writes nothing. */
-function write(element: Element, name: string, value: string | null): void {
-  if (element.getAttribute(name) === value) return;
-  if (value === null) element.removeAttribute(name);
-  else element.setAttribute(name, value);
 }
 
 define("ocelle-segmented-choice", OcelleSegmentedChoice);

@@ -2,7 +2,7 @@
 // fatal are findings (exit 1); ESLint exiting other than 0 or 1, no JSON report, or a fatal message (a file that does
 // not parse) is exit 2. Shared by the test lint (phase 3) and the code lint (phase 4).
 import { relative } from "node:path";
-import { oneLine, plural } from "./findings.ts";
+import { detail, oneLine, plural } from "./findings.ts";
 import type { Finding, GateResult } from "./findings.ts";
 
 /** One ESLint run with `--format json`, as a lint gate saw it. */
@@ -41,15 +41,6 @@ function parse(text: string): readonly FileResult[] | undefined {
     return undefined;
   }
   return Array.isArray(value) ? (value as FileResult[]) : undefined;
-}
-
-/** The line of ESLint's output that names the error, else its first line. */
-function detail(output: string): string {
-  const lines = output
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  return lines.find((line) => /^\w*Error\b/.test(line)) ?? lines[0] ?? "no output";
 }
 
 export function classifyEslint(gate: string, run: EslintRun): GateResult {

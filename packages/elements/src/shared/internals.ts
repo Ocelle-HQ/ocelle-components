@@ -17,6 +17,11 @@ export function attachInternalsTo(element: HTMLElement): ElementInternals {
   return internals;
 }
 
+/** The role the child exposes inside its parent: `role` when the parent element is `parentTag`, else none. */
+export function roleInside(parent: Element | null, parentTag: string, role: string): string | null {
+  return parent?.localName === parentTag ? role : null;
+}
+
 /**
  * The module-private symbol of `ocelle-segment`'s internal method that sets its joined row states (014 research.md R-06,
  * operator decision PLAN-CORRECTNESS-1-015 (a)): the parent cannot reach a segment's internals, so it calls this method,

@@ -276,3 +276,67 @@ export class SelectionModel<T> {
     return focus;
   }
 }
+
+/** The child of a selection group that `target` is, or null. */
+export function childOf<T extends EventTarget>(entries: readonly Entry<T>[], target: EventTarget | null): T | null {
+  return entries.find((entry) => entry.node === target)?.node ?? null;
+}
+
+/** The child of a selection group an event came from, or null (an event from other content has none). */
+export function childOfEvent<T extends EventTarget>(entries: readonly Entry<T>[], event: Event): T | null {
+  for (const node of event.composedPath()) {
+    const found = entries.find((entry) => entry.node === node);
+    if (found !== undefined) return found.node;
+  }
+  return null;
+}
+
+/** Whether the group's entry for `node` is disabled. */
+export function isDisabled<T extends EventTarget>(entries: readonly Entry<T>[], node: T): boolean {
+  return entries.find((entry) => entry.node === node)?.disabled === true;
+}
+
+/** The children each record removed, one list per record. */
+export function removedOf<T extends Node>(records: readonly MutationRecord[], kind: new () => T): T[][] {
+  return records.map((record) => [...record.removedNodes].filter((node): node is T => node instanceof kind));
+}
+
+/** The child and attribute changes a selection group's observer watches on its host. */
+export const observedChanges: MutationObserverInit = { childList: true, subtree: true, attributes: true, attributeFilter: ["value", "disabled"] };
+
+/** The group's children in entry order, for the roving controller. */
+export function entryNodes<T>(entries: readonly Entry<T>[]): T[] {
+  return entries.map((entry) => entry.node);
+}
+
+/** Whether focus has left for nowhere: `document.activeElement` is the body or null (research R-03). */
+export function focusLeft(): boolean {
+  const active = document.activeElement;
+  // Stryker disable next-line ConditionalExpression,LogicalOperator: equivalent in Chromium, which reports the body, never null, when nothing has focus (review round 1, R1-03); kept for engines that report null
+  return active === null || active === document.body;
+}
+
+/** The value a `value`-bearing child reports: the attribute as written, or, when it is missing or blank, the child's index among its same-tag siblings (FR-009). */
+export function siblingValue(host: HTMLElement): string {
+  const siblings = [...(host.parentElement?.children ?? [])].filter((child) => child.localName === host.localName);
+  return childValue(host.getAttribute("value"), siblings.indexOf(host));
+}
+
+/** Sets (or with null removes) an attribute of `element` only when it differs, so a no-op writes nothing. */
+export function write(element: Element, name: string, value: string | null): void {
+  if (element.getAttribute(name) === value) return;
+  if (value === null) element.removeAttribute(name);
+  else element.setAttribute(name, value);
+}
+
+/** Wires the host's capture-phase focus listeners and its pointer listeners for a selection group. */
+export function wireSelectionGroup(
+  host: HTMLElement,
+  handlers: { readonly focusin: (event: FocusEvent) => void; readonly focusout: (event: FocusEvent) => void; readonly mousedown: (event: MouseEvent) => void; readonly click: (event: MouseEvent) => void; readonly dblclick?: (event: MouseEvent) => void },
+): void {
+  host.addEventListener("focusin", handlers.focusin, { capture: true });
+  host.addEventListener("focusout", handlers.focusout, { capture: true });
+  host.addEventListener("mousedown", handlers.mousedown);
+  host.addEventListener("click", handlers.click);
+  if (handlers.dblclick !== undefined) host.addEventListener("dblclick", handlers.dblclick);
+}

@@ -34,7 +34,7 @@ import { accessibleName } from "../../../shared/naming.ts";
 import { OcelleTabPanel } from "../ocelle-tab-panel/ocelle-tab-panel.ts";
 import { OcelleTab } from "../../atoms/ocelle-tab/index.ts";
 import { RovingController } from "../../../shared/roving.ts";
-import { SelectionModel, childValue } from "../../../shared/selection.ts";
+import { SelectionModel, childValue, childOf, childOfEvent, entryNodes, focusLeft, isDisabled, observedChanges, removedOf, wireSelectionGroup, write } from "../../../shared/selection.ts";
 import type { Entry } from "../../../shared/selection.ts";
 
 /** The attributes the tabs write on their tabs and on their panels. */
@@ -93,14 +93,14 @@ export class OcelleTabs extends LitElement {
   /** The ids the tabs generated, per child, so a child's own id is never touched. */
   readonly #generated = new WeakMap<Element, string>();
   readonly #observer = new MutationObserver((records) => {
-    this.#apply(this.#model.delivered(removedOf(records), focusLeft()));
+    this.#apply(this.#model.delivered(removedOf(records, OcelleTab), focusLeft()));
   });
   readonly #panelObserver = new MutationObserver(() => {
     this.#measure();
   });
   readonly #model = new SelectionModel<OcelleTab>("tabs", {
     read: () => this.#paired().map((node, index): Entry<OcelleTab> => ({ node, value: childValue(node.getAttribute("value"), index), disabled: node.hasAttribute("disabled") })),
-    take: () => removedOf(this.#observer.takeRecords()),
+    take: () => removedOf(this.#observer.takeRecords(), OcelleTab),
   });
   /** The children the tabs wrote attributes on, so they can remove them from a child that leaves. */
   #owned = new Set<Element>();
@@ -112,7 +112,7 @@ export class OcelleTabs extends LitElement {
     new RovingController(this, {
       axis: "inline",
       wrap: true,
-      children: () => this.#model.entries.map((entry) => entry.node),
+      children: () => entryNodes(this.#model.entries),
       enabled: (child) => !child.hasAttribute("disabled"),
       choose: (child) => {
         this.#select(child as OcelleTab);
@@ -121,10 +121,7 @@ export class OcelleTabs extends LitElement {
         this.#select(child as OcelleTab);
       },
     });
-    this.addEventListener("focusin", this.#focusin, { capture: true });
-    this.addEventListener("focusout", this.#focusout, { capture: true });
-    this.addEventListener("mousedown", this.#mousedown);
-    this.addEventListener("click", this.#click);
+    wireSelectionGroup(this, { focusin: this.#focusin, focusout: this.#focusout, mousedown: this.#mousedown, click: this.#click });
   }
 
   /**
@@ -147,7 +144,7 @@ export class OcelleTabs extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#observer.observe(this, { childList: true, subtree: true, attributes: true, attributeFilter: ["value", "disabled"] });
+    this.#observer.observe(this, observedChanges);
     this.#apply(this.#model.batch());
   }
 
@@ -248,21 +245,16 @@ export class OcelleTabs extends LitElement {
 
   /** The tab of the tabs that `target` is, or null. */
   #childOf(target: EventTarget | null): OcelleTab | null {
-    return this.#model.entries.find((entry) => entry.node === target)?.node ?? null;
+    return childOf(this.#model.entries, target);
   }
 
   /** The tab of the tabs an event came from, or null (an event from a panel's content has none). */
   #tabOf(event: Event): OcelleTab | null {
-    const entries = this.#model.entries;
-    for (const node of event.composedPath()) {
-      const found = entries.find((entry) => entry.node === node);
-      if (found !== undefined) return found.node;
-    }
-    return null;
+    return childOfEvent(this.#model.entries, event);
   }
 
   #isDisabled(tab: OcelleTab): boolean {
-    return this.#model.entries.find((entry) => entry.node === tab)?.disabled === true;
+    return isDisabled(this.#model.entries, tab);
   }
 
   /** A user selection of `tab`, with the change event when it changed the selection. */
@@ -299,18 +291,6 @@ export class OcelleTabs extends LitElement {
   };
 }
 
-/** The tabs each record removed, one list per record. */
-function removedOf(records: readonly MutationRecord[]): OcelleTab[][] {
-  return records.map((record) => [...record.removedNodes].filter((node): node is OcelleTab => node instanceof OcelleTab));
-}
-
-/** Whether focus has left for nowhere: `document.activeElement` is the body or null (research R-03). */
-function focusLeft(): boolean {
-  const active = document.activeElement;
-  // Stryker disable next-line ConditionalExpression,LogicalOperator: equivalent in Chromium, which reports the body, never null, when nothing has focus (phase 2 review round 1, R1-03); kept for engines that report null
-  return active === null || active === document.body;
-}
-
 /**
  * Whether `element` is in the sequential focus order by itself: not disabled; an editing host with no `tabindex` (its
  * `tabIndex` reads -1 in Chromium, yet Tab reaches it); not an anchor without `href` or `tabindex` (whose `tabIndex`
@@ -340,13 +320,6 @@ function holdsFocusable(parent: Element | ShadowRoot, panel = true): boolean {
     if (holdsFocusable(child, false)) return true;
   }
   return false;
-}
-
-/** Sets (or with null removes) an attribute of `element` only when it differs, so a no-op writes nothing. */
-function write(element: Element, name: string, value: string | null): void {
-  if (element.getAttribute(name) === value) return;
-  if (value === null) element.removeAttribute(name);
-  else element.setAttribute(name, value);
 }
 
 define("ocelle-tabs", OcelleTabs);

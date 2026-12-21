@@ -329,23 +329,30 @@ export function run(argv: readonly string[], io: Io): number {
     return existsSync(file) ? file : undefined;
   };
 
+  /** Yields the tag and each import edge of every inventoried record that carries a tag and an element module. */
+  function* taggedComponentEdges(): Generator<[string, ScanEdge]> {
+    for (const record of records) {
+      const tag = record.tag;
+      const module = elementModule(record);
+  // Stryker disable next-line ConditionalExpression: importsOf.get(undefined) is undefined, so the empty edge loop equals the guard's skip.
+      if (tag === undefined || module === undefined) continue;
+      for (const edge of importsOf.get(module) ?? []) {
+        yield [tag, edge];
+      }
+    }
+  }
+
   // R2 private-import: an element module importing another component's directory through a path that is not
   // that component's barrel `index.ts`.
-  for (const record of records) {
-    const tag = record.tag;
-    const module = elementModule(record);
-  // Stryker disable next-line ConditionalExpression: importsOf.get(undefined) is undefined, so the empty edge loop equals the guard's skip.
-    if (tag === undefined || module === undefined) continue;
-    for (const edge of importsOf.get(module) ?? []) {
-      const target = componentOf(edge.target);
+  for (const [tag, edge] of taggedComponentEdges()) {
+    const target = componentOf(edge.target);
   // Stryker disable next-line ConditionalExpression: "skips a barrel edge for private-import but still names it undeclared" fails under this mutant but the gate's per-test coverage does not attribute it.
-      if (target === undefined || target.tag === tag || target.barrel) continue;
-      finding(
-        edge.from,
-        "private-import",
-        `${tag} imports ${target.tag}'s private module ${repoRel(edge.target)}`,
-      );
-    }
+    if (target === undefined || target.tag === tag || target.barrel) continue;
+    finding(
+      edge.from,
+      "private-import",
+      `${tag} imports ${target.tag}'s private module ${repoRel(edge.target)}`,
+    );
   }
 
   // Cross-component edges under analysis, deduplicated by (importer file, target tag).
@@ -423,14 +430,9 @@ export function run(argv: readonly string[], io: Io): number {
   }
   // Element-module → shared edges and shared → component edges join the graph; shared → component edges are also
   // R6 findings, but a cycle through them is reported once by each rule that owns its half.
-  for (const record of records) {
-    const tag = record.tag;
-    const module = elementModule(record);
-    if (tag === undefined || module === undefined) continue;
-    for (const edge of importsOf.get(module) ?? []) {
+  for (const [tag, edge] of taggedComponentEdges()) {
   // Stryker disable next-line ConditionalExpression,StringLiteral: classified targets always start with components/, so the guard's body is dead code and its mutants change no graph.
-      if (edge.target.startsWith("shared/")) addGraphEdge(tag, edge.target);
-    }
+    if (edge.target.startsWith("shared/")) addGraphEdge(tag, edge.target);
   }
   // Stryker disable next-line MethodExpression,ConditionalExpression: an undefined tag in the node list carries no graph edges, so visiting it records nothing.
   const nodes = [...new Set([...records.map((record) => record.tag).filter((tag): tag is string => tag !== undefined), ...sharedRel.values()])].sort(byCodePoint);

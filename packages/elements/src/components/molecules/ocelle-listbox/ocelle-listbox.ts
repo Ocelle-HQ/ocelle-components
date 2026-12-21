@@ -23,7 +23,7 @@ import { attachInternalsTo } from "../../../shared/internals.ts";
 import { accessibleName } from "../../../shared/naming.ts";
 import { OcelleOption } from "../../atoms/ocelle-option/index.ts";
 import { RovingController } from "../../../shared/roving.ts";
-import { SelectionModel, childValue } from "../../../shared/selection.ts";
+import { SelectionModel, childValue, childOf, childOfEvent, entryNodes, focusLeft, isDisabled, observedChanges, removedOf, wireSelectionGroup, write } from "../../../shared/selection.ts";
 import type { Entry } from "../../../shared/selection.ts";
 
 /** The attributes the listbox writes on its options. */
@@ -63,11 +63,11 @@ export class OcelleListbox extends LitElement {
 
   readonly #internals = attachInternalsTo(this);
   readonly #observer = new MutationObserver((records) => {
-    this.#apply(this.#model.delivered(removedOf(records), focusLeft()));
+    this.#apply(this.#model.delivered(removedOf(records, OcelleOption), focusLeft()));
   });
   readonly #model = new SelectionModel<OcelleOption>("listbox", {
     read: () => this.#options().map((node, index): Entry<OcelleOption> => ({ node, value: childValue(node.getAttribute("value"), index), disabled: node.hasAttribute("disabled") })),
-    take: () => removedOf(this.#observer.takeRecords()),
+    take: () => removedOf(this.#observer.takeRecords(), OcelleOption),
   });
   /** The options this listbox wrote attributes on, so it can remove them from an option that leaves. */
   #owned = new Set<OcelleOption>();
@@ -78,17 +78,13 @@ export class OcelleListbox extends LitElement {
     new RovingController(this, {
       axis: "block",
       wrap: false,
-      children: () => this.#model.entries.map((entry) => entry.node),
+      children: () => entryNodes(this.#model.entries),
       enabled: (child) => !child.hasAttribute("disabled"),
       choose: (child, key) => {
         this.#choose(child as OcelleOption, key);
       },
     });
-    this.addEventListener("focusin", this.#focusin, { capture: true });
-    this.addEventListener("focusout", this.#focusout, { capture: true });
-    this.addEventListener("mousedown", this.#mousedown);
-    this.addEventListener("click", this.#click);
-    this.addEventListener("dblclick", this.#dblclick);
+    wireSelectionGroup(this, { focusin: this.#focusin, focusout: this.#focusout, mousedown: this.#mousedown, click: this.#click, dblclick: this.#dblclick });
   }
 
   /**
@@ -119,7 +115,7 @@ export class OcelleListbox extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#observer.observe(this, { childList: true, subtree: true, attributes: true, attributeFilter: ["value", "disabled"] });
+    this.#observer.observe(this, observedChanges);
     this.#apply(this.#model.batch());
     // The shadow root's list and slot now, not in the first deferred update (014 T114, phase 7 operator decision 2):
     // until the slot exists the options are not rendered, so the tab stop written above could not take focus, and an
@@ -159,21 +155,16 @@ export class OcelleListbox extends LitElement {
 
   /** The option of the listbox that `target` is, or null. */
   #childOf(target: EventTarget | null): OcelleOption | null {
-    return this.#model.entries.find((entry) => entry.node === target)?.node ?? null;
+    return childOf(this.#model.entries, target);
   }
 
   /** The option of the listbox an event came from, or null. */
   #optionOf(event: Event): OcelleOption | null {
-    const entries = this.#model.entries;
-    for (const node of event.composedPath()) {
-      const found = entries.find((entry) => entry.node === node);
-      if (found !== undefined) return found.node;
-    }
-    return null;
+    return childOfEvent(this.#model.entries, event);
   }
 
   #isDisabled(option: OcelleOption): boolean {
-    return this.#model.entries.find((entry) => entry.node === option)?.disabled === true;
+    return isDisabled(this.#model.entries, option);
   }
 
   /** A user selection of `option`, with the change event when it changed the selection. */
@@ -228,18 +219,6 @@ export class OcelleListbox extends LitElement {
   };
 }
 
-/** The options each record removed, one list per record. */
-function removedOf(records: readonly MutationRecord[]): OcelleOption[][] {
-  return records.map((record) => [...record.removedNodes].filter((node): node is OcelleOption => node instanceof OcelleOption));
-}
-
-/** Whether focus has left for nowhere: `document.activeElement` is the body or null (research R-03). */
-function focusLeft(): boolean {
-  const active = document.activeElement;
-  // Stryker disable next-line ConditionalExpression,LogicalOperator: equivalent in Chromium, which reports the body, never null, when nothing has focus (review round 1, R1-03); kept for engines that report null
-  return active === null || active === document.body;
-}
-
 /** Sets the element's role through its internals. */
 function exposeAs(internals: ElementInternals, role: string): void {
   internals.role = role;
@@ -248,13 +227,6 @@ function exposeAs(internals: ElementInternals, role: string): void {
 /** The listbox's events: `detail` `{ value }`, bubbling and composed, not cancelable. */
 function valueEvent(name: string, value: string): CustomEvent<{ value: string }> {
   return new CustomEvent(name, { detail: { value }, bubbles: true, composed: true });
-}
-
-/** Sets (or with null removes) an attribute of `element` only when it differs, so a no-op writes nothing. */
-function write(element: Element, name: string, value: string | null): void {
-  if (element.getAttribute(name) === value) return;
-  if (value === null) element.removeAttribute(name);
-  else element.setAttribute(name, value);
 }
 
 define("ocelle-listbox", OcelleListbox);
