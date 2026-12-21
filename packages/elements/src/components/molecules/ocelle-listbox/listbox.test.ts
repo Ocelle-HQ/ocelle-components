@@ -53,7 +53,7 @@ describe("ocelle-listbox and ocelle-option, in process (US1)", () => {
     expect({
       violations: results.violations.map((violation) => violation.id),
       incomplete: results.incomplete.map((each) => each.id),
-      passed: results.passes.map((pass) => pass.id).sort(),
+      passed: results.passes.map((pass) => pass.id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
       roles,
       axeRoles: [axeRole("lb"), axeRole("#lb > ocelle-option"), axeRole("lone")],
     }).toEqual({

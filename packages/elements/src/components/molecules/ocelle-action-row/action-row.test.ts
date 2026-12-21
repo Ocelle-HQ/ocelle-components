@@ -196,7 +196,7 @@ describe("ocelle-action-row's host guard", () => {
     const synthetic = [...seen];
     seen.length = 0;
     host.click();
-    const clicked = [...seen].sort();
+    const clicked = [...seen].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     document.removeEventListener("click", record);
     document.removeEventListener("ocelle-action-row-activate", record);
     expect({ synthetic, clicked }).toEqual({ synthetic: [], clicked: ["click", "ocelle-action-row-activate"] });

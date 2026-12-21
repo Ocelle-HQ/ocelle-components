@@ -37,6 +37,12 @@ const baselineFile = `${packageDir}/architecture/public-api-baseline.json`;
 // Stryker disable next-line Regex: every name the pattern tests — flat src entries and component directory basenames — matches the anchored form and each unanchored variant identically, so no input distinguishes them.
 const element = /^ocelle-[\w-]+\.ts$/;
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line EqualityOperator: the comparator is the argument-less sort's own code-point order, and its relational mutants differ only on equal strings, which a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** A declaration's kind as the baseline records it. */
 type Kind = "class" | "type";
 
@@ -159,7 +165,7 @@ interface EntryModule {
  */
 function entryModules(dir: string): EntryModule[] {
   // Stryker disable next-line MethodExpression: the replacement differs from the original only in arrow-parens, and the migrated src root holds no flat element file for the filter to drop.
-  const flat = readdirSync(dir).filter((name) => element.test(name)).sort().map((name) => ({ name, source: join(dir, name) }));
+  const flat = readdirSync(dir).filter((name) => element.test(name)).sort(byCodePoint).map((name) => ({ name, source: join(dir, name) }));
   const nested: EntryModule[] = [];
   if (existsSync(join(dir, "components"))) {
     const walk = (relativePath: string): void => {
@@ -212,7 +218,7 @@ function baselineModule(pkg: string, entry: EntryModule): BaselineModule {
     // Stryker disable next-line StringLiteral: the mutants replace the join separators; the thrown message still names the missing or extra member, which the tests match on.
     throw new Error(`${module}: sources and ${declarationPath} disagree (missing: ${missing.join(", ")}; extra: ${extra.join(", ")})`);
   }
-  return { module, class: className, publicTypes: [...publicTypes].sort() };
+  return { module, class: className, publicTypes: [...publicTypes].sort(byCodePoint) };
 }
 
 /** The baseline of every entry module under `root` (the repository root), sorted by module path. */

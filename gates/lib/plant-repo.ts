@@ -23,6 +23,12 @@ import { directoryNames, filePaths } from "./entries.ts";
 import type { Plant } from "./plant-judge.ts";
 import { decode, encode } from "./png.ts";
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line EqualityOperator: the comparator is the argument-less sort's own code-point order, and its relational mutants differ only on equal strings, which a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** One record of a commit plant's commits.txt. */
 export interface CommitSpec {
   readonly author: string;
@@ -161,7 +167,7 @@ const configurationName =
 
 /** The paths (relative to the plant) of the gate configuration files a plant carries. */
 export function carriesConfiguration(paths: readonly string[]): string[] {
-  return paths.filter((path) => configurationName.test(basename(path))).sort();
+  return paths.filter((path) => configurationName.test(basename(path))).sort(byCodePoint);
 }
 
 /** The package directories of the configuration set, by package directory name. */

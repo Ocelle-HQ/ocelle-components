@@ -13,6 +13,12 @@ import { existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, wr
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line EqualityOperator: the comparator is the argument-less sort's own code-point order, and its relational mutants differ only on equal strings, which a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** One flatten pass's outcome: every file it moved and every file whose specifiers it rewrote, dist-relative posix paths. */
 export interface FlattenResult {
   readonly moved: readonly string[];
@@ -27,7 +33,7 @@ function nestedFiles(dist: string): string[] {
   const out: string[] = [];
   const walk = (dir: string, prefix: string): void => {
     // Stryker disable next-line all: equivalent, the walk order only feeds the path-keyed move map and the sorted moved list, so it has no observable effect (076 T020)
-    for (const entry of readdirSync(dir).sort()) {
+    for (const entry of readdirSync(dir).sort(byCodePoint)) {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) walk(path, `${prefix}${entry}/`);
       else out.push(`${prefix}${entry}`);
@@ -45,7 +51,7 @@ function emittedFiles(dist: string): string[] {
   const out: string[] = [];
   const walk = (dir: string, prefix: string): void => {
     // Stryker disable next-line all: equivalent, each emitted file rewrites independently and the rewritten list is sorted, so the walk order has no observable effect (076 T020)
-    for (const entry of readdirSync(dir).sort()) {
+    for (const entry of readdirSync(dir).sort(byCodePoint)) {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) {
         if (prefix === "" && entry === "browser") continue;
@@ -89,7 +95,7 @@ export function flattenDist(pkgRoot: string, distDir?: string): FlattenResult {
     if (!base.startsWith("index.")) moves.set(rel, base);
   }
   // Stryker disable next-line all: equivalent, the nested walk discovers move keys in the order this sort reproduces on the emitted tree (076 T020)
-  const moved = [...moves.keys()].sort();
+  const moved = [...moves.keys()].sort(byCodePoint);
   // A moved file's final path back to its nested one, so its specifiers resolve from where it was emitted.
   const emittedFrom = new Map<string, string>();
   for (const [from, to] of moves) emittedFrom.set(to, from);
@@ -119,7 +125,7 @@ export function flattenDist(pkgRoot: string, distDir?: string): FlattenResult {
     }
   }
   // Stryker disable next-line all: equivalent, rewritten is collected in the walk's sorted order, so this final sort is redundant (076 T020)
-  return { moved, rewritten: rewritten.sort() };
+  return { moved, rewritten: rewritten.sort(byCodePoint) };
 }
 
 // Stryker disable next-line all: process boundary; flattenDist is tested in test/node/flatten-dist.test.ts and the build script runs it after tsc

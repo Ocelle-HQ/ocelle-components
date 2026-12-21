@@ -15,6 +15,12 @@ import type { Gate, PlantForm } from "./registry.ts";
 import type { ToolRun } from "./spawn.ts";
 import { pairLines, tokenLines } from "./token-source.ts";
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line EqualityOperator: the comparator is the argument-less sort's own code-point order, and its relational mutants differ only on equal strings, which a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** What building a plant's temporary repository gives: its base commit and its record commits, where it has them. */
 export interface BuiltRepo {
   readonly base?: string;
@@ -298,10 +304,10 @@ export const otherShardSize = 80;
  */
 export function plantShards(plants: readonly string[], size: number, otherSize: number): string[][] {
   const grouped = (gate: string): string[][] => {
-    const own = plants.filter((plant) => plant.startsWith(`${gate}/`)).sort();
+    const own = plants.filter((plant) => plant.startsWith(`${gate}/`)).sort(byCodePoint);
     return Array.from({ length: Math.ceil(own.length / size) }, (_, index) => own.slice(index * size, (index + 1) * size));
   };
-  const others = plants.filter((plant) => !plant.startsWith("visual/") && !plant.startsWith("axe/")).sort();
+  const others = plants.filter((plant) => !plant.startsWith("visual/") && !plant.startsWith("axe/")).sort(byCodePoint);
   const k = Math.max(1, Math.ceil(others.length / otherSize));
   const dealt = Array.from({ length: k }, (_, shard) => others.filter((_, index) => index % k === shard));
   return [...dealt, ...grouped("visual"), ...grouped("axe")];

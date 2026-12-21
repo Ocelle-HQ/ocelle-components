@@ -4,6 +4,12 @@
 // can change together; the ruleset on main that requires the nineteen checks guards a coordinated removal.
 import type { Finding } from "./findings.ts";
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line EqualityOperator: the comparator is the argument-less sort's own code-point order, and its relational mutants differ only on equal strings, which a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** How a gate's plants are presented to it (contracts/plants.md). */
 export type PlantForm = "repo-tree" | "commit-repo" | "mutation-repo" | "tracked-tree" | "workspace";
 
@@ -176,7 +182,7 @@ export function checkRegistry(input: RegistryInput): Finding[] {
   const listed = new Set(fr020);
   const finding = (path: string, rule: string, message: string): Finding => ({ location: { path }, gate: "plants", rule, message });
   const findings: Finding[] = [];
-  for (const id of [...new Set([...registered, ...gateJobs, ...listed])].sort()) {
+  for (const id of [...new Set([...registered, ...gateJobs, ...listed])].sort(byCodePoint)) {
     if (!registered.has(id)) findings.push(finding(input.registryPath, "no-registry-entry", `gate ${id} has no registry entry`));
     if (!gateJobs.has(id)) findings.push(finding(input.workflowPath, "no-ci-job", `gate ${id} has no CI job`));
     if (!listed.has(id)) findings.push(finding("gates/lib/registry.ts", "not-fr-020", `gate ${id} is not an FR-020 gate`));

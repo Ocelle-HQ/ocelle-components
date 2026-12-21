@@ -443,7 +443,7 @@ it("reuses one adopted placement sheet and writes only coordinates or caps that 
   const rule = sheet?.cssRules.item(0);
   if (!(rule instanceof CSSStyleRule)) throw new Error("Missing native placement rule");
   const writes = vi.spyOn(rule.style, "setProperty");
-  const properties = () => writes.mock.calls.map(([name]) => name).sort();
+  const properties = () => writes.mock.calls.map(([name]) => name).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   try {
     await settle();
     expect(properties(), "stable animation frames produce no CSSOM writes").toEqual([]);

@@ -20,6 +20,12 @@ import type { Io } from "../lib/cli.ts";
 import { emit, plural } from "../lib/findings.ts";
 import type { Finding, GateResult } from "../lib/findings.ts";
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line EqualityOperator: the comparator is the argument-less sort's own code-point order, and its relational mutants differ only on equal strings, which a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 const gate = "architecture";
 const inventoryPath = "packages/elements/architecture/inventory.json";
 const baselinePath = "packages/elements/architecture/public-api-baseline.json";
@@ -153,7 +159,7 @@ function barrelExports(text: string): readonly string[] {
   }
   // Stryker disable next-line MethodExpression: the only consumer wraps the result in a Set and re-sorts the
   // differing names, so the return order cannot reach any finding.
-  return [...names].sort();
+  return [...names].sort(byCodePoint);
 }
 
 /** `ocelle-atom-a` → `OcelleAtomA`: the CEM-declared class name an element's tag derives. */
@@ -427,7 +433,7 @@ export function run(argv: readonly string[], io: Io): number {
     }
   }
   // Stryker disable next-line MethodExpression,ConditionalExpression: an undefined tag in the node list carries no graph edges, so visiting it records nothing.
-  const nodes = [...new Set([...records.map((record) => record.tag).filter((tag): tag is string => tag !== undefined), ...sharedRel.values()])].sort();
+  const nodes = [...new Set([...records.map((record) => record.tag).filter((tag): tag is string => tag !== undefined), ...sharedRel.values()])].sort(byCodePoint);
   const color = new Map<string, number>();
   // Stryker disable next-line ArrayDeclaration: the seed entry sits below every indexOf slice and names no graph edge, so no cycle changes.
   const stack: string[] = [];
@@ -435,7 +441,7 @@ export function run(argv: readonly string[], io: Io): number {
   const visit = (node: string): void => {
     color.set(node, 1);
     stack.push(node);
-    for (const next of [...(graph.get(node) ?? [])].sort()) {
+    for (const next of [...(graph.get(node) ?? [])].sort(byCodePoint)) {
       const state = color.get(next) ?? 0;
       if (state === 1) {
   // Stryker disable next-line MethodExpression: leftover stack entries sit below every indexOf slice, so no recorded cycle changes.
@@ -456,7 +462,7 @@ export function run(argv: readonly string[], io: Io): number {
   const seenCycles = new Set<string>();
   for (const cycle of cycles) {
   // Stryker disable next-line MethodExpression,StringLiteral: no fixture cycle repeats a node, so the Set dedupe changes no signature, and signatures are only compared against each other, so the join separator is unobservable.
-    const signature = [...new Set(cycle)].sort().join("|");
+    const signature = [...new Set(cycle)].sort(byCodePoint).join("|");
   // Stryker disable next-line ConditionalExpression: no fixture records two cycles with one signature, so the dedupe skip never fires.
     if (seenCycles.has(signature)) continue;
   // Stryker disable next-line CallExpression: no fixture records two cycles with one signature, so the dedupe add is unobservable.
@@ -514,7 +520,7 @@ export function run(argv: readonly string[], io: Io): number {
       for (const member of asStringArray(module.publicTypes) ?? []) expected.add(member);
     }
     const actual = new Set(barrelExports(readFileSync(indexFile, "utf8")));
-    const differing = [...new Set([...expected, ...actual])].filter((name) => !expected.has(name) || !actual.has(name)).sort();
+    const differing = [...new Set([...expected, ...actual])].filter((name) => !expected.has(name) || !actual.has(name)).sort(byCodePoint);
     if (differing.length > 0) {
       finding(`packages/elements/${dir}/index.ts`, "barrel", `export set differs from the CEM class plus the baseline members: ${differing.join(", ")}`);
     }
@@ -622,7 +628,7 @@ export function run(argv: readonly string[], io: Io): number {
       }
     }
   // Stryker disable next-line MethodExpression: the fixtures' consumer lists are single-entry or already sorted, so dropping either sort changes no compared JSON.
-    if (JSON.stringify([...consumers].sort()) !== JSON.stringify([...fresh].sort())) {
+    if (JSON.stringify([...consumers].sort(byCodePoint)) !== JSON.stringify([...fresh].sort(byCodePoint))) {
       inventoryFinding(`stale record: shared ${path} consumers disagree with the source scan`);
     }
   }

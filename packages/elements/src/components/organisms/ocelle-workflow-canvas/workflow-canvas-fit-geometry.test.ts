@@ -121,7 +121,7 @@ it.each([
   expect(canvas.viewport.scale).toBeGreaterThan(0);
   expect(canvas.viewport.scale).toBeLessThan(1);
   expect(proposals).toEqual([{ viewport: canvas.viewport }]);
-  expect(Object.keys(canvas.viewport).sort()).toEqual(["scale", "x", "y"]);
+  expect(Object.keys(canvas.viewport).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))).toEqual(["scale", "x", "y"]);
   expect(canvas.layout).toBe(layout);
   expect(canvas.graph).toBe(graph);
   expect(root.activeElement).toBe(fit);
@@ -360,7 +360,7 @@ async function customRevealFixture(left: number, right: number) {
     expect(proposals).toHaveLength(1);
     const proposal = proposals[0];
     if (proposal === undefined) throw new Error("Expected one host viewport proposal");
-    expect(Object.keys(proposal.viewport).sort()).toEqual(["scale", "x", "y"]);
+    expect(Object.keys(proposal.viewport).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))).toEqual(["scale", "x", "y"]);
     expect([proposal.viewport.x, proposal.viewport.y, proposal.viewport.scale].every(Number.isFinite)).toBe(true);
     expect(proposal.viewport.scale).toBe(originalViewport.scale);
     const clip = getComputedStyle(pane).clipPath;

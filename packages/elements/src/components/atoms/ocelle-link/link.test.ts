@@ -55,7 +55,7 @@ describe("ocelle-link, in process (US5)", () => {
     expect({
       violations: results.violations.map((violation) => violation.id),
       incomplete: results.incomplete.map((each) => each.id),
-      passes: results.passes.map((pass) => pass.id).filter((id) => ["link-name", "label-content-name-mismatch"].includes(id)).sort(),
+      passes: results.passes.map((pass) => pass.id).filter((id) => ["link-name", "label-content-name-mismatch"].includes(id)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
     }).toEqual({ violations: [], incomplete: [], passes: ["label-content-name-mismatch", "link-name"] });
   });
 

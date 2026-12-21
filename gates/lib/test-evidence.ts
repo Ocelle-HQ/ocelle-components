@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line EqualityOperator: the comparator is the argument-less sort's own code-point order, and its relational mutants differ only on equal strings, which a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export interface TestFile {
   readonly project: string;
   readonly file: string;
@@ -112,7 +118,7 @@ export function assertionKey(value: Assertion): string {
 }
 
 function fileKeys(files: readonly TestFile[]): string[] {
-  return files.map(fileKey).sort();
+  return files.map(fileKey).sort(byCodePoint);
 }
 
 export function sameInventory(expected: readonly TestFile[], actual: readonly TestFile[]): boolean {

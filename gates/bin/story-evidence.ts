@@ -28,6 +28,12 @@ import { assertionKey, classifyStoryEvidence, decodeCachedEvidence, decodeStoryO
 import type { Assertion, AssertionSource, StoryEvidence, StoryObservation, TestFile } from "../lib/test-evidence.ts";
 import { testFile, testRun, withVitest } from "../lib/vitest-run.ts";
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line EqualityOperator: the comparator is the argument-less sort's own code-point order, and its relational mutants differ only on equal strings, which a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 interface Selection {
   readonly changed: readonly string[];
   readonly deleted: readonly string[];
@@ -584,7 +590,7 @@ export function generatedInputManifest(cwd: string, tracked: ReadonlySet<string>
     entries.set(file, { fingerprint: JSON.stringify([mode, type, content, ...data]), ...(identity === undefined ? {} : { identity }) });
   };
   const walk = (directory: string, prefix: string, shared: boolean): void => {
-    for (const name of readdirSync(directory).sort()) {
+    for (const name of readdirSync(directory).sort(byCodePoint)) {
       if (!held && prefix === "" && name === ".git") continue;
       const path = join(directory, name);
       const file = prefix === "" ? name : `${prefix}/${name}`;

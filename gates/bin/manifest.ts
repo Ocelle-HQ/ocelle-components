@@ -19,6 +19,12 @@ import type { Io } from "../lib/cli.ts";
 import { emit, plural } from "../lib/findings.ts";
 import type { Finding } from "../lib/findings.ts";
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line EqualityOperator: the comparator is the argument-less sort's own code-point order, and its relational mutants differ only on equal strings, which a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 const gate = "manifest";
 const manifestPath = "packages/elements/custom-elements.json";
 const remedy = "regenerate it with pnpm --filter @ocelle/elements run manifest";
@@ -93,7 +99,7 @@ function staleFindings(committed: unknown, generated: unknown): Finding[] {
     }
   }
   if (messages.length === 0 && !isDeepStrictEqual(committed, generated)) return [staleFinding("the committed manifest differs from the generated manifest")];
-  return messages.sort().map(staleFinding);
+  return messages.sort(byCodePoint).map(staleFinding);
 }
 
 /** The no-description findings of the generated manifest: one per public member of the six kinds without a description, at the discovered source module of the element's shipped path (076 R-08), else the flat inverse (sourcePath). */

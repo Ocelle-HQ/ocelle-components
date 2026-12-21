@@ -63,7 +63,7 @@ function list(value: unknown): Json[] {
 function sorted(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sorted);
   if (!isObject(value)) return value;
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])]));
+  return Object.fromEntries(Object.keys(value).sort(byCodePoint).map((key) => [key, sorted(value[key])]));
 }
 
 /** A member or attribute with `IconName` in its type text expanded to the union of `names`. */
