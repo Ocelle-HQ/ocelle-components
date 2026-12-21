@@ -46,7 +46,7 @@ gate's exit 0; it is skipped when the merged tree has no redaction script or the
 deliverable hygiene, then hand-off. The operator merges.
 
 **Agent profiles:** `triage-tara`, `analyst-anouk` (spec check, analysis), `planner-pim` (spec and squad fixes, op
-setup; never code), `lens-lotte`, `refuter-rik`, `verifier-vera`, `implementer-ivan`, `reviewer-renata`. Each
+setup; never code), `lens-lotte`, `architect-andy`, `refuter-rik`, `verifier-vera`, `implementer-ivan`, `reviewer-renata`. Each
 follows the matching command file, so both runners share one procedure. Read-only roles have no Edit tool.
 
 **Enforced outside the model:**
@@ -443,3 +443,17 @@ Focused native regression tests: `node --test tooling/speckit/test/phase-evidenc
 The Git-backed fixture exercises committed review evidence, stale code changes and design drift.
 Full Spec Kit native orchestration, the hosted CI suite and folding integration must be tested before
 ratifying the draft. No current mission is changed or pre-answered by these controls.
+
+## Specialist architecture review (draft workflow increment)
+
+[Architect Andy](../../.claude/agents/architect-andy.md) is activated for new full missions through the
+approved triage route; bounded ops and previously pinned missions retain their existing flow. See the
+[review procedure and evidence contract](architecture-review.md). Both runners open an architecture lens
+in the plan squad, gather a separate execution receipt before Vera's review, and gather an independent
+receipt before every Renata phase review. Architecture blockers participate in existing remediation loops;
+missing/stale records and unresolved architectural decisions cannot be passed by phase acceptance. The
+landing skill asks Andy to review the actual integrated candidate before operator handoff. No new hosted
+CI requirement or production dependency is introduced. Receipts validate structure and content binding,
+not the actual truth or authentication of an agent's claims.
+
+Focused tests: `node --test tooling/speckit/test/{design-evidence,design-evidence-integration,phase-evidence,architecture-evidence}.test.mjs`.

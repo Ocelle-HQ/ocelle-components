@@ -4,6 +4,8 @@ import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "
 import { relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { architectureRequired, architectureReview } from "./architecture-evidence.mjs";
+
 const sha = value => typeof value === "string" && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
 const requireThat = (ok, message) => { if (!ok) throw new Error(message); };
 
@@ -74,6 +76,10 @@ export function inspectPhase(p, evidence, sameContent, plantsRequired) {
   }
   check(review?.tdd_check === tdd?.status, "review and TDD verdict disagree");
   check(review?.contract_check === "pass", "contract fidelity review missing or failed");
+  if (evidence.architectureRequired) {
+    check(evidence.architecture?.ready && review?.architecture_digest === evidence.architecture?.digest,
+      "architecture review missing, stale, blocking or not bound to phase verdict");
+  }
   check(review?.mutation_check === "pass" || review?.mutation_check === "not_applicable", "mutation review missing or failed");
   check(review?.checks_check === "pass", "required check review missing or failed");
   if (plantsRequired) {
@@ -114,6 +120,7 @@ function run(mode, rawFeature, argument) {
   const phases = parsePhases(read(feature + "/tasks.md") ?? "");
   const bases = phases.map(p => record(p.phase, "base.sha")?.trim() ?? null);
   const contract = JSON.parse(read(feature + "/execution-contract.json") ?? "null");
+  const needsArchitecture=architectureRequired(contract);
   const expectedTasks = phases.flatMap(p => p.ids.map(id => ({ id, phase: p.phase })));
   requireThat(contract?.schema === "ocelle-execution-contract/v1" && Array.isArray(contract.tasks) &&
     JSON.stringify(contract.tasks.map(t => ({id:t.id,phase:t.phase}))) === JSON.stringify(expectedTasks),
@@ -161,7 +168,13 @@ function run(mode, rawFeature, argument) {
     const findings = reviewText?.split(/^## Findings\s*$/m)[1]?.split(/^## /m)[0] ?? "";
     const blocking = /^\|\s*R\d+-\d+\s*\|\s*blocking\s*\|/im.test(findings);
     const boundary = bases.slice(index + 1).find(Boolean) ?? head;
-    return inspectPhase(p, { base: bases[index], boundary, tdd, review, round, plants,
+    let architecture=null;
+    if(needsArchitecture && round) {
+      try { architecture=architectureReview(record(p.phase,"architecture-"+round+".json"),
+        {stage:"phase",round,phase:p.phase,base:bases[index],head:boundary},sameContent); }
+      catch { /* missing/invalid/stale specialist evidence cannot pass */ }
+    }
+    return inspectPhase(p, { base: bases[index], boundary, tdd, review, round, plants, architectureRequired:needsArchitecture, architecture,
       exempt: Boolean(record(p.phase, "tdd-exempt.md")?.trim()), accepted, blocking, reviewSections }, sameContent, plantsRequired);
   });
   const pending = results.filter(r => r.problems.length);

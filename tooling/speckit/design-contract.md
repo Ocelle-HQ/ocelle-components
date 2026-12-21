@@ -7,7 +7,7 @@ the spec check, plan squad, constitution, test-first story review and operator a
 ## Preparation (planner, mode=execution-prepare)
 
 Read the pinned spec, plan, research, data model, contracts, quickstart and tasks. Read the previous execution
-review and analysis if present. On the first pass create the structured contract. On later passes independently
+review, matching Architect Andy receipt (`reviews/execution/architecture-N.json`) and analysis if present. On the first pass create the structured contract. On later passes independently
 investigate findings and correct task-local issues (sequence, prerequisites, file ownership, evidence); update
 the task document and contract together. Do not change approved spec, plan, public contracts or governance.
 If remediation requires changing one of those, stop for the operator to reopen the affected design review.
@@ -20,6 +20,7 @@ use actual task and requirement IDs and actual repository-relative paths. Do not
 ```json
 {
   "schema": "ocelle-execution-contract/v1",
+  "architectureReview": "required",
   "initialFacts": ["existing-public-entry"],
   "tasks": [
     {
@@ -50,6 +51,7 @@ use actual task and requirement IDs and actual repository-relative paths. Do not
 }
 ```
 
+The architectureReview marker is mandatory for every new mission; never remove it to bypass the specialist gate.
 Include every task exactly once and in the document order, with actual phase. All FR/SC IDs must map to
 tasks, including no-change constraints via a verification task. Facts are stable IDs for conditions, not
 promises: initial facts must be true at the pinned base; later facts must have earlier producers that are
@@ -105,6 +107,8 @@ If a probe cannot be run, distinguish unavailability from a passing observation.
 structure; it cannot prove the semantics of arbitrary claims or that a model actually ran a stated command.
 Do not pass a design with unknown consequential assumptions.
 
+Read the separate, current Andy execution receipt; do not ignore or overwrite it. The gate aggregates both
+reviews, so Andy's blockers must be fixed and independently rechecked even when Vera has no additional finding.
 Review every HIGH/CRITICAL analysis finding and route it. Re-run analysis after changes; an analysis blocker
 cannot be overruled by omitting it from this report. Use route tasks for defects correctable in the approved
 design; use operator when the design itself must be reopened or a genuinely human decision is needed. Critical

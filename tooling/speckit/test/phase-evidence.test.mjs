@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parsePhases, header, inspectPhase } from "../bin/phase-evidence.mjs";
+import { architectureDigest } from "../bin/architecture-evidence.mjs";
 
 const A = "a".repeat(40), B = "b".repeat(40), C = "c".repeat(40);
 const phase = { phase:1, title:"Proof", story:"", open:0, total:1, ids:["T001"] };
@@ -58,11 +59,20 @@ test("operator acceptance cannot waive missing evidence or an open task",()=>{
   assert.notEqual(inspect(e).verdict,"accepted");
   assert.ok(inspectPhase({...phase,open:1},receipt(),equal,true).problems.includes("unfinished tasks"));
 });
+test("architecture marked phases require current matching clean specialist evidence even with operator acceptance",()=>{
+  const e=receipt();e.architectureRequired=true;
+  assert.ok(inspect(e).problems.some(x=>x.includes("architecture review")));
+  e.architecture={ready:true,digest:"a".repeat(64)};e.review.architecture_digest=e.architecture.digest;
+  assert.deepEqual(inspect(e).problems,[]);
+  e.architecture.ready=false;e.review.verdict="changes_requested";
+  e.accepted={phase:"1",accepted_round:"1",accepted_by:"human:owner",head:B};
+  assert.ok(inspect(e).problems.some(x=>x.includes("architecture review")));
+});
 test("blocking findings cannot coexist with an approved review",()=>{
   const e=receipt(); e.blocking=true;
   assert.ok(inspect(e).problems.includes("no current approval or operator acceptance"));
 });
-test("native git fixture: evidence-only commits preserve approval; source changes invalidate it",()=>{
+for(const marked of [false,true])test("native git fixture: evidence-only commits preserve approval; source changes invalidate it (architecture="+marked+")",()=>{
   const root=mkdtempSync(join(tmpdir(),"ocelle-phase-gate-"));
   const path="specs/001-fixture", review=path+"/reviews/phase-1";
   const cli=fileURLToPath(new URL("../bin/phase-evidence.mjs",import.meta.url));
@@ -74,17 +84,20 @@ test("native git fixture: evidence-only commits preserve approval; source change
     git("init","-q");git("config","user.name","Fixture");git("config","user.email","fixture@example.invalid");
     write(path+"/spec.md","# Spec\n");write(path+"/plan.md","# Plan\n");
     write(path+"/tasks.md","## Phase 1: Setup\n- [ ] T001 prove\n");
-    write(path+"/execution-contract.json",JSON.stringify({schema:"ocelle-execution-contract/v1",tasks:[{id:"T001",phase:1}]}));
+    write(path+"/execution-contract.json",JSON.stringify({schema:"ocelle-execution-contract/v1",tasks:[{id:"T001",phase:1}],...(marked?{architectureReview:"required"}:{})}));
     write(".specify/extensions/story/story-config.yml",'plants_command: "plants"\n');
     const base=commit("design");
     write(review+"/base.sha",base+"\n");write(path+"/tasks.md","## Phase 1: Setup\n- [X] T001 prove\n");
     write("src.txt","implementation\n");const head=commit("implementation");
     assert.equal(run("require-all").status,2);
     const e=receipt();e.review.base=base;e.review.head=head;e.tdd.base=base;e.tdd.head=head;e.tdd.red_commits=[{sha:base,exit_code:1}];
+    const architecture=JSON.stringify({schema:"ocelle-architecture-review/v1",reviewer:"architect-andy",complete:true,stage:"phase",round:1,phase:1,base,head,topics:["boundaries","compatibility","sequencing","graph-and-inventory","enforcement","integration"].map(id=>({id,assessment:"checked",evidence:"Synthetic control"})),findings:[]});
+    if(marked)e.review.architecture_digest=architectureDigest(architecture);
     write(review+"/tdd-check.json",JSON.stringify(e.tdd));
     write(review+"/round-1.md","---\n"+Object.entries(e.review).map(([k,v])=>k+": "+v).join("\n")+"\n---\n\n## Findings\n\nnone\n\n## Test quality\n\nproof\n\n## Contract fidelity\n\nproof\n\n## Checks run\n\nproof\n\n## Earlier findings\n\nnone\n");
     write(review+"/plants.md","- base: "+base+"\n- candidate: "+head+"\n- source: local\n- exit: 0\n");
     commit("review evidence");
+    if(marked){assert.match(run("require-all").stderr,/architecture review/);write(review+"/architecture-1.json",architecture);commit("independent specialist receipt");}
     const result=run("require-all");
     assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(run("units").stdout),[]);
     write("src.txt","unreviewed change\n");commit("unreviewed");

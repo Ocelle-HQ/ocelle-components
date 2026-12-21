@@ -18,18 +18,26 @@ the fixes; judge the result, not the fix note. **Change no artifact.**
 $ARGUMENTS
 ```
 
-No input is needed.
+For `mode=architecture-execution`, act as `architect-andy` in this independent session: read
+`.claude/agents/architect-andy.md` and follow the execution receipt procedure in
+`tooling/speckit/architecture-review.md`, commit only `reviews/execution/architecture-N.json`, then stop.
+No input is needed for plan verification. If the argument is `mode=execution`, follow the independent execution-review procedure in `tooling/speckit/design-contract.md` instead, then stop. Do not edit the design or the contract.
 
 ## Steps
 
 1. Run `.specify/extensions/squad/scripts/status.sh` and read `round` and `dir`. Read `refute.md`, the lens files,
-   the fix notes `fixes-*.md`, and the artifacts.
+   the fix notes `fixes-*.md`, and the artifacts. Run `node tooling/speckit/bin/design-evidence.mjs verify-input "$FEATURE_DIR"` with the current feature directory; use its exact input_digest and refute_digest.
 2. For each `confirmed` row of `refute.md` (forks included, judged against the chosen option): `resolved` when the
    artifacts now make the claim false and the change introduced no new contradiction; otherwise `unresolved`,
    saying what is still wrong.
 3. Write `<dir>/verify-<k>.md`, `<k>` one more than the highest existing verify:
 
    ```markdown
+   ---
+   input_digest: <verify-input input_digest>
+   refute_digest: <verify-input refute_digest>
+   ---
+
    # Squad round <R>: verify <k>
 
    | ID | Status | Reason |
@@ -37,5 +45,5 @@ No input is needed.
    | PLAN-CORRECTNESS-1-001 | resolved | plan.md § Tokens now ... |
    ```
 
-   One row per confirmed finding.
+   One row per confirmed finding. Keep the table header and separator when empty; escape literal pipes in cells.
 4. Commit only the verify file: `docs(plan): squad round <R> verify <k> — <unresolved> unresolved`, signed off.

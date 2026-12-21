@@ -4,7 +4,9 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { resolve, relative, sep } from "node:path";
-import { analysis, specCheck, planRound, executionContract, executionReview, header } from "./design-evidence-core.mjs";
+import { analysis, specCheck, planRound, executionContract, executionReview, header, planLenses } from "./design-evidence-core.mjs";
+
+import { architectureRequired, architectureReview } from "./architecture-evidence.mjs";
 
 const MAX = 64 * 1024 * 1024;
 const hash = value => createHash("sha256").update(typeof value === "string" ? value : JSON.stringify(value)).digest("hex");
@@ -109,7 +111,7 @@ function roundInputs() {
   const dir=base+"/round-"+round;
   const input=json(dir+"/input.json");
   must(input.schema==="ocelle-design-input/v1"&&input.stage==="plan"&&input.feature===feature&&input.head===read(dir+"/base.sha").trim(),"invalid round input pin");
-  const expected=round===1?["correctness","a11y-security","testability","fresh"]:["fresh"];
+  const expected=planLenses(round);
   const files=entries(dir).filter(n=>n.startsWith("lens-")&&n.endsWith(".yaml"));
   must(files.length===expected.length&&expected.every(n=>files.includes("lens-"+n+".yaml")),"incomplete or unexpected lens inventory");
   const bytes=files.map(name=>[name,read(dir+"/"+name)]);
@@ -139,8 +141,15 @@ function planStatus(final=false) {
 function executionStatus(final=false) {
   const contract=contractStatus(), a=analysisStatus(), dir=pathOf("reviews/execution"), k=latest(dir,"check-",".json");
   must(k>0,"independent execution review missing");
-  const file=dir+"/check-"+k+".json", result=executionReview(json(file),snapshot("execution"));
-  const status={...result,check:k,file,contract,analysis:a,blocking:result.blocking+a.critical+a.high,ready:result.ready&&a.critical===0&&a.high===0};
+  const file=dir+"/check-"+k+".json", current=snapshot("execution"), result=executionReview(json(file),current);
+  must(architectureRequired(json(pathOf("execution-contract.json"))),"new mission requires architectureReview policy");
+  const architectureFile=dir+"/architecture-"+k+".json";
+  const architecture=architectureReview(read(architectureFile),{stage:"execution",round:k,input_digest:current.digest});
+  must(latest(dir,"architecture-",".json")===k,"architecture and execution review rounds disagree");
+  const status={...result,check:k,file,contract,analysis:a,architecture:{...architecture,file:architectureFile},
+    blocking:result.blocking+a.critical+a.high+architecture.blocking,
+    operator_required:result.operator_required+architecture.operator_required,
+    ready:result.ready&&a.critical===0&&a.high===0&&architecture.ready};
   if(final){
     planStatus(true);
     must(status.ready,"execution design is not ready: resolve critical/high findings and operator decisions; regenerate and re-review");
@@ -163,6 +172,14 @@ function main() {
       return {round:r.round,dir:r.dir,input_digest:current.digest,refute_digest:r.refute_digest,head:current.head};
     }
     case "plan-status": return planStatus(argument==="--final");
+    case "architecture-input": {
+      const current=snapshot("execution"), dir=pathOf("reviews/execution"), round=latest(dir,"check-",".json")+1;
+      must(architectureRequired(json(pathOf("execution-contract.json"))),"new mission requires architectureReview policy");
+      const file=dir+"/architecture-"+round+".json";
+      const reused=existsSync(resolve(root,file));
+      if(reused)architectureReview(read(file),{stage:"execution",round,input_digest:current.digest});
+      return {stage:"execution",round,head:current.head,input_digest:current.digest,file,reused};
+    }
     case "execution-status": return executionStatus(argument==="--final");
     case "entry": {
       if(feature.startsWith("ops/"))return {applicable:false,reason:"bounded op; existing op approval applies"};

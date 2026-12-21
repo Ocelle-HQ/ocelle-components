@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-sdd"
   name: "Ocelle SDD Cycle with Spec Check, Plan Squad and Story Reviews"
-  version: "1.4.0"
+  version: "1.5.0"
   author: "Ocelle-HQ"
   description: "specify → spec check → plan → adversarial plan squad → tasks → analyze, with operator gates, then implementation by user story with review and fix rounds"
 
@@ -86,6 +86,22 @@ steps:
         run: ".specify/extensions/squad/scripts/analysis-status.sh"
         output_format: json
 
+      - id: architecture-execution-input
+        type: shell
+        run: "bash tooling/speckit/bin/architecture-check.sh execution-input"
+        output_format: json
+
+      - id: architecture-execution-review
+        command: speckit.squad.verify
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "mode=architecture-execution"
+
+      - id: architecture-execution-scope
+        type: shell
+        run: "tooling/speckit/bin/scope-check.sh architecture-execution {{ steps.architecture-execution-input.output.data.head }}"
+        output_format: json
+
       - id: execution-review
         command: speckit.squad.verify
         integration: "{{ inputs.integration }}"
@@ -105,7 +121,7 @@ steps:
   # No task approval is offered until the current evidence and contract are complete.
   - id: review-tasks
     type: gate
-    message: "Review tasks.md, execution-contract.json and {{ steps.design-ready.output.data.file }}. Deterministic contract and independent review are current; zero critical/high blockers and no unresolved operator decisions. Approve this design or reject. Each phase becomes one implement-review-fix unit."
+    message: "Review tasks.md, execution-contract.json and {{ steps.design-ready.output.data.file }}. Deterministic contract and independent Vera/Andy reviews are current; zero critical/high blockers and no unresolved operator decisions. Approve this design or reject. Each phase becomes one implement-review-fix unit."
     options: [approve, reject]
     on_reject: abort
 

@@ -2,9 +2,9 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-plan-squad"
   name: "Adversarial Plan Squad"
-  version: "1.1.0"
+  version: "1.2.0"
   author: "Ocelle-HQ"
-  description: "Adversarial review of spec and plan after the plan phase: four lenses in parallel, refute, operator forks, fix and verify; then fresh-eyes rounds on the fixes until one confirms nothing (at most three rounds)"
+  description: "Adversarial review of spec and plan after the plan phase: five lenses in parallel (including architecture), refute, operator forks, fix and verify; then fresh-eyes and architecture rounds on the fixes until one confirms nothing (at most three rounds)"
 
 requires:
   speckit_version: ">=1.2.5"
@@ -17,7 +17,7 @@ inputs:
     default: "auto"
 
 steps:
-  # Round 1 runs every lens; rounds 2 and 3 run fresh eyes on the fixed artifacts. A round that
+  # Round 1 runs every lens; rounds 2 and 3 run fresh eyes and architecture on the fixed artifacts. A round that
   # confirms nothing ends the squad.
   - id: squad-rounds
     type: do-while

@@ -35,17 +35,19 @@ test("design evidence survives record commits, rejects missing/stale records and
 
     const p=run("snapshot","plan"),round="reviews/plan/round-1/";
     json(round+"input.json",p);put(round+"base.sha",p.head+"\n");commit("open round");
-    const names=["correctness","a11y-security","testability","fresh"];
+    const names=["correctness","a11y-security","testability","fresh","architecture"];
     for(const lens of names.slice(0,3))json(round+"lens-"+lens+".yaml",{schema:"review-findings/v1",complete:true,phase:"plan",round:1,lens,input_digest:p.digest,findings:[]});
     assert.match(run("round-input",undefined,false),/lens inventory/);
     json(round+"lens-fresh.yaml",{schema:"review-findings/v1",complete:true,phase:"plan",round:1,lens:"fresh",input_digest:p.digest,findings:[]});
+    assert.match(run("round-input",undefined,false),/lens inventory/);
+    json(round+"lens-architecture.yaml",{schema:"review-findings/v1",complete:true,phase:"plan",round:1,lens:"architecture",reviewer:"architect-andy",input_digest:p.digest,findings:[]});
     const pins=run("round-input");
     put(round+"refute.md","---\ninput_digest: "+pins.input_digest+"\nlens_digest: "+pins.lens_digest+"\n---\n\n| ID | Verdict | Kind | Decision | Reason |\n|----|----|----|----|----|\n");
     commit("complete clean round");
     assert.equal(run("plan-status","--final").ready,true);
 
     put("tasks.md","## Phase 1: Setup\n- [ ] T001 Prepare adapter\n## Phase 2: Work\n- [ ] T002 Relocate module\n");
-    const contract={schema:"ocelle-execution-contract/v1",initialFacts:["old-entry"],tasks:[
+    const contract={schema:"ocelle-execution-contract/v1",architectureReview:"required",initialFacts:["old-entry"],tasks:[
       {id:"T001",phase:1,dependsOn:[],requires:["old-entry"],establishes:["adapter"],invalidates:[],covers:["FR-001"],writes:["src/adapter.js"]},
       {id:"T002",phase:2,dependsOn:["T001"],requires:["adapter"],establishes:["new-location"],invalidates:[],covers:["SC-001"],writes:["src/module.js"]}
     ],checkpoints:[
@@ -62,6 +64,19 @@ test("design evidence survives record commits, rejects missing/stale records and
     const e=run("snapshot","execution");
     json("reviews/execution/check-1.json",{schema:"ocelle-execution-review/v1",complete:true,input_digest:e.digest,head:e.head,topics:["sequencing","compatibility","integration","architecture","verification","repository-drift"].map(id=>({id,assessment:"checked",evidence:"Synthetic control; not production evidence."})),findings:[]});
     commit("independent review");
+    assert.match(run("execution-status","--final",false),/architecture-1.json/);
+    const arch={schema:"ocelle-architecture-review/v1",reviewer:"architect-andy",complete:true,stage:"execution",round:1,
+      input_digest:e.digest,head:e.head,topics:["boundaries","compatibility","sequencing","graph-and-inventory","enforcement","integration"].map(id=>({id,assessment:"checked",evidence:"Synthetic control; not production evidence."})),
+      findings:[{id:"ARCH-001",severity:"blocking",route:"remediate",claim:"Bad boundary",evidence:"fixture",remedy:"Correct it"}]};
+    json("reviews/execution/architecture-1.json",arch);commit("blocking architecture evidence");
+    assert.equal(run("execution-status").blocking,1);
+    assert.match(run("execution-status","--final",false),/not ready/);
+    // A subsequent pass independently rechecks both reports, preserving the previous record.
+    const next=run("architecture-input");assert.equal(next.round,2);assert.equal(next.reused,false);
+    json("reviews/execution/architecture-2.json",{...arch,round:2,findings:[]});commit("clean architecture evidence");
+    assert.equal(run("architecture-input").reused,true);
+    const prior=JSON.parse(execFileSync("git",["show","HEAD:"+feature+"/reviews/execution/check-1.json"],{cwd:root,encoding:"utf8"}));
+    json("reviews/execution/check-2.json",prior);commit("second independent review");
     assert.equal(run("execution-status","--final").ready,true);
     assert.equal(run("entry").applicable,true);
     git("commit","--allow-empty","-qm","same tree, different commit identity");

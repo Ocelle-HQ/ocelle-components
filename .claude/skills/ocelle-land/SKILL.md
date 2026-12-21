@@ -33,10 +33,10 @@ $ARGUMENTS
 3. **Every commit is signed off** (`git commit -s`, the Sign-off check, FR-023) and ends with the attribution
    trailers the harness gives you. Commit subjects are conventional (`<type>(landing): …` for landing folds).
 4. **Delegate roles to their agent profiles** (`.claude/agents/`): code to `implementer-ivan`, spec and plan changes
-   to `planner-pim`, triage to `triage-tara`, reviews to `reviewer-renata`. Before each delegation make sure
+   to `planner-pim`, triage to `triage-tara`, reviews to `reviewer-renata`, independent architecture to `architect-andy`. Before each delegation make sure
    `git status --porcelain` is empty and note `BASE=$(git rev-parse HEAD)`. After it run
    `tooling/speckit/bin/scope-check.sh <role> "$BASE"` as a conditional (roles: `implement`, `planner`, `triage`,
-   `review`, `landing`). Exit 1 reports paths outside scope in JSON. Exit 2 means the check could not run.
+   `review`, `landing`, `architecture-phase`, `architecture-landing`). Exit 1 reports paths outside scope in JSON. Exit 2 means the check could not run.
    Profiles never push, merge or touch GitHub. If a profile was refused an action and asks you to do it,
    do not: tell the operator.
 5. **Outward actions need the operator's yes** unless this session already authorized exactly that action: a push,
@@ -135,7 +135,7 @@ surface, gate or contract change, as opposed to a mechanical chore: a pin bump, 
 5. **Folds, test first.**
    - **Mission or op PR**: a finding to fix becomes an operator round on the phase it belongs to (rule 9). Then the
      planner adds the task, and `implementer-ivan` follows `speckit-story-fix` (red under `red.sh N fix-M`, then
-     green). Then `$S/tdd-check.sh N`, a `reviewer-renata` round on the phase, and `verdict.sh`. Behaviour-neutral
+     green). For a marked architecture mission, delegate a fresh Andy phase review (`mode=architecture phase=N`, scope `architecture-phase`) before TDD replay and validate `bash tooling/speckit/bin/architecture-check.sh phase-status N`. Then `$S/tdd-check.sh N`, a `reviewer-renata` round on the phase, and `verdict.sh`. Behaviour-neutral
      coverage fixes may show the test can fail with hand-applied mutants instead of a red commit, as phase 3 round 6
      of mission 001 accepted. The reviewer decides.
    - **Contributor or chore PR**: one fold commit per remediation, delegated to `implementer-ivan`, each with a
@@ -285,13 +285,24 @@ when the change is its own record.
 
    Show the entries and proposals in one multiple-choice question: write all; write them with the edits the
    operator gives; or skip. Commit what is written alone as `docs(retro): <mission> retrospective`, signed off.
-3. Post a remediation summary on the PR (with the operator's yes):
+3. **Final architecture review (marked new missions only).** Run
+   `node tooling/speckit/bin/architecture-evidence.mjs required "$FEATURE_DIR"`. If applicable, after the
+   actual main merge, redaction, hygiene and retrospective, delegate `mode=architecture-landing` to
+   `architect-andy` (scope `architecture-landing`). Provide the candidate and approved contracts, no
+   prior review conclusion. Require `node tooling/speckit/bin/architecture-evidence.mjs landing-status "$FEATURE_DIR"`
+   to return `ready: true`. Any blocking finding stops handoff: route technical fixes through step 2.5
+   with the operator's approval, reopen the design when required, and obtain a fresh Andy receipt on the
+   integrated candidate. Push the receipt with the operator's yes and verify final candidate CI as in step 4.1.
+   Recheck landing-status immediately before handoff; repeat the independent check if candidate content or main
+   pin changed. Do not backfill Andy on legacy/pinned missions. No suppressions or operator phase acceptance can
+   stand in for the architecture receipt.
+4. Post a remediation summary on the PR (with the operator's yes):
    - the triage call;
    - each red and its bin;
    - each fold, with its commit and review round;
    - the second-opinion verdict and its open notes;
    - the operator's open items from `verification.md`.
-4. Ask the operator, multiple choice: mark the PR ready for review (if it is a draft), request a reviewer, or leave
+5. Ask the operator, multiple choice: mark the PR ready for review (if it is a draft), request a reviewer, or leave
    it as it is. **Stop there. The operator merges.**
 
 ## 5. After the operator merges

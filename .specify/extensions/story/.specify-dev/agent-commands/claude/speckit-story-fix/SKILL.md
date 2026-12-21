@@ -25,6 +25,9 @@ The input names the phase: `phase=<N>` or a bare number. If it names none, stop 
 1. Run `.specify/extensions/story/scripts/verdict.sh <N>` and read `round`, `verdict` and `file`. If the verdict is
    not `changes_requested`, report that and stop without a change.
 2. Read the review file, `tdd-check.json`, `spec.md`, `plan.md`, `tasks.md` and `.specify/memory/constitution.md`.
+   When the execution contract has `architectureReview: required`, also read the current round's
+   `architecture-<k>.json`. Resolve all its blocking findings through the corresponding Renata rows; do not
+   modify Andy's record, change the approved architecture or treat a decision-required finding as implementable.
 3. **Red for behaviour defects.** For each blocking finding that the code behaves wrongly (a missing scenario, a
    wrong event, a broken keyboard path), first write tests that fail because of the defect. Commit them alone
    (`test(<feature>): phase <N> review round <k> red`, signed off), then run

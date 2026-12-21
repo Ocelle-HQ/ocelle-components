@@ -18,6 +18,9 @@ the fixes; judge the result, not the fix note. **Change no artifact.**
 $ARGUMENTS
 ```
 
+For `mode=architecture-execution`, act as `architect-andy` in this independent session: read
+`.claude/agents/architect-andy.md` and follow the execution receipt procedure in
+`tooling/speckit/architecture-review.md`, commit only `reviews/execution/architecture-N.json`, then stop.
 No input is needed for plan verification. If the argument is `mode=execution`, follow the independent execution-review procedure in `tooling/speckit/design-contract.md` instead, then stop. Do not edit the design or the contract.
 
 ## Steps

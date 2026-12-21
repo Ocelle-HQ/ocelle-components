@@ -20,7 +20,9 @@ commit:** the refuter commits the round.
 $ARGUMENTS
 ```
 
-`lens=<name>`, one of `correctness`, `a11y-security`, `testability`, `fresh`. Any other value: stop with an error.
+`lens=<name>`, one of `correctness`, `a11y-security`, `testability`, `fresh`, `architecture`. Any other value: stop with an error.
+For `lens=architecture`, act as `architect-andy` in this fresh session: read `.claude/agents/architect-andy.md`
+and `tooling/speckit/architecture-review.md` and apply the six architecture topics. The other lenses remain Lotte.
 
 ## Steps
 
@@ -41,6 +43,9 @@ $ARGUMENTS
    - **testability:** every requirement can be tested red-first by a test that can fail (Principle VIII); the
      planned tests assert observable behaviour; nothing in the plan invites vacuous tests (mocking the unit,
      snapshot-only, untestable visual claims); every new gate has a plant; mutation testing can reach the code.
+   - **architecture:** inspect the actual governing architecture, ownership, dependency direction, compatibility,
+     graph/validator completeness, sequencing, enforcement and integration using Andy's six topics; do not
+     infer conformity from tests or diagrams alone. For later rounds recheck the fixes and regressions.
    - **fresh:** no assigned lens. Assume the other lenses missed something and find it: a wrong assumption, a
      state nobody covered, a cheaper design, a requirement that will not survive contact with a consumer. In
      later rounds, attack the fixes of the round before.
@@ -68,6 +73,7 @@ $ARGUMENTS
    ```
 
 
+   For `architecture` include the extra field `"reviewer": "architect-andy"` in the JSON.
    Use the actual round and lens in every ID, severity 1–4, and ordinary JSON encoding (JSON.stringify-compatible). A second valid technical solution does not itself require an operator fork. An empty `findings: []` is a valid result. Set `complete: true` only when you finished the whole lens.
 
 ## Report

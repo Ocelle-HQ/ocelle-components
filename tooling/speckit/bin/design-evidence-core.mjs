@@ -112,15 +112,18 @@ function specCheck(text,number,snapshot) {
   return {check:number,verdict,blocking,operator_questions};
 }
 
+export function planLenses(round) { return round === 1 ? ["correctness","a11y-security","testability","fresh","architecture"] : ["fresh","architecture"]; }
+
 function planRound(input) {
   const r=integer(input.round,"round");insist(r>0,"round: missing");
-  const expected=r===1?["correctness","a11y-security","testability","fresh"]:["fresh"];
+  const expected=planLenses(r);
   exactSet(input.expected,expected,"round expected lenses");
   hex(input.input.digest,64,"round input digest");hex(input.current.digest,64,"current digest");
   exactSet(Object.keys(obj(input.lenses,"lenses")),expected,"lens inventory");
   const found=new Map();
   for(const name of expected){
     const lens=obj(input.lenses[name],name);
+    if(name==="architecture")insist(lens.reviewer==="architect-andy","architecture lens reviewer missing");
     insist(lens.schema==="review-findings/v1"&&lens.complete===true,`${name}: incomplete or invalid lens`);
     insist(lens.phase==="plan"&&lens.round===r&&lens.lens===name&&lens.input_digest===input.input.digest,`${name}: stale or mismatched lens`);
     for(const f of arr(lens.findings,`${name} findings`)){

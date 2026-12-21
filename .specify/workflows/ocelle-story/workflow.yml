@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-story"
   name: "One Phase: Implement, Review, Fix"
-  version: "1.2.0"
+  version: "1.3.0"
   author: "Ocelle-HQ"
   description: "Implements one tasks.md phase test-first, then runs red/green-checked review and fix rounds in batches of three; after each batch without approval the operator chooses more rounds, accept or stop"
 
@@ -46,6 +46,11 @@ steps:
     input:
       args: "phase={{ inputs.phase }}"
 
+  - id: architecture-required
+    type: shell
+    run: "bash tooling/speckit/bin/architecture-check.sh required"
+    output_format: json
+
   # Batches of up to three review rounds. After a batch that ends without approval, the operator
   # picks: more-rounds (another batch), accept (recorded) or reject (stop the run).
   - id: batches
@@ -60,6 +65,31 @@ steps:
         condition: "{{ steps.verdict.output.data.verdict == 'changes_requested' }}"
         max_iterations: 3
         steps:
+          - id: architecture-if-required
+            type: if
+            condition: "{{ steps.architecture-required.output.data.applicable == true }}"
+            then:
+              - id: architecture-input
+                type: shell
+                run: "bash tooling/speckit/bin/architecture-check.sh phase-input {{ inputs.phase }}"
+                output_format: json
+
+              - id: architecture-review
+                command: speckit.story.review
+                integration: "{{ inputs.integration }}"
+                input:
+                  args: "mode=architecture phase={{ inputs.phase }}"
+
+              - id: architecture-scope
+                type: shell
+                run: "tooling/speckit/bin/scope-check.sh architecture-phase {{ steps.architecture-input.output.data.head }}"
+                output_format: json
+
+              - id: architecture-status
+                type: shell
+                run: "bash tooling/speckit/bin/architecture-check.sh phase-status {{ inputs.phase }}"
+                output_format: json
+
           # Independent red/green check in clean worktrees; the review treats a failure as blocking.
           - id: tdd-check
             type: shell

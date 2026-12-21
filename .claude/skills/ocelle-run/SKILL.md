@@ -30,7 +30,10 @@ Issue numbers start new work at step 1. `resume` continues existing work (see "R
    | triage | `triage-tara` | `triage` |
    | spec check, analysis after tasks | `analyst-anouk` | `spec-check`, `analyze` |
    | spec fix, squad fix, op setup | `planner-pim` | `planner` |
-   | lens (one call per lens) | `lens-lotte` | `lens` |
+   | lens (one call per non-architecture lens) | `lens-lotte` | `lens` |
+   | architecture plan lens | `architect-andy` | `lens` |
+   | architecture execution review | `architect-andy` | `architecture-execution` |
+   | architecture phase review | `architect-andy` | `architecture-phase` |
    | refute | `refuter-rik` | `refute` |
    | verify | `verifier-vera` | `verify` |
    | execution preparation | `planner-pim` | `execution-prepare` |
@@ -96,8 +99,8 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
 3. **Plan.** Run `$Q/spec-status.sh` on the current spec; missing or stale report stops. Fold the approved spec stage first. Run `/speckit-plan` with the spec prompt.
 4. **Plan squad**, rounds while the last round confirmed something and the operator did not accept, three at most:
    1. `$Q/round.sh` opens the round and lists its lenses.
-   2. Delegate one `lens-lotte` call per lens **in a single message, in parallel** (`lens=<name>`). When all are back,
-      scope `lens`.
+   2. Delegate one `lens-lotte` call per non-architecture lens and `architect-andy` for `lens=architecture`
+      **in a single message, in parallel** (`lens=<name>`). When all are back, scope `lens`.
    3. Delegate "refute" to `refuter-rik`; scope `refute`; run `$Q/status.sh`.
    4. **Gate "forks"** while `undecided > 0`: for each undecided fork in `refute.md`, show its options from the
       Reason column and ask the operator to choose. Write each chosen letter into that row's Decision column and
@@ -113,7 +116,8 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
      structured contract; later passes may correct tasks and contract only. Approved spec/plan changes require
      reopening the relevant design gate, never silent edits.
    - Delegate analysis to `analyst-anouk`; scope `analyze`; run `$Q/analysis-status.sh`.
-   - Delegate `mode=execution` to `verifier-vera` in a fresh session; scope `execution-review`; run
+   - Delegate `mode=architecture-execution` to `architect-andy` in a fresh session; scope `architecture-execution`.
+     Require the next architecture receipt, then delegate `mode=execution` to `verifier-vera` in a fresh session; scope `execution-review`; run
      `$Q/execution-status.sh`. Continue on blocking findings only if no operator decision is required.
    - Missing/stale/malformed evidence, an operator decision, or blockers after the cap: stop and show the records.
 7. Run `$Q/execution-status.sh --final`. **Gate "tasks"**: show the contract and independent review,
@@ -145,6 +149,11 @@ Run `$Q/entry.sh` before `$S/units.sh`. For a fresh mission this requires the cu
    writes with the peer owner. Continue unrelated assignments. Delegate "implement phase N" to
    `implementer-ivan`. Scope `implement`.
 2. Batches of up to three rounds, five batches at most:
+   - Run `bash tooling/speckit/bin/architecture-check.sh required`. If `applicable` is true, delegate
+     `mode=architecture phase=N` to `architect-andy` in a fresh session, scope `architecture-phase`, then
+     run `bash tooling/speckit/bin/architecture-check.sh phase-status N`. Missing/stale evidence or an
+     operator-route finding stops; other blockers enter Renata's review/fix loop below. Never skip Andy
+     on a marked mission or ask Ivan to write the specialist receipt.
    - `$S/tdd-check.sh N` (it writes `tdd-check.json`; do not interpret it beyond reporting it);
    - delegate "review phase N" to `reviewer-renata`; scope `review`; run `$S/verdict.sh N`;
    - `changes_requested`: delegate "fix phase N" to `implementer-ivan` (scope `implement`) and start the next round;

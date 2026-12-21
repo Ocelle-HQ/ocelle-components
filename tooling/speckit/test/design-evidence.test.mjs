@@ -22,8 +22,8 @@ const contract = () => ({
 const snapshot = {digest,head};
 const analysisText = (fields="", rows="") => "---\nanalyzed_at: 2026-01-01T00:00:00Z\nhead: "+head+"\ninput_digest: "+digest+"\ncritical: 0\nhigh: 0\nmedium: 0\nlow: 0\ncoverage: 100\n"+fields+"---\n\n| ID | Category | Severity | Location(s) | Summary | Recommendation |\n|----|----|----|----|----|----|\n"+rows+"\n";
 const specText = (verdict="clean",rows="") => "---\ncheck: 1\nverdict: "+verdict+"\ninput_digest: "+digest+"\n---\n\n| ID | Severity | Where | Finding | Fix |\n|----|----|----|----|----|\n"+rows+"\n";
-const lenses = ["correctness","a11y-security","testability","fresh"];
-const lens = (name, findings=[]) => ({schema:"review-findings/v1",complete:true,phase:"plan",round:1,lens:name,input_digest:digest,findings});
+const lenses = ["correctness","a11y-security","testability","fresh","architecture"];
+const lens = (name, findings=[]) => ({schema:"review-findings/v1",complete:true,phase:"plan",round:1,lens:name,input_digest:digest,findings,...(name==="architecture"?{reviewer:"architect-andy"}:{})});
 const finding = {id:"PLAN-CORRECTNESS-1-001",severity:3,title:"A compatibility gap",evidence:[{artifact:"plan.md",code:"src/module.js"}],claim:"Missing precondition.",remedies:["Add the precondition."]};
 const table = (rows="") => "| ID | Verdict | Kind | Decision | Reason |\n|----|----|----|----|----|\n"+rows+"\n";
 const verify = (rows="", d=digest) => "---\ninput_digest: "+d+"\n---\n\n| ID | Status | Reason |\n|----|----|----|\n"+rows+"\n";
@@ -58,6 +58,8 @@ test("squad: all required completed lenses and dispositions are mandatory",()=>{
   assert.throws(()=>planRound(a),/lens inventory/);
   const b=round();b.lenses.fresh.complete=false;
   assert.throws(()=>planRound(b),/incomplete/);
+  const d=round();delete d.lenses.architecture;assert.throws(()=>planRound(d),/lens inventory/);
+  const e=round();e.lenses.architecture.reviewer="lens-lotte";assert.throws(()=>planRound(e),/architecture lens reviewer/);
   const c=round();c.lenses.correctness.findings=[finding];
   assert.throws(()=>planRound(c),/disposition/);
   c.refute=table("| PLAN-CORRECTNESS-1-001 | confirmed | fix | - | Proven |");
