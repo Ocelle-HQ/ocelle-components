@@ -1,8 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { commands } from "vitest/browser";
+import { describe, expect, it } from "vitest";
 import "../ocelle-icon/ocelle-icon.ts";
 import "./ocelle-pill-tag.ts";
-import { inProcessDriver } from "../../../../test/in-process.ts";
+import { inProcessSuite } from "../../../../test/suite.ts";
 import { severe } from "../../../../test/scenarios/button.ts";
 import { pillInteractiveScenarios, pillInteractiveSinkScenarios } from "../../../../test/scenarios/pill-tag-interactive.ts";
 
@@ -14,16 +13,7 @@ import { pillInteractiveScenarios, pillInteractiveSinkScenarios } from "../../..
 // a 1280 × 800 viewport, with no forced colours and no reduced motion (reset after each body; in-process tests share
 // one page). The same shared bodies run on the built browser build on the strict-CSP fixture in
 // test/browser/pill-tag-interactive.test.ts, with the link bodies on real navigation there.
-const driver = inProcessDriver();
-
-beforeEach(async () => {
-  await driver.viewport(1280, 800);
-});
-
-afterEach(async () => {
-  await commands.emulateForcedColors("none");
-  await commands.emulateReducedMotion("no-preference");
-});
+const driver = inProcessSuite();
 
 describe("ocelle-pill-tag, interactive, in process (US4)", { timeout: 120_000 }, () => {
   it.each([...pillInteractiveScenarios, ...pillInteractiveSinkScenarios])("$name", async ({ run, expected }) => {

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import "./ocelle-evidence-chain.ts";
 import { inProcessDriver } from "../../../../test/in-process.ts";
 import { evidenceChainScenarios } from "../../../../test/scenarios/evidence-chain.ts";
+import { recordLoopErrors } from "../../../../test/suite.ts";
 
 // `ocelle-evidence-chain` and `ocelle-evidence-step`, in process on the element source (019 US3; contracts/checks.md
 // § Harnesses; tasks.md T057): the shared bodies of scenarios/evidence-chain.ts (T055, T056) on the in-process driver,
@@ -32,16 +33,7 @@ function lineEnds(): string {
 
 describe("no ResizeObserver loop error (019 R-12, PLAN-TESTABILITY-1-007; T057)", () => {
   it("around 1280 → 600 → 320 px and back, a step's text changed, a step added and then hidden, the line ends change at each step and no ResizeObserver loop error reaches a window error event or a console.error call, which the recorder sees when the test dispatches one", async () => {
-    const recorded: string[] = [];
-    const onError = (event: ErrorEvent): void => {
-      recorded.push(`error: ${event.message}`);
-    };
-    const original = console.error;
-    console.error = (...args: unknown[]): void => {
-      recorded.push(`console.error: ${args.map(String).join(" ")}`);
-      original(...args);
-    };
-    window.addEventListener("error", onError, true);
+    const recorder = recordLoopErrors();
     try {
       window.dispatchEvent(new ErrorEvent("error", { message: "ResizeObserver loop (synthetic, dispatched by the test)" }));
       await driver.viewport(1280, 800);
@@ -66,12 +58,11 @@ describe("no ResizeObserver loop error (019 R-12, PLAN-TESTABILITY-1-007; T057)"
       expect({
         changed: { narrow: ends["at 320"] !== ends.wide, back: ends["at 1280"] === ends.wide, text: ends.text !== ends["at 320"], added: ends.added !== ends.text, hidden: ends.hidden === ends.text },
         wide: ends.wide,
-        synthetic: recorded.some((each) => each.includes("ResizeObserver loop (synthetic")),
-        loopErrors: recorded.filter((each) => each.includes("ResizeObserver loop") && !each.includes("synthetic")),
+        synthetic: recorder.recorded.some((each) => each.includes("ResizeObserver loop (synthetic")),
+        loopErrors: recorder.recorded.filter((each) => each.includes("ResizeObserver loop") && !each.includes("synthetic")),
       }).toEqual({ changed: { narrow: true, back: true, text: true, added: true, hidden: true }, wide: "5", synthetic: true, loopErrors: [] });
     } finally {
-      window.removeEventListener("error", onError, true);
-      console.error = original;
+      recorder.stop();
     }
   });
 });

@@ -7,6 +7,7 @@ import { OcelleSegmentedChoice } from "./ocelle-segmented-choice.ts";
 import { inProcessDriver } from "../../../../test/in-process.ts";
 import { segmentedChoiceScenarios } from "../../../../test/scenarios/segmented-choice.ts";
 import type { InPage } from "../../../../test/scenarios/driver.ts";
+import { axeInternalsRole } from "../../../../test/suite.ts";
 
 // User Story 3's browser scenarios for `ocelle-segmented-choice` and `ocelle-segment`, in process on the element source
 // (014 research.md R-11, T063): every shared body of scenarios/segmented-choice.ts on the in-process driver, each with no
@@ -37,16 +38,11 @@ describe("ocelle-segmented-choice and ocelle-segment, in process (US3)", () => {
     await driver.mount('<ocelle-segmented-choice id="sc" label="Lane filter" value="mine"><ocelle-segment value="all">All</ocelle-segment><ocelle-segment value="mine">Mine</ocelle-segment><ocelle-segment value="done" disabled>Done</ocelle-segment></ocelle-segmented-choice>');
     const rules = ["aria-allowed-attr", "aria-allowed-role", "aria-valid-attr-value", "aria-required-parent", "aria-toggle-field-name", "button-name", "color-contrast"];
     const results = await axe.run(document.body, { runOnly: { type: "rule", values: rules } });
-    const axeRole = (selector: string): unknown => {
-      const element = document.querySelector(selector);
-      const key = element === null ? undefined : Object.getOwnPropertySymbols(element).find((symbol) => symbol.description === "internals");
-      return key === undefined ? "no internals" : ((element as unknown as Record<symbol, ElementInternals>)[key]?.role ?? null);
-    };
     expect({
       violations: results.violations.map((violation) => violation.id),
       incomplete: results.incomplete.map((each) => each.id),
       allowedAttr: results.passes.some((pass) => pass.id === "aria-allowed-attr"),
-      axeRoles: [axeRole("#sc"), axeRole("#sc > ocelle-segment")],
+      axeRoles: [axeInternalsRole("#sc"), axeInternalsRole("#sc > ocelle-segment")],
     }).toEqual({ violations: [], incomplete: [], allowedAttr: true, axeRoles: ["toolbar", "button"] });
   });
 

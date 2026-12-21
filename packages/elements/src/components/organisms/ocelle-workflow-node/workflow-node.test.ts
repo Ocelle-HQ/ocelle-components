@@ -45,6 +45,25 @@ afterEach(async () => {
   await commands.emulateForcedColors("none");
 });
 
+/** Mounts the empty host with the workflow nodes and applies the requested color mode to the document. */
+async function mountInColorMode(mode: "light" | "dark" | "forced"): Promise<void> {
+  await driver.mount("");
+  await mountWorkflowNodes();
+  document.documentElement.dataset.theme = mode === "dark" ? "dark" : "light";
+  await commands.emulateForcedColors(mode === "forced" ? "active" : "none");
+}
+
+/** Snapshots the document's adopted style sheets and theme and returns the function that restores them. */
+function snapshotDocumentChrome(): () => void {
+  const sheets = [...document.adoptedStyleSheets];
+  const theme = document.documentElement.dataset.theme;
+  return () => {
+    document.adoptedStyleSheets = sheets;
+    if (theme === undefined) delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = theme;
+  };
+}
+
 describe("ocelle-workflow-node selection in process", () => {
   it("renders one native action with the supplied title, kind, role and ordered outcomes for each step", async () => {
     await mountWorkflowNodes();
@@ -164,10 +183,7 @@ describe("ocelle-workflow-node selection in process", () => {
   });
 
   it.each(["light", "dark", "forced"] as const)("keeps the actual native target large and the %s boundary, text and focus visible", async (mode) => {
-    await driver.mount("");
-    await mountWorkflowNodes();
-    document.documentElement.dataset.theme = mode === "dark" ? "dark" : "light";
-    await commands.emulateForcedColors(mode === "forced" ? "active" : "none");
+    await mountInColorMode(mode);
     document.getElementById("before")?.focus();
     await commands.press("Tab");
     const paint = workflowPaint();
@@ -181,15 +197,7 @@ describe("ocelle-workflow-node selection in process", () => {
 });
 
 describe("ocelle-workflow-node navigation and accessible context in process", () => {
-  beforeEach(() => {
-    const sheets = [...document.adoptedStyleSheets];
-    const theme = document.documentElement.dataset.theme;
-    return () => {
-      document.adoptedStyleSheets = sheets;
-      if (theme === undefined) delete document.documentElement.dataset.theme;
-      else document.documentElement.dataset.theme = theme;
-    };
-  });
+  beforeEach(snapshotDocumentChrome);
 
   it("keeps one native action available while the host excludes and restores it in both Tab directions", async () => {
     await mountWorkflowNodes();
@@ -219,10 +227,7 @@ describe("ocelle-workflow-node navigation and accessible context in process", ()
   });
 
   it.each(["light", "dark", "forced"] as const)("exposes the combined states and full narrow labels with %s focus and contrast", async (mode) => {
-    await driver.mount("");
-    await mountWorkflowNodes();
-    document.documentElement.dataset.theme = mode === "dark" ? "dark" : "light";
-    await commands.emulateForcedColors(mode === "forced" ? "active" : "none");
+    await mountInColorMode(mode);
     expect(await updateWorkflowStates("defaults")).toEqual({ waiting: false, invalid: false, attributes: [false, false] });
     await makeLongWorkflowStep(longWorkflowStep);
     expect(await updateWorkflowStates("combine")).toEqual({ waiting: true, invalid: true, attributes: [true, true] });
@@ -352,14 +357,9 @@ describe("ocelle-workflow-node navigation and accessible context in process", ()
 
 describe("ocelle-workflow-node recorded run inspection in process", () => {
   beforeEach(async () => {
-    const sheets = [...document.adoptedStyleSheets];
-    const theme = document.documentElement.dataset.theme;
+    const restore = snapshotDocumentChrome();
     await driver.mount("");
-    return () => {
-      document.adoptedStyleSheets = sheets;
-      if (theme === undefined) delete document.documentElement.dataset.theme;
-      else document.documentElement.dataset.theme = theme;
-    };
+    return restore;
   });
 
   it("reads the recorded status outside the action and requests selection without changing the host's record", async () => {
@@ -496,14 +496,9 @@ async function changeCardAttribute(node: WorkflowNode, name: string, value: stri
 
 describe("ocelle-workflow-node compact presentation in process", () => {
   beforeEach(async () => {
-    const sheets = [...document.adoptedStyleSheets];
-    const theme = document.documentElement.dataset.theme;
+    const restore = snapshotDocumentChrome();
     await driver.mount("");
-    return () => {
-      document.adoptedStyleSheets = sheets;
-      if (theme === undefined) delete document.documentElement.dataset.theme;
-      else document.documentElement.dataset.theme = theme;
-    };
+    return restore;
   });
 
   it("routes trusted pointer and key gestures across the whole narrow painted card to the stable ID after rename", async () => {

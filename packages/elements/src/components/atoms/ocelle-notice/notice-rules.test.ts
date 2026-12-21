@@ -61,6 +61,13 @@ async function holding(attributes: string, text: string): Promise<OcelleNotice> 
   return inserted;
 }
 
+/** Ends the task, advances the fake clock by `ms`, and asserts the inserted notice's live-region state. */
+async function afterWait(inserted: OcelleNotice, ms: number, expected: { readonly live: string; readonly copy: string }): Promise<void> {
+  await endOfTask();
+  vi.advanceTimersByTime(ms);
+  expect({ live: live(inserted), copy: copy(inserted) }).toEqual(expected);
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
   container = document.createElement("main");
@@ -298,9 +305,7 @@ describe("hidden (FR-010)", () => {
   it("removed from a notice that does not announce writes nothing", async () => {
     const inserted = await insert('<ocelle-notice id="n" hidden>Saved</ocelle-notice>');
     inserted.hidden = false;
-    await endOfTask();
-    vi.advanceTimersByTime(10 * W);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "off", copy: "" });
+    await afterWait(inserted, 10 * W, { live: "off", copy: "" });
   });
 });
 
@@ -352,18 +357,14 @@ describe("the host role changed (US1-15)", () => {
     await endOfTask();
     vi.advanceTimersByTime(W / 2);
     inserted.setAttribute("role", "alert note");
-    await endOfTask();
-    vi.advanceTimersByTime(W / 2);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "assertive", copy: "B" });
+    await afterWait(inserted, W / 2, { live: "assertive", copy: "B" });
   });
 
   it("from status to alert empties a held copy once it has been current for W", async () => {
     const inserted = await holding('role="status"', "Saved");
     vi.advanceTimersByTime(10);
     inserted.setAttribute("role", "alert");
-    await endOfTask();
-    vi.advanceTimersByTime(W - 10);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "assertive", copy: "" });
+    await afterWait(inserted, W - 10, { live: "assertive", copy: "" });
   });
 
   it("removed and set back within W, the politeness back to the baseline's, writes nothing at the end of the wait", async () => {
@@ -373,9 +374,7 @@ describe("the host role changed (US1-15)", () => {
     await endOfTask();
     vi.advanceTimersByTime(W / 2);
     inserted.setAttribute("role", "status");
-    await endOfTask();
-    vi.advanceTimersByTime(10 * W);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "polite", copy: "" });
+    await afterWait(inserted, 10 * W, { live: "polite", copy: "" });
   });
 
   it("from alert to note on an announcing notice, the politeness unchanged and the alert baseline taken, does not restart a running wait", async () => {
@@ -384,9 +383,7 @@ describe("the host role changed (US1-15)", () => {
     await endOfTask();
     vi.advanceTimersByTime(W / 2);
     inserted.setAttribute("role", "note");
-    await endOfTask();
-    vi.advanceTimersByTime(W / 2);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "assertive", copy: "B" });
+    await afterWait(inserted, W / 2, { live: "assertive", copy: "B" });
   });
 
   it("to status takes the baseline then: a change back to the text it had before announcing is announced", async () => {
@@ -411,9 +408,7 @@ describe("the host role changed (US1-15)", () => {
   it("changed while hidden writes nothing, even when the politeness changes", async () => {
     const inserted = await insert('<ocelle-notice id="n" announce tone="danger" role="status" hidden>Failed</ocelle-notice>');
     inserted.removeAttribute("role");
-    await endOfTask();
-    vi.advanceTimersByTime(10 * W);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "assertive", copy: "" });
+    await afterWait(inserted, 10 * W, { live: "assertive", copy: "" });
   });
 
   it("from status to note on an announcing notice, the politeness unchanged, does not restart a running wait", async () => {
@@ -432,9 +427,7 @@ describe("the host role changed (US1-15)", () => {
     const inserted = await insert('<ocelle-notice id="n" role="status">Saved</ocelle-notice>');
     vi.advanceTimersByTime(W / 2);
     inserted.setAttribute("role", "alert");
-    await endOfTask();
-    vi.advanceTimersByTime(10 * W);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "assertive", copy: "" });
+    await afterWait(inserted, 10 * W, { live: "assertive", copy: "" });
   });
 
   it("from status to alert and back in one task writes nothing when the text and politeness are the baseline's", async () => {
@@ -442,9 +435,7 @@ describe("the host role changed (US1-15)", () => {
     vi.advanceTimersByTime(H);
     inserted.setAttribute("role", "alert");
     inserted.setAttribute("role", "status");
-    await endOfTask();
-    vi.advanceTimersByTime(10 * W);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "polite", copy: "" });
+    await afterWait(inserted, 10 * W, { live: "polite", copy: "" });
   });
 
   it("from status to alert and back in one task, the text changed meanwhile, writes the new text", async () => {
@@ -465,27 +456,21 @@ describe("the host role changed (US1-15)", () => {
     vi.advanceTimersByTime(H);
     inserted.setAttribute("role", "alert");
     inserted.setAttribute("role", "note");
-    await endOfTask();
-    vi.advanceTimersByTime(W);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "assertive", copy: "Failed" });
+    await afterWait(inserted, W, { live: "assertive", copy: "Failed" });
   });
 
   it("set to alert and then to status in one task on a notice that did not announce takes the baseline: nothing is written", async () => {
     const inserted = await insert('<ocelle-notice id="n">Saved</ocelle-notice>');
     inserted.setAttribute("role", "alert");
     inserted.setAttribute("role", "status");
-    await endOfTask();
-    vi.advanceTimersByTime(10 * W);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "polite", copy: "" });
+    await afterWait(inserted, 10 * W, { live: "polite", copy: "" });
   });
 
   it("set to alert on a notice that did not announce, its text changed in the same task, writes nothing", async () => {
     const inserted = await insert('<ocelle-notice id="n">A</ocelle-notice>');
     inserted.setAttribute("role", "alert");
     inserted.textContent = "B";
-    await endOfTask();
-    vi.advanceTimersByTime(10 * W);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "assertive", copy: "" });
+    await afterWait(inserted, 10 * W, { live: "assertive", copy: "" });
   });
 
   it("set to status on a notice that did not announce, its text changed in the same task, writes the new text", async () => {
@@ -525,17 +510,13 @@ describe("the tone changed (US1-12)", () => {
     await endOfTask();
     vi.advanceTimersByTime(W / 2);
     inserted.tone = "info";
-    await endOfTask();
-    vi.advanceTimersByTime(10 * W);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "polite", copy: "" });
+    await afterWait(inserted, 10 * W, { live: "polite", copy: "" });
   });
 
   it("on a notice that does not announce writes nothing", async () => {
     const inserted = await insert('<ocelle-notice id="n">Saved</ocelle-notice>');
     inserted.tone = "danger";
-    await endOfTask();
-    vi.advanceTimersByTime(10 * W);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "off", copy: "" });
+    await afterWait(inserted, 10 * W, { live: "off", copy: "" });
   });
 
   it("on an announcing notice, the politeness unchanged, does not restart a running wait", async () => {
@@ -559,9 +540,7 @@ describe("a light-DOM change (US1-11)", () => {
     await endOfTask();
     vi.advanceTimersByTime(W / 2);
     inserted.insertAdjacentHTML("beforeend", "<span hidden>not read</span>");
-    await endOfTask();
-    vi.advanceTimersByTime(W / 2);
-    expect({ live: live(inserted), copy: copy(inserted) }).toEqual({ live: "assertive", copy: "Saved" });
+    await afterWait(inserted, W / 2, { live: "assertive", copy: "Saved" });
   });
 
   it("of a text node's data is announced", async () => {

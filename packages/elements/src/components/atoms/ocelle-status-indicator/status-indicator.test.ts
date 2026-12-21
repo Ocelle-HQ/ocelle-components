@@ -1,7 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { commands } from "vitest/browser";
+import { describe, expect, it } from "vitest";
 import "./ocelle-status-indicator.ts";
-import { inProcessDriver } from "../../../../test/in-process.ts";
+import { inProcessSuite } from "../../../../test/suite.ts";
 import { severe } from "../../../../test/scenarios/button.ts";
 import { statusIndicatorScenarios } from "../../../../test/scenarios/status-indicator.ts";
 
@@ -12,16 +11,7 @@ import { statusIndicatorScenarios } from "../../../../test/scenarios/status-indi
 // Every body starts at a 1280 × 800 viewport, without forced colours or reduced motion (both reset after each body;
 // in-process tests share one page). The same bodies run on the built browser build on the strict-CSP fixture in
 // test/browser/status-indicator.test.ts.
-const driver = inProcessDriver();
-
-beforeEach(async () => {
-  await driver.viewport(1280, 800);
-});
-
-afterEach(async () => {
-  await commands.emulateForcedColors("none");
-  await commands.emulateReducedMotion("no-preference");
-});
+const driver = inProcessSuite();
 
 describe("ocelle-status-indicator, in process (US1)", { timeout: 60_000 }, () => {
   it.each(statusIndicatorScenarios)("$name", async ({ run, expected }) => {

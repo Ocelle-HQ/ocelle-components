@@ -4,13 +4,9 @@ import { setNavItemCompact } from "../../../shared/shell-presentation.ts";
 import "./ocelle-nav-item.ts";
 import "../../organisms/ocelle-drawer/ocelle-drawer.ts";
 import { inProcessDriver } from "../../../../test/in-process.ts";
+import { required } from "../../../../test/suite.ts";
 
 const driver = inProcessDriver();
-
-function required<T>(target: T | null | undefined): T {
-  if (target === null || target === undefined) throw new Error("Expected mounted element");
-  return target;
-}
 
 async function mount(attributes: string): Promise<HTMLElementTagNameMap["ocelle-nav-item"]> {
   await driver.mount(`<ocelle-nav-item id="nav" label="Projects" ${attributes}><svg slot="icon" aria-label="Folder icon" viewBox="0 0 16 16"><path d="M2 2h12v12H2z"></path></svg></ocelle-nav-item>`);

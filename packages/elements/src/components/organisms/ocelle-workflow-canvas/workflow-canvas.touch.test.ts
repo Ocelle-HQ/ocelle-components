@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { commands, page } from "vitest/browser";
 import "./ocelle-workflow-canvas.ts";
 import type { OcelleWorkflowCanvas } from "./ocelle-workflow-canvas.ts";
-import type { WorkflowCanvasPositionRequestDetail, WorkflowCanvasViewportRequestDetail } from "../../../shared/workflow-canvas-types.ts";
+import type { WorkflowCanvasNode, WorkflowCanvasPositionRequestDetail, WorkflowCanvasViewportRequestDetail } from "../../../shared/workflow-canvas-types.ts";
 import { inProcessDriver } from "../../../../test/in-process.ts";
 
 const viewport = "ocelle-workflow-canvas-viewport-request";
@@ -52,6 +52,22 @@ async function settle(canvas: OcelleWorkflowCanvas): Promise<void> {
   await canvas.updateComplete;
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   await canvas.updateComplete;
+}
+
+/** The map's center point in client coordinates. */
+function mapCenter(canvas: OcelleWorkflowCanvas): { x: number; y: number } {
+  const map = canvas.shadowRoot?.querySelector("svg.map");
+  if (map === null || map === undefined) throw new Error("Map missing");
+  return { x: map.clientWidth / 2, y: map.clientHeight / 2 };
+}
+
+/** Replaces the graph with the review node carrying an added alternate outcome and settles the canvas. */
+async function withAlternateOutcome(canvas: OcelleWorkflowCanvas, review: WorkflowCanvasNode, publish: WorkflowCanvasNode): Promise<void> {
+  canvas.graph = {
+    nodes: [{ ...review, outcomes: [...review.outcomes, { id: "alternate", label: "Approved" }] }, publish],
+    connections: canvas.graph.connections,
+  };
+  await settle(canvas);
 }
 
 async function tap(element: Element): Promise<void> {
@@ -138,10 +154,7 @@ describe("workflow canvas real touch arranging", () => {
       expect(dock.bottom).toBeLessThanOrEqual(frame.bottom);
       expect(dock.top).toBeGreaterThan(frame.top + frame.height / 2);
       for (const button of buttons) measureTarget(button, minimum);
-      const map = canvas.shadowRoot?.querySelector("svg.map");
-      if (map === null || map === undefined) throw new Error("Map missing");
-      const x = map.clientWidth / 2;
-      const y = map.clientHeight / 2;
+      const { x, y } = mapCenter(canvas);
       proposals.push(request(viewport, { viewport: { x: x - (x - 18) * 1.25, y: y - (y - 24) * 1.25, scale: 1.25 } }));
       await tapCorner(command(canvas, "Zoom in"));
       expect(requests).toEqual(proposals);
@@ -160,10 +173,7 @@ describe("workflow canvas real touch arranging", () => {
     const graph = canvas.graph;
     const layout = canvas.layout;
     await disclose(canvas);
-    const map = canvas.shadowRoot?.querySelector("svg.map");
-    if (map === null || map === undefined) throw new Error("Map missing");
-    const x = map.clientWidth / 2;
-    const y = map.clientHeight / 2;
+    const { x, y } = mapCenter(canvas);
     const poses = [
       { name: "Pan left", view: { x: -46, y: 24, scale: 1 } },
       { name: "Pan right", view: { x: 18, y: 24, scale: 1 } },
@@ -186,6 +196,8 @@ describe("workflow canvas real touch arranging", () => {
     await settle(canvas);
     expect(requests).toEqual([...poses.map(({ view }) => request(viewport, { viewport: view })),
       request(viewport, { viewport: canvas.viewport })]);
+    const map = canvas.shadowRoot?.querySelector("svg.map");
+    if (map === null || map === undefined) throw new Error("Map missing");
     const clip = map.getBoundingClientRect();
     for (const face of map.querySelectorAll("foreignObject")) {
       const rect = face.getBoundingClientRect();
@@ -344,11 +356,7 @@ describe("workflow canvas real touch editing", () => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync('.outcome-handle[data-node-id="review"] { stroke-width: 6px; }');
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-    canvas.graph = {
-      nodes: [{ ...review, outcomes: [...review.outcomes, { id: "alternate", label: "Approved" }] }, publish],
-      connections: canvas.graph.connections,
-    };
-    await settle(canvas);
+    await withAlternateOutcome(canvas, review, publish);
     const graph = canvas.graph;
     const map = root.querySelector("svg.map");
     if (!(map instanceof SVGSVGElement)) throw new Error("Map missing");
@@ -402,11 +410,7 @@ describe("workflow canvas real touch editing", () => {
     canvas.layout = [{ nodeId: "review", x: 25, y: 20 }, { nodeId: "publish", x: 320, y: 65 }];
     const [review, publish] = canvas.graph.nodes;
     if (review === undefined || publish === undefined) throw new Error("Canvas fixture missing steps");
-    canvas.graph = {
-      nodes: [{ ...review, outcomes: [...review.outcomes, { id: "alternate", label: "Approved" }] }, publish],
-      connections: canvas.graph.connections,
-    };
-    await settle(canvas);
+    await withAlternateOutcome(canvas, review, publish);
     const graph = canvas.graph;
     const layout = canvas.layout;
     const view = canvas.viewport;

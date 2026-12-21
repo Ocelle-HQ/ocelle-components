@@ -2,13 +2,9 @@ import { describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import "./ocelle-top-bar.ts";
 import { inProcessDriver } from "../../../../test/in-process.ts";
+import { required } from "../../../../test/suite.ts";
 
 const driver = inProcessDriver();
-
-function required<T>(target: T | null | undefined): T {
-  if (target === null || target === undefined) throw new Error("Expected mounted element");
-  return target;
-}
 
 async function mount(attributes: string, actions = ""): Promise<HTMLElementTagNameMap["ocelle-top-bar"]> {
   await driver.mount(`<ocelle-top-bar id="top" product-name="Kitty Dashboard" ${attributes}>${actions}</ocelle-top-bar>`);

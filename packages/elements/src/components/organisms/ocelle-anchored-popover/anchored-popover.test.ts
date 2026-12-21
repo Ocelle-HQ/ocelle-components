@@ -77,6 +77,61 @@ function positionPanel(panel: HTMLElement): void {
   Object.assign(panel.style, { position: "fixed", inset: "auto", left: "70px", top: "150px", width: "300px", margin: "0" });
 }
 
+/** Opens the fixture's popover and activates its first action with Enter. */
+async function openAndActivate(fixture: Fixture): Promise<void> {
+  await open(fixture);
+  expect(fixture.panel.matches(":popover-open")).toBe(true);
+  fixture.first.focus();
+  await commands.press("Enter");
+}
+
+/** Asserts the foreground popover's state and focus, presses Escape and lets the frames run. */
+async function escapeForeground(fixture: Fixture, foreground: HTMLElement): Promise<void> {
+  expect({ foreground: foreground.matches(":popover-open"), focus: active() === foreground.firstElementChild })
+    .toEqual({ foreground: true, focus: true });
+  await commands.press("Escape");
+  await settle();
+}
+
+/** Appends a native `popover` foreground to the host, shown by the first action's click, and activates it. */
+async function mountForeground(fixture: Fixture, mode: "auto" | "manual"): Promise<HTMLElement> {
+  const foreground = document.createElement("div");
+  foreground.id = "foreground";
+  foreground.popover = mode;
+  foreground.innerHTML = '<button type="button" autofocus>Continue</button>';
+  fixture.host.append(foreground);
+  fixture.first.addEventListener("click", () => { foreground.showPopover(); }, { once: true });
+  await openAndActivate(fixture);
+  return foreground;
+}
+
+/** Mounts the fixture, pins the surface at a stable position, opens it and asserts it is open. */
+async function mountPinned(): Promise<Fixture> {
+  const fixture = await mount();
+  positionPanel(fixture.panel);
+  await open(fixture);
+  expect(fixture.panel.matches(":popover-open")).toBe(true);
+  return fixture;
+}
+
+/** Lets the frames run and asserts the surface is open with focus on `focused`. */
+async function settleOpen(fixture: Fixture, focused: Element | null): Promise<void> {
+  await settle();
+  expect({ open: fixture.panel.matches(":popover-open"), focus: active() === focused }).toEqual({ open: true, focus: true });
+}
+
+/** Lets the frames run and asserts the surface closed with focus on `focused`. */
+async function settleClosed(fixture: Fixture, focused: Element | null): Promise<void> {
+  await settle();
+  expect({ open: fixture.panel.matches(":popover-open"), focus: active() === focused }).toEqual({ open: false, focus: true });
+}
+
+/** Presses Escape and asserts the surface closed with focus back on the trigger. */
+async function escapeClosedToTrigger(fixture: Fixture): Promise<void> {
+  await commands.press("Escape");
+  await settleClosed(fixture, fixture.trigger);
+}
+
 const triggerSelector = "button[part=trigger]";
 
 afterEach(() => {
@@ -116,17 +171,16 @@ describe("anchored popover interaction", () => {
     const { trigger, panel } = await mount();
     const events: string[] = [];
     panel.addEventListener("toggle", (event) => events.push(event.newState));
+    const record = async (isOpen: boolean): Promise<void> => {
+      await commands.press(key);
+      await settle();
+      expect({
+        open: panel.matches(":popover-open"), expanded: trigger.getAttribute("aria-expanded"), focus: active() === trigger, events,
+      }).toEqual({ open: isOpen, expanded: isOpen ? "true" : "false", focus: true, events: isOpen ? ["open"] : ["open", "closed"] });
+    };
     trigger.focus();
-    await commands.press(key);
-    await settle();
-    expect({
-      open: panel.matches(":popover-open"), expanded: trigger.getAttribute("aria-expanded"), focus: active() === trigger, events,
-    }).toEqual({ open: true, expanded: "true", focus: true, events: ["open"] });
-    await commands.press(key);
-    await settle();
-    expect({
-      open: panel.matches(":popover-open"), expanded: trigger.getAttribute("aria-expanded"), focus: active() === trigger, events,
-    }).toEqual({ open: false, expanded: "false", focus: true, events: ["open", "closed"] });
+    await record(true);
+    await record(false);
   });
 
   it("matches standalone native button pointer focus and reopens after Escape from the trigger", async () => {
@@ -207,9 +261,7 @@ describe("anchored popover interaction", () => {
     expect({ open: fixture.panel.matches(":popover-open"), focus: active() === fixture.first })
       .toEqual({ open: true, focus: true });
     await commands.press("Enter");
-    await settle();
-    expect({ open: fixture.panel.matches(":popover-open"), focus: active() === fixture.outside })
-      .toEqual({ open: true, focus: true });
+    await settleOpen(fixture, fixture.outside);
   });
 
   it("respects a Tab canceled by the host after it moves focus", async () => {
@@ -223,9 +275,7 @@ describe("anchored popover interaction", () => {
     expect(fixture.panel.matches(":popover-open")).toBe(true);
     fixture.first.focus();
     await commands.press("Tab");
-    await settle();
-    expect({ open: fixture.panel.matches(":popover-open"), focus: active() === fixture.outside })
-      .toEqual({ open: true, focus: true });
+    await settleOpen(fixture, fixture.outside);
   });
 
   it("dismisses after Tab even when a host intercepts focusin, and stops scheduling frames", async () => {
@@ -299,9 +349,7 @@ describe("anchored popover interaction", () => {
     await settle();
     expect({ modal: modal.open, popover: fixture.panel.matches(":popover-open"), focus: active() === fixture.first })
       .toEqual({ modal: false, popover: true, focus: true });
-    await commands.press("Escape");
-    await settle();
-    expect({ open: fixture.panel.matches(":popover-open"), focus: active() === fixture.trigger }).toEqual({ open: false, focus: true });
+    await escapeClosedToTrigger(fixture);
   });
 
   it.each([
@@ -316,10 +364,7 @@ describe("anchored popover interaction", () => {
     foreground.innerHTML = '<button type="button" autofocus>Continue</button>';
     fixture.host.append(foreground);
     fixture.first.addEventListener("click", () => { foreground.show(); }, { once: true });
-    await open(fixture);
-    expect(fixture.panel.matches(":popover-open")).toBe(true);
-    fixture.first.focus();
-    await commands.press("Enter");
+    await openAndActivate(fixture);
     expect({ open: foreground.open, modal: foreground.matches(":modal"), focus: active() === foreground.firstElementChild })
       .toEqual({ open: true, modal: false, focus: true });
     await commands.press("Escape");
@@ -333,40 +378,16 @@ describe("anchored popover interaction", () => {
 
   it("lets a nested native auto popover handle its own Escape and focus return", async () => {
     const fixture = await mount();
-    const foreground = document.createElement("div");
-    foreground.id = "foreground";
-    foreground.popover = "auto";
-    foreground.innerHTML = '<button type="button" autofocus>Continue</button>';
-    fixture.host.append(foreground);
-    fixture.first.addEventListener("click", () => { foreground.showPopover(); }, { once: true });
-    await open(fixture);
-    expect(fixture.panel.matches(":popover-open")).toBe(true);
-    fixture.first.focus();
-    await commands.press("Enter");
-    expect({ foreground: foreground.matches(":popover-open"), focus: active() === foreground.firstElementChild })
-      .toEqual({ foreground: true, focus: true });
-    await commands.press("Escape");
-    await settle();
+    const foreground = await mountForeground(fixture, "auto");
+    await escapeForeground(fixture, foreground);
     expect({ foreground: foreground.matches(":popover-open"), popover: fixture.panel.matches(":popover-open"), focus: active() === fixture.first })
       .toEqual({ foreground: false, popover: true, focus: true });
   });
 
   it("owns Escape from a nested native manual popover and restores trigger focus", async () => {
     const fixture = await mount();
-    const foreground = document.createElement("div");
-    foreground.id = "foreground";
-    foreground.popover = "manual";
-    foreground.innerHTML = '<button type="button" autofocus>Continue</button>';
-    fixture.host.append(foreground);
-    fixture.first.addEventListener("click", () => { foreground.showPopover(); }, { once: true });
-    await open(fixture);
-    expect(fixture.panel.matches(":popover-open")).toBe(true);
-    fixture.first.focus();
-    await commands.press("Enter");
-    expect({ foreground: foreground.matches(":popover-open"), focus: active() === foreground.firstElementChild })
-      .toEqual({ foreground: true, focus: true });
-    await commands.press("Escape");
-    await settle();
+    const foreground = await mountForeground(fixture, "manual");
+    await escapeForeground(fixture, foreground);
     expect({ open: fixture.panel.matches(":popover-open"), expanded: fixture.trigger.getAttribute("aria-expanded"), focus: active() === fixture.trigger })
       .toEqual({ open: false, expanded: "false", focus: true });
   });
@@ -432,9 +453,7 @@ describe("anchored popover interaction", () => {
     await commands.press("Escape");
     await settle();
     expect({ open: fixture.panel.matches(":popover-open"), focus: active() === fixture.first }).toEqual({ open: true, focus: true });
-    await commands.press("Escape");
-    await settle();
-    expect({ open: fixture.panel.matches(":popover-open"), focus: active() === fixture.trigger }).toEqual({ open: false, focus: true });
+    await escapeClosedToTrigger(fixture);
   });
 
   it("lets a native search clear on first Escape only when editable and populated", async () => {
@@ -448,9 +467,7 @@ describe("anchored popover interaction", () => {
     await settle();
     expect({ value: editable.value, open: fixture.panel.matches(":popover-open"), focus: active() === editable })
       .toEqual({ value: "", open: true, focus: true });
-    await commands.press("Escape");
-    await settle();
-    expect({ open: fixture.panel.matches(":popover-open"), focus: active() === fixture.trigger }).toEqual({ open: false, focus: true });
+    await escapeClosedToTrigger(fixture);
     await open(fixture);
     readonly.focus();
     await commands.press("Escape");
@@ -478,8 +495,7 @@ describe("anchored popover interaction", () => {
     fixture.outside.focus();
     fixture.host.close();
     fixture.host.close();
-    await settle();
-    expect({ open: fixture.panel.matches(":popover-open"), focus: active() === fixture.outside }).toEqual({ open: false, focus: true });
+    await settleClosed(fixture, fixture.outside);
   });
 
   it("dismisses on trusted primary outside activation and preserves that target's click and focus", async () => {
@@ -497,10 +513,7 @@ describe("anchored popover interaction", () => {
   });
 
   it("keeps captured outside-to-inside release open when the physical hit lies inside", async () => {
-    const fixture = await mount();
-    positionPanel(fixture.panel);
-    await open(fixture);
-    expect(fixture.panel.matches(":popover-open")).toBe(true);
+    const fixture = await mountPinned();
     const outside = point(fixture.outside);
     const inside = point(fixture.first);
     expect(document.elementFromPoint(outside.x, outside.y)).toBe(fixture.outside);
@@ -523,15 +536,11 @@ describe("anchored popover interaction", () => {
     expect(releases).toEqual([{ trusted: true, target: true, captured: true, inside: true }]);
     expect(fixture.panel.matches(":popover-open")).toBe(true);
     await commands.pointer("click", "outside", { button: "left" });
-    await settle();
-    expect({ open: fixture.panel.matches(":popover-open"), focus: active() === fixture.outside }).toEqual({ open: false, focus: true });
+    await settleClosed(fixture, fixture.outside);
   });
 
   it("keeps boundary-crossing and cancelled primary gestures open", async () => {
-    const fixture = await mount();
-    positionPanel(fixture.panel);
-    await open(fixture);
-    expect(fixture.panel.matches(":popover-open")).toBe(true);
+    const fixture = await mountPinned();
     const outside = point(fixture.outside);
     const inside = point(fixture.first);
     const insideDown: boolean[] = [];

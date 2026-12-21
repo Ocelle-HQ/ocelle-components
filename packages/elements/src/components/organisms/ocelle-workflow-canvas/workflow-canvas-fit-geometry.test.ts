@@ -29,6 +29,26 @@ async function settle(canvas: OcelleWorkflowCanvas): Promise<void> {
   await canvas.updateComplete;
 }
 
+/** Records the canvas's viewport requests, applies each proposal, waits for Fit to enable and presses it once. */
+async function pressFitRecordingRequests(pane: HTMLElement, canvas: OcelleWorkflowCanvas, fit: HTMLButtonElement) {
+  const proposals: WorkflowCanvasViewportRequestDetail[] = [];
+  pane.addEventListener(request, (event) => {
+    const { detail } = event as CustomEvent<WorkflowCanvasViewportRequestDetail>;
+    proposals.push(detail);
+    canvas.viewport = detail.viewport;
+  });
+  await expect.poll(() => fit.disabled).toBe(false);
+  await activateFit(canvas, fit);
+  return { proposals, accepted: canvas.viewport };
+}
+
+/** Focuses Fit and presses it once, then settles the canvas. */
+async function activateFit(canvas: OcelleWorkflowCanvas, fit: HTMLButtonElement): Promise<void> {
+  fit.focus({ preventScroll: true });
+  await commands.press("Enter");
+  await settle(canvas);
+}
+
 async function mount(layout: readonly WorkflowCanvasLayoutEntry[], suppliedGraph = graph, mode: WorkflowCanvasMode = "read-only") {
   await driver.mount("");
   const pane = document.createElement("div");
@@ -154,20 +174,7 @@ it.each([
 it("keeps Fit silent when a real host notch clips only the connecting route", async () => {
   const layout = [{ nodeId: "review", x: 34, y: 65 }, { nodeId: "publish", x: 1110, y: 115 }];
   const { pane, canvas, root, map, fit } = await mount(layout);
-  const proposals: WorkflowCanvasViewportRequestDetail[] = [];
-  pane.addEventListener(request, (event) => {
-    const { detail } = event as CustomEvent<WorkflowCanvasViewportRequestDetail>;
-    proposals.push(detail);
-    canvas.viewport = detail.viewport;
-  });
-  const activateFit = async () => {
-    fit.focus({ preventScroll: true });
-    await commands.press("Enter");
-    await settle(canvas);
-  };
-  await expect.poll(() => fit.disabled).toBe(false);
-  await activateFit();
-  const accepted = canvas.viewport;
+  const { proposals, accepted } = await pressFitRecordingRequests(pane, canvas, fit);
   expect(proposals).toEqual([{ viewport: accepted }]);
 
   const paths = [...map.querySelectorAll<SVGPathElement>("path.edge")];
@@ -208,7 +215,7 @@ it("keeps Fit silent when a real host notch clips only the connecting route", as
   pane.style.removeProperty("clip-path");
   await expect.poll(() => fit.disabled).toBe(false);
   expect(map.contains(root.elementFromPoint(middle.x, middle.y))).toBe(true);
-  await activateFit();
+  await activateFit(canvas, fit);
   const restored = canvas.viewport;
   expect(proposals).toEqual([{ viewport: accepted }, { viewport: restored }]);
   expect(restored.x).toBeCloseTo(accepted.x, 1);
@@ -233,20 +240,7 @@ it("reserves the entire author handle stroke and withholds Fit when only that st
   if (handle == null || card == null || outline == null || action == null) {
     throw new Error("The authored card requires a native action, focus outline and SVG move target");
   }
-  const proposals: WorkflowCanvasViewportRequestDetail[] = [];
-  pane.addEventListener(request, (event) => {
-    const { detail } = event as CustomEvent<WorkflowCanvasViewportRequestDetail>;
-    proposals.push(detail);
-    canvas.viewport = detail.viewport;
-  });
-  const activateFit = async () => {
-    fit.focus({ preventScroll: true });
-    await commands.press("Enter");
-    await settle(canvas);
-  };
-  await expect.poll(() => fit.disabled).toBe(false);
-  await activateFit();
-  const accepted = canvas.viewport;
+  const { proposals, accepted } = await pressFitRecordingRequests(pane, canvas, fit);
   expect(accepted.scale).toBe(1);
   expect(proposals).toEqual([{ viewport: accepted }]);
 
@@ -279,7 +273,7 @@ it("reserves the entire author handle stroke and withholds Fit when only that st
   pane.style.removeProperty("clip-path");
   pane.style.inlineSize = "780px";
   await expect.poll(() => fit.disabled).toBe(false);
-  await activateFit();
+  await activateFit(canvas, fit);
   const restored = canvas.viewport;
   const wider = pane.getBoundingClientRect();
   expect(proposals).toEqual([{ viewport: accepted }, { viewport: restored }]);

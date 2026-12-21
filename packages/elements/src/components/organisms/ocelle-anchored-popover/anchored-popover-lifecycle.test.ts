@@ -42,6 +42,35 @@ function nextFrame(): Promise<void> {
   return new Promise((done) => requestAnimationFrame(() => { done(); }));
 }
 
+/** Assert the surface's open state and the trigger's expanded attribute. */
+function stateIs(trigger: HTMLButtonElement, panel: HTMLElement, open: boolean): void {
+  expect(panel.matches(":popover-open")).toBe(open);
+  expect(trigger.getAttribute("aria-expanded")).toBe(open ? "true" : "false");
+}
+
+/** Click the trigger and assert the surface's open state and the trigger's expanded attribute. */
+function toggleTo(trigger: HTMLButtonElement, panel: HTMLElement, open: boolean): void {
+  trigger.click();
+  stateIs(trigger, panel, open);
+}
+
+/** Mount on `root`, add an outside button (focused when `focus`), open the surface from the trigger and assert it is open. */
+async function mountOpenOutside(root: HTMLElement, focus: boolean) {
+  const parts = await mount(root);
+  const outside = button("Outside");
+  root.append(outside);
+  if (focus) outside.focus();
+  parts.trigger.click();
+  expect(parts.panel.matches(":popover-open")).toBe(true);
+  return { ...parts, outside };
+}
+
+/** Records the outside button's trusted capture pointerdown and its pointerup release fields. */
+function recordCapturedReleases(outside: HTMLElement, push: (event: PointerEvent) => void): void {
+  outside.addEventListener("pointerdown", (event) => { outside.setPointerCapture(event.pointerId); }, { once: true });
+  outside.addEventListener("pointerup", (event) => { push(event); }, { once: true });
+}
+
 /** Record the native resources created synchronously by this activation. */
 function observeActivation(trigger: HTMLButtonElement) {
   const addListener = document.addEventListener.bind(document);
@@ -103,24 +132,15 @@ it("clears the disclosure on detach and reconnects it closed", async () => {
   expect(panel.matches(":popover-open")).toBe(false);
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(connections).toEqual(["connected", "disconnected", "connected"]);
-  trigger.click();
-  expect(panel.matches(":popover-open")).toBe(true);
-  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  toggleTo(trigger, panel, true);
 });
 
 it("publishes the collapsed state in the same turn as a native close", async () => {
   const { trigger, panel } = await mount(fixture());
-  trigger.click();
-  expect(panel.matches(":popover-open")).toBe(true);
-  expect(trigger.getAttribute("aria-expanded")).toBe("true");
-
+  toggleTo(trigger, panel, true);
   panel.hidePopover();
-  expect(panel.matches(":popover-open")).toBe(false);
-  expect(trigger.getAttribute("aria-expanded")).toBe("false");
-
-  trigger.click();
-  expect(panel.matches(":popover-open")).toBe(true);
-  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  stateIs(trigger, panel, false);
+  toggleTo(trigger, panel, true);
 });
 
 it("keeps a canceled native opening collapsed and allows the next opening", async () => {
@@ -129,13 +149,8 @@ it("keeps a canceled native opening collapsed and allows the next opening", asyn
     event.preventDefault();
   }, { capture: true, once: true });
 
-  trigger.click();
-  expect(panel.matches(":popover-open")).toBe(false);
-  expect(trigger.getAttribute("aria-expanded")).toBe("false");
-
-  trigger.click();
-  expect(panel.matches(":popover-open")).toBe(true);
-  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  toggleTo(trigger, panel, false);
+  toggleTo(trigger, panel, true);
 });
 
 it.each(["close", "detach"] as const)("releases the native listener signal and the pending frame on %s", async (exit) => {
@@ -197,12 +212,7 @@ it("releases canceled native tracking before a successful retry in the same task
 
 it("closes after the host disables its trigger and leaves outside focus in place", async () => {
   const root = fixture();
-  const { host, trigger, panel } = await mount(root);
-  const outside = button("Outside");
-  root.append(outside);
-  outside.focus();
-  trigger.click();
-  expect(panel.matches(":popover-open")).toBe(true);
+  const { host, trigger, panel, outside } = await mountOpenOutside(root, true);
 
   host.label = "";
   await host.updateComplete;
@@ -215,12 +225,7 @@ it("closes after the host disables its trigger and leaves outside focus in place
 
 it("closes after losing its trigger box without taking focus if the host restores that box during close", async () => {
   const root = fixture();
-  const { host, trigger, panel } = await mount(root);
-  const outside = button("Outside");
-  root.append(outside);
-  outside.focus();
-  trigger.click();
-  expect(panel.matches(":popover-open")).toBe(true);
+  const { host, trigger, panel, outside } = await mountOpenOutside(root, true);
   const closing: string[] = [];
   panel.addEventListener("beforetoggle", (event) => {
     closing.push(event.newState);
@@ -239,11 +244,7 @@ it("closes after losing its trigger box without taking focus if the host restore
 
 it("dismisses on a trusted outside click even when its target stops pointer bubbling", async () => {
   const root = fixture();
-  const { trigger, panel } = await mount(root);
-  const outside = button("Outside");
-  root.append(outside);
-  trigger.click();
-  expect(panel.matches(":popover-open")).toBe(true);
+  const { panel, outside } = await mountOpenOutside(root, false);
   const stopped: boolean[] = [];
   const bubbled: string[] = [];
   const clicked: boolean[] = [];
@@ -313,10 +314,9 @@ it("uses the physical hit in a containing closed root when an outside control ca
   expect(scopeRoot.elementFromPoint(end.x, end.y)).toBe(action);
   expect(scopeRoot.elementFromPoint(start.x, start.y)).toBe(outside);
   const releases: { trusted: boolean; captured: boolean; target: EventTarget | null }[] = [];
-  outside.addEventListener("pointerdown", (event) => { outside.setPointerCapture(event.pointerId); }, { once: true });
-  outside.addEventListener("pointerup", (event) => {
+  recordCapturedReleases(outside, (event) => {
     releases.push({ trusted: event.isTrusted, captured: outside.hasPointerCapture(event.pointerId), target: event.target });
-  }, { once: true });
+  });
   await commands.pointerPath([{ ...start, down: true }, end, { ...end, up: true }]);
   expect(releases).toEqual([{ trusted: true, captured: true, target: outside }]);
   expect(panel.matches(":popover-open")).toBe(true);
@@ -341,10 +341,9 @@ it("keeps the surface open when a captured release has no hit inside a shadow ho
   expect([null, boundary]).toContain(shadow.elementFromPoint(end.x, end.y));
 
   const releases: { trusted: boolean; captured: boolean }[] = [];
-  outside.addEventListener("pointerdown", (event) => { outside.setPointerCapture(event.pointerId); }, { once: true });
-  outside.addEventListener("pointerup", (event) => {
+  recordCapturedReleases(outside, (event) => {
     releases.push({ trusted: event.isTrusted, captured: outside.hasPointerCapture(event.pointerId) });
-  }, { once: true });
+  });
   await commands.pointerPath([{ ...start, down: true }, end, { ...end, up: true }]);
   expect(releases).toEqual([{ trusted: true, captured: true }]);
   expect(panel.matches(":popover-open")).toBe(true);
@@ -352,23 +351,18 @@ it("keeps the surface open when a captured release has no hit inside a shadow ho
 
 it("keeps the surface open when a captured pointer releases beyond the hit-test viewport", async () => {
   const root = fixture();
-  const { trigger, panel } = await mount(root);
-  const outside = button("Outside");
-  root.append(outside);
-  trigger.click();
-  expect(panel.matches(":popover-open")).toBe(true);
+  const { panel, outside } = await mountOpenOutside(root, false);
   const start = point(outside);
   const end = { x: -4, y: start.y };
   expect(document.elementFromPoint(start.x, start.y)).toBe(outside);
   const releases: { trusted: boolean; captured: boolean; hit: Element | null }[] = [];
-  outside.addEventListener("pointerdown", (event) => { outside.setPointerCapture(event.pointerId); }, { once: true });
-  outside.addEventListener("pointerup", (event) => {
+  recordCapturedReleases(outside, (event) => {
     releases.push({
       trusted: event.isTrusted,
       captured: outside.hasPointerCapture(event.pointerId),
       hit: document.elementFromPoint(event.clientX, event.clientY),
     });
-  }, { once: true });
+  });
 
   await commands.pointerPath([{ ...start, down: true }, end, { ...end, up: true }]);
   expect(releases).toEqual([{ trusted: true, captured: true, hit: null }]);

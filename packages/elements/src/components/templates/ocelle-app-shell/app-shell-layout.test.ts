@@ -25,6 +25,18 @@ async function tier(shell: HTMLElementTagNameMap["ocelle-app-shell"], expected: 
   await shell.updateComplete;
 }
 
+/** Blocks the top bar's next update and collects tier change events while that update stays pending. */
+function blockedBarUpdate(shell: HTMLElementTagNameMap["ocelle-app-shell"]) {
+  const bar = required(shell.shadowRoot?.querySelector("ocelle-top-bar"));
+  const { promise: pending, resolve: release } = Promise.withResolvers<boolean>();
+  Object.defineProperty(bar, "updateComplete", { configurable: true, get: () => pending });
+  const events: unknown[] = [];
+  shell.addEventListener("ocelle-app-shell-tier-change", (event) => {
+    events.push((event as CustomEvent<unknown>).detail);
+  });
+  return { release, events };
+}
+
 describe("ocelle-app-shell layout", () => {
   it("uses exclusive default boundaries on its own logical border box with a fixed viewport", async () => {
     const before = window.innerWidth;
@@ -273,13 +285,7 @@ describe("ocelle-app-shell layout", () => {
     size("800px");
     await tier(shell, "expanded");
     const frame = required(shell.parentElement);
-    const bar = required(shell.shadowRoot?.querySelector("ocelle-top-bar"));
-    const { promise: pending, resolve: release } = Promise.withResolvers<boolean>();
-    Object.defineProperty(bar, "updateComplete", { configurable: true, get: () => pending });
-    const events: unknown[] = [];
-    shell.addEventListener("ocelle-app-shell-tier-change", (event) => {
-      events.push((event as CustomEvent<unknown>).detail);
-    });
+    const { release, events } = blockedBarUpdate(shell);
 
     size("500px");
     shell.remeasure();
@@ -301,13 +307,7 @@ describe("ocelle-app-shell layout", () => {
   it("reports only the latest completed tier when child rendering is still pending", async () => {
     const shell = await mount('narrow-below="400px" collapse-below="600px"');
     await tier(shell, "expanded");
-    const bar = required(shell.shadowRoot?.querySelector("ocelle-top-bar"));
-    const { promise: pending, resolve: release } = Promise.withResolvers<boolean>();
-    Object.defineProperty(bar, "updateComplete", { configurable: true, get: () => pending });
-    const events: unknown[] = [];
-    shell.addEventListener("ocelle-app-shell-tier-change", (event) => {
-      events.push((event as CustomEvent<unknown>).detail);
-    });
+    const { release, events } = blockedBarUpdate(shell);
 
     size("500px");
     shell.remeasure();

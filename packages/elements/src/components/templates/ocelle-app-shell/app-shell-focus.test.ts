@@ -3,6 +3,23 @@ import { deepActive } from "../../../shared/focusable.ts";
 import { layoutWait } from "../../../../test/layout-wait.ts";
 import { close, focused, menu, mount, open, panel, rail, required, resize, sidebar } from "./app-shell-drawer-fixture.ts";
 
+/** Mounts the project shell, opens its drawer and finishes the drawer's entry animations. */
+async function openDrawerFinished() {
+  const shell = await mount("project", sidebar);
+  await open(shell);
+  const dialog = required(panel(shell));
+  for (const animation of dialog.getAnimations()) animation.finish();
+  return { shell, dialog };
+}
+
+/** Finishes the open drawer's animations, stretches the motion base, collapses at 850px and waits for the collapsed tier. */
+async function collapseSkippedMotion(shell: HTMLElementTagNameMap["ocelle-app-shell"], dialog: HTMLDialogElement): Promise<void> {
+  for (const animation of dialog.getAnimations()) animation.finish();
+  shell.style.setProperty("--ocelle-motion-base", "10s");
+  resize(850);
+  await expect.poll(() => shell.tier).toBe("collapsed");
+}
+
 describe("app shell drawer focus", () => {
   it("leaves focus alone when the shell has never opened its drawer", async () => {
     const shell = await mount("project", sidebar, 1150);
@@ -56,10 +73,7 @@ describe("app shell drawer focus", () => {
     expect(item.compact).toBe(true);
 
     const dialog = required(panel(shell));
-    for (const animation of dialog.getAnimations()) animation.finish();
-    shell.style.setProperty("--ocelle-motion-base", "10s");
-    resize(850);
-    await expect.poll(() => shell.tier).toBe("collapsed");
+    await collapseSkippedMotion(shell, dialog);
     const exit = required(dialog.getAnimations()[0]);
     exit.pause();
     expect(dialog.open).toBe(true);
@@ -88,13 +102,8 @@ describe("app shell drawer focus", () => {
   });
 
   it("cancels drawer focus recovery when the shell disconnects during exit", async () => {
-    const shell = await mount("project", sidebar);
-    await open(shell);
-    const dialog = required(panel(shell));
-    for (const animation of dialog.getAnimations()) animation.finish();
-    shell.style.setProperty("--ocelle-motion-base", "10s");
-    resize(850);
-    await expect.poll(() => shell.tier).toBe("collapsed");
+    const { shell, dialog } = await openDrawerFinished();
+    await collapseSkippedMotion(shell, dialog);
     await expect.poll(() => dialog.getAnimations().length).toBe(1);
     required(dialog.getAnimations()[0]).pause();
 
@@ -190,10 +199,7 @@ describe("app shell drawer focus", () => {
   });
 
   it("keeps the former drawer destination through a second real resize during exit", async () => {
-    const shell = await mount("project", sidebar);
-    await open(shell);
-    const dialog = required(panel(shell));
-    for (const animation of dialog.getAnimations()) animation.finish();
+    const { shell, dialog } = await openDrawerFinished();
     const destination = required(document.getElementById("files"));
     destination.focus();
     shell.style.setProperty("--ocelle-motion-base", "10s");

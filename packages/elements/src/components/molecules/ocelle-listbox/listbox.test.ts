@@ -8,6 +8,7 @@ import { OcelleOption } from "../../atoms/ocelle-option/ocelle-option.ts";
 import { inProcessDriver } from "../../../../test/in-process.ts";
 import { listboxScenarios } from "../../../../test/scenarios/listbox.ts";
 import type { InPage } from "../../../../test/scenarios/driver.ts";
+import { axeInternalsRole } from "../../../../test/suite.ts";
 
 // User Story 1's browser scenarios for `ocelle-listbox` and `ocelle-option`, in process on the element source (014
 // research.md R-11, T015): every shared body of scenarios/listbox.ts on the in-process driver, each with no clipboard
@@ -45,17 +46,12 @@ describe("ocelle-listbox and ocelle-option, in process (US1)", () => {
     const roles = (await driver.axStates("lb", "subtree")).filter((node) => node.role === "listbox" || node.role === "option").map((node) => node.role);
     // The role axe reads for each element, through the own symbol described `internals` it looks for: none on the option
     // outside a listbox (Chromium exposes no node for it either way, so only this read tells).
-    const axeRole = (id: string): unknown => {
-      const element = document.getElementById(id) ?? document.querySelector(id);
-      const key = Object.getOwnPropertySymbols(element).find((symbol) => symbol.description === "internals");
-      return key === undefined ? "no internals" : ((element as unknown as Record<symbol, ElementInternals>)[key]?.role ?? null);
-    };
     expect({
       violations: results.violations.map((violation) => violation.id),
       incomplete: results.incomplete.map((each) => each.id),
       passed: results.passes.map((pass) => pass.id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
       roles,
-      axeRoles: [axeRole("lb"), axeRole("#lb > ocelle-option"), axeRole("lone")],
+      axeRoles: [axeInternalsRole("lb"), axeInternalsRole("#lb > ocelle-option"), axeInternalsRole("lone")],
     }).toEqual({
       violations: [],
       incomplete: [],
