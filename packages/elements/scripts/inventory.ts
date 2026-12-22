@@ -395,7 +395,7 @@ export function serialise(inventory: Inventory): string {
 /** Writes packages/elements/architecture/inventory.json under `root` (the repository root) from its tree, at HEAD's sha. */
 // Stryker disable next-line BlockStatement: the writer is the package's process boundary; generate and serialise are tested in test/node/inventory.test.ts and the gate compares the file with a regeneration
 export function writeInventory(root: string): void {
-// Stryker disable next-line MethodExpression,StringLiteral,ArrayDeclaration: the writer is the package's process boundary; generate and serialise are tested in test/node/inventory.test.ts and the gate compares the file with a regeneration
+// Stryker disable next-line MethodExpression,StringLiteral,ArrayDeclaration,ObjectLiteral: the writer is the package's process boundary; generate and serialise are tested in test/node/inventory.test.ts and the gate compares the file with a regeneration
   const base = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", env: { ...process.env, PATH: "/usr/local/bin:/usr/bin:/bin" } }).trim();
   const file = join(root, inventoryFile);
   // Stryker disable next-line BooleanLiteral,ObjectLiteral,CallExpression: the writer is the package's process boundary; generate and serialise are tested in test/node/inventory.test.ts and the gate compares the file with a regeneration

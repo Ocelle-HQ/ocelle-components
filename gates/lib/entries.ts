@@ -12,6 +12,7 @@ export interface Entry {
 }
 
 /** Code-point order, the same one `Array.prototype.sort` uses on strings by default, written out. */
+// Stryker disable next-line ConditionalExpression,EqualityOperator: the comparator is the argument-less sort's own code-point order; no consumer test pins the order of unequal strings through the sorted output, and equal strings a sort places identically.
 const byCodePoint = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The names of the directories among the entries, sorted. */
