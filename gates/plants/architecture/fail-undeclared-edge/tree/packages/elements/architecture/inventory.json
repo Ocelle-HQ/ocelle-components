@@ -1,5 +1,5 @@
 {
-  "base": "ae88374b115ed11900e4643678ac571a441fe895",
+  "base": "6869d44bba0364301072fd1357a043f4ba33fe11",
   "elements": [
     {
       "ambiguous": null,
@@ -651,6 +651,10 @@
         },
         {
           "kind": "implementation",
+          "target": "shared/child-list.ts"
+        },
+        {
+          "kind": "implementation",
           "target": "shared/define.ts"
         },
         {
@@ -694,6 +698,10 @@
         {
           "kind": "implementation",
           "target": "components/molecules/ocelle-evidence-chain/ocelle-evidence-chain.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/child-list.ts"
         },
         {
           "kind": "implementation",
@@ -2136,6 +2144,13 @@
         "ocelle-section-header"
       ],
       "path": "src/shared/card-context.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-event-timeline",
+        "ocelle-evidence-chain"
+      ],
+      "path": "src/shared/child-list.ts"
     },
     {
       "consumers": [

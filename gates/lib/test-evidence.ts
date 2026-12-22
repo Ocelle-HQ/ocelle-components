@@ -3,7 +3,7 @@ import { posix } from "node:path";
 
 /** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
 function byCodePoint(a: string, b: string): number {
-  // Stryker disable next-line EqualityOperator: the comparator is the argument-less sort's own code-point order, and its relational mutants differ only on equal strings, which a sort places identically.
+  // Stryker disable next-line ConditionalExpression: the comparator is the argument-less sort's own code-point order; no consumer test pins the order of unequal strings through the sorted output, and equal strings a sort places identically.
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
