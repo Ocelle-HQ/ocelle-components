@@ -731,8 +731,8 @@ describe("the module build's timeline modules", () => {
     return { lit: imported.includes("lit"), own: imported.filter((specifier) => specifier.startsWith("./")), outside: imported.filter((specifier) => !specifier.startsWith("./") && specifier !== "lit" && !specifier.startsWith("lit/")) };
   };
 
-  it("dist/ocelle-event-timeline.js imports the event's component barrel and no other element module, with the registration helper, the overflow-region and the timeline-time modules", () => {
-    expect(own("ocelle-event-timeline.js")).toEqual({ lit: true, own: ["./components/atoms/ocelle-timeline-event/index.js", "./define.js", "./ocelle-event-timeline.styles.js", "./overflow-region.js", "./timeline-time.js"], outside: [] });
+  it("dist/ocelle-event-timeline.js imports the event's component barrel and no other element module, with the registration helper, the shared child-list, the overflow-region and the timeline-time modules", () => {
+    expect(own("ocelle-event-timeline.js")).toEqual({ lit: true, own: ["./child-list.js", "./components/atoms/ocelle-timeline-event/index.js", "./define.js", "./ocelle-event-timeline.styles.js", "./overflow-region.js", "./timeline-time.js"], outside: [] });
   });
 
   it("dist/ocelle-timeline-event.js imports no element module, only the registration helper and the timeline-time module", () => {
@@ -750,8 +750,8 @@ describe("the module build's evidence-chain modules", () => {
     return { lit: imported.includes("lit"), own: imported.filter((specifier) => specifier.startsWith("./")), outside: imported.filter((specifier) => !specifier.startsWith("./") && specifier !== "lit" && !specifier.startsWith("lit/")) };
   };
 
-  it("dist/ocelle-evidence-chain.js imports the step's component barrel and no other element module, with the registration helper and the overflow-region module", () => {
-    expect(own("ocelle-evidence-chain.js")).toEqual({ lit: true, own: ["./components/atoms/ocelle-evidence-step/index.js", "./define.js", "./ocelle-evidence-chain.styles.js", "./overflow-region.js"], outside: [] });
+  it("dist/ocelle-evidence-chain.js imports the step's component barrel and no other element module, with the registration helper, the shared child-list and the overflow-region module", () => {
+    expect(own("ocelle-evidence-chain.js")).toEqual({ lit: true, own: ["./child-list.js", "./components/atoms/ocelle-evidence-step/index.js", "./define.js", "./ocelle-evidence-chain.styles.js", "./overflow-region.js"], outside: [] });
   });
 
   it("dist/ocelle-evidence-step.js imports no element module, only the registration helper", () => {
