@@ -5,7 +5,7 @@
     {
       "location": "ci-checks.md",
       "rule": "contract-required-count",
-      "message": "Required check names is 18, expected 19"
+      "message": "Required check names is 18, expected 20"
     }
   ]
 }

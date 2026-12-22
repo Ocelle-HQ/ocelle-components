@@ -9,6 +9,7 @@
 // the report lines it expects in `reports`, compared with the run's report lines as a multiset, by location and rule
 // (and a message substring where given), and `records` compares the run's `record` lines only.
 import { oneLine, plural } from "./findings.ts";
+import type { PlantForm } from "./registry.ts";
 
 /** One expected finding of a fail plant. */
 export interface ExpectedFinding {
@@ -46,6 +47,8 @@ export interface Plant {
   readonly cause?: string;
   /** The base the plant presents to its gate (`{base}`) instead of its temporary repository's base commit. */
   readonly base?: string;
+  /** The plant form its gate runs it in, overriding the gate's form; a tracked-tree plant reaches states a repo-tree overlay cannot express. */
+  readonly form?: PlantForm;
   /**
    * The links its plant root goes without: only `storybook/node_modules`, for a Storybook plant whose input is the
    * Storybook dependencies not installed (006 research.md R-16).
@@ -62,8 +65,9 @@ export interface Plant {
 /** The gates that build the Storybook in their plant roots (006 research.md R-07, R-16). */
 export const storybookGates: readonly string[] = ["storybook-build", "visual", "axe"];
 
-const keys = new Set(["expect", "why", "findings", "records", "reports", "cause", "base", "unlinked", "engine", "baselinesOf", "captureAlone"]);
+const keys = new Set(["expect", "why", "findings", "records", "reports", "cause", "base", "unlinked", "engine", "baselinesOf", "captureAlone", "form"]);
 const engines = ["both", "host", "missing"] as const;
+const forms: readonly PlantForm[] = ["repo-tree", "commit-repo", "mutation-repo", "tracked-tree", "workspace"];
 const unlinkable = "storybook/node_modules";
 
 function isText(value: unknown): value is string {
@@ -161,6 +165,11 @@ export function parsePlant(text: string): Plant | string {
     if (expect === "pass") return "a pass plant may not set base";
     if (!isText(fields.base)) return "base must be a non-empty string";
     plant = { ...plant, base: fields.base };
+  }
+  if (fields.form !== undefined) {
+    // Stryker disable next-line ConditionalExpression: equivalent, forms holds only strings and Array.prototype.includes uses SameValueZero with no coercion, so forms.includes(fields.form) is false for every non-string form and replacing the guard with false leaves false || !includes(fields.form), the original condition for every input; it also covers the killed whole-condition true and false mutants, which gates/test/plant-judge.test.ts:422-433 still cover (Stryker disables by mutator and line only; operator decision R1-03 (a))
+    if (typeof fields.form !== "string" || !forms.includes(fields.form as PlantForm)) return `form must be one of ${forms.join(", ")}`;
+    plant = { ...plant, form: fields.form as PlantForm };
   }
   if (fields.unlinked !== undefined) {
     const { unlinked } = fields;
@@ -261,16 +270,21 @@ function reported(gate: string, run: PlantRun): Reported[] {
   return found;
 }
 
-/** The difference of two lists of keys: what `expected` has and `actual` lacks, and the reverse (each once). */
-function differ(what: string, expected: readonly string[], actual: readonly string[]): string | undefined {
-  const missing = [...new Set(expected.filter((key) => !actual.includes(key)))];
-  const unexpected = [...new Set(actual.filter((key) => !expected.includes(key)))];
+/** The report line of a list difference: what is missing and what is unexpected, each once, in the order of each list. */
+function difference(what: string, missing: readonly string[], unexpected: readonly string[]): string | undefined {
   if (missing.length === 0 && unexpected.length === 0) return undefined;
   const parts = [
     ...(missing.length > 0 ? [`missing ${missing.join(", ")}`] : []),
     ...(unexpected.length > 0 ? [`unexpected ${unexpected.join(", ")}`] : []),
   ];
   return `${what} differ: ${parts.join("; ")}`;
+}
+
+/** The difference of two lists of keys: what `expected` has and `actual` lacks, and the reverse (each once). */
+function differ(what: string, expected: readonly string[], actual: readonly string[]): string | undefined {
+  const missing = [...new Set(expected.filter((key) => !actual.includes(key)))];
+  const unexpected = [...new Set(actual.filter((key) => !expected.includes(key)))];
+  return difference(what, missing, unexpected);
 }
 
 /**
@@ -287,14 +301,7 @@ function differCounted(what: string, expected: readonly string[], actual: readon
       return false;
     });
   };
-  const missing = rest(expected, actual);
-  const unexpected = rest(actual, expected);
-  if (missing.length === 0 && unexpected.length === 0) return undefined;
-  const parts = [
-    ...(missing.length > 0 ? [`missing ${missing.join(", ")}`] : []),
-    ...(unexpected.length > 0 ? [`unexpected ${unexpected.join(", ")}`] : []),
-  ];
-  return `${what} differ: ${parts.join("; ")}`;
+  return difference(what, rest(expected, actual), rest(actual, expected));
 }
 
 const key = (found: { readonly location: string; readonly rule: string }): string => `${found.location} ${found.rule}`;

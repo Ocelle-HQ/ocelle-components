@@ -2,7 +2,7 @@
 // problems and 1, 64 or 78 when it cannot run; a CssSyntaxError warning, a parse error of the custom syntax and an
 // invalid rule option also mean the gate could not run. Every other warning is a finding.
 import { relative } from "node:path";
-import { oneLine, plural } from "./findings.ts";
+import { detail, oneLine, plural } from "./findings.ts";
 import type { Finding, GateResult } from "./findings.ts";
 
 /** One Stylelint run with `--formatter json`, as the style-lint gate saw it. */
@@ -45,15 +45,6 @@ function parse(text: string | undefined): readonly FileResult[] | undefined {
     return undefined;
   }
   return Array.isArray(value) ? (value as FileResult[]) : undefined;
-}
-
-/** The line of Stylelint's output that names the error, else its first line. */
-function detail(output: string): string {
-  const lines = output
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  return lines.find((line) => /^\w*Error\b/.test(line)) ?? lines[0] ?? "no output";
 }
 
 /** A warning's text without the ` (<rule>)` Stylelint appends. */

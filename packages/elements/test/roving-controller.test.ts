@@ -1,8 +1,8 @@
 import { LitElement, html } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import { RovingController } from "../src/roving.ts";
-import type { Axis } from "../src/roving.ts";
+import { RovingController } from "../src/shared/roving.ts";
+import type { Axis } from "../src/shared/roving.ts";
 
 // The keyboard mechanism's controller (014 research.md R-04; T021), in process on a test host whose children are three
 // focusable spans: the controller reads the host's direction at each keydown, so on the inline axis ArrowRight moves

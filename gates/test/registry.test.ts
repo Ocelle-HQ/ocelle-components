@@ -9,14 +9,14 @@ import type { Gate } from "../lib/registry.ts";
 // set; each id missing from one of them is one finding. Inputs: gates/test/fixtures/registry/.
 const registryText = readFileSync(new URL("fixtures/registry/gates.json", import.meta.url), "utf8");
 const workflow = readFileSync(new URL("fixtures/registry/ci.yml", import.meta.url), "utf8");
-const ids = ["typecheck", "lint", "style-lint", "unit-tests", "test-lint", "mutation", "csp", "prefix", "config-copies", "pins", "signoff", "contrast", "brand-rules", "manifest", "storybook-build", "visual", "axe", "sandbox-paths"];
+const ids = ["typecheck", "lint", "style-lint", "unit-tests", "test-lint", "mutation", "csp", "prefix", "config-copies", "pins", "signoff", "contrast", "brand-rules", "manifest", "storybook-build", "visual", "axe", "sandbox-paths", "architecture"];
 
 function finding(path: string, rule: string, message: string): Finding {
   return { location: { path }, gate: "plants", rule, message };
 }
 
 describe("fr020 and plantJob", () => {
-  it("lists the eighteen gates of FR-020 (002 FR-020: contrast and brand-rules added; 005 FR-009: manifest; 006 FR-017: storybook-build, visual and axe; op 023: sandbox-paths), and names the plant job plants", () => {
+  it("lists the nineteen gates of FR-020 (002 FR-020: contrast and brand-rules added; 005 FR-009: manifest; 006 FR-017: storybook-build, visual and axe; op 023: sandbox-paths; 076: architecture), and names the plant job plants", () => {
     expect({ fr020, plantJob }).toEqual({ fr020: ids, plantJob: "plants" });
   });
 });
@@ -128,7 +128,7 @@ describe("checkRegistry", () => {
   });
 
   it("reports every gate when the registry and the workflow are empty", () => {
-    expect(checkRegistry({ registry: [], jobs: [], ...paths })).toHaveLength(36);
+    expect(checkRegistry({ registry: [], jobs: [], ...paths })).toHaveLength(38);
   });
 });
 

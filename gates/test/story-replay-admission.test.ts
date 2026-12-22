@@ -99,6 +99,12 @@ function exerciseAdmission(
   writeNative?: typeof writeFileSync,
 ): string {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "story-admission-")));
+  // A maintainer shell may export Git overrides; the gate refuses to replay under any it does not set itself,
+  // so every case drops the ambient ones the gate's own safe set does not carry.
+  const gateSafe: Record<string, string> = { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_ATTR_NOSYSTEM: "1", GIT_NO_REPLACE_OBJECTS: "1" };
+  for (const key of Object.keys(process.env).sort()) {
+    if (key.startsWith("GIT_") && key !== "GIT_PAGER" && gateSafe[key] !== process.env[key]) vi.stubEnv(key, undefined);
+  }
   const objectFormat = admissionCase === "SHA-256 Git repository" ? "sha256" : "sha1";
   const objectId = objectFormat === "sha256" ? /^[a-f0-9]{64}$/ : /^[a-f0-9]{40}$/;
   const phase = "specs/001-replay/reviews/phase-1";

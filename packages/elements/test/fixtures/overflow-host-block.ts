@@ -13,7 +13,7 @@
 // same host built without the option (no `blockAxis`, no `blockStartBox`), as 009's hosts are (T025).
 import { LitElement, css, html } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { OverflowRegion, overflowRegionStyles } from "../../src/overflow-region.ts";
+import { OverflowRegion, overflowRegionStyles } from "../../src/shared/overflow-region.ts";
 
 export class OcelleTestOverflowBlock extends LitElement {
   static override properties = {

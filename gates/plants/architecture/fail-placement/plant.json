@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "An orphan file directly under src/components/ that carries a known element tag (R1): the file's required home is the tag's component directory.",
+  "findings": [
+    {
+      "location": "packages/elements/src/components/ocelle-icon.ts",
+      "rule": "placement",
+      "message": "ocelle-icon.ts belongs in packages/elements/src/components/atoms/ocelle-icon/"
+    }
+  ]
+}

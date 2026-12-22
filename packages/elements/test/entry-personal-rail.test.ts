@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcellePersonalRail } from "../src/ocelle-personal-rail.ts";
+import { OcellePersonalRail } from "../src/components/organisms/ocelle-personal-rail/ocelle-personal-rail.ts";
 
 // The `ocelle-personal-rail` entry point (011 FR-001, contracts/elements-package.md § Entry points; T042): importing
 // only src/ocelle-personal-rail.ts defines `ocelle-personal-rail` as the class it exports and no other element.

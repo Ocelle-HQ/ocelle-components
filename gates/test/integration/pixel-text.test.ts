@@ -139,7 +139,7 @@ it("uses the pinned executables and inherited observation environment before foc
   expect(vitest).toEqual({
     command: process.execPath, cwd: repo, receipts, fontconfig,
     args: [installed, "run", "--project", "elements", "--project", "elements-browser", "--reporter=default", "--reporter=json",
-      `--outputFile=${join(receipts, "vitest.json")}`, "-t", "pixel text observation paints the ordinary and pinned fonts", "packages/elements/test/link.test.ts", "packages/elements/test/browser/link.test.ts"],
+      `--outputFile=${join(receipts, "vitest.json")}`, "-t", "pixel text observation paints the ordinary and pinned fonts", "packages/elements/src/components/atoms/ocelle-link/link.test.ts", "packages/elements/test/browser/link.test.ts"],
   });
   expect(requests).toHaveLength(2);
   expect(existsSync(receipts)).toBe(false);

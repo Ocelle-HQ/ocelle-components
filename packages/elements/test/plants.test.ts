@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands } from "vitest/browser";
-import { define } from "../src/define.ts";
-import { Announcer, announcerDefaults } from "../src/live.ts";
-import { OcelleFormInput } from "../src/ocelle-form-input.ts";
-import "../src/ocelle-notice.ts";
+import { define } from "../src/shared/define.ts";
+import { Announcer, announcerDefaults } from "../src/shared/live.ts";
+import { OcelleFormInput } from "../src/components/atoms/ocelle-form-input/ocelle-form-input.ts";
+import "../src/components/atoms/ocelle-notice/ocelle-notice.ts";
 import { emptyStartCase, emptyStartMessage } from "./announcer-rules.ts";
 import type { MakeAnnouncer } from "./announcer-rules.ts";
 import { defineFormInputPlants } from "./fixtures/form-input-plants.ts";

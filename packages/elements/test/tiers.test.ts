@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { source } from "../../tokens/src/source.ts";
-import { below, chooseTier, parseLength, publishedCollapse, publishedInspectorCollapse, resolveLength, shownPanes, threshold } from "../src/tiers.ts";
+import { below, chooseTier, parseLength, publishedCollapse, publishedInspectorCollapse, resolveLength, shownPanes, threshold } from "../src/shared/tiers.ts";
 
 // The container-tier rules of `ocelle-list-detail` (009 spec FR-025, FR-027, FR-034, US3 scenario 10; research.md
 // R-12; data-model.md § list-detail; T046), in process and without layout. The figures are written by hand from the

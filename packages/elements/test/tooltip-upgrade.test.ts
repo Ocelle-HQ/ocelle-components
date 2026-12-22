@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleTooltip } from "../src/ocelle-tooltip.ts";
+import { OcelleTooltip } from "../src/components/organisms/ocelle-tooltip/ocelle-tooltip.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { defineTooltipStandIns, page, readTooltipComposition, tooltipFixture } from "./scenarios/tooltip.ts";
 
@@ -35,7 +35,7 @@ async function prepareUpgrade() {
   await tooltipFixture(driver, { action: "move", element: replacement.trigger, to: former.tooltip });
   const replacementPending = await readTooltipComposition(driver, replacement);
 
-  const { OcelleButton } = await import("../src/ocelle-button.ts");
+  const { OcelleButton } = await import("../src/components/atoms/ocelle-button/ocelle-button.ts");
   await driver.setAttribute("tt", "data-ready", "");
   const registeredButton = customElements.get("ocelle-button") === OcelleButton;
   return { openedWithOnlyTooltip, registeredButton, originalBefore, originalPending, formerPending, replacementPending } as const;

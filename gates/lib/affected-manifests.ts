@@ -22,7 +22,7 @@ function manifestShape(path: string): { name: string; fields: string[] } | undef
     case "package.json":
       return { name: "ocelle-components", fields: [...commonFields(), "packageManager", "engines", "devDependencies"] };
     case elementsManifest:
-      return { name: "@ocelle/elements", fields: [...publishedFields(), "customElements", "dependencies", "peerDependencies"] };
+      return { name: "@ocelle/elements", fields: [...publishedFields(), "customElements", "dependencies", "peerDependencies", "devDependencies"] };
     case "packages/tokens/package.json":
       return { name: "@ocelle/tokens", fields: publishedFields() };
     case "packages/styles/package.json":

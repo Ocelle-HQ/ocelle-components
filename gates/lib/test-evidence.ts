@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,UnaryOperator: the comparator is the argument-less sort's own code-point order; no consumer test pins the order of unequal strings through the sorted output, and equal strings a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export interface TestFile {
   readonly project: string;
   readonly file: string;
@@ -112,7 +118,7 @@ export function assertionKey(value: Assertion): string {
 }
 
 function fileKeys(files: readonly TestFile[]): string[] {
-  return files.map(fileKey).sort();
+  return files.map(fileKey).sort(byCodePoint);
 }
 
 export function sameInventory(expected: readonly TestFile[], actual: readonly TestFile[]): boolean {
@@ -145,9 +151,9 @@ const measuredSeconds = new Map([
   [fileKey({ project: "gates-integration", file: "gates/test/integration/visual-capture.test.ts" }), 880],
   [fileKey({ project: "gates-integration", file: "gates/test/integration/axe.test.ts" }), 530],
   [fileKey({ project: "elements-browser", file: "packages/elements/test/browser/drawer.test.ts" }), 349],
-  [fileKey({ project: "elements (chromium)", file: "packages/elements/test/drawer.test.ts" }), 332],
+  [fileKey({ project: "elements (chromium)", file: "packages/elements/src/components/organisms/ocelle-drawer/drawer.test.ts" }), 332],
   [fileKey({ project: "elements-browser", file: "packages/elements/test/browser/dialog.test.ts" }), 309],
-  [fileKey({ project: "elements (chromium)", file: "packages/elements/test/dialog.test.ts" }), 293],
+  [fileKey({ project: "elements (chromium)", file: "packages/elements/src/components/organisms/ocelle-dialog/dialog.test.ts" }), 293],
   [fileKey({ project: "elements-browser", file: "packages/elements/test/browser/notice.test.ts" }), 193],
   [fileKey({ project: "storybook-integration", file: "storybook/test/integration/elements-stories.test.ts" }), 192],
   [fileKey({ project: "elements-browser", file: "packages/elements/test/browser/button.test.ts" }), 155],

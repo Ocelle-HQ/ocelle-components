@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleProgress } from "../src/ocelle-progress.ts";
+import { OcelleProgress } from "../src/components/atoms/ocelle-progress/ocelle-progress.ts";
 
 // The `ocelle-progress` entry point (013 contracts/elements.md § Modules and exports; T040): importing only
 // src/ocelle-progress.ts defines `ocelle-progress` as the class it exports and no other element. This file's own

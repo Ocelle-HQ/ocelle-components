@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { css } from "../../tokens/src/generate.ts";
 import { source } from "../../tokens/src/source.ts";
-import "../src/ocelle-section-header.ts";
+import "../src/components/organisms/ocelle-section-header/ocelle-section-header.ts";
 
 // Definition order, the section header first (011 research.md R-05, contracts/checks.md § Pairing plants "Definition
 // order changes nothing"; T014, the reverse of entry-card-order.test.ts): with only src/ocelle-section-header.ts
@@ -36,7 +36,7 @@ describe("the section header defined before the card", () => {
     await settled();
     const font = (id: string): string => getComputedStyle(document.getElementById(id) ?? document.body).fontSize;
     const before = { defined: customElements.get("ocelle-card") !== undefined, inCard: font("in-card") };
-    await import("../src/ocelle-card.ts");
+    await import("../src/components/molecules/ocelle-card/ocelle-card.ts");
     await settled();
     expect({ before, inCard: font("in-card"), outside: font("outside") }).toEqual({ before: { defined: false, inCard: size("font-size-lg") }, inCard: size("font-size-subhead"), outside: size("font-size-lg") });
   });

@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "An implementation edge flowing upward, atoms importing a molecule (R3): the edge is declared so R3 is the only finding.",
+  "findings": [
+    {
+      "location": "packages/elements/src/components/atoms/ocelle-button/ocelle-button.ts",
+      "rule": "layer-direction",
+      "message": "ocelle-button (atoms) imports ocelle-facts (molecules), which flows upward"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleEvidenceStep } from "../src/ocelle-evidence-step.ts";
+import { OcelleEvidenceStep } from "../src/components/atoms/ocelle-evidence-step/ocelle-evidence-step.ts";
 
 // The `ocelle-evidence-step` entry point (019 FR-040; contracts/ocelle-evidence-step.md; tasks.md T057): importing only
 // src/ocelle-evidence-step.ts defines `ocelle-evidence-step` as the class it exports and no other element; a

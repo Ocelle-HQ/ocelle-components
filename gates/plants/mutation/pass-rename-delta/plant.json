@@ -1,0 +1,4 @@
+{
+  "expect": "pass",
+  "why": "An element source module renamed between base and head (076 T012): the rename delta keeps its changed line a mutation target at the new path (research.md R-09), and the test that moved with it kills every mutant, so the gate passes; a gate that loses renamed files would report zero mutants on the changed line and fail."
+}

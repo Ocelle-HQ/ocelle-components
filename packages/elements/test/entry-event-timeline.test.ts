@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleEventTimeline } from "../src/ocelle-event-timeline.ts";
+import { OcelleEventTimeline } from "../src/components/molecules/ocelle-event-timeline/ocelle-event-timeline.ts";
 
 // The `ocelle-event-timeline` entry point (019 FR-040; contracts/ocelle-event-timeline.md; tasks.md T034): importing
 // only src/ocelle-event-timeline.ts defines `ocelle-event-timeline` as the class it exports and, as a container module,

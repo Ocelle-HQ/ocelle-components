@@ -4,12 +4,12 @@ import type {
   WorkflowCanvasLayoutEntry,
   WorkflowCanvasNode,
   WorkflowCanvasOutcome,
-} from "../src/workflow-canvas-types.ts";
+} from "../src/shared/workflow-canvas-types.ts";
 
-type GraphModule = typeof import("../src/workflow-canvas-graph.ts");
+type GraphModule = typeof import("../src/shared/workflow-canvas-graph.ts");
 
 // Report absent results through the same assertions when replaying before the module existed.
-const graph = import.meta.glob<GraphModule>("../src/workflow-canvas-graph.ts", { eager: true })["../src/workflow-canvas-graph.ts"];
+const graph = import.meta.glob<GraphModule>("../src/shared/workflow-canvas-graph.ts", { eager: true })["../src/shared/workflow-canvas-graph.ts"];
 const projectWorkflowCanvasGraph = graph?.projectWorkflowCanvasGraph ?? (() => ({
   nodes: undefined,
   positions: undefined,

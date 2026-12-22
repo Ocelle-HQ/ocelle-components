@@ -1,0 +1,2530 @@
+{
+  "base": "6869d44bba0364301072fd1357a043f4ba33fe11",
+  "elements": [
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/molecules/ocelle-action-row",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-action-row/ocelle-action-row.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/anchored-popover-placement.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-slot.ts"
+        }
+      ],
+      "layer": "molecules",
+      "owned": [
+        "action-row.stories.ts",
+        "action-row.test.ts",
+        "index.ts",
+        "ocelle-action-row.styles.ts",
+        "ocelle-action-row.ts"
+      ],
+      "publicMembers": [
+        "OcelleActionRow"
+      ],
+      "tag": "ocelle-action-row"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/organisms/ocelle-anchored-popover",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-anchored-popover/ocelle-anchored-popover.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/anchored-popover-placement.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "anchored-popover-lifecycle.test.ts",
+        "anchored-popover-placement.test.ts",
+        "anchored-popover-pointer.test.ts",
+        "anchored-popover.stories.ts",
+        "anchored-popover.test.ts",
+        "anchored-popover.touch.test.ts",
+        "index.ts",
+        "ocelle-anchored-popover.styles.ts",
+        "ocelle-anchored-popover.ts"
+      ],
+      "publicMembers": [
+        "OcelleAnchoredPopover"
+      ],
+      "tag": "ocelle-anchored-popover"
+    },
+    {
+      "ambiguous": "rationale.md#classification-calls",
+      "composition": [],
+      "declaredEdges": [
+        {
+          "justification": "The app shell hosts the context sidebar as its composition surface.",
+          "kind": "implementation",
+          "target": "ocelle-context-sidebar"
+        },
+        {
+          "justification": "The app shell hosts the drawer overlay.",
+          "kind": "implementation",
+          "target": "ocelle-drawer"
+        },
+        {
+          "justification": "The app shell composes nav items in its navigation region.",
+          "kind": "implementation",
+          "target": "ocelle-nav-item"
+        },
+        {
+          "justification": "The app shell composes the top bar as its header region.",
+          "kind": "implementation",
+          "target": "ocelle-top-bar"
+        }
+      ],
+      "dir": "src/components/templates/ocelle-app-shell",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-nav-item/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-context-sidebar/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-drawer/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-top-bar/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/templates/ocelle-app-shell/ocelle-app-shell.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/focusable.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/overlay.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/shell-compact-sections.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/shell-presentation.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/tiers.ts"
+        }
+      ],
+      "layer": "templates",
+      "owned": [
+        "app-shell-actions.test.ts",
+        "app-shell-drawer-fixture.ts",
+        "app-shell-drawer.test.ts",
+        "app-shell-focus.test.ts",
+        "app-shell-landmarks.test.ts",
+        "app-shell-layout.test.ts",
+        "app-shell-reflow.test.ts",
+        "app-shell.stories.ts",
+        "index.ts",
+        "ocelle-app-shell.styles.ts",
+        "ocelle-app-shell.ts"
+      ],
+      "publicMembers": [
+        "AppShellTier",
+        "OcelleAppShell"
+      ],
+      "tag": "ocelle-app-shell"
+    },
+    {
+      "ambiguous": "rationale.md#classification-calls",
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/organisms/ocelle-brand-mark",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-brand-mark/ocelle-brand-mark.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/rosette.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "brand-mark.stories.ts",
+        "brand-mark.test.ts",
+        "index.ts",
+        "ocelle-brand-mark.styles.ts",
+        "ocelle-brand-mark.ts"
+      ],
+      "publicMembers": [
+        "OcelleBrandMark"
+      ],
+      "tag": "ocelle-brand-mark"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-breadcrumbs",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-breadcrumbs/ocelle-breadcrumbs.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "breadcrumbs.stories.ts",
+        "breadcrumbs.test.ts",
+        "index.ts",
+        "ocelle-breadcrumbs.styles.ts",
+        "ocelle-breadcrumbs.ts"
+      ],
+      "publicMembers": [
+        "BreadcrumbItem",
+        "OcelleBreadcrumbs"
+      ],
+      "tag": "ocelle-breadcrumbs"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-button",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-button/ocelle-button.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/button-description.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-slot.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/spinner.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/tooltip-button.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "button.stories.ts",
+        "button.test.ts",
+        "index.ts",
+        "ocelle-button.styles.ts",
+        "ocelle-button.ts"
+      ],
+      "publicMembers": [
+        "OcelleButton"
+      ],
+      "tag": "ocelle-button"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/molecules/ocelle-card",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-card/ocelle-card.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/card-context.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/slot-state.ts"
+        }
+      ],
+      "layer": "molecules",
+      "owned": [
+        "card.stories.ts",
+        "card.test.ts",
+        "index.ts",
+        "ocelle-card.styles.ts",
+        "ocelle-card.ts"
+      ],
+      "publicMembers": [
+        "OcelleCard"
+      ],
+      "tag": "ocelle-card"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-code-block",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-code-block/ocelle-code-block.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/overflow-region.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "code-block.stories.ts",
+        "code-block.test.ts",
+        "index.ts",
+        "ocelle-code-block.styles.ts",
+        "ocelle-code-block.ts"
+      ],
+      "publicMembers": [
+        "OcelleCodeBlock"
+      ],
+      "tag": "ocelle-code-block"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/organisms/ocelle-context-sidebar",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-context-sidebar/ocelle-context-sidebar.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/shell-presentation.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/slot-state.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "context-sidebar.stories.ts",
+        "context-sidebar.test.ts",
+        "index.ts",
+        "ocelle-context-sidebar.styles.ts",
+        "ocelle-context-sidebar.ts"
+      ],
+      "publicMembers": [
+        "OcelleContextSidebar"
+      ],
+      "tag": "ocelle-context-sidebar"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-copy-field",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-copy-field/ocelle-copy-field.styles.ts"
+        },
+        {
+          "kind": "registration",
+          "target": "ocelle-icon"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-slot.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/internals.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "copy-field.stories.ts",
+        "copy-field.test.ts",
+        "index.ts",
+        "ocelle-copy-field.styles.ts",
+        "ocelle-copy-field.ts"
+      ],
+      "publicMembers": [
+        "OcelleCopyField"
+      ],
+      "tag": "ocelle-copy-field"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/molecules/ocelle-data-table",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-data-table/ocelle-data-table.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/overflow-region.ts"
+        }
+      ],
+      "layer": "molecules",
+      "owned": [
+        "data-table.stories.ts",
+        "data-table.test.ts",
+        "data-table.touch.test.ts",
+        "index.ts",
+        "ocelle-data-table.styles.ts",
+        "ocelle-data-table.ts"
+      ],
+      "publicMembers": [
+        "OcelleDataTable"
+      ],
+      "tag": "ocelle-data-table"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [
+        {
+          "justification": "The dialog close control registers ocelle-icon through an atoms-barrel import.",
+          "kind": "registration",
+          "target": "ocelle-icon"
+        }
+      ],
+      "dir": "src/components/organisms/ocelle-dialog",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-icon/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-dialog/ocelle-dialog.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/overlay.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "dialog-repeated-escape.test.ts",
+        "dialog.stories.ts",
+        "dialog.test.ts",
+        "index.ts",
+        "ocelle-dialog.styles.ts",
+        "ocelle-dialog.ts"
+      ],
+      "publicMembers": [
+        "OcelleDialog"
+      ],
+      "tag": "ocelle-dialog"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-disclosure",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-disclosure/ocelle-disclosure.styles.ts"
+        },
+        {
+          "kind": "registration",
+          "target": "ocelle-icon"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-slot.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "disclosure.stories.ts",
+        "disclosure.test.ts",
+        "index.ts",
+        "ocelle-disclosure.styles.ts",
+        "ocelle-disclosure.ts"
+      ],
+      "publicMembers": [
+        "OcelleDisclosure"
+      ],
+      "tag": "ocelle-disclosure"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [
+        {
+          "justification": "The drawer close control registers ocelle-icon through an atoms-barrel import.",
+          "kind": "registration",
+          "target": "ocelle-icon"
+        }
+      ],
+      "dir": "src/components/organisms/ocelle-drawer",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-icon/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-drawer/ocelle-drawer.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/overlay.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "drawer-repeated-escape.test.ts",
+        "drawer.stories.ts",
+        "drawer.test.ts",
+        "index.ts",
+        "ocelle-drawer.styles.ts",
+        "ocelle-drawer.ts"
+      ],
+      "publicMembers": [
+        "OcelleDrawer"
+      ],
+      "tag": "ocelle-drawer"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-empty-state",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-empty-state/ocelle-empty-state.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "empty-state.stories.ts",
+        "empty-state.test.ts",
+        "index.ts",
+        "ocelle-empty-state.styles.ts",
+        "ocelle-empty-state.ts"
+      ],
+      "publicMembers": [
+        "OcelleEmptyState"
+      ],
+      "tag": "ocelle-empty-state"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [
+        {
+          "justification": "The timeline composes one event per entry.",
+          "kind": "composition",
+          "target": "ocelle-timeline-event"
+        }
+      ],
+      "dir": "src/components/molecules/ocelle-event-timeline",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-timeline-event/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-event-timeline/ocelle-event-timeline.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/child-list.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/overflow-region.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/timeline-time.ts"
+        }
+      ],
+      "layer": "molecules",
+      "owned": [
+        "event-timeline.stories.ts",
+        "event-timeline.test.ts",
+        "index.ts",
+        "ocelle-event-timeline.styles.ts",
+        "ocelle-event-timeline.ts"
+      ],
+      "publicMembers": [
+        "OcelleEventTimeline"
+      ],
+      "tag": "ocelle-event-timeline"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [
+        {
+          "justification": "The chain composes one step per entry.",
+          "kind": "composition",
+          "target": "ocelle-evidence-step"
+        }
+      ],
+      "dir": "src/components/molecules/ocelle-evidence-chain",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-evidence-step/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-evidence-chain/ocelle-evidence-chain.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/child-list.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/overflow-region.ts"
+        }
+      ],
+      "layer": "molecules",
+      "owned": [
+        "evidence-chain.stories.ts",
+        "evidence-chain.test.ts",
+        "index.ts",
+        "ocelle-evidence-chain.styles.ts",
+        "ocelle-evidence-chain.ts"
+      ],
+      "publicMembers": [
+        "OcelleEvidenceChain"
+      ],
+      "tag": "ocelle-evidence-chain"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-evidence-step",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-evidence-step/ocelle-evidence-step.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "ocelle-evidence-step.styles.ts",
+        "ocelle-evidence-step.ts"
+      ],
+      "publicMembers": [
+        "OcelleEvidenceStep"
+      ],
+      "tag": "ocelle-evidence-step"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-fact",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-fact/ocelle-fact.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "ocelle-fact.styles.ts",
+        "ocelle-fact.ts"
+      ],
+      "publicMembers": [
+        "OcelleFact"
+      ],
+      "tag": "ocelle-fact"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [
+        {
+          "justification": "The facts group composes one fact per entry.",
+          "kind": "composition",
+          "target": "ocelle-fact"
+        }
+      ],
+      "dir": "src/components/molecules/ocelle-facts",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-fact/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-facts/ocelle-facts.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        }
+      ],
+      "layer": "molecules",
+      "owned": [
+        "facts.stories.ts",
+        "facts.test.ts",
+        "index.ts",
+        "ocelle-facts.styles.ts",
+        "ocelle-facts.ts"
+      ],
+      "publicMembers": [
+        "OcelleFacts"
+      ],
+      "tag": "ocelle-facts"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-form-input",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/form-control.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "form-input-rules.test.ts",
+        "form-input.stories.ts",
+        "form-input.test.ts",
+        "index.ts",
+        "ocelle-form-input.ts"
+      ],
+      "publicMembers": [
+        "FormInputType",
+        "OcelleFormInput"
+      ],
+      "tag": "ocelle-form-input"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-form-select",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-form-select/ocelle-form-select.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/form-control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-svg.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icons.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "form-select-initial-submission.test.ts",
+        "form-select-rules.test.ts",
+        "form-select.stories.ts",
+        "form-select.test.ts",
+        "index.ts",
+        "ocelle-form-select.styles.ts",
+        "ocelle-form-select.ts"
+      ],
+      "publicMembers": [
+        "OcelleFormSelect"
+      ],
+      "tag": "ocelle-form-select"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-form-textarea",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-form-textarea/ocelle-form-textarea.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/form-control.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "form-textarea.stories.ts",
+        "form-textarea.test.ts",
+        "index.ts",
+        "ocelle-form-textarea.styles.ts",
+        "ocelle-form-textarea.ts"
+      ],
+      "publicMembers": [
+        "OcelleFormTextarea"
+      ],
+      "tag": "ocelle-form-textarea"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-icon",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-icon/ocelle-icon.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-svg.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icons.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "icon.stories.ts",
+        "icon.test.ts",
+        "index.ts",
+        "ocelle-icon.styles.ts",
+        "ocelle-icon.ts"
+      ],
+      "publicMembers": [
+        "IconName",
+        "OcelleIcon"
+      ],
+      "tag": "ocelle-icon"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-link",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-link/ocelle-link.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/link-target.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "link.stories.ts",
+        "link.test.ts",
+        "ocelle-link.styles.ts",
+        "ocelle-link.ts"
+      ],
+      "publicMembers": [
+        "OcelleLink"
+      ],
+      "tag": "ocelle-link"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/molecules/ocelle-list-detail",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-list-detail/ocelle-list-detail.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/list-detail-measure.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/tiers.ts"
+        }
+      ],
+      "layer": "molecules",
+      "owned": [
+        "index.ts",
+        "list-detail-first-render.test.ts",
+        "list-detail-pass.test.ts",
+        "list-detail.stories.ts",
+        "list-detail.test.ts",
+        "ocelle-list-detail.styles.ts",
+        "ocelle-list-detail.ts"
+      ],
+      "publicMembers": [
+        "OcelleListDetail"
+      ],
+      "tag": "ocelle-list-detail"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [
+        {
+          "justification": "The listbox composes one option per entry.",
+          "kind": "composition",
+          "target": "ocelle-option"
+        }
+      ],
+      "dir": "src/components/molecules/ocelle-listbox",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-option/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-listbox/ocelle-listbox.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/internals.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/roving.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection.ts"
+        }
+      ],
+      "layer": "molecules",
+      "owned": [
+        "index.ts",
+        "listbox.stories.ts",
+        "listbox.test.ts",
+        "ocelle-listbox.styles.ts",
+        "ocelle-listbox.ts"
+      ],
+      "publicMembers": [
+        "OcelleListbox"
+      ],
+      "tag": "ocelle-listbox"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-metric",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-metric/ocelle-metric.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "metric.stories.ts",
+        "metric.test.ts",
+        "ocelle-metric.styles.ts",
+        "ocelle-metric.ts"
+      ],
+      "publicMembers": [
+        "OcelleMetric"
+      ],
+      "tag": "ocelle-metric"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [
+        {
+          "justification": "The nav item registers the tooltip it hints with.",
+          "kind": "registration",
+          "target": "ocelle-tooltip"
+        }
+      ],
+      "dir": "src/components/atoms/ocelle-nav-item",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-nav-item/ocelle-nav-item.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-tooltip/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/shell-presentation.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "nav-item.stories.ts",
+        "nav-item.test.ts",
+        "nav-item.touch.test.ts",
+        "ocelle-nav-item.styles.ts",
+        "ocelle-nav-item.ts"
+      ],
+      "publicMembers": [
+        "OcelleNavItem"
+      ],
+      "tag": "ocelle-nav-item"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-nav-pill",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-nav-pill/ocelle-nav-pill.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "nav-pill.stories.ts",
+        "nav-pill.test.ts",
+        "ocelle-nav-pill.styles.ts",
+        "ocelle-nav-pill.ts"
+      ],
+      "publicMembers": [
+        "NavPillItem",
+        "OcelleNavPill"
+      ],
+      "tag": "ocelle-nav-pill"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-notice",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-notice/ocelle-notice.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/live.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "notice-rules.test.ts",
+        "notice.stories.ts",
+        "notice.test.ts",
+        "ocelle-notice.styles.ts",
+        "ocelle-notice.ts"
+      ],
+      "publicMembers": [
+        "NoticeSize",
+        "NoticeTone",
+        "OcelleNotice"
+      ],
+      "tag": "ocelle-notice"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-option",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-option/ocelle-option.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-slot.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/internals.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection-icon-name.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "ocelle-option.styles.ts",
+        "ocelle-option.ts"
+      ],
+      "publicMembers": [
+        "OcelleOption"
+      ],
+      "tag": "ocelle-option"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/organisms/ocelle-page-header",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-page-header/ocelle-page-header.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/slot-state.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "index.ts",
+        "ocelle-page-header.styles.ts",
+        "ocelle-page-header.ts",
+        "page-header.stories.ts",
+        "page-header.test.ts"
+      ],
+      "publicMembers": [
+        "OcellePageHeader"
+      ],
+      "tag": "ocelle-page-header"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/organisms/ocelle-personal-rail",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-personal-rail/ocelle-personal-rail.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/slot-state.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "index.ts",
+        "ocelle-personal-rail.styles.ts",
+        "ocelle-personal-rail.ts",
+        "personal-rail.stories.ts",
+        "personal-rail.test.ts"
+      ],
+      "publicMembers": [
+        "OcellePersonalRail"
+      ],
+      "tag": "ocelle-personal-rail"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [
+        {
+          "justification": "The pill tag registers the tooltip it hints with.",
+          "kind": "registration",
+          "target": "ocelle-tooltip"
+        }
+      ],
+      "dir": "src/components/atoms/ocelle-pill-tag",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-pill-tag/ocelle-pill-tag.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-tooltip/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-slot.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/status.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "ocelle-pill-tag.styles.ts",
+        "ocelle-pill-tag.ts",
+        "pill-tag-interactive.test.ts",
+        "pill-tag-truncation.test.ts",
+        "pill-tag.stories.ts",
+        "pill-tag.test.ts"
+      ],
+      "publicMembers": [
+        "OcellePillTag"
+      ],
+      "tag": "ocelle-pill-tag"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-progress",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-progress/ocelle-progress.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "ocelle-progress.styles.ts",
+        "ocelle-progress.ts",
+        "progress.stories.ts",
+        "progress.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleProgress"
+      ],
+      "tag": "ocelle-progress"
+    },
+    {
+      "ambiguous": "rationale.md#classification-calls",
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/organisms/ocelle-scroller",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-scroller/ocelle-scroller.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/overflow-region.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "index.ts",
+        "ocelle-scroller.styles.ts",
+        "ocelle-scroller.ts",
+        "scroller-lifecycle.test.ts",
+        "scroller.stories.ts",
+        "scroller.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleScroller"
+      ],
+      "tag": "ocelle-scroller"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/organisms/ocelle-section-header",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-section-header/ocelle-section-header.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/card-context.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/slot-state.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "index.ts",
+        "ocelle-section-header.styles.ts",
+        "ocelle-section-header.ts",
+        "section-header-connect.test.ts",
+        "section-header.stories.ts",
+        "section-header.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleSectionHeader"
+      ],
+      "tag": "ocelle-section-header"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-segment",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-segment/ocelle-segment.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-slot.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/internals.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/segment-row.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection-icon-name.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "ocelle-segment.styles.ts",
+        "ocelle-segment.ts"
+      ],
+      "publicMembers": [
+        "OcelleSegment"
+      ],
+      "tag": "ocelle-segment"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-segmented-choice",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-segment/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-segmented-choice/ocelle-segmented-choice.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/internals.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/roving.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/segment-row.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "ocelle-segmented-choice.styles.ts",
+        "ocelle-segmented-choice.ts",
+        "segmented-choice-copies.test.ts",
+        "segmented-choice.stories.ts",
+        "segmented-choice.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleSegmentedChoice"
+      ],
+      "tag": "ocelle-segmented-choice"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-skip-link",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-skip-link/ocelle-skip-link.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "ocelle-skip-link.styles.ts",
+        "ocelle-skip-link.ts",
+        "skip-link.stories.ts",
+        "skip-link.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleSkipLink"
+      ],
+      "tag": "ocelle-skip-link"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-status-indicator",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-status-indicator/ocelle-status-indicator.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/status.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "ocelle-status-indicator.styles.ts",
+        "ocelle-status-indicator.ts",
+        "status-indicator.stories.ts",
+        "status-indicator.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleStatusIndicator"
+      ],
+      "tag": "ocelle-status-indicator"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-step-indicator",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-step-indicator/ocelle-step-indicator.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "ocelle-step-indicator.styles.ts",
+        "ocelle-step-indicator.ts",
+        "step-indicator.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleStepIndicator",
+        "StepIndicatorStep"
+      ],
+      "tag": "ocelle-step-indicator"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-tab",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-tab/ocelle-tab.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-slot.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/internals.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection-icon-name.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "ocelle-tab.styles.ts",
+        "ocelle-tab.ts"
+      ],
+      "publicMembers": [
+        "OcelleTab"
+      ],
+      "tag": "ocelle-tab"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/molecules/ocelle-tab-panel",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-tab-panel/ocelle-tab-panel.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/internals.ts"
+        }
+      ],
+      "layer": "molecules",
+      "owned": [
+        "index.ts",
+        "ocelle-tab-panel.styles.ts",
+        "ocelle-tab-panel.ts"
+      ],
+      "publicMembers": [
+        "OcelleTabPanel"
+      ],
+      "tag": "ocelle-tab-panel"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [
+        {
+          "justification": "The tabs composes one tab per panel.",
+          "kind": "composition",
+          "target": "ocelle-tab"
+        }
+      ],
+      "dir": "src/components/molecules/ocelle-tabs",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-tab/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/molecules/ocelle-tabs/ocelle-tabs.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "ocelle-tab-panel"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/roving.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/selection.ts"
+        }
+      ],
+      "layer": "molecules",
+      "owned": [
+        "index.ts",
+        "ocelle-tabs.styles.ts",
+        "ocelle-tabs.ts",
+        "tabs.stories.ts"
+      ],
+      "publicMembers": [
+        "OcelleTabs"
+      ],
+      "tag": "ocelle-tabs"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/atoms/ocelle-timeline-event",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-timeline-event/ocelle-timeline-event.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/timeline-time.ts"
+        }
+      ],
+      "layer": "atoms",
+      "owned": [
+        "index.ts",
+        "ocelle-timeline-event.styles.ts",
+        "ocelle-timeline-event.ts"
+      ],
+      "publicMembers": [
+        "OcelleTimelineEvent"
+      ],
+      "tag": "ocelle-timeline-event"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/organisms/ocelle-tooltip",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-tooltip/ocelle-tooltip.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/bubble.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/tooltip-button.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/tooltip-description.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "index.ts",
+        "ocelle-tooltip.styles.ts",
+        "ocelle-tooltip.ts",
+        "tooltip-no-popover.test.ts",
+        "tooltip.stories.ts",
+        "tooltip.test.ts",
+        "tooltip.touch.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleTooltip"
+      ],
+      "tag": "ocelle-tooltip"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [
+        {
+          "justification": "The top bar renders its action icons.",
+          "kind": "implementation",
+          "target": "ocelle-icon"
+        }
+      ],
+      "dir": "src/components/organisms/ocelle-top-bar",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/atoms/ocelle-icon/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-brand-mark/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-top-bar/ocelle-top-bar.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/naming.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/slot-state.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "index.ts",
+        "ocelle-top-bar.styles.ts",
+        "ocelle-top-bar.ts",
+        "top-bar.stories.ts",
+        "top-bar.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleTopBar"
+      ],
+      "tag": "ocelle-top-bar"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/organisms/ocelle-workflow-board",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-workflow-board/ocelle-workflow-board.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/overflow-region.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "index.ts",
+        "ocelle-workflow-board.styles.ts",
+        "ocelle-workflow-board.ts",
+        "workflow-board.stories.ts",
+        "workflow-board.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleWorkflowBoard"
+      ],
+      "tag": "ocelle-workflow-board"
+    },
+    {
+      "ambiguous": "rationale.md#classification-calls",
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/organisms/ocelle-workflow-canvas",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-workflow-node/index.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/workflow-canvas-custom-clip.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/workflow-canvas-edit.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/workflow-canvas-graph.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/workflow-canvas-navigation.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/workflow-canvas-types.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/workflow-canvas-viewport.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "index.ts",
+        "ocelle-workflow-canvas.styles.ts",
+        "ocelle-workflow-canvas.ts",
+        "workflow-canvas-fit-geometry.test.ts",
+        "workflow-canvas-grid.test.ts",
+        "workflow-canvas.stories.ts",
+        "workflow-canvas.touch.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleWorkflowCanvas",
+        "WorkflowCanvasConnection",
+        "WorkflowCanvasConnectionRequestDetail",
+        "WorkflowCanvasGraph",
+        "WorkflowCanvasLayoutEntry",
+        "WorkflowCanvasMode",
+        "WorkflowCanvasNode",
+        "WorkflowCanvasOutcome",
+        "WorkflowCanvasPoint",
+        "WorkflowCanvasPositionRequestDetail",
+        "WorkflowCanvasViewport",
+        "WorkflowCanvasViewportRequestDetail"
+      ],
+      "tag": "ocelle-workflow-canvas"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/organisms/ocelle-workflow-lane",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-workflow-lane/ocelle-workflow-lane.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/lane-count.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/overflow-region.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "index.ts",
+        "ocelle-workflow-lane.styles.ts",
+        "ocelle-workflow-lane.ts",
+        "workflow-lane.stories.ts",
+        "workflow-lane.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleWorkflowLane"
+      ],
+      "tag": "ocelle-workflow-lane"
+    },
+    {
+      "ambiguous": null,
+      "composition": [],
+      "declaredEdges": [],
+      "dir": "src/components/organisms/ocelle-workflow-node",
+      "imports": [
+        {
+          "kind": "implementation",
+          "target": "components/organisms/ocelle-workflow-node/ocelle-workflow-node.styles.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/control.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/define.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icon-svg.ts"
+        },
+        {
+          "kind": "implementation",
+          "target": "shared/icons.ts"
+        }
+      ],
+      "layer": "organisms",
+      "owned": [
+        "index.ts",
+        "ocelle-workflow-node.styles.ts",
+        "ocelle-workflow-node.ts",
+        "workflow-node.stories.ts",
+        "workflow-node.test.ts"
+      ],
+      "publicMembers": [
+        "OcelleWorkflowNode"
+      ],
+      "tag": "ocelle-workflow-node"
+    }
+  ],
+  "shared": [
+    {
+      "consumers": [],
+      "path": "src/browser.ts"
+    },
+    {
+      "consumers": [
+        "browser.ts",
+        "components/atoms/ocelle-form-textarea/form-textarea.test.ts",
+        "components/organisms/ocelle-workflow-node/workflow-node.test.ts"
+      ],
+      "path": "src/index.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-action-row",
+        "ocelle-anchored-popover"
+      ],
+      "path": "src/shared/anchored-popover-placement.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-tooltip",
+        "shared/overlay.ts"
+      ],
+      "path": "src/shared/bubble.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-button"
+      ],
+      "path": "src/shared/button-description.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-card",
+        "ocelle-section-header"
+      ],
+      "path": "src/shared/card-context.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-event-timeline",
+        "ocelle-evidence-chain"
+      ],
+      "path": "src/shared/child-list.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-action-row",
+        "ocelle-breadcrumbs",
+        "ocelle-button",
+        "ocelle-disclosure",
+        "ocelle-nav-item",
+        "ocelle-nav-pill",
+        "ocelle-pill-tag",
+        "ocelle-workflow-canvas",
+        "ocelle-workflow-node"
+      ],
+      "path": "src/shared/control.ts"
+    },
+    {
+      "consumers": [
+        "components/atoms/ocelle-copy-field/copy-field.test.ts",
+        "components/atoms/ocelle-form-input/form-input-rules.test.ts",
+        "components/atoms/ocelle-link/link.test.ts",
+        "components/atoms/ocelle-segmented-choice/segmented-choice.test.ts",
+        "components/molecules/ocelle-listbox/listbox.test.ts",
+        "ocelle-action-row",
+        "ocelle-anchored-popover",
+        "ocelle-app-shell",
+        "ocelle-brand-mark",
+        "ocelle-breadcrumbs",
+        "ocelle-button",
+        "ocelle-card",
+        "ocelle-code-block",
+        "ocelle-context-sidebar",
+        "ocelle-copy-field",
+        "ocelle-data-table",
+        "ocelle-dialog",
+        "ocelle-disclosure",
+        "ocelle-drawer",
+        "ocelle-empty-state",
+        "ocelle-event-timeline",
+        "ocelle-evidence-chain",
+        "ocelle-evidence-step",
+        "ocelle-fact",
+        "ocelle-facts",
+        "ocelle-form-input",
+        "ocelle-form-select",
+        "ocelle-form-textarea",
+        "ocelle-icon",
+        "ocelle-link",
+        "ocelle-list-detail",
+        "ocelle-listbox",
+        "ocelle-metric",
+        "ocelle-nav-item",
+        "ocelle-nav-pill",
+        "ocelle-notice",
+        "ocelle-option",
+        "ocelle-page-header",
+        "ocelle-personal-rail",
+        "ocelle-pill-tag",
+        "ocelle-progress",
+        "ocelle-scroller",
+        "ocelle-section-header",
+        "ocelle-segment",
+        "ocelle-segmented-choice",
+        "ocelle-skip-link",
+        "ocelle-status-indicator",
+        "ocelle-step-indicator",
+        "ocelle-tab",
+        "ocelle-tab-panel",
+        "ocelle-tabs",
+        "ocelle-timeline-event",
+        "ocelle-tooltip",
+        "ocelle-top-bar",
+        "ocelle-workflow-board",
+        "ocelle-workflow-canvas",
+        "ocelle-workflow-lane",
+        "ocelle-workflow-node",
+        "shared/form-control.ts"
+      ],
+      "path": "src/shared/define.ts"
+    },
+    {
+      "consumers": [
+        "components/atoms/ocelle-breadcrumbs/breadcrumbs.test.ts",
+        "components/atoms/ocelle-nav-pill/nav-pill.test.ts",
+        "components/atoms/ocelle-skip-link/skip-link.test.ts",
+        "components/templates/ocelle-app-shell/app-shell-actions.test.ts",
+        "components/templates/ocelle-app-shell/app-shell-drawer-fixture.ts",
+        "components/templates/ocelle-app-shell/app-shell-focus.test.ts",
+        "components/templates/ocelle-app-shell/app-shell-landmarks.test.ts",
+        "ocelle-app-shell",
+        "shared/overlay.ts"
+      ],
+      "path": "src/shared/focusable.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-form-input",
+        "ocelle-form-select",
+        "ocelle-form-textarea"
+      ],
+      "path": "src/shared/form-control.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-action-row",
+        "ocelle-button",
+        "ocelle-copy-field",
+        "ocelle-disclosure",
+        "ocelle-option",
+        "ocelle-pill-tag",
+        "ocelle-segment",
+        "ocelle-tab"
+      ],
+      "path": "src/shared/icon-slot.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-form-select",
+        "ocelle-icon",
+        "ocelle-workflow-node"
+      ],
+      "path": "src/shared/icon-svg.ts"
+    },
+    {
+      "consumers": [
+        "components/atoms/ocelle-icon/icon.stories.ts",
+        "ocelle-form-select",
+        "ocelle-icon",
+        "ocelle-workflow-node",
+        "shared/icon-svg.ts"
+      ],
+      "path": "src/shared/icons.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-copy-field",
+        "ocelle-listbox",
+        "ocelle-option",
+        "ocelle-segment",
+        "ocelle-segmented-choice",
+        "ocelle-tab",
+        "ocelle-tab-panel"
+      ],
+      "path": "src/shared/internals.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-workflow-lane"
+      ],
+      "path": "src/shared/lane-count.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-link"
+      ],
+      "path": "src/shared/link-target.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-list-detail"
+      ],
+      "path": "src/shared/list-detail-measure.ts"
+    },
+    {
+      "consumers": [
+        "components/atoms/ocelle-form-input/form-input-rules.test.ts",
+        "components/atoms/ocelle-form-select/form-select-rules.test.ts",
+        "components/atoms/ocelle-notice/notice-rules.test.ts",
+        "ocelle-notice",
+        "shared/form-control.ts"
+      ],
+      "path": "src/shared/live.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-app-shell",
+        "ocelle-brand-mark",
+        "ocelle-breadcrumbs",
+        "ocelle-context-sidebar",
+        "ocelle-icon",
+        "ocelle-listbox",
+        "ocelle-nav-pill",
+        "ocelle-personal-rail",
+        "ocelle-segmented-choice",
+        "ocelle-status-indicator",
+        "ocelle-tabs",
+        "ocelle-top-bar",
+        "shared/overlay.ts"
+      ],
+      "path": "src/shared/naming.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-code-block",
+        "ocelle-data-table",
+        "ocelle-event-timeline",
+        "ocelle-evidence-chain",
+        "ocelle-scroller",
+        "ocelle-workflow-board",
+        "ocelle-workflow-lane",
+        "shared/lane-count.ts"
+      ],
+      "path": "src/shared/overflow-region.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-app-shell",
+        "ocelle-dialog",
+        "ocelle-drawer"
+      ],
+      "path": "src/shared/overlay.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-brand-mark"
+      ],
+      "path": "src/shared/rosette.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-listbox",
+        "ocelle-segmented-choice",
+        "ocelle-tabs"
+      ],
+      "path": "src/shared/roving.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-segment",
+        "ocelle-segmented-choice"
+      ],
+      "path": "src/shared/segment-row.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-option",
+        "ocelle-segment",
+        "ocelle-tab"
+      ],
+      "path": "src/shared/selection-icon-name.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-listbox",
+        "ocelle-option",
+        "ocelle-segment",
+        "ocelle-segmented-choice",
+        "ocelle-tab",
+        "ocelle-tabs"
+      ],
+      "path": "src/shared/selection.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-app-shell"
+      ],
+      "path": "src/shared/shell-compact-sections.ts"
+    },
+    {
+      "consumers": [
+        "components/atoms/ocelle-nav-item/nav-item.test.ts",
+        "ocelle-app-shell",
+        "ocelle-context-sidebar",
+        "ocelle-nav-item"
+      ],
+      "path": "src/shared/shell-presentation.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-card",
+        "ocelle-context-sidebar",
+        "ocelle-page-header",
+        "ocelle-personal-rail",
+        "ocelle-section-header",
+        "ocelle-top-bar"
+      ],
+      "path": "src/shared/slot-state.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-button"
+      ],
+      "path": "src/shared/spinner.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-pill-tag",
+        "ocelle-status-indicator"
+      ],
+      "path": "src/shared/status.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-app-shell",
+        "ocelle-list-detail"
+      ],
+      "path": "src/shared/tiers.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-event-timeline",
+        "ocelle-timeline-event"
+      ],
+      "path": "src/shared/timeline-time.ts"
+    },
+    {
+      "consumers": [
+        "components/organisms/ocelle-tooltip/tooltip.test.ts",
+        "ocelle-button",
+        "ocelle-tooltip"
+      ],
+      "path": "src/shared/tooltip-button.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-tooltip"
+      ],
+      "path": "src/shared/tooltip-description.ts"
+    },
+    {
+      "consumers": [
+        "shared/workflow-canvas-custom-clip.ts"
+      ],
+      "path": "src/shared/workflow-canvas-clip-geometry.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-workflow-canvas",
+        "shared/workflow-canvas-viewport.ts"
+      ],
+      "path": "src/shared/workflow-canvas-custom-clip.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-workflow-canvas"
+      ],
+      "path": "src/shared/workflow-canvas-edit.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-workflow-canvas"
+      ],
+      "path": "src/shared/workflow-canvas-graph.ts"
+    },
+    {
+      "consumers": [
+        "ocelle-workflow-canvas"
+      ],
+      "path": "src/shared/workflow-canvas-navigation.ts"
+    },
+    {
+      "consumers": [
+        "components/organisms/ocelle-workflow-canvas/workflow-canvas-fit-geometry.test.ts",
+        "components/organisms/ocelle-workflow-canvas/workflow-canvas-grid.test.ts",
+        "components/organisms/ocelle-workflow-canvas/workflow-canvas.touch.test.ts",
+        "ocelle-workflow-canvas",
+        "shared/workflow-canvas-clip-geometry.ts",
+        "shared/workflow-canvas-custom-clip.ts",
+        "shared/workflow-canvas-edit.ts",
+        "shared/workflow-canvas-graph.ts",
+        "shared/workflow-canvas-viewport.ts"
+      ],
+      "path": "src/shared/workflow-canvas-types.ts"
+    },
+    {
+      "consumers": [
+        "components/organisms/ocelle-workflow-canvas/workflow-canvas-fit-geometry.test.ts",
+        "ocelle-workflow-canvas",
+        "shared/workflow-canvas-clip-geometry.ts",
+        "shared/workflow-canvas-custom-clip.ts"
+      ],
+      "path": "src/shared/workflow-canvas-viewport.ts"
+    }
+  ],
+  "unowned": [],
+  "version": 1
+}

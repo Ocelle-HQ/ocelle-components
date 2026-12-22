@@ -82,9 +82,9 @@ describe("gates/README.md (002 FR-022)", () => {
     expect(plants.filter((plant) => !(row?.[4] ?? "").includes(plant))).toEqual([]);
   });
 
-  it("requires nineteen checks on main: main's fifteen, Storybook build, Visual regression and Accessibility (006 FR-023, plan decision 31), and Sandbox paths before Plants (op 023)", () => {
+  it("requires twenty checks on main: main's fifteen, Storybook build, Visual regression and Accessibility (006 FR-023, plan decision 31), and Sandbox paths, and Architecture (076), before Plants (op 023)", () => {
     const required = section("Required checks on `main`");
-    expect(required).toContain("requires exactly these nineteen checks");
+    expect(required).toContain("requires exactly these twenty checks");
     const listed = required.split("\n").filter((line) => /^\d+\. /.test(line)).map((line) => line.replace(/^\d+\. /, ""));
     expect(listed).toEqual([
       "Typecheck",
@@ -105,6 +105,7 @@ describe("gates/README.md (002 FR-022)", () => {
       "Visual regression",
       "Accessibility",
       "Sandbox paths",
+      "Architecture",
       "Plants",
     ]);
   });

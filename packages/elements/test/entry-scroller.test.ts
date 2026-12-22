@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleScroller } from "../src/ocelle-scroller.ts";
+import { OcelleScroller } from "../src/components/organisms/ocelle-scroller/ocelle-scroller.ts";
 
 // The `ocelle-scroller` entry point (009 FR-030; contracts/elements.md § Entry points; T017): importing only
 // src/ocelle-scroller.ts defines `ocelle-scroller` as the class it exports and no other element of the package. This

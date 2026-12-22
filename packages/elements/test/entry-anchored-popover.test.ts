@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
-import type { OcelleAnchoredPopover } from "../src/ocelle-anchored-popover.ts";
+import type { OcelleAnchoredPopover } from "../src/components/organisms/ocelle-anchored-popover/ocelle-anchored-popover.ts";
 
 // Keep the observable assertion runnable against the phase base before this entry exists.
 const modules = import.meta.glob<{ OcelleAnchoredPopover: typeof OcelleAnchoredPopover }>(
-  "../src/ocelle-anchored-popover.ts",
+  "../src/components/organisms/ocelle-anchored-popover/ocelle-anchored-popover.ts",
   { eager: true },
 );
 
@@ -71,7 +71,7 @@ it("sets the standalone placement property from its above and below attributes",
 });
 
 it("registers and opens the standalone anchored popover without registering sibling elements", async () => {
-  const exported = modules["../src/ocelle-anchored-popover.ts"]?.OcelleAnchoredPopover;
+  const exported = modules["../src/components/organisms/ocelle-anchored-popover/ocelle-anchored-popover.ts"]?.OcelleAnchoredPopover;
   const popover = document.createElement("ocelle-anchored-popover");
   popover.setAttribute("label", "Compact controls");
   document.body.append(popover);

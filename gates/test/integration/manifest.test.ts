@@ -55,7 +55,8 @@ function chainRoot(): string {
   const root = tempDir("manifest-chain");
   const src = join(root, "packages/elements/src");
   mkdirSync(join(src, "chain"), { recursive: true });
-  writeFileSync(join(src, "ocelle-chain.ts"), `import { Middle } from "./form-control.ts";
+  mkdirSync(join(src, "components/atoms/ocelle-chain"), { recursive: true });
+  writeFileSync(join(src, "components/atoms/ocelle-chain/ocelle-chain.ts"), `import { Middle } from "../../../form-control.ts";
 /** The chain.
  * @tagname ocelle-chain
  */
@@ -159,7 +160,7 @@ describe("manifest gate with two internal superclass levels", () => {
     const root = chainRoot();
     const raw = await analyseRaw(root);
     const expected = expectedDeclaration(rawModules);
-    expect(raw.modules.find(({ path }) => path === "src/ocelle-chain.ts")?.declarations[0]).toMatchObject({
+    expect(raw.modules.find(({ path }) => path === "src/components/atoms/ocelle-chain/ocelle-chain.ts")?.declarations[0]).toMatchObject({
       members: expected.members,
       attributes: expected.attributes,
       events: expected.events,
@@ -173,7 +174,8 @@ function overrideRoot(origin: { readonly name: string; readonly module: string }
   const pkg = join(root, "packages/elements");
   const src = join(pkg, "src");
   mkdirSync(join(src, "helpers"), { recursive: true });
-  writeFileSync(join(src, "ocelle-review.ts"), `import { Middle } from "./form-control.ts";
+  mkdirSync(join(src, "components/atoms/ocelle-review"), { recursive: true });
+  writeFileSync(join(src, "components/atoms/ocelle-review/ocelle-review.ts"), `import { Middle } from "../../../form-control.ts";
 /** Review element.
  * @tagname ocelle-review
  */
@@ -254,7 +256,8 @@ function documentedOverrideRoot(): string {
   const source = tempDir("manifest-documented-override");
   const src = join(source, "packages/elements/src");
   mkdirSync(join(src, "helpers"), { recursive: true });
-  writeFileSync(join(src, "ocelle-review.ts"), `import { Middle } from "./form-control.ts";
+  mkdirSync(join(src, "components/atoms/ocelle-review"), { recursive: true });
+  writeFileSync(join(src, "components/atoms/ocelle-review/ocelle-review.ts"), `import { Middle } from "../../../form-control.ts";
 /** Review element.
  * @tagname ocelle-review
  */
@@ -320,9 +323,9 @@ describe("manifest provenance when internal bases document the same names", () =
     const rawMiddle = { name: "Middle", module: rawModules.formControl };
     const { members, attributes, events, superclass } = expectedDocumentedOverride(rawMiddle, rawMiddle, rawModules.formControlSuperclass);
     expect(raw.modules.map(({ path }) => path).sort()).toEqual([
-      "src/form-control.ts", "src/helpers/grand.ts", "src/ocelle-review.ts",
+      "src/components/atoms/ocelle-review/ocelle-review.ts", "src/form-control.ts", "src/helpers/grand.ts",
     ]);
-    expect(raw.modules.find(({ path }) => path === "src/ocelle-review.ts")?.declarations[0]).toMatchObject({
+    expect(raw.modules.find(({ path }) => path === "src/components/atoms/ocelle-review/ocelle-review.ts")?.declarations[0]).toMatchObject({
       members, attributes, events, superclass,
     });
   });

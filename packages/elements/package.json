@@ -73,11 +73,16 @@
     "THIRD_PARTY_NOTICES"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && vite build -c vite.browser.config.ts && cp ../../LICENSE ../../NOTICE ../../THIRD_PARTY_NOTICES .",
-    "manifest": "node scripts/manifest.ts"
+    "build": "tsc -p tsconfig.json && node scripts/flatten-dist.ts && vite build -c vite.browser.config.ts && cp ../../LICENSE ../../NOTICE ../../THIRD_PARTY_NOTICES .",
+    "manifest": "node scripts/manifest.ts",
+    "architecture:inventory": "node scripts/inventory.ts",
+    "architecture:baseline": "node scripts/public-api-baseline.ts"
   },
   "dependencies": {
     "lit": "3.3.3"
+  },
+  "devDependencies": {
+    "@storybook/html-vite": "10.6.5"
   },
   "peerDependencies": {
     "@ocelle/tokens": "workspace:0.0.0"

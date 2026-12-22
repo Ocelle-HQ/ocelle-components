@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import "../src/ocelle-icon.ts";
+import "../src/components/atoms/ocelle-icon/ocelle-icon.ts";
 import { FirstLoadBase, OcelleTestProbe, OcelleTestRegion } from "./fixtures/live-regions.ts";
 import { inProcessDriver, timing } from "./in-process.ts";
 import type { InsertHow } from "./scenarios/driver.ts";

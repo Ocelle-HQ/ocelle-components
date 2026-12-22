@@ -14,7 +14,11 @@ const repositoryName = "Ocelle-HQ/ocelle-components";
 type Mode = "rgb" | "grayscale";
 type VerifiedObservation = Observation & { readonly mode: Mode };
 const paths = ["source", "fixture"] as const;
-const links = ["packages/elements/test/link.test.ts", "packages/elements/test/browser/link.test.ts"];
+/** The node test of a case's stem: the atoms 076 co-located, the rest still flat under test/. */
+const coLocated: Record<string, true> = { "copy-field": true, link: true, "segmented-choice": true };
+const nodeTest = (file: string): string =>
+  coLocated[file] === true ? `packages/elements/src/components/atoms/ocelle-${file}/${file}.test.ts` : `packages/elements/test/${file}.test.ts`;
+const links = [nodeTest("link"), "packages/elements/test/browser/link.test.ts"];
 const guard = "packages/elements/test/browser/link-subpixel.test.ts";
 const cases = [
   ["link", "US5-7:"],
@@ -149,7 +153,7 @@ function workspaceVitestCli(): string {
 }
 
 async function focused(dir: string, products: boolean): Promise<readonly Observation[]> {
-  const files = products ? [...new Set([...cases.flatMap(([file]) => [`packages/elements/test/${file}.test.ts`, `packages/elements/test/browser/${file}.test.ts`]), guard])] : links;
+  const files = products ? [...new Set([...cases.flatMap(([file]) => [nodeTest(file), `packages/elements/test/browser/${file}.test.ts`]), guard])] : links;
   const names = products ? [pixelTextCase, ...cases.map(([, test]) => test), "precondition: this browser draws subpixel text"] : [pixelTextCase];
   const report = join(dir, "vitest.json");
   const args = [workspaceVitestCli(), "run", "--project", "elements", "--project", "elements-browser", "--reporter=default", "--reporter=json", `--outputFile=${report}`, "-t", names.map(escapeRegex).join("|"), ...files];
@@ -171,7 +175,7 @@ async function focused(dir: string, products: boolean): Promise<readonly Observa
   for (const link of links) proveCase(link, pixelTextCase);
   if (products) {
     for (const [file, test] of cases) {
-      proveCase(`packages/elements/test/${file}.test.ts`, test);
+      proveCase(nodeTest(file), test);
       proveCase(`packages/elements/test/browser/${file}.test.ts`, test);
     }
     proveCase(guard, "precondition: this browser draws subpixel text");

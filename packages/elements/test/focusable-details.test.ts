@@ -1,7 +1,11 @@
 import { expect, it, vi } from "vitest";
-import "../src/ocelle-dialog.ts";
-import "../src/ocelle-drawer.ts";
-import { walk } from "../src/focusable.ts";
+import "../src/components/organisms/ocelle-dialog/ocelle-dialog.ts";
+import "../src/components/organisms/ocelle-drawer/ocelle-drawer.ts";
+// The overlay's close control paints an `ocelle-icon`, which 076 T011 no longer registers through the overlay's
+// import (entry-dialog.test.ts pins that); the walk over the open dialog sees the icon's shadow root only once the
+// icon is defined, so the test defines it here, as the root barrel does for a consumer.
+import "../src/components/atoms/ocelle-icon/ocelle-icon.ts";
+import { walk } from "../src/shared/focusable.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { defineDialogStandIns, focusClose, presses, state } from "./scenarios/dialog.ts";
 

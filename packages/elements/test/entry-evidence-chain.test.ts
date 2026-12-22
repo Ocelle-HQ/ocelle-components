@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleEvidenceChain } from "../src/ocelle-evidence-chain.ts";
+import { OcelleEvidenceChain } from "../src/components/molecules/ocelle-evidence-chain/ocelle-evidence-chain.ts";
 
 // The `ocelle-evidence-chain` entry point (019 FR-040; contracts/ocelle-evidence-chain.md; tasks.md T057): importing
 // only src/ocelle-evidence-chain.ts defines `ocelle-evidence-chain` as the class it exports and, as a container

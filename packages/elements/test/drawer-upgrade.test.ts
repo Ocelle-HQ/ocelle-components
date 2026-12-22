@@ -14,7 +14,7 @@ describe("ocelle-drawer, open before it is defined, in process (US2)", () => {
   it("is shown modally after the upgrade with focus on the first slotted button, no event on open, and returns focus to the page button on close", async () => {
     await driver.mount(drawerUpgrade.markup);
     const before = await drawerUpgrade.before(driver);
-    await import("../src/ocelle-drawer.ts");
+    await import("../src/components/organisms/ocelle-drawer/ocelle-drawer.ts");
     // A bounded wait (R-15): the definition, or the observation without it after 1 000 ms.
     await Promise.race([customElements.whenDefined("ocelle-drawer"), new Promise((resolve) => setTimeout(resolve, 1000))]);
     await driver.setAttribute("act", "data-wait", "");

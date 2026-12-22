@@ -1,3 +1,5 @@
+import { record } from "../lib/mutation/report.ts";
+
 interface Pins {
   readonly head: string;
   readonly base: string;
@@ -51,12 +53,6 @@ interface Rejection {
 
 function reject(reason: Reason, detail: string): Rejection {
   return { matched: false, reason, detail };
-}
-
-function record(value: unknown): Readonly<Record<string, unknown>> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Readonly<Record<string, unknown>>
-    : undefined;
 }
 
 function list(value: unknown): value is readonly unknown[] {

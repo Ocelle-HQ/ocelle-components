@@ -44,11 +44,33 @@ describe("configurationSet", () => {
       "packages/tokens/src/source.ts",
       "packages/tokens/src/overrides.ts",
       "packages/tokens/src/generate.ts",
+      "packages/tokens/src/index.ts",
       "packages/tokens/contrast/pairs.json",
       "packages/elements/src",
-      "packages/elements/scripts/manifest.ts",
+      "packages/elements/architecture",
+      "packages/elements/scripts",
       "packages/elements/custom-elements-manifest.config.mjs",
       "packages/elements/custom-elements.json",
+      "packages/elements/test",
+      "packages/tokens/test",
+      "gates/bin",
+      "packages/tokens/scripts",
+      "gates/lib",
+      "gates/types",
+      "README.md",
+      "LICENSE",
+      "NOTICE",
+      "THIRD_PARTY_NOTICES",
+      "specs/002-design-tokens",
+      "packages/elements/README.md",
+      "packages/styles/README.md",
+      "packages/tokens/README.md",
+      "packages/elements/licenses",
+      "packages/elements/CHANGELOG.md",
+      "packages/styles/CHANGELOG.md",
+      "packages/tokens/CHANGELOG.md",
+      "specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg",
+      "packages/elements/vite.browser.config.ts",
       // The Storybook workspace inputs a plant root holds since 006 (research.md R-16): the Node pin, the base
       // stylesheet and the fonts the stories read, and the workspace's manifest, configuration, scripts, stories,
       // baselines and container pin; never dist/, .generated/, .visual/, .cache/, test/ or node_modules/.
@@ -72,14 +94,35 @@ describe("configurationSet", () => {
   });
 
   // 005 research.md R-12: the element files the manifest gate and the element plants read; until the manifest
-  // generator lands (phase 2), its script, configuration and manifest may be absent and are then not copied.
-  // 006 research.md R-16: storybook/baselines may be absent too, before the first baselines are committed.
-  it("lets only the manifest script, its configuration, the manifest and storybook/baselines be absent from the repository", () => {
+  // generator lands (phase 2), its script, configuration and manifest may be absent and are then not copied; the
+  // co-located test helpers of 076 may be absent in a synthetic fixture root too. 006 research.md R-16:
+  // storybook/baselines may be absent too, before the first baselines are committed.
+  it("lets only the element scripts, their configuration and manifest, the co-located test closure and storybook/baselines be absent from the repository", () => {
     const set = configurationSet(["packages/tokens", "packages/elements"]);
     expect(set.filter((path) => mayBeAbsent(path))).toEqual([
-      "packages/elements/scripts/manifest.ts",
+      "packages/elements/scripts",
       "packages/elements/custom-elements-manifest.config.mjs",
       "packages/elements/custom-elements.json",
+      "packages/elements/test",
+      "packages/tokens/test",
+      "gates/bin",
+      "packages/tokens/scripts",
+      "gates/lib",
+      "gates/types",
+      "README.md",
+      "LICENSE",
+      "NOTICE",
+      "THIRD_PARTY_NOTICES",
+      "specs/002-design-tokens",
+      "packages/elements/README.md",
+      "packages/styles/README.md",
+      "packages/tokens/README.md",
+      "packages/elements/licenses",
+      "packages/elements/CHANGELOG.md",
+      "packages/styles/CHANGELOG.md",
+      "packages/tokens/CHANGELOG.md",
+      "specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg",
+      "packages/elements/vite.browser.config.ts",
       "storybook/baselines",
     ]);
     expect([mayBeAbsent("packages/elements/src"), mayBeAbsent("packages/elements/package.json"), mayBeAbsent("custom-elements.json")]).toEqual([false, false, false]);
@@ -325,6 +368,13 @@ describe("parseDelta", () => {
     expect(parseDelta('{"tokens":[],"manifest":"absent"}')).toEqual({ tokens: [], manifest: "absent" });
   });
 
+  // 076 contracts/architecture-gate.md § Plants: the architecture gate's error plant error-missing-inventory removes
+  // the committed inventory by the closed delta part `inventory: "absent"`.
+  it('reads inventory "absent", the one value of the inventory part', () => {
+    expect(parseDelta('{"inventory":"absent"}')).toEqual({ inventory: "absent" });
+    expect(parseDelta('{"tokens":[],"inventory":"absent"}')).toEqual({ tokens: [], inventory: "absent" });
+  });
+
   it.each([
     { text: "{", problem: /^delta\.json is not valid JSON/ },
     { text: "[]", problem: /^delta\.json is not an object$/ },
@@ -364,6 +414,9 @@ describe("parseDelta", () => {
     { text: '{"manifest":"missing"}', problem: /^delta\.json: manifest must be "absent"$/ },
     { text: '{"manifest":true}', problem: /^delta\.json: manifest must be "absent"$/ },
     { text: '{"manifest":null}', problem: /^delta\.json: manifest must be "absent"$/ },
+    { text: '{"inventory":"missing"}', problem: /^delta\.json: inventory must be "absent"$/ },
+    { text: '{"inventory":true}', problem: /^delta\.json: inventory must be "absent"$/ },
+    { text: '{"inventory":null}', problem: /^delta\.json: inventory must be "absent"$/ },
   ])("rejects $text", ({ text, problem }) => {
     expect(() => parseDelta(text)).toThrow(problem);
   });
@@ -395,6 +448,12 @@ describe("treeProblems", () => {
     const manifest = "packages/elements/custom-elements.json";
     expect([treeProblems([manifest], undefined, []), treeProblems([manifest], {}, []), treeProblems(["packages/elements/src/x.ts"], { manifest: "absent" }, [])]).toEqual([[], [], []]);
     expect(treeProblems([manifest], { manifest: "absent" }, [])).toEqual([`tree/ holds ${manifest} and delta.json removes it with manifest "absent"`]);
+  });
+
+  it('rejects the committed inventory in tree/ when the delta removes it, and accepts it otherwise (076)', () => {
+    const inventory = "packages/elements/architecture/inventory.json";
+    expect([treeProblems([inventory], undefined, []), treeProblems([inventory], {}, []), treeProblems(["packages/elements/src/x.ts"], { inventory: "absent" }, [])]).toEqual([[], [], []]);
+    expect(treeProblems([inventory], { inventory: "absent" }, [])).toEqual([`tree/ holds ${inventory} and delta.json removes it with inventory "absent"`]);
   });
 
   it("accepts overrides.ts only when the delta has no tokens part", () => {

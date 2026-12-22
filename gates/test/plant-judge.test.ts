@@ -413,3 +413,23 @@ describe("judgePlant: report lines of a mutation run (007 research R-02)", () =>
     expect(judgePlant("g", { expect: "pass", why: "w" }, run(0, ["a.ts:3: g: zero-mutants: m"]))).toBe("expected exit 0 with no finding, got exit 0 (a.ts:3 zero-mutants)");
   });
 });
+
+// 076 #151 (gates/README.md, *plant form*): a plant may name the form its gate runs it in with `form`, one of the
+// five forms, overriding the gate's form; an unknown form is named back with the allowed values.
+describe("parsePlant: form (076 #151)", () => {
+  const error = { expect: "error", why: "w", cause: "not the pinned container" };
+
+  it("reads each of the five forms", () => {
+    for (const form of ["repo-tree", "commit-repo", "mutation-repo", "tracked-tree", "workspace"]) {
+      expect(parsePlant(JSON.stringify({ ...error, form }))).toEqual({ ...error, form });
+    }
+  });
+
+  it.each([
+    { form: "tree" },
+    { form: "" },
+    { form: 1 },
+  ])("rejects form $form", ({ form }) => {
+    expect(parsePlant(JSON.stringify({ ...error, form }))).toBe("form must be one of repo-tree, commit-repo, mutation-repo, tracked-tree, workspace");
+  });
+});

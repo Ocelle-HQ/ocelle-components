@@ -40,6 +40,12 @@ export { judgePlant, parsePlant, plantArgs } from "../lib/plant-judge.ts";
 export type { ExpectedFinding, ExpectedRecord, Plant, PlantRun } from "../lib/plant-judge.ts";
 export { changedInputs, comparableFile };
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: the comparator is the argument-less sort's own code-point order; no consumer test pins the order of unequal strings through the sorted output, and equal strings a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 const gateId = "plants";
 const registryPath = "gates/gates.json";
 const workflowPath = ".github/workflows/ci.yml";
@@ -291,7 +297,7 @@ async function judgeAll(
 /** The case names of a set's directory, sorted: every directory, or for the registry's plants those with plant.json. */
 async function listCases(set: PlantSet, tools: PlantTools): Promise<string[]> {
   const cases: string[] = [];
-  for (const name of [...(await tools.dirs(set.dir))].sort()) {
+  for (const name of [...(await tools.dirs(set.dir))].sort(byCodePoint)) {
     if (set.everyDir || (await tools.read(`${set.dir}/${name}/plant.json`)) !== undefined) cases.push(name);
   }
   return cases;
@@ -404,7 +410,7 @@ function reportCauses(texts: ReadonlyMap<string, string>, shards: readonly (read
     reports.push(report);
     const named = new Set([...report.plants.map((plant) => plant.plant), ...report.skipped, ...report.notRun]);
     const wanted = new Set(planned);
-    const other = [...new Set([...named, ...wanted])].filter((plant) => named.has(plant) !== wanted.has(plant)).sort();
+    const other = [...new Set([...named, ...wanted])].filter((plant) => named.has(plant) !== wanted.has(plant)).sort(byCodePoint);
     if (other.length > 0) causes.push(`shard ${String(k)} judged other plants than the partition gives it: ${other.join(", ")}`);
     for (const plant of report.skipped) lines.push(`${gateId}: skipped (no container): ${plantsDir}/${plant}`);
     if (report.skipped.length > 0) causes.push(`shard ${String(k)} skipped ${plural(report.skipped.length, "visual plant")} (--skip-container); the Plants check judges every plant`);
@@ -553,7 +559,7 @@ async function judgeRun(
   const decide = async (gate: Gate, plant: Plant): Promise<"run" | "skip" | "not-run"> =>
     containerDecision(gate.id, plant, { skipContainer, engines: skipContainer || !needsEngine(gate.id, plant) || (await engines()) });
   const registered = new Set(registry.map((gate) => gate.id));
-  for (const dir of whole ? [...(await tools.dirs(plantsDir))].sort() : []) {
+  for (const dir of whole ? [...(await tools.dirs(plantsDir))].sort(byCodePoint) : []) {
     if (dir === plantJob || registered.has(dir)) continue;
     problems.push(`${plantsDir}/${dir}: ${gateId}: unknown-gate: plants of ${dir}, which has no registry entry`);
   }
@@ -628,6 +634,33 @@ function visualCopyTools(io: Io): VisualCopyTools {
   };
 }
 
+/**
+ * Removes a plant's temporary directory. A gate's own children (stryker's vitest workers, git flushing a pack) can
+ * still be writing when cleanup starts, so a recursive removal races them and fails ENOTEMPTY; retry a bounded
+ * number of times, then give up with the error.
+ */
+// Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
+async function removeDirWithRetry(dir: string): Promise<void> {
+  // Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
+  for (let attempt = 0; ; attempt += 1) {
+    // Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
+    try {
+      // Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
+      await rm(dir, { recursive: true, force: true });
+      return;
+    }
+    // Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
+    catch (error) {
+      // Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
+      if (attempt >= 4 || (error as NodeJS.ErrnoException).code !== "ENOTEMPTY") throw error;
+      const settle = Promise.withResolvers<undefined>();
+      // Stryker disable next-line all: process boundary, removeDirWithRetry runs only in the gate's child process — vitest.mutation.config.ts excludes gates-integration, so in-process coverage never sees the body — covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
+      setTimeout(settle.resolve, 200 * (attempt + 1));
+      await settle.promise;
+    }
+  }
+}
+
 /** The builders and gate processes of the repository at `root`. */
 // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
 function runnerTools(root: string, io: Io): RunnerTools {
@@ -636,7 +669,7 @@ function runnerTools(root: string, io: Io): RunnerTools {
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     tempDir: (prefix) => mkdtemp(join(tmpdir(), prefix)),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
-    removeDir: (dir) => rm(dir, { recursive: true, force: true }),
+    removeDir: (dir) => removeDirWithRetry(dir),
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"
     build: {
       // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plants.test.ts "plants --root <tmp> runs each plant form through its gate and judges it"

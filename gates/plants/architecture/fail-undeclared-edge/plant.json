@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "A cross-component barrel import with no declared edge naming it (R5).",
+  "findings": [
+    {
+      "location": "packages/elements/src/components/atoms/ocelle-button/ocelle-button.ts",
+      "rule": "undeclared-edge",
+      "message": "ocelle-button imports ocelle-icon with no declared edge"
+    }
+  ]
+}

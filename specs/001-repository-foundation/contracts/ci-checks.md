@@ -11,8 +11,8 @@ Security (research.md R-16):
 
 ## Required checks
 
-Gate IDs: 18
-Required check names: 19
+Gate IDs: 19
+Required check names: 20
 
 | Check | Job id | Job runs | Checkout and limits |
 | --- | --- | --- | --- |
@@ -34,6 +34,7 @@ Required check names: 19
 | Visual regression | `visual` | `pnpm run gate:visual -- --engine both --remove-docker-image` (job id `visual`; since 006); then the pin record step, uploaded as the artifact `pin-record`, and on failure the artifact `visual` (`storybook/.visual/`) (006 contracts/gates.md § The registry) | |
 | Accessibility | `axe` | `pnpm run gate:axe` (job id `axe`; since 006) | |
 | Sandbox paths | `sandbox-paths` | `pnpm run gate:sandbox-paths` (job id `sandbox-paths`; since op 023); binary files are skipped by content alone, so no `.gitattributes` exempts a file (op 023 operator round 4) | |
+| Architecture | `architecture` | `pnpm run gate:architecture` (job id `architecture`; since 076) | |
 | Plants | `plants` | verdict job `plants`: `needs: [plants-plan, plants-shard]`, `if: always()`; downloads every `plant-shard-*` artifact into `storybook/.visual/plant-shards/` (`actions/download-artifact` pinned by SHA, `merge-multiple`) and runs `pnpm run gate:plants -- --verdict storybook/.visual/plant-shards` (since 006; 006 contracts/gates.md § The registry) | |
 
 ## Helper jobs
@@ -47,7 +48,7 @@ are declared as `plantHelperJobs` in `gates/lib/registry.ts`. The ruleset requir
 | `unit-tests-shard` | Runs the matrix from `unit-tests-plan` with `fail-fast: false`. Downloads `unit-test-plan`, runs `node gates/bin/test-shards.ts run "$RUNNER_TEMP/unit-test-plan.json" "$SHARD" "$RUNNER_TEMP/result.json"`, and always uploads `unit-test-shard-<index>` | |
 | `unit-tests-full` | Runs `pnpm run gate:unit-tests --reporter=./gates/reporters/unit-test-inventory.ts`, writes `OCELLE_TEST_REPORT`, and always uploads `unit-test-full` | Same-repository pull requests with the `<!-- verify-unit-test-parity -->` marker only |
 | `mutation-plan` | `pnpm run gate:mutation -- --base ${{ github.event.pull_request.base.sha }} --plan`; outputs the shards (the JSON array on stdout, unchanged; the cut count `--plan` writes to stderr only reaches the job log, research.md R-08) | `fetch-depth: 0` |
-| `mutation-shard` | matrix over the plan's shards, skipped when there are none: `pnpm run gate:mutation -- --base ${{ github.event.pull_request.base.sha }} --files <the shard's files>`, the shard's `files` value passed unchanged (its comma-separated entries, `path` or `path:start-end`, research.md R-08) | `fetch-depth: 0`; `timeout-minutes: 10` per shard, or 75 for a shard with a `packages/elements/src/` entry (op 015, 2026-11-15; FR-013 amendment; mission 010 operator rounds 6 and 8, 2026-11-18) |
+| `mutation-shard` | matrix over the plan's shards, skipped when there are none: `pnpm run gate:mutation -- --base ${{ github.event.pull_request.base.sha }} --files <the shard's files>`, the shard's `files` value passed unchanged (its comma-separated entries, `path` or `path:start-end`, research.md R-08) | `fetch-depth: 0`; `timeout-minutes: 10` per shard, or 75 for a shard with a `packages/elements/src/` entry (op 015, 2026-11-15; FR-013 amendment; mission 010 operator rounds 6 and 8, 2026-11-18), or 40 for a shard with a `gates/` entry (mission 076 phase 8 round 2, 2026-12-20) |
 | `plants-plan` | `pnpm --silent run gate:plants -- --plan`, the shard numbers as the job output `shards` (since 006) | |
 | `plants-shard` | matrix `shard: ${{ fromJSON(needs.plants-plan.outputs.shards) }}`, `fail-fast: false`; `df -h /`; the toolset removal step with `df -h /`; `pnpm run gate:plants -- --shard "$SHARD"` with `SHARD` from the matrix and `OCELLE_VISUAL_ENGINE=both`; `df -h /` always; uploads `plant-shard-<k>` (`storybook/.visual/plant-shards/<k>.json`) always and `plants-<k>` (`storybook/.visual/plants/`) on failure (since 006) | |
 

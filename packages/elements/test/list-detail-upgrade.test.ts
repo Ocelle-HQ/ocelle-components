@@ -46,14 +46,14 @@ async function mounted(tag: string, id: string, focus: string, frame: "N" | "R" 
 describe("ocelle-list-detail at upgrade (R-14)", () => {
   it("with focus inside the list of the un-upgraded element, defining it by importing its module shows the detail and moves focus to the detail pane, which holds it by script with tabindex -1", async () => {
     const before = await mounted("ocelle-list-detail", "u", "u-l0");
-    await import("../src/ocelle-list-detail.ts");
+    await import("../src/components/molecules/ocelle-list-detail/ocelle-list-detail.ts");
     await driver.settle();
     const tabindex = document.getElementById("u")?.shadowRoot?.querySelector(".pane.detail")?.getAttribute("tabindex");
     expect({ before, after: active(), list: display("u", "list"), detail: display("u", "detail"), tabindex }).toEqual({ before: "u-l0", after: "u >> div.pane.detail", list: "none", detail: "block", tabindex: "-1" });
   });
 
   it("with focus inside the detail, which the first layout shows, upgrading moves no focus", async () => {
-    const { OcelleListDetail } = await import("../src/ocelle-list-detail.ts");
+    const { OcelleListDetail } = await import("../src/components/molecules/ocelle-list-detail/ocelle-list-detail.ts");
     const before = await mounted("test-list-detail-shown", "s", "s-d0");
     customElements.define("test-list-detail-shown", class extends OcelleListDetail {});
     await driver.settle();
@@ -61,7 +61,7 @@ describe("ocelle-list-detail at upgrade (R-14)", () => {
   });
 
   it("with focus outside the element, upgrading moves no focus", async () => {
-    const { OcelleListDetail } = await import("../src/ocelle-list-detail.ts");
+    const { OcelleListDetail } = await import("../src/components/molecules/ocelle-list-detail/ocelle-list-detail.ts");
     const before = await mounted("test-list-detail-outside", "o", "before");
     customElements.define("test-list-detail-outside", class extends OcelleListDetail {});
     await driver.settle();
@@ -71,7 +71,7 @@ describe("ocelle-list-detail at upgrade (R-14)", () => {
   // A guard added after the green implementation (the first render's own measurement, whose mutants survived the first
   // mutation run; reviews/phase-4/plants.md § Guards): the first layout is chosen from the element's size at upgrade.
   it("guard: in Frame R, where the first layout has three columns, focus inside the list is not moved at upgrade, detail-open or not", async () => {
-    const { OcelleListDetail } = await import("../src/ocelle-list-detail.ts");
+    const { OcelleListDetail } = await import("../src/components/molecules/ocelle-list-detail/ocelle-list-detail.ts");
     const before = await mounted("test-list-detail-wide", "w", "w-l0", "R");
     customElements.define("test-list-detail-wide", class extends OcelleListDetail {});
     await driver.settle();
@@ -83,7 +83,7 @@ describe("ocelle-list-detail at upgrade (R-14)", () => {
     { frame: "N" as const, tag: "test-list-detail-insp-open", id: "in", list: "none" },
     { frame: "R" as const, tag: "test-list-detail-insp-wide", id: "ir", list: "block" },
   ])("review R1-01: in Frame $frame, where the first layout shows the inspector, focus inside the inspector is not moved at upgrade", async ({ frame, tag, id, list }) => {
-    const { OcelleListDetail } = await import("../src/ocelle-list-detail.ts");
+    const { OcelleListDetail } = await import("../src/components/molecules/ocelle-list-detail/ocelle-list-detail.ts");
     const before = await mounted(tag, id, `${id}-i0`, frame);
     customElements.define(tag, class extends OcelleListDetail {});
     await driver.settle();

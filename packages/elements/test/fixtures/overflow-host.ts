@@ -12,7 +12,7 @@
 // host renders the contract's structure once, as the shared scenarios use it.
 import { LitElement, css, html } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { OverflowRegion, overflowRegionStyles } from "../../src/overflow-region.ts";
+import { OverflowRegion, overflowRegionStyles } from "../../src/shared/overflow-region.ts";
 
 export class OcelleTestOverflowHost extends LitElement {
   static override properties = {

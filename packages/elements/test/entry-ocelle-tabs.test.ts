@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { OcelleTabs } from "../src/ocelle-tabs.ts";
+import { OcelleTabs } from "../src/components/molecules/ocelle-tabs/ocelle-tabs.ts";
 
 // The `ocelle-tabs` entry point (014 research.md R-16, operator decision PLAN-CORRECTNESS-1-015 (a); contracts
 // § Entry points; T044): importing only src/ocelle-tabs.ts defines `ocelle-tabs` and the `ocelle-tab` and

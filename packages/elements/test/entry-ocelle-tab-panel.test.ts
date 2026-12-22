@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleTabPanel } from "../src/ocelle-tab-panel.ts";
+import { OcelleTabPanel } from "../src/components/molecules/ocelle-tab-panel/ocelle-tab-panel.ts";
 
 // The `ocelle-tab-panel` entry point (014 research.md R-16; contracts § Entry points; T044): importing only
 // src/ocelle-tab-panel.ts defines `ocelle-tab-panel` as the class it exports, and not the tabs or the tab. This file's

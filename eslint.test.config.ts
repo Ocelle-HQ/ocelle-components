@@ -1,8 +1,10 @@
 // Test lint (FR-010, research.md R-06): all test code of FR-028 (test files, files under a `test` directory, stories),
 // without the plants, the gate-test fixtures, built output and Stryker's sandbox copies under .stryker-tmp/ (tasks.md
 // T092). The @vitest/eslint-plugin rules reject tests without an assertion, skipped and focused tests, assertions
-// inside conditionals or outside a test, and assertions that are not awaited or completed. The local plugin ocelle
-// (gates/eslint/) rejects a test whose only assertions are snapshots (no-snapshot-only) and assertions nothing
+// inside conditionals or outside a test, and assertions that are not awaited or completed. expect-expect also counts
+// the assertion-absorbing helpers the phase 8 dedup moved assertions into (afterWait, toggleTo, stateIs). The local
+// plugin ocelle (gates/eslint/) rejects a test whose only assertions are snapshots (no-snapshot-only) and assertions
+// nothing
 // checks: in a promise callback that is neither awaited nor returned (no-floating-promise-expect), in a timer
 // callback (no-timer-expect), or inside a try whose catch neither rethrows nor asserts (no-swallowed-expect). None
 // needs type information, so the parser runs without the project service.
@@ -21,7 +23,7 @@ export default defineConfig([
     languageOptions: { parser: tseslint.parser },
     plugins: { vitest, ocelle },
     rules: {
-      "vitest/expect-expect": "error",
+      "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "afterWait", "toggleTo", "stateIs"] }],
       "vitest/no-disabled-tests": "error",
       "vitest/no-focused-tests": "error",
       "vitest/no-conditional-expect": "error",

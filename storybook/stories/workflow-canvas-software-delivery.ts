@@ -1,4 +1,4 @@
-import "../../packages/elements/src/ocelle-workflow-canvas.ts";
+import "../../packages/elements/src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts";
 import type {
   WorkflowCanvasConnectionRequestDetail,
   WorkflowCanvasGraph,
@@ -6,7 +6,7 @@ import type {
   WorkflowCanvasMode,
   WorkflowCanvasPositionRequestDetail,
   WorkflowCanvasViewportRequestDetail,
-} from "../../packages/elements/src/ocelle-workflow-canvas.ts";
+} from "../../packages/elements/src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts";
 
 const initialGraph: WorkflowCanvasGraph = {
   nodes: [

@@ -1,12 +1,12 @@
 import axe from "axe-core";
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { define } from "../src/define.ts";
-import { OcelleTab } from "../src/ocelle-tab.ts";
-import { OcelleTabPanel } from "../src/ocelle-tab-panel.ts";
-import { OcelleTabs } from "../src/ocelle-tabs.ts";
-import "../src/ocelle-link.ts";
-import "../src/ocelle-segmented-choice.ts";
+import { define } from "../src/shared/define.ts";
+import { OcelleTab } from "../src/components/atoms/ocelle-tab/ocelle-tab.ts";
+import { OcelleTabPanel } from "../src/components/molecules/ocelle-tab-panel/ocelle-tab-panel.ts";
+import { OcelleTabs } from "../src/components/molecules/ocelle-tabs/ocelle-tabs.ts";
+import "../src/components/atoms/ocelle-link/ocelle-link.ts";
+import "../src/components/atoms/ocelle-segmented-choice/ocelle-segmented-choice.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { tabsScenarios } from "./scenarios/tabs.ts";
 import type { InPage } from "./scenarios/driver.ts";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CanvasPathCache, readCanvasCustomClip, readCanvasSvgPath } from "../src/workflow-canvas-custom-clip.ts";
+import { CanvasPathCache, readCanvasCustomClip, readCanvasSvgPath } from "../src/shared/workflow-canvas-custom-clip.ts";
 
 const bounds = { left: 0, top: 0, right: 200, bottom: 200 };
 const inset = { left: 20, top: 20, right: 40, bottom: 40 };

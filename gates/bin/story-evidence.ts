@@ -28,6 +28,12 @@ import { assertionKey, classifyStoryEvidence, decodeCachedEvidence, decodeStoryO
 import type { Assertion, AssertionSource, StoryEvidence, StoryObservation, TestFile } from "../lib/test-evidence.ts";
 import { testFile, testRun, withVitest } from "../lib/vitest-run.ts";
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: the comparator is the argument-less sort's own code-point order; no consumer test pins the order of unequal strings through the sorted output, and equal strings a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 interface Selection {
   readonly changed: readonly string[];
   readonly deleted: readonly string[];
@@ -299,7 +305,7 @@ interface PhaseScope {
   readonly shared: ReadonlyMap<string, readonly string[]>;
 }
 
-const implementationStoryPath = /^storybook\/stories\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.stories\.ts$/;
+const implementationStoryPath = /^(?:storybook\/stories|packages\/elements\/src\/components)\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.stories\.ts$/;
 
 const auditedInputs = new Set(["gates/test/fixtures/registry/ci.yml", "gates/test/fixtures/registry/gates.json"]);
 
@@ -326,7 +332,7 @@ function parseScope(contents: string | undefined): PhaseScope {
     const path = directive === undefined ? line : line.slice(directive.length).trim();
     if (directive === "implementation-story") {
       if (!implementationStoryPath.test(path)) {
-        throw new Error("implementation-story requires an exact .stories.ts path under storybook/stories/");
+        throw new Error("implementation-story requires an exact .stories.ts path under storybook/stories/ or packages/elements/src/components/");
       }
       implementationStories.add(path);
       continue;
@@ -584,7 +590,7 @@ export function generatedInputManifest(cwd: string, tracked: ReadonlySet<string>
     entries.set(file, { fingerprint: JSON.stringify([mode, type, content, ...data]), ...(identity === undefined ? {} : { identity }) });
   };
   const walk = (directory: string, prefix: string, shared: boolean): void => {
-    for (const name of readdirSync(directory).sort()) {
+    for (const name of readdirSync(directory).sort(byCodePoint)) {
       if (!held && prefix === "" && name === ".git") continue;
       const path = join(directory, name);
       const file = prefix === "" ? name : `${prefix}/${name}`;

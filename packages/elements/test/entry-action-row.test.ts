@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleActionRow } from "../src/ocelle-action-row.ts";
+import { OcelleActionRow } from "../src/components/molecules/ocelle-action-row/ocelle-action-row.ts";
 
 // The `ocelle-action-row` entry point (012 contracts/elements-package.md § Entry points; tasks.md T051): importing only
 // src/ocelle-action-row.ts defines `ocelle-action-row` as the class it exports and no other element, neither

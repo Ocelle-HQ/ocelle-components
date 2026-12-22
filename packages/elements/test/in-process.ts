@@ -28,9 +28,9 @@ import baseText from "../../styles/src/base.css?raw";
 import framesText from "./fixtures/frames.css?raw";
 import { css } from "../../tokens/src/generate.ts";
 import { source } from "../../tokens/src/source.ts";
-import { define } from "../src/define.ts";
-import { setAnnouncerTimingForTests } from "../src/live.ts";
-import type { AnnouncerTiming } from "../src/live.ts";
+import { define } from "../src/shared/define.ts";
+import { setAnnouncerTimingForTests } from "../src/shared/live.ts";
+import type { AnnouncerTiming } from "../src/shared/live.ts";
 import type { Delays, Snapshot } from "./live-reading.ts";
 import { advanceOf, moveBeforeOf, runningOf } from "./animations.ts";
 import { findMatchesOf } from "./find.ts";
@@ -47,7 +47,7 @@ import { probe } from "./scenarios/probe.ts";
  * The one timing constant of the in-process run (specs/010-feedback-forms research R-09, contracts/testing.md
  * § Timing; chosen in T002, reviews/phase-1/spike.md § Timing): the serialisation delay `D` for both load states and the hold `H`, in milliseconds. The
  * capture takes its `D` from it (`delays`); from phase 2 on (T020a) the element takes it through
- * `setAnnouncerTimingForTests` of src/live.ts. `D` is at least two rendering updates long and below Chromium's 150 ms.
+ * `setAnnouncerTimingForTests` of src/shared/live.ts. `D` is at least two rendering updates long and below Chromium's 150 ms.
  */
 export const timing = { delayLoaded: 50, delayLoading: 50, hold: 500 } as const;
 
@@ -58,7 +58,7 @@ let first: AnnouncerTiming | undefined;
 
 /**
  * Gives the element the in-process timing (contracts/testing.md § Timing; T020a): `setAnnouncerTimingForTests` of
- * src/live.ts with `timing`, the constant the capture's `D` comes from, when this module is imported and before each
+ * src/shared/live.ts with `timing`, the constant the capture's `D` comes from, when this module is imported and before each
  * scenario (`mount`). The timing its first call in the test file replaced is kept.
  */
 function useTestTiming(): void {

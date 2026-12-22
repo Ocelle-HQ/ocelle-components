@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { OcelleListbox } from "../src/ocelle-listbox.ts";
+import { OcelleListbox } from "../src/components/molecules/ocelle-listbox/ocelle-listbox.ts";
 
 // The `ocelle-listbox` entry point (014 research.md R-16, operator decision PLAN-CORRECTNESS-1-015 (a); contracts
 // § Entry points; T017): importing only src/ocelle-listbox.ts defines `ocelle-listbox` and the `ocelle-option` it owns as

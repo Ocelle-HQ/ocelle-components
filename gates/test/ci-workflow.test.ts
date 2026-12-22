@@ -10,6 +10,15 @@ import { describe, expect, it } from "vitest";
 // specs/010-feedback-forms operator rounds 6 and 8 (reviews/phase-2/round-6.md O6-01, round-8.md O8-02): element
 // shards took 2493–2717 s on run 44354367030, one cancelled at 45 minutes, and 2748 s on this machine
 // (reviews/phase-2/mutation.md § O7-01); N exceeds the elements dry-run limit of stryker.elements.config.json.
+// Mission 076 phase 8 round 2 (operator decision "fix", specs/076-ands-m01-component-architecture/reviews/
+// phase-8/round-2.md): a shard whose files value names gates/ runs under 40 minutes. CI run 50534852085 cancelled
+// the gates/lib/plant-repo.ts:97-537 and gates/bin groups at the 10-minute cap; the plant-repo group is one
+// entry — the smallest shard, which no maxEntries/maxLines bound can shrink — so the bound that covers it is the
+// job timeout. Measured locally on 8 cores (taskset -c 0-7, clean environment, base 587e2c3b9): the gates/bin
+// group (8 entries, 110 lines) ran 11m21s — initial test run 95.5 s of 7168 tests, 176 mutants ≈ 9.6 min — and
+// the single plant-repo entry ran 5m06s (37 mutants); the CI runner has 4 cores, so the gates/bin group's job is
+// about twice its step plus setup, ~24 minutes, and 40 = op 015 Q3 A (worst job × 1.5, rounded up to 5 minutes)
+// on that projection.
 const workflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
 
 /** The lines of one job of the workflow, from its key to the line before the next job's key. */
@@ -40,7 +49,7 @@ describe("ci.yml mutation jobs (phase 3 round 9, O9-01)", () => {
       "    needs: mutation-plan",
       "    if: needs.mutation-plan.outputs.shards != '[]'",
       "    runs-on: ubuntu-24.04",
-      "    timeout-minutes: ${{ contains(matrix.shard.files, 'packages/elements/src/') && 75 || 10 }}",
+      "    timeout-minutes: ${{ contains(matrix.shard.files, 'packages/elements/src/') && 75 || contains(matrix.shard.files, 'gates/') && 40 || 10 }}",
       "    strategy:",
       "      fail-fast: false",
       "      matrix:",
@@ -54,17 +63,19 @@ describe("ci.yml mutation jobs (phase 3 round 9, O9-01)", () => {
     ]);
   });
 
-  it("mutation-shard gives a shard with element source a limit of exactly 75 minutes (010 operator rounds 6 and 8), 10 to the others, above the elements dry-run limit (op 015)", () => {
-    const limitLine = /^ {4}timeout-minutes: \$\{\{ contains\(matrix\.shard\.files, 'packages\/elements\/src\/'\) && ([1-9]\d*) \|\| ([1-9]\d*) \}\}$/;
+  it("mutation-shard gives a shard with element source a limit of exactly 75 minutes (010 operator rounds 6 and 8), 40 to a gates-side shard (076 phase 8 round 2), 10 to the others, above the elements dry-run limit (op 015)", () => {
+    const limitLine = /^ {4}timeout-minutes: \$\{\{ contains\(matrix\.shard\.files, 'packages\/elements\/src\/'\) && ([1-9]\d*) \|\| contains\(matrix\.shard\.files, 'gates\/'\) && ([1-9]\d*) \|\| ([1-9]\d*) \}\}$/;
     const matches = job("mutation-shard")
       .map((line) => limitLine.exec(line))
       .filter((match) => match !== null);
     expect(matches).toHaveLength(1);
     const minutes = Number(matches[0]?.[1]);
+    const gates = Number(matches[0]?.[2]);
     const elements = JSON.parse(readFileSync(new URL("../../stryker.elements.config.json", import.meta.url), "utf8")) as { dryRunTimeoutMinutes: unknown };
     expect(typeof elements.dryRunTimeoutMinutes).toBe("number");
     expect(minutes).toBe(75);
-    expect(Number(matches[0]?.[2])).toBe(10);
+    expect(gates).toBe(40);
+    expect(Number(matches[0]?.[3])).toBe(10);
     expect(minutes).toBeGreaterThan(elements.dryRunTimeoutMinutes as number);
   });
 });

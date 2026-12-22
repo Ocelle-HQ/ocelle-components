@@ -1,4 +1,4 @@
-import { deepActive } from "../../packages/elements/src/focusable.ts";
+import { deepActive } from "../../packages/elements/src/shared/focusable.ts";
 
 const current = { version: "1.0.0", digest: "sha256:" + "0123456789abcdef".repeat(4) };
 const offered = { version: "1.1.0", digest: "sha256:" + "fedcba9876543210".repeat(4) };

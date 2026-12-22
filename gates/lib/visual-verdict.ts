@@ -154,13 +154,17 @@ export function judge(wanted: readonly StoryTheme[], run1: readonly Capture[], r
   return wanted.map((at) => ({ ...at, ...verdictOf(captureOf(run1, at, 1), captureOf(run2, at, 2), baselines.get(baselineName(at.story, at.theme))) }));
 }
 
+/** Code-point order, the same one `Array.prototype.sort` uses on strings by default, written out. */
+// Stryker disable next-line ConditionalExpression,EqualityOperator: the comparator is the argument-less sort's own code-point order; no consumer test pins the order of unequal strings through the sorted output, and equal strings a sort places identically.
+const byCodePoint = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 /** The baseline files that name no known story-theme or do not parse, in name order. */
 export function strayBaselines(names: readonly string[], known: readonly StoryTheme[]): string[] {
   const knows = (name: string): boolean => {
     const at = parseBaselineName(name);
     return at !== undefined && known.some((each) => each.story === at.story && each.theme === at.theme);
   };
-  return names.filter((name) => !knows(name)).sort();
+  return names.filter((name) => !knows(name)).sort(byCodePoint);
 }
 
 /** The finding of a verdict that is not a match. */

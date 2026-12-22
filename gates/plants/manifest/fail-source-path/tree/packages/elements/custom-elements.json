@@ -2795,6 +2795,10 @@
               "name": "label",
               "type": {
                 "text": "string | undefined"
+              },
+              "inheritedFrom": {
+                "module": "dist/child-list.js",
+                "name": "ChildList"
               }
             }
           ],
@@ -2819,6 +2823,10 @@
               "privacy": "public",
               "type": {
                 "text": "string | undefined"
+              },
+              "inheritedFrom": {
+                "module": "dist/child-list.js",
+                "name": "ChildList"
               }
             }
           ],
@@ -2830,8 +2838,8 @@
             }
           ],
           "superclass": {
-            "name": "LitElement",
-            "package": "lit"
+            "module": "dist/child-list.js",
+            "name": "ChildList"
           },
           "tagName": "ocelle-event-timeline"
         }
@@ -2868,6 +2876,10 @@
               "name": "label",
               "type": {
                 "text": "string | undefined"
+              },
+              "inheritedFrom": {
+                "module": "dist/child-list.js",
+                "name": "ChildList"
               }
             }
           ],
@@ -2892,6 +2904,10 @@
               "privacy": "public",
               "type": {
                 "text": "string | undefined"
+              },
+              "inheritedFrom": {
+                "module": "dist/child-list.js",
+                "name": "ChildList"
               }
             }
           ],
@@ -2903,8 +2919,8 @@
             }
           ],
           "superclass": {
-            "name": "LitElement",
-            "package": "lit"
+            "module": "dist/child-list.js",
+            "name": "ChildList"
           },
           "tagName": "ocelle-evidence-chain"
         }
@@ -6211,7 +6227,7 @@
         }
       ],
       "kind": "javascript-module",
-      "path": "src/ocelle-plant.ts"
+      "path": "src/components/atoms/ocelle-plant/ocelle-plant.ts"
     },
     {
       "declarations": [

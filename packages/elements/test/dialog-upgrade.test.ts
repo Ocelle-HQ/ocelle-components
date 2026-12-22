@@ -14,7 +14,7 @@ describe("ocelle-dialog, open before it is defined, in process (US1)", () => {
   it("is shown modally after the upgrade with focus on the first slotted button, no event on open, and returns focus to the page button on close", async () => {
     await driver.mount(upgradeMarkup);
     const before = await beforeUpgrade(driver);
-    await import("../src/ocelle-dialog.ts");
+    await import("../src/components/organisms/ocelle-dialog/ocelle-dialog.ts");
     // A bounded wait (R-15): the definition, or the observation without it after 1 000 ms.
     await Promise.race([customElements.whenDefined("ocelle-dialog"), new Promise((resolve) => setTimeout(resolve, 1000))]);
     await driver.setAttribute("act", "data-wait", "");

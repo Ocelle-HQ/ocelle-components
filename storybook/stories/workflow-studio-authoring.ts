@@ -6,7 +6,7 @@ import type {
   WorkflowCanvasPoint,
   WorkflowCanvasPositionRequestDetail,
   WorkflowCanvasViewportRequestDetail,
-} from "../../packages/elements/src/ocelle-workflow-canvas.ts";
+} from "../../packages/elements/src/components/organisms/ocelle-workflow-canvas/ocelle-workflow-canvas.ts";
 
 type Scenario = "palette" | "unassigned" | "wired" | "previous" | "clipped" | "sole-step";
 type Button = HTMLElementTagNameMap["ocelle-button"];

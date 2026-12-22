@@ -29,6 +29,15 @@ export function oneLine(text: string): string {
   return text.replace(/\s*\r?\n\s*/g, " ").trim();
 }
 
+/** The first line of a tool's output that names an error, else its first line, else `"no output"`. */
+export function detail(output: string): string {
+  const lines = output
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  return lines.find((line) => /^\w*Error\b/.test(line)) ?? lines[0] ?? "no output";
+}
+
 export function formatLocation(location: Location): string {
   if ("commit" in location) return location.commit;
   return location.line === undefined ? location.path : `${location.path}:${String(location.line)}`;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { owns, target } from "../src/roving.ts";
-import type { Axis, Move } from "../src/roving.ts";
+import { owns, target } from "../src/shared/roving.ts";
+import type { Axis, Move } from "../src/shared/roving.ts";
 
 // The keyboard mechanism's pure functions (014 research.md R-04; data-model.md § Roving input; T012), plain cases with
 // no DOM, in the in-process `elements` project that the elements Stryker configuration runs (R-13). `target(key, move)`

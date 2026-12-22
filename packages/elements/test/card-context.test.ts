@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { inCompactCardHeader, notifyHeaders } from "../src/card-context.ts";
+import { inCompactCardHeader, notifyHeaders } from "../src/shared/card-context.ts";
 
 // The card context (011 research.md R-05, FR-017; T010) on stand-in elements of this file's own iframe: an
 // `ocelle-card` whose open shadow root holds a slot named `header` and a default slot, as the card's does, an

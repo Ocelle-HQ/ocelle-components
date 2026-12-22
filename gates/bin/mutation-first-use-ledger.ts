@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { record } from "../lib/mutation/report.ts";
 
 interface Totals {
   readonly jobs: number;
@@ -74,11 +75,6 @@ interface Timing {
 
 const roles = new Set(["plan", "mutation", "acquire", "verify", "verdict"]);
 const noTiming: Timing = { initialRuns: 0, initialMs: 0, outcomes: [] };
-
-function record(value: unknown): Readonly<Record<string, unknown>> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Readonly<Record<string, unknown>> : undefined;
-}
 
 function isText(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";

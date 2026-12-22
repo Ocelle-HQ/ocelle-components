@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "A shared module importing a component (R6): the component whose imports do not reach the shared module keeps the cycle check quiet.",
+  "findings": [
+    {
+      "location": "packages/elements/src/shared/anchored-popover-placement.ts",
+      "rule": "shared-boundary",
+      "message": "anchored-popover-placement.ts imports component ocelle-action-row"
+    }
+  ]
+}

@@ -1,11 +1,11 @@
 /// <reference types="vite/client" />
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
-import "../../../../packages/elements/src/ocelle-dialog.ts";
-import "../../../../packages/elements/src/ocelle-button.ts";
-import "../../../../packages/elements/src/ocelle-nav-item.ts";
-import "../../../../packages/elements/src/ocelle-disclosure.ts";
-import "../../../../packages/elements/src/ocelle-scroller.ts";
+import "../../../../packages/elements/src/components/organisms/ocelle-dialog/index.ts";
+import "../../../../packages/elements/src/components/atoms/ocelle-button/index.ts";
+import "../../../../packages/elements/src/components/atoms/ocelle-nav-item/index.ts";
+import "../../../../packages/elements/src/components/atoms/ocelle-disclosure/index.ts";
+import "../../../../packages/elements/src/components/organisms/ocelle-scroller/index.ts";
 
 // An empty glob keeps the pre-scaffold replay in the assertion path.
 type Recipe = typeof import("../../../stories/settings-dialog.ts");

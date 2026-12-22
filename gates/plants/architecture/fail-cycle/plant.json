@@ -1,0 +1,11 @@
+{
+  "expect": "fail",
+  "why": "Two atoms importing each other's barrel, a directed cycle of two components (R4): both edges are declared so R4 is the only finding.",
+  "findings": [
+    {
+      "location": "packages/elements/src/components/atoms/ocelle-icon/ocelle-icon.ts",
+      "rule": "cycle",
+      "message": "cycle ocelle-icon -> ocelle-button -> ocelle-icon"
+    }
+  ]
+}

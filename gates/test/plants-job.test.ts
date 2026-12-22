@@ -89,7 +89,7 @@ describe("plants: order", () => {
         "gates/plants/lint/fail-b/plant.json: plants: invalid-plant: plant.json is not valid JSON",
         "gates/plants/csp/fail-a/plant.json: plants: invalid-plant: plant.json is not valid JSON",
         "gates/plants/csp/fail-b/plant.json: plants: invalid-plant: plant.json is not valid JSON",
-        "plants: 6 problems in 60 plants",
+        "plants: 6 problems in 63 plants",
       ],
     });
   });
@@ -104,7 +104,7 @@ describe("plants: registry plants", () => {
     files.delete(`gates/plants/plants/pass-matching/${missing}`);
     expect((await job(files)).out).toEqual([
       `gates/plants/plants/pass-matching: plants: not-accepted: expected exit 0 with no finding, got exit 2 (${cause})`,
-      "plants: 1 problem in 56 plants",
+      "plants: 1 problem in 59 plants",
     ]);
   });
 
@@ -113,7 +113,7 @@ describe("plants: registry plants", () => {
     files.set("gates/plants/plants/pass-matching/gates.json", "{}");
     expect((await job(files)).out).toEqual([
       "gates/plants/plants/pass-matching: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: gates.json is not a list of gates)",
-      "plants: 1 problem in 56 plants",
+      "plants: 1 problem in 59 plants",
     ]);
   });
 
@@ -123,14 +123,14 @@ describe("plants: registry plants", () => {
     files.set("gates/plants/plants/fail-no-job/plant.json", fail("ci.yml", "no-ci-job"));
     files.set("gates/plants/plants/fail-no-job/gates.json", registryText);
     files.set("gates/plants/plants/fail-no-job/ci.yml", withoutPins);
-    expect(await job(files)).toEqual({ code: 0, out: ["plants: 57 plants of 18 gates and the registry judged, every plant as expected"] });
+    expect(await job(files)).toEqual({ code: 0, out: ["plants: 60 plants of 19 gates and the registry judged, every plant as expected"] });
   });
 
   it("skips a directory of the registry plants without a plant.json, and needs a registry fail plant", async () => {
     const files = world();
     files.set("gates/plants/plants/notes/README.md", "x");
     for (const name of ["plant.json", "gates.json", "ci.yml"]) files.delete(`gates/plants/plants/fail-no-entry/${name}`);
-    expect((await job(files)).out).toEqual(["gates/plants/plants: plants: missing-plant: the registry check has no fail plant", "plants: 1 problem in 55 plants"]);
+    expect((await job(files)).out).toEqual(["gates/plants/plants: plants: missing-plant: the registry check has no fail plant", "plants: 1 problem in 58 plants"]);
   });
 
   it("judges a contract-only registry plant against the matching fixture and calls its one seeded finding", async () => {
@@ -138,7 +138,7 @@ describe("plants: registry plants", () => {
     const folder = "gates/plants/plants/fail-contract";
     files.set(`${folder}/plant.json`, fail("ci-checks.md", "contract-missing-check"));
     files.set(`${folder}/ci-checks.md`, contract.replace(/^\| Typecheck .*\n/m, ""));
-    expect(await job(files)).toEqual({ code: 0, out: ["plants: 57 plants of 18 gates and the registry judged, every plant as expected"] });
+    expect(await job(files)).toEqual({ code: 0, out: ["plants: 60 plants of 19 gates and the registry judged, every plant as expected"] });
   });
 
   it("reports a missing shared contract for a complete local registry and workflow pair", async () => {
@@ -160,7 +160,7 @@ describe("plants: registry plants", () => {
     const ran = await job(files, path);
     expect(ran).toEqual({
       code: 1,
-      out: [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${path} cannot be read)`, "plants: 1 problem in 57 plants"],
+      out: [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${path} cannot be read)`, "plants: 1 problem in 60 plants"],
     });
   });
 
@@ -178,7 +178,7 @@ describe("plants: registry plants", () => {
       out: [
         `gates/plants/plants/fail-no-entry: plants: not-caught: expected exit 1 with the plant's 1 finding, got exit 2 (${cause})`,
         ...["gates/plants/plants/pass-matching", folder].map((path) => `${path}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (${cause})`),
-        "plants: 3 problems in 57 plants",
+        "plants: 3 problems in 60 plants",
       ],
     });
   });
@@ -208,13 +208,13 @@ describe("plants: live CI contract", () => {
     },
     {
       label: "a stale gate count with every row present",
-      text: contract.replace("Gate IDs: 18", "Gate IDs: 17"),
-      findings: ["contract-gate-count: Gate IDs is 17, expected 18"],
+      text: contract.replace("Gate IDs: 19", "Gate IDs: 17"),
+      findings: ["contract-gate-count: Gate IDs is 17, expected 19"],
     },
     {
       label: "a stale required count with escaped description pipes, CRLF and historical counts",
-      text: contract.replace("Required check names: 19", "Required check names: 18").replaceAll("\n", "\r\n"),
-      findings: ["contract-required-count: Required check names is 18, expected 19"],
+      text: contract.replace("Required check names: 20", "Required check names: 18").replaceAll("\n", "\r\n"),
+      findings: ["contract-required-count: Required check names is 18, expected 20"],
     },
     {
       label: "a missing helper row",
@@ -231,18 +231,18 @@ describe("plants: live CI contract", () => {
     files.set(contractPath, text);
     expect(await job(files)).toEqual({
       code: 1, out: [...findings.map((line) => `${contractPath}: plants: ${line}`),
-        `plants: ${String(findings.length)} ${findings.length === 1 ? "problem" : "problems"} in 56 plants`],
+        `plants: ${String(findings.length)} ${findings.length === 1 ? "problem" : "problems"} in 59 plants`],
     });
   });
 
   it.each([
-    { label: "a signed count", text: contract.replace("Gate IDs: 18", "Gate IDs: +18"), problem: /Gate IDs/ },
-    { label: "a leading zero", text: contract.replace("Gate IDs: 18", "Gate IDs: 018"), problem: /Gate IDs/ },
-    { label: "an unsafe integer", text: contract.replace("Gate IDs: 18", "Gate IDs: 9007199254740992"), problem: /Gate IDs/ },
-    { label: "count punctuation", text: contract.replace("Required check names: 19", "Required check names: 19."), problem: /Required check names/ },
-    { label: "a duplicate count", text: contract.replace("Gate IDs: 18", "Gate IDs: 18\nGate IDs: 18"), problem: /Gate IDs/ },
-    { label: "a missing count", text: contract.replace("Required check names: 19\n", ""), problem: /Required check names/ },
-    { label: "a count after the table", text: contract.replace("Gate IDs: 18\n", "").replace("## Helper jobs", "Gate IDs: 18\n\n## Helper jobs"), problem: /Gate IDs/ },
+    { label: "a signed count", text: contract.replace("Gate IDs: 19", "Gate IDs: +18"), problem: /Gate IDs/ },
+    { label: "a leading zero", text: contract.replace("Gate IDs: 19", "Gate IDs: 018"), problem: /Gate IDs/ },
+    { label: "an unsafe integer", text: contract.replace("Gate IDs: 19", "Gate IDs: 9007199254740992"), problem: /Gate IDs/ },
+    { label: "count punctuation", text: contract.replace("Required check names: 20", "Required check names: 20."), problem: /Required check names/ },
+    { label: "a duplicate count", text: contract.replace("Gate IDs: 19", "Gate IDs: 19\nGate IDs: 19"), problem: /Gate IDs/ },
+    { label: "a missing count", text: contract.replace("Required check names: 20\n", ""), problem: /Required check names/ },
+    { label: "a count after the table", text: contract.replace("Gate IDs: 19\n", "").replace("## Helper jobs", "Gate IDs: 19\n\n## Helper jobs"), problem: /Gate IDs/ },
     { label: "a repeated required heading", text: contract + "\n## Required checks\n", problem: /Required checks/ },
     { label: "a missing helper heading", text: contract.replace("## Helper jobs", "## Other jobs"), problem: /Helper jobs/ },
     { label: "the wrong table header", text: contract.replace("| Check | Job id |", "| Title | Job id |"), problem: /header/ },
@@ -276,7 +276,7 @@ describe("plants: live CI contract", () => {
     const files = world();
     files.set(workflowPath, workflow.replace("    name: Typecheck", line).replace("    name: Code lint", "    'name': \"Code lint\""));
     expect(await job(files)).toEqual({
-      code: 1, out: [`${workflowPath}: plants: ${finding}`, "plants: 1 problem in 56 plants"],
+      code: 1, out: [`${workflowPath}: plants: ${finding}`, "plants: 1 problem in 59 plants"],
     });
   });
 
@@ -284,37 +284,37 @@ describe("plants: live CI contract", () => {
     const files = world();
     files.set(contractPath, contract.replace(/^\|/gm, "\t|"));
     const tabbed = await job(files);
-    expect(tabbed).toEqual({ code: 1, out: [`${contractPath}: plants: invalid-ci-contract: Required checks has no matching table header`, "plants: 1 problem in 56 plants"] });
-    files.set(contractPath, contract.replace("Gate IDs: 18", "<!-- Gate IDs: 18 -->"));
+    expect(tabbed).toEqual({ code: 1, out: [`${contractPath}: plants: invalid-ci-contract: Required checks has no matching table header`, "plants: 1 problem in 59 plants"] });
+    files.set(contractPath, contract.replace("Gate IDs: 19", "<!-- Gate IDs: 19 -->"));
     const hidden = await job(files);
-    expect(hidden).toEqual({ code: 1, out: [`${contractPath}: plants: invalid-ci-contract: Gate IDs must appear once before the table as a canonical nonnegative decimal integer`, "plants: 1 problem in 56 plants"] });
+    expect(hidden).toEqual({ code: 1, out: [`${contractPath}: plants: invalid-ci-contract: Gate IDs must appear once before the table as a canonical nonnegative decimal integer`, "plants: 1 problem in 59 plants"] });
   });
 
   it("rejects a continued plain name across a blank line", async () => {
     const files = world();
     files.set(workflowPath, workflow.replace("    name: Typecheck", "    name: Typecheck\n\n      continued"));
     const renamed = await job(files);
-    expect(renamed).toEqual({ code: 1, out: [`${workflowPath}: plants: ci-check-name: CI job typecheck must have a static name`, "plants: 1 problem in 56 plants"] });
+    expect(renamed).toEqual({ code: 1, out: [`${workflowPath}: plants: ci-check-name: CI job typecheck must have a static name`, "plants: 1 problem in 59 plants"] });
   });
 
   it("keeps a literal comment inside a code span and an escaped opener outside one", async () => {
     const files = world();
     files.set(contractPath, contract.replace("Describe the command | |", "`<!-- a literal opener` and \\<!-- escaped opener | |"));
-    expect(await job(files)).toEqual({ code: 0, out: ["plants: 56 plants of 18 gates and the registry judged, every plant as expected"] });
+    expect(await job(files)).toEqual({ code: 0, out: ["plants: 59 plants of 19 gates and the registry judged, every plant as expected"] });
   });
 
   it("keeps visible counts through inline comments and ignores both fenced example styles", async () => {
     const files = world();
     const fake = "## Required checks\nGate IDs: +2\n<!-- a literal example";
-    files.set(contractPath, contract.replace("Gate IDs: 18", `~~~md\n${fake}\n~~~\n\n\`\`\`\n${fake}\n\`\`\`\n\nGate <!-- omitted -->IDs: 18`));
-    expect(await job(files)).toEqual({ code: 0, out: ["plants: 56 plants of 18 gates and the registry judged, every plant as expected"] });
+    files.set(contractPath, contract.replace("Gate IDs: 19", `~~~md\n${fake}\n~~~\n\n\`\`\`\n${fake}\n\`\`\`\n\nGate <!-- omitted -->IDs: 19`));
+    expect(await job(files)).toEqual({ code: 0, out: ["plants: 59 plants of 19 gates and the registry judged, every plant as expected"] });
   });
 
   it("reports a declared helper absent from the workflow's job map", async () => {
     const files = world();
     files.set(workflowPath, workflow.replace(/^ {2}plants-plan:\n(?: {4}.*\n)*/m, ""));
     expect(await job(files)).toEqual({
-      code: 1, out: [`${workflowPath}: plants: no-ci-helper: declared helper plants-plan has no CI job`, "plants: 1 problem in 56 plants"],
+      code: 1, out: [`${workflowPath}: plants: no-ci-helper: declared helper plants-plan has no CI job`, "plants: 1 problem in 59 plants"],
     });
   });
 
@@ -328,7 +328,7 @@ describe("plants: live CI contract", () => {
     files.set(contractPath, contract.replace("| `mutation-plan`", "| `unit-tests-plan` | Describe the command | |\n| `unit-tests-shard` | Describe the command | |\n| `mutation-plan`"));
     expect(await job(files)).toEqual({
       code: 1,
-      out: [`${contractPath}: plants: contract-missing-helper: helper row for unit-tests-full is missing`, "plants: 1 problem in 56 plants"],
+      out: [`${contractPath}: plants: contract-missing-helper: helper row for unit-tests-full is missing`, "plants: 1 problem in 59 plants"],
     });
   });
 });
@@ -352,8 +352,8 @@ describe("registry fixture input selection", () => {
     const reads: string[] = [];
 
     expect(await job(files, undefined, reads)).toEqual(cause === undefined
-      ? { code: 0, out: ["plants: 57 plants of 18 gates and the registry judged, every plant as expected"] }
-      : { code: 1, out: [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${cause})`, "plants: 1 problem in 57 plants"] });
+      ? { code: 0, out: ["plants: 60 plants of 19 gates and the registry judged, every plant as expected"] }
+      : { code: 1, out: [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${cause})`, "plants: 1 problem in 60 plants"] });
     expect(reads.filter((path) => shared.includes(path))).toEqual(borrow ? [...shared, ...shared] : shared);
   });
 
@@ -366,7 +366,7 @@ describe("registry fixture input selection", () => {
 
     expect(await job(files, unreadable, reads)).toEqual({
       code: 1,
-      out: [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${unreadable} cannot be read)`, "plants: 1 problem in 57 plants"],
+      out: [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${unreadable} cannot be read)`, "plants: 1 problem in 60 plants"],
     });
     expect(reads.filter((path) => shared.includes(path))).toEqual(shared);
   });
@@ -425,7 +425,7 @@ describe("ordinary Plants entry with real registry inputs", () => {
       expect({ code, stdout, stderr: stderr.map((line) => line.replace(/^(note: plant time: .+): \d+\.\d s$/, "$1: <s> s")) }).toEqual({
         code: failurePath === undefined ? 0 : 1,
         stdout: failurePath === undefined
-          ? ["plants: affected since HEAD: 1 of 57 plants judged, every plant as expected; not the Plants check"]
+          ? ["plants: affected since HEAD: 1 of 60 plants judged, every plant as expected; not the Plants check"]
           : [`${folder}: plants: not-accepted: expected exit 0 with no finding, got exit 2 (plants: could not run: ${failurePath} cannot be read)`, "plants: 1 problem in 1 plant (affected since HEAD; not the Plants check)"],
         stderr: [`note: affected: ${name}, by ${descriptor}`, `note: plant time: ${name}: <s> s`],
       });

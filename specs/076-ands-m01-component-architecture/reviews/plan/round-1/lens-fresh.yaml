@@ -1,0 +1,97 @@
+schema: review-findings/v1
+complete: true
+phase: plan
+round: 1
+lens: fresh
+findings:
+  - id: PLAN-FRESH-1-001
+    severity: 3
+    title: "R-02's `dist/shared/` placement changes today's flat shipped paths of shared modules, breaking pinned tests and 92 manifest module references the plan claims to preserve"
+    evidence:
+      - artifact: "research.md § R-02: 'shared modules to `dist/shared/`'; § R-08: 'shared modules keep `dist/shared/`' and the committed manifest must regenerate 'byte-identical modulo module paths'; spec.md SC-004 scenario 1: 'public exports, entry points and manifest module paths are compared, then they are semantically identical'; FR-013: 'any documented shipped file-path contracts' preserved; FR-016: 'assertions … preserved'"
+      - code: "shared modules ship flat today: custom-elements.json references `dist/form-control.js` ×66, `dist/overlay.js` ×14, `dist/workflow-canvas-types.js` ×11, `dist/icons.js` ×1 (92 refs); pins at packages/elements/test/build/pack.test.ts:49-51 (dist/status.js), :71-73 (dist/overlay.js), build-output.test.ts:27-28 (dist/list-detail-measure.js), build.test.ts:146 (overlay.js specifier `./ocelle-icon.js`), build.test.ts:327 (flat `./card-context.js`/`./define.js`/`./slot-state.js` own-imports), manifest.test.ts:210,291,327,348-349,464,479,936,976,1036,1061 (dist/form-control.js, dist/overlay.js)"
+    claim: |
+      Moving shared modules to `dist/shared/` rewrites every one of those shipped paths (dist/control.js -> dist/shared/control.js etc.), so the committed manifest's 92 module references change (SC-004 scenario 1 says manifest module paths are compared and semantically identical, and FR-014's 'unavoidable public change stops for an operator decision' applies to the public manifest), and at least six existing test assertions break: pack.test.ts's packed-file pins, build-output.test.ts's file pin, build.test.ts's own()/outside check (a `./shared/control.js` specifier is not in the flat readdir list, so `outside` becomes non-empty) and its flat-specifier pins, and manifest.test.ts's superclass pins. The plan never lists these test edits, while FR-016 says assertions are preserved and R-17 says nothing is weakened. A cheaper design exists: the flatten step can move shared modules back to the dist root exactly as they ship today, keeping every pinned path, the manifest and all tests byte-identical.
+    remedies:
+      - "Change R-02 so the flatten step keeps shared modules at the dist root (today's layout), making the whole shipped surface byte-identical; state the rationale."
+      - "Or keep `dist/shared/` but add the affected pins and the 92 manifest references to the plan as enumerated, disclosed test/contract edits, and take the manifest-path change to the operator under FR-014 before the migration wave starts."
+  - id: PLAN-FRESH-1-002
+    severity: 3
+    title: "R-05/R-07's barrel authority (CEM + exports map) misses the 7 public types the root barrel exports today, so gate rule R7 cannot pass a correct barrel"
+    evidence:
+      - artifact: "research.md § R-05: 'each component's `index.ts` exports exactly the public members the Custom Elements Manifest and the package `exports` map already declare for it (class + public types)'; § R-07/contracts/architecture-gate.md R7: 'each component barrel's export set equals its CEM/package-declared public member set'; spec.md FR-002: barrel exposes 'existing public types where applicable'; contracts/barrel-api.md: AppShellTier/BreadcrumbItem/icon unions stay public; contracts/component-inventory.md:19 example `publicMembers: [\"OcelleButton\", \"ButtonMode\"]`"
+      - code: "src/index.ts:17,20,37,48,50,84 export AppShellTier, BreadcrumbItem, FormInputType, NavPillItem, NoticeSize/NoticeTone, StepIndicatorStep; custom-elements.json declares dist/ocelle-app-shell.js exports = [OcelleAppShell] only (jq probe); IconName and the WorkflowCanvas* types are declared but those 7 are not; `grep -rn ButtonMode packages/elements/src/` returns nothing; root barrel also re-exports 9 WorkflowCanvas* types (src/index.ts:71-81)"
+    claim: |
+      The CEM does not declare 7 public type exports that the root barrel ships today (AppShellTier, BreadcrumbItem, FormInputType, NavPillItem, NoticeSize, NoticeTone, StepIndicatorStep), and the exports map declares no types at all. A component barrel that exports its public types (required by FR-002 and by the root barrel's re-export from `./components/<layer>/<tag>/index.ts`) fails R7 as 'undeclared export'; a barrel that omits them breaks the root barrel and FR-002. The gate as specified cannot pass a correct implementation, and the contract's example invents a `ButtonMode` member that exists nowhere in the repo.
+    remedies:
+      - "Redefine the authority as the root barrel's current per-component export list (classes + types), recorded per component in the inventory's `publicMembers` and cross-checked against the CEM class set; R7 checks the barrel against that recorded set. Correct the contract example to real members."
+  - id: PLAN-FRESH-1-003
+    severity: 2
+    title: "R-07's storybook glob change reads as a replacement and would drop the three non-element stories that stay in the workspace, changing the story ID set (SC-005)"
+    evidence:
+      - artifact: "research.md § R-07: '`storybook/.storybook/main.ts` changes its glob from `../stories/*.stories.ts` to the recursive component story pattern'; plan.md:105 'story glob points at components/**'; spec.md:63 'Storybook compositions that are not custom elements may remain in the Storybook workspace'; spec.md:67/71 and SC-005 (spec.md:144) 'story IDs, counts and variants are identical'"
+      - code: "storybook/stories/base.stories.ts, tokens.stories.ts and workflow-canvas-software-delivery.stories.ts contain no element import (`grep -L ocelle` probe) and remain workspace compositions per the spec's edge case; 54 .stories.ts files exist under storybook/stories/ plus 12 helper/asset entries"
+    claim: |
+      If the implementer reads 'changes its glob from X to Y' as a replacement, the three workspace compositions drop out of the build and the story ID set and count change, failing SC-005 and the storybook-build gate. The plan also never classifies the multi-element composition stories (workflow-studio-*.stories.ts) as move vs stay, which decides which side of the glob they live on.
+    remedies:
+      - "State in R-07 and the plan structure that the glob is the union of `../stories/*.stories.ts` (workspace compositions) and the recursive component story pattern, and classify the workflow-studio/workflow-canvas composition stories as stay-with-workspace."
+  - id: PLAN-FRESH-1-004
+    severity: 3
+    title: "An existing shared->component edge (overlay imports ocelle-icon) violates gate rule R6 on the migrated tree and is not identified anywhere; the `pass-repository` control and the mid-migration green claim deadlock"
+    evidence:
+      - artifact: "contracts/architecture-gate.md R6: '`src/shared/**` imports no component'; pass controls: '`pass-repository` (the valid migrated repository, zero exemptions)'; research.md § R-01: 'a genuine design conflict escalates through governance (issue #151) instead of being silently fixed'; § R-12: every wave ends with the full gate suite green"
+      - code: "packages/elements/src/overlay.ts:14 `import \"./ocelle-icon.ts\";` — a side-effect registration import from a shared module into a component; scan of all non-`ocelle-` src files shows this is the only real shared->component import; `grep -n 'overlay\\|icon' research.md plan.md` shows no artifact mentions the conflict; packages/elements/test/build/build.test.ts:146 pins `./ocelle-icon.js` inside overlay.js"
+    claim: |
+      After migration the architecture gate flags overlay->icon on the real repository, so the migrated tree cannot be green: `pass-repository` ('zero exemptions') cannot exist and R-12's wave sequencing stalls. Relocation cannot fix it (the overlay base renders the icon), so under R-01 this is a genuine design conflict requiring a governance escalation that no artifact schedules — the plan's central deliverable (a proven gate green on the migrated repo) is unachievable as written.
+    remedies:
+      - "Identify the overlay->icon edge in the inventory rationale as a known conflict and schedule its governance escalation (issue #151) before the gate lands, or take an explicit operator decision to exempt/reshape the rule (e.g. allow shared registration imports of a declared component) and record it in the contract."
+  - id: PLAN-FRESH-1-005
+    severity: 2
+    title: "The plants configuration set does not carry `packages/elements/architecture/`, so every architecture plant and pass control runs without an inventory and exits 2; R8 staleness vs 'exactly its expected findings' is unresolved"
+    evidence:
+      - artifact: "contracts/architecture-gate.md § Plants: 'The plants job runs every plant through the gate on a temporary repository built from the plant plus the repository's own configuration', each plant with 'exactly its expected findings'; contracts/component-inventory.md: inventory lives at `packages/elements/architecture/`; exit 2 = 'missing/unreadable/unparsable inventory'"
+      - code: "gates/lib/plant-repo.ts:60-63 `elementFiles = [\"packages/elements/src\"]`, optionalElementFiles = manifest script/config/manifest only — no `packages/elements/architecture`; `grep -rn 'plant-repo' specs/076-ands-m01-component-architecture/` returns nothing"
+    claim: |
+      Without the inventory in the configuration set (or in every plant's tree), the gate exits 2 on all eight plants and both pass controls, so the plants job fails and FR-017 fails at the landing candidate. If instead the configuration set carries the repository inventory, every mutation plant's tree differs from the inventory and R8 ('stale inventory is a finding') fires alongside the intended rule, breaking 'exactly its expected findings' — unless plants embed a regenerated inventory, which the contract never says. The interaction is unspecified and the plan is silent on plant-repo.
+    remedies:
+      - "Add `packages/elements/architecture` to plant-repo's element/optional element files, and specify in the contract how plants keep the inventory consistent (regenerate inside the plant tree, or exempt R8 for planted mutations) so every plant's expected findings are exact."
+  - id: PLAN-FRESH-1-006
+    severity: 2
+    title: "`gates/lib/test-evidence.ts` measured-seconds pins key on the old test paths of element-owned tests that move; R-09 omits the file, so shard estimates silently degrade"
+    evidence:
+      - artifact: "research.md § R-09 lists the surfaces that follow the move (vitest.config.ts include/exclude, test-lint/ESLint patterns, config-copies pair) — `gates/lib/test-evidence.ts` is not among them; plan.md Performance Goals claim no CI wall-time regression"
+      - code: "gates/lib/test-evidence.ts:141-153 `measuredSeconds` pins `packages/elements/test/drawer.test.ts` (332 s), `dialog.test.ts` (293 s), `notice.test.ts` (193 s), `button.test.ts` (155 s) for project 'elements (chromium)' — all element-owned tests that co-locate per R-09; estimateTestSeconds falls back to 10 s for unmapped files (test-evidence.ts:157-160)"
+    claim: |
+      When those four test files move under `src/components/**/<tag>/`, their measured estimates stop matching, the shard planner underestimates the heaviest in-process tests by 15-33x, and CI wall-time/shard balance degrades silently — a state nobody covered and the plan's own performance goal forbids.
+    remedies:
+      - "Add `gates/lib/test-evidence.ts` to R-09's surface list and update the four moved-file keys to their new co-located paths in the same wave."
+  - id: PLAN-FRESH-1-007
+    severity: 2
+    title: "`story-evidence.ts`'s implementation-story regex is pinned to `storybook/stories/`; the mission's own evidence for moved stories will be rejected"
+    evidence:
+      - artifact: "research.md § R-07 moves stories into component directories; § R-09 does not mention `gates/bin/story-evidence.ts`; spec.md requires evidence per the constitution (test-scope.txt with implementation-story directives)"
+      - code: "gates/bin/story-evidence.ts:302 `const implementationStoryPath = /^storybook\\/stories\\/(?:...)*\\.stories\\.ts$/`; :328-330 throws 'implementation-story requires an exact .stories.ts path under storybook/stories/'; gates/test/integration/test-workflow-evidence.test.ts:73-75 pins the old paths"
+    claim: |
+      After the move, any test-scope.txt directive naming a moved story path (`packages/elements/src/components/.../<tag>.stories.ts`) fails gate:test-evidence, so the mission's own evidence cannot be committed as written unless the regex and its integration-test pins are widened in the same mission.
+    remedies:
+      - "Extend `implementationStoryPath` to accept the component story pattern and update the test-workflow-evidence pins; list both in R-09."
+  - id: PLAN-FRESH-1-008
+    severity: 2
+    title: "The component-inventory contract example lists owned files that do not exist and contradict the data model's 'existing suffixes' and R-09's no-rename decision"
+    evidence:
+      - artifact: "contracts/component-inventory.md:18 `\"owned\": [\"index.ts\", \"ocelle-button.ts\", \"ocelle-button.styles.ts\", \"ocelle-button.test.ts\", \"ocelle-button.scenarios.ts\", \"ocelle-button.stories.ts\"]`; data-model.md:13 'element-owned tests/scenarios/stories with existing suffixes'; research.md § R-09 rejects 'renaming test files (identity churn without value)'"
+      - code: "actual names: packages/elements/test/button.test.ts (no ocelle- prefix), test/scenarios/button.ts, storybook/stories/button.stories.ts (54 prefixless .stories.ts files); `ls packages/elements/test/*.scenarios.ts` is empty"
+    claim: |
+      An implementer following the example renames tests, scenarios and stories to tag-prefixed names — identity churn R-09 explicitly rejects, which breaks the measured-seconds keys (finding 006), the evidence regex pins (finding 007) and the preserved test inventory (FR-016). The inventory is the gate's ownership input (R8: 'every tracked source file owned'), so its example must carry the real post-move names.
+    remedies:
+      - "Correct the example to the actual co-located names (button.test.ts, scenarios/button.ts, button.stories.ts), or state explicitly that tag-prefix renames are intended and reconcile R-09, FR-016, test-evidence and story-evidence accordingly."
+  - id: PLAN-FRESH-1-009
+    severity: 1
+    title: "Gate counts are wrong throughout the plan: gates.json holds 18 entries (18 -> 19 with architecture), not 19 -> 20, and '19 gates + the plants job' miscounts 18 gates"
+    evidence:
+      - artifact: "plan.md:31 '19 gates + the plants job'; plan.md:98 'gates.json # + architecture entry (19 → 20)'; research.md:3 '19 gate checks + plants job'; spec.md/plan.md:21 '19-check gate suite' (correct as checks)"
+      - code: "`jq '.gates | length' gates/gates.json` = 18; gates/README.md:240 'requires exactly these nineteen checks' with item 19 = Plants (18 gates + plants job = 19 checks); plan.md R-10's '20th required check' is right for checks but the gates.json delta is 18 -> 19"
+    claim: |
+      The plan conflates the 18 gate entries with the 19 required checks, so the registry-coordination numbers it gives the implementer are off by one in two places; the plants gate's registry/CI/README consistency check would catch it late. research.md:3 also calls 55 importing files 'story files' although 4 are helper .ts files (51 .stories.ts + 4 helpers).
+    remedies:
+      - "Fix the counts: gates.json 18 -> 19, required checks 19 -> 20, '18 gates + the plants job'; say '55 files importing element sources (51 stories + 4 helpers)'."

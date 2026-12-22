@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleButton } from "../src/ocelle-button.ts";
+import { OcelleButton } from "../src/components/atoms/ocelle-button/ocelle-button.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { defineTooltipStandIns, page, readTooltipComposition } from "./scenarios/tooltip.ts";
 
@@ -19,7 +19,7 @@ describe("ocelle-button defined before ocelle-tooltip", { timeout: 15_000 }, () 
     }));
     const before = await readTooltipComposition(driver, options);
 
-    const { OcelleTooltip } = await import("../src/ocelle-tooltip.ts");
+    const { OcelleTooltip } = await import("../src/components/organisms/ocelle-tooltip/ocelle-tooltip.ts");
     await driver.setAttribute("tt", "data-ready", "");
     const registeredTooltip = customElements.get("ocelle-tooltip") === OcelleTooltip;
     const attached = await readTooltipComposition(driver, options);

@@ -15,6 +15,12 @@ import type { Gate, PlantForm } from "./registry.ts";
 import type { ToolRun } from "./spawn.ts";
 import { pairLines, tokenLines } from "./token-source.ts";
 
+/** Orders two strings by UTF-16 code unit, whatever the process's locale (the manifest script's rule). */
+function byCodePoint(a: string, b: string): number {
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: the comparator is the argument-less sort's own code-point order; no consumer test pins the order of unequal strings through the sorted output, and equal strings a sort places identically.
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** What building a plant's temporary repository gives: its base commit and its record commits, where it has them. */
 export interface BuiltRepo {
   readonly base?: string;
@@ -171,11 +177,12 @@ async function keepCaptures(tools: VisualCopyTools, root: string, path: string, 
 export async function runPlant(tools: RunnerTools, root: string, gate: Gate, path: string, plant: Plant): Promise<PlantRun> {
   const into = await tools.tempDir(`ocelle-plant-${gate.id}-`);
   try {
-    const built = await tools.build[gate.plantForm](join(root, path), into, plant).catch((error: unknown) => {
+    const form = plant.form ?? gate.plantForm;
+    const built = await tools.build[form](join(root, path), into, plant).catch((error: unknown) => {
       throw new Error(`${path}: cannot build its temporary repository (${errorText(error)})`, { cause: error });
     });
     const engine = engineValue(plant, tools.env ?? {});
-    const [command, ...args] = plantArgs(gate.plantCommand, { ...plantValues(gate.plantForm, into, built, plant), engine });
+    const [command, ...args] = plantArgs(gate.plantCommand, { ...plantValues(form, into, built, plant), engine });
     const ran = await tools.run(command === "node" ? tools.node : String(command), args);
     const commits = built.commits === undefined ? {} : { commits: built.commits };
     const findings = plant.findings ?? [];
@@ -297,10 +304,10 @@ export const otherShardSize = 80;
  */
 export function plantShards(plants: readonly string[], size: number, otherSize: number): string[][] {
   const grouped = (gate: string): string[][] => {
-    const own = plants.filter((plant) => plant.startsWith(`${gate}/`)).sort();
+    const own = plants.filter((plant) => plant.startsWith(`${gate}/`)).sort(byCodePoint);
     return Array.from({ length: Math.ceil(own.length / size) }, (_, index) => own.slice(index * size, (index + 1) * size));
   };
-  const others = plants.filter((plant) => !plant.startsWith("visual/") && !plant.startsWith("axe/")).sort();
+  const others = plants.filter((plant) => !plant.startsWith("visual/") && !plant.startsWith("axe/")).sort(byCodePoint);
   const k = Math.max(1, Math.ceil(others.length / otherSize));
   const dealt = Array.from({ length: k }, (_, shard) => others.filter((_, index) => index % k === shard));
   return [...dealt, ...grouped("visual"), ...grouped("axe")];
@@ -467,7 +474,7 @@ function pathPlants(path: string, input: AffectedInput): readonly string[] | Ful
     return names.filter(
       (name) =>
         repositoryContentPlants.includes(name) ||
-        (element && name.startsWith("manifest/")) ||
+        (element && (name.startsWith("manifest/") || name.startsWith("architecture/"))) ||
         (token && (name.startsWith("contrast/") || name.startsWith("brand-rules/") || name.startsWith("style-lint/"))),
     );
   }
@@ -478,7 +485,7 @@ function pathPlants(path: string, input: AffectedInput): readonly string[] | Ful
  * The plants the changed paths can affect (op 016, spec.md OR-001, plan.md *Path classes*): the full set as soon as
  * one path asks for it, naming that path and why; else the selected plants in plant order, each with the first
  * changed path that selected it. A gate entry also selects the plants of the gates that import it (`gateEntryImports`);
- * an element path also selects every manifest plant, and a token path every contrast, brand-rules and style-lint plant
+ * an element path also selects every manifest and architecture plant, and a token path every contrast, brand-rules and style-lint plant
  * (operator round 3, O3-01 and O3-05).
  */
 export function affectedPlants(input: AffectedInput): Affected {

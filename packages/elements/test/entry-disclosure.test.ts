@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OcelleDisclosure } from "../src/ocelle-disclosure.ts";
+import { OcelleDisclosure } from "../src/components/atoms/ocelle-disclosure/ocelle-disclosure.ts";
 
 // The `ocelle-disclosure` entry point (020 contracts/checks.md § Scenario bodies and harnesses; tasks.md T006):
 // importing only src/ocelle-disclosure.ts defines `ocelle-disclosure` as the class it exports and `ocelle-icon` for

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   effectiveBoundaries, outlineWinding, segmentBounds, separatedPieces, split, stationaryFractions,
-} from "../src/workflow-canvas-clip-geometry.ts";
-import type { Arc, Bezier, Contour, Segment } from "../src/workflow-canvas-clip-geometry.ts";
-import type { WorkflowCanvasPoint as Point } from "../src/workflow-canvas-types.ts";
+} from "../src/shared/workflow-canvas-clip-geometry.ts";
+import type { Arc, Bezier, Contour, Segment } from "../src/shared/workflow-canvas-clip-geometry.ts";
+import type { WorkflowCanvasPoint as Point } from "../src/shared/workflow-canvas-types.ts";
 
 const p = (x: number, y: number): Point => ({ x, y });
 const curve = (...points: [Point, Point, ...Point[]]): Bezier => ({ kind: "bezier", points });

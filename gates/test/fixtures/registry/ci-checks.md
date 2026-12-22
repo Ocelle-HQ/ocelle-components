@@ -2,8 +2,8 @@
 
 ## Required checks
 
-Gate IDs: 18
-Required check names: 19
+Gate IDs: 19
+Required check names: 20
 
 | Check | Job id | Job runs | Checkout and limits |
 | :--- | :---: | ---: | --- |
@@ -25,6 +25,7 @@ Required check names: 19
 | Visual regression | `visual` | Describe the command | |
 | Accessibility | `axe` | Describe the command | |
 | Sandbox paths | `sandbox-paths` | Describe the command | |
+| Architecture | `architecture` | Describe the command | |
 | Plants | `plants` | Describe the command | |
 
 ## Helper jobs
