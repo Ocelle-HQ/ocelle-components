@@ -16,7 +16,7 @@ Expected: the reconciliation test verifies 53 inventory entries ↔ 53 manifest 
 ```sh
 pnpm --filter @ocelle/elements run build
 pnpm run gate:manifest
-pnpm --filter @ocelle/elements exec node --test test/build/pack.test.ts   # or via gate:unit-tests
+node gates/bin/test.ts --project elements-build   # elements-build project: pack/manifest-paths/build-output suites (vitest 5 --project passthrough); full-suite variant: pnpm run gate:unit-tests
 ```
 
 Expected: every export specifier resolves from the packed tarball; each element import defines exactly its tag; the manifest regenerates byte-identically; every manifest path resolves to a shipped file (C-1, C-2).
