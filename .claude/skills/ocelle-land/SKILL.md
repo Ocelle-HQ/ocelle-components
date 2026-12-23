@@ -144,13 +144,16 @@ surface, gate or contract change, as opposed to a mechanical chore: a pin bump, 
    - Push folds when it pays for a fresh CI signal (rule 5): `git push origin <branch>`, never force. Batch small
      folds so CI is not started for each one.
 6. **Second opinion, fresh.** For any substantive PR (skip only a mechanical chore), delegate one
-   `reviewer-renata` pass over the integrated diff `origin/main...HEAD` with a **landing** brief: correctness and
+   `reviewer-renata` pass with `mode=landing`, `review=full`, full base and candidate SHAs and the integrated diff
+   against the actual landing base. Require `.claude/agents/reviewer-renata.md` and its checklist: correctness and
    fail-closed behaviour at every gate boundary, the exit 0/1/2 contract, overlap with existing gates, a design
    lens for any new seam or public surface, accessibility and security for package code, and test quality (red
    evidence, vacuous or weakened tests, equivalent-mutant records within R-08). It writes
    `<feature>/reviews/landing/round-N.md` (scope role `landing`), or `triage/<record>-landing-N.md` for a PR with
    no feature directory. The story reviews and any earlier audit comment on the PR are input, not a substitute.
-   Pass it the CI results and nothing of your own view of the outcome. Fold its blocking findings as in step 5.
+   Pass it the CI results and nothing of your own view of the outcome. Require the round to name its full
+   `base`, `head`, `reviewer: reviewer-renata`, `review: full`, and `verdict` in frontmatter, and to include
+   Contract fidelity, Test quality, Checks run and Earlier findings sections. Fold its blocking findings as in step 5.
    Fold notes too when they are cheap. Put genuine future work in the PR body, and offer the operator an issue for
    it rather than opening one unasked.
 
@@ -264,8 +267,8 @@ when the change is its own record.
 1. Wait for CI on the final candidate (the PR subscription or the run list). Record the PR head, base and
    tested merge SHAs and match the CI run to that candidate. Read the `check` names from `gates/gates.json`
    at the tested revision and include `Plants`. Fetch every page of jobs and verify each named check by its
-   exact name on that run. Every required check must succeed, or every red must be classified (step 2.3) and
-   accepted by the operator. A missing or skipped check does not establish a green result.
+   exact name on that run. Every required check must succeed. Classify reds as in step 2.3; operator acceptance of a deferred finding is
+   never success of a required gate. Missing, skipped, cancelled or stale required evidence blocks a ready-to-merge handoff.
 2. **Retrospective** (mission and op PRs; on a contributor PR or a chore, only if the flow misbehaved). It runs
    here because the whole mission is now visible, CI included. Read the run summary, the reviews, the operator
    decisions, this landing pass and the notes `/ocelle-run` left for it, then:
@@ -292,17 +295,35 @@ when the change is its own record.
    prior review conclusion. Require `node tooling/speckit/bin/architecture-evidence.mjs landing-status "$FEATURE_DIR"`
    to return `ready: true`. Any blocking finding stops handoff: route technical fixes through step 2.5
    with the operator's approval, reopen the design when required, and obtain a fresh Andy receipt on the
-   integrated candidate. Push the receipt with the operator's yes and verify final candidate CI as in step 4.1.
-   Recheck landing-status immediately before handoff; repeat the independent check if candidate content or main
-   pin changed. Do not backfill Andy on legacy/pinned missions. No suppressions or operator phase acceptance can
-   stand in for the architecture receipt.
-4. Post a remediation summary on the PR (with the operator's yes):
+   integrated candidate. Do not backfill Andy on legacy/pinned missions. No suppressions or operator phase
+   acceptance can stand in for the architecture receipt.
+4. **Final Renata confirmation (every substantive PR).** Before handoff, after all folds, the actual integration,
+   hygiene, retrospective and applicable Andy review, delegate a fresh `reviewer-renata` with `mode=landing`,
+   `review=delta`, full landing base and current head, and the last approved landing round. The reviewer
+   compares the cumulative change from the last reviewed head, verifies all earlier blockers and checks the
+   affected contracts, suppressions, test/CI selection and integration for regressions. Use the existing stop
+   rule in step 2.6: no new full search, but a reproduced requirement violation or red check is blocking.
+   The next landing round uses the same frontmatter and sections as step 2.6, with `review: delta` and
+   `previous_round` naming the earlier record. If content is identical (including a verified history remap)
+   except for explicitly identified review/evidence-only files, Renata records that comparison; do not pretend
+   a different tree was reviewed. A changed base also needs review of the affected integration. Any blocker
+   stops handoff and returns to step 2.5. Never infer approval from a stale round.
+   Batch the Andy and Renata receipts with the final verification/hygiene records in one authorized push.
+   Verify final candidate CI as in step 4.1, update the verification record with the exact run and candidate
+   (an outward-only evidence update may be reported in the PR summary). Before ready-to-merge, verify the
+   approved review head and final candidate differ only in individually inspected review/evidence records,
+   no source, test, gate, config, baseline or normative contract changes. If material content or the base
+   changes, refresh the delta review and Andy receipt when applicable, then verify CI again. Recheck
+   `landing-status` for marked missions. If writing the final verification record changes the commit, obtain
+   the required CI on the resulting head; batch evidence and report the last exact-head result in the PR
+   summary instead of creating an endless documentation/CI loop.
+5. Post a remediation summary on the PR (with the operator's yes):
    - the triage call;
    - each red and its bin;
    - each fold, with its commit and review round;
    - the second-opinion verdict and its open notes;
    - the operator's open items from `verification.md`.
-5. Ask the operator, multiple choice: mark the PR ready for review (if it is a draft), request a reviewer, or leave
+6. Ask the operator, multiple choice: mark the PR ready for review (if it is a draft), request a reviewer, or leave
    it as it is. **Stop there. The operator merges.**
 
 ## 5. After the operator merges

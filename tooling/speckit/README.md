@@ -444,6 +444,16 @@ The Git-backed fixture exercises committed review evidence, stale code changes a
 Full Spec Kit native orchestration, the hosted CI suite and folding integration must be tested before
 ratifying the draft. No current mission is changed or pre-answered by these controls.
 
+## Independent review — Reviewer Renata
+
+Both direct profile delegation and the generated story-review command apply the same
+[review checklist](../../.claude/agents/reviewer-renata.md): contract fidelity, independent negative controls,
+architecture and inventory completeness, test strength, mutation equivalence and exact-candidate gate evidence.
+The landing brief has a full integrated review followed by a narrow final delta confirmation after integration,
+folds and hygiene; later source or policy changes invalidate the earlier verdict. Required red, missing, skipped
+or stale checks block handoff. Keep heavy gates on verified GitHub CI when possible; focused local probes are
+for diagnosis, not a substitute for complete required checks.
+
 ## Specialist architecture review (draft workflow increment)
 
 [Architect Andy](../../.claude/agents/architect-andy.md) is activated for new full missions through the
@@ -456,4 +466,4 @@ landing skill asks Andy to review the actual integrated candidate before operato
 CI requirement or production dependency is introduced. Receipts validate structure and content binding,
 not the actual truth or authentication of an agent's claims.
 
-Focused tests: `node --test tooling/speckit/test/{design-evidence,design-evidence-integration,phase-evidence,architecture-evidence}.test.mjs`.
+Focused tests: `node --test tooling/speckit/test/{design-evidence,design-evidence-integration,phase-evidence,architecture-evidence,reviewer-contract}.test.mjs`.

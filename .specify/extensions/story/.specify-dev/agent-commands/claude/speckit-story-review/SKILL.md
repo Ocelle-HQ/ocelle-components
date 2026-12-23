@@ -24,6 +24,10 @@ If input also contains `mode=architecture`, act as `architect-andy` in this fres
 `.claude/agents/architect-andy.md` and follow the phase receipt procedure in
 `tooling/speckit/architecture-review.md`; commit only the architecture receipt and stop. Do not write Renata's verdict.
 
+Read `.claude/agents/reviewer-renata.md` and apply its **Review checklist — both modes** and approval standard
+as Reviewer Renata, including when this command runs in a fresh generic agent session. The phase procedure
+below governs the record and permitted writes. Andy's architecture route above is separate.
+
 ## Steps
 
 1. Run `.specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks` and read `FEATURE_DIR`.
