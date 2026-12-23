@@ -58,7 +58,8 @@
       "evidence": [
         {"artifact": "research.md R-07: 'ARCH-3 downward: layer(source) >= layer(target) is forbidden (atoms 1 < molecules 2 < organisms 3 < templates 4); skips allowed'"},
         {"artifact": "contracts/architecture-gate.md ARCH-3 row: 'an edge with layer(target) > layer(source) fails'; allowed edges run templates→organisms→molecules→atoms"},
-        {"artifact": "data-model.md DependencyEdge: 'downward (layer(from) > layer(to))'"}
+        {"artifact": "data-model.md DependencyEdge: 'downward (layer(from) > layer(to))'"},
+        {"code": "specs/076-component-co-location-atomic-design/research.md:139 — the inverted rule row itself ('ARCH-3 *downward*: `layer(source) ≥ layer(target)` is forbidden (atoms 1 < molecules 2 < organisms 3 < templates 4); skips allowed'); contradicted by the repository text at contracts/architecture-gate.md:16 ('an edge with `layer(target) > layer(source)` fails') and data-model.md:31 ('`downward` (layer(from) > layer(to))')"}
       ],
       "claim": "R-07's formula forbids every valid downward edge (templates→atoms is 4 >= 3, forbidden by R-07's text) and allows upward edges; the contract and data model state the correct direction, and R-04's own conclusion (all pinned edges are downward or documented same-layer) contradicts R-07's formula. An implementer following R-07 literally inverts the gate's central rule.",
       "remedies": [
@@ -235,7 +236,8 @@
       "evidence": [
         {"artifact": "reviews/spec/check-1.md SPEC-1-03: 'where applicable' (FR-003) is undefined; fix: 'Define the applicability rule in the plan and record it per element in the inventory'"},
         {"artifact": "operator-decisions.md decision 2: 'The operator approved the spec and the notes ride into the plan'"},
-        {"artifact": "data-model.md ComponentDirectory.styles says only 'where the element has component-owned styling'; contracts/classification-inventory.md's format table has no style-applicability field; R-03's table has no style column"}
+        {"artifact": "data-model.md ComponentDirectory.styles says only 'where the element has component-owned styling'; contracts/classification-inventory.md's format table has no style-applicability field; R-03's table has no style column"},
+        {"code": "specs/076-component-co-location-atomic-design/data-model.md:13 ('styles: <tag>.styles.ts where the element has component-owned styling (FR-003)' — the tautological rule, no applicability definition) and contracts/classification-inventory.md:14 (owned field: '<tag>.styles.ts (where applicable)'); executed probe: grep -n 'style' contracts/classification-inventory.md returns only that owned row — no applicability rule or per-element style field exists in any inventory contract table"}
       ],
       "claim": "The approved spec-check notes were to ride into the plan; SPEC-1-01/02/04 are carried (C-6 names dependency versions, C-1/C-5/C-6 cover FR-025/027/028, the plan forbids run-policy changes), but SPEC-1-03's applicability rule and per-element recording appear nowhere in the plan, research, data model or inventory contract.",
       "remedies": [

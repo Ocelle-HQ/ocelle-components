@@ -140,6 +140,9 @@
         },
         {
           "code": "plan.md:29 '91 source modules (53 element + 38 shared)' reconciles only by counting index.ts/browser.ts as shared; plan.md:73 says 'shared/ # 23 genuinely shared modules (research R-05)'"
+        },
+        {
+          "artifact": "research.md:119 '## R-05 — Shared-module ownership (38 modules)'; research.md:123 '**Component-owned (15)**: ...' (13 names listed); research.md:124 '**Shared (23)**: ...' (23 names listed); plan.md:29 '91 source modules (53 element + 38 shared)'; plan.md:73 'shared/ # 23 genuinely shared modules (research R-05)'"
         }
       ],
       "claim": "The ownership partition the tasks phase uses to move modules and create src/shared/ has wrong\ncardinalities: the component-owned list holds 13 names, not 15; the rule's scope holds 36 modules, not 38;\nand plan.md counts the two entry points as 'shared' in one section while its structure section says 23. A\nreconciliation fixture seeded from these numbers cannot match the tree, and the discrepancy is exactly the\nkind the classification-inventory contract calls blocking.\n",
@@ -157,6 +160,9 @@
         },
         {
           "artifact": "operator-decisions.md records no Storybook decision for this mission; research.md R-02's recommendation is (b) with only 'The operator chooses; either choice is recorded as a Decision Moment'"
+        },
+        {
+          "code": "storybook/package.json:13-14 devDependencies '@storybook/html-vite' and 'storybook' both '10.6.5'; storybook/.storybook/main.ts:15 stories glob '../stories/*.stories.ts'; storybook/stories/button.stories.ts:14 title 'Elements/ocelle-button'; ls storybook/baselines → 904 files named <storyId>--<theme>.png (e.g. base-styles--base-page.dark.png) — the title-derived story-ID and baseline identity surface option (b) renames and #165's recorded position describes"
         }
       ],
       "claim": "R-02's option analysis presents (b) without the context that the cited follow-up issue — authored by the\nsame operator — already records a contrary position (keep flat navigation; frame an id migration as MAJOR)\nand assumes co-located stories. That 2026-12-19 decision belongs to the sibling 076-ands-m01 mission and is\nnot binding here (independence boundary; the sibling spec directory does not exist in this tree), but the\nplan-gate operator will choose (a)/(b)/(c) on an incomplete picture of the recorded landscape, and R-02\ncites #165 while omitting what #165 says.\n",
@@ -171,6 +177,9 @@
       "evidence": [
         {
           "code": "research.md:112 lists the pairs; grep of the pinned source (from './ocelle-* value imports, side-effect imports, <ocelle-*> template tags): 18 distinct element→element pairs — app-shell→{context-sidebar, drawer, nav-item, top-bar}; top-bar→{brand-mark, icon}; copy-field→icon; disclosure→icon; event-timeline→timeline-event; evidence-chain→evidence-step; facts→fact; listbox→option; nav-item→tooltip; pill-tag→tooltip; segmented-choice→segment; tabs→{tab, tab-panel}; workflow-canvas→workflow-node — emanating from 13 source modules; template-tag pairs add no new edges"
+        },
+        {
+          "artifact": "research.md:112 'Element→element edges (13, all compound families or attachment)'; contracts/classification-inventory.md § Completeness, rule 4 Graph reconciliation: 'every element→element edge in the source (static, side-effect, template-tag) appears in the inventory with its legitimacy'"
         }
       ],
       "claim": "The pair list is complete and correct, but the headline count (13) is the number of source modules, not of\nedges (18). contracts/classification-inventory.md completeness rule 4 requires every source edge to appear\nin the inventory with its legitimacy; a fixture seeded from the headline undercounts by five.\n",
@@ -185,6 +194,9 @@
       "evidence": [
         {
           "code": "quickstart.md:19: 'pnpm --filter @ocelle/elements exec node --test test/build/pack.test.ts   # or via gate:unit-tests'; packages/elements/test/build/pack.test.ts:3: import { beforeAll, describe, expect, it } from 'vitest' — a vitest suite with no node:test runner context"
+        },
+        {
+          "artifact": "quickstart.md § V-2 (line 19): 'pnpm --filter @ocelle/elements exec node --test test/build/pack.test.ts   # or via gate:unit-tests' with expected 'every export specifier resolves from the packed tarball' — the guide's primary packed-package proof command, the working runner only in a comment"
         }
       ],
       "claim": "The quickstart's primary validation command for the packed-package contract fails or no-ops outside the\nvitest runtime; only the parenthetical fallback actually runs the suite. A verifier following the quickstart\nline-for-line hits a broken V-2.\n",
@@ -199,6 +211,9 @@
       "evidence": [
         {
           "code": "plan.md:15: 'axe-core 4.14.1'; package.json:44: '\"axe-core\": \"4.14.0\"'"
+        },
+        {
+          "artifact": "plan.md:15 § Technical Context, Primary Dependencies: '... Stryker 10.1.1 (mutation); Playwright 1.64.1; axe-core 4.14.1; pngjs; parse5. No new dependencies'"
         }
       ],
       "claim": "Every other version in the Technical Context matches the pins (Lit 3.3.3, @custom-elements-manifest/analyzer\n0.11.0, Storybook 10.6.5, Vitest 5.0.5, Stryker 10.1.1, Playwright 1.64.1, Node 26.13.0, pnpm 12.16.1);\nthe axe-core patch version is overstated, and C-6 forbids dependency changes — the record should name the\npinned version exactly.\n",
@@ -213,6 +228,9 @@
       "evidence": [
         {
           "code": "plan.md:29: '~200 test files'; find packages/elements -name '*.test.ts' → 261 (175 at test/ top level; 561 repository-wide including storybook and gates)"
+        },
+        {
+          "artifact": "plan.md:29 § Scale/Scope: '53 elements, 91 source modules (53 element + 38 shared), ~200 test files, 904 visual baselines, 18 existing gates + 1 new, 53 export specifiers'"
         }
       ],
       "claim": "The migration-scope estimate is off by ~30% against the elements package (and far more if repository-wide was\nmeant); the tasks phase slices per-test-surface work and the C-3 mapping fixture is seeded from the inventory,\nso the scale line should carry the measured number and its scope.\n",
