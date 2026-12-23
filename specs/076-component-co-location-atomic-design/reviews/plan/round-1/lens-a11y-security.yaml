@@ -1,0 +1,58 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "a11y-security",
+  "input_digest": "fdb17337c8211c4dc3cca86174fc05bdb47355f348ea228f4b61ee0ccd278dc3",
+  "findings": [
+    {
+      "id": "PLAN-A11Y-SECURITY-1-001",
+      "severity": 3,
+      "title": "R-02(b)'s story-ID rename breaks the axe gate's exception evidence chain and no artifact resolves it",
+      "evidence": [
+        {"artifact": "research.md R-02: option (b) recommended — 'story IDs change; the 904 baseline files are renamed mechanically … axe inventory and visual gate keys follow'"},
+        {"code": "storybook/a11y-exceptions.json — parsed: 132 entries, 122 keyed by `elements-ocelle-*` story ids (plans specs/014, specs/019, specs/020)"},
+        {"code": "gates/lib/a11y-exceptions.ts:105 matchExceptions — an entry is honoured only when a candidate node's story equals entry.story; gates/lib/axe-verdict.ts:137-138 — unrecorded and stale entries are findings, so gate:axe exits 1"},
+        {"code": "gates/lib/a11y-exceptions.ts recordedIn — an entry is honoured only when the plan it names holds a Complexity Tracking row naming the old story id (e.g. specs/019-data-records/plan.md:993 names `elements-ocelle-data-table--overflows-named-by-label`)"},
+        {"artifact": "research.md R-12 / spec FR-026 — specs/ records are immutable and not re-pinned"},
+        {"artifact": "plan.md Constitution Check III and contracts/compatibility.md C-4 — neither mentions storybook/a11y-exceptions.json"}
+      ],
+      "claim": "Under the recommended option (b), story ids change (Storybook derives them from the title path), so all 122 element-keyed axe exceptions either match no node (stale-exception findings) or, once renamed, name Complexity Tracking rows in the immutable historical plans that no longer match (unrecorded-exception findings); gate:axe then exits 1 on the candidate, and the only green path — rewriting the historical plans' rows — is forbidden by R-12/FR-026. The operator is asked to choose (a)/(b) without this consequence presented, and C-4's 'gate:axe inventory over the same story set' silently assumes the exception chain survives a rename it does not survive. A fix path exists (a11y-exceptions.json is live config, not a historical record: re-point the affected entries' `plan` to the 076 plan and record new Complexity Tracking rows naming the new story ids), but the plan decides none of this.",
+      "remedies": [
+        "Present the exception-chain breakage as part of the R-02 decision material, and record the chosen resolution in the plan (e.g. re-point the 122 element-keyed entries at the 076 plan's Complexity Tracking rows naming the new story ids, leaving the historical plans untouched) before tasks are generated.",
+        "Add to C-4 a proof step reconciling storybook/a11y-exceptions.json keys against the built story index before and after the migration, so a rename that orphans an exception fails the proof instead of the gate."
+      ]
+    },
+    {
+      "id": "PLAN-A11Y-SECURITY-1-002",
+      "severity": 2,
+      "title": "No planned proof covers forced-colours style preservation; the axe and visual gates hard-code forcedColors:'none'",
+      "evidence": [
+        {"artifact": "spec FR-021 and constitution III — forced-colours support and WCAG 2.2 AA in forced-colours mode MUST be preserved"},
+        {"code": "gates/lib/capture-plan.ts:48 — contextOptions = { …, reducedMotion: 'reduce', forcedColors: 'none', … }, used by gates/bin/axe.ts and the visual captures"},
+        {"code": "packages/elements/src carries many `@media (forced-colors: active)` / `not (forced-colors: active)` blocks (control.ts:224, form-control.ts:141,152, ocelle-button.ts:257,362, ocelle-app-shell.ts:162,176, …) that FR-003 moves into `<tag>.styles.ts`"},
+        {"artifact": "contracts/compatibility.md C-2 — manifest equivalence covers 'member/event/slot/part/CSS-custom-property sets'; CSS custom properties are @cssprop declarations, not @media blocks; no artifact compares style-template text before/after"}
+      ],
+      "claim": "If a forced-colours (or reduced-motion) media block is dropped or altered during the move into `<tag>.styles.ts`, nothing in the planned proof set catches it: style-lint only checks token-only literals, the visual baselines and the axe audit both run with forcedColors 'none', and mutation testing does not detect deleted CSS rules. FR-021's forced-colours clause rides on an unproven 'styles move verbatim' claim; reduced motion is at least partly covered because baselines are captured with reducedMotion 'reduce', forced colours is a blind spot.",
+      "remedies": [
+        "Add a before/after style-template equivalence check (extract every css`` template keyed by tag from the pinned source and the candidate, compare normalised text — the C-3 fixture-mapping approach — so every @media block's survival is proven), and name it in C-4 or the Constitution Check.",
+        "Alternatively, run gate:axe once on the candidate with forcedColors:'active' as a recorded one-off proof and state the result in the compatibility contract."
+      ]
+    },
+    {
+      "id": "PLAN-A11Y-SECURITY-1-003",
+      "severity": 1,
+      "title": "Plan's Technical Context misstates the pinned axe-core version (4.14.1 vs 4.14.0)",
+      "evidence": [
+        {"artifact": "plan.md Technical Context — 'axe-core 4.14.1'"},
+        {"code": "package.json devDependencies — \"axe-core\": \"4.14.0\"; pnpm-lock.yaml — axe-core@4.14.0"},
+        {"code": "specs/014-selection-input/plan.md:372 — 'axe-core 4.14.0 reports a serious …'"}
+      ],
+      "claim": "The plan's dependency list is the baseline for the 'no new dependencies' claim and the pins re-check, and the axe exception sunsets are tied to axe-core releases; a wrong version string misinforms both the tasks phase and any later exception analysis.",
+      "remedies": [
+        "Correct the Technical Context to axe-core 4.14.0."
+      ]
+    }
+  ]
+}

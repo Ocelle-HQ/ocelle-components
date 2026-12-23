@@ -1,0 +1,246 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "correctness",
+  "input_digest": "fdb17337c8211c4dc3cca86174fc05bdb47355f348ea228f4b61ee0ccd278dc3",
+  "findings": [
+    {
+      "id": "PLAN-CORRECTNESS-1-001",
+      "severity": 3,
+      "title": "C-1's 'defines exactly its tag' is false at the pinned base for composite elements",
+      "evidence": [
+        {"artifact": "contracts/compatibility.md C-1: 'every @ocelle/elements/ocelle-<tag>.js resolves to one module that defines exactly its tag (guarded define, second-copy safe)'"},
+        {"code": "packages/elements/test/entry-dialog.test.ts:4-16 — the repo's own entry contract: importing src/ocelle-dialog.ts 'defines ocelle-dialog ... and ocelle-icon, which it renders, and no other element'"},
+        {"code": "packages/elements/src/overlay.ts:14 — side-effect import './ocelle-icon.ts' on the dialog/drawer base; same shape in ocelle-app-shell.ts:6-12, ocelle-top-bar.ts:5-6, ocelle-copy-field.ts:32, ocelle-disclosure.ts:33, ocelle-nav-item.ts:5, ocelle-pill-tag.ts:80, ocelle-workflow-canvas.ts:5"}
+      ],
+      "claim": "Importing an element module at the pinned base defines its tag plus every transitively side-effect-imported element (dialog and drawer also define ocelle-icon; app-shell also defines its composed elements). A registration-semantics test written literally from C-1 ('assert tag registration per entry' = exactly one tag per entry) fails against the pinned base, and the only way to make it pass — dropping the side-effect imports — is a runtime behavior change FR-018/FR-019 forbid. FR-019's actual obligation is preserving the existing registration/side-effect semantics; C-1 misstates the contract it must prove.",
+      "remedies": [
+        "Restate C-1 as: the module's own single define call names exactly its own tag, and the full set of tags registered on import (including side-effect registrations through the import graph) is preserved per entry exactly as at the pinned base, citing entry-dialog.test.ts as the reference semantics.",
+        "Anchor the extended pack/registration tests to a per-element registered-tag baseline captured from the pinned tree, not to a one-tag-per-entry assertion."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-002",
+      "severity": 3,
+      "title": "Co-located tests/stories under src/ would ship in the production package; the plan never addresses the build",
+      "evidence": [
+        {"artifact": "research.md R-09: 'Co-located tests move to packages/elements/src/components/<layer>/<tag>/<tag>.test.ts'; plan.md Project Structure lists <tag>.test.ts, <tag>.stories.ts? inside component directories"},
+        {"code": "packages/elements/tsconfig.json — include: [\"src\"], rootDir src, outDir dist, no exclude; build script 'tsc -p tsconfig.json && vite build ...'; package.json files ships dist wholesale"},
+        {"artifact": "contracts/compatibility.md C-6: 'the packed-tarball listing test (C-1) asserts the shipped set contains no test/story paths'; spec FR-025: tests, scenarios, test-only helpers, Storybook stories MUST NOT ship"}
+      ],
+      "claim": "Everything under packages/elements/src compiles into dist (tsc include [\"src\"], no excludes) and dist ships. Relocating owned tests (and stories, per FR-004) into src/components/<layer>/<tag>/ therefore emits *.test.js / *.scenarios.js / *.stories.js (and .d.ts) into the packed package, violating FR-025 and failing C-6's own proof. The mutation gate's element-source scope (packages/elements/src/**) also swallows relocated tests. No artifact mentions a tsconfig exclude or any other build-boundary mechanism; the plan's commitments (co-location + no-test-shipping) are jointly unsatisfiable as written.",
+      "remedies": [
+        "Record a build-boundary decision before tasks: exclude **/*.test.ts, **/*.scenarios.ts, **/*.stories.ts and fixtures from packages/elements/tsconfig.json (and check the root typecheck/mutation configs' scopes), or keep test-only modules outside the tsc emit some other way.",
+        "Update R-09/R-10/C-6 to name the mechanism and its gate coverage."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-003",
+      "severity": 3,
+      "title": "Barrel contract and ARCH-6 leave existing cross-element internal dependencies with no legal path",
+      "evidence": [
+        {"code": "packages/elements/src/ocelle-app-shell.ts:6,8,493-506 — imports setContextSidebarCompact and setNavItemPresentation from ocelle-context-sidebar.ts:36 / ocelle-nav-item.ts:15 and calls them"},
+        {"code": "packages/elements/src/ocelle-segmented-choice.ts:33,284-286 — imports type Row from ocelle-segment.ts:42 and calls segment's private-symbol internal method; the manifest records neither name (custom-elements.json exports for ocelle-context-sidebar/ocelle-segment are class + definition only)"},
+        {"artifact": "research.md R-06 (barrel = element class + public types where the root exports one) and R-07 ARCH-6 (element imports another element only through its index.ts); contracts/barrel-api.md invariant list; spec FR-002 (no internal implementation detail in the interface)"}
+      ],
+      "claim": "R-06 confines barrels to the class plus root-exported public types, ARCH-6 forbids non-barrel cross-element imports, and FR-002 forbids internal details in the interface — but app-shell needs two exported helper functions and segmented-choice needs the Row type plus segment's private-symbol protocol, none of which the root barrel or the manifest carries and none of which may sit in an R-06-compliant barrel. R-04 lists the edges (app-shell→context-sidebar/nav-item, segmented-choice→segment) but the plan never reconciles the mechanism with the contracts. As written the migrated tree fails ARCH-6, or barrels leak internals (FR-002 violation) — an unrecorded design decision the tasks phase will trip over.",
+      "remedies": [
+        "Decide and record where these names live: move the helpers, Row and the segment↔segmented-choice protocol into src/shared/ (behavior-preserving), or define a documented family-protocol exception to ARCH-6 with a rule id.",
+        "Enumerate the exact cross-element non-class names in R-05/R-06/R-07 and in the inventory's element-deps field before tasks."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-004",
+      "severity": 2,
+      "title": "R-07's ARCH-3 direction formula is inverted against the contract and data model",
+      "evidence": [
+        {"artifact": "research.md R-07: 'ARCH-3 downward: layer(source) >= layer(target) is forbidden (atoms 1 < molecules 2 < organisms 3 < templates 4); skips allowed'"},
+        {"artifact": "contracts/architecture-gate.md ARCH-3 row: 'an edge with layer(target) > layer(source) fails'; allowed edges run templates→organisms→molecules→atoms"},
+        {"artifact": "data-model.md DependencyEdge: 'downward (layer(from) > layer(to))'"}
+      ],
+      "claim": "R-07's formula forbids every valid downward edge (templates→atoms is 4 >= 3, forbidden by R-07's text) and allows upward edges; the contract and data model state the correct direction, and R-04's own conclusion (all pinned edges are downward or documented same-layer) contradicts R-07's formula. An implementer following R-07 literally inverts the gate's central rule.",
+      "remedies": [
+        "Correct R-07's ARCH-3 to 'an edge with layer(target) > layer(source) (upward) fails; same-layer edges are governed by ARCH-4', matching contracts/architecture-gate.md and data-model.md."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-005",
+      "severity": 2,
+      "title": "R-03's per-layer counts contradict its own 53-row table",
+      "evidence": [
+        {"artifact": "research.md R-03 count line: 'Counts: atoms 23, molecules 14, organisms 15, templates 1 = 53'"},
+        {"code": "machine count of the R-03 table rows: 24 atom, 14 molecule, 14 organism, 1 template (53 total)"}
+      ],
+      "claim": "The table classifies 24 atoms and 14 organisms; the count line says 23 and 15. Both sum to 53, so the error is invisible to a sum check, but the inventory contract's count invariant (contracts/classification-inventory.md rule 5) and any reviewer reconciling per-layer counts against the tree get wrong numbers from the count line.",
+      "remedies": [
+        "Correct the count line to the table's actual distribution (24 atoms, 14 molecules, 14 organisms, 1 template) and re-derive it from the table rather than stating it independently."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-006",
+      "severity": 2,
+      "title": "R-04's 'Element→element edges (13)' miscounts its own list and the source",
+      "evidence": [
+        {"artifact": "research.md R-04: 'Element→element edges (13, all compound families or attachment)' followed by a list enumerating 18 distinct edges (app-shell→4 targets, top-bar→2, tabs→2, nine singles)"},
+        {"code": "grep of packages/elements/src/ocelle-*.ts for element→element imports: 18 distinct source→target pairs (app-shell→{context-sidebar,drawer,nav-item,top-bar}, top-bar→{brand-mark,icon}, copy-field→icon, disclosure→icon, event-timeline→timeline-event, evidence-chain→evidence-step, facts→fact, listbox→option, nav-item→tooltip, pill-tag→tooltip, segmented-choice→segment, tabs→{tab,tab-panel}, workflow-canvas→workflow-node)"}
+      ],
+      "claim": "13 is the number of source elements carrying element→element edges; the number of distinct edges is 18, matching both R-04's own list and the pinned source. The inventory's graph reconciliation (contracts/classification-inventory.md rule 4: every edge appears in the inventory with its legitimacy) must match edges one-for-one; a wrong headline count misleads the reconciliation and any reviewer auditing completeness.",
+      "remedies": [
+        "Relabel the heading to the accurate figure (e.g. '18 edges from 13 source elements') and keep the enumerated list as the authoritative edge set."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-007",
+      "severity": 2,
+      "title": "R-05's shared-module population counts (38 / component-owned 15) contradict its own lists and the tree",
+      "evidence": [
+        {"artifact": "research.md R-05: 'Shared-module ownership (38 modules)' and 'Component-owned (15)' with a list naming 13 modules; 'Shared (23)' names 23"},
+        {"code": "ls packages/elements/src: 53 ocelle-*.ts + 38 other .ts, of which index.ts and browser.ts are entry points — 36 shared-candidate modules; the 13 enumerated component-owned modules each have exactly one element importer (verified by grep)"}
+      ],
+      "claim": "R-05's own lists sum to 36 (13 + 23), and the tree has 36 non-element modules besides the two entry points; '38' and '15' are wrong, and the plan's Scale/Scope '91 source modules (53 element + 38 shared)' repeats the error by counting index.ts/browser.ts as shared. The inventory's ownership partition (contracts/classification-inventory.md 'owned' field: 'R-05's 15 single-owner modules land here') must sum to the actual module population or the reconciliation test reconciles the wrong set.",
+      "remedies": [
+        "Correct the population to 36 shared-candidate modules (13 component-owned + 23 shared) and describe 91 as 53 elements + 36 shared candidates + 2 entry points (index.ts, browser.ts)."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-008",
+      "severity": 2,
+      "title": "Scale estimate '~200 test files' is far below the repository's real count",
+      "evidence": [
+        {"artifact": "plan.md Scale/Scope: '~200 test files'"},
+        {"code": "find . -name '*.test.ts' (excluding node_modules): 561 total — 261 under packages/elements/test, 247 under gates/, 23 under storybook/, remainder in tokens/styles"}
+      ],
+      "claim": "The repository holds 561 test files (261 in the elements package alone); '~200' understates the relocation surface by ~2.8x. The C-3 mapping test ('every pre-migration test file maps to exactly one post-migration file') and the tasks-phase slicing depend on the real inventory; a scale estimate this far off mis-scopes the migration batches R-08 sequences.",
+      "remedies": [
+        "Replace '~200 test files' with the measured counts (561 repository-wide; 261 element-package tests that relocate or stay shared) and state which subset moves with the components."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-009",
+      "severity": 2,
+      "title": "Spec 045 scenario-4 'entry mapping' is attributed to the manifest gate, which has no such check",
+      "evidence": [
+        {"artifact": "research.md R-01 ('the manifest gate's entry mapping' among tests updated), R-11 ('gates/bin/manifest.ts regenerates in-process and maps entries (Spec 045 scenario 4)'), contracts/compatibility.md C-2 ('the manifest gate's entry-mapping check (Spec 045 scenario 4) is updated to the R-01 mapping')"},
+        {"code": "gates/bin/manifest.ts — findings are only 'stale' and 'no-description'; no package.json/exports mapping exists in the gate"},
+        {"code": "packages/elements/test/node/manifest.test.ts:2297 — the scenario-4 check lives here ('gives each element module the path of its package.json exports target ./dist/<name>.js'); packages/elements/test/build/pack.test.ts:26-28 pins the literal entry value and published path; packages/elements/test/build/manifest-paths.test.ts:56-58 only requires the dist/ prefix"}
+      ],
+      "claim": "The entry-mapping check is a repository test (test/node/manifest.test.ts), not part of gates/bin/manifest.ts. Moreover that check and manifest-paths.test.ts's dist/-prefix and packed-list assertions survive R-01's nesting unchanged (they compare package.json export targets against generated manifest paths, which change together); only pack.test.ts's literal './dist/ocelle-<tag>.js' entry and 'published: true' assertions — for the elements it pins, not 'per element' as R-01 says — actually change. Tasks following the plan's attribution hunt a check that does not exist and over-scope the test updates; FR-027's integration-point list must name real files.",
+      "remedies": [
+        "Re-attribute the scenario-4 check to packages/elements/test/node/manifest.test.ts in R-01/R-11/C-2.",
+        "List pack.test.ts as the only test whose assertions must change under R-01; state that manifest-paths.test.ts and the entry-mapping equality hold under nesting (optionally strengthened)."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-010",
+      "severity": 2,
+      "title": "C-1 'exports the 61 root names' miscounts: the root barrel carries 70 names in 61 export statements",
+      "evidence": [
+        {"code": "packages/elements/src/index.ts — 61 export statements: 53 class exports + 8 type-export statements carrying 17 type names (AppShellTier, BreadcrumbItem, FormInputType, IconName, NavPillItem, NoticeSize, NoticeTone, StepIndicatorStep + the nine WorkflowCanvas*)"},
+        {"artifact": "contracts/compatibility.md C-1: '(root) defines all 53 tags and exports the 61 root names'; contracts/barrel-api.md reference section states '61 export statements' correctly"}
+      ],
+      "claim": "61 is the number of export statements; the number of exported names is 70 (53 classes + 17 type names). C-1 conflates the two, and the surface-equality baseline (barrel-api.md invariant 1, 'the set of names exported by the package root is identical ... against the pinned baseline list') would be pinned from a wrong count if C-1's number is used.",
+      "remedies": [
+        "Correct C-1 to 'exports 70 root names (53 classes + 17 type names) through 61 export statements' and build the baseline list from the actual names."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-011",
+      "severity": 2,
+      "title": "R-02's baseline-key format is wrong: keys are <storyId>.<theme>.png, not <storyId>--<theme>.png",
+      "evidence": [
+        {"artifact": "research.md R-02: '904 committed baselines in storybook/baselines/ are keyed <storyId>--<theme>.png'"},
+        {"code": "ls storybook/baselines — 904 files named <storyId>.<theme>.png with a dot before the theme, e.g. elements-ocelle-action-row--all-slots.dark.png (the storyId itself contains the title--name '--')"}
+      ],
+      "claim": "The actual key format uses a dot separator ('.dark'/'​.light'), while R-02's template would produce a different file name. R-02(b)'s 'the 904 baseline files are renamed mechanically' and C-4's hash proof are specified against the key format; an implementer following R-02's template computes wrong keys for the rename and the axe/visual gate key follow-through.",
+      "remedies": [
+        "Correct the key format to <storyId>.<theme>.png (storyId = slug(title)--slug(name)) in R-02 and in contracts/compatibility.md C-4."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-012",
+      "severity": 2,
+      "title": "Barrel invariant 3 contradicts R-06 and invariants 1–2 for shared-declared public types",
+      "evidence": [
+        {"artifact": "contracts/barrel-api.md invariant 3: 'no barrel exports a name declared in a shared module or another component's non-barrel module (the manifest's export kinds per element, pinned base, are the reference)'"},
+        {"artifact": "research.md R-06: component barrels export 'the element class, plus its public types where the root exports one (... IconName for icon, the workflow-canvas types for workflow-canvas ...)'"},
+        {"code": "packages/elements/src/icons.ts declares IconName (shared per R-05); src/workflow-canvas-types.ts declares the nine re-exported WorkflowCanvas* types (shared per R-05); manifest records IconName's export module as dist/icons.js (test/node/manifest.test.ts:2303)"}
+      ],
+      "claim": "Taken literally, invariant 3 forbids the icon barrel from exporting IconName and the workflow-canvas barrel from exporting the nine WorkflowCanvas* types — names declared in shared modules — while R-06 requires exactly those exports, invariants 1–2 require the root surface to stay identical, and FR-018/FR-019 forbid dropping them. The manifest-reference parenthetical does not resolve the conflict (the manifest records these names as the elements' export kinds). A machine check of invariant 3 as written fails for two components, or forces a surface-equality break; the invariants are declared 'each machine-checked', so the ambiguity lands in the tasks.",
+      "remedies": [
+        "Restate invariant 3 by export source: a barrel must not re-export directly from a shared module's path or another component's non-barrel module; re-exporting a public name through the component's own implementation file is allowed.",
+        "Or enumerate the shared-declared public types (IconName, the nine WorkflowCanvas* types) as explicit exceptions to invariant 3."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-013",
+      "severity": 2,
+      "title": "R-01's consumer facts mischaracterise both named consumers",
+      "evidence": [
+        {"artifact": "research.md R-01: 'No consumer outside this repository imports the package today (kitty-mission-ui and the Ocelle console are the named consumers; both pin the workspace package)'"},
+        {"code": "knowledge/speckit-flows/log.md:358 — 'Reading kitty-mission-ui (phase 6) needed the operator to approve attaching the repository' (external repo); triage/006-storybook-workbench.md:21 — kitty-mission-ui is 'the consumer whose stand-ins 003 maps'"},
+        {"code": "packages/elements/vite.browser.config.ts header — the console is a host that 'copies the file out of the package' (browser bundle by file path), not a workspace pinner"}
+      ],
+      "claim": "kitty-mission-ui is an external repository and cannot pin a workspace package; the Ocelle console consumes dist/browser/ocelle-elements.js by copying it out. The package is private 0.0.0 and unpublished, so nothing outside can import it — the conclusion may stand, but the stated support ('both pin the workspace package') contradicts the repository's own records, and R-01's impact bound for the shipped-path change leans on these consumer facts.",
+      "remedies": [
+        "Correct the parenthetical: kitty-mission-ui is the external reference consumer whose needs mission 003 mapped via stand-ins; the console consumes the browser bundle by file copy. Ground 'no outside consumer imports the package today' in the package's private/unpublished status."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-014",
+      "severity": 2,
+      "title": "Story location is left ambiguous and misattributed to the R-02 decision",
+      "evidence": [
+        {"artifact": "data-model.md ownedFiles: 'and, where the R-02 decision keeps stories out of the package, no stories' — R-02 decides titles/IDs/baseline keys, not file location"},
+        {"artifact": "plan.md Project Structure lists <tag>.stories.ts? inside component directories AND 'storybook/stories/ # story files re-pointed'"},
+        {"code": "storybook/.storybook/main.ts — stories: [\"../stories/*.stories.ts\"]; spec FR-004 co-locates element-owned stories with the component; FR-025 forbids stories shipping; US5 scenario 3 keeps non-CE compositions in the Storybook workspace; contracts/*.md never mention stories"}
+      ],
+      "claim": "FR-004 (co-locate stories), the Storybook glob (../stories/*.stories.ts only), FR-025 (stories must not ship) and the plan's own two conflicting structure lines cannot all hold without one recorded decision about where element-owned stories live and what the glob points at after the move; the data model instead attributes the answer to R-02, which decides nothing of the sort. The contracts phase — which fixes the barrel and gate shape — is silent on stories entirely.",
+      "remedies": [
+        "Decide and record where element-owned stories live (component directory vs. storybook/stories with re-pointed imports), what storybook/.storybook/main.ts globs after the move, and how FR-025 is satisfied for each location; delete the R-02 attribution from data-model.md; note the interaction with finding 002's build exclusion."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-015",
+      "severity": 1,
+      "title": "Plan cites axe-core 4.14.1; the repository pins 4.14.0",
+      "evidence": [
+        {"artifact": "plan.md Technical Context: 'axe-core 4.14.1'"},
+        {"code": "package.json devDependencies: axe-core 4.14.0; gates/README.md axe row: 'axe-core 4.14.0'"}
+      ],
+      "claim": "The plan's dependency list is presented as verified fact against the pinned base; one version is off by a patch. No decision hinges on it, but the plan's Technical Context should match the pins it claims to record.",
+      "remedies": [
+        "Correct the version to axe-core 4.14.0."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-016",
+      "severity": 1,
+      "title": "R-02's 'no plugin exists' is an unproved assumption stated as fact",
+      "evidence": [
+        {"artifact": "research.md R-02: 'Storybook's own documentation and community sources confirm hierarchical grouping beyond the title is \"not possible out of the box\" in 9.x/10.x, and no plugin exists'"},
+        {"code": "issue #165 (read 2026-12-23): 'Storybook 10.6.5 groups the sidebar only by story title hierarchy' — corroborates the mechanism claims; Storybook official docs (sidebar-and-urls, tags blog) confirm title-path grouping and tags-as-organization/filters"},
+        {"code": "web search for hierarchical sidebar grouping plugins returned no definitive plugin either way; the negative claim was not verified against a citable source"}
+      ],
+      "claim": "The mechanism claims check out (title-path grouping, tags as filters from 8.5+, IDs from title+name with no override — consistent with the installed Storybook 10.6.5 and issue #165), but the ecosystem-wide negative 'no plugin exists' is stated as fact without a source and cannot be proved locally. R-02's recommendation does not depend on it (the operator chooses (a)/(b)/(c) regardless), so this is an assumption to record, not a decision-changing error.",
+      "remedies": [
+        "Mark the plugin claim as an assumption (or cite the sources checked), keeping the decision space (a)/(b)/(c) unchanged."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-017",
+      "severity": 1,
+      "title": "Spec-check note SPEC-1-03 (style applicability) is not carried into the plan",
+      "evidence": [
+        {"artifact": "reviews/spec/check-1.md SPEC-1-03: 'where applicable' (FR-003) is undefined; fix: 'Define the applicability rule in the plan and record it per element in the inventory'"},
+        {"artifact": "operator-decisions.md decision 2: 'The operator approved the spec and the notes ride into the plan'"},
+        {"artifact": "data-model.md ComponentDirectory.styles says only 'where the element has component-owned styling'; contracts/classification-inventory.md's format table has no style-applicability field; R-03's table has no style column"}
+      ],
+      "claim": "The approved spec-check notes were to ride into the plan; SPEC-1-01/02/04 are carried (C-6 names dependency versions, C-1/C-5/C-6 cover FR-025/027/028, the plan forbids run-policy changes), but SPEC-1-03's applicability rule and per-element recording appear nowhere in the plan, research, data model or inventory contract.",
+      "remedies": [
+        "Define FR-003's applicability rule in the plan and add a per-element style-applicability field to the inventory contract (or record the rule's outcome per element in R-03's table)."
+      ]
+    }
+  ]
+}

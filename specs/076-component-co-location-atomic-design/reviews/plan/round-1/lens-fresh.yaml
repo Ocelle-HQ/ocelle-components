@@ -1,0 +1,224 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "fresh",
+  "input_digest": "fdb17337c8211c4dc3cca86174fc05bdb47355f348ea228f4b61ee0ccd278dc3",
+  "findings": [
+    {
+      "id": "PLAN-FRESH-1-001",
+      "severity": 3,
+      "title": "Co-locating tests/scenarios under src/ breaks the package build and ships test code; no artifact decides build-side exclusion",
+      "evidence": [
+        {
+          "artifact": "plan.md § Source Code (line 69): component directories under packages/elements/src/components/<layer>/<tag>/ contain <tag>.test.ts, <tag>.browser.test.ts and <tag>.scenarios.ts"
+        },
+        {
+          "artifact": "research.md R-09 (line 162): 'Co-located tests move to packages/elements/src/components/<layer>/<tag>/<tag>.test.ts ... The shared drivers (test/scenarios/driver*.ts, test/commands.ts, test/live.ts) stay shared'"
+        },
+        {
+          "code": "packages/elements/tsconfig.json: rootDir 'src', outDir 'dist', include ['src'], no exclude; packages/elements/package.json build: 'tsc -p tsconfig.json && vite build -c vite.browser.config.ts && cp ...'"
+        },
+        {
+          "code": "probe (repository typescript, /tmp/probe, same flags incl. allowImportingTsExtensions/rewriteRelativeImportExtensions/nodenext): a file under src/ importing ../b.ts reports \"error TS6059: File '/tmp/probe/b.ts' is not under 'rootDir' '/tmp/probe/src'\" — and tsc still emitted out/a.js and out/a.d.ts despite the error"
+        },
+        {
+          "code": "packages/elements/test/button.test.ts:5-8 imports ./fixtures/shadow-controls.ts, ./in-process.ts, ./scenarios/busy.ts, ./scenarios/button.ts, ./scenarios/link.ts — all under test/, which R-09 keeps shared"
+        },
+        {
+          "code": "grep 'tsconfig' across specs/076-component-co-location-atomic-design/ (excluding reviews/): the only hit is research.md:12 (R-01's outDir mapping fact) — no artifact decides excluding tests/scenarios/stories from the build tsconfig"
+        },
+        {
+          "code": "root tsconfig.json is noEmit with include ['**/*.ts'], so gate:typecheck would not surface the problem before the build; ci.yml:236 runs 'pnpm --filter \"./packages/*\" -r build'"
+        }
+      ],
+      "claim": "R-08 step 3 moves element-owned tests, scenarios and fixtures under src/ while R-09 leaves the drivers they\nimport in test/. Under the existing build tsconfig (include [\"src\"], rootDir \"src\", no exclude) tsc pulls the\nco-located test files into the build: imports crossing into test/ fail with TS6059 (probed) and abort\n`pnpm --filter @ocelle/elements run build` — quickstart V-2 and CI line 236 — while test files whose imports\nstay inside src/ compile and emit dist/components/.../<tag>.test.js plus .d.ts, which files:[\"dist\"] ships:\na direct C-6 / FR-025 violation (no test, scenario or test-only helper ships). The manifest generator's\n/^ocelle-[\\w-]+\\.ts$/ regex happens to skip *.test.ts, but nothing skips emitted test modules, and no\ncontract or research decision covers build-side exclusion. As written the plan either fails the build or\nships test code.\n",
+      "remedies": [
+        "Add an explicit build decision to research R-09, plan.md and contracts/compatibility.md C-6: exclude test/scenario/story/fixture patterns (**/*.test.ts, **/*.scenarios.ts, **/*.stories.ts, fixtures directories) from packages/elements/tsconfig.json or a build-only tsconfig, keep root-tsconfig typecheck coverage over them, and name the exclusion in C-6's proof (the packed-listing test asserts the absence of test paths).",
+        "State in R-09 that the exclusion lands in the same batch as the first move (R-08 step 3's 'no window where a gate is blind' rule), so no commit both moves a driver-importing test and builds."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-002",
+      "severity": 3,
+      "title": "The barrel contract deadlocks three real cross-component imports (setContextSidebarCompact, setNavItemPresentation, Row): not in the root barrel, not in the component barrels, forbidden by ARCH-6",
+      "evidence": [
+        {
+          "code": "packages/elements/src/ocelle-app-shell.ts:6,8: import { OcelleContextSidebar, setContextSidebarCompact } from './ocelle-context-sidebar.ts'; import { OcelleNavItem, setNavItemPresentation } from './ocelle-nav-item.ts' — both helpers called at ocelle-app-shell.ts:493,495"
+        },
+        {
+          "code": "packages/elements/src/ocelle-segmented-choice.ts:33: import type { Row } from './ocelle-segment.ts'; Row declared at ocelle-segment.ts:42"
+        },
+        {
+          "code": "packages/elements/src/index.ts exports none of the three names (grep); custom-elements.json's context-sidebar module exports only OcelleContextSidebar plus the custom-element-definition"
+        },
+        {
+          "artifact": "contracts/barrel-api.md:10 ('export type { <PublicType> } ... only where the root barrel exported one') and :20 invariant 2 ('the root barrel's exports attributable to that element (class + its public types) equal exactly that component's barrel exports'); contracts/architecture-gate.md:19 ARCH-6 ('an element module imports another element's non-barrel module ... fails')"
+        },
+        {
+          "artifact": "research.md R-05 (lines 119-124): the ownership rule covers modules already in src/shared/ — the three names are declared inside element modules and appear in neither the component-owned nor the shared list; R-06 (line ~146): 'Each component's index.ts exports exactly what the root index.ts exports for that element today: the element class, plus its public types where the root exports one'"
+        }
+      ],
+      "claim": "After migration, app-shell and segmented-choice still need setContextSidebarCompact, setNavItemPresentation\nand Row. Per the contract these names are not in the component barrels (the root barrel never exported them),\nso the only remaining legal import path is a direct non-barrel import — an ARCH-6 violation — or the barrels\nmust export names the root does not, breaking invariant 2 and FR-002's 'no internal implementation detail'.\nR-05's shared-ownership rule does not reach them (they are declarations inside element modules, not modules\nin src/shared/). No artifact decides where the three go; the tasks phase hits this wall while slicing the\nbarrels, and the two contracts cannot both hold for these components.\n",
+      "remedies": [
+        "Decide and record before tasks: either (i) extend the barrel contract to export cross-component helper names as documented internal-public API (amend barrel-api.md invariant 2 and R-06 to 'root-barrel exports plus the pinned cross-component helper exports', listing the helpers per component), or (ii) move the three declarations into src/shared/ (extend R-05), or (iii) register an ARCH-6 exception for the named helpers in architecture-registry.json.",
+        "Add a reconciliation check that every element-to-element imported name is exported by the target's barrel under the chosen rule, so the deadlock cannot resurface for any of the 53 components."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-003",
+      "severity": 3,
+      "title": "R-07's ARCH-3 direction formula is inverted against the contract, the spec and its own plants: it forbids every legitimate downward edge and permits upward ones",
+      "evidence": [
+        {
+          "code": "research.md:139: 'ARCH-3 *downward*: `layer(source) ≥ layer(target)` is forbidden (atoms 1 < molecules 2 < organisms 3 < templates 4); skips allowed.'"
+        },
+        {
+          "code": "contracts/architecture-gate.md:16: 'an edge with `layer(target) > layer(source)` fails' — the formulation consistent with spec.md FR-009 ('Dependencies between component layers MUST flow downward (templates → organisms → molecules → atoms → foundations)')"
+        },
+        {
+          "artifact": "contracts/architecture-gate.md plants: 'pass-documented-same-layer' must exit 0, and research R-04 documents pill-tag→tooltip (atoms 1 → atoms 1, 1 ≥ 1) as a legitimate documented same-layer edge"
+        }
+      ],
+      "claim": "With atoms=1 … templates=4, R-07's formula forbids every legitimate downward edge (templates(4)→atoms(1):\n4 ≥ 1 fails) and allows every upward edge (atoms(1)→molecules(2): 1 ≥ 2 passes) — the exact opposite of\nFR-009 and of the contract's rule. The ≥ also fails documented same-layer edges (1 ≥ 1), which ARCH-4\nexists to permit with a registry entry and which the pass-documented-same-layer plant must pass. A gate\nimplemented from research.md rejects the migrated tree and its own pass plants; the two artifacts state the\ngate's core rule in mutually exclusive forms.\n",
+      "remedies": [
+        "Correct research.md R-07 ARCH-3 to the contract's condition (fail when layer(target) > layer(source); same-layer edges governed by ARCH-4 only), or delete the formula from R-07 and cite contracts/architecture-gate.md as the single statement of the rule."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-004",
+      "severity": 3,
+      "title": "Story placement contradicts across spec, plan, data-model and R-02; the location the spec requires breaks the build and violates C-6",
+      "evidence": [
+        {
+          "artifact": "spec.md:40 (US2): a maintainer opens packages/elements/src/components/<layer>/<tag>/ and finds 'its owned tests, scenario bodies, helpers, fixtures and stories'; spec.md:129 (FR-004): element-owned stories 'with a single clear owner MUST be co-located with the component'"
+        },
+        {
+          "artifact": "plan.md:69 shows '<tag>.stories.ts?' in the component directory; plan.md:88 keeps 'story files re-pointed' in storybook/stories/; data-model.md:14 defers to 'where the R-02 decision keeps stories out of the package, no stories' — but R-02 (research.md:26-36) decides only titles/IDs/tags and never file placement"
+        },
+        {
+          "code": "storybook/package.json devDependencies: @storybook/html-vite 10.6.5; packages/elements/package.json dependencies: lit only; root package.json devDependencies contain no @storybook/* — and storybook/stories/button.stories.ts:10 imports '@storybook/html-vite' while :11-12 import element sources by relative path"
+        },
+        {
+          "code": "packages/elements/tsconfig.json include ['src'] — a stories file under src/ is compiled by the build: '@storybook/html-vite' types are unresolvable from packages/elements under pnpm isolation (TS2307), and if they were resolvable the stories would emit into dist/ (C-6: 'no test, scenario, story or test-only helper ships', contracts/compatibility.md:32)"
+        },
+        {
+          "artifact": "issue #165's body assumes 'mission 076's co-located stories' — the placement question is live in the ecosystem's own records, not settled by R-02"
+        }
+      ],
+      "claim": "The approved spec requires stories inside component directories; the plan hedges with '?' and its\nstorybook section keeps stories in storybook/stories/; the data-model attributes the placement decision to\nR-02, which makes no such decision. Stories co-located in elements/src break the tsc build (no resolvable\n@storybook/html-vite dependency) and would ship stories in dist unless the build exclusion of finding 001 is\ndecided; stories kept out of the package contradict FR-004/US2 as written. The contradiction is unresolved\nin every artifact, and the tasks phase must slice story work before it is settled.\n",
+      "remedies": [
+        "Decide story placement explicitly in the plan before tasks: either scope FR-004's stories clause with a recorded rationale (stories stay in storybook/stories with re-pointed imports; US2's wording corrected) or commit to co-locating stories and fold the build exclusion plus a storybook glob re-point (storybook/.storybook/main.ts globs ../stories/*.stories.ts) into the same recorded decision.",
+        "Amend data-model.md:14 to cite the real decision instead of an R-02 sub-decision that does not exist."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-005",
+      "severity": 2,
+      "title": "R-03's layer-counts line contradicts its own inventory table (claims atoms 23 / organisms 15; the table holds 24 atoms / 14 organisms)",
+      "evidence": [
+        {
+          "code": "research.md:106: 'Counts: atoms 23, molecules 14, organisms 15, templates 1 = 53 ✓.' — recount of the R-03 table itself (grep '^| ocelle-' research.md | per-layer tally): 24 atom, 14 molecule, 14 organism, 1 template, 53 rows, tag set identical to the manifest's 53 tags (diff clean)"
+        },
+        {
+          "artifact": "contracts/classification-inventory.md § Ambiguity register: 'a changed classification is a design change and reopens the plan gate (not a task-local fix)'"
+        }
+      ],
+      "claim": "The inventory's headline layer counts disagree with the inventory's own rows by one atom and one organism.\nR-08 step 1 lands the inventory as a machine-checked fixture and the contract makes classification changes\ndesign changes, so the record must say which is authoritative; as written, either a row or the summary is\nwrong and nothing shows which element the summary intended elsewhere.\n",
+      "remedies": [
+        "Recount from the table, correct research.md:106 (or fix the table row(s) if a classification was intended differently), and state the derivation basis so the reconciliation test asserts table-derived counts."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-006",
+      "severity": 2,
+      "title": "R-05 and plan ownership cardinalities are wrong and mutually inconsistent (15 vs 13 component-owned; 38 vs 36 shared modules)",
+      "evidence": [
+        {
+          "code": "ls packages/elements/src: 36 non-element support modules plus the index.ts/browser.ts entry points (91 .ts files total, 53 of them ocelle-*.ts); research.md:119 'Shared-module ownership (38 modules)'; research.md:123 'Component-owned (15)' lists 13 names (anchored-popover-placement, button-description, spinner, link-target, list-detail-measure, lane-count, rosette, shell-compact-sections, tooltip-description, workflow-canvas-{edit,graph,navigation,viewport}); research.md:124 'Shared (23)' lists 23 — 13+23=36"
+        },
+        {
+          "code": "plan.md:29 '91 source modules (53 element + 38 shared)' reconciles only by counting index.ts/browser.ts as shared; plan.md:73 says 'shared/ # 23 genuinely shared modules (research R-05)'"
+        }
+      ],
+      "claim": "The ownership partition the tasks phase uses to move modules and create src/shared/ has wrong\ncardinalities: the component-owned list holds 13 names, not 15; the rule's scope holds 36 modules, not 38;\nand plan.md counts the two entry points as 'shared' in one section while its structure section says 23. A\nreconciliation fixture seeded from these numbers cannot match the tree, and the discrepancy is exactly the\nkind the classification-inventory contract calls blocking.\n",
+      "remedies": [
+        "Correct research.md R-05's header (36 modules) and the component-owned count (13), and plan.md:29 (53 element + 36 shared + 2 entry points = 91), or state the counting basis explicitly wherever a total appears."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-007",
+      "severity": 2,
+      "title": "R-02 recommends re-titling without the recorded position in the very issue it cites (#165 records an operator-side decision for flat navigation and frames id migration as MAJOR)",
+      "evidence": [
+        {
+          "artifact": "research.md:34 cites issue #165 as the deferral target; issue #165's body (read via issue://165) records: 'Storybook 10.6.5 groups the sidebar only by story title hierarchy, so mission 076's co-located stories keep the flat Elements/… navigation (operator decision 2026-12-19, specs/076-ands-m01-component-architecture/reviews/phase-6/sidebar-tradeoff.md)' and calls 'a sanctioned story-id migration that re-baselines every visual baseline — a MAJOR public-surface change under Principle VII, never done to conceal a difference'"
+        },
+        {
+          "artifact": "operator-decisions.md records no Storybook decision for this mission; research.md R-02's recommendation is (b) with only 'The operator chooses; either choice is recorded as a Decision Moment'"
+        }
+      ],
+      "claim": "R-02's option analysis presents (b) without the context that the cited follow-up issue — authored by the\nsame operator — already records a contrary position (keep flat navigation; frame an id migration as MAJOR)\nand assumes co-located stories. That 2026-12-19 decision belongs to the sibling 076-ands-m01 mission and is\nnot binding here (independence boundary; the sibling spec directory does not exist in this tree), but the\nplan-gate operator will choose (a)/(b)/(c) on an incomplete picture of the recorded landscape, and R-02\ncites #165 while omitting what #165 says.\n",
+      "remedies": [
+        "In R-02, cite #165's recorded position and its sibling-decision reference next to options (b)/(c), state that this mission does not consult the sibling record per its independence boundary, and let the operator decide with the full context."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-008",
+      "severity": 1,
+      "title": "R-04's headline 'Element→element edges (13)' miscounts: the pinned source has 18 edges from 13 source modules",
+      "evidence": [
+        {
+          "code": "research.md:112 lists the pairs; grep of the pinned source (from './ocelle-* value imports, side-effect imports, <ocelle-*> template tags): 18 distinct element→element pairs — app-shell→{context-sidebar, drawer, nav-item, top-bar}; top-bar→{brand-mark, icon}; copy-field→icon; disclosure→icon; event-timeline→timeline-event; evidence-chain→evidence-step; facts→fact; listbox→option; nav-item→tooltip; pill-tag→tooltip; segmented-choice→segment; tabs→{tab, tab-panel}; workflow-canvas→workflow-node — emanating from 13 source modules; template-tag pairs add no new edges"
+        }
+      ],
+      "claim": "The pair list is complete and correct, but the headline count (13) is the number of source modules, not of\nedges (18). contracts/classification-inventory.md completeness rule 4 requires every source edge to appear\nin the inventory with its legitimacy; a fixture seeded from the headline undercounts by five.\n",
+      "remedies": [
+        "Correct research.md:112 to 18 edges (13 source modules), or state the counting basis."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-009",
+      "severity": 1,
+      "title": "Quickstart V-2's primary command runs a vitest suite under node --test, which cannot execute it",
+      "evidence": [
+        {
+          "code": "quickstart.md:19: 'pnpm --filter @ocelle/elements exec node --test test/build/pack.test.ts   # or via gate:unit-tests'; packages/elements/test/build/pack.test.ts:3: import { beforeAll, describe, expect, it } from 'vitest' — a vitest suite with no node:test runner context"
+        }
+      ],
+      "claim": "The quickstart's primary validation command for the packed-package contract fails or no-ops outside the\nvitest runtime; only the parenthetical fallback actually runs the suite. A verifier following the quickstart\nline-for-line hits a broken V-2.\n",
+      "remedies": [
+        "Replace the primary command with the elements-build project run (pnpm run gate:unit-tests, or vitest run --project elements-build) and drop the node --test line."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-010",
+      "severity": 1,
+      "title": "Plan's Technical Context states axe-core 4.14.1; the pinned root declares 4.14.0",
+      "evidence": [
+        {
+          "code": "plan.md:15: 'axe-core 4.14.1'; package.json:44: '\"axe-core\": \"4.14.0\"'"
+        }
+      ],
+      "claim": "Every other version in the Technical Context matches the pins (Lit 3.3.3, @custom-elements-manifest/analyzer\n0.11.0, Storybook 10.6.5, Vitest 5.0.5, Stryker 10.1.1, Playwright 1.64.1, Node 26.13.0, pnpm 12.16.1);\nthe axe-core patch version is overstated, and C-6 forbids dependency changes — the record should name the\npinned version exactly.\n",
+      "remedies": [
+        "Correct plan.md:15 to axe-core 4.14.0."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-011",
+      "severity": 1,
+      "title": "Scale/Scope's '~200 test files' understates the measured inventory (261 .test.ts under packages/elements)",
+      "evidence": [
+        {
+          "code": "plan.md:29: '~200 test files'; find packages/elements -name '*.test.ts' → 261 (175 at test/ top level; 561 repository-wide including storybook and gates)"
+        }
+      ],
+      "claim": "The migration-scope estimate is off by ~30% against the elements package (and far more if repository-wide was\nmeant); the tasks phase slices per-test-surface work and the C-3 mapping fixture is seeded from the inventory,\nso the scale line should carry the measured number and its scope.\n",
+      "remedies": [
+        "Correct plan.md:29 to the measured count with its scope (261 test files under packages/elements at the pinned base)."
+      ]
+    }
+  ]
+}

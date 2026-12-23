@@ -1,0 +1,149 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "architecture",
+  "input_digest": "fdb17337c8211c4dc3cca86174fc05bdb47355f348ea228f4b61ee0ccd278dc3",
+  "reviewer": "architect-andy",
+  "findings": [
+    {
+      "id": "PLAN-ARCHITECTURE-1-001",
+      "severity": 4,
+      "title": "Cross-element internal imports (setContextSidebarCompact, setNavItemPresentation, Row) have no legal home under the barrel contract and ARCH-6",
+      "evidence": [
+        {"code": "packages/elements/src/ocelle-app-shell.ts:6 imports setContextSidebarCompact from ./ocelle-context-sidebar.ts and :8 imports setNavItemPresentation from ./ocelle-nav-item.ts; packages/elements/src/ocelle-segmented-choice.ts:33 imports type Row from ./ocelle-segment.ts"},
+        {"code": "packages/elements/src/index.ts: none of the three names is exported from the root barrel (61 export statements = 53 single-name class exports + 8 type-export statements carrying 17 names; the three are absent)"},
+        {"artifact": "contracts/barrel-api.md invariant 2 (component barrel exports == root-attributable exports) and invariant 1 (root surface identical before/after); contracts/architecture-gate.md ARCH-6 (an element module imports another element only through that element's index.ts); spec.md FR-002 (the barrel exposes only the intended public interface, no internal implementation detail)"},
+        {"artifact": "research.md R-06 and R-08: the barrel contract and the migration ordering never mention the three symbols"}
+      ],
+      "claim": "The three symbols are internal: the root barrel does not export them. After migration there is no legal import path for them under the approved contracts. Exporting them from a component barrel breaks invariant 2 (the root barrel does not export them); re-exporting them from the root barrel breaks invariant 1's surface equality (the 70-name set grows to 73); importing the implementation module directly breaks ARCH-6. The plan is silent on all three. As designed, ocelle-app-shell's compact/presentation behavior and ocelle-segmented-choice's Row typing cannot be preserved, so the migrated tree cannot pass ARCH-6 and the barrel invariants at the same time.",
+      "remedies": [
+        "Amend contracts/barrel-api.md and contracts/architecture-gate.md before tasks: add an explicit internal cross-component channel - a documented registry (mirroring the ARCH-4 registry file) of named internal exports that element modules may import from a component barrel, excluded from the root barrel's re-exports and from invariants 1-2 name sets (or scope invariant 2 to public names); enumerate the three symbols with rationale.",
+        "Or refactor ocelle-app-shell/ocelle-segmented-choice off the three internal symbols (e.g. move the compact/presentation helpers into src/shared/) with a before/after behavior proof; record whichever route as a plan amendment."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-002",
+      "severity": 4,
+      "title": "Co-located tests/scenarios under src/ ship in the production package: no artifact adds a build-tsconfig exclude, so FR-025/C-6 fail on the candidate",
+      "evidence": [
+        {"artifact": "plan.md § Source Code: atoms/<tag>/{index.ts,<tag>.ts,<tag>.styles.ts,<tag>.test.ts,<tag>.browser.test.ts,<tag>.scenarios.ts,...} under src/components/; research.md R-09: 'Co-located tests move to packages/elements/src/components/<layer>/<tag>/<tag>.test.ts'"},
+        {"code": "packages/elements/tsconfig.json: include [\"src\"], no exclude, declaration true, outDir dist; packages/elements/package.json: files ships dist; build script runs tsc -p tsconfig.json"},
+        {"artifact": "spec.md FR-025: 'Tests, scenarios, test-only helpers, Storybook stories and their dependencies MUST NOT ship in the production package or browser bundle'; contracts/compatibility.md C-6: the packed-tarball listing test 'asserts the shipped set contains no test/story paths'"}
+      ],
+      "claim": "Every co-located .test.ts/.scenarios.ts under src/ is compiled and emitted by the package build (tsc include src, no exclude), so the packed tarball gains dist/components/**.test.js/.d.ts paths. The candidate then fails FR-025 and C-6's own packed-set assertion. Neither spec, plan, research, data-model nor contracts mentions a tsconfig exclude or any dist-hygiene mechanism for test files; the plan's own structure and its own compatibility contract contradict each other with no resolution recorded.",
+      "remedies": [
+        "Add an explicit plan step before the first co-location batch: exclude test/scenario/story patterns from packages/elements/tsconfig.json (build emit only; the root noEmit typecheck tsconfig keeps covering them), and make C-6's 'no test/story paths in the packed list' assertion run against every batch."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-003",
+      "severity": 4,
+      "title": "Story co-location: FR-004/US2 require stories in component directories, the plan keeps them in storybook/stories/, and the co-location path is blocked by dependency, ARCH-8 and glob consequences nobody addresses",
+      "evidence": [
+        {"artifact": "spec.md FR-004 ('...and stories with a single clear owner MUST be co-located with the component') and US2 independent test ('A maintainer opens packages/elements/src/components/<layer>/<tag>/ and finds ... fixtures and stories'); plan.md § Source Code hedges '<tag>.stories.ts?' while the storybook/ section says 'story files re-pointed'; research.md R-02 options (a)/(b) decide only tags/titles; data-model.md: 'where the R-02 decision keeps stories out of the package, no stories'"},
+        {"code": "storybook/stories/action-row.stories.ts:10 imports @storybook/html-vite and :11-12 import the element sources by relative path; :28 registers the story-only custom element 'story-row-focus'; packages/elements/package.json dependencies are lit only (+ @ocelle/tokens peer); root node_modules has no @storybook (storybook's deps live in storybook/node_modules under pnpm isolation); storybook/.storybook/main.ts:15 globs ../stories/*.stories.ts"},
+        {"artifact": "contracts/architecture-gate.md ARCH-8: 'a component directory contains a define for a foreign tag' is a violation"}
+      ],
+      "claim": "The approved spec puts element-owned stories inside component directories; R-02 decides only story tags/titles and the plan's storybook section keeps stories in storybook/stories/. If stories are co-located as FR-004 requires: (1) @storybook/html-vite is unresolvable from packages/elements (not a dependency; pnpm isolation), breaking the package build and gate:typecheck; (2) story-only composition elements like story-row-focus place a foreign-tag define inside a component directory, violating ARCH-8 as contracted; (3) the storybook glob and the storybook/storybook-browser vitest projects need re-pointing; (4) the tsc exclude of finding 002 also applies. If stories stay in storybook/stories/, FR-004/US2 is unmet. The plan decides neither and flags neither.",
+      "remedies": [
+        "The plan must commit to story ownership before tasks. Either co-locate element stories with an explicit consequence plan (a @storybook/html-vite devDependency or type stub for @ocelle/elements, tsconfig excludes, an ARCH-8 scoping for story-only composition defines or relocation of those compositions out of story files, storybook glob + vitest storybook-project re-pointing), or amend FR-004's story clause. Amending an approved FR is an operator fork: present it as a Decision Moment recorded in operator-decisions.md."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-004",
+      "severity": 3,
+      "title": "ARCH-3/ARCH-7 give shared modules no layer, so the migrated tree's only shared-to-element edge (overlay to icon) can fail the gate, contradicting SC-002",
+      "evidence": [
+        {"code": "packages/elements/src/overlay.ts:14 `import \"./ocelle-icon.ts\"` - the sole shared-to-element import (scan of all 36 non-element src modules); overlay.ts:366 also composes <ocelle-icon> in its template"},
+        {"artifact": "contracts/architecture-gate.md ARCH-3: the direction function ranks only atoms=1 < molecules=2 < organisms=3 < templates=4 and 'an edge with layer(target) > layer(source) fails'; ARCH-7: 'src/shared/ imports ... no upward-layer component'; research.md R-04: 'shared-to-atom, downward; the gate models it through the icon barrel (R-07 ARCH-7)'"}
+      ],
+      "claim": "Shared modules have no rank in the contract's direction function. A literal ARCH-3 either leaves overlay-to-icon undefined or, reading shared as below atoms, ranks it 0 < 1 and fails the edge as upward; ARCH-7's 'no upward-layer component' is equally undefined from an unranked source. The gate as contracted could therefore reject the migrated tree's only shared-to-element edge - contradicting SC-002 (gate green on the migrated tree) - and no plant covers the case. R-04's 'downward' note is intent, not contract.",
+      "remedies": [
+        "Amend contracts/architecture-gate.md: scope ARCH-3's ordering to component-to-component edges and state ARCH-7's shared-to-component rule as barrel-only and layer-agnostic (or rank shared explicitly below atoms with shared-to-atom permitted); add a pass plant exercising the overlay-to-icon barrel edge."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-005",
+      "severity": 3,
+      "title": "Research summary counts contradict their own enumerated lists in four places; tasks would slice against wrong numbers",
+      "evidence": [
+        {"artifact": "research.md R-03: 'Counts: atoms 23, molecules 14, organisms 15, templates 1 = 53' vs the table's own rows (counted per row: 24 atoms, 14 molecules, 14 organisms, 1 template)"},
+        {"artifact": "research.md R-04: 'Element-to-element edges (13, all compound families or attachment)' vs 18 unique element-to-element pairs derivable from the 13 listed entries (7 value imports + 11 side-effect imports; app-shell alone carries 4 edges)"},
+        {"artifact": "research.md R-05: 'Shared-module ownership (38 modules)' and 'Component-owned (15)' vs 36 non-element src modules and 13 single-owner modules (ls + per-module importer scan); plan.md Scale/Scope '91 source modules (53 element + 38 shared)' counts the index.ts/browser.ts entry points as shared"},
+        {"artifact": "plan.md Technical Context: 'axe-core 4.14.1' vs package.json devDependencies axe-core@4.14.0"}
+      ],
+      "claim": "FR-013/SC-001 make the inventory the migration's backbone and the classification-inventory contract requires machine-checked completeness. The enumerated data is correct, but every summary count above is wrong, and tasks/gate registries built on them inherit the error: slicing '13 edges' misses 5, chasing '15 component-owned modules' finds 13, and the layer counts feed ARCH-4's registry and the reconciliation test's expectations.",
+      "remedies": [
+        "Re-derive every summary count from source before tasks (layers 24/14/14/1; 18 element-to-element edges; 36 shared modules = 13 component-owned + 23 shared; axe-core 4.14.0) and pin the counts in the inventory reconciliation test (classification-inventory contract rule 5) so drift is blocking."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-006",
+      "severity": 3,
+      "title": "Barrel-api invariant 3 is unsatisfiable as written: it forbids the shared-declared public type re-exports (IconName, WorkflowCanvas*) the same contract requires in component barrels",
+      "evidence": [
+        {"artifact": "contracts/barrel-api.md invariant 3: 'no barrel exports a name declared in a shared module or another component's non-barrel module'; vs invariant 2 + reference section: 'IconName (icon)' and 'the nine WorkflowCanvas* types (workflow-canvas, declared in shared workflow-canvas-types.ts under R-05)'"},
+        {"code": "packages/elements/src/icons.ts:11 declares IconName; ocelle-icon.ts:14 re-exports it; index.ts:41 exports it from the root; workflow-canvas-types.ts declares 11 exported types; index.ts:71-81 exports nine of them"}
+      ],
+      "claim": "IconName and the nine WorkflowCanvas* names are declared in shared modules and must appear in their components' barrels (invariant 2, research R-06) and the root barrel. A machine check of invariant 3 as written ('each machine-checked') fails on the pinned base's own public surface - the invariant and the required exports cannot both hold. ARCH-7's third clause ('shared ... appears in any barrel's public surface') carries the same tension for the gate.",
+      "remedies": [
+        "Scope invariant 3 and ARCH-7's third clause to exclude the public type re-exports already in the root barrel's per-element export set at the pinned base (IconName, WorkflowCanvas*) - i.e. make the manifest's per-element export kinds the reference set - and state the exemption explicitly in both contracts."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-007",
+      "severity": 2,
+      "title": "C-1 miscounts the root surface (61 statements are not 61 names) and C-2 locates the Spec 045 scenario-4 check in the wrong gate",
+      "evidence": [
+        {"artifact": "contracts/compatibility.md C-1: 'exports the 61 root names'; contracts/barrel-api.md: '61 export statements: 53 class exports plus 8 type-export statements carrying 17 type names'"},
+        {"code": "packages/elements/src/index.ts: 61 export statements = 70 names (53 single-name class exports + 17 type names); no multi-name class exports (grep of '^export {')"},
+        {"artifact": "contracts/compatibility.md C-2: 'the manifest gate's entry-mapping check (Spec 045 scenario 4) is updated to the R-01 mapping'; code: gates/bin/manifest.ts (151 lines) implements stale-comparison + no-description + exit-2 conditions only - no exports/entry-mapping check; packages/elements/test/build/pack.test.ts:20-28 asserts entry value === published module path, where scenario 4 is actually enforced"}
+      ],
+      "claim": "The surface-equality baseline (barrel-api invariant 1) must be the 70-name list, not '61 root names'; and an implementer following C-2 would look for a scenario-4 entry-mapping check in gates/bin/manifest.ts that does not exist - the equivalence is asserted by pack.test.ts. Both are binding wording for the tasks phase.",
+      "remedies": [
+        "Fix C-1 to '70 root names (53 classes + 17 types) via 61 export statements' and pin the 70-name baseline; fix C-2 to name pack.test.ts (and manifest-paths.test.ts for the dist/ prefix) as the scenario-4/FR-013 assertion sites, with the manifest gate limited to regeneration equality + no-description."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-008",
+      "severity": 2,
+      "title": "Quickstart V-1 and V-2 commands cannot run as written",
+      "evidence": [
+        {"artifact": "quickstart.md V-1: 'node gates/bin/test.ts --project elements-node'; V-2: 'pnpm --filter @ocelle/elements exec node --test test/build/pack.test.ts'"},
+        {"code": "gates/bin/test.ts header: '--root <dir> is the workspace whose tests it runs' - it runs every Vitest project and accepts no --project flag; packages/elements/test/build/pack.test.ts:3 imports beforeAll/describe/expect/it from \"vitest\" - a vitest suite that node --test cannot execute"}
+      ],
+      "claim": "The validation guide's two primary element commands fail immediately (unsupported flag; wrong runner), undermining the guide's role as the red/green evidence entry point; V-3..V-5 commands were verified against the gate scripts (gate:visual --engine/--remove-docker-image, gate:mutation --base, gate:signoff --range) and are correct.",
+      "remedies": [
+        "Replace V-1 with an invocation that actually runs one project (e.g. pnpm exec vitest run --project elements-node against the workspace config, or the gate:unit-tests form it supports); replace V-2's pack.test invocation with the vitest runner (elements-build project) or gate:unit-tests."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-009",
+      "severity": 2,
+      "title": "ARCH-1 does not specify how the gate identifies component-owned test/scenario/fixture files outside component directories",
+      "evidence": [
+        {"artifact": "contracts/architecture-gate.md ARCH-1 fails when 'a component-owned file (element implementation, <tag>.styles.ts, component-owned test/scenario/fixture) sits outside src/components/<layer>/<tag>/' - the contract names no inventory, registry or allowlist source for that classification (only ARCH-4's registry file)"},
+        {"code": "packages/elements/test/ holds ~200 entries: multi-suite element files whose stems do not match tags exactly (app-shell-actions.test.ts, data-table-upgrade.test.ts, tooltip-upgrade.test.ts) alongside shared suites (consumers.test.ts, ax-states.test.ts, plants.test.ts)"}
+      ],
+      "claim": "After migration a name-based rule cannot distinguish a leftover component-owned test with a non-tag stem from a legitimately shared suite, so ARCH-1's test clause is under-specified and unplantable for exactly the files FR-004/FR-006 must sort; the full ownership map exists only as tasks-phase inventory work the gate contract never references.",
+      "remedies": [
+        "State ARCH-1's ownership input in the contract: the gate reads the inventory's machine-readable owned-files list, or a tag-stem rule plus a shared-test allowlist; name the plant that exercises a leftover component-owned test."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-010",
+      "severity": 2,
+      "title": "R-08 does not say when the architecture plants join the plants runner; registering them at step 1 breaks the plants gate on the flat tree",
+      "evidence": [
+        {"artifact": "research.md R-07: 'The plants are added to the plants gate's registry and CI shard plan'; R-08 step 1: 'the inventory ... and the gate land first; the gate run on the unmigrated tree fails ARCH-1 for all 53 elements'; step 3 creates the components/<layer>/<tag>/ layout"},
+        {"code": "gates/lib/plant-repo.ts builds plant copies by transforming the repo tree (fixtures name element paths, e.g. gates/plants/manifest/break-outside-reference/tree/packages/elements/src/ocelle-plant.ts); architecture plants plant violations into components/<layer>/<tag>/ structure that does not exist at step 1"}
+      ],
+      "claim": "The architecture plants' violations live in the post-migration layout, which does not exist until step 3. If they are registered with the plants runner when the gate lands at step 1, every architecture plant fails to apply on the flat tree and the plants gate goes red as unintended collateral (the gate:architecture red window itself is the intentional red-first proof). The plan is silent on plant registration timing.",
+      "remedies": [
+        "State in R-08 that the architecture plants join the plants registry and CI shard plan in the step-3 batch that creates the layout, keeping the intermediate plants gate green; the step-1 non-vacuity proof remains the direct red gate run on the flat tree."
+      ]
+    }
+  ]
+}
