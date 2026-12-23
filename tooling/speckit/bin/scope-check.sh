@@ -14,6 +14,11 @@ declare -A allowed=(
   [lens]='specs/*/reviews/plan/round-*/lens-*.yaml'
   [refute]='specs/*/reviews/plan/round-*'
   [verify]='specs/*/reviews/plan/round-*/verify-*.md'
+  [execution-prepare]='specs/*/tasks.md specs/*/execution-contract.json'
+  [execution-review]='specs/*/reviews/execution/check-*.json'
+  [architecture-execution]='specs/*/reviews/execution/architecture-*.json'
+  [architecture-phase]='specs/*/reviews/phase-*/architecture-*.json'
+  [architecture-landing]='specs/*/reviews/landing/architecture-*.json'
   [planner]='specs/* ops/*'
   [implement]='*'
 )

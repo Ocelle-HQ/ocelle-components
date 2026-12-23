@@ -27,6 +27,11 @@ specify workflow remove ocelle-story && specify workflow add --dev tooling/speck
 
 Both use the same commands, scripts and record files, so run summaries and the diary compare across them.
 
+**Issue intake:** `/ocelle-issue-writing <request>` ([skill](../../.claude/skills/ocelle-issue-writing/SKILL.md))
+turns an idea or tracker request into a grounded, self-contained issue with explicit scope, dependencies,
+acceptance criteria and verification. It drafts by default; it only creates or edits GitHub issues when
+the operator explicitly requests that action. Issue authorship does not replace triage or authorize execution.
+
 **Landing:** `/ocelle-land <PR>` (`.claude/skills/ocelle-land/`) is the maintainer pass after a mission or op PR
 is ready, or on a contributor PR: viability triage, bring the branch up to date by merging `main` (never a rebase,
 which would break the red/green evidence SHAs), classify every red check, a fresh `reviewer-renata` landing review
@@ -41,7 +46,7 @@ gate's exit 0; it is skipped when the merged tree has no redaction script or the
 deliverable hygiene, then hand-off. The operator merges.
 
 **Agent profiles:** `triage-tara`, `analyst-anouk` (spec check, analysis), `planner-pim` (spec and squad fixes, op
-setup; never code), `lens-lotte`, `refuter-rik`, `verifier-vera`, `implementer-ivan`, `reviewer-renata`. Each
+setup; never code), `lens-lotte`, `architect-andy`, `refuter-rik`, `verifier-vera`, `implementer-ivan`, `reviewer-renata`. Each
 follows the matching command file, so both runners share one procedure. Read-only roles have no Edit tool.
 
 **Enforced outside the model:**
@@ -70,7 +75,7 @@ follows the matching command file, so both runners share one procedure. Read-onl
 | Workflow | Does |
 |---|---|
 | `ocelle-triage` | `triage-tara` decides mission / op / fold / none / decision-needed for the given issues → operator gate (recorded) → a mission runs `ocelle-sdd`; an op is set up under `ops/` and runs `ocelle-implement` |
-| `ocelle-sdd` | specify → `ocelle-spec-check` → plan → `ocelle-plan-squad` → gate → tasks → analyze (saved as `analysis-report.md`) → gate → `ocelle-implement` |
+| `ocelle-sdd` | specify → `ocelle-spec-check` → plan → `ocelle-plan-squad` → gate → tasks → execution contract → analyze → independent execution review (up to three passes) → fail-closed ready check → gate → `ocelle-implement` |
 | `ocelle-spec-check` | spec-only check after specify; fixes blocking findings (up to three checks); operator gate |
 | `ocelle-plan-squad` | adversarial squad on spec and plan: lenses → refute → forks → fix → verify; fresh-eyes rounds until clean (three rounds at most) |
 | `ocelle-implement` | for every phase that still needs work, in order: `ocelle-story`; then a final gate |
@@ -89,6 +94,20 @@ Each agent step (`claude -p`) is a fresh session, so the reviewer has seen only 
 spec, the plan and the constitution, never the implementer's reasoning. The commands can also be
 run by hand in Claude Code: `/speckit-story-implement 3`, `/speckit-story-review 3`,
 `/speckit-story-fix 3`.
+
+## Design evidence and execution-plan review (draft workflow increment)
+
+See [Design contract and review protocol](design-contract.md). A new mission cannot enter implementation via the
+interactive or unattended full SDD flow with missing, malformed, incomplete or stale evidence. The deterministic
+check covers declared task prerequisites, conditions, phase checkpoints and ownership; the fresh reviewer checks
+the semantics and verifies consequential research claims. Technical fixes belong to the agent; changes to an
+approved design require reopening the appropriate operator gate. The source and installed workflow/skill copies
+must stay in step. Existing in-flight missions should finish on their pinned workflow; do not switch formats
+under a live run. Old YAML lens receipts are historical evidence, not valid new-format review inputs.
+
+Local controls: `node --test tooling/speckit/test/design-evidence*.test.mjs`.
+The native Spec Kit runner, Claude-compatible adapter, full repo gates and direct low-level phase entry need
+integration verification before adoption; this candidate does not change required hosted quality gates.
 
 ## The loop for one phase
 
@@ -388,3 +407,63 @@ project record. A rerun of `ocelle-implement` skips phases that are done and app
 ### Mission design stage commits
 
 For a mission, `/ocelle-run` folds each approved design stage into its own signed-off commit: triage, spec, plan and tasks. Each fold preserves the exact tree, and the corresponding archived pre-fold tip retains the intermediate commits referenced by review records. Phase 1 starts from the folded tasks commit.
+
+
+## Implementation evidence hardening (issue #160, draft)
+
+The new completion gate applies to missions admitted with an `execution-contract.json`; already-started
+legacy missions and bounded ops retain their pinned review format. It must not be used to retrofit approvals
+to a mission that ran without the workflow.
+
+- `units.sh --admit-phase N` refuses to begin a later phase while earlier phases lack completion evidence.
+- `units.sh --require-phase N` checks the recorded phase outcome before folding or advancing.
+- `units.sh --require-all` refuses the feature completeness/landing handoff unless all phases pass.
+  The interactive and unattended runners invoke these checks, as does landing viability.
+- The checker reads committed task inventory, original design, phase base, review and TDD records,
+  and local or CI plants receipts. It compares the reviewed candidate with the next phase base (or
+  current HEAD), excluding feature review records and the generated run summary, so evidence-only
+  commits and content-preserving folds do not invalidate a review. Preserve archive commits per the
+  existing folding policy. A source change after its applicable review requires renewed independent
+  review. A changed approved design needs a new operator-approved design cycle; the checker does
+  not rewrite historic bases to admit the change.
+- A review must substantiate contract fidelity, mutation integrity and required checks separately.
+  The reviewer's status fields are attestations, not a sandbox or independently authenticated
+  signature. The deterministic gate validates their presence and consistency, not their substantive
+  truth. Review source, tests, every new mutation suppression and exact-candidate CI artifacts.
+  Do not declare missed coverage equivalent; do not treat cancelled or failed work as green.
+- For local execution, commit the tested source and tasks before running Plants and use a separate
+  evidence commit. Plants metadata includes source, phase base, exact candidate and exit; a verified
+  successful full CI aggregate may supply the receipt if local execution is blocked. CI evidence
+  requires independent verification; the local checker is offline and does not attest GitHub run
+  conclusions itself. Preserve unsuccessful local receipts.
+- Operator acceptance remains explicit, bound to the reviewed candidate; it cannot substitute for
+  missing/failed mandatory proof. No source or tests are changed by the checker.
+
+Focused native regression tests: `node --test tooling/speckit/test/phase-evidence.test.mjs`.
+The Git-backed fixture exercises committed review evidence, stale code changes and design drift.
+Full Spec Kit native orchestration, the hosted CI suite and folding integration must be tested before
+ratifying the draft. No current mission is changed or pre-answered by these controls.
+
+## Independent review — Reviewer Renata
+
+Both direct profile delegation and the generated story-review command apply the same
+[review checklist](../../.claude/agents/reviewer-renata.md): contract fidelity, independent negative controls,
+architecture and inventory completeness, test strength, mutation equivalence and exact-candidate gate evidence.
+The landing brief has a full integrated review followed by a narrow final delta confirmation after integration,
+folds and hygiene; later source or policy changes invalidate the earlier verdict. Required red, missing, skipped
+or stale checks block handoff. Keep heavy gates on verified GitHub CI when possible; focused local probes are
+for diagnosis, not a substitute for complete required checks.
+
+## Specialist architecture review (draft workflow increment)
+
+[Architect Andy](../../.claude/agents/architect-andy.md) is activated for new full missions through the
+approved triage route; bounded ops and previously pinned missions retain their existing flow. See the
+[review procedure and evidence contract](architecture-review.md). Both runners open an architecture lens
+in the plan squad, gather a separate execution receipt before Vera's review, and gather an independent
+receipt before every Renata phase review. Architecture blockers participate in existing remediation loops;
+missing/stale records and unresolved architectural decisions cannot be passed by phase acceptance. The
+landing skill asks Andy to review the actual integrated candidate before operator handoff. No new hosted
+CI requirement or production dependency is introduced. Receipts validate structure and content binding,
+not the actual truth or authentication of an agent's claims.
+
+Focused tests: `node --test tooling/speckit/test/{design-evidence,design-evidence-integration,phase-evidence,architecture-evidence,reviewer-contract}.test.mjs`.

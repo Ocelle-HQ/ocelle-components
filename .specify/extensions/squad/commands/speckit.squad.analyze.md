@@ -14,7 +14,7 @@ report is written to a file and committed. **Change no spec, plan or task file.*
 $ARGUMENTS
 ```
 
-No input is needed.
+No input is needed. The execution contract must already exist and pass its deterministic check.
 
 ## Steps
 
@@ -22,13 +22,14 @@ No input is needed.
    steps 1 to 7 exactly: prerequisites, loading the artifacts, the semantic model, every detection pass, severity
    assignment, the report structure and the next actions. Constitution conflicts stay CRITICAL. Skip its step 8
    (offering remediation) and run its step 9 (hooks) as written.
-2. Write the report to `FEATURE_DIR/analysis-report.md`, replacing any earlier one (git keeps the history), with
+2. Obtain `node tooling/speckit/bin/design-evidence.mjs snapshot "$FEATURE_DIR" tasks` on the clean checkout. Use the actual FEATURE_DIR from prerequisites. Record its exact `digest` below. The findings table must include its header and separator even with zero findings; escape literal pipes in cells. Write the report to `FEATURE_DIR/analysis-report.md`, replacing any earlier one (git keeps the history), with
    this frontmatter above the report exactly as `/speckit-analyze` formats it:
 
    ```markdown
    ---
    analyzed_at: <ISO 8601 UTC>
    head: <git rev-parse HEAD>
+   input_digest: <snapshot digest>
    critical: <count>
    high: <count>
    medium: <count>

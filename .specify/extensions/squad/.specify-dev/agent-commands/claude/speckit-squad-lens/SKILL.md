@@ -20,7 +20,9 @@ commit:** the refuter commits the round.
 $ARGUMENTS
 ```
 
-`lens=<name>`, one of `correctness`, `a11y-security`, `testability`, `fresh`. Any other value: stop with an error.
+`lens=<name>`, one of `correctness`, `a11y-security`, `testability`, `fresh`, `architecture`. Any other value: stop with an error.
+For `lens=architecture`, act as `architect-andy` in this fresh session: read `.claude/agents/architect-andy.md`
+and `tooling/speckit/architecture-review.md` and apply the six architecture topics. The other lenses remain Lotte.
 
 ## Steps
 
@@ -28,9 +30,9 @@ $ARGUMENTS
    is the highest `FEATURE_DIR/reviews/plan/round-<R>/`. Read `spec.md`, `plan.md`, `research.md`, `data-model.md`,
    `contracts/`, `quickstart.md` (those that exist), `.specify/memory/constitution.md`, and, in rounds after the
    first, the earlier rounds' `refute.md` and `verify-*.md` so you do not repeat settled findings.
-2. Review through your lens. Verify claims against the repository and, where a claim is about a dependency,
+2. Read the round’s `input.json`; use its exact `digest` as `input_digest`. Review through your lens. Verify claims against the repository and, where a claim is about a dependency,
    standard or browser behaviour, against its source; record what you checked. Do not report taste.
-   - **correctness:** spec, plan, research, data model and contracts agree with each other and with the
+   - **correctness:** check intermediate migration/build states, public compatibility and future contract evolution; require actual executable probes for consequential cheap-to-test toolchain claims, and record unproved assumptions as findings rather than facts. Additionally, spec, plan, research, data model and contracts agree with each other and with the
      constitution; the plan meets every requirement and success criterion; the element interfaces meet the
      consumers' needs (kitty-mission-ui's recorded gaps, the console); semver impact is stated; nothing in the
      plan contradicts the repository as it is.
@@ -41,31 +43,38 @@ $ARGUMENTS
    - **testability:** every requirement can be tested red-first by a test that can fail (Principle VIII); the
      planned tests assert observable behaviour; nothing in the plan invites vacuous tests (mocking the unit,
      snapshot-only, untestable visual claims); every new gate has a plant; mutation testing can reach the code.
+   - **architecture:** inspect the actual governing architecture, ownership, dependency direction, compatibility,
+     graph/validator completeness, sequencing, enforcement and integration using Andy's six topics; do not
+     infer conformity from tests or diagrams alone. For later rounds recheck the fixes and regressions.
    - **fresh:** no assigned lens. Assume the other lenses missed something and find it: a wrong assumption, a
      state nobody covered, a cheaper design, a requirement that will not survive contact with a consumer. In
      later rounds, attack the fixes of the round before.
-3. Write `FEATURE_DIR/reviews/plan/round-<R>/lens-<name>.yaml`:
+3. Write `FEATURE_DIR/reviews/plan/round-<R>/lens-<name>.yaml` as strict UTF-8 JSON (valid YAML, no duplicate keys or comments). The filename stays compatible with existing discovery:
 
-   ```yaml
-   schema: review-findings/v1
-   complete: true
-   phase: plan
-   round: <R>
-   lens: <name>
-   findings:
-     - id: PLAN-<LENS>-<R>-<NNN>        # LENS in capitals: CORRECTNESS, A11Y-SECURITY, TESTABILITY, FRESH
-       severity: 1-4                     # 4 = builds the wrong thing or an unsafe thing; 1 = minor
-       title: "<one line>"
-       evidence:
-         - artifact: "<file § section and the words that are wrong>"
-         - code: "<path:line in the repository, or a probe you ran and its result>"
-       claim: |
-         <what is wrong and why it matters>
-       remedies:                         # one entry = a fix; two or more = a fork for the operator
-         - "<a concrete change to spec, plan or design artifacts>"
+   ```json
+   {
+     "schema": "review-findings/v1",
+     "complete": true,
+     "phase": "plan",
+     "round": 1,
+     "lens": "correctness",
+     "input_digest": "<input.json digest>",
+     "findings": [
+       {
+         "id": "PLAN-CORRECTNESS-1-001",
+         "severity": 3,
+         "title": "Short finding",
+         "evidence": [{"artifact": "file/section and claim"}, {"code": "path:line or executed probe"}],
+         "claim": "What is wrong and why it matters",
+         "remedies": ["A concrete change"]
+       }
+     ]
+   }
    ```
 
-   An empty `findings: []` is a valid result. Set `complete: true` only when you finished the whole lens.
+
+   For `architecture` include the extra field `"reviewer": "architect-andy"` in the JSON.
+   Use the actual round and lens in every ID, severity 1–4, and ordinary JSON encoding (JSON.stringify-compatible). A second valid technical solution does not itself require an operator fork. An empty `findings: []` is a valid result. Set `complete: true` only when you finished the whole lens.
 
 ## Report
 

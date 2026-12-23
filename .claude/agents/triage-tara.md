@@ -33,6 +33,9 @@ Choose exactly one decision and give the reason against these rules:
 | `decision-needed` | It cannot be scoped until the operator decides something (a product choice, a conflict between issues, a constitution change). State the question and the options. |
 
 When in doubt between `op` and `mission`, choose `mission`: governance errs toward review.
+Architectural impact — restructuring ownership or dependency direction, introducing an architectural boundary,
+new architectural policy or a public/cross-package contract — is a design decision and must be triaged as a
+mission, not an op. New missions receive Architect Andy's specialist reviews; bounded ops remain lightweight.
 
 **Scope.** For a mission or op, decide which issues it covers: bundle issues that change the same surface or must
 ship together; split out what can ship independently or needs its own design. List every related issue you found

@@ -25,6 +25,9 @@ The input names the phase: `phase=<N>` or a bare number. If it names none, stop 
 1. Run `.specify/extensions/story/scripts/verdict.sh <N>` and read `round`, `verdict` and `file`. If the verdict is
    not `changes_requested`, report that and stop without a change.
 2. Read the review file, `tdd-check.json`, `spec.md`, `plan.md`, `tasks.md` and `.specify/memory/constitution.md`.
+   When the execution contract has `architectureReview: required`, also read the current round's
+   `architecture-<k>.json`. Resolve all its blocking findings through the corresponding Renata rows; do not
+   modify Andy's record, change the approved architecture or treat a decision-required finding as implementable.
 3. **Red for behaviour defects.** For each blocking finding that the code behaves wrongly (a missing scenario, a
    wrong event, a broken keyboard path), first write tests that fail because of the defect. Commit them alone
    (`test(<feature>): phase <N> review round <k> red`, signed off), then run
@@ -33,9 +36,9 @@ The input names the phase: `phase=<N>` or a bare number. If it names none, stop 
    instead: the code may already be right, so the stronger test can pass at once, and the automatic check proves
    it by running the final tests against the code from before the phase. Skip red only for non-behavioural
    findings (naming, docs), and say so in the fix note.
-4. Make the changes the findings require. If you disagree with a finding, leave the code as it is and give the
+4. Make the changes the findings require. A missing assertion or untested branch is not an equivalent mutant. Fix coverage, not the mutation threshold. Do not introduce a contract exception without an explicit design decision. If you disagree with a finding, leave the code as it is and give the
    reason, so the next review round can decide. Never weaken a test to make a finding go away.
-5. Run the project's fast checks that exist; all tests must pass. If `plants_command` is set in
+5. For execution-contract missions, commit candidate fixes before testing and record the clean tested SHA; write the fix note and test receipts afterwards. Run the project's fast checks that exist; all tests must pass. If `plants_command` is set in
    `.specify/extensions/story/story-config.yml`, run `<plants_command> -- --affected $(cat
    FEATURE_DIR/reviews/phase-<N>/base.sha)` again and replace `FEATURE_DIR/reviews/phase-<N>/plants.md` with the new
    run, in the form the implement command gives; the exit must be 0.

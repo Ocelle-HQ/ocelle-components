@@ -20,7 +20,7 @@ No input is needed.
 
 1. Run `.specify/scripts/bash/check-prerequisites.sh --json --paths-only` and read `FEATURE_DIR`. Read `spec.md`,
    `checklists/requirements.md` if present, `.specify/memory/constitution.md`, and the earlier checks and fix
-   notes in `FEATURE_DIR/reviews/spec/`.
+   notes in `FEATURE_DIR/reviews/spec/`. Run `node tooling/speckit/bin/design-evidence.mjs snapshot "$FEATURE_DIR" spec` before writing the report. Copy its exact `digest` as `input_digest`; never compute or guess it yourself.
 2. Check, citing the section or line for every finding:
    - **Ambiguity:** vague words (fast, simple, robust, as needed), undefined terms, `[NEEDS CLARIFICATION]` left in.
    - **Testability:** every functional requirement and success criterion can be shown true or false by a test
@@ -35,13 +35,14 @@ No input is needed.
    - **Earlier checks:** each blocking finding of the previous check is resolved as its fix note says.
 3. Severity per finding: `blocking` (planning on this spec would build the wrong thing or an untestable thing),
    `operator` (only the operator can answer: a product decision, a priority, a missing fact), or `note`.
-   An empty table is a valid result.
+   An empty findings table is valid only with its header and separator present. Escape literal pipes in cells.
 4. Write `FEATURE_DIR/reviews/spec/check-<k>.md`, `<k>` one more than the highest existing check:
 
    ```markdown
    ---
    check: <k>
    verdict: clean | issues
+   input_digest: <snapshot digest>
    ---
 
    # Spec check <k>

@@ -30,9 +30,14 @@ Issue numbers start new work at step 1. `resume` continues existing work (see "R
    | triage | `triage-tara` | `triage` |
    | spec check, analysis after tasks | `analyst-anouk` | `spec-check`, `analyze` |
    | spec fix, squad fix, op setup | `planner-pim` | `planner` |
-   | lens (one call per lens) | `lens-lotte` | `lens` |
+   | lens (one call per non-architecture lens) | `lens-lotte` | `lens` |
+   | architecture plan lens | `architect-andy` | `lens` |
+   | architecture execution review | `architect-andy` | `architecture-execution` |
+   | architecture phase review | `architect-andy` | `architecture-phase` |
    | refute | `refuter-rik` | `refute` |
    | verify | `verifier-vera` | `verify` |
+   | execution preparation | `planner-pim` | `execution-prepare` |
+   | independent execution review | `verifier-vera` | `execution-review` |
    | implement, fix after review | `implementer-ivan` | `implement` |
    | review | `reviewer-renata` | `review` |
 
@@ -89,14 +94,13 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
    - if `blocking > 0` or there were answers, and fewer than three checks exist: delegate "spec fix" to
      `planner-pim` with the answers; scope `planner`; check again.
    - **Gate "spec"**: show verdict, blocking count and any questions still open (ask those too). If the cap is
-     reached with blocking findings left, the options are `approve after a final fix` (one more spec fix, no
-     further check; the plan squad reads the spec next), `approve as is`, `reject`; otherwise `approve`,
+     reached with blocking findings left, the options are `approve after a final fix` (one more spec fix and fresh spec check; no stale approval), `approve as is`, `reject`; otherwise `approve`,
      `reject`. Reject: stop.
-3. **Plan.** Fold the approved spec stage first. Run `/speckit-plan` with the spec prompt.
+3. **Plan.** Run `$Q/spec-status.sh` on the current spec; missing or stale report stops. Fold the approved spec stage first. Run `/speckit-plan` with the spec prompt.
 4. **Plan squad**, rounds while the last round confirmed something and the operator did not accept, three at most:
    1. `$Q/round.sh` opens the round and lists its lenses.
-   2. Delegate one `lens-lotte` call per lens **in a single message, in parallel** (`lens=<name>`). When all are back,
-      scope `lens`.
+   2. Delegate one `lens-lotte` call per non-architecture lens and `architect-andy` for `lens=architecture`
+      **in a single message, in parallel** (`lens=<name>`). When all are back, scope `lens`.
    3. Delegate "refute" to `refuter-rik`; scope `refute`; run `$Q/status.sh`.
    4. **Gate "forks"** while `undecided > 0`: for each undecided fork in `refute.md`, show its options from the
       Reason column and ask the operator to choose. Write each chosen letter into that row's Decision column and
@@ -104,13 +108,22 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
    5. If `confirmed > 0`, batches of up to three passes: delegate "squad fix" to `planner-pim` (scope `planner`),
       then "verify" to `verifier-vera` (scope `verify`), then `$Q/status.sh`; stop the passes when
       `unresolved == 0`. After a batch with `unresolved > 0`: **gate "squad batch"**, options `more-rounds`,
-      `accept`, `reject`; accept runs `$Q/accept.sh` and commits its file; after five batches only `accept`,
+      `accept`, `reject`; accept runs `$Q/accept.sh` (it validates and commits its record); after five batches only `accept`,
       `reject`.
-5. **Gate "plan"**: show the squad rounds and their results. Options: `approve`, `reject`. After approval, fold the plan stage.
-6. **Tasks.** Run `/speckit-tasks`. Delegate "analysis after tasks" to `analyst-anouk`; scope `analyze`; run
-   `$Q/analysis-status.sh`. **Gate "tasks"**: show `present`, the counts per severity and the coverage; say that
-   critical findings must be resolved first. Options: `approve`, `reject`.
-7. Fold the approved tasks stage and implement in step 4.
+5. Run `$Q/status.sh --final`; on failure stop, never infer approval from absent or stale evidence. **Gate "plan"**: show the squad rounds and their results. Options: `approve`, `reject`. After approval, fold the plan stage.
+6. **Tasks.** Run `/speckit-tasks`. Up to three execution-check passes:
+   - Delegate `mode=execution-prepare` to `planner-pim`; scope `execution-prepare`. The first pass creates the
+     structured contract; later passes may correct tasks and contract only. Approved spec/plan changes require
+     reopening the relevant design gate, never silent edits.
+   - Delegate analysis to `analyst-anouk`; scope `analyze`; run `$Q/analysis-status.sh`.
+   - Delegate `mode=architecture-execution` to `architect-andy` in a fresh session; scope `architecture-execution`.
+     Require the next architecture receipt, then delegate `mode=execution` to `verifier-vera` in a fresh session; scope `execution-review`; run
+     `$Q/execution-status.sh`. Continue on blocking findings only if no operator decision is required.
+   - Missing/stale/malformed evidence, an operator decision, or blockers after the cap: stop and show the records.
+7. Run `$Q/execution-status.sh --final`. **Gate "tasks"**: show the contract and independent review,
+   including remaining nonblocking findings. Options: `approve`, `reject`. Reject stops.
+   After approval re-run the final check, fold the approved tasks stage, and run it again against the folded tree.
+   No implementation until it passes.
 
 ### Design stage commits
 
@@ -127,21 +140,26 @@ Keep each pre-fold tip at `archive/<branch>-prefold-design-<stage>` before publi
 
 ## 4. Implement, by user story
 
-Run `$S/units.sh`. For each unit, in order:
+Run `$Q/entry.sh` before `$S/units.sh`. For a fresh mission this requires the current reviewed execution design; bounded ops and already-started phase replays retain their existing gate. For each unit, in order:
 
-1. Before dispatching a phase with proposed shared test harness writes, check its
+1. Before dispatching any phase, run `$S/units.sh --admit-phase N` and require exit zero. For proposed shared test harness writes, check its
    [shared test Driver handoff](../../../tooling/speckit/README.md#shared-test-driver-handoff) against the
    committed plan, current base and latest available peer revisions. Include the compared pins and ownership
    dispositions in the existing handoff. Refresh affected rows before dispatch and resolve pending overlapping
    writes with the peer owner. Continue unrelated assignments. Delegate "implement phase N" to
    `implementer-ivan`. Scope `implement`.
 2. Batches of up to three rounds, five batches at most:
+   - Run `bash tooling/speckit/bin/architecture-check.sh required`. If `applicable` is true, delegate
+     `mode=architecture phase=N` to `architect-andy` in a fresh session, scope `architecture-phase`, then
+     run `bash tooling/speckit/bin/architecture-check.sh phase-status N`. Missing/stale evidence or an
+     operator-route finding stops; other blockers enter Renata's review/fix loop below. Never skip Andy
+     on a marked mission or ask Ivan to write the specialist receipt.
    - `$S/tdd-check.sh N` (it writes `tdd-check.json`; do not interpret it beyond reporting it);
    - delegate "review phase N" to `reviewer-renata`; scope `review`; run `$S/verdict.sh N`;
    - `changes_requested`: delegate "fix phase N" to `implementer-ivan` (scope `implement`) and start the next round;
-     `approved`: fold the phase (step 3), then the next unit.
+     `approved`: require `$S/units.sh --require-phase N` to succeed, then fold the phase (step 3) and continue. If evidence is stale or missing, stop and request a fresh independent review; never synthesize an approval.
    - After a batch without approval: **gate "phase N"**, options `more-rounds`, `accept`, `reject`; accept runs
-     `$S/accept.sh N` and folds the phase (step 3); after five batches only `accept`, `reject`.
+     `$S/accept.sh N`; require `$S/units.sh --require-phase N` to succeed before folding the phase (step 3); after five batches only `accept`, `reject`.
 3. **Fold the phase** once it is approved or accepted (operator decision 2026-11-04: fold during development, not at
    landing), so the branch carries a few commits per phase rather than every step:
    1. Clean tree; no merge commits on the branch (never merge `main` during a run; `/ocelle-land` does that).
@@ -152,14 +170,14 @@ Run `$S/units.sh`. For each unit, in order:
       `base.sha`, `scaffold.sha`, `red-commits` and the `- base:` line of `plants.md`, appends to
       `reviews/history-map.txt` and commits `chore(phase-N)`. Not ok: report its problems and stop; HEAD is back
       on `OLD`.
-   4. `$S/tdd-check.sh N` must report `pass` on the new SHAs; commit its outputs alone
+   4. `$S/tdd-check.sh N` must report `pass` (or a reviewer-justified `exempt`) on the new SHAs; commit its outputs alone
       (`chore(phase-N): red/green check after the fold`).
    5. **Gate "fold phase N"**: show the commit counts (before → after) and ask, multiple choice, for the force-push:
       `git push origin $OLD:refs/heads/archive/<branch>-prefold-phase-N`, then
       `git push --force-with-lease=<branch>:$OLD origin <branch>`; or keep the history unfolded (`git reset --hard
       $OLD`, recorded as the operator's decision). Never force-push without that answer. The archive branch keeps the
       SHAs the review files name; never delete it.
-4. When every unit is done: `$S/summary.sh --commit`. **Gate "feature"**: show the summary path and its totals.
+4. When every unit is done: run `$S/units.sh --require-all` and require exit zero before `$S/summary.sh --commit`. **Gate "feature"**: show the summary path and its totals.
    Options: `approve`, `reject`.
 
 ### Parallel tasks within one phase
@@ -191,8 +209,10 @@ Run `$S/units.sh`. For each unit, in order:
 Work out where the flow stands from the records, in this order, and ask the operator to confirm before continuing:
 the latest triage record and its status; `.specify/feature.json` and whether the feature is in `specs/` or `ops/`;
 `triage.ref`; the spec checks (`$Q/spec-status.sh`); whether `plan.md` exists; the squad (`$Q/status.sh`, any
-`operator-accepted.md`); whether `tasks.md` and `analysis-report.md` exist; `$S/units.sh`. Continue at the first
-step that is not complete.
+`operator-accepted.md`); whether `tasks.md`, `execution-contract.json`, `analysis-report.md` and `reviews/execution/check-*.json` exist;
+`$Q/execution-status.sh --final` for a fresh mission and `$S/units.sh`. A missing artifact means the step is not
+complete; stale or invalid evidence requires re-review, not approval. Confirm the operator task approval before
+starting implementation. Continue at the first step that is not complete.
 
 ## After a run
 

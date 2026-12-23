@@ -43,7 +43,12 @@
       "Bash(gh api repos/Ocelle-HQ/ocelle-components/*)",
       "Bash(gh api -X POST repos/Ocelle-HQ/ocelle-components/pulls*)",
       "Bash(gh api -X PATCH repos/Ocelle-HQ/ocelle-components/pulls/*)",
-      "Bash(gh api -X POST repos/Ocelle-HQ/ocelle-components/issues*)"
+      "Bash(gh api -X POST repos/Ocelle-HQ/ocelle-components/issues*)",
+      "Bash(node tooling/speckit/bin/design-evidence.mjs:*)",
+      "Bash(.specify/extensions/squad/scripts/execution-status.sh:*)",
+      "Bash(.specify/extensions/squad/scripts/entry.sh:*)",
+      "Bash(node tooling/speckit/bin/architecture-evidence.mjs:*)",
+      "Bash(bash tooling/speckit/bin/architecture-check.sh:*)"
     ],
     "deny": [
       "Bash(git push * *:main)",

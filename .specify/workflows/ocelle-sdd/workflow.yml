@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-sdd"
   name: "Ocelle SDD Cycle with Spec Check, Plan Squad and Story Reviews"
-  version: "1.3.0"
+  version: "1.5.0"
   author: "Ocelle-HQ"
   description: "specify → spec check → plan → adversarial plan squad → tasks → analyze, with operator gates, then implementation by user story with review and fix rounds"
 
@@ -64,21 +64,71 @@ steps:
     input:
       args: "{{ inputs.spec }}"
 
-  # /speckit-analyze's analysis, saved to analysis-report.md so the gate (and later readers) can see it.
-  - id: analyze
-    command: speckit.squad.analyze
-    integration: "{{ inputs.integration }}"
+  # Post-task proof: prepare the structured contract, analyze, and independently attack execution order.
+  # Each pass uses a fresh reviewer; only task-local remediation may happen here.
+  - id: execution-checks
+    type: do-while
+    condition: "{{ steps.execution-status.output.data.blocking > 0 and steps.execution-status.output.data.operator_required == 0 }}"
+    max_iterations: 3
+    steps:
+      - id: execution-prepare
+        command: speckit.squad.fix
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "mode=execution-prepare"
 
-  - id: analysis-status
+      - id: analyze
+        command: speckit.squad.analyze
+        integration: "{{ inputs.integration }}"
+
+      - id: analysis-status
+        type: shell
+        run: ".specify/extensions/squad/scripts/analysis-status.sh"
+        output_format: json
+
+      - id: architecture-execution-input
+        type: shell
+        run: "bash tooling/speckit/bin/architecture-check.sh execution-input"
+        output_format: json
+
+      - id: architecture-execution-review
+        command: speckit.squad.verify
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "mode=architecture-execution"
+
+      - id: architecture-execution-scope
+        type: shell
+        run: "tooling/speckit/bin/scope-check.sh architecture-execution {{ steps.architecture-execution-input.output.data.head }}"
+        output_format: json
+
+      - id: execution-review
+        command: speckit.squad.verify
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "mode=execution"
+
+      - id: execution-status
+        type: shell
+        run: ".specify/extensions/squad/scripts/execution-status.sh"
+        output_format: json
+
+  - id: design-ready
     type: shell
-    run: ".specify/extensions/squad/scripts/analysis-status.sh"
+    run: ".specify/extensions/squad/scripts/execution-status.sh --final"
     output_format: json
 
+  # No task approval is offered until the current evidence and contract are complete.
   - id: review-tasks
     type: gate
-    message: "Review tasks.md and {{ steps.analysis-status.output.data.file }} (report written: {{ steps.analysis-status.output.data.present }}): {{ steps.analysis-status.output.data.critical }} critical, {{ steps.analysis-status.output.data.high }} high, {{ steps.analysis-status.output.data.medium }} medium, {{ steps.analysis-status.output.data.low }} low, coverage {{ steps.analysis-status.output.data.coverage }}%. Resolve critical findings before approving. Each '## Phase N' becomes one implement-review-fix unit; user-story phases should be independently testable."
+    message: "Review tasks.md, execution-contract.json and {{ steps.design-ready.output.data.file }}. Deterministic contract and independent Vera/Andy reviews are current; zero critical/high blockers and no unresolved operator decisions. Approve this design or reject. Each phase becomes one implement-review-fix unit."
     options: [approve, reject]
     on_reject: abort
+
+  - id: design-recheck
+    type: shell
+    run: ".specify/extensions/squad/scripts/execution-status.sh --final"
+    output_format: json
 
   - id: implement
     type: workflow
