@@ -1,0 +1,7 @@
+# Operator decisions
+
+Recorded by the orchestrator from the interactive gates of this session (operator: MOES-Media). All decisions are multiple-choice; the chosen option is the recorded answer.
+
+1. **Triage 076 — approved (2026-12-23).** Decision `mission` for issue #174 approved at the triage gate; record `triage/076-component-co-location-atomic-design.md` (`decided_by: human:MOES-Media`). The operator chose to **keep record/branch number 076** despite the unrelated open PR #164 (`076-ands-m01-component-architecture`, base `main`) sharing the prefix; the collision is PR #164's to resolve and was noted in the triage record's risks.
+2. **Spec gate — approved (2026-12-23).** Spec check 1 verdict `clean` (0 blocking, 0 operator questions, 4 notes; [reviews/spec/check-1.md](reviews/spec/check-1.md)). The operator approved the spec and the notes ride into the plan.
+3. **Design-stage history folds — pre-approved (2026-12-23).** For every remaining design stage (spec, plan, tasks): push the pre-fold tip to `archive/076-component-co-location-atomic-design-prefold-design-<stage>` and force-push the folded mission branch with `--force-with-lease`, without further per-stage questions. Archive branches are retained, never deleted. Only the mission branch is rewritten; `main` and the parent branch are untouched. Implementation-phase folds keep their own per-fold gate question.
