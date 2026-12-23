@@ -7,7 +7,9 @@ in_scope: []
 out_of_scope: [156, 157, 160]
 semver: none
 spec_prompt: "Op requested by the operator (triage/077-work-item-form.md): add a Work item issue form in .github/ISSUE_TEMPLATE/ and document in CONTRIBUTING.md a block with the same headings and answers for issues opened through an app or the API. Keep the two in step with a test. Leave blank issues, labels, triage, its rules, the operator's approval and every gate as they are."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-23T01:16:01Z
 ---
 
 # Triage 077: Work item issue form
