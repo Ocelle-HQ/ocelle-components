@@ -1,6 +1,6 @@
 ---
 input_digest: fdb17337c8211c4dc3cca86174fc05bdb47355f348ea228f4b61ee0ccd278dc3
-lens_digest: 9b1c6ac3f8518440eaf6807603495d71c50ffbc92714a0e85fb276413fbc540c
+lens_digest: 61cc71e911b3982b50d808d7894e178e70284c8c6579c4e544483cfa0c0db636
 ---
 
 # Squad round 1: refute
