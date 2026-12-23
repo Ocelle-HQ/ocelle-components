@@ -49,7 +49,7 @@
     "pngjs": "7.0.0",
     "postcss": "8.5.31",
     "postcss-lit": "1.4.1",
-    "postcss-selector-parser": "7.1.7",
+    "postcss-selector-parser": "7.1.8",
     "postcss-value-parser": "4.2.0",
     "stylelint": "17.16.0",
     "typescript": "6.0.3",
