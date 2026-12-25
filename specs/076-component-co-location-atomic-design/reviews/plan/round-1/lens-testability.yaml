@@ -1,0 +1,144 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "testability",
+  "input_digest": "fdb17337c8211c4dc3cca86174fc05bdb47355f348ea228f4b61ee0ccd278dc3",
+  "findings": [
+    {
+      "id": "PLAN-TESTABILITY-1-001",
+      "severity": 3,
+      "title": "Co-located tests land inside the build tsconfig's include and nothing planned excludes them: the build compiles and ships them, breaking FR-025/C-6",
+      "evidence": [
+        {
+          "artifact": "research.md R-01 (Facts): 'packages/elements/tsconfig.json: rootDir: \"src\", outDir: \"dist\", include: [\"src\"] — tsc preserves the source layout under rootDir' — analyzed only for path preservation; no exclude is planned anywhere in plan.md, research.md or contracts/."
+        },
+        {
+          "artifact": "spec.md FR-004 (owned tests, scenario bodies, helpers, fixtures co-located with the component), FR-025 ('Tests, scenarios, test-only helpers, Storybook stories and their dependencies MUST NOT ship in the production package or browser bundle'), FR-027 (integration-point list names manifest discovery, vitest.config.ts, mutation configurations, test lint, browser harnesses, Storybook, mutation diff selection, equivalent-mutant records, CSP/token/style/prefix checks, plants, fixture repositories, configuration copies, CI workflows, hooks, Spec Kit tooling and docs — tsconfig.json is not among them)."
+        },
+        {
+          "code": "packages/elements/tsconfig.json: include [\"src\"], no exclude. packages/elements/package.json scripts.build: 'tsc -p tsconfig.json && vite build -c vite.browser.config.ts && cp ...'; files: [\"dist\", \"custom-elements.json\", \"licenses\", README, CHANGELOG, LICENSE, NOTICE, THIRD_PARTY_NOTICES]. tsc emits every included .ts under outDir, so src/components/<layer>/<tag>/<tag>.test.ts (R-09's placement, and the plan.md structure tree's <tag>.test.ts/.browser.test.ts/.scenarios.ts) compiles to dist/components/.../*.test.js and ships in the tarball."
+        },
+        {
+          "artifact": "contracts/compatibility.md C-6: the packed-tarball listing test 'asserts the shipped set contains no test/story paths' — a new assertion that would fail after the fact; no plan step creates the exclusion it tests for."
+        }
+      ],
+      "claim": "FR-004/R-09 place the owned tests, scenario bodies, helpers and fixtures under\npackages/elements/src/components/<layer>/<tag>/, which is inside the build's include [\"src\"]\nwith no exclude; `tsc -p tsconfig.json` (the build script) therefore compiles them into dist/\nand files: [\"dist\"] ships them — a direct FR-025/C-6 violation the plan never resolves. R-01\nanalyzes this very tsconfig for rootDir/outDir and misses the consequence; FR-027's\nknown-affected list does not name tsconfig.json. The only planned catcher is C-6's new\npacked-listing assertion, which fails mid-migration after the fact instead of being designed\nout, and the plan names no red-first test for the exclusion itself.\n",
+      "remedies": [
+        "Add to the plan (R-01/R-09 or a new decision): packages/elements/tsconfig.json gains an exclude for co-located test artifacts (src/**/*.test.ts, src/**/*.touch.test.ts, src/**/*.browser.test.ts plus the scenario/fixture patterns the inventory assigns), keeping gate:typecheck coverage through the root tsconfig (include **/*.ts, noEmit, excluding only plants, fixtures, node_modules and dist); record tsconfig.json in FR-027's integration-point list.",
+        "Name the red-first proof: a build-output test asserting that no test/story/scenario path appears under dist/ and in the packed tarball (extending test/build/build-output.test.ts), red before the exclude lands."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-002",
+      "severity": 3,
+      "title": "R-02's load-bearing fact — story IDs have no supported override — is contradicted by the official Storybook v10 docs (meta.id); the operator decision is framed on an unprobed claim",
+      "evidence": [
+        {
+          "artifact": "research.md R-02 (Facts): 'story IDs are generated from title+name with no supported override'; Recommendation (b): 'story IDs change; the 904 baseline files are renamed mechanically'. spec.md Assumptions: 'the current Storybook version is assumed able to organize navigation by layer through story metadata without changing story IDs; the plan verifies this against the pinned version' — no probe against the pinned version is recorded (node_modules is not installed in this worktree, so none could be run here)."
+        },
+        {
+          "code": "Official Storybook v10 docs (storybook.js.org/docs/10/configure/user-interface/sidebar-and-urls.md, fetched 2026-12-23): 'It is possible to manually set the story's id, which is helpful if you want to rename stories without breaking permalinks' — meta { title: 'OtherFoo/Bar', id: 'Foo/Bar' }; 'Storybook will prioritize the id over the title for ID generation if provided'. The v11.1 docs carry the same text."
+        },
+        {
+          "artifact": "contracts/compatibility.md C-4: under (b) 'IDs and baseline keys renamed mechanically, image bytes identical (hash proof)' — the rename proof exists only because the record assumes IDs must change with the title."
+        }
+      ],
+      "claim": "The R-02 decision is framed as layer navigation versus story-ID/baseline-key identity, and its\nrecommendation (b) accepts an identity-contract change (904 renamed keys) as unavoidable. The\ndocumentation line of the pinned major contradicts the record's central fact: meta.id sets the\nstory id explicitly and is preferred over the title for ID generation — precisely the\nrename-without-breaking-permalinks case. If it holds on 10.6.5 (which the plan must probe — the\nspec's Assumptions promised exactly that verification and the record contains none), re-titling\nby layer preserves every story ID and baseline key, FR-014 is met with no identity-contract\nchange at all, the operator fork and the byte-identity rename proof built for it are unnecessary,\nand issue #165's rationale weakens. The decision space as recorded is incomplete.\n",
+      "remedies": [
+        "Before the plan gate: probe the pinned Storybook 10.6.5 (install; build the workspace with one re-titled story carrying meta.id set to its current generated id; read the story index and the visual-gate keys) and record the result; re-frame R-02's options with the id-override outcome (re-title + pinned id = layer navigation, IDs and baselines untouched) and re-issue the operator question on the verified facts."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-003",
+      "severity": 2,
+      "title": "R-03's and R-05's counts contradict their own tables (atoms 23 vs 24, organisms 15 vs 14, '15' component-owned vs 13 listed, '38 shared' vs 36), and no planned check covers either number",
+      "evidence": [
+        {
+          "artifact": "research.md R-03: 'Counts: atoms 23, molecules 14, organisms 15, templates 1 = 53 ✓'; R-05 heading 'Shared-module ownership (38 modules)' with 'Component-owned (15)' (the list enumerates 13) and 'Shared (23)'; plan.md Scale/Scope: '91 source modules (53 element + 38 shared)'."
+        },
+        {
+          "code": "Probe (awk over the R-03 table rows): atom 24, molecule 14, organism 14, template 1 — the table's own rows contradict its count line (the '✓' only checks the sum). Probe (grep -l over packages/elements/src/*.ts importers): exactly 13 modules have a single element importer (anchored-popover-placement, button-description, spinner, link-target, list-detail-measure, lane-count, rosette, shell-compact-sections, tooltip-description, workflow-canvas-{edit,graph,navigation,viewport}); all 23 'shared' modules have ≥2 importers; 36 shared modules exist (38 non-element src files minus index.ts and browser.ts, which are entry points, not shared modules)."
+        },
+        {
+          "artifact": "contracts/classification-inventory.md completeness rules 1–5: reconciliation covers element modules, manifest tags and graph edges, and the count invariant states the total (53) only — no rule checks per-layer counts or the shared/owned split, so neither miscount can fail a planned test."
+        }
+      ],
+      "claim": "Two records carry counts that contradict the tables they summarize, and the planned machine\nchecks do not cover either number. The errors propagate into the tasks phase's per-component\nowned-files rows (the inventory format's 'owned' field cites 'R-05's 15 single-owner modules')\nand into any count-based batch slicing, with nothing red-first to catch them — the reconciliation\ntest passes while the records stay wrong.\n",
+      "remedies": [
+        "Correct R-03's count line (atoms 24, molecules 14, organisms 14, templates 1) and R-05's headings (13 component-owned, 23 shared, 36 shared modules; 38 = non-element src files including the two entry points), and plan.md's Scale/Scope.",
+        "Extend the R-08 step-1 reconciliation test to assert the per-layer counts and the shared/owned split derived from the source's importers, so the inventory's numbers are machine-checked in both directions."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-004",
+      "severity": 2,
+      "title": "C-1's registration proof — 'imports each element module twice (simulating a second package copy)' — names a mechanism that cannot fail for the reason it names",
+      "evidence": [
+        {
+          "artifact": "contracts/compatibility.md C-1 (Proof): 'the registration-semantics test imports each element module twice (simulating a second package copy) and asserts no throw and no redefinition.'"
+        },
+        {
+          "code": "ESM module semantics: a second import of the same resolved specifier returns the cached module — the module body, including its guarded define call, never runs twice, so such a test cannot observe 'a second copy re-registers' and carries no assertion that can fail (Principle VIII: 'Assertions that can fail'). packages/elements/test/define.test.ts (existing) already proves the guarded define with probe classes: a free tag is defined, and an already-defined tag neither throws nor is redefined."
+        }
+      ],
+      "claim": "As written, C-1 invites the vacuous test Principle VIII forbids: importing the same specifier\ntwice exercises nothing. A genuine second package copy is a second module instance — a\ndifferent resolved path — so the proof must install the packed tarball into a temp directory\n(or import through a cache-busting specifier) and assert that both instances define the tag\nwithout throwing. The contract is the implementation's authority; an implementer following it\nliterally lands a test that passes by construction.\n",
+      "remedies": [
+        "Rewrite C-1's proof: pack the candidate, install the tarball into a temp directory, import each element module from the tarball copy and from the source tree, and assert customElements.get resolves the tag for both instances with no throw; keep define.test.ts as the unit-level guard proof.",
+        "Add the failing case that makes it non-vacuous: with an unguarded define, the second instance throws (or redefines) — name a plant or mutation case that fails if the guard is removed."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-005",
+      "severity": 2,
+      "title": "Quickstart V-2's command cannot run the test it names: pack.test.ts is a Vitest file, not a node --test file",
+      "evidence": [
+        {
+          "artifact": "quickstart.md V-2: 'pnpm --filter @ocelle/elements exec node --test test/build/pack.test.ts   # or via gate:unit-tests'."
+        },
+        {
+          "code": "packages/elements/test/build/pack.test.ts:1 imports { beforeAll, describe, expect, it } from 'vitest' — an elements-build project file; node --test does not collect Vitest tests and the vitest test globals are not provided under bare node, so the command fails before any assertion runs. gates/bin/test.ts:70 passes extra arguments through to Vitest ('...context.args'), so 'node gates/bin/test.ts --project elements-build' runs the project."
+        }
+      ],
+      "claim": "The validation guide's first command for the public-surface proof cannot execute as written; an\nimplementer following V-2 hits a runner failure and may \"fix\" it by weakening the test — the\nexact failure mode the guide exists to prevent. The fallback note (\"or via gate:unit-tests\")\nruns every project, not the targeted suite V-2 names.\n",
+      "remedies": [
+        "Replace V-2's command with 'node gates/bin/test.ts --project elements-build' (or 'pnpm vitest run --project elements-build'), covering pack.test.ts, manifest-paths.test.ts and build-output.test.ts; keep the full-suite note as the gate:unit-tests variant."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-006",
+      "severity": 2,
+      "title": "The plan names no in-process tests for the architecture gate's own logic — the repo's universal convention for gate decisions — so the gate phase's red-first artifact is undefined",
+      "evidence": [
+        {
+          "artifact": "plan.md Technical Context (Testing): 'gate plants (gates/plants/**), red/green TDD checks (.specify/extensions/story/scripts/), mutation diff selection, visual regression + axe gates' — no unit tests for gates/lib/architecture. research.md R-07/R-08: the gate lands with plants and the flat-tree red run only."
+        },
+        {
+          "code": "gates/test/ holds 122 in-process test files across the 18 existing gates (e.g. gates/test/csp.test.ts, gates/test/contrast.test.ts, gates/test/plant-repo.test.ts); gates/lib/plant-repo.ts records the convention: 'The decisions (configurationSet, packagePaths, ...) are pure and tested in process'. .specify/extensions/story/story-config.yml test_pathspec: ':(glob)**/*.test.ts :(glob)**/*.spec.ts :(glob)**/test/** :(glob)**/*.stories.ts' — gates/plants/** is not a test path; gates/test/** is."
+        }
+      ],
+      "claim": "The gate's graph builder and rules are the mission's densest new logic. Plants prove rule\nfiring end-to-end (the constitutional bar), but nothing planned gives the layer function, edge\ntyping, cycle detection and registry lookup a red-first unit-level test, and the red/green\ncheck's test pathspec counts gates/test/** — not plants — as test files, so the gate phase's red\ncommit has no defined artifact under the plan as written. The tasks phase would have to invent\nthe gap the repository's own convention already answers.\n",
+      "remedies": [
+        "Name gates/test/architecture*.test.ts in R-07/R-08 as the gate phase's red-first tests (pure decisions: layer ordering, edge mechanisms, cycle detection, registry lookup, exit 2 on an unusable tree), alongside the plants; state that plants are the integration proof and the in-process tests are the red/green artifact."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-007",
+      "severity": 1,
+      "title": "C-1's 'exports the 61 root names' contradicts barrel-api.md's statement/name distinction and the runtime surface",
+      "evidence": [
+        {
+          "artifact": "contracts/compatibility.md C-1: '@ocelle/elements (root) defines all 53 tags and exports the 61 root names'. contracts/barrel-api.md (Reference): 'The root src/index.ts has 61 export statements: 53 class exports plus 8 type-export statements carrying 17 type names'."
+        },
+        {
+          "code": "Probe (grep -c '^export' packages/elements/src/index.ts): 61 export statements, 8 of them type exports carrying 17 type names; packages/elements/test/exports.test.ts asserts the runtime namespace equals the 53 class names (types are erased at run time)."
+        }
+      ],
+      "claim": "\"61 root names\" conflates export statements with names: the runtime surface is 53 names, the\nstatic surface 70 (53 classes + 17 types). A test written from C-1's wording asserts the wrong\ncount; barrel-api.md is the precise reference and C-1 should cite it instead of restating a\nconflated number.\n",
+      "remedies": [
+        "In C-1, state '61 export statements (53 class exports; 8 type-export statements carrying 17 type names)' and point at barrel-api.md invariant 1 as the machine-checked surface equality."
+      ]
+    }
+  ]
+}
