@@ -1,0 +1,51 @@
+{
+  "schema": "ocelle-architecture-review/v1",
+  "reviewer": "architect-andy",
+  "complete": true,
+  "stage": "execution",
+  "round": 2,
+  "head": "8ea2bea90bd4307b169f8a5bc40c6fd1a5305d2f",
+  "input_digest": "d58f8d7a57ad6c6e994242a21228e10ddf3a48af2be5268aa9c17247aa371cfc",
+  "topics": [
+    {
+      "id": "boundaries",
+      "assessment": "checked",
+      "evidence": "Round-1 ownership fix verified at HEAD 8ea2bea: the shared-file protocol now attributes the gate:architecture script key to the root package.json (tasks.md:154, owner T003 only), resolving ARCH-003; confirmed against the repo (root package.json:14-32 carries gate:typecheck..gate:axe; packages/elements/package.json scripts = [build, manifest] via jq). Re-pin ownership rows tasks.md:173-179 (pack.test.ts, manifest.test.ts, build.test.ts, readme.test.ts, README.md, entry-dialog.test.ts) match lane table :124/:129/:131/:134 and the execution-contract writes (T004 writes include packages/elements/test/build/pack.test.ts, test/build/build.test.ts, test/node/manifest.test.ts, custom-elements.json; T009-T012 include their batch's re-pin files incl. T011's build-output.test.ts; T014 writes only pack.test.ts + the phase-4 receipt)."
+    },
+    {
+      "id": "compatibility",
+      "assessment": "checked",
+      "evidence": "PD-1/PD-2/PD-3 remain binding and were not relitigated: tasks.md:21-27 binding consequences now record that path-literal re-pins ride with the breaking tasks (Errata E-1) and that the scenario-4 equality is shape-agnostic. Erratum E-1 (tasks.md:33-46) supersedes the three false 'only test whose assertions change' sentences exactly as operator-decisions.md entry 8 authorized (option (a)); the plan bundle stayed byte-identical (git diff f2c5f14..HEAD limited to contracts/, research.md, plan.md, spec.md is empty), and the 904 committed baselines are untouched. T014 (tasks.md:88) now says 'non-exclusive: the PD-1 literal re-pins rode with T004 and the T009-T012 batches per Errata E-1'."
+    },
+    {
+      "id": "sequencing",
+      "assessment": "checked",
+      "evidence": "ARCH-001 resolved: T004 (tasks.md:65) now owns the E-1 re-pins for what its move breaks (pack.test.ts:49-53, manifest.test.ts:2307-2309, build.test.ts import-graph pins) plus the custom-elements.json regeneration, 'the re-pin rides in the same task as the break, keeping every suite green at the commit'; T009-T012 (tasks.md:77-80) each carry their batch's E-1 re-pins with the PD-1 id; T014 is non-exclusive (tasks.md:88, :134). The contract records the facts: T004 establishes pd1-shared-move-repins (checkpoint after T006 requires it), T009-T012 establish pd1-{atom,molecule,organism,template}-repins (checkpoint after T013 requires all four), and T014 requires all of them. No unrecorded red window remains in the schedule."
+    },
+    {
+      "id": "graph-and-inventory",
+      "assessment": "checked",
+      "evidence": "E-1 re-pin surface re-verified line-by-line against the pinned tree: pack.test.ts:49-53 (dist/status.js + entry literals at :51), manifest.test.ts:563 (anchored-popover module-path literal), :2307-2309 (icon exports literal), :2297-2305 (scenario-4, derived from package.json exports -> genuinely shape-agnostic), build-output.test.ts:27 (dist/list-detail-measure.js), readme.test.ts:823-825 (entryRows) + :1088 (toStrictEqual). One citation inaccuracy found and recorded as ARCH-004 (note): build.test.ts:19-25 cited in E-1/lane d/protocol/:214 is the header comment block; the import-graph assertion literals are at :61-70 and the per-element it() blocks, with the T004-breaking overlay/icon references at :146, :161, :174."
+    },
+    {
+      "id": "enforcement",
+      "assessment": "checked",
+      "evidence": "The gate:architecture script key is now attributed to the root package.json (tasks.md:154), where 'pnpm run gate:architecture' resolves per contracts/architecture-gate.md ('node gates/bin/architecture.ts (repository root)'); T007's devDependencies attribution to packages/elements/package.json stays as written per the ARCH-003 remedy. Red-first enforcement unchanged: T002/T003 gate-decision tests and the 13 plants (tasks.md:81) with the checkpoint after T003 requiring architecture-gate-red-proof; the checkpoint after T006 now explicitly binds the E-1 re-pins and regenerated custom-elements.json to T004's commit with every suite green at it."
+    },
+    {
+      "id": "integration",
+      "assessment": "checked",
+      "evidence": "Static probes at HEAD 8ea2bea90bd4307b169f8a5bc40c6fd1a5305d2f with a clean tree (git status --porcelain empty before this receipt): remediation commits 191fe65 + 215726f touch only tasks.md and execution-contract.json (plus operator-decisions.md entry 8 and analysis-report.md); analysis pass 3 (head 2cc534f) routes 0 critical/high/medium with the single carried LOW F3 (plan.md:29 count breakdown, informational per decision 8); architecture-check.sh execution-input returned reused:false with the exact head/digest recorded above. Probe limits: no pnpm install/build/gate/test runs (pnpm would dirty pnpm-lock.yaml and the snapshot must stay clean); every integration claim checked is statically verifiable, so no consequential gap."
+    }
+  ],
+  "findings": [
+    {
+      "id": "ARCH-004",
+      "severity": "note",
+      "route": "remediate",
+      "claim": "The E-1 erratum and its three mirrors cite build.test.ts:19-25 as the 'import-graph pins', but lines 19-25 are the file's header comment block, not assertion code; the import-graph assertion literals that break under T004/T009-T012 are at build.test.ts:61-70 (the outside-files check) and the per-element it() blocks, with the T004-breaking ./overlay.js references at :146, :161, :174. The substantive claim (build.test.ts carries import-graph pins owned by T004 and re-pinned per batch) is correct and the file-level ownership is right, so this is a citation-accuracy note only; it does not reopen any approved artifact and does not block.",
+      "evidence": "sed -n '19,25p' packages/elements/test/build/build.test.ts at HEAD 8ea2bea returns comment lines ('// - since 014 phase 2 ... dist/ocelle-listbox.js imports ./ocelle-option.js'); grep -n 'it(' packages/elements/test/build/build.test.ts shows the assertion blocks at :61, :103, :115, :127, :146, :161, :174, :186, :200, :226, :253, :278, :298; the stale range appears in tasks.md:38 (E-1), :124 (lane d), :175 (protocol) and :214 (regression note); the same range was cited in round 1 (reviews/execution/architecture-1.json ARCH-001 evidence) and survived the F4 citation fix (215726f), which corrected only the manifest.test.ts ranges.",
+      "remedy": "Task-local citation correction (planner, execution-prepare): replace 'build.test.ts:19-25' with the assertion locations (e.g. 'build.test.ts:61-70, :146, :161, :174 for the shared-move break; per-element it() blocks :103-:298 for the batch breaks') in tasks.md:38, :124, :175 and :214. No spec/plan/contract change; PD-1/2/3 untouched."
+    }
+  ]
+}
