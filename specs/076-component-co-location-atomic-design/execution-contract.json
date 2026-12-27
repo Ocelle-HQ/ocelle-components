@@ -1,0 +1,874 @@
+{
+  "schema": "ocelle-execution-contract/v1",
+  "architectureReview": "required",
+  "initialFacts": [
+    "flat-element-layout",
+    "root-barrel-pinned-surface",
+    "manifest-53-definitions",
+    "pack-test-pins-flat-entry",
+    "gates-18-registered",
+    "904-baselines-committed",
+    "axe-exceptions-132",
+    "storybook-10-6-5-pinned",
+    "test-suite-pinned",
+    "mutation-gates-pass-at-base",
+    "no-architecture-gate"
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "phase": 1,
+      "dependsOn": [],
+      "requires": [
+        "flat-element-layout",
+        "manifest-53-definitions"
+      ],
+      "establishes": [
+        "classification-inventory"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-008",
+        "FR-012",
+        "FR-013"
+      ],
+      "writes": [
+        "gates/lib/architecture/inventory.json",
+        "packages/elements/src/components/architecture-registry.json"
+      ]
+    },
+    {
+      "id": "T002",
+      "phase": 1,
+      "dependsOn": [
+        "T001"
+      ],
+      "requires": [
+        "classification-inventory"
+      ],
+      "establishes": [
+        "architecture-gate-tests-red"
+      ],
+      "invalidates": [],
+      "covers": [],
+      "writes": [
+        "gates/test/architecture.test.ts"
+      ]
+    },
+    {
+      "id": "T003",
+      "phase": 1,
+      "dependsOn": [
+        "T002"
+      ],
+      "requires": [
+        "architecture-gate-tests-red",
+        "classification-inventory"
+      ],
+      "establishes": [
+        "architecture-gate",
+        "architecture-gate-red-proof",
+        "gate-script-registered"
+      ],
+      "invalidates": [
+        "no-architecture-gate"
+      ],
+      "covers": [
+        "FR-009",
+        "FR-010",
+        "FR-011",
+        "FR-012",
+        "FR-015"
+      ],
+      "writes": [
+        "gates/bin/architecture.ts",
+        "gates/lib/architecture",
+        "package.json",
+        "specs/076-component-co-location-atomic-design/reviews/phase-1/red-gate.md"
+      ]
+    },
+    {
+      "id": "T004",
+      "phase": 2,
+      "dependsOn": [
+        "T003"
+      ],
+      "requires": [
+        "flat-element-layout",
+        "classification-inventory"
+      ],
+      "establishes": [
+        "shared-home-exists"
+      ],
+      "invalidates": [
+        "flat-element-layout"
+      ],
+      "covers": [
+        "FR-005",
+        "FR-006"
+      ],
+      "writes": [
+        "packages/elements/src/bubble.ts",
+        "packages/elements/src/card-context.ts",
+        "packages/elements/src/control.ts",
+        "packages/elements/src/define.ts",
+        "packages/elements/src/focusable.ts",
+        "packages/elements/src/form-control.ts",
+        "packages/elements/src/icon-slot.ts",
+        "packages/elements/src/icon-svg.ts",
+        "packages/elements/src/icons.ts",
+        "packages/elements/src/internals.ts",
+        "packages/elements/src/live.ts",
+        "packages/elements/src/naming.ts",
+        "packages/elements/src/overlay.ts",
+        "packages/elements/src/overflow-region.ts",
+        "packages/elements/src/roving.ts",
+        "packages/elements/src/selection.ts",
+        "packages/elements/src/selection-icon-name.ts",
+        "packages/elements/src/slot-state.ts",
+        "packages/elements/src/status.ts",
+        "packages/elements/src/timeline-time.ts",
+        "packages/elements/src/tiers.ts",
+        "packages/elements/src/tooltip-button.ts",
+        "packages/elements/src/workflow-canvas-types.ts",
+        "packages/elements/src/shared/bubble.ts",
+        "packages/elements/src/shared/card-context.ts",
+        "packages/elements/src/shared/control.ts",
+        "packages/elements/src/shared/define.ts",
+        "packages/elements/src/shared/focusable.ts",
+        "packages/elements/src/shared/form-control.ts",
+        "packages/elements/src/shared/icon-slot.ts",
+        "packages/elements/src/shared/icon-svg.ts",
+        "packages/elements/src/shared/icons.ts",
+        "packages/elements/src/shared/internals.ts",
+        "packages/elements/src/shared/live.ts",
+        "packages/elements/src/shared/naming.ts",
+        "packages/elements/src/shared/overlay.ts",
+        "packages/elements/src/shared/overflow-region.ts",
+        "packages/elements/src/shared/roving.ts",
+        "packages/elements/src/shared/selection.ts",
+        "packages/elements/src/shared/selection-icon-name.ts",
+        "packages/elements/src/shared/slot-state.ts",
+        "packages/elements/src/shared/status.ts",
+        "packages/elements/src/shared/timeline-time.ts",
+        "packages/elements/src/shared/tiers.ts",
+        "packages/elements/src/shared/tooltip-button.ts",
+        "packages/elements/src/shared/workflow-canvas-types.ts",
+        "packages/elements/src",
+        "packages/elements/test"
+      ]
+    },
+    {
+      "id": "T005",
+      "phase": 2,
+      "dependsOn": [],
+      "requires": [
+        "root-barrel-pinned-surface"
+      ],
+      "establishes": [
+        "root-surface-baseline-test"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-018"
+      ],
+      "writes": [
+        "packages/elements/test/root-surface.test.ts",
+        "packages/elements/test/fixtures/root-barrel-baseline.json"
+      ]
+    },
+    {
+      "id": "T006",
+      "phase": 2,
+      "dependsOn": [
+        "T004",
+        "T005"
+      ],
+      "requires": [
+        "shared-home-exists",
+        "root-surface-baseline-test",
+        "root-barrel-pinned-surface"
+      ],
+      "establishes": [
+        "component-barrels",
+        "root-barrel-repointed"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-002",
+        "FR-018"
+      ],
+      "writes": [
+        "packages/elements/src/components/atoms/ocelle-action-row/index.ts",
+        "packages/elements/src/components/atoms/ocelle-anchored-popover/index.ts",
+        "packages/elements/src/components/atoms/ocelle-brand-mark/index.ts",
+        "packages/elements/src/components/atoms/ocelle-button/index.ts",
+        "packages/elements/src/components/atoms/ocelle-card/index.ts",
+        "packages/elements/src/components/atoms/ocelle-code-block/index.ts",
+        "packages/elements/src/components/atoms/ocelle-evidence-step/index.ts",
+        "packages/elements/src/components/atoms/ocelle-fact/index.ts",
+        "packages/elements/src/components/atoms/ocelle-icon/index.ts",
+        "packages/elements/src/components/atoms/ocelle-link/index.ts",
+        "packages/elements/src/components/atoms/ocelle-metric/index.ts",
+        "packages/elements/src/components/atoms/ocelle-nav-pill/index.ts",
+        "packages/elements/src/components/atoms/ocelle-option/index.ts",
+        "packages/elements/src/components/atoms/ocelle-pill-tag/index.ts",
+        "packages/elements/src/components/atoms/ocelle-progress/index.ts",
+        "packages/elements/src/components/atoms/ocelle-scroller/index.ts",
+        "packages/elements/src/components/atoms/ocelle-segment/index.ts",
+        "packages/elements/src/components/atoms/ocelle-skip-link/index.ts",
+        "packages/elements/src/components/atoms/ocelle-status-indicator/index.ts",
+        "packages/elements/src/components/atoms/ocelle-tab/index.ts",
+        "packages/elements/src/components/atoms/ocelle-tab-panel/index.ts",
+        "packages/elements/src/components/atoms/ocelle-timeline-event/index.ts",
+        "packages/elements/src/components/atoms/ocelle-tooltip/index.ts",
+        "packages/elements/src/components/atoms/ocelle-workflow-node/index.ts",
+        "packages/elements/src/components/molecules/ocelle-breadcrumbs/index.ts",
+        "packages/elements/src/components/molecules/ocelle-copy-field/index.ts",
+        "packages/elements/src/components/molecules/ocelle-disclosure/index.ts",
+        "packages/elements/src/components/molecules/ocelle-event-timeline/index.ts",
+        "packages/elements/src/components/molecules/ocelle-evidence-chain/index.ts",
+        "packages/elements/src/components/molecules/ocelle-facts/index.ts",
+        "packages/elements/src/components/molecules/ocelle-form-input/index.ts",
+        "packages/elements/src/components/molecules/ocelle-form-select/index.ts",
+        "packages/elements/src/components/molecules/ocelle-form-textarea/index.ts",
+        "packages/elements/src/components/molecules/ocelle-listbox/index.ts",
+        "packages/elements/src/components/molecules/ocelle-nav-item/index.ts",
+        "packages/elements/src/components/molecules/ocelle-segmented-choice/index.ts",
+        "packages/elements/src/components/molecules/ocelle-step-indicator/index.ts",
+        "packages/elements/src/components/molecules/ocelle-tabs/index.ts",
+        "packages/elements/src/components/organisms/ocelle-context-sidebar/index.ts",
+        "packages/elements/src/components/organisms/ocelle-data-table/index.ts",
+        "packages/elements/src/components/organisms/ocelle-dialog/index.ts",
+        "packages/elements/src/components/organisms/ocelle-drawer/index.ts",
+        "packages/elements/src/components/organisms/ocelle-empty-state/index.ts",
+        "packages/elements/src/components/organisms/ocelle-list-detail/index.ts",
+        "packages/elements/src/components/organisms/ocelle-notice/index.ts",
+        "packages/elements/src/components/organisms/ocelle-page-header/index.ts",
+        "packages/elements/src/components/organisms/ocelle-personal-rail/index.ts",
+        "packages/elements/src/components/organisms/ocelle-section-header/index.ts",
+        "packages/elements/src/components/organisms/ocelle-top-bar/index.ts",
+        "packages/elements/src/components/organisms/ocelle-workflow-board/index.ts",
+        "packages/elements/src/components/organisms/ocelle-workflow-canvas/index.ts",
+        "packages/elements/src/components/organisms/ocelle-workflow-lane/index.ts",
+        "packages/elements/src/components/templates/ocelle-app-shell/index.ts",
+        "packages/elements/src/index.ts"
+      ]
+    },
+    {
+      "id": "T007",
+      "phase": 3,
+      "dependsOn": [
+        "T006"
+      ],
+      "requires": [
+        "component-barrels",
+        "shared-home-exists",
+        "storybook-10-6-5-pinned"
+      ],
+      "establishes": [
+        "build-excludes",
+        "storybook-devdep-added",
+        "vitest-repartitioned",
+        "storybook-glob-extended"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-014",
+        "FR-025",
+        "FR-027"
+      ],
+      "writes": [
+        "packages/elements/tsconfig.json",
+        "packages/elements/package.json",
+        "pnpm-lock.yaml",
+        "vitest.config.ts",
+        "eslint.test.config.ts",
+        "storybook/.storybook/main.ts"
+      ]
+    },
+    {
+      "id": "T008",
+      "phase": 3,
+      "dependsOn": [
+        "T006"
+      ],
+      "requires": [
+        "component-barrels",
+        "pack-test-pins-flat-entry",
+        "manifest-53-definitions"
+      ],
+      "establishes": [
+        "manifest-recursion",
+        "pd1-manifest-repins"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-020",
+        "FR-027"
+      ],
+      "writes": [
+        "packages/elements/scripts/manifest.ts",
+        "gates/bin/manifest.ts",
+        "packages/elements/test/node/manifest.test.ts",
+        "packages/elements/test/build/manifest-paths.test.ts",
+        "packages/elements/custom-elements.json"
+      ]
+    },
+    {
+      "id": "T009",
+      "phase": 3,
+      "dependsOn": [
+        "T007",
+        "T008"
+      ],
+      "requires": [
+        "build-excludes",
+        "manifest-recursion",
+        "storybook-glob-extended",
+        "component-barrels",
+        "shared-home-exists",
+        "classification-inventory"
+      ],
+      "establishes": [
+        "atoms-co-located",
+        "atoms-export-values-nested"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-001",
+        "FR-003",
+        "FR-004",
+        "FR-014",
+        "FR-022"
+      ],
+      "writes": [
+        "packages/elements/src/ocelle-action-row.ts",
+        "packages/elements/src/ocelle-anchored-popover.ts",
+        "packages/elements/src/ocelle-brand-mark.ts",
+        "packages/elements/src/ocelle-button.ts",
+        "packages/elements/src/ocelle-card.ts",
+        "packages/elements/src/ocelle-code-block.ts",
+        "packages/elements/src/ocelle-evidence-step.ts",
+        "packages/elements/src/ocelle-fact.ts",
+        "packages/elements/src/ocelle-icon.ts",
+        "packages/elements/src/ocelle-link.ts",
+        "packages/elements/src/ocelle-metric.ts",
+        "packages/elements/src/ocelle-nav-pill.ts",
+        "packages/elements/src/ocelle-option.ts",
+        "packages/elements/src/ocelle-pill-tag.ts",
+        "packages/elements/src/ocelle-progress.ts",
+        "packages/elements/src/ocelle-scroller.ts",
+        "packages/elements/src/ocelle-segment.ts",
+        "packages/elements/src/ocelle-skip-link.ts",
+        "packages/elements/src/ocelle-status-indicator.ts",
+        "packages/elements/src/ocelle-tab.ts",
+        "packages/elements/src/ocelle-tab-panel.ts",
+        "packages/elements/src/ocelle-timeline-event.ts",
+        "packages/elements/src/ocelle-tooltip.ts",
+        "packages/elements/src/ocelle-workflow-node.ts",
+        "packages/elements/src/anchored-popover-placement.ts",
+        "packages/elements/src/button-description.ts",
+        "packages/elements/src/spinner.ts",
+        "packages/elements/src/link-target.ts",
+        "packages/elements/src/rosette.ts",
+        "packages/elements/src/tooltip-description.ts",
+        "packages/elements/src/components/atoms",
+        "packages/elements/test",
+        "storybook/stories",
+        "packages/elements/package.json",
+        "packages/elements/test/build/pack.test.ts",
+        "packages/elements/custom-elements.json",
+        "gates/plants/manifest",
+        "gates/plants/style-lint",
+        "gates/plants/storybook-build"
+      ]
+    },
+    {
+      "id": "T010",
+      "phase": 3,
+      "dependsOn": [
+        "T009"
+      ],
+      "requires": [
+        "atoms-co-located",
+        "build-excludes",
+        "manifest-recursion",
+        "storybook-glob-extended",
+        "component-barrels"
+      ],
+      "establishes": [
+        "molecules-co-located",
+        "molecules-export-values-nested"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-001",
+        "FR-003",
+        "FR-004",
+        "FR-014",
+        "FR-022"
+      ],
+      "writes": [
+        "packages/elements/src/ocelle-breadcrumbs.ts",
+        "packages/elements/src/ocelle-copy-field.ts",
+        "packages/elements/src/ocelle-disclosure.ts",
+        "packages/elements/src/ocelle-event-timeline.ts",
+        "packages/elements/src/ocelle-evidence-chain.ts",
+        "packages/elements/src/ocelle-facts.ts",
+        "packages/elements/src/ocelle-form-input.ts",
+        "packages/elements/src/ocelle-form-select.ts",
+        "packages/elements/src/ocelle-form-textarea.ts",
+        "packages/elements/src/ocelle-listbox.ts",
+        "packages/elements/src/ocelle-nav-item.ts",
+        "packages/elements/src/ocelle-segmented-choice.ts",
+        "packages/elements/src/ocelle-step-indicator.ts",
+        "packages/elements/src/ocelle-tabs.ts",
+        "packages/elements/src/components/molecules",
+        "packages/elements/test",
+        "storybook/stories",
+        "packages/elements/package.json",
+        "packages/elements/test/build/pack.test.ts",
+        "packages/elements/custom-elements.json",
+        "gates/plants/manifest",
+        "gates/plants/style-lint",
+        "gates/plants/storybook-build"
+      ]
+    },
+    {
+      "id": "T011",
+      "phase": 3,
+      "dependsOn": [
+        "T010"
+      ],
+      "requires": [
+        "molecules-co-located",
+        "build-excludes",
+        "manifest-recursion",
+        "storybook-glob-extended",
+        "component-barrels"
+      ],
+      "establishes": [
+        "organisms-co-located",
+        "organisms-export-values-nested"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-001",
+        "FR-003",
+        "FR-004",
+        "FR-014",
+        "FR-022"
+      ],
+      "writes": [
+        "packages/elements/src/ocelle-context-sidebar.ts",
+        "packages/elements/src/ocelle-data-table.ts",
+        "packages/elements/src/ocelle-dialog.ts",
+        "packages/elements/src/ocelle-drawer.ts",
+        "packages/elements/src/ocelle-empty-state.ts",
+        "packages/elements/src/ocelle-list-detail.ts",
+        "packages/elements/src/ocelle-notice.ts",
+        "packages/elements/src/ocelle-page-header.ts",
+        "packages/elements/src/ocelle-personal-rail.ts",
+        "packages/elements/src/ocelle-section-header.ts",
+        "packages/elements/src/ocelle-top-bar.ts",
+        "packages/elements/src/ocelle-workflow-board.ts",
+        "packages/elements/src/ocelle-workflow-canvas.ts",
+        "packages/elements/src/ocelle-workflow-lane.ts",
+        "packages/elements/src/list-detail-measure.ts",
+        "packages/elements/src/lane-count.ts",
+        "packages/elements/src/workflow-canvas-edit.ts",
+        "packages/elements/src/workflow-canvas-graph.ts",
+        "packages/elements/src/workflow-canvas-navigation.ts",
+        "packages/elements/src/workflow-canvas-viewport.ts",
+        "packages/elements/src/components/organisms",
+        "packages/elements/test",
+        "storybook/stories",
+        "packages/elements/package.json",
+        "packages/elements/test/build/pack.test.ts",
+        "packages/elements/custom-elements.json",
+        "gates/plants/manifest",
+        "gates/plants/style-lint",
+        "gates/plants/storybook-build"
+      ]
+    },
+    {
+      "id": "T012",
+      "phase": 3,
+      "dependsOn": [
+        "T011"
+      ],
+      "requires": [
+        "organisms-co-located",
+        "build-excludes",
+        "manifest-recursion",
+        "storybook-glob-extended",
+        "component-barrels"
+      ],
+      "establishes": [
+        "templates-co-located",
+        "templates-export-values-nested",
+        "legacy-flat-elements-removed"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-001",
+        "FR-003",
+        "FR-004",
+        "FR-014",
+        "FR-022"
+      ],
+      "writes": [
+        "packages/elements/src/ocelle-app-shell.ts",
+        "packages/elements/src/shell-compact-sections.ts",
+        "packages/elements/src/components/templates",
+        "packages/elements/test",
+        "storybook/stories",
+        "packages/elements/package.json",
+        "packages/elements/test/build/pack.test.ts",
+        "packages/elements/custom-elements.json",
+        "gates/plants/manifest",
+        "gates/plants/style-lint",
+        "gates/plants/storybook-build"
+      ]
+    },
+    {
+      "id": "T013",
+      "phase": 3,
+      "dependsOn": [
+        "T012",
+        "T008"
+      ],
+      "requires": [
+        "legacy-flat-elements-removed",
+        "architecture-gate",
+        "manifest-recursion",
+        "pd1-manifest-repins",
+        "classification-inventory"
+      ],
+      "establishes": [
+        "architecture-plants",
+        "architecture-gate-registered",
+        "architecture-gate-green",
+        "ci-architecture-job"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-016",
+        "SC-002",
+        "SC-003"
+      ],
+      "writes": [
+        "gates/plants/architecture",
+        "gates/gates.json",
+        "gates/lib/registry.ts",
+        ".github/workflows/ci.yml",
+        "specs/001-repository-foundation/contracts/ci-checks.md",
+        "gates/lib/plant-repo.ts",
+        "gates/test/plant-runner.test.ts",
+        "gates/README.md"
+      ]
+    },
+    {
+      "id": "T014",
+      "phase": 4,
+      "dependsOn": [
+        "T013"
+      ],
+      "requires": [
+        "atoms-export-values-nested",
+        "molecules-export-values-nested",
+        "organisms-export-values-nested",
+        "templates-export-values-nested",
+        "architecture-gate-green",
+        "pd1-manifest-repins",
+        "pack-test-pins-flat-entry"
+      ],
+      "establishes": [
+        "pack-test-repinned-pd1",
+        "entry-points-proven",
+        "shipped-set-proven"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-018",
+        "FR-019",
+        "FR-025",
+        "SC-004"
+      ],
+      "writes": [
+        "packages/elements/test/build/pack.test.ts",
+        "packages/elements/test/entry-dialog.test.ts",
+        "specs/076-component-co-location-atomic-design/reviews/phase-4/c1-entry-points.md"
+      ]
+    },
+    {
+      "id": "T015",
+      "phase": 4,
+      "dependsOn": [
+        "T014"
+      ],
+      "requires": [
+        "pack-test-repinned-pd1",
+        "classification-inventory",
+        "manifest-recursion",
+        "manifest-53-definitions"
+      ],
+      "establishes": [
+        "inventory-reconciled",
+        "manifest-equivalence-proven"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-001",
+        "FR-013",
+        "FR-020",
+        "SC-001",
+        "SC-005"
+      ],
+      "writes": [
+        "packages/elements/test/node/inventory.test.ts"
+      ]
+    },
+    {
+      "id": "T016",
+      "phase": 4,
+      "dependsOn": [
+        "T013"
+      ],
+      "requires": [
+        "legacy-flat-elements-removed",
+        "test-suite-pinned"
+      ],
+      "establishes": [
+        "test-mapping-proven"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-023",
+        "SC-006"
+      ],
+      "writes": [
+        "packages/elements/test/node/test-mapping.test.ts",
+        "packages/elements/test/fixtures/pre-migration-test-inventory.json"
+      ]
+    },
+    {
+      "id": "T017",
+      "phase": 4,
+      "dependsOn": [
+        "T013"
+      ],
+      "requires": [
+        "storybook-glob-extended",
+        "904-baselines-committed",
+        "axe-exceptions-132",
+        "storybook-10-6-5-pinned",
+        "legacy-flat-elements-removed"
+      ],
+      "establishes": [
+        "storybook-identity-proven",
+        "visual-baselines-unchanged",
+        "axe-chain-valid",
+        "styles-equivalent"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-003",
+        "FR-014",
+        "FR-021",
+        "FR-022",
+        "SC-007"
+      ],
+      "writes": [
+        "packages/elements/test/node/story-identity.test.ts",
+        "packages/elements/test/node/style-equivalence.test.ts",
+        "specs/076-component-co-location-atomic-design/reviews/phase-4/c4-storybook-identity.md"
+      ]
+    },
+    {
+      "id": "T018",
+      "phase": 4,
+      "dependsOn": [
+        "T013"
+      ],
+      "requires": [
+        "legacy-flat-elements-removed",
+        "mutation-gates-pass-at-base"
+      ],
+      "establishes": [
+        "mutation-repinned"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-024",
+        "FR-027"
+      ],
+      "writes": [
+        "vitest.mutation.config.ts",
+        "vitest.mutation.elements.config.ts",
+        "stryker.config.json",
+        "specs/076-component-co-location-atomic-design/reviews/phase-4/mutation-repin.md"
+      ]
+    },
+    {
+      "id": "T019",
+      "phase": 4,
+      "dependsOn": [
+        "T014",
+        "T015",
+        "T016",
+        "T017",
+        "T018"
+      ],
+      "requires": [
+        "entry-points-proven",
+        "shipped-set-proven",
+        "inventory-reconciled",
+        "test-mapping-proven",
+        "storybook-identity-proven",
+        "mutation-repinned",
+        "architecture-gate-green"
+      ],
+      "establishes": [
+        "all-gates-green"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-007",
+        "FR-021",
+        "FR-024",
+        "FR-026",
+        "SC-008"
+      ],
+      "writes": [
+        "specs/076-component-co-location-atomic-design/reviews/phase-4/c5-quality-gates.md"
+      ]
+    },
+    {
+      "id": "T020",
+      "phase": 5,
+      "dependsOn": [
+        "T019"
+      ],
+      "requires": [
+        "all-gates-green"
+      ],
+      "establishes": [
+        "constitution-amendment-proposed"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-017",
+        "SC-009"
+      ],
+      "writes": [
+        ".specify/memory/constitution.md"
+      ]
+    },
+    {
+      "id": "T021",
+      "phase": 5,
+      "dependsOn": [
+        "T020"
+      ],
+      "requires": [
+        "constitution-amendment-proposed",
+        "architecture-gate",
+        "gate-script-registered"
+      ],
+      "establishes": [
+        "authoring-convention-documented",
+        "gate-documents-limits"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-012",
+        "SC-009"
+      ],
+      "writes": [
+        "packages/elements/README.md",
+        "gates/README.md",
+        "packages/elements/CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "T022",
+      "phase": 5,
+      "dependsOn": [
+        "T021"
+      ],
+      "requires": [
+        "authoring-convention-documented",
+        "entry-points-proven",
+        "inventory-reconciled",
+        "test-mapping-proven",
+        "storybook-identity-proven",
+        "mutation-repinned",
+        "all-gates-green",
+        "constitution-amendment-proposed"
+      ],
+      "establishes": [
+        "pr-package-compiled"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-028",
+        "FR-029"
+      ],
+      "writes": [
+        "specs/076-component-co-location-atomic-design/reviews"
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "after": "T003",
+      "requires": [
+        "architecture-gate",
+        "architecture-gate-red-proof"
+      ],
+      "evidence": "gate:architecture exits 1 on the unmigrated flat tree naming ARCH-1 for all 53 elements (transcript kept in reviews/phase-1/red-gate.md); the red-first in-process tests of T002 pass against the implementation; the affected plants run is recorded in reviews/phase-1/plants.md."
+    },
+    {
+      "after": "T006",
+      "requires": [
+        "component-barrels",
+        "root-barrel-repointed",
+        "root-surface-baseline-test"
+      ],
+      "evidence": "root-surface.test.ts proves the 70 root names (53 classes + 17 types) unchanged name-for-name against the pinned baseline; exports.test.ts stays green; every component directory exposes its barrel; the affected plants run is recorded in reviews/phase-2/plants.md."
+    },
+    {
+      "after": "T013",
+      "requires": [
+        "architecture-gate-green",
+        "architecture-plants",
+        "legacy-flat-elements-removed"
+      ],
+      "evidence": "gate:architecture exits 0 on the migrated tree; all 13 architecture plants judge as expected and every pre-existing plant keeps its outcome; the plants run is recorded in reviews/phase-3/plants.md."
+    },
+    {
+      "after": "T019",
+      "requires": [
+        "entry-points-proven",
+        "shipped-set-proven",
+        "inventory-reconciled",
+        "test-mapping-proven",
+        "storybook-identity-proven",
+        "mutation-repinned",
+        "all-gates-green"
+      ],
+      "evidence": "every SC-008 gate exits 0 on the exact candidate with unchanged thresholds; quickstart V-1..V-6 pass; the full plants run is recorded in reviews/phase-4/plants.md."
+    },
+    {
+      "after": "T022",
+      "requires": [
+        "pr-package-compiled",
+        "all-gates-green",
+        "constitution-amendment-proposed"
+      ],
+      "evidence": "the PR package carries the inventory, decisions, before/after evidence, gate receipts, unresolved findings and the compatibility statement; the draft PR targets workflow/design-evidence-and-execution-review; the affected plants run is recorded in reviews/phase-5/plants.md."
+    }
+  ]
+}
