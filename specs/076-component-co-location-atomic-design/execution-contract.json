@@ -98,7 +98,8 @@
         "classification-inventory"
       ],
       "establishes": [
-        "shared-home-exists"
+        "shared-home-exists",
+        "pd1-shared-move-repins"
       ],
       "invalidates": [
         "flat-element-layout"
@@ -155,7 +156,11 @@
         "packages/elements/src/shared/tooltip-button.ts",
         "packages/elements/src/shared/workflow-canvas-types.ts",
         "packages/elements/src",
-        "packages/elements/test"
+        "packages/elements/test",
+        "packages/elements/test/build/pack.test.ts",
+        "packages/elements/test/build/build.test.ts",
+        "packages/elements/test/node/manifest.test.ts",
+        "packages/elements/custom-elements.json"
       ]
     },
     {
@@ -332,7 +337,8 @@
       ],
       "establishes": [
         "atoms-co-located",
-        "atoms-export-values-nested"
+        "atoms-export-values-nested",
+        "pd1-atom-repins"
       ],
       "invalidates": [],
       "covers": [
@@ -381,7 +387,12 @@
         "packages/elements/custom-elements.json",
         "gates/plants/manifest",
         "gates/plants/style-lint",
-        "gates/plants/storybook-build"
+        "gates/plants/storybook-build",
+        "packages/elements/test/node/manifest.test.ts",
+        "packages/elements/test/build/build.test.ts",
+        "packages/elements/test/entry-dialog.test.ts",
+        "packages/elements/test/node/readme.test.ts",
+        "packages/elements/README.md"
       ]
     },
     {
@@ -399,7 +410,8 @@
       ],
       "establishes": [
         "molecules-co-located",
-        "molecules-export-values-nested"
+        "molecules-export-values-nested",
+        "pd1-molecule-repins"
       ],
       "invalidates": [],
       "covers": [
@@ -432,7 +444,11 @@
         "packages/elements/custom-elements.json",
         "gates/plants/manifest",
         "gates/plants/style-lint",
-        "gates/plants/storybook-build"
+        "gates/plants/storybook-build",
+        "packages/elements/test/node/manifest.test.ts",
+        "packages/elements/test/build/build.test.ts",
+        "packages/elements/test/node/readme.test.ts",
+        "packages/elements/README.md"
       ]
     },
     {
@@ -450,7 +466,8 @@
       ],
       "establishes": [
         "organisms-co-located",
-        "organisms-export-values-nested"
+        "organisms-export-values-nested",
+        "pd1-organism-repins"
       ],
       "invalidates": [],
       "covers": [
@@ -489,7 +506,12 @@
         "packages/elements/custom-elements.json",
         "gates/plants/manifest",
         "gates/plants/style-lint",
-        "gates/plants/storybook-build"
+        "gates/plants/storybook-build",
+        "packages/elements/test/node/manifest.test.ts",
+        "packages/elements/test/build/build.test.ts",
+        "packages/elements/test/build/build-output.test.ts",
+        "packages/elements/test/node/readme.test.ts",
+        "packages/elements/README.md"
       ]
     },
     {
@@ -508,7 +530,8 @@
       "establishes": [
         "templates-co-located",
         "templates-export-values-nested",
-        "legacy-flat-elements-removed"
+        "legacy-flat-elements-removed",
+        "pd1-template-repins"
       ],
       "invalidates": [],
       "covers": [
@@ -529,7 +552,11 @@
         "packages/elements/custom-elements.json",
         "gates/plants/manifest",
         "gates/plants/style-lint",
-        "gates/plants/storybook-build"
+        "gates/plants/storybook-build",
+        "packages/elements/test/node/manifest.test.ts",
+        "packages/elements/test/build/build.test.ts",
+        "packages/elements/test/node/readme.test.ts",
+        "packages/elements/README.md"
       ]
     },
     {
@@ -582,7 +609,12 @@
         "templates-export-values-nested",
         "architecture-gate-green",
         "pd1-manifest-repins",
-        "pack-test-pins-flat-entry"
+        "pack-test-pins-flat-entry",
+        "pd1-shared-move-repins",
+        "pd1-atom-repins",
+        "pd1-molecule-repins",
+        "pd1-organism-repins",
+        "pd1-template-repins"
       ],
       "establishes": [
         "pack-test-repinned-pd1",
@@ -598,7 +630,6 @@
       ],
       "writes": [
         "packages/elements/test/build/pack.test.ts",
-        "packages/elements/test/entry-dialog.test.ts",
         "specs/076-component-co-location-atomic-design/reviews/phase-4/c1-entry-points.md"
       ]
     },
@@ -835,18 +866,23 @@
       "requires": [
         "component-barrels",
         "root-barrel-repointed",
-        "root-surface-baseline-test"
+        "root-surface-baseline-test",
+        "pd1-shared-move-repins"
       ],
-      "evidence": "root-surface.test.ts proves the 70 root names (53 classes + 17 types) unchanged name-for-name against the pinned baseline; exports.test.ts stays green; every component directory exposes its barrel; the affected plants run is recorded in reviews/phase-2/plants.md."
+      "evidence": "root-surface.test.ts proves the 70 root names (53 classes + 17 types) unchanged name-for-name against the pinned baseline; exports.test.ts stays green; every component directory exposes its barrel; the E-1 literal re-pins (pack.test.ts, manifest.test.ts, build.test.ts) and the regenerated custom-elements.json are part of T004's commit, every suite green at it; the affected plants run is recorded in reviews/phase-2/plants.md."
     },
     {
       "after": "T013",
       "requires": [
         "architecture-gate-green",
         "architecture-plants",
-        "legacy-flat-elements-removed"
+        "legacy-flat-elements-removed",
+        "pd1-atom-repins",
+        "pd1-molecule-repins",
+        "pd1-organism-repins",
+        "pd1-template-repins"
       ],
-      "evidence": "gate:architecture exits 0 on the migrated tree; all 13 architecture plants judge as expected and every pre-existing plant keeps its outcome; the plants run is recorded in reviews/phase-3/plants.md."
+      "evidence": "gate:architecture exits 0 on the migrated tree; all 13 architecture plants judge as expected and every pre-existing plant keeps its outcome; the batch re-pins (PD-1 ids, Errata E-1) rode with T009–T012 and every batch commit kept all suites green; the plants run is recorded in reviews/phase-3/plants.md."
     },
     {
       "after": "T019",
