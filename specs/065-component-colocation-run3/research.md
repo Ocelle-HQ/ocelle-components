@@ -269,6 +269,19 @@ Probe finding: five files name old flat element paths and go red when elements m
 files are part of the migration's living-guidance scope (R-10); the probe applies the minimal updates so its CI
 is interpretable.
 
+### R-16 — RISK-005 splits: expressibility is a design probe; plant firing is implementation evidence
+
+The assurance record's RISK-005 ("A TypeScript-AST scan with rules A1-A8 is expressible with the pinned
+toolchain and every rejection rule fires for its intended reason in plants") conflates two claims with
+different proof horizons. Revised: (1) **expressibility** — the scan runs clean on the pinned toolchain and
+produces the dependency graph — is a design-phase assumption, proven by running
+`packages/elements/scripts/architecture-scan-probe.mjs` in the probe branch CI (a probe-only step in the
+typecheck job; exit 0 + the graph JSON is the receipt). (2) **plant firing** — every rejection rule fires for
+its intended reason — is the implementation phase's own red-first TDD evidence (Principle VIII, constitution
+check), owned by the architecture gate's invariant lifecycle and the plants job; it is not a design assumption
+and cannot be proven before the gate exists. The design-assurance record is updated accordingly (narrowed
+RISK-005 claim + probe; plant firing stays an INV enforcement obligation).
+
 ### R-12 — Carried spec-check notes are plan obligations
 
 **Decision**: SPEC-1-01 (styles-file scope rule: every element with component-owned styling gets
