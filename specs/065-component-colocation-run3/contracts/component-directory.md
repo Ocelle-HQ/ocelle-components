@@ -11,6 +11,7 @@ src/components/<layer>/<tag>/
 │                         #   gains none — no empty placeholder files)
 ├── <tag>.test.ts         # co-located in-process tests (moved assertions unchanged)
 ├── <tag>.touch.test.ts   # touch rows where they exist (elements-touch environment preserved)
+├── <tag>.scenarios.ts    # owned scenario bodies where single-owner (restructured per R-14)
 └── <tag>.stories.ts      # owned stories (compound families: the family's parent directory)
 ```
 
@@ -28,6 +29,9 @@ Package root keeps: `src/index.ts` (root barrel), `src/browser.ts` (browser entr
   strict-CSP fixtures, file: suite) and shared harness (`test/commands.ts`, `test/in-process.ts`,
   `test/scenarios/driver.ts`, `test/browser/driver.ts`, `test/live.ts`, …) keep their homes; shared-Driver
   files follow tooling/speckit/README.md's handoff (one owner per file, ops/065 procedure).
+- A scenario body with exactly one top-level test importer moves with its element (restructured per R-14 and
+  operator decision FRESH-1-005(a), routed through the shared-Driver handoff); multi-owner and shared scenario
+  bodies and the driver harness keep their homes in `test/scenarios/` (FR-006).
 - A story moves with its element when the element owns it; the 9 non-element story files stay in the
   Storybook workspace titled by role (R-4).
 - Component-owned styles: `<tag>.styles.ts` holds the component's `css` templates; token references and

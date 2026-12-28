@@ -29,15 +29,18 @@ Follows the repository gate registry pattern (`gates/gates.json` entry, `gates/b
 
 ## Plants (gates/plants/architecture/)
 
-One plant directory per rejection rule (8) + one valid control, each with `plant.json` (the registry's
-descriptor shape) and a `tree/` fixture:
+One plant directory per rejection rule (8) + one valid control + one error plant, each with `plant.json` (the
+registry's descriptor shape) and a `tree/` fixture:
 
 1. `fail-misplaced-file` (A1) 2. `fail-private-import` (A2) 3. `fail-upward-dependency` (A3)
 4. `fail-undocumented-same-layer` (A4) 5. `fail-dependency-cycle` (A5) 6. `fail-shared-imports-component` (A6)
-7. `fail-barrel-exports-internal` (A7) 8. `fail-registration-drift` (A8) 9. `pass-valid-tree` (control).
+7. `fail-barrel-exports-internal` (A7) 8. `fail-registration-drift` (A8) 9. `pass-valid-tree` (control)
+10. `error-missing-tree` (error control): an unreadable/missing source tree → expects exit 2 with cause
+`could not run` (the runner contract's error path, never a pass; squad round-1 TESTABILITY-1-004).
 
-The plants job (`gate:plants`) proves each plant fires for its intended rule; a plant that passes when it must
-fail, or fails for the wrong reason, blocks the gate (FR-015).
+The plants job (`gate:plants`) proves each of the 10 plants fires/passes for its intended outcome (8 rule
+violations, the valid control, the error control); a plant that passes when it must fail, or fails for the
+wrong reason, blocks the gate (FR-015).
 
 ## CI and check integration
 

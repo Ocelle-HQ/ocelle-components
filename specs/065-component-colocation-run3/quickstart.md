@@ -16,7 +16,8 @@ ls packages/elements/src/shared/                                      # multi-ow
 
 ```sh
 pnpm run gate:architecture          # exit 0 on the migrated tree
-pnpm run gate:plants                # all 9 architecture plants fire/pass as designed (FR-015)
+pnpm run gate:plants                # all 10 architecture plants fire/pass as designed
+                                   # (8 rule violations + valid control + error control) (FR-015)
 ```
 
 A plant that stops firing (e.g. after a rule loosening) fails `gate:plants` — the gate cannot go vacuous.
@@ -27,7 +28,7 @@ A plant that stops firing (e.g. after a rule loosening) fails `gate:plants` — 
 pnpm run gate:manifest              # manifest regenerated; byte-identical to committed (P3)
 node -e "const p=require('./packages/elements/package.json');console.log(Object.keys(p.exports).length)"  # expect 56 (P2: . + 53 + browser + manifest)
 pnpm --filter @ocelle/elements run build   # tsc + relayout + vite browser build (R-1)
-# packed package file list identical to the base build:
+# packed package file list = base file set + the sanctioned per-element styles emissions (P1):
 pnpm --filter @ocelle/elements run manifest
 ```
 
@@ -38,7 +39,10 @@ The CI probe receipts (run URL, tested SHA, assertions, exit codes) for P1/P2/P4
 
 ```sh
 pnpm run gate:typecheck && pnpm run gate:lint && pnpm run gate:test-lint
-pnpm run gate:unit-tests            # full suite; shard plan identity diff vs base shows moves only
+pnpm run gate:unit-tests            # full suite; shard plan identity diff vs base shows moves only;
+                                   # the committed (project, file) inventory-equivalence check (elements-node
+                                   # unit test) runs in every migration phase (R-7), so a dropped, skipped or
+                                   # re-pathed test fails immediately (SC-006)
 pnpm run gate:mutation -- --base d59b3e4522d0992802f75085d20fd26534e5475f   # selection + kills (P12)
 ```
 

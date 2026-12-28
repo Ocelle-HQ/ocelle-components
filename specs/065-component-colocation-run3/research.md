@@ -26,8 +26,10 @@ Unknowns resolved here; feasibility proofs for high-risk empirical claims are re
   `dist/<name>.js` and equal to the entry-point target; `src/browser.ts` bundles to
   `dist/browser/ocelle-elements.js` (public by file path); `src/index.ts` exports every element class (plus
   selected types) and defines every element through registration side effects.
-- Test layout: `packages/elements/test/` holds 175 top-level `*.test.ts` (in-process `elements` project;
-  `*.touch.test.ts` rows run in `elements-touch`), 63 `test/scenarios/*.ts` bodies, and `test/{node,build,browser,browser-file}/`
+- Test layout: `packages/elements/test/` holds 175 top-level `*.test.ts` — 168 in-process (`elements`
+  project) + 7 `*.touch.test.ts` (`elements-touch`; the `*.test.ts` glob already includes the touch rows, so
+  the two counts are not additive) — 59 `test/scenarios/` scenario bodies plus 4 driver-harness files
+  (`driver.ts`, `driver-additions.ts`, `driver-commands.ts`, `driver-recorders.ts`), and `test/{node,build,browser,browser-file}/`
   (78 files) for the manifest/brand/readme/browser-build node tests, the real-tool build tests, the strict-CSP
   fixture suites and the file: suite. Shared harness: `test/commands.ts`, `test/in-process.ts`,
   `test/scenarios/driver.ts`, `test/browser/driver.ts`, `test/live.ts`, `test/animations.ts`, `test/announcer-rules.ts`.
@@ -58,17 +60,35 @@ Unknowns resolved here; feasibility proofs for high-risk empirical claims are re
 ### R-1 — Keep every published dist path; relayout the build output after tsc
 
 **Decision**: sources move to `src/components/<layer>/<tag>/` and `src/shared/`, but the build keeps emitting
-the current flat `dist/` layout: `tsc` (rootDir `src`, outDir `dist`, `packages/elements/tsconfig.json`) mirrors
-the nested tree, then a relayout step in the package `build` script (a) moves each emitted element module back to
-its flat `dist/<name>.js` / `dist/<name>.d.ts` / `.js.map` path, (b) rewrites the relative import/export
-specifiers inside every moved `.js`/`.d.ts` (shared-module specifiers → `./x.js`; component-barrel specifiers →
-`./ocelle-<tag>.js`, the barrel's surface equaling the element module's) and inside the unmoved root barrel
-`dist/index.js`, (c) rewrites the moved `.js.map` `sources` entries, and (d) deletes the `dist/components/` tree
-(component barrels are source-only APIs; the exports map never names them). Element tags `ocelle-*` and shared
-module names are disjoint, so no collision exists; `dist/browser/` is untouched. A relative specifier the
-rewrite cannot classify fails the build loudly — never guessed. *(Probe P1 on the isolated probe branch first
-showed the naive move+delete leaves dangling relative specifiers in the flat output; the rewrite clauses are the
-correction, recorded 2026-12-28.)*
+the current flat `dist/` layout: `tsc` (rootDir `src`, outDir `dist`, `packages/elements/tsconfig.json`) mirrors the nested tree, then a relayout step in the package `build` script (a) moves each emitted element module
+and its component-owned styles module back to their flat `dist/<name>.js` / `dist/<name>.styles.js` / `.d.ts` /
+`.js.map` paths, flattening the `src/shared/`-module and component-owned-helper emissions as well (tsc emits
+those under `dist/shared/` and `dist/components/...`, while the manifest's re-export targets and the packed
+file list name flat `dist/<name>.js`), (b) rewrites the relative import/export specifiers inside every moved
+`.js`/`.d.ts` — shared-module and owned-helper specifiers → `./x.js`; component-barrel specifiers →
+`./ocelle-<tag>.js` (the barrel's surface equaling the element module's); styles specifiers `./<tag>.styles.js`
+classify as same-component siblings (both emissions move flat together, so the specifier stays valid) — and
+inside the unmoved root barrel `dist/index.js` and `dist/index.d.ts` (the `.ts`→`.js` declaration-specifier
+form changes across the whole root barrel), (c) rewrites the moved `.js.map` `sources` entries, and (d) deletes
+the `dist/components/` and `dist/shared/` trees (component barrels are source-only APIs; the exports map never
+names them, and the styles emissions are not importable via the exports map — the sole sanctioned additions to
+the packed file set, operator decision FRESH-1-002(a)). Element tags `ocelle-*` and shared module names are
+disjoint, so no collision exists; `dist/browser/` is untouched. A relative specifier the rewrite cannot classify
+fails the build loudly — never guessed. *(Probe P1 on the isolated probe branch first showed the naive
+move+delete leaves dangling relative specifiers in the flat output; the rewrite clauses are the correction,
+recorded 2026-12-28. The probe slice never exercised a shared-module move, an owned-helper move or a styles
+emission — its `classify()` throws on the shared and helper specifier shapes and the probe tree left shared
+modules at the src root — so the probe slice must be re-run with one shared and one owned-helper move before
+plan approval; until that receipt lands the unproved shape is an open assumption, design-assurance.json
+RISK-009.)*
+
+**Tests (Principle VIII)**: the relayout transform is committed as an in-process module
+(`packages/elements/scripts/relayout.ts`; nested dist in, expected flat dist out) unit-tested from a top-level
+`test/` test in the `elements` project (mutation-included via `stryker.elements.config.json`) — written
+red-first before the relayout step — and the probe's nested-scratch assertion is committed as a mission test in
+the `elements-build` project. `build.test.ts`'s flat-dist pins pass identically before and after the relayout
+unit exists and never go red for it, and `elements-build` is excluded from the mutation configs, so the
+behaviour coverage lives in the elements-project unit tests (squad round-1 TESTABILITY-1-003).
 
 **Rationale**: the exports map keys (`./ocelle-*.js` → `./dist/ocelle-*.js`), spec 045's `dist/<name>.js`
 manifest contract, the manifest's re-export targets (`dist/icons.js`, `dist/workflow-canvas-types.js`) and the
@@ -86,10 +106,12 @@ receipts land under `contracts/probe-evidence/` when CI completes.
 
 ### R-2 — Recursive element discovery in the manifest generator, with nested-source → flat-dist mapping
 
-**Decision**: `packages/elements/scripts/manifest.ts` discovers element modules by scanning
-`src/components/<layer>/<tag>/<tag>.ts` recursively (replacing the `^ocelle-[\w-]+\.ts$` root scan) plus their
-reachable internal superclass modules from `src/shared/`; every published path stays the flat `dist/<name>.js`
-(R-1); `gates/bin/manifest.ts`'s `no-description` finding location (`sourcePath`) maps the nested source back;
+**Decision**: `packages/elements/scripts/manifest.ts` discovers element modules under a dual-layout scan — the
+legacy `src/` root (`^ocelle-[\w-]+\.ts$`) and `src/components/<layer>/<tag>/<tag>.ts` recursively (dual-layout
+for the whole migration waves; the root scan retires when the last element has moved; R-7 assigns the work to
+phase 2) — plus their reachable internal superclass modules from `src/shared/`; every published path stays the
+flat `dist/<name>.js` (R-1); `gates/bin/manifest.ts`'s `no-description` finding location (`sourcePath`) maps
+the nested source back (and the flat root source during the waves);
 the generator's reference validation (045 FR-003) resolves references under the new tree; normalization
 (internal-base removal, `inheritedFrom`, description gate, key sorting) is unchanged.
 
@@ -106,10 +128,17 @@ be byte-identical to the committed one (strongest available identity check; loca
 
 **Decision**: `elements` keeps `packages/elements/**/*.test.ts` (co-located tests match); `elements-touch`
 include and the `elements` exclude gain the co-located touch pattern (`packages/elements/src/components/**/*.touch.test.ts`);
-`test/{node,build,browser,browser-file}/` and `test/scenarios/` stay where they are (package-level suites and
-shared bodies — FR-006); `fileParallelism: false` and the timing comments stay. eslint (`**/*.ts`),
-test-lint (`**/*.test.ts`, `**/test/**/*.ts`, `**/*.stories.ts`), stylelint (`packages/elements/**/*.ts`
-postcss-lit) and the story-config `test_pathspec` (suffix globs) already match co-located files unchanged.
+`test/{node,build,browser,browser-file}/` stays where it is (package-level suites — FR-006); `test/scenarios/`
+keeps its shared/multi-owner bodies and driver harness, while the single-owner scenario bodies co-locate with
+their owner element per the operator decision (FRESH-1-005(a); R-14). `fileParallelism: false` and the timing
+comments stay. eslint (`**/*.ts`), test-lint (`**/*.test.ts`, `**/test/**/*.ts`, `**/*.stories.ts`), stylelint
+(`packages/elements/**/*.ts` postcss-lit) and the story-config `test_pathspec` (suffix globs) match co-located
+files; three config surfaces change with the co-location (R-13; owners assigned in the tasks phase):
+`packages/elements/tsconfig.json` gains excludes for `src/components/**/*.test.ts` and
+`src/components/**/*.stories.ts` (keeps test/story emissions out of the shipped dist — FR-024/P1); the root
+`tsconfig.json` — the one `gate:typecheck` reads (`gates/bin/typecheck.ts` runs `tsc -p tsconfig.json`) — maps
+`@storybook/html-vite` via `paths` and keeps co-located stories in typecheck coverage (R-13); and
+`eslint.config.ts`'s type-aware config ignores the stories (test-lint still lints them).
 
 **Rationale**: directory-based classification is exactly what the issue warns must "remain correct" (FR-025);
 a touch test silently running in the mouse-device project would be an environment change, not a move.
@@ -129,7 +158,10 @@ titles become `<Layer>/<tag>` (e.g. `Atoms/ocelle-button`) for layer navigation,
 meta `id` for id generation), so story ids, URLs and baseline keys are unchanged. The 9 non-element story files
 (base styles, tokens, workflow-studio/canvas compositions, pane-action-footer, change-list-*) stay in the
 Storybook workspace, titled by role; shared story support (`.generated` swatches, stories-layout.css,
-story-only helpers with multiple owners) stays in the Storybook workspace with documented ownership.
+story-only helpers with multiple owners) stays in the Storybook workspace with documented ownership. The
+retitle wave migrates `storybook/test/integration/elements-stories.test.ts` in the same wave: its
+`Elements/<tag>` title pins (:405) and its under-title assertions follow the new `<Layer>/<tag>` titles
+(squad round-1 CORRECTNESS-1-005).
 
 **Rationale**: FR-013/FR-021 and the issue's identity contract; the explicit-id mechanism is the documented
 SB 10 way to regroup without breaking permalinks, and baseline files are keyed by story id
@@ -157,8 +189,12 @@ upward layer edge (templates→organisms→molecules→atoms→foundations order
 without a documented justification entry; any cycle; a `src/shared/` module importing component internals; and
 a barrel that exports a non-public symbol. Findings name the rule, the file and the edge. Consumer-provided
 slots (light-DOM children) are not dependency edges; the gate documents this and its other proof limits.
-Plants: at least one per rejection rule plus a valid control (spec-check note SPEC-1-03), proving each rule
-fires for its intended reason.
+Plants: at least one per rejection rule, plus a valid control and an error plant (`error-missing-tree`:
+expects exit 2, cause `could not run`) (spec-check note SPEC-1-03; squad round-1 TESTABILITY-1-004), proving
+each rule fires for its intended reason. Rules A1, A4 and A7 read committed machine-readable inputs (the
+owned-set mapping, the same-layer justifications file, the barrel-public surface — contracts/architecture.md
+§ Rule inputs and decision procedures), so a plant proves the contract's rule, not one invented at
+gate-implementation time (TESTABILITY-1-001).
 
 **Rationale**: FR-014/FR-015/FR-016; the registry/plants pattern is the repository's established gate shape
 (`gates/gates.json`, `gates/plants/`); a vacuous gate is explicitly out (issue).
@@ -190,14 +226,22 @@ structure the issue warns against.
 
 **Decision**: phases in implementation order —
 (1) baseline capture and classification inventory (read-only evidence: exports, manifest, story index, test
-inventory, packed package);
-(2) scaffold: `src/components/`, `src/shared/`, barrel convention, relayout build step, gate skeleton with red
-plants (the gate fails before the migration proves non-vacuity), vitest pattern updates;
+inventory, packed package) plus the committed `(project, file)` test-inventory baseline (the SC-006 protection
+baseline, TESTABILITY-1-005);
+(2) scaffold: `src/components/`, `src/shared/`, barrel convention, relayout build step (in-process transform +
+red-first unit test, R-1), R-2's dual-layout discovery and `gates/bin/manifest.ts` sourcePath mapping, the
+recursive Storybook glob, the inventory-equivalence check (an elements-node unit test that runs in every
+phase), gate skeleton with red plants (the gate fails before the migration proves non-vacuity; run locally
+until phase 5), vitest pattern updates;
 (3) element waves bottom-up (atoms → molecules → organisms → templates; compound families move together), each
-element's move updating its importers and owned tests/stories in the same phase so no phase leaves a broken
-import; gates stay green per phase;
-(4) Storybook glob/title/id work and the 9 composition stories' nav roles;
-(5) architecture gate finalization + plants, docs/scaffolding path updates, constitution amendment proposal,
+element's move updating its importers and owned tests/stories/scenario bodies in the same phase so no phase
+leaves a broken import; the single-owner scenario bodies restructured and moved with their owner element per
+R-14 (shared-Driver handoff); gates stay green per phase, and the inventory-equivalence check protects SC-006
+per phase — not only the final manual diff;
+(4) Storybook title/id work, the 9 composition stories' nav roles, and the `elements-stories.test.ts`
+title-pin migration (R-4);
+(5) architecture gate finalization + plants — the `gates.json` entry and the `ci.yml` job land here, with the
+phase-2 red plants run locally until then — docs/scaffolding path updates, constitution amendment proposal,
 compatibility statement.
 Shared-Driver writes (Tara's flags: `test/scenarios/driver.ts`, `test/commands.ts`, `test/in-process.ts`,
 `test/browser/driver.ts`, `vitest.config.ts`) follow the shared test Driver handoff (tooling/speckit/README.md)
@@ -218,15 +262,22 @@ mission. If CI is unavailable for a probe, the run stops at the design gate rath
 ### R-9 — Shared-module placement rule: one owner → component directory; many owners or infrastructure → src/shared/
 
 **Decision**: a helper module used by exactly one element moves into that element's directory (e.g.
-`anchored-popover-placement.ts`, `tooltip-button.ts`, `tooltip-description.ts`, `button-description.ts`,
-`card-context.ts`, `lane-count.ts`, `link-target.ts`, `list-detail-measure.ts`, `timeline-time.ts`,
-`workflow-canvas-*.ts` to their owner elements); modules used by two or more elements or by build/test
- infrastructure stay in `src/shared/` (`define`, `naming`, `selection`, `roving`, `control`, `icon-slot`,
- `focusable`, `icon-svg`, `icons`, `slot-state`, `internals`, `overflow-region`, `form-control`, `status`,
- `overlay`, `bubble`,
-`shell-compact-sections`, `spinner`, `tiers`, `rosette`, `live`, `selection-icon-name`). Test-only helpers stay
-in `test/`. Every file's placement is recorded in the inventory with the rule applied (FR-005/FR-006,
-spec-check note SPEC-1-02).
+`anchored-popover-placement.ts`, `tooltip-description.ts`, `button-description.ts`, `lane-count.ts`,
+`link-target.ts`, `list-detail-measure.ts`, `workflow-canvas-*.ts`, `shell-compact-sections.ts`
+(→ ocelle-app-shell), `spinner.ts` (→ ocelle-button) and `rosette.ts` (→ ocelle-brand-mark) to their owner
+elements); modules used by two or more elements or by build/test infrastructure stay in `src/shared/`
+(`define`, `naming`, `selection`, `roving`, `control`, `icon-slot`, `focusable`, `icon-svg`, `icons`,
+`slot-state`, `internals`, `overflow-region`, `form-control`, `status`, `overlay`, `bubble`, `tooltip-button`,
+`card-context`, `timeline-time`, `tiers`, `live`, `selection-icon-name`). Test-only helpers stay in `test/`.
+Every file's placement is recorded in the inventory with the rule applied (FR-005/FR-006, spec-check note
+SPEC-1-02). *(Corrected 2026-12-28 by squad round-1 ARCHITECTURE-1-001: the first pass's lists contradicted
+the rule in both directions — `tooltip-button.ts`, `card-context.ts` and `timeline-time.ts` have two element
+owners each (ocelle-button+ocelle-tooltip, ocelle-card+ocelle-section-header,
+ocelle-event-timeline+ocelle-timeline-event) and stay shared, while `shell-compact-sections.ts`, `spinner.ts`
+and `rosette.ts` have exactly one element owner each and move; the spinner hit in
+`gates/test/fixtures/mutation-compact-hosted-sources.json` is a historical path selector, not an importer).
+Both lists are re-derived mechanically from importer counts at the pinned base, and the tasks phase records
+the rule application per module in the inventory.)*
 
 ### R-10 — Documentation and scaffolding path updates are in scope; historical records are immutable
 
@@ -243,31 +294,46 @@ authoring guidance the tasks phase locates — while every historical `specs/`, 
 (all already pinned). `gate:pins` and the supply-chain policy are untouched; no dependency version changes
 (FR-024 non-goals).
 
-### R-13 — Co-located stories lose type-aware checking; recorded as a squad item
+### R-13 — Co-located stories keep typecheck coverage via a root-tsconfig paths mapping; three config surfaces change
 
 Probe finding (2026-12-28): stories co-located in `packages/elements/src/components/` cannot resolve
 `@storybook/html-vite` under the package tsconfig (pnpm no-hoist; the dependency belongs to the Storybook
-workspace), so the package tsconfig excludes `src/components/**/*.stories.ts` (and `**/*.test.ts`) and the
-stories leave typecheck/type-aware lint coverage while test-lint still lints them. Alternatives: add
-`@storybook/html-vite` as an `@ocelle/elements` devDependency (a pins/supply-chain surface change, FR-024
-non-goal territory) or keep stories in the Storybook workspace (weakens co-location). The squad dispositions
-this tradeoff; the probe applies the minimal exclusion to keep CI interpretable.
+workspace). `gate:typecheck` reads the root `tsconfig.json` (`gates/bin/typecheck.ts` runs `tsc -p
+tsconfig.json`), so three config surfaces change with the co-location, each with an owner assigned in the
+tasks phase (squad round-1 CORRECTNESS-1-007): (1) `packages/elements/tsconfig.json` excludes
+`src/components/**/*.test.ts` and `src/components/**/*.stories.ts` (keeps test/story emissions out of the
+shipped dist — FR-024/P1); (2) the root `tsconfig.json` maps `@storybook/html-vite` via `paths` into
+`storybook/node_modules` (`skipLibCheck` is already true) and keeps the co-located stories in typecheck
+coverage — no new dependency (R-11), validated by a probe `gate:typecheck` run; (3) `eslint.config.ts`'s
+type-aware config ignores the stories (test-lint still lints them). The remaining trade-off is type-aware lint
+coverage for stories only; SC-004's no-coverage-reduction constraint is honoured by restoring typecheck
+coverage rather than narrowing the typecheck surface. Alternatives rejected: add `@storybook/html-vite` as an
+`@ocelle/elements` devDependency (a pins/supply-chain surface change, FR-024 non-goal territory) or keep
+stories in the Storybook workspace (weakens co-location). If the probe shows the `paths` mapping infeasible,
+that is an unavoidable surface change and escalates per the preservation contract's operator rule — never a
+silent exemption.
 
-### R-14 — Owned scenario bodies cannot move while they import test-only modules
+### R-14 — Single-owner scenario bodies co-locate; their test-only imports are restructured (operator decision (a), 2026-12-28)
 
 Probe finding: single-owner scenario bodies (`test/scenarios/copy-field.ts`, `icon-set.ts`) import test-only
 modules (`./driver.ts`, `../icons-expected.ts`, even `packages/tokens/test/expected.ts`) that escape `rootDir:
-src`; moving them into component directories breaks tsc (TS6059). The probe keeps all scenario bodies in
-`test/scenarios/`. The mission must resolve this (restructure the imports, or record scenario bodies as
-package-level test infrastructure with ownership documented) before the tasks phase finalizes the inventory.
+src`; moving them into component directories breaks tsc (TS6059). Operator decision (a) (squad round-1
+FRESH-1-005): restructure the bodies' test-only imports so they co-locate with their owner element
+(`<tag>.scenarios.ts`); the restructure routes through the shared test Driver handoff (tooling/speckit/README.md,
+ops/065 ownership procedure — one owner per Driver file), and the P7 test-inventory contract accounts for the
+moved bodies (the importing tests keep their `(project, file)` identity). Decision criterion for the tasks
+phase: a scenario body with exactly one top-level test importer co-locates; multi-owner and shared bodies stay
+in `test/scenarios/` (FR-006).
 
-### R-15 — Gate tests and shadow scripts that name element paths are migration impact
+### R-15 — Gate tests, shadow scripts and story-title pins that name element paths are migration impact
 
-Probe finding: five files name old flat element paths and go red when elements move
-(`gates/bin/mutation-compact-shadow.ts`, `gates/test/manifest.test.ts` iconSource, `gates/test/plant-repo.test.ts`,
-`gates/test/test-evidence.test.ts`, `gates/test/mutation-compact-cli.test.ts`). Path-reference updates in such
-files are part of the migration's living-guidance scope (R-10); the probe applies the minimal updates so its CI
-is interpretable.
+Probe finding: six files name old flat element paths (or the `Elements/<tag>` story titles the R-4 retitle
+changes) and go red when elements move (`gates/bin/mutation-compact-shadow.ts`,
+`gates/test/manifest.test.ts` iconSource, `gates/test/plant-repo.test.ts`, `gates/test/test-evidence.test.ts`,
+`gates/test/mutation-compact-cli.test.ts`, `storybook/test/integration/elements-stories.test.ts` — the last
+pins the `Elements/<tag>` titles at :405 and asserts each story sits under the element's title; squad round-1
+CORRECTNESS-1-005). Path-reference and pin updates in such files are part of the migration's living-guidance
+scope (R-10); the probe applies the minimal updates so its CI is interpretable.
 
 ### R-17 — Co-located tests change three toolchain contexts; the migration must handle all three
 
@@ -282,8 +348,9 @@ vitest shards' moved tests pass):
    `src/components/**/*.test.ts` from the plant copy (stories stay); the mission's architecture-gate plants
    (repo-tree form) inherit the same rule.
 2. **Tests pin the old layout**: gate/unit tests asserting flat source paths, flat host/module entries, `.ts`
-   declaration specifiers, the stories glob and the touch-glob filter must be migrated to the shipped reality
-   in the same wave as the moves (R-10/R-15 family).
+declaration specifiers, the stories glob, the touch-glob filter and the story-title pins
+(`storybook/test/integration/elements-stories.test.ts:405`) must be migrated to the shipped reality
+in the same wave as the moves (R-10/R-15 family).
 3. **Historical selectors stay pinned**: the mutation shadow/CLI sample selectors are validated against pinned
    historical commits whose diffs carry pre-move paths — they must keep the old paths (a probe-side
    "modernization" of them broke 79 tests and was reverted with comments).

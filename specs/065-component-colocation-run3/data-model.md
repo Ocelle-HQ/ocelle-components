@@ -25,36 +25,49 @@ component, but they never import component internals.)
 
 One custom element: `tag`, `class` (PascalCase), `srcPath` (nested component directory), `stylesPath`
 (`<tag>.styles.ts` where the element owns styling), `testFiles` (co-located `*.test.ts` / `*.touch.test.ts`),
-`scenarioFiles` (owned bodies in `test/scenarios/`), `storyFiles` (owned stories), `layer`, `classificationRationale`,
+`scenarioFiles` (owned co-located scenario bodies `<tag>.scenarios.ts`; restructured per R-14 and operator
+decision FRESH-1-005(a)), `storyFiles` (owned stories), `layer`, `classificationRationale`,
 `exportsEntry` (`./ocelle-<tag>.js`, unchanged), `manifestPath` (`dist/<tag>.js`, unchanged),
 `ownedHelpers` (shared modules with a single owner, R-9).
 
 ### DependencyEdge
 
 A directed static edge `importer → imported` with `kind ∈ {import, re-export, side-effect-import, registration}`
-and `moduleKind ∈ {component, shared, lit}`. Only component→component edges carry layer semantics;
-component→shared and component→lit edges are boundary edges (allowed downward only); the one shared→component
-edge in the baseline (`overlay.ts` → `ocelle-icon.ts`, a registration side-effect import) is handled by rule
-A6's documented-exception clause (contracts/architecture.md). Slots filled by consumer
+and `moduleKind ∈ {component, shared, lit, story, test, entry}`. Only edges between `component` modules
+(element implementation modules and their barrels) carry layer semantics (contracts/architecture.md §
+Participation); `story` and `test` modules are placed by A1 but excluded from layer edges; `entry` marks the
+root/package-entry modules (`src/index.ts`, `src/browser.ts`), whose re-export/entry edges are exempt from
+layer rules and documented; component→shared and component→lit edges are boundary edges (allowed downward
+only); the one shared→component edge in the baseline (`overlay.ts` → `ocelle-icon.ts`, a registration
+side-effect import) is handled by rule A6's documented-exception clause (contracts/architecture.md). Slots filled by consumer
 light DOM are NOT edges (they are composition points, not dependencies) — the gate documents this limit.
 
 ### LayerRule
 
 `importerLayer ≥ importedLayer` in the total order; same-layer edges require a documented justification entry
-(`sameLayerJustifications`: compound families only); cycles rejected; `src/shared/` → component-internal
-imports rejected; component → another component's non-barrel module rejected.
+(the `sameLayerJustifications` file the gate reads — committed under `gates/lib/architecture/inputs/`,
+entries `{importer, imported, family, justification}`; compound families only; contracts/architecture.md §
+Rule inputs); cycles rejected; `src/shared/` → component-internal imports rejected; component → another
+component's non-barrel module rejected.
 
 ### BarrelContract
 
 `src/components/<layer>/<tag>/index.ts` exports exactly the component's public interface: the element class,
-its public types, and the owned public helpers — nothing internal. The root `src/index.ts` re-exports from the
+its public types, and the owned public helpers — nothing internal. "Public" is the element module's own export
+surface (R-1(b)'s barrel equality), which includes single-owner cross-component helpers that A2 forces the
+barrel to re-export (e.g. the `setContextSidebarCompact`/`setNavItemPresentation` pattern): they are
+barrel-public, neither manifest-public nor root-barrel-public (contracts/architecture.md A7; squad round-1
+CORRECTNESS-1-004). The root `src/index.ts` re-exports from the
 barrels; its export surface is contract (FR-017/FR-018: unchanged names, order preserved where observable).
 
 ### ClassificationInventory
 
 The migration record: one row per element and per moved file (component files, owned helpers, owned tests,
-owned stories, shared files) with old path, new path, rule applied, and rationale. Produced by the tasks phase
-from this first pass; reviewed against the dependency graph.
+owned scenario bodies, owned stories, shared files) with old path, new path, rule applied, and rationale.
+Produced by the tasks phase from this first pass; reviewed against the dependency graph. The gate's
+machine-readable inputs (the A1 owned-set mapping, the A4 justifications file, the A7 barrel-public surface)
+are committed under `gates/lib/architecture/inputs/` and derived per contracts/architecture.md § Rule inputs
+and decision procedures (squad round-1 TESTABILITY-1-001).
 
 ### IdentityContract
 
