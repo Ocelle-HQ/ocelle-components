@@ -59,9 +59,16 @@ Unknowns resolved here; feasibility proofs for high-risk empirical claims are re
 
 **Decision**: sources move to `src/components/<layer>/<tag>/` and `src/shared/`, but the build keeps emitting
 the current flat `dist/` layout: `tsc` (rootDir `src`, outDir `dist`, `packages/elements/tsconfig.json`) mirrors
-the nested tree, then a relayout step in the package `build` script moves each emitted element/shared module
-back to its flat `dist/<name>.js` / `dist/<name>.d.ts` path (element tags `ocelle-*` and shared module names are
-disjoint, so no collision exists; `dist/browser/` is untouched).
+the nested tree, then a relayout step in the package `build` script (a) moves each emitted element module back to
+its flat `dist/<name>.js` / `dist/<name>.d.ts` / `.js.map` path, (b) rewrites the relative import/export
+specifiers inside every moved `.js`/`.d.ts` (shared-module specifiers → `./x.js`; component-barrel specifiers →
+`./ocelle-<tag>.js`, the barrel's surface equaling the element module's) and inside the unmoved root barrel
+`dist/index.js`, (c) rewrites the moved `.js.map` `sources` entries, and (d) deletes the `dist/components/` tree
+(component barrels are source-only APIs; the exports map never names them). Element tags `ocelle-*` and shared
+module names are disjoint, so no collision exists; `dist/browser/` is untouched. A relative specifier the
+rewrite cannot classify fails the build loudly — never guessed. *(Probe P1 on the isolated probe branch first
+showed the naive move+delete leaves dangling relative specifiers in the flat output; the rewrite clauses are the
+correction, recorded 2026-12-28.)*
 
 **Rationale**: the exports map keys (`./ocelle-*.js` → `./dist/ocelle-*.js`), spec 045's `dist/<name>.js`
 manifest contract, the manifest's re-export targets (`dist/icons.js`, `dist/workflow-canvas-types.js`) and the
@@ -74,6 +81,8 @@ changes the tsc declaration pipeline; (c) keep sources flat — violates the mis
 
 **Risk**: high (build/packaging identity). Probe P1 (CI, isolated probe branch): nested-scratch build + relayout
 → packed file list and manifest byte-compare against the base build; receipts in `design-assurance.json`.
+Probe P1 is running on branch `probe/component-colocation-run3` (authorized 2026-12-28, MOES-Media); its
+receipts land under `contracts/probe-evidence/` when CI completes.
 
 ### R-2 — Recursive element discovery in the manifest generator, with nested-source → flat-dist mapping
 
@@ -233,6 +242,32 @@ authoring guidance the tasks phase locates — while every historical `specs/`, 
 **Decision**: the gate, relayout step and inventory tooling are written against node:fs/node:path/typescript
 (all already pinned). `gate:pins` and the supply-chain policy are untouched; no dependency version changes
 (FR-024 non-goals).
+
+### R-13 — Co-located stories lose type-aware checking; recorded as a squad item
+
+Probe finding (2026-12-28): stories co-located in `packages/elements/src/components/` cannot resolve
+`@storybook/html-vite` under the package tsconfig (pnpm no-hoist; the dependency belongs to the Storybook
+workspace), so the package tsconfig excludes `src/components/**/*.stories.ts` (and `**/*.test.ts`) and the
+stories leave typecheck/type-aware lint coverage while test-lint still lints them. Alternatives: add
+`@storybook/html-vite` as an `@ocelle/elements` devDependency (a pins/supply-chain surface change, FR-024
+non-goal territory) or keep stories in the Storybook workspace (weakens co-location). The squad dispositions
+this tradeoff; the probe applies the minimal exclusion to keep CI interpretable.
+
+### R-14 — Owned scenario bodies cannot move while they import test-only modules
+
+Probe finding: single-owner scenario bodies (`test/scenarios/copy-field.ts`, `icon-set.ts`) import test-only
+modules (`./driver.ts`, `../icons-expected.ts`, even `packages/tokens/test/expected.ts`) that escape `rootDir:
+src`; moving them into component directories breaks tsc (TS6059). The probe keeps all scenario bodies in
+`test/scenarios/`. The mission must resolve this (restructure the imports, or record scenario bodies as
+package-level test infrastructure with ownership documented) before the tasks phase finalizes the inventory.
+
+### R-15 — Gate tests and shadow scripts that name element paths are migration impact
+
+Probe finding: five files name old flat element paths and go red when elements move
+(`gates/bin/mutation-compact-shadow.ts`, `gates/test/manifest.test.ts` iconSource, `gates/test/plant-repo.test.ts`,
+`gates/test/test-evidence.test.ts`, `gates/test/mutation-compact-cli.test.ts`). Path-reference updates in such
+files are part of the migration's living-guidance scope (R-10); the probe applies the minimal updates so its CI
+is interpretable.
 
 ### R-12 — Carried spec-check notes are plan obligations
 
