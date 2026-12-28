@@ -391,6 +391,17 @@ export class Grand extends LitElement {
     const manifest = await generate(dir);
     expect((manifest.modules as Json[]).map((module) => module.path)).toEqual(["dist/ocelle-alpha.js"]);
   });
+
+  // The layer scan names directories too: a file directly under src/components/ is not a layer, so the scan never
+  // reads its (nonexistent) entries — dropping the isDirectory filter would throw ENOTDIR instead.
+  it("ignores a file directly under src/components/, which is not a layer directory", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-alpha.ts": element("ocelle-alpha"),
+      "packages/elements/src/components/stray": "",
+    });
+    const manifest = await generate(dir);
+    expect((manifest.modules as Json[]).map((module) => module.path)).toEqual(["dist/ocelle-alpha.js"]);
+  });
 });
 
 /**
