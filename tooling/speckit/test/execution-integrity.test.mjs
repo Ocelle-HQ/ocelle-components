@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { executionContract, executionReview } from '../bin/design-evidence-core.mjs';
+import { analysis, executionContract, executionReview } from '../bin/design-evidence-core.mjs';
 import { regressionReview, REGRESSION_TOPICS } from '../bin/design-assurance.mjs';
 import { architectureReview } from '../bin/architecture-evidence.mjs';
 const spec = '- **FR-001**: Preserve the public format.\n';
@@ -32,4 +32,11 @@ test('regression and execution architecture enforce the same policy',()=>{
   assert.equal(regressionReview(reg([f('REG-001','LOW',true)]),snapshot,1,true).blocking,1);
   const arch={schema:'ocelle-architecture-review/v1',reviewer:'architect-andy',complete:true,stage:'execution',round:1,head,input_digest:digest,topics:topics(['boundaries','compatibility','sequencing','graph-and-inventory','enforcement','integration']),findings:[{...f('ARCH-001','LOW',true),severity:'note',impact:'LOW',route:'remediate'}]};
   assert.equal(architectureReview(JSON.stringify(arch),{stage:'execution',round:1,input_digest:digest,strict:true}).blocking,1);
+});
+
+test("analysis classifies mandatory low and refuses unexplained optional low",()=>{
+  const report=category=>"---\nanalyzed_at: 2026-01-01T00:00:00Z\nhead: "+head+"\ninput_digest: "+digest+"\ncritical: 0\nhigh: 0\nmedium: 0\nlow: 1\ncoverage: 100\n---\n\n| ID | Category | Severity | Location(s) | Summary | Recommendation |\n|----|----|----|----|----|----|\n| A1 | "+category+" | LOW | tasks | Gap | Fix |\n";
+  assert.equal(analysis(report("mandatory: approved task scope"),snapshot,true).mandatory_low,1);
+  assert.throws(()=>analysis(report("optional: cosmetics"),snapshot,true),/rationale/);
+  assert.equal(analysis(report("optional: cosmetics").replace("Fix |","defer: cosmetic only |"),snapshot,true).mandatory_low,0);
 });

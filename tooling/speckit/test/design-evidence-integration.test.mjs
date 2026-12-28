@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -50,6 +51,11 @@ test("design evidence survives record commits, rejects missing/stale records and
     assert.match(run("assurance","--final",false),/unproved high-risk/);
     assurance.assumptions[0].probe={status:"passed",mode:"local",base,head:base,command:"fixture",
       expected:"fixture",observed:"fixture",exit:0,toolchain:"fixture",evidence:"fixture",isolation:"fixture"};
+    const probeHead=assurance.assumptions[0].probe.head;
+    assurance.assumptions[0].probe.head="f".repeat(40);
+    json("design-assurance.json",assurance);commit("incorrect probe revision");
+    assert.match(run("assurance","--final",false),/probe head is missing/);
+    assurance.assumptions[0].probe.head=probeHead;
     json("design-assurance.json",assurance);commit("verified assurance");
     assert.equal(run("assurance","--final").ready,true);
     const p=run("snapshot","plan"),round="reviews/plan/round-1/";
@@ -64,13 +70,32 @@ test("design evidence survives record commits, rejects missing/stale records and
     put(round+"refute.md","---\ninput_digest: "+pins.input_digest+"\nlens_digest: "+pins.lens_digest+"\n---\n\n| ID | Verdict | Kind | Decision | Reason |\n|----|----|----|----|----|\n");
     commit("complete clean round");
     assert.equal(run("plan-status","--final").ready,true);
+    // Construct a confirmed and repaired round: verification is necessary but not a fresh-eyes pass.
+    const planFinding={id:"PLAN-FRESH-1-001",severity:3,title:"Fixture defect",claim:"Plan missed assertion",evidence:[{artifact:"plan.md",code:"source.txt"}],remedies:["Add assertion"]};
+    json(round+"lens-fresh.yaml",{schema:"review-findings/v1",complete:true,phase:"plan",round:1,lens:"fresh",input_digest:p.digest,findings:[planFinding]});
+    const repairedPins=run("round-input");
+    put(round+"refute.md","---\ninput_digest: "+repairedPins.input_digest+"\nlens_digest: "+repairedPins.lens_digest+"\n---\n\n| ID | Verdict | Kind | Decision | Reason |\n|----|----|----|----|----|\n| PLAN-FRESH-1-001 | confirmed | fix | - | Fixture |\n");
+    put("plan.md","## Design\nPreserve the public entry and assert the emitted artifact.\n");commit("repair plan");
+    const verifyPins=run("verify-input");
+    put(round+"verify-1.md","---\ninput_digest: "+verifyPins.input_digest+"\nrefute_digest: "+verifyPins.refute_digest+"\n---\n\n| ID | Status | Reason |\n|----|----|----|\n| PLAN-FRESH-1-001 | resolved | Assertion added |\n");commit("verify specific fix");
+    assert.equal(run("plan-status").unresolved,0);assert.equal(run("plan-status").fresh_eyes_required,true);
+    assert.match(run("plan-status","--final",false),/fresh-eyes round/);
+    const fresh=run("snapshot","plan"),round2="reviews/plan/round-2/";
+    json(round2+"input.json",fresh);put(round2+"base.sha",fresh.head+"\n");commit("next fresh round");
+    for(const lens of ["fresh","architecture"])json(round2+"lens-"+lens+".yaml",{schema:"review-findings/v1",complete:true,phase:"plan",round:2,lens,input_digest:fresh.digest,findings:[],...(lens==="architecture"?{reviewer:"architect-andy"}:{})});
+    const freshPins=run("round-input");
+    put(round2+"refute.md","---\ninput_digest: "+freshPins.input_digest+"\nlens_digest: "+freshPins.lens_digest+"\n---\n\n| ID | Verdict | Kind | Decision | Reason |\n|----|----|----|----|----|\n");commit("fresh independent clean round");
+    assert.equal(run("plan-status","--final").ready,true);
 
     put("tasks.md","## Phase 1: Setup\n- [ ] T001 Prepare adapter\n## Phase 2: Work\n- [ ] T002 Relocate module\n");
-    const contract={schema:"ocelle-execution-contract/v1",architectureReview:"required",
+    const contract={schema:"ocelle-execution-contract/v2",architectureReview:"required",
       assuranceTasks:[{id:"INV-001",owner:"T001",verify:["T002"]},{id:"IMP-001",owner:"T001",verify:["T002"]}],
-      initialFacts:["old-entry"],tasks:[
-      {id:"T001",phase:1,dependsOn:[],requires:["old-entry"],establishes:["adapter"],invalidates:[],covers:["FR-001"],writes:["src/adapter.js"]},
-      {id:"T002",phase:2,dependsOn:["T001"],requires:["adapter"],establishes:["new-location"],invalidates:[],covers:["SC-001"],writes:["src/module.js"]}
+      requirementProofs:[
+        {id:"FR-001",owner:"T001",verify:"T002",behavior:"Old format remains valid",positive:"Compare output",negative:"Invalid format fails",scope:"Public entry"},
+        {id:"SC-001",owner:"T002",verify:"T002",behavior:"Public entry works",positive:"Import output",negative:"Missing module fails",scope:"Consumer build"}
+      ],initialFacts:["old-entry"],tasks:[
+      {id:"T001",phase:1,dependsOn:[],requires:["old-entry"],establishes:["adapter"],invalidates:[],covers:["FR-001"],writes:["src/adapter.js"],moves:[]},
+      {id:"T002",phase:2,dependsOn:["T001"],requires:["adapter"],establishes:["new-location"],invalidates:[],covers:["SC-001"],writes:["src/old.js","src/module.js"],moves:[{from:"src/old.js",to:"src/module.js"}]}
     ],checkpoints:[
       {after:"T001",requires:["adapter"],evidence:"Build adapter."},
       {after:"T002",requires:["old-entry","new-location"],evidence:"Exercise public entry."}
@@ -78,26 +103,43 @@ test("design evidence survives record commits, rejects missing/stale records and
     json("execution-contract.json",contract);commit("tasks and contract");
     assert.equal(run("contract").tasks,2);
     assert.match(run("analysis-status",undefined,false),/missing evidence/);
+    const topics=["sequencing","compatibility","integration","architecture","verification","repository-drift"].map(id=>({id,assessment:"checked",evidence:"Synthetic control; not production evidence."}));
+    const proofChecks=["FR-001","SC-001","INV-001","IMP-001"].map(id=>({id,assessment:"checked",evidence:"Synthetic proof"}));
+    const hash=content=>createHash("sha256").update(content).digest("hex");
+    function blind(round,findings=[]){
+      const input=run("blind-input");assert.equal(input.round,round);assert.equal(input.reused,false);
+      const review={schema:"ocelle-execution-review/v2",complete:true,round,input_digest:input.input_digest,head:input.head,topics,findings,proofChecks};
+      const before=git("rev-parse","HEAD");
+      json("reviews/execution/blind-"+round+".json",review);commit("blind review");
+      assert.equal(scope("execution-blind",before).status,0);
+      assert.equal(scope("execution-review",before).status,1);
+      assert.equal(run("blind-input").reused,true);
+      return hash(JSON.stringify(review)+"\n");
+    }
+    const blindDigest=blind(1);
     const a=run("snapshot","tasks");
     put("analysis-report.md","---\nanalyzed_at: 2026-01-01T00:00:00Z\nhead: "+a.head+"\ninput_digest: "+a.digest+"\ncritical: 0\nhigh: 0\nmedium: 0\nlow: 0\ncoverage: 100\n---\n\n| ID | Category | Severity | Location(s) | Summary | Recommendation |\n|----|----|----|----|----|----|\n");
     commit("analysis");
     assert.match(run("execution-status","--final",false),/execution review missing/);
     const e=run("snapshot","execution");
-    json("reviews/execution/check-1.json",{schema:"ocelle-execution-review/v1",complete:true,input_digest:e.digest,head:e.head,topics:["sequencing","compatibility","integration","architecture","verification","repository-drift"].map(id=>({id,assessment:"checked",evidence:"Synthetic control; not production evidence."})),findings:[]});
+    json("reviews/execution/check-1.json",{schema:"ocelle-execution-review/v2",complete:true,round:1,input_digest:e.digest,head:e.head,blind_digest:blindDigest,topics,findings:[]});
     commit("independent review");
     assert.match(run("execution-status","--final",false),/architecture-1.json/);
     const arch={schema:"ocelle-architecture-review/v1",reviewer:"architect-andy",complete:true,stage:"execution",round:1,
       input_digest:e.digest,head:e.head,topics:["boundaries","compatibility","sequencing","graph-and-inventory","enforcement","integration"].map(id=>({id,assessment:"checked",evidence:"Synthetic control; not production evidence."})),
-      findings:[{id:"ARCH-001",severity:"blocking",route:"remediate",claim:"Bad boundary",evidence:"fixture",remedy:"Correct it"}]};
+      findings:[{id:"ARCH-001",severity:"blocking",mandatory:true,obligation:"Fixture contract",route:"remediate",claim:"Bad boundary",evidence:"fixture",remedy:"Correct it"}]};
     json("reviews/execution/architecture-1.json",arch);commit("blocking architecture evidence");
     assert.match(run("execution-status","--final",false),/regression-1.json/);
     const reg={schema:"ocelle-design-regression/v1",reviewer:"reviewer-renata",complete:true,round:1,
       head:e.head,input_digest:e.digest,topics:REGRESSION_TOPICS.map(id=>({id,assessment:"checked",evidence:"Synthetic control"})),
-      findings:[{id:"REG-001",severity:"HIGH",route:"tasks",claim:"fixture",evidence:"fixture",remedy:"fixture"}]};
+      findings:[{id:"REG-001",severity:"HIGH",mandatory:true,obligation:"Fixture contract",route:"tasks",claim:"fixture",evidence:"fixture",remedy:"fixture"}]};
     json("reviews/execution/regression-1.json",reg);commit("blocking regression evidence");
     assert.equal(run("execution-status").blocking,2);
     assert.match(run("execution-status","--final",false),/not ready/);
     // A subsequent pass independently rechecks both reports, preserving the previous record.
+    // A next round cannot use the specialist receipts before a blind receipt.
+    assert.match(run("architecture-input",undefined,false),/blind-2.json/);
+    const blind2=blind(2);
     const next=run("architecture-input");assert.equal(next.round,2);assert.equal(next.reused,false);
     json("reviews/execution/architecture-2.json",{...arch,round:2,findings:[]});commit("clean architecture evidence");
     assert.equal(run("architecture-input").reused,true);
@@ -108,9 +150,37 @@ test("design evidence survives record commits, rejects missing/stale records and
     assert.equal(scope("execution-review",beforeRegression).status,1);
     assert.equal(run("regression-input").reused,true);
     const prior=JSON.parse(execFileSync("git",["show","HEAD:"+feature+"/reviews/execution/check-1.json"],{cwd:root,encoding:"utf8"}));
-    json("reviews/execution/check-2.json",prior);commit("second independent review");
+    json("reviews/execution/check-2.json",{...prior,round:2,blind_digest:blind2});commit("second independent review");
     assert.equal(run("execution-status","--final").ready,true);
     assert.equal(run("entry").applicable,true);
+    const cleanHead=git("rev-parse","HEAD");
+    // Omit an independent blind finding in reconciliation: even an otherwise green collection fails.
+    const lowMandatory={id:"EXEC-001",severity:"LOW",mandatory:true,obligation:"Fixture MUST",route:"tasks",claim:"Bad contract",evidence:"Fixture",remedy:"Fix"};
+    const third=blind(3,[lowMandatory]);
+    json("reviews/execution/check-3.json",{...prior,round:3,blind_digest:third});commit("omit blind issue");
+    assert.match(run("execution-status",undefined,false),/omitted or altered blind finding/);
+    json("reviews/execution/check-3.json",{...prior,round:3,blind_digest:third,findings:[lowMandatory]});
+    json("reviews/execution/architecture-3.json",{...arch,round:3,findings:[]});
+    json("reviews/execution/regression-3.json",{...reg,round:3,findings:[]});commit("retain blind blocker");
+    assert.equal(run("execution-status").blocking,1);
+    assert.equal(run("execution-status").can_defer,false);
+    git("reset","--hard",cleanHead);
+    // Explicit deferral is restricted to non-mandatory medium findings and exact receipt bytes.
+    const thirdMedium=blind(3);
+    const medium={id:"REG-002",severity:"MEDIUM",mandatory:false,route:"tasks",claim:"Residual risk",evidence:"Fixture",remedy:"Follow up"};
+    json("reviews/execution/check-3.json",{...prior,round:3,blind_digest:thirdMedium});
+    json("reviews/execution/architecture-3.json",{...arch,round:3,findings:[]});
+    json("reviews/execution/regression-3.json",{...reg,round:3,findings:[medium]});commit("medium blocker");
+    const status=run("execution-status");
+    assert.equal(status.blocking,1);assert.equal(status.can_defer,true);
+    assert.match(run("execution-status","--final",false),/not ready/);
+    const decision={schema:"ocelle-execution-deferral/v1",accepted_by:"human:operator",...status.deferral_input,
+      findings:[{id:"REG-002",rationale:"Synthetic residual risk",followUp:"Fixture issue"}]};
+    json("reviews/execution/deferral-3.json",decision);commit("synthetic operator decision");
+    assert.equal(run("execution-status","--final").ready,true);
+    json("reviews/execution/regression-3.json",{...reg,round:3,findings:[{...medium,evidence:"Changed"}]});commit("changed receipt");
+    assert.match(run("execution-status","--final",false),/stale or invalid execution deferral/);
+    git("reset","--hard",cleanHead);
     git("commit","--allow-empty","-qm","same tree, different commit identity");
     assert.equal(run("execution-status","--final").ready,true);
     const original=git("rev-parse","HEAD");
