@@ -1,0 +1,48 @@
+{
+  "schema": "ocelle-execution-review/v1",
+  "complete": true,
+  "input_digest": "e2597e36435e4b81c9116bc76e932a3353b53e7fb589e2d59175560c6e910fb1",
+  "head": "9e9a68283b23ab1a03b2ff1b5b2aefd8bdcfe67e",
+  "topics": [
+    {
+      "id": "sequencing",
+      "assessment": "checked",
+      "evidence": "DAG walked at HEAD 9e9a682: T001->T002->T003 strict red-first; T004||T005 -> T006; T007||T008 -> T009->T010->T011->T012->T013; T014->T015 with T016/T017/T018 [P]; T019; T020->T021->T022. design-evidence.mjs contract -> {tasks:22, requirements:38, checkpoints:5}, rc=0. EXEC-004 resolution confirmed: T004 (tasks.md:75) owns the re-pins for what its shared move breaks in the same task; T009-T012 (tasks.md:87-90) carry their batch's E-1 re-pins with the PD-1 id; T014 non-exclusive (tasks.md:98; E-1 tasks.md:56); T021 watch note (tasks.md:112) assigns the readme.test.ts:62/:282 re-pins to T021. Contract T004 writes (jq: 54 paths) include the two fold-added test files (tooltip.test.ts, records-pairs.test.ts) plus pack/build/manifest test files and custom-elements.json. No commit between 49bee15 and HEAD touches gates/ or packages/ source (git diff --stat 49bee15..HEAD: 5 files - tasks.md, execution-contract.json, analysis-report.md, check-2.json, architecture-3.json), so the T002/T003 gate-decision tests and red-first sequence are untouched."
+    },
+    {
+      "id": "compatibility",
+      "assessment": "checked",
+      "evidence": "PD-1/PD-2/PD-3 (operator-decisions.md entries 4-6) binding, not relitigated. Plan bundle (spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md) byte-identical between f2c5f14 and HEAD 9e9a682: git diff --stat over the bundle returns empty - decision 8 holds. Erratum E-1 (tasks.md:35-56) supersedes the three false 'only test whose assertions change' sentences exactly as decision 8 option (a) authorized; the old sentences survive as annotations (contracts/compatibility.md:13, research.md:7 - sed verified); the E-1 basis line (:50-53) cites architecture-1 ARCH-002 + check-1 EXEC-002 + architecture-2 ARCH-004 + check-2 EXEC-004 + orchestrator verification. Historical records keep verbatim paths; the only historical-file edit is T013's additive ci-checks row (tasks.md binding consequences)."
+    },
+    {
+      "id": "integration",
+      "assessment": "checked",
+      "evidence": "Static probes at the pinned HEAD with the repository's committed toolchain (git/jq/sed/grep/node v22.22.2); no pnpm install/build/gate/test runs - pnpm would dirty pnpm-lock.yaml and the tree must stay clean for the snapshot (git status --porcelain empty before and after); recorded as the probe limit, no consequential gap because every integration claim checked is statically verifiable. E-1 literal sites verified with sed at the pinned tree (test files unchanged since base 14bf265d): pack.test.ts:49-53 (dist/status.js + entry literal) and :70-74 (dist/overlay.js packed literal at :73, ./dist/ocelle-dialog.js entry at :74); manifest.test.ts:563/:936/:976/:1036/:1061/:1310/:1343/:2307-2309/:2326; build.test.ts:683-730 tail; tooltip.test.ts:747-748/:1093-1094 (import.meta.glob ../src/tooltip-button.ts); records-pairs.test.ts:15 (read ../../src/overflow-region.ts); readme.test.ts:823-825/:1088; build-output.test.ts:27 (dist/list-detail-measure.js). manifest.test.ts:2297-2305 confirmed shape-agnostic (derives targets from package.json exports - sed), so no re-pin there is correct. custom-elements.json is regenerate-not-merge with T004/T008/T009-T012 each regenerating (protocol row)."
+    },
+    {
+      "id": "architecture",
+      "assessment": "checked",
+      "evidence": "Approved design maps onto the schedule; the E-1 re-pin surface is complete: every cited literal verified present at its line (sed at HEAD 9e9a682) - build.test.ts:683 opens the data-table describe and :730 closes it, the five own: literals sit at :690/:705/:709/:724/:728, and the T004-flipping ./overlay.js//./ocelle-icon.js references are at :146/:161/:174; no stale 'build.test.ts:19-25' citation remains in tasks.md (grep count 0). The surface is cited in all required places: Errata E-1 (tasks.md:35-56), T004 row (:75), lane d (:136), protocol rows (:185-189), regression note (:228); contract T004 writes cover the files. ARCH-005 independently reconfirmed (see finding): protocol readme.test.ts row (:190) owner T009-T012 with other editors 'none', lane u (:153) omits readme.test.ts, T021 contract writes (jq) = [packages/elements/README.md, gates/README.md, packages/elements/CHANGELOG.md] - the :112 watch assignment is not propagated to any of the three ownership points. Deferral verdict: I AGREE - LOW, bookkeeping-only (the protocol preamble's merge-time OC_ALLOW mechanism keeps any T021 edit owned), and a tasks.md edit now would stale the pass-5 analysis binding (head 82756b4) out of proportion; the sync at the phase-4->5 boundary before T021 runs, with the analysis re-run the design contract requires for a tasks.md change, is the right frame."
+    },
+    {
+      "id": "verification",
+      "assessment": "checked",
+      "evidence": "The current analysis report (pass 5, head 82756b4, digest d794859d) routes 0 CRITICAL/HIGH/MEDIUM - nothing critical/high to route; its single LOW (F3, plan.md:29 count breakdown) is informational and was re-verified in round 2 (561 = 261 + 247 + 23 + 30). Coverage: jq '[.tasks[].covers[]]|unique|length' = 38 over 22 tasks, matching the report's 38/38. Red-first and non-vacuity evidence is scheduled at every checkpoint (T002/T003 gate tests + ARCH-1 x53 red transcript; T013's 13 plants each failing for its planted rule; C-1..C-6 proofs at T014-T019; phase-end affected-plants runs). Round 2's only HIGH (EXEC-004) is resolved: the sweep-fold (82756b4) completed the surface per the pass-5 re-verification, and this round's line-by-line literal check found no remaining gap."
+    },
+    {
+      "id": "repository-drift",
+      "assessment": "checked",
+      "evidence": "Compared revisions: HEAD 9e9a682 = Andy's receipt commit; my snapshot digest e2597e36 equals the input_digest of his round-3 receipt (architecture-3.json), so the design inputs are byte-identical between his round 3 and this review (receipts and review records are excluded from input hashes - the equal digest independently confirms nothing else moved). Commits since 49bee15 touch only tasks.md, execution-contract.json, analysis-report.md and reviews/execution/* (git diff --stat, 5 files). Diff 14bf265d..HEAD outside the spec dir: only triage/076-component-co-location-atomic-design.md (+55, a design-stage artifact). Pinned base: origin/workflow/design-evidence-and-execution-review = 14bf265d (git rev-parse), unmoved; origin/main is unavailable as a local ref (snapshot upstream null) - coverage limit recorded, not consequential: the mission's base-branch tip is the pin and no other ref moves during the review."
+    }
+  ],
+  "findings": [
+    {
+      "id": "EXEC-005",
+      "severity": "LOW",
+      "route": "tasks",
+      "claim": "Independently reconfirmed after re-reading every citation: the T021 watch note (tasks.md:112) assigns T021 ownership of the readme.test.ts:62/:282 re-pins, but the assignment is not propagated to the three bookkeeping points that govern file ownership - the shared-file protocol's readme.test.ts row (tasks.md:190: owner T009-T012, other editors 'none'), execution-contract.json T021 writes (no readme.test.ts), and lane u's owned files (tasks.md:153). Deferral verdict: I AGREE with the orchestrator's deferral - the remedy is a task-local sync at the phase-4->5 boundary before T021 runs (record T021 in the protocol row as an allowed editor with the PD-1 id, add packages/elements/test/node/readme.test.ts to T021's contract writes and to lane u), with the analysis re-run the design contract requires for a tasks.md change; no gate re-runs during implementation, no spec/plan/public-contract change, PD-1/2/3 untouched. Until synced, the merge-time OC_ALLOW mechanism keeps any T021 edit owned, so the gap is bookkeeping-only and nonblocking.",
+      "evidence": "tasks.md:112 ('T021 owns those two re-pins (PD-1 id)') vs tasks.md:190 (protocol row: owner T009-T012, other editors 'none') and tasks.md:153 (lane u: repository docs, gates/README.md, packages/elements/CHANGELOG.md - no readme.test.ts); jq '.tasks[] | select(.id==\"T021\") | .writes' -> [\"packages/elements/README.md\",\"gates/README.md\",\"packages/elements/CHANGELOG.md\"] at HEAD 9e9a682; readme.test.ts:62 asserts the define fragment naming src/define.ts and :282 the overflow-region fragment naming src/overflow-region.ts (sed).",
+      "remedy": "Task-local sync at the phase-4->5 boundary before T021 runs, same frame as decision 8: propagate the :112 assignment to the protocol readme.test.ts row, T021's execution-contract writes and lane u's owned files (PD-1 id recorded), then re-run analysis per the design contract. No approved-artifact reopening required."
+    }
+  ]
+}
