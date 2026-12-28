@@ -1,0 +1,124 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "correctness",
+  "input_digest": "349eb28ee35f978ed190661711b21917f6f43041a1cb3b02a78e645f9e6f31b2",
+  "findings": [
+    {
+      "id": "PLAN-CORRECTNESS-1-001",
+      "severity": 3,
+      "title": "R-1's relayout and R-2's manifest mapping do not cover the shared and component-owned helper modules R-9 moves, whose flat dist targets are published contracts",
+      "evidence": [
+        {"code": "packages/elements/custom-elements.json (verified): module exports of dist/ocelle-workflow-canvas.js carry declaration.module dist/workflow-canvas-types.js, and the manifest references dist/icons.js, dist/form-control.js, dist/overlay.js as re-export targets"},
+        {"code": "research.md R-9: icons, form-control, overlay and 20 other modules move to src/shared/; workflow-canvas-{types,edit,graph,navigation,viewport}.ts move to their owner element directories"},
+        {"code": "probe/component-colocation-run3:packages/elements/scripts/relayout.mjs classify(): throws on any specifier resolving to src/shared/* (parts.length not 1 and not a component module) and to a component-directory file that is not index.ts/<tag>.ts — i.e. it cannot process the R-9 moves at all; and the probe branch never moved a shared module (src/overlay.ts, src/bubble.ts stay at the src root there, verified via git diff d59b3e45..probe/component-colocation-run3), so RISK-001/RISK-002 receipts prove nothing about the shared-move case"},
+        {"code": "probe packages/elements/scripts/manifest.ts shippedPath(): with isElementSource false for src/shared/icons.ts it maps to dist/shared/icons.js — the regenerated manifest would not be byte-identical to the committed one (P3)"},
+        {"code": "packages/elements/test/build/build.test.ts:53-70 (verified): the own()/outside check requires every relative specifier of a flat dist module to name a flat dist sibling — a nested dist/shared/ or a deleted dist/components/workflow-canvas-types emission turns the elements-build project red"}
+      ],
+      "claim": "As written, R-1 + R-2 + R-9 cannot hold together: tsc mirrors the nested tree, so shared modules emit to dist/shared/*.js and component-owned helpers (workflow-canvas-types.js) emit under dist/components/, while the manifest re-export targets, build.test.ts's flat-sibling assertions, spec 045's shipped-path contract and consumer type re-exports (WorkflowCanvasNode et al. via ./ocelle-workflow-canvas.js) all require those four files shipped flat at dist/<name>.js. R-1's steps (a)-(d) move only element modules and delete dist/components/, destroying the helper emission and never flattening dist/shared/. The probe slice did not exercise either case, so the passed RISK-001/RISK-002 receipts do not prove the mechanism for the modules R-9 actually moves.",
+      "remedies": [
+        "Extend R-1: the relayout step also flattens dist/shared/* and component-owned non-element emissions to dist/<name>.js before removing dist/components/, and rewrites their specifiers and declaration maps; state this in the decision text.",
+        "Extend R-2: shippedPath/sourcePath map src/shared/* and nested helper sources to the flat dist/<name>.js the manifest already names, and gates/bin/manifest.ts's sourcePath inverse covers both.",
+        "Re-run the probe slice with shared modules and workflow-canvas-types moved (before plan approval) and record receipts, or record the unproved case as an open assumption in design-assurance.json rather than a passed probe."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-002",
+      "severity": 3,
+      "title": "R-7's phase order leaves gate:manifest and the Storybook gates red mid-migration, and no phase owns the manifest-discovery, Storybook-glob or architecture-gate wiring work",
+      "evidence": [
+        {"code": "packages/elements/scripts/manifest.ts:46,297 (verified): discovery is a non-recursive src-root scan (/^ocelle-[\\w-]+\\.ts$/); the first nested element move in R-7 phase 3 is invisible to the generator, so gate:manifest regenerates an incomplete manifest and goes red — and R-2's generator/sourcePath work appears in no phase list (phase 2 names scaffold, relayout, gate skeleton, vitest patterns only)"},
+        {"code": "research.md R-7 phase 3 moves each element's 'owned tests/stories in the same phase', while phase 4 does 'Storybook glob/title/id work' — moved stories are undiscoverable under storybook/.storybook/main.ts:16's ../stories/*.stories.ts glob until phase 4, so storybook-build, visual, axe and storybook-integration go red during phase 3, contradicting R-7's 'gates stay green per phase'"},
+        {"code": "research.md R-7 phase 2 'gate skeleton with red plants (the gate fails before the migration)' vs contracts/gate-architecture.md 'the new architecture gate joins all five surfaces in one wave (R-5/R-10)': if the gates.json entry + ci.yml job land in phase 2, gate:architecture fails on the unmigrated tree (A1) and CI is red; if they land in phase 5, phase 2's red-first proof cannot run through the registry's plants job — the plan does not say which"}
+      ],
+      "claim": "The intermediate migration states are not green: the plan defers the Storybook glob to phase 4 while moving stories in phase 3, assigns the manifest-generator change (R-2) to no phase at all, and leaves the architecture gate's registry/CI wiring timing unstated, so the 'gates stay green per phase' invariant R-7 relies on cannot hold as written and the red-first plant proof has no defined execution point.",
+      "remedies": [
+        "Move the dual-layout manifest discovery (scripts/manifest.ts + gates/bin/manifest.ts sourcePath mapping) and a recursive Storybook glob covering both story locations into phase 2's scaffold (or move stories/glob/title work into the same phase as the moves).",
+        "State explicitly when gate:architecture joins gates.json/ci.yml and how the phase-2 red plants run before that (local runner vs CI), so red-first proof and green-per-phase both hold."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-003",
+      "severity": 2,
+      "title": "R-1 does not state the relayout's shipped-declaration rewrite: .ts specifier form changes to .js across every root dist declaration, pinned by build.test.ts",
+      "evidence": [
+        {"code": "probe diff packages/elements/test/build/build.test.ts:388-391: the baseline pins index.d.ts as export { OcelleAnchoredPopover } from \"./ocelle-anchored-popover.ts\"; the probe changed the expectation to \".js\" — the relayout's root pass rewrites every root dist .js AND .d.ts specifier (relayout.mjs: endsWith(\".js\") || endsWith(\".d.ts\"), classify maps ./x.ts -> ./x.js), not just the moved modules and index.js that R-1(b) names"},
+        {"code": "tsconfig.base.json:14-15 (verified): allowImportingTsExtensions + rewriteRelativeImportExtensions — emitted JS carries .js specifiers while declarations keep .ts (the baseline form); src/ is not shipped (packages/elements/package.json files field)"},
+        {"code": "research.md R-17 item 2 lists '.ts declaration specifiers' among the layout pins to migrate, but research R-1's decision text never mentions the declaration rewrite or its consumer-visible effect"}
+      ],
+      "claim": "The relayout changes shipped .d.ts content for the whole root barrel (and every root module's declarations), converting .ts specifier references — which name files the package does not ship — to .js references that resolve. P1 sanctions only 'moved modules' internal relative specifiers' content change; the plan nowhere states this global declaration rewrite, its consumer type-resolution effect, or that the build.test.ts pin migrates with it, so a published declaration-content change rides in unremarked.",
+      "remedies": [
+        "State in R-1 that the relayout rewrites all root dist .js/.d.ts relative specifiers and changes the declaration specifier form from .ts to .js; record the consumer type-resolution check (declaration targets resolve inside the packed package) and the build.test.ts pin migration in the preservation contract and the impact inventory."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-004",
+      "severity": 2,
+      "title": "A7/BarrelContract leaves the barrel surface of cross-component non-manifest exports (setContextSidebarCompact, setNavItemPresentation) undecided, and A2 plus the relayout's barrel-equality force barrels to export them",
+      "evidence": [
+        {"code": "packages/elements/src/ocelle-app-shell.ts:6,8 (verified): value-imports setContextSidebarCompact from ./ocelle-context-sidebar.ts and setNavItemPresentation from ./ocelle-nav-item.ts"},
+        {"code": "verified by grep: neither symbol appears in packages/elements/custom-elements.json nor in src/index.ts — module exports, not manifest-public surface"},
+        {"artifact": "contracts/architecture.md A2 (component imports only through the barrel) + A7 (barrel exports only public symbols: element class, public types, owned public helpers) and data-model.md BarrelContract ('nothing internal'): under A2 the barrel must export these helpers for app-shell, under 'nothing internal' it must not — the contract does not decide which label applies, and R-1's 'the barrel's surface equals the element module's' requires them exported"}
+      ],
+      "claim": "The migrated tree cannot satisfy acceptance control 1 (all rules A1-A8 hold, gate exits 0) unless the contract decides that single-owner cross-component helpers are barrel-public: an A7 implementation reading 'public' as manifest-public flags the real tree, while the relayout's barrel-equality rewrite (barrel specifier -> ./ocelle-<tag>.js) breaks at runtime if the barrel omits the symbols app-shell imports.",
+      "remedies": [
+        "Decide in contracts/architecture.md and data-model.md before implementation: either classify owned cross-component helpers as barrel-public (with the rationale and the manifest/root-barrel non-exposure noted), or restructure app-shell so it does not need them; align A7's definition and R-1's barrel-equality claim with that decision."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-005",
+      "severity": 2,
+      "title": "The impact inventory misses the Storybook integration test's title pins, which R-4's title regrouping turns red",
+      "evidence": [
+        {"code": "storybook/test/integration/elements-stories.test.ts:405 (verified): const titles = { \"ocelle-notice\": \"Elements/ocelle-notice\", \"ocelle-form-input\": \"Elements/ocelle-form-input\", \"ocelle-form-select\": \"Elements/ocelle-form-select\" }, and the suite asserts each story sits 'under the element's title' in the built index"},
+        {"code": "research.md R-15's five-file list and R-17 item 2 do not include storybook/test/integration; the probe branch left elements-stories.test.ts untouched (verified via git diff --stat d59b3e45..probe/component-colocation-run3 -- storybook/test/) because it retitled only icon/button/tooltip/copy-field, so no receipt covers this pin"}
+      ],
+      "claim": "When R-4 retitles all 45 element-titled stories to <Layer>/<tag>, the pinned Elements/<tag> titles in elements-stories.test.ts fail; the plan's migration-impact inventory (FR-025, R-10, R-15, R-17) does not name this file, so the tasks phase would inherit an unlisted red test in the R-4 wave.",
+      "remedies": [
+        "Add storybook/test/integration/elements-stories.test.ts (title pins) to the R-15/R-17 pin-migration family and to the design-assurance impact inventory; migrate the pins in the same wave as the R-4 retitle."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-006",
+      "severity": 2,
+      "title": "FR-004's co-location of single-owner scenario bodies is deferred to the mission, while the component-directory contract says such modules move and A1's owned set does not exempt them",
+      "evidence": [
+        {"artifact": "spec.md FR-004: element-owned tests, scenario bodies, helpers, fixtures and stories MUST be co-located where they have a single clear owner; research.md R-14: single-owner scenario bodies (test/scenarios/copy-field.ts, icon-set.ts) import test-only modules that escape rootDir src, so moving them breaks tsc (TS6059) and 'the mission must resolve this ... before the tasks phase finalizes the inventory'"},
+        {"artifact": "contracts/component-directory.md ownership rules: 'A module with exactly one element owner moves into that element's directory (R-9)' — the two scenario bodies have exactly one element owner; contracts/architecture.md A1's owned set (styles, co-located tests, owned stories, owned helpers) does not name scenario bodies either way"}
+      ],
+      "claim": "A design decision (restructure the bodies' imports so they can move, or classify them as package-level test infrastructure with documented ownership and an explicit A1 exemption) is left open at plan time although the tasks phase and the gate's rules both depend on it; as written the contract and FR-004 point one way and R-14's probe outcome the other.",
+      "remedies": [
+        "Decide in the plan and record in data-model.md/contracts: either the two bodies' test-only imports are restructured so they co-locate, or scenario bodies are declared package-level test infrastructure in A1's terms with ownership documented, and FR-004's reading is amended to match."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-007",
+      "severity": 2,
+      "title": "The plan tree's 'tsconfig.json unchanged' and R-3's 'linters match unchanged' contradict the config edits R-13 and the probe require, and R-13 misattributes which tsconfig the typecheck gate needs fixed",
+      "evidence": [
+        {"code": "probe branch diff (verified): packages/elements/tsconfig.json gains exclude [src/components/**/*.test.ts, src/components/**/*.stories.ts]; root tsconfig.json gains exclude packages/elements/src/**/*.stories.ts; eslint.config.ts gains ignore packages/elements/src/**/*.stories.ts"},
+        {"code": "gates/gates.json typecheck scope (verified): 'repository TypeScript (FR-028), through the root tsconfig.json include and exclude' — the exclusion that keeps gate:typecheck green for co-located stories (which import @storybook/html-vite, unresolvable under pnpm no-hoist) is the root tsconfig's, while R-13 attributes the exclusions to 'the package tsconfig' only"},
+        {"artifact": "plan.md Source Code tree: 'tsconfig.json # unchanged (rootDir src, outDir dist)'; research R-3: eslint/stylelint/test-lint 'already match co-located files unchanged'"}
+      ],
+      "claim": "The plan's structure section tells the tasks phase that three configuration files stay untouched when the migration cannot build or typecheck without editing them (emit-excluding tests/stories in the package tsconfig, story exclusion in the root tsconfig that gate:typecheck actually uses, and the eslint ignore for stories); R-13's attribution to the package tsconfig alone would leave gate:typecheck red on the migrated tree.",
+      "remedies": [
+        "Correct the plan tree and R-3/R-13 to list all three config edits with their owners and the R-13 type-aware-coverage trade-off attached to each, and name the root tsconfig as the one gate:typecheck reads."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-008",
+      "severity": 1,
+      "title": "Record counts double-count touch tests and over-count scenario bodies",
+      "evidence": [
+        {"code": "executed at HEAD: ls packages/elements/test/*.test.ts | wc -l = 175, which already includes the 7 *.touch.test.ts (ls test/*.touch.test.ts | wc -l = 7); ls packages/elements/test/scenarios/*.ts | wc -l = 63, of which driver.ts, driver-additions.ts, driver-commands.ts, driver-recorders.ts are harness — 59 scenario bodies"},
+        {"artifact": "design-assurance.json discovery: '175 top-level element tests + 7 *.touch.test.ts' (double-counts the 7); research.md baseline facts and plan.md Scale: '63 test/scenarios/*.ts bodies' / '63 scenario bodies' (counts the 4 driver files as bodies)"}
+      ],
+      "claim": "Factual slips in the records: the design-assurance discovery sums to 182 top-level tests where the tree holds 175 (168 in-process + 7 touch), and the scenario-body count includes four harness files; no design decision rests on these numbers, but the inventory baseline the tasks phase reconciles against should be exact.",
+      "remedies": [
+        "Correct design-assurance.json discovery to '168 in-process + 7 touch' and research/plan to '59 scenario bodies + 4 driver harness files'."
+      ]
+    }
+  ]
+}
