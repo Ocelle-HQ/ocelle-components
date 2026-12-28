@@ -269,17 +269,28 @@ Probe finding: five files name old flat element paths and go red when elements m
 files are part of the migration's living-guidance scope (R-10); the probe applies the minimal updates so its CI
 is interpretable.
 
-### R-17 — Moved tests' fixture imports cross the src/test boundary; the slice must resolve them
+### R-17 — Co-located tests change three toolchain contexts; the migration must handle all three
 
-Probe finding (CI on `probe/component-colocation-run3`): a moved in-process test (`button.test.ts`) importing a
-shared fixture (`test/fixtures/shadow-controls.ts`, also used by non-moved tests) via the rewritten relative
-path resolves on the filesystem but breaks module resolution for the unit-test shards, the mutation gate and
-the plants job ("Cannot find module or type declarations for side-effect import") — the moved test now sits
-under `src/` (excluded from the package tsconfig; Stryker/vitest resolution contexts differ from the root
-typecheck context). The mission's R-3/R-9 must give moved tests a resolution strategy: co-locate a fixture
-when the element is its only consumer, keep shared fixtures in `test/` and import them through a context the
-toolchain covers, or extend the coverage deliberately — decided per fixture in the inventory, proven by green
-unit/mutation/plants jobs before the plan gate.
+Probe finding (corrected by evidence after CI on `probe/component-colocation-run3`, heads 0bebdd6/34ce99c):
+the red jobs had three distinct causes, none of them a resolution failure in the real repo (Typecheck and the
+vitest shards' moved tests pass):
+
+1. **Plant trees copy `src/` but not `test/`** (`gates/lib/plant-repo.ts`): a moved in-process test's imports
+   of shared harness (`test/fixtures/*`, `test/in-process.ts`, `test/scenarios/*`) dangle inside plant trees;
+   TS 6.0.3's default `noUncheckedSideEffectImports` surfaces the side-effect import as TS2882 in Stryker's
+   typescript-checker dry run, and vitest fails to load the file in the plant tree. The probe's fix excludes
+   `src/components/**/*.test.ts` from the plant copy (stories stay); the mission's architecture-gate plants
+   (repo-tree form) inherit the same rule.
+2. **Tests pin the old layout**: gate/unit tests asserting flat source paths, flat host/module entries, `.ts`
+   declaration specifiers, the stories glob and the touch-glob filter must be migrated to the shipped reality
+   in the same wave as the moves (R-10/R-15 family).
+3. **Historical selectors stay pinned**: the mutation shadow/CLI sample selectors are validated against pinned
+   historical commits whose diffs carry pre-move paths — they must keep the old paths (a probe-side
+   "modernization" of them broke 79 tests and was reverted with comments).
+
+The mission inventory records, per moved test: its plant-tree treatment (excluded from plant copies), its
+layout pins to migrate, and — for shared fixtures — that they stay in `test/` (co-locating a shared fixture
+fails the ownership condition and the dangling-harness problem regardless).
 
 ### R-16 — RISK-005 splits: expressibility is a design probe; plant firing is implementation evidence
 
