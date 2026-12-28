@@ -380,6 +380,17 @@ export class Grand extends LitElement {
     });
     expect(nth(declaration(await generate(dir)).members, 0, "member").type).toEqual({ text: '"close" | "menu" | undefined' });
   });
+
+  // R-1, R-9: nested discovery names directories — a file sitting directly under a layer directory is not an element
+  // source, even when its name matches the element pattern (the tag scan's isDirectory guard, 065's re-probe slice).
+  it("ignores a file directly under a layer directory, even when its name matches the element pattern", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-alpha.ts": element("ocelle-alpha"),
+      "packages/elements/src/components/atoms/ocelle-stray": "",
+    });
+    const manifest = await generate(dir);
+    expect((manifest.modules as Json[]).map((module) => module.path)).toEqual(["dist/ocelle-alpha.js"]);
+  });
 });
 
 /**
@@ -2011,6 +2022,8 @@ describe("shippedPath(reference, from, exists)", () => {
     { label: "a nested path whose segment is not the stem", reference: "src/components/a/b/ocelle-a.ts", from: "src/a.ts", source: "src/components/a/b/ocelle-a.ts", shipped: "dist/components/a/b/ocelle-a.js" },
     { label: "../../../shared/icons.ts from a component dir", reference: "../../../shared/icons.ts", from: "src/components/atoms/ocelle-icon/ocelle-icon.ts", source: "src/shared/icons.ts", shipped: "dist/icons.js" },
     { label: "./spinner.ts from a component dir, an owned helper", reference: "./spinner.ts", from: "src/components/atoms/ocelle-button/ocelle-button.ts", source: "src/components/atoms/ocelle-button/spinner.ts", shipped: "dist/spinner.js" },
+    { label: "a component dir whose name merely contains the tag pattern", reference: "src/components/atoms/xocelle-a/ocelle-a.ts", from: "src/a.ts", source: "src/components/atoms/xocelle-a/ocelle-a.ts", shipped: "dist/components/atoms/xocelle-a/ocelle-a.js" },
+    { label: "a component dir with trailing junk the anchors reject", reference: "src/components/atoms/ocelle-a.x/ocelle-a.x.ts", from: "src/a.ts", source: "src/components/atoms/ocelle-a.x/ocelle-a.x.ts", shipped: "dist/components/atoms/ocelle-a.x/ocelle-a.x.js" },
   ])("maps $label to $shipped when $source exists", ({ reference, from, source, shipped }) => {
     const { exists, calls } = recording([source]);
     expect(outcome(() => shippedPath(reference, from, exists))).toBe(shipped);
