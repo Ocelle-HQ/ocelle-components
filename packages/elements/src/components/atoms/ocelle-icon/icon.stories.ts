@@ -6,7 +6,7 @@
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "./index.ts";
 import "../ocelle-button/index.ts";
-import type { IconName } from "../../../icons.ts";
+import type { IconName } from "../../../shared/icons.ts";
 
 // The id is the Storybook-10 auto id of the former `Elements/ocelle-icon` title, pinned so the baselines, the gates
 // and the integration tests keep their ids (065 probe RISK-003).

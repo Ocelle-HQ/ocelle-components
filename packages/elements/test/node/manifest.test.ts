@@ -226,7 +226,7 @@ describe("normalise(raw, names): standard attributes (012 research.md R-15; task
   });
 });
 
-describe("iconNames(text of src/icons.ts)", () => {
+describe("iconNames(text of src/shared/icons.ts)", () => {
   it.each([
     { label: "a union, after other statements", text: 'export type Other = "x" | "y";\nexport type IconName = "close" | "menu";\n', names: ["close", "menu"] },
     { label: "one name", text: 'export type IconName = "close";\n', names: ["close"] },
@@ -368,9 +368,17 @@ export class Grand extends LitElement {
     await expect(generate(dir)).rejects.toThrow("superclass source escapes src/: ../outside.ts");
   });
 
-  it("leaves IconName unexpanded without src/icons.ts", async () => {
+  it("leaves IconName unexpanded without src/shared/icons.ts", async () => {
     const dir = root({ "packages/elements/src/ocelle-alpha.ts": element("ocelle-alpha") });
     expect(nth(declaration(await generate(dir)).members, 0, "member").type).toEqual({ text: "IconName | undefined" });
+  });
+
+  it("expands IconName from src/shared/icons.ts, the shared module's home since the probe's shared-module move", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-alpha.ts": element("ocelle-alpha"),
+      "packages/elements/src/shared/icons.ts": 'export type IconName = "close" | "menu";\n',
+    });
+    expect(nth(declaration(await generate(dir)).members, 0, "member").type).toEqual({ text: '"close" | "menu" | undefined' });
   });
 });
 
@@ -2001,6 +2009,8 @@ describe("shippedPath(reference, from, exists)", () => {
     { label: "../icons.ts from src/sub/a.ts with a .js ending", reference: "../icons.js", from: "src/sub/a.ts", source: "src/icons.ts", shipped: "dist/icons.js" },
     { label: "a four-segment path outside components/", reference: "src/x/y/ocelle-a/ocelle-a.ts", from: "src/a.ts", source: "src/x/y/ocelle-a/ocelle-a.ts", shipped: "dist/x/y/ocelle-a/ocelle-a.js" },
     { label: "a nested path whose segment is not the stem", reference: "src/components/a/b/ocelle-a.ts", from: "src/a.ts", source: "src/components/a/b/ocelle-a.ts", shipped: "dist/components/a/b/ocelle-a.js" },
+    { label: "../../../shared/icons.ts from a component dir", reference: "../../../shared/icons.ts", from: "src/components/atoms/ocelle-icon/ocelle-icon.ts", source: "src/shared/icons.ts", shipped: "dist/icons.js" },
+    { label: "./spinner.ts from a component dir, an owned helper", reference: "./spinner.ts", from: "src/components/atoms/ocelle-button/ocelle-button.ts", source: "src/components/atoms/ocelle-button/spinner.ts", shipped: "dist/spinner.js" },
   ])("maps $label to $shipped when $source exists", ({ reference, from, source, shipped }) => {
     const { exists, calls } = recording([source]);
     expect(outcome(() => shippedPath(reference, from, exists))).toBe(shipped);

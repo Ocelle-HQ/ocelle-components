@@ -8,7 +8,7 @@
 // attribute or event, its metadata and origin come from the nearest declaration.
 // Every element declaration states its slots, events, CSS parts and CSS custom
 // properties, empty when it has none (FR-007); `IconName` in a type is expanded to the union of the icon names, read
-// from the `IconName` type of src/icons.ts (US1-11); modules are ordered by path, by code point; members and attributes
+// from the `IconName` type of src/shared/icons.ts (US1-11); modules are ordered by path, by code point; members and attributes
 // that are not public are dropped, and so are the observed `aria-label`, `role`, `hidden`, `form`, `aria-invalid`,
 // `aria-required`, `aria-disabled` and `aria-description` attributes, standard attributes and not members (FR-034;
 // specs/010-feedback-forms FR-034), unless the element declares one with a description (012 research.md R-15: the
@@ -49,7 +49,7 @@ const element = /^ocelle-[\w-]+\.ts$/;
 /** Attributes every element may observe that are standard attributes, not its members (FR-034). */
 const standardAttributes = new Set(["aria-label", "role", "hidden", "form", "aria-invalid", "aria-required", "aria-disabled", "aria-description"]);
 const memberLists = ["slots", "events", "cssParts", "cssProperties"] as const;
-const iconsFile = "icons.ts";
+const iconsFile = "shared/icons.ts";
 const manifestFile = "packages/elements/custom-elements.json";
 
 function isObject(value: unknown): value is Json {
@@ -129,7 +129,8 @@ function isElementSource(source: string): boolean {
  * `/` and any other path against the package root (the analyzer writes `src/p.ts`, `/src/p.ts` and `./p.ts`, and the stripped
  * `p.ts` of `export * from "../p.ts"`); a normalised `src/<p>.js` is read as `src/<p>.ts`. Then, each with its own message
  * and `exists` asked only after the first two: not under `src/`, not a `.ts` source, and a source that does not exist throw.
- * An element module, in either layout, ships at the flat `dist/<tag>.js`.
+ * An element module, in either layout, ships at the flat `dist/<tag>.js`; a src/shared/ module and a component-owned
+ * helper or styles module also ship flat, at `dist/<name>.js`, whatever their source directory (065 R-1, R-9).
  */
 export function shippedPath(reference: string, from: string, exists: (source: string) => boolean): string {
   const resolved = /^\.{1,2}\//.test(reference) ? posix.join(posix.dirname(from), reference) : posix.normalize(reference.replace(/^\/+/, ""));
@@ -138,6 +139,10 @@ export function shippedPath(reference: string, from: string, exists: (source: st
   if (!source.endsWith(".ts")) throw new Error(`${from}: reference "${reference}" is not a .ts source`);
   if (!exists(source)) throw new Error(`${from}: reference "${reference}" names ${source}, which does not exist`);
   if (isElementSource(source)) return `dist/${posix.basename(source, ".ts")}.js`;
+  const parts = source.slice("src/".length).split("/");
+  const shared = parts[0] === "shared" && parts.length === 2;
+  const componentOwned = parts.length === 4 && parts[0] === "components" && /^ocelle-[\w-]+$/.test(parts[2]);
+  if (shared || componentOwned) return `dist/${posix.basename(source, ".ts")}.js`;
   return `dist/${source.slice("src/".length, -".ts".length)}.js`;
 }
 
@@ -210,7 +215,7 @@ export function normalise(raw: Manifest, names: readonly string[], exists: (sour
 }
 
 /**
- * The string literals of the `IconName` type alias in the text of src/icons.ts, in order (a union of them, or one);
+ * The string literals of the `IconName` type alias in the text of src/shared/icons.ts, in order (a union of them, or one);
  * none without the alias.
  */
 export function iconNames(text: string): string[] {

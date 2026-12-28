@@ -9,7 +9,7 @@ import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { axeContext, ruleMeta, ruleOptions } from "../../../gates/lib/axe-rules.ts";
 import type { AxeRule } from "../../../gates/lib/axe-rules.ts";
-import { iconOf } from "../../../packages/elements/src/icons.ts";
+import { iconOf } from "../../../packages/elements/src/shared/icons.ts";
 import { readScrollWidth, readTextBoxes } from "../../../packages/elements/test/commands.ts";
 
 // The element stories in the built Storybook (005 US1 scenario 13, FR-019; research.md R-14; analysis G4 and L14;

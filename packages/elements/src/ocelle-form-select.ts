@@ -8,7 +8,7 @@
 // `selected` or else the first enabled one; once dirty it keeps the chosen value while an option has it, and otherwise
 // falls back to the first enabled option, without an event. A host `value` attribute is ignored. Each committed change
 // dispatches `ocelle-form-select-change` with `{ value }`. The open-list indicator is the set's `chevron-down`, drawn by
-// src/icon-svg.ts from the data of src/icons.ts at the inline end, with `pointer-events: none`. Each rule a test plant
+// src/icon-svg.ts from the data of src/shared/icons.ts at the inline end, with `pointer-events: none`. Each rule a test plant
 // changes is a protected member (data-model.md § Plant seams). Importing this module defines `ocelle-form-select` and no
 // other element.
 import { css, html, nothing } from "lit";
@@ -17,7 +17,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { define } from "./define.ts";
 import { FormControl } from "./form-control.ts";
 import { iconSvg } from "./icon-svg.ts";
-import { icons } from "./icons.ts";
+import { icons } from "./shared/icons.ts";
 
 /** A copy of the light-DOM option or option group `child` for the native select, without its ids, which could collide with the shadow root's. */
 function mirror(child: Element): Element {

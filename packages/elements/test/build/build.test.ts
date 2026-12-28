@@ -100,7 +100,9 @@ describe("the module build (dist/*.js)", () => {
     });
   });
 
-  it("dist/ocelle-button.js imports lit, the registration helper and the internal control and slot modules, but neither the package root nor another element (012 tasks.md T020)", () => {
+  // 065 RISK-009: the component-owned styles module ships flat beside the element (dist/ocelle-button.styles.js, a
+  // sanctioned addition to the packed file set), so the element imports its own styles module and no other element.
+  it("dist/ocelle-button.js imports lit, the registration helper, the internal control and slot modules and its own styles module, but neither the package root nor another element (012 tasks.md T020)", () => {
     const imported = specifiers(existsSync(join(dist, "ocelle-button.js")) ? readFileSync(join(dist, "ocelle-button.js"), "utf8") : "");
     expect({
       lit: imported.includes("lit"),
@@ -108,8 +110,9 @@ describe("the module build (dist/*.js)", () => {
       control: imported.includes("./control.js"),
       iconSlot: imported.includes("./icon-slot.js"),
       root: imported.includes("./index.js"),
-      elements: imported.filter((specifier) => specifier.startsWith("./ocelle-")),
-    }).toEqual({ lit: true, define: true, control: true, iconSlot: true, root: false, elements: [] });
+      styles: imported.includes("./ocelle-button.styles.js"),
+      elements: imported.filter((specifier) => specifier.startsWith("./ocelle-") && !specifier.endsWith(".styles.js")),
+    }).toEqual({ lit: true, define: true, control: true, iconSlot: true, root: false, styles: true, elements: [] });
   });
 
   it("dist/ocelle-action-row.js imports lit, the registration helper and the internal control and slot modules, but neither the package root nor another element (012 tasks.md T053)", () => {

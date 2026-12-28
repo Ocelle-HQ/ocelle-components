@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { controlStyles, resolveIds } from "./control.ts";
 import { define } from "./define.ts";
 import { iconSvg } from "./icon-svg.ts";
-import { iconOf } from "./icons.ts";
+import { iconOf } from "./shared/icons.ts";
 
 const hostContext = ["aria-label", "aria-labelledby", "aria-describedby", "aria-current"];
 

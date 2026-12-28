@@ -7,11 +7,11 @@
 import { LitElement, css, nothing } from "lit";
 import { define } from "../../../define.ts";
 import { iconSvg } from "../../../icon-svg.ts";
-import { iconOf } from "../../../icons.ts";
-import type { IconName } from "../../../icons.ts";
+import { iconOf } from "../../../shared/icons.ts";
+import type { IconName } from "../../../shared/icons.ts";
 import { accessibleName, expose } from "../../../naming.ts";
 
-export type { IconName } from "../../../icons.ts";
+export type { IconName } from "../../../shared/icons.ts";
 
 /**
  * An icon of the set, inline SVG in `currentColor` at the `--ocelle-icon-size` token, decorative unless labelled.
