@@ -84,7 +84,8 @@ for(const marked of [false,true])test("native git fixture: evidence-only commits
     git("init","-q");git("config","user.name","Fixture");git("config","user.email","fixture@example.invalid");
     write(path+"/spec.md","# Spec\n");write(path+"/plan.md","# Plan\n");
     write(path+"/tasks.md","## Phase 1: Setup\n- [ ] T001 prove\n");
-    write(path+"/execution-contract.json",JSON.stringify({schema:"ocelle-execution-contract/v1",tasks:[{id:"T001",phase:1}],...(marked?{architectureReview:"required"}:{})}));
+    write(path+"/execution-contract.json",JSON.stringify({schema:"ocelle-execution-contract/v1",tasks:[{id:"T001",phase:1}],...(marked?{architectureReview:"required",assuranceTasks:[]}:{})}));
+    if(marked){write(path+"/design-assurance.json","{}");write(path+"/contracts/probe-evidence/probe.txt","fixture");}
     write(".specify/extensions/story/story-config.yml",'plants_command: "plants"\n');
     const base=commit("design");
     write(review+"/base.sha",base+"\n");write(path+"/tasks.md","## Phase 1: Setup\n- [X] T001 prove\n");
@@ -100,6 +101,15 @@ for(const marked of [false,true])test("native git fixture: evidence-only commits
     if(marked){assert.match(run("require-all").stderr,/architecture review/);write(review+"/architecture-1.json",architecture);commit("independent specialist receipt");}
     const result=run("require-all");
     assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(run("units").stdout),[]);
+    if(marked){
+      const reviewed=git("rev-parse","HEAD");
+      write(path+"/design-assurance.json","{\"changed\":true}");commit("assurance drift");
+      assert.match(run("require-all").stderr,/approved design drift: design-assurance/);
+      git("reset","--hard",reviewed);
+      write(path+"/contracts/probe-evidence/probe.txt","changed");commit("probe drift");
+      assert.match(run("require-all").stderr,/approved design drift: probe evidence/);
+      git("reset","--hard",reviewed);
+    }
     write("src.txt","unreviewed change\n");commit("unreviewed");
     assert.equal(run("require-all").status,2);
     write(path+"/tasks.md","## Phase 1: Setup\n- [X] T001 changed scope\n");commit("scope drift");

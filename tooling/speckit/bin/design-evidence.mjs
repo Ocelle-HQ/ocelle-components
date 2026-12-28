@@ -6,6 +6,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "
 import { resolve, relative, sep } from "node:path";
 import { analysis, specCheck, planRound, executionContract, executionReview, header, planLenses } from "./design-evidence-core.mjs";
 
+import { planAssurance, assuranceTasks, regressionReview } from "./design-assurance.mjs";
 import { architectureRequired, architectureReview } from "./architecture-evidence.mjs";
 
 const MAX = 64 * 1024 * 1024;
@@ -95,9 +96,19 @@ function analysisStatus() {
   const file=pathOf("analysis-report.md"), result=analysis(read(file),snapshot("tasks"));
   return {...result,file};
 }
+function assuranceStatus(final=false) {
+  const file=pathOf("design-assurance.json"), status=planAssurance(json(file));
+  git("merge-base","--is-ancestor",status.base,"HEAD");
+  if(final){
+    must(treeEntries().some(e=>e.path===file&&e.regular),"design assurance must be committed as a regular file");
+    must(status.ready,"design assurance has unproved high-risk assumptions: "+status.pending.join(", "));
+  }
+  return {...status,file};
+}
 function contractStatus() {
-  const file=pathOf("execution-contract.json");
-  return {...executionContract(json(file),read(pathOf("spec.md")),read(pathOf("tasks.md"))),file};
+  const file=pathOf("execution-contract.json"), contract=json(file);
+  const result=executionContract(contract,read(pathOf("spec.md")),read(pathOf("tasks.md")));
+  return {...result,assurance:assuranceTasks(assuranceStatus(true),contract),file};
 }
 function specStatus() {
   const dir=pathOf("reviews/spec"), k=latest(dir,"check-",".md");
@@ -135,7 +146,10 @@ function planStatus(final=false) {
     accept={round:Number(a.round),accepted_verify:Number(a.accepted_verify),accepted_by:a.accepted_by,input_digest:a.input_digest};
   }
   const status=planRound({...r,current,verifyNumber,verify,accept});
-  if(final)must(status.ready,"plan review is not ready: incomplete, stale, unresolved or undecided evidence");
+  if(final){
+    must(status.ready,"plan review is not ready: incomplete, stale, unresolved or undecided evidence");
+    assuranceStatus(true);
+  }
   return {...status,dir:r.dir,input_digest:current.digest,refute_digest:r.refute_digest};
 }
 function executionStatus(final=false) {
@@ -146,10 +160,14 @@ function executionStatus(final=false) {
   const architectureFile=dir+"/architecture-"+k+".json";
   const architecture=architectureReview(read(architectureFile),{stage:"execution",round:k,input_digest:current.digest});
   must(latest(dir,"architecture-",".json")===k,"architecture and execution review rounds disagree");
+  const regressionFile=dir+"/regression-"+k+".json";
+  const regression=regressionReview(json(regressionFile),current,k);
+  must(latest(dir,"regression-",".json")===k,"regression and execution review rounds disagree");
   const status={...result,check:k,file,contract,analysis:a,architecture:{...architecture,file:architectureFile},
-    blocking:result.blocking+a.critical+a.high+architecture.blocking,
-    operator_required:result.operator_required+architecture.operator_required,
-    ready:result.ready&&a.critical===0&&a.high===0&&architecture.ready};
+    regression:{...regression,file:regressionFile},
+    blocking:result.blocking+a.critical+a.high+architecture.blocking+regression.blocking,
+    operator_required:result.operator_required+architecture.operator_required+regression.operator_required,
+    ready:result.ready&&a.critical===0&&a.high===0&&architecture.ready&&regression.ready};
   if(final){
     planStatus(true);
     must(status.ready,"execution design is not ready: resolve critical/high findings and operator decisions; regenerate and re-review");
@@ -160,6 +178,7 @@ function main() {
   switch(mode){
     case "snapshot": return snapshot(argument);
     case "contract": return contractStatus();
+    case "assurance": return assuranceStatus(argument==="--final");
     case "spec-status": return specStatus();
     case "analysis-status": return analysisStatus();
     case "round-input": {
@@ -179,6 +198,12 @@ function main() {
       const reused=existsSync(resolve(root,file));
       if(reused)architectureReview(read(file),{stage:"execution",round,input_digest:current.digest});
       return {stage:"execution",round,head:current.head,input_digest:current.digest,file,reused};
+    }
+    case "regression-input": {
+      const current=snapshot("execution"), dir=pathOf("reviews/execution"), round=latest(dir,"check-",".json")+1;
+      const file=dir+"/regression-"+round+".json", reused=existsSync(resolve(root,file));
+      if(reused)regressionReview(json(file),current,round);
+      return {round,head:current.head,input_digest:current.digest,file,reused};
     }
     case "execution-status": return executionStatus(argument==="--final");
     case "entry": {

@@ -6,6 +6,9 @@ import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
+import { sampleAssurance } from "./design-assurance-fixture.mjs";
+import { REGRESSION_TOPICS } from "../bin/design-assurance.mjs";
+
 const cli = fileURLToPath(new URL("../bin/design-evidence.mjs",import.meta.url));
 test("design evidence survives record commits, rejects missing/stale records and observes upstream drift", () => {
   const root=realpathSync(mkdtempSync(join(tmpdir(),"ocelle-design-evidence-")));
@@ -26,13 +29,29 @@ test("design evidence survives record commits, rejects missing/stale records and
     put("spec.md","- **FR-001**: Preserve the public format.\n- **SC-001**: The entry works.\n");
     put("plan.md","## Design\nPreserve the public entry.\n");
     commit("fixture design");
-    git("update-ref","refs/remotes/origin/main",git("rev-parse","HEAD"));
+    const base=git("rev-parse","HEAD");
+    const guard=fileURLToPath(new URL("../bin/scope-check.sh",import.meta.url));
+    const scope=(role,from)=>spawnSync("bash",[guard,role,from],{cwd:root,encoding:"utf8"});
+    git("update-ref","refs/remotes/origin/main",base);
     assert.match(run("spec-status",undefined,false),/no spec check/);
     const s=run("snapshot","spec");
     put("reviews/spec/check-1.md","---\ncheck: 1\nverdict: clean\ninput_digest: "+s.digest+"\n---\n\n| ID | Severity | Where | Finding | Fix |\n|----|----|----|----|----|\n");
     commit("spec review");
     assert.equal(run("spec-status").verdict,"clean");
 
+    assert.match(run("assurance","--final",false),/missing evidence/);
+    const assurance=sampleAssurance(base);
+    assurance.assumptions=[{id:"RISK-001",risk:"high",claim:"fixture",source:"source.txt",rationale:"fixture",
+      probe:{status:"pending",command:"fixture",expected:"fixture",reason:"not proved"}}];
+    const beforeAssurance=git("rev-parse","HEAD");
+    json("design-assurance.json",assurance);commit("pending assurance");
+    assert.equal(scope("assurance-prepare",beforeAssurance).status,0);
+    assert.equal(scope("design-regression",beforeAssurance).status,1);
+    assert.match(run("assurance","--final",false),/unproved high-risk/);
+    assurance.assumptions[0].probe={status:"passed",mode:"local",base,head:base,command:"fixture",
+      expected:"fixture",observed:"fixture",exit:0,toolchain:"fixture",evidence:"fixture",isolation:"fixture"};
+    json("design-assurance.json",assurance);commit("verified assurance");
+    assert.equal(run("assurance","--final").ready,true);
     const p=run("snapshot","plan"),round="reviews/plan/round-1/";
     json(round+"input.json",p);put(round+"base.sha",p.head+"\n");commit("open round");
     const names=["correctness","a11y-security","testability","fresh","architecture"];
@@ -47,7 +66,9 @@ test("design evidence survives record commits, rejects missing/stale records and
     assert.equal(run("plan-status","--final").ready,true);
 
     put("tasks.md","## Phase 1: Setup\n- [ ] T001 Prepare adapter\n## Phase 2: Work\n- [ ] T002 Relocate module\n");
-    const contract={schema:"ocelle-execution-contract/v1",architectureReview:"required",initialFacts:["old-entry"],tasks:[
+    const contract={schema:"ocelle-execution-contract/v1",architectureReview:"required",
+      assuranceTasks:[{id:"INV-001",owner:"T001",verify:["T002"]},{id:"IMP-001",owner:"T001",verify:["T002"]}],
+      initialFacts:["old-entry"],tasks:[
       {id:"T001",phase:1,dependsOn:[],requires:["old-entry"],establishes:["adapter"],invalidates:[],covers:["FR-001"],writes:["src/adapter.js"]},
       {id:"T002",phase:2,dependsOn:["T001"],requires:["adapter"],establishes:["new-location"],invalidates:[],covers:["SC-001"],writes:["src/module.js"]}
     ],checkpoints:[
@@ -69,12 +90,23 @@ test("design evidence survives record commits, rejects missing/stale records and
       input_digest:e.digest,head:e.head,topics:["boundaries","compatibility","sequencing","graph-and-inventory","enforcement","integration"].map(id=>({id,assessment:"checked",evidence:"Synthetic control; not production evidence."})),
       findings:[{id:"ARCH-001",severity:"blocking",route:"remediate",claim:"Bad boundary",evidence:"fixture",remedy:"Correct it"}]};
     json("reviews/execution/architecture-1.json",arch);commit("blocking architecture evidence");
-    assert.equal(run("execution-status").blocking,1);
+    assert.match(run("execution-status","--final",false),/regression-1.json/);
+    const reg={schema:"ocelle-design-regression/v1",reviewer:"reviewer-renata",complete:true,round:1,
+      head:e.head,input_digest:e.digest,topics:REGRESSION_TOPICS.map(id=>({id,assessment:"checked",evidence:"Synthetic control"})),
+      findings:[{id:"REG-001",severity:"HIGH",route:"tasks",claim:"fixture",evidence:"fixture",remedy:"fixture"}]};
+    json("reviews/execution/regression-1.json",reg);commit("blocking regression evidence");
+    assert.equal(run("execution-status").blocking,2);
     assert.match(run("execution-status","--final",false),/not ready/);
     // A subsequent pass independently rechecks both reports, preserving the previous record.
     const next=run("architecture-input");assert.equal(next.round,2);assert.equal(next.reused,false);
     json("reviews/execution/architecture-2.json",{...arch,round:2,findings:[]});commit("clean architecture evidence");
     assert.equal(run("architecture-input").reused,true);
+    const rp=run("regression-input");assert.equal(rp.round,2);assert.equal(rp.reused,false);
+    const beforeRegression=git("rev-parse","HEAD");
+    json("reviews/execution/regression-2.json",{...reg,round:2,findings:[]});commit("clean regression evidence");
+    assert.equal(scope("design-regression",beforeRegression).status,0);
+    assert.equal(scope("execution-review",beforeRegression).status,1);
+    assert.equal(run("regression-input").reused,true);
     const prior=JSON.parse(execFileSync("git",["show","HEAD:"+feature+"/reviews/execution/check-1.json"],{cwd:root,encoding:"utf8"}));
     json("reviews/execution/check-2.json",prior);commit("second independent review");
     assert.equal(run("execution-status","--final").ready,true);

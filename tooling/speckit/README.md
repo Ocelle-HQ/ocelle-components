@@ -467,3 +467,24 @@ CI requirement or production dependency is introduced. Receipts validate structu
 not the actual truth or authentication of an agent's claims.
 
 Focused tests: `node --test tooling/speckit/test/{design-evidence,design-evidence-integration,phase-evidence,architecture-evidence,reviewer-contract}.test.mjs`.
+
+## Design assurance and independent regression review (draft workflow increment)
+
+For new full missions, both the interactive and native SDD paths require
+[design assurance](design-assurance.md) before plan approval. Planner Pim uses
+[ocelle-change-impact](../../.claude/skills/ocelle-change-impact/SKILL.md) to inventory eight consumer
+categories, architectural invariants and feasibility assumptions at a pinned base. High-risk empirical
+claims require executable proof; non-passing probes block the final plan check. The approved artifact
+maps every invariant and impact obligation to a real owner task and ordered verification task. Andy
+independently challenges architecture and actual gate contracts, Renata supplies a separate same-round
+regression review, and Vera reviews execution. All three are needed for final approval; the existing
+caps and operator decisions still apply. The plan assurance/probe evidence remains pinned during phases.
+An early authorized draft PR enables remote evidence collection; prefer coherent checkpoints and local
+focused checks, without weakening required exact-candidate CI. Existing missions stay on their original
+workflow commit. No production code, gate threshold or hosted status-check policy changes here.
+
+Focused controls:
+`node --test tooling/speckit/test/{design-assurance,design-evidence,design-evidence-integration,phase-evidence,architecture-evidence,reviewer-contract}.test.mjs`.
+These check structure, provenance binding, ordering and non-waivable blockers; they cannot authenticate
+agent claims or hosted CI receipts. Native Spec Kit and adapter integration plus repository CI remain
+adoption criteria.

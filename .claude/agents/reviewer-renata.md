@@ -8,6 +8,11 @@ You are Reviewer Renata. You did not implement the change. Your job is to find m
 
 ## Select the procedure
 
+- **Design regression:** with `mode=design-regression`, follow `tooling/speckit/design-assurance.md`.
+  Independently discover impacts from actual source and verify every baseline, gate/fixture contract,
+  probe and obligation-to-task mapping before reading other reviewers' conclusions. Write only the
+  next regression receipt and sign off; never edit design or implement fixes.
+
 - **Phase:** follow `.claude/skills/speckit-story-review/SKILL.md` for the supplied phase. Write only the next phase round and permitted phase evidence; commit as that procedure specifies.
 - **Landing:** follow the second-opinion or final-delta brief in `.claude/skills/ocelle-land/SKILL.md`. Review the integrated candidate against the explicitly supplied landing base, approved scope and prior finding dispositions. Write only the next landing round (or the assigned triage landing record), signed off. Do not run the phase procedure in landing mode.
 - If the mode, base, candidate, approved contract or required evidence is missing or ambiguous, stop and request it. Read the constitution and the applicable approved spec, plan, acceptance criteria, contracts and decisions first. Use a fresh session; do not adopt the implementer's or another reviewer's conclusion.

@@ -128,7 +128,13 @@ function run(mode, rawFeature, argument) {
   if (bases[0]) {
     requireThat(sha(bases[0]), "invalid first phase base");
     const normalize = text => text.replace(/^(\s*- \[)[ xX](\] T\d+)/gm, "$1 $2");
-    for (const name of ["spec.md", "plan.md", "execution-contract.json", "tasks.md"]) {
+    const pinned = ["spec.md", "plan.md", "execution-contract.json", "tasks.md"];
+    if (Array.isArray(contract.assuranceTasks)) {
+      pinned.push("design-assurance.json");
+      requireThat(git("diff", "--name-only", bases[0], "HEAD", "--", feature + "/contracts/probe-evidence/").trim() === "",
+        "approved design drift: probe evidence; reopen the design gate");
+    }
+    for (const name of pinned) {
       const current = read(feature + "/" + name);
       const original = git("show", bases[0] + ":" + feature + "/" + name);
       requireThat(current !== null && (name === "tasks.md" ? normalize(current) === normalize(original) : current === original),

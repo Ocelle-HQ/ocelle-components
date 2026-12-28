@@ -36,6 +36,8 @@ Issue numbers start new work at step 1. `resume` continues existing work (see "R
    | architecture phase review | `architect-andy` | `architecture-phase` |
    | refute | `refuter-rik` | `refute` |
    | verify | `verifier-vera` | `verify` |
+   | assurance preparation | `planner-pim` | `assurance-prepare` |
+   | independent design regression | `reviewer-renata` | `design-regression` |
    | execution preparation | `planner-pim` | `execution-prepare` |
    | independent execution review | `verifier-vera` | `execution-review` |
    | implement, fix after review | `implementer-ivan` | `implement` |
@@ -62,8 +64,10 @@ Issue numbers start new work at step 1. `resume` continues existing work (see "R
    yours or a script's) and `git status --porcelain` is empty, run `git push -u origin <feature branch>`. Never push
    to `main`, never force-push without the operator's explicit approval, and never push with uncommitted or
    in-progress work from a running profile. Pull-request CI runs only on `pull_request`, so a branch push starts no
-   CI. Profiles do not push; only you do. Beyond pushing, never touch GitHub (no comments, labels, state changes or
-   pull requests). Never edit a review, verdict or check file a profile wrote. The sanctioned landing redaction of
+   CI. Profiles do not push; only you do. Beyond pushing, never touch GitHub except the explicitly authorized early draft PR and read-only CI monitoring
+   described below. No comments, labels, other state changes or merging. Once a draft exists, an operator-approved
+   checkpoint batching policy may coalesce design/review-only pushes to avoid repeated full CI (keep commits locally,
+   publish approved stages, phase candidates and every requested CI proof; never lose evidence). Never edit a review, verdict or check file a profile wrote. The sanctioned landing redaction of
    `/ocelle-land` (step 2.9, op 023, operator decision 2026-11-20) is not such an edit: it only puts placeholders in
    place of sandbox paths, and `--verify` proves it. The only records you write yourself
    are the operator's decisions (named below), each committed alone.
@@ -73,7 +77,7 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
 
 ## 1. Triage
 
-1. Delegate to `triage-tara` with the issue numbers. Ask it to flag likely writes to the shared test Driver,
+1. Record the clean pre-mission full base SHA (before triage; on resume use the recorded start pin, not a guess). Delegate to `triage-tara` with the issue numbers. Ask it to flag likely writes to the shared test Driver,
    browser command registrations or owned scenarios in the triage record. Scope check `triage`.
 2. Run `$T/status.sh`. A `decision` of `missing` or `invalid`: stop.
 3. **Gate "triage"**: show decision, target, issues in and out of scope, semver and the record path. Options:
@@ -96,7 +100,18 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
    - **Gate "spec"**: show verdict, blocking count and any questions still open (ask those too). If the cap is
      reached with blocking findings left, the options are `approve after a final fix` (one more spec fix and fresh spec check; no stale approval), `approve as is`, `reject`; otherwise `approve`,
      `reject`. Reject: stop.
-3. **Plan.** Run `$Q/spec-status.sh` on the current spec; missing or stale report stops. Fold the approved spec stage first. Run `/speckit-plan` with the spec prompt.
+3. **Early draft and plan.** Run `$Q/spec-status.sh` on the current spec; missing or stale report stops. Fold
+   the approved spec stage first, then publish the clean checkpoint. Ask the operator to authorize
+   creating a draft PR to the approved target (stacked workflow branch for a stacked experiment, otherwise the
+   approved base); verify head/base. Accept pre-authorized creation, an existing matching draft, or explicit
+   local-only choice if required proofs are locally feasible; reject stops. Only the orchestrator creates the
+   draft, uses CI read-only and obtains authorization for isolated probe refs/PRs. Follow
+   `tooling/speckit/design-assurance.md`; use scoped checks and CI, not repeated heavy local gates. Run `/speckit-plan` with the spec prompt.
+   Delegate `mode=assurance-prepare base=<recorded pre-mission full SHA>` to `planner-pim`; scope
+   `assurance-prepare`. Require the plan artifact and run `design-evidence.mjs assurance` for the
+   feature. Pending high-risk evidence cannot pass final plan approval. Arrange authorized remote probes
+   rather than asking a review agent to push. If probes are pending, obtain real receipts and have Pim refresh
+   the assurance in the same scope before starting the squad, or let remaining gaps enter its findings/fix loop.
 4. **Plan squad**, rounds while the last round confirmed something and the operator did not accept, three at most:
    1. `$Q/round.sh` opens the round and lists its lenses.
    2. Delegate one `lens-lotte` call per non-architecture lens and `architect-andy` for `lens=architecture`
@@ -117,11 +132,12 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
      reopening the relevant design gate, never silent edits.
    - Delegate analysis to `analyst-anouk`; scope `analyze`; run `$Q/analysis-status.sh`.
    - Delegate `mode=architecture-execution` to `architect-andy` in a fresh session; scope `architecture-execution`.
-     Require the next architecture receipt, then delegate `mode=execution` to `verifier-vera` in a fresh session; scope `execution-review`; run
+     Require the next architecture receipt; delegate `mode=design-regression` to `reviewer-renata` in a
+     fresh session, scope `design-regression`. Require its matching regression receipt, then delegate `mode=execution` to `verifier-vera` in a fresh session; scope `execution-review`; run
      `$Q/execution-status.sh`. Continue on blocking findings only if no operator decision is required.
    - Missing/stale/malformed evidence, an operator decision, or blockers after the cap: stop and show the records.
 7. Run `$Q/execution-status.sh --final`. **Gate "tasks"**: show the contract and independent review,
-   including remaining nonblocking findings. Options: `approve`, `reject`. Reject stops.
+   including Andy, Renata and Vera's remaining nonblocking findings, assurance mappings and exact probe evidence. Options: `approve`, `reject`. Reject stops.
    After approval re-run the final check, fold the approved tasks stage, and run it again against the folded tree.
    No implementation until it passes.
 

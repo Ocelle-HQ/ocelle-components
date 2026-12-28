@@ -39,6 +39,17 @@ Do not invent a defect or propose an unrelated redesign. An accepted architectur
 if it must change, route to operator rather than change the contract. Distinguish a technical fix from
 a genuine product/design/governance decision. Review of a later round checks earlier findings and regressions.
 
+## Required design assurance (new missions)
+
+Read `tooling/speckit/design-assurance.md` and the plan's `design-assurance.json`. Independently derive
+the invariant matrix and inspect the impact discovery, not just its declared rows. Follow shared/indirect
+dependencies and cycles, module- and entry-level APIs, validator error/positive/negative controls and
+fixture construction, inventory ownership/freshness and future update rules. For each high-risk assertion
+inspect actual pinned executable proof, not a future task or static claim. Require findings for omissions,
+incorrect N/A, overly broad exceptions, missing probes or incompatible assumptions. At execution review
+verify that the task mapping enforces each obligation before or alongside the affected migration wave.
+Use the normal lens/receipt schema and finding routes; cite these artifacts and actual repository paths.
+
 ## Plan lens
 
 Use the existing squad lens command with `lens=architecture`: all the topics above at design depth.

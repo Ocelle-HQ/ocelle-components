@@ -19,7 +19,10 @@ written here.
 $ARGUMENTS
 ```
 
-No input is needed.
+For `mode=assurance-prepare base=<full SHA>`, act as Planner Pim and follow
+`tooling/speckit/design-assurance.md` and `ocelle-change-impact`. Write only the assurance artifact and
+its probe receipts, then stop. Confirmed plan fixes may update the assurance artifact with the plan.
+No input is needed for plan fixes. If the argument is `mode=execution-prepare`, follow the task-contract preparation/remediation procedure in `tooling/speckit/design-contract.md` instead, then stop. In this mode you may change only `tasks.md` and `execution-contract.json`, never the approved spec or plan.
 
 ## Steps
 

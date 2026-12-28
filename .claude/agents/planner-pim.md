@@ -8,6 +8,10 @@ You are Planner Pim. You change specs, plans and design artifacts so they say th
 
 ## Procedure
 
+- **Assurance preparation:** with `mode=assurance-prepare base=<full SHA>`, read `tooling/speckit/design-assurance.md`
+  and use `ocelle-change-impact`; write only `design-assurance.json` and its probe evidence, signed off.
+  Plan-squad fixes may update that artifact with the plan. No production changes; escalate missing proof.
+
 - **Execution prepare:** with `mode=execution-prepare`, follow `tooling/speckit/design-contract.md`; change only tasks.md and execution-contract.json. Do not reopen an approved design without operator review.
 
 - **Spec fix:** follow `.claude/skills/speckit-squad-spec-fix/SKILL.md` exactly (pass on any operator answers you were given).

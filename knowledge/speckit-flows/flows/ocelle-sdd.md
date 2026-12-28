@@ -4,7 +4,7 @@ title: ocelle-sdd
 description: specify, spec check, plan, plan squad, tasks and analyze with operator gates, then implementation by user story with review rounds
 resource: /tooling/speckit/workflows/ocelle-sdd/workflow.yml
 tags: [spec-kit, workflow]
-version: 1.3.0
+version: 1.6.0
 generated: { by: claude-code/agent, at: 2026-11-02T14:00:00Z }
 status: draft
 ---
@@ -12,8 +12,8 @@ status: draft
 # Steps
 
 1. `speckit.specify`, then [ocelle-spec-check](/flows/ocelle-spec-check.md) (ends with the spec gate).
-2. `speckit.plan`, then [ocelle-plan-squad](/flows/ocelle-plan-squad.md), then a gate to review the plan, its Constitution Check and the squad results.
-3. `speckit.tasks`, then `speckit.squad.analyze` (the `/speckit-analyze` analysis, saved as `analysis-report.md`), then the tasks gate showing the severity counts and coverage.
+2. Authorized early draft PR or explicit feasible local-only choice. `speckit.plan`, design assurance (invariants, impacts, required feasibility proof), then [ocelle-plan-squad](/flows/ocelle-plan-squad.md), then a gate to review the plan, its Constitution Check and the squad results.
+3. `speckit.tasks`, execution contract including assurance mappings, analysis, independent Andy, Renata and Vera receipts, bounded remediation and the fail-closed tasks gate.
 4. [ocelle-implement](/flows/ocelle-implement.md).
 
 # Gates
@@ -21,8 +21,9 @@ status: draft
 | Gate | When | Review |
 |---|---|---|
 | spec (in ocelle-spec-check) | after the spec check | `spec.md`, operator questions in `reviews/spec/` |
-| plan | after the plan squad | `plan.md` and its Constitution Check, design artifacts, `reviews/plan/` |
-| tasks | after tasks and analyze | `tasks.md`, `analysis-report.md` (resolve critical findings first) |
+| early draft | after spec approval | approved target, draft and CI delegation, or explicit feasible local-only choice |
+| plan | after the plan squad | `plan.md`, Constitution Check, `design-assurance.json`, probes and `reviews/plan/` |
+| tasks | after independent execution reviews | `tasks.md`, `execution-contract.json`, `analysis-report.md` and current Andy/Renata/Vera receipts (zero critical/high or operator blockers) |
 
 Approve continues, reject stops; edit files before approving to change anything.
 
@@ -32,6 +33,7 @@ Approve continues, reject stops; edit files before approving to change anything.
 
 # History
 
+- 1.6.0: early authorized draft, plan assurance, high-risk feasibility proofs, impact/invariant ownership mapping and independent Renata regression receipt.
 - 1.3.0: `link.sh` after specify: the run stops unless an approved mission triage record exists.
 - 1.2.0: the analysis is saved to `analysis-report.md` and summarised in the tasks gate.
 - 1.1.0: spec check after specify; adversarial plan squad after plan.

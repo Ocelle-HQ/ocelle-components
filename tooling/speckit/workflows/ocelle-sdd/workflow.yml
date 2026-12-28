@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-sdd"
   name: "Ocelle SDD Cycle with Spec Check, Plan Squad and Story Reviews"
-  version: "1.5.0"
+  version: "1.6.0"
   author: "Ocelle-HQ"
   description: "specify → spec check → plan → adversarial plan squad → tasks → analyze, with operator gates, then implementation by user story with review and fix rounds"
 
@@ -21,6 +21,12 @@ inputs:
     default: "auto"
 
 steps:
+  - id: assurance-base
+    type: shell
+    run: |
+      node -e 'console.log(JSON.stringify({head:require("node:child_process").execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim()}))'
+    output_format: json
+
   - id: specify
     command: speckit.specify
     integration: "{{ inputs.integration }}"
@@ -40,11 +46,63 @@ steps:
     input:
       integration: "{{ inputs.integration }}"
 
+  - id: early-draft
+    type: gate
+    message: "Publish the clean mission checkpoint and open an operator-authorized draft PR to the approved target (stacked workflow branch if applicable). Use PR CI for expensive proofs; local-only is acceptable only if all required proof is available. Do not merge."
+    options: [draft-ready, local-only, reject]
+    on_reject: abort
+
   - id: plan
     command: speckit.plan
     integration: "{{ inputs.integration }}"
     input:
       args: "{{ inputs.spec }}"
+
+  - id: assurance-scope-input
+    type: shell
+    run: |
+      node -e 'console.log(JSON.stringify({head:require("node:child_process").execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim()}))'
+    output_format: json
+
+  - id: assurance-prepare
+    command: speckit.squad.fix
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "mode=assurance-prepare base={{ steps.assurance-base.output.data.head }}"
+
+  - id: assurance-scope
+    type: shell
+    run: "tooling/speckit/bin/scope-check.sh assurance-prepare {{ steps.assurance-scope-input.output.data.head }}"
+    output_format: json
+
+  - id: assurance-status
+    type: shell
+    run: "bash tooling/speckit/bin/architecture-check.sh assurance-status"
+    output_format: json
+
+  - id: pending-probes
+    type: if
+    condition: "{{ steps.assurance-status.output.data.ready == false }}"
+    then:
+      - id: obtain-proof
+        type: gate
+        message: "High-risk probes remain unproved in design-assurance.json. Obtain scoped evidence on the approved baseline; use authorized isolated CI for expensive work. Record actual receipts under contracts/probe-evidence/ and commit only those receipts before choosing evidence-ready. Do not write mission implementation or fabricate proof."
+        options: [evidence-ready, reject]
+        on_reject: abort
+      - id: assurance-refresh-input
+        type: shell
+        run: |
+          node -e 'console.log(JSON.stringify({head:require("node:child_process").execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim()}))'
+        output_format: json
+      - id: assurance-refresh
+        command: speckit.squad.fix
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "mode=assurance-prepare base={{ steps.assurance-base.output.data.head }}"
+      - id: assurance-refresh-scope
+        type: shell
+        run: "tooling/speckit/bin/scope-check.sh assurance-prepare {{ steps.assurance-refresh-input.output.data.head }}"
+        output_format: json
 
   - id: squad
     type: workflow
@@ -102,6 +160,22 @@ steps:
         run: "tooling/speckit/bin/scope-check.sh architecture-execution {{ steps.architecture-execution-input.output.data.head }}"
         output_format: json
 
+      - id: regression-input
+        type: shell
+        run: "bash tooling/speckit/bin/architecture-check.sh regression-input"
+        output_format: json
+
+      - id: regression-review
+        command: speckit.squad.verify
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "mode=design-regression"
+
+      - id: regression-scope
+        type: shell
+        run: "tooling/speckit/bin/scope-check.sh design-regression {{ steps.regression-input.output.data.head }}"
+        output_format: json
+
       - id: execution-review
         command: speckit.squad.verify
         integration: "{{ inputs.integration }}"
@@ -121,7 +195,7 @@ steps:
   # No task approval is offered until the current evidence and contract are complete.
   - id: review-tasks
     type: gate
-    message: "Review tasks.md, execution-contract.json and {{ steps.design-ready.output.data.file }}. Deterministic contract and independent Vera/Andy reviews are current; zero critical/high blockers and no unresolved operator decisions. Approve this design or reject. Each phase becomes one implement-review-fix unit."
+    message: "Review tasks.md, execution-contract.json and {{ steps.design-ready.output.data.file }}. Deterministic contract and independent Vera/Andy/Renata reviews and design assurance are current; zero critical/high blockers and no unresolved operator decisions. Approve this design or reject. Each phase becomes one implement-review-fix unit."
     options: [approve, reject]
     on_reject: abort
 

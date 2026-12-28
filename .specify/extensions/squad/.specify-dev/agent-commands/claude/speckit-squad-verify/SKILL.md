@@ -18,6 +18,8 @@ the fixes; judge the result, not the fix note. **Change no artifact.**
 $ARGUMENTS
 ```
 
+For `mode=design-regression`, act as `reviewer-renata` in a fresh session; read the profile and
+`tooling/speckit/design-assurance.md`. Commit only the next regression receipt, then stop.
 For `mode=architecture-execution`, act as `architect-andy` in this independent session: read
 `.claude/agents/architect-andy.md` and follow the execution receipt procedure in
 `tooling/speckit/architecture-review.md`, commit only `reviews/execution/architecture-N.json`, then stop.

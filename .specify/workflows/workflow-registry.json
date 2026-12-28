@@ -51,8 +51,8 @@
     },
     "ocelle-sdd": {
       "name": "Ocelle SDD Cycle with Spec Check, Plan Squad and Story Reviews",
-      "version": "1.4.0",
-      "description": "Specify, spec check, plan squad, tasks, deterministic execution contract and independent execution review, operator gates, then implementation.",
+      "version": "1.6.0",
+      "description": "Specify, early draft, plan assurance, plan squad, tasks, independent architecture/regression/execution review, operator gates, then implementation.",
       "source": "tooling/speckit/workflows/ocelle-sdd",
       "installed_at": "2026-11-02T15:17:11.575546+00:00",
       "updated_at": "2026-11-02T15:17:11.575569+00:00"
