@@ -278,7 +278,7 @@ const samples = [
     },
     selectors: [
       [element + "icons.ts:24-134"],
-      [element + "ocelle-button.ts:224-253"],
+      [element + "components/atoms/ocelle-button/ocelle-button.ts:224-253"],
     ],
     witnesses: [{ mutantPath: element + "icons.ts", static: true }],
   },
@@ -290,7 +290,7 @@ const button = {
     base: "b594b7e98bb5480aad9cc8dcf0bd3f7f378f920f",
     tree: "672f2f8d9f4b14674d35919c7e21c295eff95261",
   },
-  selectors: [element + "ocelle-button.ts:511-540"],
+  selectors: [element + "components/atoms/ocelle-button/ocelle-button.ts:511-540"],
   names: ["button-first", "button-second"],
   capMs: 45 * 60_000,
 } as const;

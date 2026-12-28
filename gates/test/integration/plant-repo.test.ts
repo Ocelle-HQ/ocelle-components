@@ -399,7 +399,7 @@ describe("buildRepoTree: plant deltas (002 contracts/gates.md § Configuration s
     await buildRepoTree(repo, join(fixtures, "manifest-absent-plant"), into);
     const plain = tempDir("repo-tree");
     await buildRepoTree(repo, join(fixtures, "tree-plant"), plain);
-    expect({ removed: existsSync(join(into, "packages/elements/custom-elements.json")), kept: existsSync(join(plain, "packages/elements/custom-elements.json")), source: existsSync(join(into, "packages/elements/src/ocelle-icon.ts")) }).toEqual({
+    expect({ removed: existsSync(join(into, "packages/elements/custom-elements.json")), kept: existsSync(join(plain, "packages/elements/custom-elements.json")), source: existsSync(join(into, "packages/elements/src/components/atoms/ocelle-icon/ocelle-icon.ts")) }).toEqual({
       removed: false,
       kept: true,
       source: true,

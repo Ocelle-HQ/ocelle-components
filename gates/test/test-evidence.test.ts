@@ -84,7 +84,7 @@ describe("phase evidence", () => {
     const run = story([missing], { allowMissingModule: true, missingModules: ["packages/elements/src/ocelle-form-textarea.ts"] });
     expect(classifyStoryEvidence(run)).toEqual({ status: "missing-module", assertions: [] });
     expect(classifyStoryEvidence({ ...run, allowMissingModule: false })).toMatchObject({ status: "invalid", problem: /file error/i });
-    expect(classifyStoryEvidence({ ...run, missingModules: ["packages/elements/src/ocelle-button.ts"] }))
+    expect(classifyStoryEvidence({ ...run, missingModules: ["packages/elements/src/components/atoms/ocelle-button/ocelle-button.ts"] }))
       .toMatchObject({ status: "invalid", problem: /file error/i });
   });
 
