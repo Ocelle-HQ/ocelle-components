@@ -1,0 +1,45 @@
+{
+  "schema": "ocelle-design-regression/v1",
+  "reviewer": "reviewer-renata",
+  "complete": true,
+  "round": 1,
+  "head": "1633fe174a18e20d1ec2d6e1097b4b250c3a2ad7",
+  "input_digest": "bf8dc0e0797189a1185cb46b0ce4b289b47d8504a5cc43194213388c883956ed",
+  "topics": [
+    {
+      "id": "impact-completeness",
+      "assessment": "checked",
+      "evidence": "design-assurance.json carries all eight mandatory categories (public-api, build-packaging, stories-visual-accessibility, mutation, manifest-registration, governance-evidence, dependencies-ownership, docs-consumers), each with source-search evidence and per-obligation baseline/source/decision/decisionEvidence/verification (42 obligations, IDs unique; design-evidence.mjs assurance --final exit 0, ready=true, pending=[]). Independently re-verified the cited counts at HEAD: 53 packages/elements/src/ocelle-*.ts modules; 56 exports keys in packages/elements/package.json; 18 gates in gates/gates.json; 19 gates/plants/ dirs; 904 storybook/baselines PNGs; 54 storybook/stories/*.stories.ts; 175 packages/elements/test/*.test.ts of which 7 *.touch.test.ts; 12 side-effect './ocelle-*' imports in src root modules; src/overlay.ts:14 'import \"./ocelle-icon.ts\"' (the INV-006 shared-to-component registration edge); packages/elements/scripts/manifest.ts:46 root-scan regex and :109-127 shippedPath/sourcePath validation; gates/bin/manifest.ts:8-9,109 sourcePath finding location; storybook/.storybook/main.ts:15 flat stories glob; vitest.config.ts:198-200 elements include/exclude and :217-219 elements-touch; packages/elements/src/define.ts:9-18 guarded define() (returns early on defined tag, never throws); data-model.md layer order templates > organisms > molecules > atoms > foundations with 24/16/11/2 = 53 classification. No missing or extra category; obligations trace to real repo surfaces."
+    },
+    {
+      "id": "baseline-compatibility",
+      "assessment": "checked",
+      "evidence": "Assurance base d59b3e4522d0992802f75085d20fd26534e5475f is an ancestor of HEAD 1633fe1 (git merge-base --is-ancestor ok). git diff --stat d59b3e45..HEAD excluding specs/ and triage/ is empty: the production tree at HEAD equals the baseline, so every preservation baseline (P1-P12) is judged against the live tree. Probe bases recorded in design-assurance.json and all six receipts equal d59b3e45. Probe heads: 075e2f6e79d8f3a1cb0f9811e3cdecc560182f28 and f4fa51a9115136376821b26f34e607fb39854dc1 resolve on branch probe/component-colocation-run3 (reachable, not cherry-picked into the mission); 34ce99c724a2d723b3e2df12df298d3432fa7f9d as recorded does NOT resolve - see REG-001."
+    },
+    {
+      "id": "gate-contracts",
+      "assessment": "checked",
+      "evidence": "INV-007 registry shape verified against the repo: gates/gates.json 18 entries, gates/bin/<id>.ts runners, gates/plants/<id>/ (19 dirs incl. plants meta), pairing fixtures gates/plants/plants/ (fail-gate-without-job, fail-gate-without-entry, fail-contract-*, pass-*). contracts/gate-architecture.md and contracts/architecture.md (A1-A8 incl. the A6 documented-exception clause for the overlay.ts:14 registration edge) and contracts/component-directory.md, contracts/preservation.md (P1-P12) exist as cited. gate:architecture is added red-first (T011 scaffold, red until Phase 5) and lands entry+runner+lib+plants+ci job+script in one wave (T038), keeping the pairing fixtures honest; INV-006's lifecycle explicitly defers plant-firing proof to implementation-phase TDD per research R-16, which is consistent with RISK-005's narrowed claim. No gate threshold, exclusion or run-policy change is in the design (INV-013/INV-008: no blanket exemption, identity scheme unchanged)."
+    },
+    {
+      "id": "feasibility-proof",
+      "assessment": "checked",
+      "evidence": "Six high-risk assumptions (RISK-001..005, RISK-009) each carry a passed CI probe with a bounded receipt under contracts/probe-evidence/ (run URLs 52254608362, 52225230349, 52316154409; PR #177 draft on the isolated probe branch; operator authorization 2026-12-28 MOES-Media recorded; same base d59b3e45; toolchain node 26.13.0/pnpm 12.16.1/typescript 6.0.3; expected/observed/exit/isolation/limits stated per receipt). Low-risk RISK-006..008 carry rationale+source and no probe status (empty probe object; the structural validator accepts it - noted, no probe claim is made). Probe assertions are behavioral (build+pack byte-compare, gate:manifest regen, visual 904-baseline byte-compare, inventory identity, AST scan exit 0), not type/doc claims. RISK-009's re-probe correctly supersedes the RISK-001/002 receipts for the R-9 target shapes and styles emissions. Limitation: the head SHA recorded for RISK-002/003/005 does not resolve (REG-001); the probe commit itself exists at 34ce99c724a2d723b3e2df12df298d3432fa7f95 with matching message on the probe branch."
+    },
+    {
+      "id": "task-coverage",
+      "assessment": "checked",
+      "evidence": "execution-contract.json assuranceTasks has 42 rows covering every INV-001..015 and IMP-001..027 exactly once. Programmatic graph check over the contract's own dependsOn edges: every owner and every verify task exists; every verify task is the owner or transitively depends on the owner (0 violations). Baseline capture (T001/T002, phase 1, write scope reviews/phase-1/baseline) precedes all destructive moves (T013+). Classification-following updates are assigned ahead of or with the moves that invalidate them: vitest patterns T009, stories glob + tsconfig excludes T008 (scaffold, before any move), story-title pins T035 in the Storybook wave, manifest discovery T007 with the R-2 wave, gate registry/pairing surfaces T011+T038 in one wave, docs/scaffolding T043, final preservation proof T042 (full 19-gate run + baseline compare) and T046 close. tasks.md phases 1-9 match the contract dependency order (bottom-up atoms->molecules->organisms->templates; Storybook after templates; gate finalization after migration; polish last)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "REG-001",
+      "severity": "MEDIUM",
+      "route": "tasks",
+      "claim": "The recorded probe head SHA for RISK-002, RISK-003 and RISK-005 (34ce99c724a2d723b3e2df12df298d3432fa7f9d) does not resolve to any commit in the repository; the actual probe commit is 34ce99c724a2d723b3e2df12df298d3432fa7f95. A one-character transcription error, propagated identically into design-assurance.json and all three markdown receipts, so the exact tested SHA is unverifiable as recorded even though the probe itself is reachable and corroborated (branch probe/component-colocation-run3, commit message 'probe(component-colocation): run the AST scan probe in CI for RISK-005 expressibility', run URL 52225230349).",
+      "evidence": "git cat-file -t 34ce99c724a2d723b3e2df12df298d3432fa7f9d -> missing; git rev-parse 34ce99c -> 34ce99c724a2d723b3e2df12df298d3432fa7f95 on probe/component-colocation-run3. Recorded in design-assurance.json assumptions[RISK-002/003/005].probe.head and in contracts/probe-evidence/probe-risk-002-manifest.md, probe-risk-003-storybook-identity.md, probe-risk-005-scan-expressibility.md ('Tested head'). The other probe heads (075e2f6e...2f28, f4fa51a9...54dc1) resolve exactly.",
+      "remedy": "Correct the recorded head SHA to 34ce99c724a2d723b3e2df12df298d3432fa7f95 in design-assurance.json and the three probe-risk-00{2,3,5} receipts (Pim, artifact fix, no design change), re-run node tooling/speckit/bin/design-evidence.mjs assurance --final, and re-review the corrected receipt."
+    }
+  ]
+}

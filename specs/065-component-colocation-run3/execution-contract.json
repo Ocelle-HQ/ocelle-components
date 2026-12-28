@@ -1,0 +1,1498 @@
+{
+  "schema": "ocelle-execution-contract/v1",
+  "architectureReview": "required",
+  "assuranceTasks": [
+    {
+      "id": "INV-001",
+      "owner": "T006",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "INV-002",
+      "owner": "T006",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "INV-003",
+      "owner": "T007",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "INV-004",
+      "owner": "T033",
+      "verify": [
+        "T036",
+        "T037",
+        "T042"
+      ]
+    },
+    {
+      "id": "INV-005",
+      "owner": "T010",
+      "verify": [
+        "T017",
+        "T022",
+        "T027",
+        "T032",
+        "T042"
+      ]
+    },
+    {
+      "id": "INV-006",
+      "owner": "T038",
+      "verify": [
+        "T040",
+        "T041"
+      ]
+    },
+    {
+      "id": "INV-007",
+      "owner": "T038",
+      "verify": [
+        "T041",
+        "T042"
+      ]
+    },
+    {
+      "id": "INV-008",
+      "owner": "T041",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "INV-009",
+      "owner": "T042",
+      "verify": [
+        "T046"
+      ]
+    },
+    {
+      "id": "INV-010",
+      "owner": "T042",
+      "verify": [
+        "T046"
+      ]
+    },
+    {
+      "id": "INV-011",
+      "owner": "T042",
+      "verify": [
+        "T046"
+      ]
+    },
+    {
+      "id": "INV-012",
+      "owner": "T043",
+      "verify": [
+        "T046"
+      ]
+    },
+    {
+      "id": "INV-013",
+      "owner": "T042",
+      "verify": [
+        "T046"
+      ]
+    },
+    {
+      "id": "INV-014",
+      "owner": "T011",
+      "verify": [
+        "T040"
+      ]
+    },
+    {
+      "id": "INV-015",
+      "owner": "T042",
+      "verify": [
+        "T046"
+      ]
+    },
+    {
+      "id": "IMP-001",
+      "owner": "T031",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-002",
+      "owner": "T006",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-003",
+      "owner": "T006",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-004",
+      "owner": "T011",
+      "verify": [
+        "T040"
+      ]
+    },
+    {
+      "id": "IMP-005",
+      "owner": "T005",
+      "verify": [
+        "T012",
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-006",
+      "owner": "T006",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-007",
+      "owner": "T008",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-008",
+      "owner": "T008",
+      "verify": [
+        "T036",
+        "T037"
+      ]
+    },
+    {
+      "id": "IMP-009",
+      "owner": "T033",
+      "verify": [
+        "T036",
+        "T037",
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-010",
+      "owner": "T036",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-011",
+      "owner": "T042",
+      "verify": [
+        "T046"
+      ]
+    },
+    {
+      "id": "IMP-012",
+      "owner": "T041",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-013",
+      "owner": "T041",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-014",
+      "owner": "T007",
+      "verify": [
+        "T012",
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-015",
+      "owner": "T007",
+      "verify": [
+        "T012",
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-016",
+      "owner": "T007",
+      "verify": [
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-017",
+      "owner": "T038",
+      "verify": [
+        "T040",
+        "T041"
+      ]
+    },
+    {
+      "id": "IMP-018",
+      "owner": "T011",
+      "verify": [
+        "T040"
+      ]
+    },
+    {
+      "id": "IMP-019",
+      "owner": "T044",
+      "verify": [
+        "T046"
+      ]
+    },
+    {
+      "id": "IMP-020",
+      "owner": "T011",
+      "verify": [
+        "T012",
+        "T040"
+      ]
+    },
+    {
+      "id": "IMP-021",
+      "owner": "T043",
+      "verify": [
+        "T046"
+      ]
+    },
+    {
+      "id": "IMP-022",
+      "owner": "T045",
+      "verify": [
+        "T046"
+      ]
+    },
+    {
+      "id": "IMP-023",
+      "owner": "T042",
+      "verify": [
+        "T046"
+      ]
+    },
+    {
+      "id": "IMP-024",
+      "owner": "T011",
+      "verify": [
+        "T040",
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-025",
+      "owner": "T003",
+      "verify": [
+        "T014",
+        "T042"
+      ]
+    },
+    {
+      "id": "IMP-026",
+      "owner": "T043",
+      "verify": [
+        "T046"
+      ]
+    },
+    {
+      "id": "IMP-027",
+      "owner": "T043",
+      "verify": [
+        "T046"
+      ]
+    }
+  ],
+  "initialFacts": [
+    "pinned-base-clean",
+    "flat-src-layout",
+    "published-paths-contract",
+    "storybook-identity",
+    "test-inventory",
+    "gate-registry-18"
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "phase": 1,
+      "dependsOn": [],
+      "requires": [],
+      "establishes": [
+        "baseline-evidence"
+      ],
+      "invalidates": [],
+      "covers": [],
+      "writes": [
+        "specs/065-component-colocation-run3/reviews/phase-1/baseline"
+      ]
+    },
+    {
+      "id": "T002",
+      "phase": 1,
+      "dependsOn": [],
+      "requires": [],
+      "establishes": [
+        "classification-inventory",
+        "test-inventory-baseline"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-008",
+        "FR-012",
+        "SC-001"
+      ],
+      "writes": [
+        "specs/065-component-colocation-run3/reviews/phase-1"
+      ]
+    },
+    {
+      "id": "T003",
+      "phase": 1,
+      "dependsOn": [],
+      "requires": [],
+      "establishes": [
+        "driver-ownership-map"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-006",
+        "SC-007"
+      ],
+      "writes": [
+        "specs/065-component-colocation-run3/reviews/phase-1/driver-ownership.md"
+      ]
+    },
+    {
+      "id": "T004",
+      "phase": 2,
+      "dependsOn": [
+        "T001",
+        "T002",
+        "T003"
+      ],
+      "requires": [
+        "classification-inventory",
+        "driver-ownership-map"
+      ],
+      "establishes": [
+        "component-scaffold"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-005"
+      ],
+      "writes": [
+        "packages/elements/src/components",
+        "packages/elements/src/shared"
+      ]
+    },
+    {
+      "id": "T005",
+      "phase": 2,
+      "dependsOn": [
+        "T004"
+      ],
+      "requires": [
+        "component-scaffold"
+      ],
+      "establishes": [
+        "relayout-transform"
+      ],
+      "invalidates": [],
+      "covers": [],
+      "writes": [
+        "packages/elements/scripts/relayout.ts",
+        "packages/elements/test/relayout.test.ts",
+        "packages/elements/test/build/relayout-nested-scratch.test.ts"
+      ]
+    },
+    {
+      "id": "T006",
+      "phase": 2,
+      "dependsOn": [
+        "T005"
+      ],
+      "requires": [
+        "relayout-transform",
+        "published-paths-contract"
+      ],
+      "establishes": [
+        "relayout-in-build"
+      ],
+      "invalidates": [],
+      "covers": [],
+      "writes": [
+        "packages/elements/package.json"
+      ]
+    },
+    {
+      "id": "T007",
+      "phase": 2,
+      "dependsOn": [
+        "T004"
+      ],
+      "requires": [
+        "component-scaffold",
+        "flat-src-layout"
+      ],
+      "establishes": [
+        "dual-layout-discovery"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-019",
+        "FR-025"
+      ],
+      "writes": [
+        "packages/elements/scripts/manifest.ts",
+        "gates/bin/manifest.ts"
+      ]
+    },
+    {
+      "id": "T008",
+      "phase": 2,
+      "dependsOn": [
+        "T004"
+      ],
+      "requires": [
+        "component-scaffold",
+        "storybook-identity"
+      ],
+      "establishes": [
+        "recursive-story-glob"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-024",
+        "FR-025"
+      ],
+      "writes": [
+        "storybook/.storybook/main.ts",
+        "tsconfig.json",
+        "packages/elements/tsconfig.json",
+        "eslint.config.ts"
+      ]
+    },
+    {
+      "id": "T009",
+      "phase": 2,
+      "dependsOn": [
+        "T004"
+      ],
+      "requires": [
+        "component-scaffold",
+        "test-inventory"
+      ],
+      "establishes": [
+        "vitest-patterns"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-025"
+      ],
+      "writes": [
+        "vitest.config.ts"
+      ]
+    },
+    {
+      "id": "T010",
+      "phase": 2,
+      "dependsOn": [
+        "T002",
+        "T009"
+      ],
+      "requires": [
+        "test-inventory-baseline",
+        "vitest-patterns"
+      ],
+      "establishes": [
+        "inventory-check"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-022",
+        "SC-006"
+      ],
+      "writes": [
+        "packages/elements/test/node/test-inventory-equivalence.test.ts"
+      ]
+    },
+    {
+      "id": "T011",
+      "phase": 2,
+      "dependsOn": [
+        "T004"
+      ],
+      "requires": [
+        "component-scaffold",
+        "gate-registry-18"
+      ],
+      "establishes": [
+        "gate-skeleton"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-009",
+        "FR-010",
+        "FR-011",
+        "FR-014",
+        "FR-015",
+        "FR-016"
+      ],
+      "writes": [
+        "gates/bin/architecture.ts",
+        "gates/lib/architecture",
+        "gates/plants/architecture"
+      ]
+    },
+    {
+      "id": "T012",
+      "phase": 2,
+      "dependsOn": [
+        "T005",
+        "T006",
+        "T007",
+        "T008",
+        "T009",
+        "T010",
+        "T011"
+      ],
+      "requires": [
+        "relayout-in-build",
+        "dual-layout-discovery",
+        "recursive-story-glob",
+        "vitest-patterns",
+        "inventory-check",
+        "gate-skeleton"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [],
+      "writes": [
+        "specs/065-component-colocation-run3/reviews/phase-2/plants.md"
+      ]
+    },
+    {
+      "id": "T013",
+      "phase": 3,
+      "dependsOn": [
+        "T012"
+      ],
+      "requires": [
+        "component-scaffold",
+        "classification-inventory",
+        "inventory-check",
+        "flat-src-layout"
+      ],
+      "establishes": [
+        "atoms-migrated"
+      ],
+      "invalidates": [
+        "flat-src-layout"
+      ],
+      "covers": [
+        "FR-001",
+        "FR-002",
+        "FR-003"
+      ],
+      "writes": [
+        "packages/elements/src/ocelle-anchored-popover.ts",
+        "packages/elements/src/components/atoms/ocelle-anchored-popover",
+        "packages/elements/src/ocelle-brand-mark.ts",
+        "packages/elements/src/components/atoms/ocelle-brand-mark",
+        "packages/elements/src/ocelle-button.ts",
+        "packages/elements/src/components/atoms/ocelle-button",
+        "packages/elements/src/ocelle-code-block.ts",
+        "packages/elements/src/components/atoms/ocelle-code-block",
+        "packages/elements/src/ocelle-fact.ts",
+        "packages/elements/src/components/atoms/ocelle-fact",
+        "packages/elements/src/ocelle-form-input.ts",
+        "packages/elements/src/components/atoms/ocelle-form-input",
+        "packages/elements/src/ocelle-form-select.ts",
+        "packages/elements/src/components/atoms/ocelle-form-select",
+        "packages/elements/src/ocelle-form-textarea.ts",
+        "packages/elements/src/components/atoms/ocelle-form-textarea",
+        "packages/elements/src/ocelle-icon.ts",
+        "packages/elements/src/components/atoms/ocelle-icon",
+        "packages/elements/src/ocelle-link.ts",
+        "packages/elements/src/components/atoms/ocelle-link",
+        "packages/elements/src/ocelle-metric.ts",
+        "packages/elements/src/components/atoms/ocelle-metric",
+        "packages/elements/src/ocelle-nav-pill.ts",
+        "packages/elements/src/components/atoms/ocelle-nav-pill",
+        "packages/elements/src/ocelle-notice.ts",
+        "packages/elements/src/components/atoms/ocelle-notice",
+        "packages/elements/src/ocelle-option.ts",
+        "packages/elements/src/components/atoms/ocelle-option",
+        "packages/elements/src/ocelle-progress.ts",
+        "packages/elements/src/components/atoms/ocelle-progress",
+        "packages/elements/src/ocelle-scroller.ts",
+        "packages/elements/src/components/atoms/ocelle-scroller",
+        "packages/elements/src/ocelle-segment.ts",
+        "packages/elements/src/components/atoms/ocelle-segment",
+        "packages/elements/src/ocelle-skip-link.ts",
+        "packages/elements/src/components/atoms/ocelle-skip-link",
+        "packages/elements/src/ocelle-status-indicator.ts",
+        "packages/elements/src/components/atoms/ocelle-status-indicator",
+        "packages/elements/src/ocelle-tab.ts",
+        "packages/elements/src/components/atoms/ocelle-tab",
+        "packages/elements/src/ocelle-tab-panel.ts",
+        "packages/elements/src/components/atoms/ocelle-tab-panel",
+        "packages/elements/src/ocelle-timeline-event.ts",
+        "packages/elements/src/components/atoms/ocelle-timeline-event",
+        "packages/elements/src/ocelle-tooltip.ts",
+        "packages/elements/src/components/atoms/ocelle-tooltip",
+        "packages/elements/src/ocelle-workflow-node.ts",
+        "packages/elements/src/components/atoms/ocelle-workflow-node"
+      ]
+    },
+    {
+      "id": "T014",
+      "phase": 3,
+      "dependsOn": [
+        "T012"
+      ],
+      "requires": [
+        "classification-inventory",
+        "inventory-check",
+        "driver-ownership-map"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-004",
+        "FR-006",
+        "FR-022"
+      ],
+      "writes": [
+        "packages/elements/test",
+        "storybook/stories"
+      ]
+    },
+    {
+      "id": "T015",
+      "phase": 3,
+      "dependsOn": [
+        "T013",
+        "T014"
+      ],
+      "requires": [
+        "atoms-migrated"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-009",
+        "FR-010",
+        "FR-012"
+      ],
+      "writes": [
+        "packages/elements/src"
+      ]
+    },
+    {
+      "id": "T016",
+      "phase": 3,
+      "dependsOn": [
+        "T015"
+      ],
+      "requires": [
+        "atoms-migrated"
+      ],
+      "establishes": [
+        "shared-modules-placed"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-005",
+        "SC-007"
+      ],
+      "writes": [
+        "packages/elements/src/shared"
+      ]
+    },
+    {
+      "id": "T017",
+      "phase": 3,
+      "dependsOn": [
+        "T016"
+      ],
+      "requires": [
+        "shared-modules-placed",
+        "inventory-check",
+        "gate-skeleton"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "SC-006"
+      ],
+      "writes": [
+        "specs/065-component-colocation-run3/reviews/phase-3/plants.md"
+      ]
+    },
+    {
+      "id": "T018",
+      "phase": 4,
+      "dependsOn": [
+        "T017"
+      ],
+      "requires": [
+        "atoms-migrated",
+        "classification-inventory",
+        "inventory-check"
+      ],
+      "establishes": [
+        "molecules-migrated"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-001",
+        "FR-002",
+        "FR-003"
+      ],
+      "writes": [
+        "packages/elements/src/ocelle-action-row.ts",
+        "packages/elements/src/components/molecules/ocelle-action-row",
+        "packages/elements/src/ocelle-breadcrumbs.ts",
+        "packages/elements/src/components/molecules/ocelle-breadcrumbs",
+        "packages/elements/src/ocelle-card.ts",
+        "packages/elements/src/components/molecules/ocelle-card",
+        "packages/elements/src/ocelle-copy-field.ts",
+        "packages/elements/src/components/molecules/ocelle-copy-field",
+        "packages/elements/src/ocelle-disclosure.ts",
+        "packages/elements/src/components/molecules/ocelle-disclosure",
+        "packages/elements/src/ocelle-empty-state.ts",
+        "packages/elements/src/components/molecules/ocelle-empty-state",
+        "packages/elements/src/ocelle-evidence-step.ts",
+        "packages/elements/src/components/molecules/ocelle-evidence-step",
+        "packages/elements/src/ocelle-facts.ts",
+        "packages/elements/src/components/molecules/ocelle-facts",
+        "packages/elements/src/ocelle-listbox.ts",
+        "packages/elements/src/components/molecules/ocelle-listbox",
+        "packages/elements/src/ocelle-nav-item.ts",
+        "packages/elements/src/components/molecules/ocelle-nav-item",
+        "packages/elements/src/ocelle-page-header.ts",
+        "packages/elements/src/components/molecules/ocelle-page-header",
+        "packages/elements/src/ocelle-pill-tag.ts",
+        "packages/elements/src/components/molecules/ocelle-pill-tag",
+        "packages/elements/src/ocelle-section-header.ts",
+        "packages/elements/src/components/molecules/ocelle-section-header",
+        "packages/elements/src/ocelle-segmented-choice.ts",
+        "packages/elements/src/components/molecules/ocelle-segmented-choice",
+        "packages/elements/src/ocelle-step-indicator.ts",
+        "packages/elements/src/components/molecules/ocelle-step-indicator",
+        "packages/elements/src/ocelle-tabs.ts",
+        "packages/elements/src/components/molecules/ocelle-tabs"
+      ]
+    },
+    {
+      "id": "T019",
+      "phase": 4,
+      "dependsOn": [
+        "T017"
+      ],
+      "requires": [
+        "classification-inventory",
+        "inventory-check",
+        "driver-ownership-map"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-004",
+        "FR-006",
+        "FR-022"
+      ],
+      "writes": [
+        "packages/elements/test",
+        "storybook/stories"
+      ]
+    },
+    {
+      "id": "T020",
+      "phase": 4,
+      "dependsOn": [
+        "T018",
+        "T019"
+      ],
+      "requires": [
+        "molecules-migrated"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-009",
+        "FR-010"
+      ],
+      "writes": [
+        "packages/elements/src"
+      ]
+    },
+    {
+      "id": "T021",
+      "phase": 4,
+      "dependsOn": [
+        "T020"
+      ],
+      "requires": [
+        "molecules-migrated"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-005"
+      ],
+      "writes": [
+        "packages/elements/src/shared"
+      ]
+    },
+    {
+      "id": "T022",
+      "phase": 4,
+      "dependsOn": [
+        "T021"
+      ],
+      "requires": [
+        "inventory-check",
+        "gate-skeleton"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [],
+      "writes": [
+        "specs/065-component-colocation-run3/reviews/phase-4/plants.md"
+      ]
+    },
+    {
+      "id": "T023",
+      "phase": 5,
+      "dependsOn": [
+        "T022"
+      ],
+      "requires": [
+        "atoms-migrated",
+        "molecules-migrated",
+        "classification-inventory",
+        "inventory-check"
+      ],
+      "establishes": [
+        "organisms-migrated"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-001",
+        "FR-002",
+        "FR-003"
+      ],
+      "writes": [
+        "packages/elements/src/ocelle-context-sidebar.ts",
+        "packages/elements/src/components/organisms/ocelle-context-sidebar",
+        "packages/elements/src/ocelle-data-table.ts",
+        "packages/elements/src/components/organisms/ocelle-data-table",
+        "packages/elements/src/ocelle-dialog.ts",
+        "packages/elements/src/components/organisms/ocelle-dialog",
+        "packages/elements/src/ocelle-drawer.ts",
+        "packages/elements/src/components/organisms/ocelle-drawer",
+        "packages/elements/src/ocelle-event-timeline.ts",
+        "packages/elements/src/components/organisms/ocelle-event-timeline",
+        "packages/elements/src/ocelle-evidence-chain.ts",
+        "packages/elements/src/components/organisms/ocelle-evidence-chain",
+        "packages/elements/src/ocelle-list-detail.ts",
+        "packages/elements/src/components/organisms/ocelle-list-detail",
+        "packages/elements/src/ocelle-personal-rail.ts",
+        "packages/elements/src/components/organisms/ocelle-personal-rail",
+        "packages/elements/src/ocelle-top-bar.ts",
+        "packages/elements/src/components/organisms/ocelle-top-bar",
+        "packages/elements/src/ocelle-workflow-canvas.ts",
+        "packages/elements/src/components/organisms/ocelle-workflow-canvas",
+        "packages/elements/src/ocelle-workflow-lane.ts",
+        "packages/elements/src/components/organisms/ocelle-workflow-lane"
+      ]
+    },
+    {
+      "id": "T024",
+      "phase": 5,
+      "dependsOn": [
+        "T022"
+      ],
+      "requires": [
+        "classification-inventory",
+        "inventory-check",
+        "driver-ownership-map"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-004",
+        "FR-006",
+        "FR-022"
+      ],
+      "writes": [
+        "packages/elements/test",
+        "storybook/stories"
+      ]
+    },
+    {
+      "id": "T025",
+      "phase": 5,
+      "dependsOn": [
+        "T023",
+        "T024"
+      ],
+      "requires": [
+        "organisms-migrated"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-009",
+        "FR-010"
+      ],
+      "writes": [
+        "packages/elements/src"
+      ]
+    },
+    {
+      "id": "T026",
+      "phase": 5,
+      "dependsOn": [
+        "T025"
+      ],
+      "requires": [
+        "organisms-migrated"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-005"
+      ],
+      "writes": [
+        "packages/elements/src/shared"
+      ]
+    },
+    {
+      "id": "T027",
+      "phase": 5,
+      "dependsOn": [
+        "T026"
+      ],
+      "requires": [
+        "inventory-check",
+        "gate-skeleton"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [],
+      "writes": [
+        "specs/065-component-colocation-run3/reviews/phase-5/plants.md"
+      ]
+    },
+    {
+      "id": "T028",
+      "phase": 6,
+      "dependsOn": [
+        "T027"
+      ],
+      "requires": [
+        "atoms-migrated",
+        "molecules-migrated",
+        "organisms-migrated",
+        "classification-inventory",
+        "inventory-check"
+      ],
+      "establishes": [
+        "templates-migrated"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-001",
+        "FR-002",
+        "FR-003"
+      ],
+      "writes": [
+        "packages/elements/src/ocelle-app-shell.ts",
+        "packages/elements/src/components/templates/ocelle-app-shell",
+        "packages/elements/src/ocelle-workflow-board.ts",
+        "packages/elements/src/components/templates/ocelle-workflow-board"
+      ]
+    },
+    {
+      "id": "T029",
+      "phase": 6,
+      "dependsOn": [
+        "T027"
+      ],
+      "requires": [
+        "classification-inventory",
+        "inventory-check",
+        "driver-ownership-map"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-004",
+        "FR-006",
+        "FR-022"
+      ],
+      "writes": [
+        "packages/elements/test",
+        "storybook/stories"
+      ]
+    },
+    {
+      "id": "T030",
+      "phase": 6,
+      "dependsOn": [
+        "T028",
+        "T029"
+      ],
+      "requires": [
+        "templates-migrated"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-009",
+        "FR-010"
+      ],
+      "writes": [
+        "packages/elements/src"
+      ]
+    },
+    {
+      "id": "T031",
+      "phase": 6,
+      "dependsOn": [
+        "T030"
+      ],
+      "requires": [
+        "templates-migrated",
+        "published-paths-contract"
+      ],
+      "establishes": [
+        "root-barrel-rewritten"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-018"
+      ],
+      "writes": [
+        "packages/elements/src/index.ts"
+      ]
+    },
+    {
+      "id": "T032",
+      "phase": 6,
+      "dependsOn": [
+        "T031"
+      ],
+      "requires": [
+        "root-barrel-rewritten",
+        "inventory-check",
+        "gate-skeleton"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [],
+      "writes": [
+        "specs/065-component-colocation-run3/reviews/phase-6/plants.md"
+      ]
+    },
+    {
+      "id": "T033",
+      "phase": 7,
+      "dependsOn": [
+        "T032"
+      ],
+      "requires": [
+        "storybook-identity",
+        "recursive-story-glob",
+        "templates-migrated",
+        "inventory-check"
+      ],
+      "establishes": [
+        "storybook-layer-titles"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-013",
+        "FR-021"
+      ],
+      "writes": [
+        "packages/elements/src/components",
+        "storybook/stories"
+      ]
+    },
+    {
+      "id": "T034",
+      "phase": 7,
+      "dependsOn": [
+        "T033"
+      ],
+      "requires": [
+        "storybook-layer-titles"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-013"
+      ],
+      "writes": [
+        "storybook/stories"
+      ]
+    },
+    {
+      "id": "T035",
+      "phase": 7,
+      "dependsOn": [
+        "T033"
+      ],
+      "requires": [
+        "storybook-layer-titles"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [],
+      "writes": [
+        "storybook/test/integration/elements-stories.test.ts"
+      ]
+    },
+    {
+      "id": "T036",
+      "phase": 7,
+      "dependsOn": [
+        "T034",
+        "T035"
+      ],
+      "requires": [
+        "storybook-layer-titles",
+        "baseline-evidence"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-021",
+        "SC-005"
+      ],
+      "writes": []
+    },
+    {
+      "id": "T037",
+      "phase": 7,
+      "dependsOn": [
+        "T036"
+      ],
+      "requires": [
+        "storybook-layer-titles",
+        "inventory-check",
+        "gate-skeleton"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [],
+      "writes": [
+        "specs/065-component-colocation-run3/reviews/phase-7/plants.md"
+      ]
+    },
+    {
+      "id": "T038",
+      "phase": 8,
+      "dependsOn": [
+        "T037"
+      ],
+      "requires": [
+        "gate-skeleton",
+        "templates-migrated",
+        "storybook-layer-titles",
+        "gate-registry-18"
+      ],
+      "establishes": [
+        "gate-in-registry"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-014",
+        "FR-015"
+      ],
+      "writes": [
+        "gates/gates.json",
+        ".github/workflows/ci.yml",
+        "package.json"
+      ]
+    },
+    {
+      "id": "T039",
+      "phase": 8,
+      "dependsOn": [
+        "T037"
+      ],
+      "requires": [
+        "templates-migrated",
+        "storybook-layer-titles"
+      ],
+      "establishes": [
+        "rule-inputs-complete"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-010",
+        "FR-016"
+      ],
+      "writes": [
+        "gates/lib/architecture/inputs/owned-set.json",
+        "gates/lib/architecture/inputs/same-layer-justifications.json",
+        "gates/lib/architecture/inputs/barrel-public.json"
+      ]
+    },
+    {
+      "id": "T040",
+      "phase": 8,
+      "dependsOn": [
+        "T038",
+        "T039"
+      ],
+      "requires": [
+        "gate-in-registry",
+        "rule-inputs-complete"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-015",
+        "SC-003"
+      ],
+      "writes": []
+    },
+    {
+      "id": "T041",
+      "phase": 8,
+      "dependsOn": [
+        "T040"
+      ],
+      "requires": [
+        "gate-in-registry",
+        "inventory-check"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-023"
+      ],
+      "writes": [
+        "specs/065-component-colocation-run3/reviews/phase-8/plants.md"
+      ]
+    },
+    {
+      "id": "T042",
+      "phase": 9,
+      "dependsOn": [
+        "T041"
+      ],
+      "requires": [
+        "baseline-evidence",
+        "storybook-layer-titles",
+        "gate-in-registry",
+        "inventory-check"
+      ],
+      "establishes": [
+        "final-candidate-green"
+      ],
+      "invalidates": [],
+      "covers": [
+        "FR-007",
+        "FR-017",
+        "FR-018",
+        "FR-020",
+        "FR-023",
+        "FR-024",
+        "SC-002",
+        "SC-004"
+      ],
+      "writes": []
+    },
+    {
+      "id": "T043",
+      "phase": 9,
+      "dependsOn": [
+        "T041"
+      ],
+      "requires": [
+        "root-barrel-rewritten"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-025",
+        "FR-027"
+      ],
+      "writes": [
+        "gates/README.md",
+        "gates/gates.json",
+        "gates/plants/manifest",
+        "gates/plants/plants",
+        "packages/elements/README.md",
+        ".claude/skills",
+        "tooling/speckit/README.md",
+        ".specify/templates"
+      ]
+    },
+    {
+      "id": "T044",
+      "phase": 9,
+      "dependsOn": [
+        "T041"
+      ],
+      "requires": [],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-026"
+      ],
+      "writes": []
+    },
+    {
+      "id": "T045",
+      "phase": 9,
+      "dependsOn": [
+        "T042"
+      ],
+      "requires": [
+        "final-candidate-green",
+        "baseline-evidence"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "SC-008"
+      ],
+      "writes": [
+        "specs/065-component-colocation-run3/contracts/preservation.md"
+      ]
+    },
+    {
+      "id": "T046",
+      "phase": 9,
+      "dependsOn": [
+        "T042",
+        "T043",
+        "T044",
+        "T045"
+      ],
+      "requires": [
+        "final-candidate-green",
+        "gate-in-registry"
+      ],
+      "establishes": [],
+      "invalidates": [],
+      "covers": [
+        "FR-028"
+      ],
+      "writes": [
+        "specs/065-component-colocation-run3/reviews/phase-9/plants.md"
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "after": "T003",
+      "requires": [
+        "baseline-evidence",
+        "classification-inventory",
+        "test-inventory-baseline",
+        "driver-ownership-map"
+      ],
+      "evidence": "Baseline evidence (exports map, custom-elements.json, story index, test inventory, packed file list) recorded under reviews/phase-1/baseline/ at the pinned base d59b3e45; classification inventory (atoms 24, molecules 16, organisms 11, templates 2 = 53) and the (project, file) test-inventory baseline committed; shared-Driver ownership map recorded with one owner per file."
+    },
+    {
+      "after": "T012",
+      "requires": [
+        "component-scaffold",
+        "relayout-in-build",
+        "dual-layout-discovery",
+        "recursive-story-glob",
+        "vitest-patterns",
+        "inventory-check",
+        "gate-skeleton"
+      ],
+      "evidence": "Affected plants green (architecture gate red as expected until Phase 5); relayout red-first unit test, dual-layout manifest discovery with byte-identical regeneration, recursive story glob, vitest pattern updates, the inventory-equivalence check and the gate skeleton with its 10 plants committed; R-15/R-17 same-wave re-pin obligations recorded for the waves ahead."
+    },
+    {
+      "after": "T017",
+      "requires": [
+        "atoms-migrated",
+        "shared-modules-placed",
+        "inventory-check",
+        "gate-skeleton"
+      ],
+      "evidence": "Atoms wave: 24 elements moved with barrels, owned styling, co-located tests/stories/scenario bodies and importer/edge updates; shared modules placed per R-9; affected plants green; inventory-equivalence check green; same-wave R-15/R-17 gate-test re-pins and plant-tree exclusions recorded per the migration inventory."
+    },
+    {
+      "after": "T022",
+      "requires": [
+        "molecules-migrated",
+        "inventory-check",
+        "gate-skeleton"
+      ],
+      "evidence": "Molecules wave: 16 elements moved with barrels, owned styling, co-located owned tests/stories/scenario bodies and importer/edge updates; affected plants green; inventory-equivalence check green; same-wave R-15/R-17 re-pins recorded per the migration inventory."
+    },
+    {
+      "after": "T027",
+      "requires": [
+        "organisms-migrated",
+        "inventory-check",
+        "gate-skeleton"
+      ],
+      "evidence": "Organisms wave: 11 elements moved with barrels, owned styling, co-located owned tests/stories/scenario bodies and importer/edge updates; affected plants green; inventory-equivalence check green; same-wave R-15/R-17 re-pins recorded per the migration inventory."
+    },
+    {
+      "after": "T032",
+      "requires": [
+        "templates-migrated",
+        "root-barrel-rewritten",
+        "inventory-check",
+        "gate-skeleton"
+      ],
+      "evidence": "Templates wave (2 compound families moved together) and root barrel rewrite complete; src/browser.ts untouched; affected plants green; preservation P1-P12 hold at the wave head."
+    },
+    {
+      "after": "T037",
+      "requires": [
+        "storybook-layer-titles",
+        "inventory-check",
+        "gate-skeleton"
+      ],
+      "evidence": "Storybook identity: layer titles with pinned explicit story ids, the 9 composition stories' nav roles, and the elements-stories.test.ts title-pin migration; the built index id set equals the T001 baseline key set; visual regression green against the committed baselines (none regenerated)."
+    },
+    {
+      "after": "T041",
+      "requires": [
+        "gate-in-registry",
+        "rule-inputs-complete",
+        "inventory-check"
+      ],
+      "evidence": "Architecture gate finalized: gates.json entry (19 gates) and the ci.yml architecture job landed; rule inputs completed for the migrated tree; all 10 plants fire for their intended reasons in CI; mutation still selects moved files and kills meaningful mutants."
+    },
+    {
+      "after": "T046",
+      "requires": [
+        "final-candidate-green",
+        "baseline-evidence",
+        "gate-in-registry"
+      ],
+      "evidence": "Final candidate green across all 19 gates; US1 preservation proven end-to-end against the T001 baseline at d59b3e45 (packed package, declarations, browser bundle, manifest, story ids/baselines, test inventory)."
+    }
+  ]
+}
