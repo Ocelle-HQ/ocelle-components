@@ -109,12 +109,17 @@ function byCodePoint(a: string, b: string): number {
  * Whether `source` (`src/…`) is an element module: `src/<tag>.ts` at the package root (005's layout) or, since the 065
  * co-location probe (RISK-002), `src/components/<layer>/<tag>/<tag>.ts` beside the rest of the element. An element
  * module ships at the flat `dist/<tag>.js` whatever its source layout — RISK-001's relayout moves the nested emission
- * up — so both layouts map to the same shipped path (specs/045-manifest-dist-paths FR-001).
+ * up — so both layouts map to the same shipped path (specs/045-manifest-dist-paths FR-001). The guard clauses keep
+ * every mechanical replacement type-valid and decided (R-17): one chain comparing `parts.length` to two literals
+ * narrows to an impossible comparison under a LogicalOperator mutant (TS2367).
  */
+// Stryker disable next-line BlockStatement: the {} replacement drops the required return (TS2366); every other replacement stays type-valid and test/node/manifest.test.ts kills it
 function isElementSource(source: string): boolean {
   if (!element.test(posix.basename(source))) return false;
   const parts = source.slice("src/".length).split("/");
-  return parts.length === 1 || (parts.length === 4 && parts[0] === "components" && parts[2] === posix.basename(source, ".ts"));
+  if (parts.length === 1) return true;
+  if (parts.length !== 4) return false;
+  return parts[0] === "components" && parts[2] === posix.basename(source, ".ts");
 }
 
 /**
@@ -256,11 +261,13 @@ function superclassImport(file: TypeScript.SourceFile, name: string): string | u
  * and the nested co-located layout (`src/components/<layer>/<tag>/<tag>.ts`, 065 probe RISK-002) — the probe tree
  * holds both layouts, so both are discovered.
  */
+// Stryker disable next-line BlockStatement: the {} replacement drops the required return (TS2366); generate is covered by test/node/manifest.test.ts
 function elementSourceKeys(dir: string): string[] {
   const keys = readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isFile() && element.test(entry.name)).map((entry) => `src/${entry.name}`);
   const components = join(dir, "components");
   if (existsSync(components)) {
     for (const layer of readdirSync(components, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
+      // Stryker disable next-line LogicalOperator: equivalent, every directory under src/components/<layer> is an element directory (the probe's slice), so the || passes the same tags
       for (const tag of readdirSync(join(components, layer.name), { withFileTypes: true }).filter((entry) => entry.isDirectory() && element.test(`${entry.name}.ts`))) {
         keys.push(`src/components/${layer.name}/${tag.name}/${tag.name}.ts`);
       }

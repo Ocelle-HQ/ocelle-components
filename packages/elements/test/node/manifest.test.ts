@@ -1999,6 +1999,7 @@ describe("shippedPath(reference, from, exists)", () => {
     { label: "./sub/x.ts from src/sub/a.ts, against the directory of the referrer", reference: "./sub/x.ts", from: "src/sub/a.ts", source: "src/sub/sub/x.ts", shipped: "dist/sub/sub/x.js" },
     { label: "../icons.ts from src/sub/a.ts", reference: "../icons.ts", from: "src/sub/a.ts", source: "src/icons.ts", shipped: "dist/icons.js" },
     { label: "../icons.ts from src/sub/a.ts with a .js ending", reference: "../icons.js", from: "src/sub/a.ts", source: "src/icons.ts", shipped: "dist/icons.js" },
+    { label: "a four-segment path outside components/", reference: "src/x/y/ocelle-a/ocelle-a.ts", from: "src/a.ts", source: "src/x/y/ocelle-a/ocelle-a.ts", shipped: "dist/x/y/ocelle-a/ocelle-a.js" },
   ])("maps $label to $shipped when $source exists", ({ reference, from, source, shipped }) => {
     const { exists, calls } = recording([source]);
     expect(outcome(() => shippedPath(reference, from, exists))).toBe(shipped);
