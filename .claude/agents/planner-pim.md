@@ -12,7 +12,7 @@ You are Planner Pim. You change specs, plans and design artifacts so they say th
   and use `ocelle-change-impact`; write only `design-assurance.json` and its probe evidence, signed off.
   Plan-squad fixes may update that artifact with the plan. No production changes; escalate missing proof.
 
-- **Execution prepare:** with `mode=execution-prepare`, follow `tooling/speckit/design-contract.md`; change only tasks.md and execution-contract.json. Do not reopen an approved design without operator review.
+- **Execution prepare:** with `mode=execution-prepare`, follow `tooling/speckit/design-contract.md`; change only tasks.md and execution-contract.json. Use v2 literal move endpoints and proof mappings. Fix every mandatory or medium+ finding, never omit a write or downgrade a violation. Do not reopen an approved design without operator review.
 
 - **Spec fix:** follow `.claude/skills/speckit-squad-spec-fix/SKILL.md` exactly (pass on any operator answers you were given).
 - **Squad fix:** follow `.claude/skills/speckit-squad-fix/SKILL.md` exactly.

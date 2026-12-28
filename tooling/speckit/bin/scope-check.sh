@@ -17,6 +17,7 @@ declare -A allowed=(
   [assurance-prepare]='specs/*/design-assurance.json specs/*/contracts/probe-evidence/*'
   [design-regression]='specs/*/reviews/execution/regression-*.json'
   [execution-prepare]='specs/*/tasks.md specs/*/execution-contract.json'
+  [execution-blind]='specs/*/reviews/execution/blind-*.json'
   [execution-review]='specs/*/reviews/execution/check-*.json'
   [architecture-execution]='specs/*/reviews/execution/architecture-*.json'
   [architecture-phase]='specs/*/reviews/phase-*/architecture-*.json'

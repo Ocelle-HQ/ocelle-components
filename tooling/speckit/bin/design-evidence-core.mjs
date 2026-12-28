@@ -1,3 +1,4 @@
+import { findingPolicy } from "./execution-policy.mjs";
 // Deterministic design checks. No filesystem, network or model inference.
 function insist(ok, message) { if (!ok) throw new Error(message); }
 
@@ -79,17 +80,24 @@ function currentDigest(fields,snapshot) {
   insist(hex(fields.input_digest,64,"input_digest")===snapshot.digest,"stale review: design inputs changed");
 }
 
-function analysis(text,snapshot) {
+function analysis(text,snapshot,strict=false) {
   const {fields,body}=header(text);currentDigest(fields,snapshot);
   hex(fields.head,40,"analysis head");
   insist(typeof fields.analyzed_at==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(fields.analyzed_at)&&Number.isFinite(Date.parse(fields.analyzed_at)),"analyzed_at: invalid timestamp");
   const rows=tableRows(body,["ID","Category","Severity","Location(s)","Summary","Recommendation"]);
-  const result={present:true,critical:0,high:0,medium:0,low:0,coverage:0};
+  const result={present:true,critical:0,high:0,medium:0,low:0,coverage:0,...(strict?{mandatory_low:0}:{})};
   for(const row of rows){
     insist(/^[A-Z][A-Z0-9-]*\d$/.test(row[0]),`analysis finding ID: ${row[0]}`);
     const s=row[2].toLowerCase();
     insist(["critical","high","medium","low"].includes(s),`analysis severity: ${row[2]}`);
     result[s]++;
+    if(strict){
+      insist(/^(mandatory|optional):\s*\S/.test(row[1]),`${row[0]}: analysis category must identify mandatory or optional and cite the obligation or scope`);
+      if(s==="low"){
+        if(row[1].startsWith("mandatory:"))result.mandatory_low++;
+        else insist(/^defer:\s*\S/i.test(row[5]),`${row[0]}: optional LOW analysis finding needs deferral rationale`);
+      }
+    }
   }
   for(const key of ["critical","high","medium","low"])insist(metaNumber(fields[key],key)===result[key],`${key}: count disagrees with findings table`);
   insist(typeof fields.coverage==="string"&&/^(?:\d{1,3})(?:\.\d+)?$/.test(fields.coverage)&&Number(fields.coverage)<=100,"coverage: missing or invalid percentage");
@@ -211,7 +219,8 @@ function writePaths(x,label){
 }
 
 function executionContract(contract,spec,tasks) {
-  obj(contract,"execution contract");insist(contract.schema==="ocelle-execution-contract/v1","execution contract: unknown schema");
+  obj(contract,"execution contract");insist(["ocelle-execution-contract/v1","ocelle-execution-contract/v2"].includes(contract.schema),"execution contract: unknown schema");
+  const strict=contract.schema==="ocelle-execution-contract/v2";
   const reqs=specIds(spec), rows=taskRows(tasks), list=arr(contract.tasks,"contract tasks");
   insist(list.length===rows.length,"task inventory: count mismatch");
   exactSet(list.map(x=>obj(x,"task").id),rows.map(r=>r.id),"task inventory");
@@ -237,6 +246,16 @@ function executionContract(contract,spec,tasks) {
     }
     for(const id of uniqueStrings(t.covers,`${row.id} coverage`)){insist(reqs.includes(id),`${row.id}: unknown requirement ${id}`);coverage.add(id);}
     const writes=writePaths(t.writes,`${row.id} write path`);
+    if(strict){
+      const moves=arr(t.moves,`${row.id} moves`), endpoints=new Set();
+      for(const move of moves){
+        obj(move,`${row.id} move`);
+        const [from,to]=writePaths([move.from,move.to],`${row.id} move endpoints`);
+        insist(writes.includes(from)&&writes.includes(to),`${row.id}: both move endpoints must be literal task writes: ${from} / ${to}`);
+        insist(!endpoints.has(from)&&!endpoints.has(to),`${row.id}: repeated move endpoint`);
+        endpoints.add(from);endpoints.add(to);
+      }
+    }
     for(const prior of completed.values()){
       if(!row.parallel||!prior.row.parallel||row.phase!==prior.row.phase||ancestors.has(prior.row.id))continue;
       for(const a of writes)for(const b of prior.writes)insist(a!==b&&!a.startsWith(b+"/")&&!b.startsWith(a+"/"),`${row.id}: parallel write overlap with ${prior.row.id}: ${a} / ${b}`);
@@ -253,34 +272,47 @@ function executionContract(contract,spec,tasks) {
     }
   }
   exactSet([...coverage],reqs,"requirement coverage");
+  if(strict){
+    const proofs=arr(contract.requirementProofs,"requirement proofs");
+    exactSet(proofs.map(p=>obj(p,"requirement proof").id),reqs,"requirement proof inventory");
+    for(const p of proofs){
+      const owner=list.find(t=>t.id===p.owner), proof=completed.get(p.verify);
+      insist(owner?.covers.includes(p.id),`${p.id}: proof owner must cover requirement`);
+      insist(proof&&(p.verify===p.owner||proof.ancestors.has(p.owner)),`${p.id}: verification must explicitly depend on owner`);
+      for(const key of ["behavior","positive","negative","scope"])str(p[key],`${p.id} proof ${key}`);
+    }
+  }
   return {tasks:rows.length,requirements:reqs.length,checkpoints:checkpoints.length};
 }
 
 function executionReview(review,snapshot) {
   obj(review,"execution review");
-  insist(review.schema==="ocelle-execution-review/v1"&&review.complete===true,"execution review: incomplete or unknown schema");
+  insist(["ocelle-execution-review/v1","ocelle-execution-review/v2"].includes(review.schema)&&review.complete===true,"execution review: incomplete or unknown schema");
+  const strict=review.schema==="ocelle-execution-review/v2";
   currentDigest(review,snapshot);hex(review.head,40,"execution review head");
   const topics=["sequencing","compatibility","integration","architecture","verification","repository-drift"];
   exactSet(arr(review.topics,"review topics").map(t=>obj(t,"topic").id),topics,"review topic inventory");
   const findings=arr(review.findings,"execution findings");
   const ids=uniqueStrings(findings.map(f=>obj(f,"finding").id),"execution finding IDs");
   let blocking=0,operator_required=0;
+  const blockers=[];
   for(const f of findings){
     insist(/^EXEC-\d+$/.test(f.id),"invalid execution finding ID");
     insist(["CRITICAL","HIGH","MEDIUM","LOW"].includes(f.severity),`${f.id}: invalid severity`);
     insist(["tasks","operator"].includes(f.route),`${f.id}: invalid route`);
     str(f.claim,"finding claim");str(f.evidence,"finding evidence");str(f.remedy,"finding remedy");
-    if(["CRITICAL","HIGH"].includes(f.severity))blocking++;
-    if(f.route==="operator")operator_required++;
+    const policy=strict?findingPolicy(f):{blocking:["CRITICAL","HIGH"].includes(f.severity)||f.route==="operator",operator:f.route==="operator",deferrable:false};
+    if(policy.blocking){blocking++;blockers.push({id:f.id,deferrable:policy.deferrable,claim:f.claim});}
+    if(policy.operator)operator_required++;
   }
   for(const t of review.topics){
     str(t.evidence,`${t.id} evidence`);
     insist(["checked","not-applicable","unknown"].includes(t.assessment),`${t.id}: invalid assessment`);
     if(t.assessment==="unknown"){
-      insist(typeof t.finding==="string"&&ids.includes(t.finding)&&findings.some(f=>f.id===t.finding&&(["CRITICAL","HIGH"].includes(f.severity)||f.route==="operator")),`${t.id}: unknown requires a blocking or operator finding`);
+      insist(typeof t.finding==="string"&&ids.includes(t.finding)&&blockers.some(f=>f.id===t.finding&&!f.deferrable),`${t.id}: unknown requires a blocking or operator finding`);
     }
   }
-  return {blocking,operator_required,findings:findings.length,ready:blocking===0&&operator_required===0};
+  return {blocking,operator_required,findings:findings.length,blockers,ready:blocking===0&&operator_required===0};
 }
 
 export { analysis, specCheck, planRound, executionContract, executionReview, header, taskRows, specIds };

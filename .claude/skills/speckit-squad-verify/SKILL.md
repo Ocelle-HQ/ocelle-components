@@ -23,6 +23,7 @@ For `mode=design-regression`, act as `reviewer-renata` in a fresh session; read 
 For `mode=architecture-execution`, act as `architect-andy` in this independent session: read
 `.claude/agents/architect-andy.md` and follow the execution receipt procedure in
 `tooling/speckit/architecture-review.md`, commit only `reviews/execution/architecture-N.json`, then stop.
+For `mode=execution-blind`, act as `verifier-vera` in a fresh session and follow the blind procedure in `tooling/speckit/design-contract.md`. Commit only the next `reviews/execution/blind-N.json`; do not read other review conclusions.
 No input is needed for plan verification. If the argument is `mode=execution`, follow the independent execution-review procedure in `tooling/speckit/design-contract.md` instead, then stop. Do not edit the design or the contract.
 
 ## Steps

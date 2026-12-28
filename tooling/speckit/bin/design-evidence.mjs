@@ -7,6 +7,7 @@ import { resolve, relative, sep } from "node:path";
 import { analysis, specCheck, planRound, executionContract, executionReview, header, planLenses } from "./design-evidence-core.mjs";
 
 import { planAssurance, assuranceTasks, regressionReview } from "./design-assurance.mjs";
+import { executionDeferrals } from "./execution-policy.mjs";
 import { architectureRequired, architectureReview } from "./architecture-evidence.mjs";
 
 const MAX = 64 * 1024 * 1024;
@@ -93,20 +94,28 @@ function snapshot(stage,requireClean=true) {
   return {schema:"ocelle-design-input/v1",stage,feature,head,upstream:remote,source_digest:sourceDigest,digest,files:select.map(e=>e.path)};
 }
 function analysisStatus() {
-  const file=pathOf("analysis-report.md"), result=analysis(read(file),snapshot("tasks"));
+  const file=pathOf("analysis-report.md"), result=analysis(read(file),snapshot("tasks"),true);
   return {...result,file};
 }
 function assuranceStatus(final=false) {
-  const file=pathOf("design-assurance.json"), status=planAssurance(json(file));
+  const file=pathOf("design-assurance.json"), assurance=json(file), status=planAssurance(assurance);
   git("merge-base","--is-ancestor",status.base,"HEAD");
   if(final){
     must(treeEntries().some(e=>e.path===file&&e.regular),"design assurance must be committed as a regular file");
     must(status.ready,"design assurance has unproved high-risk assumptions: "+status.pending.join(", "));
+    for(const a of assurance.assumptions){
+      if(a.risk!=="high"||a.probe.status!=="passed")continue;
+      try{
+        git("cat-file","-e",a.probe.head+"^{commit}");
+        git("merge-base","--is-ancestor",a.probe.base,a.probe.head);
+      }catch{throw new Error(a.id+": probe head is missing or does not descend from exact base: "+a.probe.head+"; fetch the authorized probe ref and verify the receipt");}
+    }
   }
   return {...status,file};
 }
 function contractStatus() {
   const file=pathOf("execution-contract.json"), contract=json(file);
+  must(contract.schema==="ocelle-execution-contract/v2","new execution design requires v2 contract (literal move inventory and requirement proofs)");
   const result=executionContract(contract,read(pathOf("spec.md")),read(pathOf("tasks.md")));
   return {...result,assurance:assuranceTasks(assuranceStatus(true),contract),file};
 }
@@ -146,31 +155,64 @@ function planStatus(final=false) {
     accept={round:Number(a.round),accepted_verify:Number(a.accepted_verify),accepted_by:a.accepted_by,input_digest:a.input_digest};
   }
   const status=planRound({...r,current,verifyNumber,verify,accept});
+  const fresh_eyes_required=status.ready&&status.confirmed>0&&!status.accepted;
   if(final){
     must(status.ready,"plan review is not ready: incomplete, stale, unresolved or undecided evidence");
+    must(!fresh_eyes_required,"plan review requires a fresh-eyes round after confirmed findings; cap is not approval");
     assuranceStatus(true);
   }
-  return {...status,dir:r.dir,input_digest:current.digest,refute_digest:r.refute_digest};
+  return {...status,fresh_eyes_required,dir:r.dir,input_digest:current.digest,refute_digest:r.refute_digest};
+}
+function blindReceipt(dir, round, current) {
+  const file=dir+"/blind-"+round+".json", bytes=read(file), receipt=jsonText(bytes,file);
+  must(receipt.schema==="ocelle-execution-review/v2"&&receipt.round===round,"invalid blind execution receipt");
+  const result=executionReview(receipt,current);
+  const contract=json(pathOf("execution-contract.json"));
+  const expected=[...contract.requirementProofs.map(p=>p.id),...contract.assuranceTasks.map(p=>p.id)];
+  must(Array.isArray(receipt.proofChecks)&&receipt.proofChecks.length===expected.length&&
+    expected.every(id=>receipt.proofChecks.filter(p=>p?.id===id).length===1),"blind semantic proof inventory incomplete");
+  for(const p of receipt.proofChecks){
+    must(typeof p.evidence==="string"&&p.evidence.trim(),"blind semantic proof needs concrete evidence: "+p.id);
+    must(["checked","unknown"].includes(p.assessment),"invalid blind proof assessment: "+p.id);
+    if(p.assessment==="unknown")must(result.blockers.some(f=>f.id===p.finding&&!f.deferrable),"unknown proof must block: "+p.id);
+  }
+  return {file,receipt,digest:hash(bytes)};
 }
 function executionStatus(final=false) {
   const contract=contractStatus(), a=analysisStatus(), dir=pathOf("reviews/execution"), k=latest(dir,"check-",".json");
   must(k>0,"independent execution review missing");
-  const file=dir+"/check-"+k+".json", current=snapshot("execution"), result=executionReview(json(file),current);
+  const file=dir+"/check-"+k+".json", current=snapshot("execution"), receipt=json(file);
+  must(receipt.schema==="ocelle-execution-review/v2"&&receipt.round===k,"new execution design requires v2 numbered review");
+  const result=executionReview(receipt,current);
+  const blind=blindReceipt(dir,k,snapshot("tasks"));
+  must(latest(dir,"blind-",".json")===k,"blind and execution review rounds disagree");
+  must(receipt.blind_digest===blind.digest,"reconciliation must bind exact independent blind receipt");
+  for(const f of blind.receipt.findings)
+    must(receipt.findings.some(r=>JSON.stringify(r)===JSON.stringify(f)),"reconciliation omitted or altered blind finding: "+f.id);
   must(architectureRequired(json(pathOf("execution-contract.json"))),"new mission requires architectureReview policy");
   const architectureFile=dir+"/architecture-"+k+".json";
-  const architecture=architectureReview(read(architectureFile),{stage:"execution",round:k,input_digest:current.digest});
+  const architecture=architectureReview(read(architectureFile),{stage:"execution",round:k,input_digest:current.digest,strict:true});
   must(latest(dir,"architecture-",".json")===k,"architecture and execution review rounds disagree");
   const regressionFile=dir+"/regression-"+k+".json";
-  const regression=regressionReview(json(regressionFile),current,k);
+  const regression=regressionReview(json(regressionFile),current,k,true);
   must(latest(dir,"regression-",".json")===k,"regression and execution review rounds disagree");
-  const status={...result,check:k,file,contract,analysis:a,architecture:{...architecture,file:architectureFile},
-    regression:{...regression,file:regressionFile},
-    blocking:result.blocking+a.critical+a.high+architecture.blocking+regression.blocking,
-    operator_required:result.operator_required+architecture.operator_required+regression.operator_required,
-    ready:result.ready&&a.critical===0&&a.high===0&&architecture.ready&&regression.ready};
+  const blockers=[...result.blockers,...architecture.blockers,...regression.blockers];
+  const analysisBlocking=a.critical+a.high+a.medium+a.mandatory_low+(a.coverage<100?1:0);
+  const deferralFile=dir+"/deferral-"+k+".json";
+  const expected={round:k,input_digest:current.digest,receipts:{blind:blind.digest,execution:hash(read(file)),
+    architecture:hash(read(architectureFile)),regression:hash(read(regressionFile))}};
+  const deferred=executionDeferrals(existsSync(resolve(root,deferralFile))?json(deferralFile):null,expected,blockers);
+  const active=blockers.filter(f=>!deferred.includes(f.id));
+  const blocking=active.length+analysisBlocking;
+  const operator_required=result.operator_required+architecture.operator_required+regression.operator_required;
+  const status={...result,check:k,file,contract,analysis:a,blind:{file:blind.file,digest:blind.digest},
+    architecture:{...architecture,file:architectureFile},regression:{...regression,file:regressionFile},
+    blocking,operator_required,blockers:active,deferrable:active.filter(f=>f.deferrable),
+    can_defer:blocking>0&&analysisBlocking===0&&operator_required===0&&active.every(f=>f.deferrable),
+    deferred,deferral_file:deferralFile,deferral_input:expected,ready:blocking===0&&operator_required===0};
   if(final){
     planStatus(true);
-    must(status.ready,"execution design is not ready: resolve critical/high findings and operator decisions; regenerate and re-review");
+    must(status.ready,"execution design is not ready: resolve mandatory, critical/high/medium findings and operator decisions; regenerate and re-review");
   }
   return status;
 }
@@ -191,18 +233,31 @@ function main() {
       return {round:r.round,dir:r.dir,input_digest:current.digest,refute_digest:r.refute_digest,head:current.head};
     }
     case "plan-status": return planStatus(argument==="--final");
+    case "blind-input": {
+      contractStatus();
+      const current=snapshot("tasks"), dir=pathOf("reviews/execution"), round=latest(dir,"check-",".json")+1;
+      const file=dir+"/blind-"+round+".json", reused=existsSync(resolve(root,file));
+      if(reused)blindReceipt(dir,round,current);
+      else {
+        must(!["architecture-","regression-"].some(prefix=>existsSync(resolve(root,dir+"/"+prefix+round+".json"))),
+          "blind review must precede specialist receipts");
+      }
+      return {round,head:current.head,input_digest:current.digest,file,reused,...(reused?{receipt_digest:hash(read(file))}:{})};
+    }
     case "architecture-input": {
       const current=snapshot("execution"), dir=pathOf("reviews/execution"), round=latest(dir,"check-",".json")+1;
       must(architectureRequired(json(pathOf("execution-contract.json"))),"new mission requires architectureReview policy");
+      blindReceipt(dir,round,snapshot("tasks"));
       const file=dir+"/architecture-"+round+".json";
       const reused=existsSync(resolve(root,file));
-      if(reused)architectureReview(read(file),{stage:"execution",round,input_digest:current.digest});
+      if(reused)architectureReview(read(file),{stage:"execution",round,input_digest:current.digest,strict:true});
       return {stage:"execution",round,head:current.head,input_digest:current.digest,file,reused};
     }
     case "regression-input": {
       const current=snapshot("execution"), dir=pathOf("reviews/execution"), round=latest(dir,"check-",".json")+1;
+      blindReceipt(dir,round,snapshot("tasks"));
       const file=dir+"/regression-"+round+".json", reused=existsSync(resolve(root,file));
-      if(reused)regressionReview(json(file),current,round);
+      if(reused)regressionReview(json(file),current,round,true);
       return {round,head:current.head,input_digest:current.digest,file,reused};
     }
     case "execution-status": return executionStatus(argument==="--final");

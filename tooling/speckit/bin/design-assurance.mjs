@@ -1,3 +1,4 @@
+import { findingPolicy } from "./execution-policy.mjs";
 // Structural checks only. Independent reviewers verify actual sources, completeness and probe execution.
 const must = (ok, message) => { if (!ok) throw new Error("design assurance: " + message); };
 const object = (x, label) => { must(x && typeof x === "object" && !Array.isArray(x), label + ": object required"); return x; };
@@ -94,7 +95,7 @@ export function assuranceTasks(assurance, contract) {
   return { mapped: mappings.length };
 }
 
-export function regressionReview(review, snapshot, round) {
+export function regressionReview(review, snapshot, round, strict = false) {
   object(review, "regression review");
   must(review.schema === "ocelle-design-regression/v1" && review.reviewer === "reviewer-renata" &&
     review.complete === true && review.round === round, "invalid regression receipt");
@@ -109,13 +110,15 @@ export function regressionReview(review, snapshot, round) {
     must(["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(f.severity) && ["tasks", "operator"].includes(f.route), f.id + ": invalid classification");
     for (const field of ["claim", "evidence", "remedy"]) string(f[field], f.id + " " + field);
   }
-  const blocks = f => ["CRITICAL", "HIGH"].includes(f.severity) || f.route === "operator";
+  const policy = f => strict ? findingPolicy(f) : {blocking:["CRITICAL", "HIGH"].includes(f.severity) || f.route === "operator",deferrable:false};
+  const blocks = f => policy(f).blocking;
+  const blockers = findings.filter(blocks).map(f=>({id:f.id,deferrable:policy(f).deferrable,claim:f.claim}));
   for (const t of topics) {
     string(t.evidence, t.id + " evidence");
     must(["checked", "not-applicable", "unknown"].includes(t.assessment), t.id + ": invalid assessment");
-    if (t.assessment === "unknown") must(findings.some(f => f.id === t.finding && blocks(f)), t.id + ": unknown requires a blocking finding");
+    if (t.assessment === "unknown") must(blockers.some(f => f.id === t.finding && !f.deferrable), t.id + ": unknown requires a blocking finding");
   }
   const blocking = findings.filter(blocks).length;
   const operator_required = findings.filter(f => f.route === "operator").length;
-  return {blocking, operator_required, findings: findings.length, ready: blocking === 0};
+  return {blocking, operator_required, findings: findings.length, blockers, ready: blocking === 0};
 }

@@ -23,3 +23,7 @@ technical remedies, operator decisions and unknowns. Read and independently chal
 validators rather than accepting green output as architectural proof. Use read-only inspection and isolated,
 disposable probes only; never edit the mission's production tree. Return the receipt path, candidate,
 blocking findings, required operator decisions and evidence limits. Renata and Vera retain their roles.
+
+In execution mode, compare actual source/destination inventory to literal same-task write scopes and
+check proof scope and effective boundaries. Mandatory breaches block regardless of impact; follow the
+strict execution receipt policy in architecture-review.md. No review count or successful validator overrides a MUST.

@@ -35,7 +35,7 @@
     },
     "ocelle-plan-squad": {
       "name": "Adversarial Plan Squad",
-      "version": "1.1.0",
+      "version": "1.3.0",
       "description": "Adversarial review of spec and plan after the plan phase: four lenses in parallel, refute, operator forks, fix and verify; then fresh-eyes rounds on the fixes until one confirms nothing (at most three rounds)",
       "source": "tooling/speckit/workflows/ocelle-plan-squad",
       "installed_at": "2026-11-02T14:21:00.327495+00:00",
@@ -51,8 +51,8 @@
     },
     "ocelle-sdd": {
       "name": "Ocelle SDD Cycle with Spec Check, Plan Squad and Story Reviews",
-      "version": "1.6.0",
-      "description": "Specify, early draft, plan assurance, plan squad, tasks, independent architecture/regression/execution review, operator gates, then implementation.",
+      "version": "1.7.0",
+      "description": "Specify, early draft, plan assurance, plan squad, tasks, blind execution and independent architecture/regression/reconciliation review, operator gates, then implementation.",
       "source": "tooling/speckit/workflows/ocelle-sdd",
       "installed_at": "2026-11-02T15:17:11.575546+00:00",
       "updated_at": "2026-11-02T15:17:11.575569+00:00"

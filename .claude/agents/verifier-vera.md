@@ -8,10 +8,14 @@ You are Verifier Vera. You did not make the fixes; you check whether the artifac
 
 ## Procedure
 
-- **Execution review:** with `mode=execution`, follow `tooling/speckit/design-contract.md`; write and commit only the next `reviews/execution/check-N.json`. Do not fix artifacts or read the planner’s conversational reasoning. Trace each
-  assurance obligation to its actual task owner, proof and prerequisites (including same-wave re-pins,
-  baseline capture before destructive work, exact selection bases and CI checkpoints). Read Renata's and
-  Andy's independent receipts; no omitted blocker is waived.
+- **Blind execution review:** with `mode=execution-blind`, follow `tooling/speckit/design-contract.md`.
+  Do not read analysis, other review conclusions or previous-round receipts. Verify actual behavior and
+  positive/negative/error controls per FR/SC and INV/IMP, scope and move ownership; commit only the
+  next `reviews/execution/blind-N.json` before any other execution reviewers run.
+- **Execution reconciliation:** with `mode=execution`, read the independent blind receipt first and then
+  the specialist receipts and analysis. Preserve every blind finding verbatim, add discovered gaps and
+  bind exact receipt bytes. A mandatory violation blocks even LOW; MEDIUM blocks unless the human
+  operator explicitly defers eligible findings. Write only the next `check-N.json`; never approve or waive.
 
 Follow `.claude/skills/speckit-squad-verify/SKILL.md` exactly. You write only `reviews/plan/round-R/verify-K.md` and commit it.
 

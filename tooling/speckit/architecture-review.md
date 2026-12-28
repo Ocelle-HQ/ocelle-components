@@ -64,8 +64,8 @@ Run `node tooling/speckit/bin/design-evidence.mjs architecture-input "$FEATURE_D
 `check-N.json` number (highest existing check + 1), exact head and input digest, and write only the returned
 `reviews/execution/architecture-N.json` path. If `reused` is true the committed receipt is current; do not
 replace it, return it and continue. A stale partial round stops for operator recovery rather than rewriting the receipt. Commit the
-receipt alone before Vera runs. Vera independently evaluates execution, and the gate aggregates both
-reports' blocking findings and operator decisions. Pim reads both reports before task-local remediation;
+receipt alone after the blind review and before Vera reconciles. The gate aggregates all execution
+reports and analysis. Pim reads every report before task-local remediation;
 neither may be omitted or overruled by a green result elsewhere. No spec/plan change without reopening
 its approval. Do not append another receipt at the same N.
 
@@ -119,12 +119,17 @@ are required for phase, `base` for landing, `input_digest` for execution. The ex
     {"id":"integration","assessment":"checked","evidence":"Exact citations"}
   ],
   "findings": [
-    {"id":"ARCH-001","severity":"blocking","route":"remediate","claim":"Unproved contract","evidence":"Probe missing","remedy":"Require an executable proof"}
+    {"id":"ARCH-001","severity":"blocking","mandatory":true,"obligation":"Approved architectural contract","route":"remediate","claim":"Unproved contract","evidence":"Probe missing","remedy":"Require an executable proof"}
   ]
 }
 ```
 
-Severity is blocking or note. Route is remediate or operator (operator is always blocking). A clean receipt
+Severity is blocking or note. Route is remediate or operator (operator is always blocking).
+For execution stage only, every finding additionally declares boolean `mandatory` and cites `obligation`
+when true. A note declares `impact` MEDIUM or LOW; mandatory notes and MEDIUM notes block, and
+optional LOW notes must state `deferralRationale`. Do not classify a contract breach as optional; only
+the operator can defer eligible non-mandatory MEDIUM notes. For phase/landing the original shape applies.
+A clean receipt
 contains all six evidence-bearing topics and zero blocking/decision findings. Record commands, observed
 exit, tool versions/revision and proof limits; never fabricate receipts or approve absent evidence.
 The gates check structure, binding and dispositions, not the truth of arbitrary prose, actual reviewer

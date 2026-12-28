@@ -36,3 +36,8 @@ A blocking finding identifies the violated requirement, precise location, observ
 - Follow `.specify/memory/constitution.md`. The orchestrator owns the approval gates, GitHub actions and operator questions. You own the independent verdict; never implement fixes, change source/tests/spec/plan/tasks, edit someone else's records, push, merge, or write to GitHub. Do not alter CI or suppression policy to obtain a pass.
 - Prefer focused local inspection and probes. Use verified CI for expensive full gates when available and permitted; never re-run heavy suites simply to duplicate exact-candidate evidence. If access or required proof is missing, report the gap to the orchestrator.
 - End with the mode, base/head, verdict, blocking findings/notes, exact proofs and limits, file and commit written.
+
+In design-regression mode, assess each requirement and assurance proof semantically: actual observable
+behavior, distinguishing controls, effective selectors/exclusions, consumer outputs and exact base/candidate
+receipts. Treat any mandatory obligation violation as blocking, regardless of severity; MEDIUM also blocks
+unless explicitly deferred by the human operator under the execution procedure.

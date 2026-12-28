@@ -1,3 +1,4 @@
+import { findingPolicy } from "./execution-policy.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
@@ -41,21 +42,28 @@ export function architectureReview(bytes, expected, sameContent = (a,b) => a===b
   check(Array.isArray(r.topics) && r.topics.length === topics.length &&
     topics.every(id => r.topics.filter(t => t?.id === id).length === 1), "architecture topic inventory incomplete");
   check(Array.isArray(r.findings), "architecture finding inventory missing");
+  const strict = expected.stage === "execution" && expected.strict === true;
   const findings = new Map();
   for (const f of r.findings) {
     check(f && /^ARCH-\d+$/.test(f.id) && !findings.has(f.id), "invalid or duplicate architecture finding ID");
     check(["blocking","note"].includes(f.severity) && ["remediate","operator"].includes(f.route) &&
       nonempty(f.claim) && nonempty(f.evidence) && nonempty(f.remedy), "invalid architecture finding " + f.id);
     check(f.route !== "operator" || f.severity === "blocking", "operator decision must block");
+    if(strict) {
+      check(f.severity === "blocking" || ["MEDIUM","LOW"].includes(f.impact), "architecture note requires MEDIUM/LOW impact");
+      findingPolicy(f, f.severity === "blocking" ? "HIGH" : f.impact);
+    }
     findings.set(f.id,f);
   }
+  const policy = f => strict ? findingPolicy(f, f.severity === "blocking" ? "HIGH" : f.impact) : {blocking:f.severity === "blocking",deferrable:false};
+  const blockers = r.findings.filter(f=>policy(f).blocking).map(f=>({id:f.id,deferrable:policy(f).deferrable,claim:f.claim}));
   for (const t of r.topics) {
     check(["checked","not-applicable","unknown"].includes(t.assessment) && nonempty(t.evidence), "invalid topic " + t.id);
-    if (t.assessment === "unknown") check(findings.get(t.finding)?.severity === "blocking", "unknown architecture topic must block");
+    if (t.assessment === "unknown") check(blockers.some(f=>f.id===t.finding&&!f.deferrable), "unknown architecture topic must block");
   }
-  const blocking = r.findings.filter(f => f.severity === "blocking").length;
+  const blocking = blockers.length;
   const operator_required = r.findings.filter(f => f.route === "operator").length;
-  return {ready:blocking === 0, blocking, operator_required, findings:r.findings, digest:architectureDigest(bytes)};
+  return {ready:blocking === 0, blocking, operator_required, findings:r.findings, blockers, digest:architectureDigest(bytes)};
 }
 
 export function sameArchitectureContent(git, feature, a, b) {

@@ -75,9 +75,9 @@ follows the matching command file, so both runners share one procedure. Read-onl
 | Workflow | Does |
 |---|---|
 | `ocelle-triage` | `triage-tara` decides mission / op / fold / none / decision-needed for the given issues → operator gate (recorded) → a mission runs `ocelle-sdd`; an op is set up under `ops/` and runs `ocelle-implement` |
-| `ocelle-sdd` | specify → `ocelle-spec-check` → plan → `ocelle-plan-squad` → gate → tasks → execution contract → analyze → independent execution review (up to three passes) → fail-closed ready check → gate → `ocelle-implement` |
+| `ocelle-sdd` | specify → `ocelle-spec-check` → plan → `ocelle-plan-squad` → gate → tasks → v2 execution contract → blind Vera review → analyze → independent Andy/Renata → Vera reconciliation (up to three passes) → fail-closed ready check → gate → `ocelle-implement` |
 | `ocelle-spec-check` | spec-only check after specify; fixes blocking findings (up to three checks); operator gate |
-| `ocelle-plan-squad` | adversarial squad on spec and plan: lenses → refute → forks → fix → verify; fresh-eyes rounds until clean (three rounds at most) |
+| `ocelle-plan-squad` | adversarial squad on spec and plan: lenses → refute → forks → fix → verify; fresh-eyes rounds until a round confirms nothing (three rounds at most; no implicit approval at cap) |
 | `ocelle-implement` | for every phase that still needs work, in order: `ocelle-story`; then a final gate |
 | `ocelle-story` | one phase: red → green, then batches of up to three rounds of check → review → fix; after a batch without approval the operator picks more rounds, accept or stop |
 
@@ -459,7 +459,7 @@ for diagnosis, not a substitute for complete required checks.
 [Architect Andy](../../.claude/agents/architect-andy.md) is activated for new full missions through the
 approved triage route; bounded ops and previously pinned missions retain their existing flow. See the
 [review procedure and evidence contract](architecture-review.md). Both runners open an architecture lens
-in the plan squad, gather a separate execution receipt before Vera's review, and gather an independent
+in the plan squad, gather a separate execution receipt after Vera's blind pass and before reconciliation, and gather an independent
 receipt before every Renata phase review. Architecture blockers participate in existing remediation loops;
 missing/stale records and unresolved architectural decisions cannot be passed by phase acceptance. The
 landing skill asks Andy to review the actual integrated candidate before operator handoff. No new hosted
@@ -477,7 +477,7 @@ categories, architectural invariants and feasibility assumptions at a pinned bas
 claims require executable proof; non-passing probes block the final plan check. The approved artifact
 maps every invariant and impact obligation to a real owner task and ordered verification task. Andy
 independently challenges architecture and actual gate contracts, Renata supplies a separate same-round
-regression review, and Vera reviews execution. All three are needed for final approval; the existing
+regression review, and Vera records a blind semantic proof inventory before either specialist, then reconciles. All receipts are needed for final approval; the existing
 caps and operator decisions still apply. The plan assurance/probe evidence remains pinned during phases.
 An early authorized draft PR enables remote evidence collection; prefer coherent checkpoints and local
 focused checks, without weakening required exact-candidate CI. Existing missions stay on their original
@@ -488,3 +488,13 @@ Focused controls:
 These check structure, provenance binding, ordering and non-waivable blockers; they cannot authenticate
 agent claims or hosted CI receipts. Native Spec Kit and adapter integration plus repository CI remain
 adoption criteria.
+
+### Strict design completion (SDD 1.7)
+
+New missions use v2 execution contracts with exact source and destination move writes, requirement-proof
+owners and falsifiable evidence. A plan with confirmed/fixed findings must receive a fresh-eyes round;
+the cap is not approval. The tasks gate requires Vera's immutable blind receipt, then independent specialist
+receipts and reconciliation. All mandatory violations and MEDIUM+ findings block, including analysis;
+optional LOW requires rationale. Only the operator can record a digest-bound deferral of eligible
+non-mandatory medium findings after the remediation cap. See design-contract.md. These structural
+controls cannot prove reviewer honesty or semantic correctness; an independent source review remains essential.

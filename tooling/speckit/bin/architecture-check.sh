@@ -8,6 +8,9 @@ feature=$(story_feature_dir)
 if [[ "${1:-}" == assurance-status ]]; then
   exec node "$root/tooling/speckit/bin/design-evidence.mjs" assurance "$feature"
 fi
+if [[ "${1:-}" == blind-input ]]; then
+  exec node "$root/tooling/speckit/bin/design-evidence.mjs" blind-input "$feature"
+fi
 if [[ "${1:-}" == regression-input ]]; then
   exec node "$root/tooling/speckit/bin/design-evidence.mjs" regression-input "$feature"
 fi

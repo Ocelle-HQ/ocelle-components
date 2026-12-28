@@ -44,6 +44,11 @@ No input is needed. The execution contract must already exist and pass its deter
    ```
 
    The counts must equal the rows of each severity in the findings table.
+   In the saved execution report, prefix each Category cell with `mandatory: <actual obligation or constitution rule>`
+   or `optional: <scope/category>`. Do not change the severity to make the gate green. A mandatory violation
+   blocks even if LOW; MEDIUM+ always blocks. Only genuinely optional LOW may be deferred, and its
+   Recommendation cell must start with `defer: <specific rationale>` (include the follow-up).
+   If a requirement is only nominally mapped, identify the absent/falsifiable proof and report the gap.
 3. Commit only that file: `docs(analyze): <feature> — <critical> critical, <high> high`, signed off. Do not push.
 
 ## Report

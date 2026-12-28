@@ -128,7 +128,7 @@ Renata, in a fresh `mode=design-regression` session, reads the approved design, 
 tasks and contract but no preceding reviewers' reasoning or reports before forming her own conclusions.
 Run `node tooling/speckit/bin/design-evidence.mjs regression-input "$FEATURE_DIR"`. Write and sign off
 only the returned `reviews/execution/regression-N.json` (reuse current receipt if returned; stale partial
-round stops). Independently discover affected consumers; compare the actual inventory and baselines,
+round stops). Independently discover affected consumers before reading other review conclusions; compare the actual inventory and baselines,
 read the gate/fixture/selection source, verify risk classification and exact probe evidence, and trace
 each obligation to the real task, ordering and proof. Include missing obligations as findings; an ID
 mapping is not proof of actual coverage. Use the existing caps; task-only remedies go to Pim, changes to
@@ -145,13 +145,15 @@ approved design require operator reopening. Do not prescribe unrelated changes. 
     {"id":"feasibility-proof","assessment":"checked","evidence":"Observed probe / justified scope"},
     {"id":"task-coverage","assessment":"unknown","evidence":"Missing proof","finding":"REG-001"}
   ],
-  "findings":[{"id":"REG-001","severity":"HIGH","route":"tasks","claim":"Missing proof","evidence":"Exact citations","remedy":"Require an observable proof"}]
+  "findings":[{"id":"REG-001","severity":"HIGH","mandatory":true,"obligation":"Approved design assurance obligation","route":"tasks","claim":"Missing proof","evidence":"Exact citations","remedy":"Require an observable proof"}]
 }
 ```
 
-Assessment checked / not-applicable / unknown; unknown requires a blocking finding. CRITICAL and HIGH
-block; any operator route blocks. MEDIUM/LOW remain visible. A clean report still checks every topic.
-Vera reviews task execution separately and reads all specialist dispositions; the final gate aggregates
+Assessment checked / not-applicable / unknown; unknown requires a blocking finding. Follow the shared strict execution classification in design-contract.md: every finding declares
+`mandatory` (and cites `obligation` if true); any mandatory breach, CRITICAL/HIGH/MEDIUM or operator
+route blocks; genuinely optional LOW needs `deferralRationale`. Only the human operator can defer
+eligible non-mandatory MEDIUM findings. A clean report still checks every topic.
+Vera commits the blind per-obligation review before this pass, then reconciles all specialist dispositions; the final gate aggregates
 all three reports at the same input digest and numbered round. No missing or stale report is green.
 
 ## CI budget and early draft
@@ -167,3 +169,9 @@ run URL; CI on an earlier checkpoint is not final-candidate evidence. Missing, s
 failed or partial results are not success. Do not modify CI thresholds, policies or required checks to
 reduce load. An explicitly recorded local-only decision works only when required proof can actually be
 obtained with the pinned toolchain. Run the existing full exact-candidate suite before landing.
+
+The final assurance check also resolves each passed high-risk probe head as a real local Git commit
+and checks that it descends from the exact declared base. The orchestrator must fetch the authorized
+probe ref if necessary before invoking the gate; the validator itself never fetches. Reviewers must
+still compare CI run metadata and scope to the recorded head: local commit existence alone is not proof
+that a command or CI run executed.

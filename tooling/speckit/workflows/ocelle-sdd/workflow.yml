@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-sdd"
   name: "Ocelle SDD Cycle with Spec Check, Plan Squad and Story Reviews"
-  version: "1.6.0"
+  version: "1.7.0"
   author: "Ocelle-HQ"
   description: "specify → spec check → plan → adversarial plan squad → tasks → analyze, with operator gates, then implementation by user story with review and fix rounds"
 
@@ -135,6 +135,22 @@ steps:
         input:
           args: "mode=execution-prepare"
 
+      - id: execution-blind-input
+        type: shell
+        run: "bash tooling/speckit/bin/architecture-check.sh blind-input"
+        output_format: json
+
+      - id: execution-blind
+        command: speckit.squad.verify
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "mode=execution-blind"
+
+      - id: execution-blind-scope
+        type: shell
+        run: "tooling/speckit/bin/scope-check.sh execution-blind {{ steps.execution-blind-input.output.data.head }}"
+        output_format: json
+
       - id: analyze
         command: speckit.squad.analyze
         integration: "{{ inputs.integration }}"
@@ -176,16 +192,36 @@ steps:
         run: "tooling/speckit/bin/scope-check.sh design-regression {{ steps.regression-input.output.data.head }}"
         output_format: json
 
+      - id: execution-reconcile-input
+        type: shell
+        run: "bash tooling/speckit/bin/architecture-check.sh blind-input"
+        output_format: json
+
       - id: execution-review
         command: speckit.squad.verify
         integration: "{{ inputs.integration }}"
         input:
           args: "mode=execution"
 
+      - id: execution-reconcile-scope
+        type: shell
+        run: "tooling/speckit/bin/scope-check.sh execution-review {{ steps.execution-reconcile-input.output.data.head }}"
+        output_format: json
+
       - id: execution-status
         type: shell
         run: ".specify/extensions/squad/scripts/execution-status.sh"
         output_format: json
+
+  - id: optional-execution-deferral
+    type: if
+    condition: "{{ steps.execution-status.output.data.can_defer == true }}"
+    then:
+      - id: decide-execution-deferral
+        type: gate
+        message: "Only non-mandatory medium findings remain. Review the current execution-status output and exact receipt bindings. The operator may personally record a deferral in {{ steps.execution-status.output.data.deferral_file }} (schema and fields in design-contract.md), with rationale and follow-up for each selected finding, and commit it before choosing recorded; otherwise reject. No agent may make this decision. The final gate checks the exact record."
+        options: [recorded, reject]
+        on_reject: abort
 
   - id: design-ready
     type: shell
@@ -195,7 +231,7 @@ steps:
   # No task approval is offered until the current evidence and contract are complete.
   - id: review-tasks
     type: gate
-    message: "Review tasks.md, execution-contract.json and {{ steps.design-ready.output.data.file }}. Deterministic contract and independent Vera/Andy/Renata reviews and design assurance are current; zero critical/high blockers and no unresolved operator decisions. Approve this design or reject. Each phase becomes one implement-review-fix unit."
+    message: "Review tasks.md, execution-contract.json and {{ steps.design-ready.output.data.file }}. Deterministic contract and independent Vera/Andy/Renata reviews and design assurance are current; zero unresolved mandatory, critical/high/medium blockers and no unresolved operator decisions; any explicit medium deferrals are recorded. Approve this design or reject. Each phase becomes one implement-review-fix unit."
     options: [approve, reject]
     on_reject: abort
 

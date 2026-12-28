@@ -39,6 +39,7 @@ Issue numbers start new work at step 1. `resume` continues existing work (see "R
    | assurance preparation | `planner-pim` | `assurance-prepare` |
    | independent design regression | `reviewer-renata` | `design-regression` |
    | execution preparation | `planner-pim` | `execution-prepare` |
+   | blind execution review | `verifier-vera` | `execution-blind` |
    | independent execution review | `verifier-vera` | `execution-review` |
    | implement, fix after review | `implementer-ivan` | `implement` |
    | review | `reviewer-renata` | `review` |
@@ -112,7 +113,7 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
    feature. Pending high-risk evidence cannot pass final plan approval. Arrange authorized remote probes
    rather than asking a review agent to push. If probes are pending, obtain real receipts and have Pim refresh
    the assurance in the same scope before starting the squad, or let remaining gaps enter its findings/fix loop.
-4. **Plan squad**, rounds while the last round confirmed something and the operator did not accept, three at most:
+4. **Plan squad**, rounds while script `fresh_eyes_required` is true, three at most:
    1. `$Q/round.sh` opens the round and lists its lenses.
    2. Delegate one `lens-lotte` call per non-architecture lens and `architect-andy` for `lens=architecture`
       **in a single message, in parallel** (`lens=<name>`). When all are back, scope `lens`.
@@ -125,19 +126,31 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
       `unresolved == 0`. After a batch with `unresolved > 0`: **gate "squad batch"**, options `more-rounds`,
       `accept`, `reject`; accept runs `$Q/accept.sh` (it validates and commits its record); after five batches only `accept`,
       `reject`.
+   6. Run `$Q/status.sh` after every round, including after all fixes resolve. If `fresh_eyes_required` is true, open the next round even when `unresolved == 0`. At three rounds, stop rather than approve a repaired design without a fresh-eyes pass unless the existing explicit operator acceptance applies.
 5. Run `$Q/status.sh --final`; on failure stop, never infer approval from absent or stale evidence. **Gate "plan"**: show the squad rounds and their results. Options: `approve`, `reject`. After approval, fold the plan stage.
 6. **Tasks.** Run `/speckit-tasks`. Up to three execution-check passes:
    - Delegate `mode=execution-prepare` to `planner-pim`; scope `execution-prepare`. The first pass creates the
      structured contract; later passes may correct tasks and contract only. Approved spec/plan changes require
      reopening the relevant design gate, never silent edits.
+   - Run `bash tooling/speckit/bin/architecture-check.sh blind-input`. Delegate `mode=execution-blind` to
+     `verifier-vera` in a fresh session; scope `execution-blind`. Brief only the role, pinned worktree,
+     artifact paths, round and exact input digest; no other review findings, verdicts, counts or prior review
+     summaries. Require and commit the blind receipt before delegating analysis or specialist reviews; if
+     already current, reuse it rather than rewriting it. Verify with the same input command.
    - Delegate analysis to `analyst-anouk`; scope `analyze`; run `$Q/analysis-status.sh`.
    - Delegate `mode=architecture-execution` to `architect-andy` in a fresh session; scope `architecture-execution`.
      Require the next architecture receipt; delegate `mode=design-regression` to `reviewer-renata` in a
      fresh session, scope `design-regression`. Require its matching regression receipt, then delegate `mode=execution` to `verifier-vera` in a fresh session; scope `execution-review`; run
-     `$Q/execution-status.sh`. Continue on blocking findings only if no operator decision is required.
-   - Missing/stale/malformed evidence, an operator decision, or blockers after the cap: stop and show the records.
+     `$Q/execution-status.sh`. This is a separate reconciliation session, not a second blind review.
+     All mandatory violations and MEDIUM+ findings block; never downgrade to obtain readiness. Continue on
+     blocking findings only if no operator decision is required; run all reviewers fresh after task remediation.
+   - Missing/stale/malformed evidence or operator-required decisions: stop and show the records. At the cap,
+     only if the script says `can_defer: true`, ask the operator whether to personally record non-mandatory
+     medium deferrals using `deferral_input` and `deferral_file` (see design-contract.md). Options:
+     `recorded`, `reject`. The operator must write and commit the exact record; no agent may fabricate it.
+     Otherwise stop; there is no approve-as-is escape. Rerun the final script.
 7. Run `$Q/execution-status.sh --final`. **Gate "tasks"**: show the contract and independent review,
-   including Andy, Renata and Vera's remaining nonblocking findings, assurance mappings and exact probe evidence. Options: `approve`, `reject`. Reject stops.
+   including Andy, Renata and Vera's remaining nonblocking findings, any explicit operator medium deferrals, assurance mappings and exact probe evidence. Options: `approve`, `reject`. Reject stops.
    After approval re-run the final check, fold the approved tasks stage, and run it again against the folded tree.
    No implementation until it passes.
 
