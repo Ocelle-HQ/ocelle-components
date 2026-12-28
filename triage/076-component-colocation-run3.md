@@ -7,7 +7,9 @@ in_scope: [174]
 out_of_scope: [151, 160, 165, 166, 167, 168]
 semver: none
 spec_prompt: "From issue #174 and this record, run the full ocelle-sdd mission on the pinned baseline d59b3e4 (branch feat/component-colocation-run3): migrate all 53 @ocelle/elements custom elements into Atomic Design component directories with barrel index.ts public APIs and src/shared/, preserving every tag, import path, manifest, story ID and test contract, add a defect-planted gate:architecture, and propose the Component Co-location constitutional amendment for operator approval."
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-28T03:01:29Z
 ---
 
 # Triage 076: Component co-location, barrel APIs and Atomic Design boundaries — independent evaluation run (Run 3)
