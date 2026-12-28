@@ -388,7 +388,7 @@ describe("the module build's type declarations", () => {
   it("emits the popover declaration with its documented host API", () => {
     const popover = declarations("ocelle-anchored-popover.d.ts");
     expect({
-      root: declarations("index.d.ts").includes('export { OcelleAnchoredPopover } from "./ocelle-anchored-popover.ts"'),
+      root: declarations("index.d.ts").includes('export { OcelleAnchoredPopover } from "./ocelle-anchored-popover.js"'),
       publicClass: popover.includes("export declare class OcelleAnchoredPopover"),
       documentedClose: /\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*close\(\): void;/.test(popover),
     }).toEqual({ root: true, publicClass: true, documentedClose: true });

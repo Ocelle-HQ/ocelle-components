@@ -1,6 +1,6 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { generate, iconNames, normalise, serialise, shippedPath, sourcePath, writeManifest } from "../../scripts/manifest.ts";
@@ -2268,7 +2268,15 @@ function defineCall(text: string): { tag: string; name: string } | undefined {
 // specs/045-manifest-dist-paths FR-001, FR-002, FR-004, FR-005, FR-006; SC-001: the repository's manifest names the
 // shipped modules.
 describe("generate(root) on the repository's element source: shipped paths and definition exports (specs/045-manifest-dist-paths)", () => {
-  const sourceFile = (shipped: string): string => join(repo, "packages/elements", shipped.replace(/^dist\//, "src/").replace(/\.js$/, ".ts"));
+  /** The source a shipped dist path names: the flat src-root module, or the co-located one since the 065 probe (RISK-002). */
+  const sourceFile = (shipped: string): string => {
+    const relative = shipped.replace(/^dist\//, "src/").replace(/\.js$/, ".ts");
+    const flat = join(repo, "packages/elements", relative);
+    if (existsSync(flat)) return flat;
+    const tag = basename(relative, ".ts");
+    const [nested] = globSync(`packages/elements/src/components/*/${tag}/${tag}.ts`, { cwd: repo });
+    return nested === undefined ? flat : join(repo, nested);
+  };
 
   it("lists 53 modules whose every path and every module reference is a dist/*.js with an existing src/*.ts", async () => {
     const manifest = await generate(repo);

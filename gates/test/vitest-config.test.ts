@@ -144,7 +144,9 @@ describe("the Vitest projects", () => {
       node: ownersOf("packages/elements/test/node/x.touch.test.ts"),
       build: ownersOf("packages/elements/test/build/x.touch.test.ts"),
     }).toEqual({ inProcess: ["elements-touch"], fixture: ["elements-browser"], node: ["elements-node"], build: ["elements-build"] });
-    expect(all.find((project) => project.name === "elements-touch")?.exclude).toEqual(all.find((project) => project.name === "elements")?.exclude.filter((glob) => glob !== "packages/elements/test/*.touch.test.ts"));
+    const elementExcludes = all.find((project) => project.name === "elements")?.exclude;
+    const touchGlobs = ["packages/elements/test/*.touch.test.ts", "packages/elements/src/components/**/*.touch.test.ts"];
+    expect(all.find((project) => project.name === "elements-touch")?.exclude).toEqual(elementExcludes?.filter((glob) => !touchGlobs.includes(glob)));
   });
 
   // 008 research.md R-14: both browser-mode element projects run at the fixture's 1280 × 800, elements as a mouse

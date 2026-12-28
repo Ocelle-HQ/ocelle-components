@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -615,6 +616,12 @@ function contained(files: BuiltModules, entry: string, component: Component, ext
   return outputsFor(files, [entry]).some((path) => files.get(path)?.modules.some((id) => id.endsWith(`/ocelle-${component}.${extension}`)) === true);
 }
 
+/** The module build's emission of a component: the flat src-root module, or the co-located one since the 065 probe (RISK-002). */
+function moduleEmission(host: string, component: Component): string {
+  const flat = join(host, "module", `ocelle-${component}.js`);
+  return existsSync(flat) ? flat : join(host, "module", "components", "atoms", `ocelle-${component}`, `ocelle-${component}.js`);
+}
+
 async function compileEntries(graph: string, entries: readonly Component[]): Promise<BuiltModules> {
   if (!("dir" in built)) throw new Error(built.problem);
   const host = join(built.dir, "host");
@@ -626,7 +633,7 @@ async function compileEntries(graph: string, entries: readonly Component[]): Pro
     build: {
       write: false,
       lib: {
-        entry: Object.fromEntries(entries.map((entry) => [entry, join(host, "module", `ocelle-${entry}.js`)])),
+        entry: Object.fromEntries(entries.map((entry) => [entry, moduleEmission(host, entry)])),
         formats: ["es"],
         fileName: (_format, entry) => `${graph}/${entry}.js`,
       },

@@ -9,7 +9,8 @@ import { cleanUp } from "./integration/workspace.ts";
 const element = "packages/elements/src/";
 const receiptPrefix = "mutation shadow receipt: ";
 const canvasSelectors = [element + "ocelle-workflow-canvas.ts:511-540", element + "workflow-canvas-viewport.ts:391-420"];
-const buttonSelector = element + "components/atoms/ocelle-button/ocelle-button.ts:511-540";
+// Historical sample selector: the pinned button commit predates the colocation move (R-17).
+const buttonSelector = element + "ocelle-button.ts:511-540";
 
 afterEach(cleanUp);
 
@@ -130,7 +131,7 @@ describe("advisory Mutation CLI dispatch", () => {
     expect(result.spawned).toEqual([{
       executable: process.execPath,
       args: [expect.stringMatching(/\/gates\/bin\/mutation\.ts$/u) as unknown, "--root", fixture.collectRoot, "--base", source.base,
-        "--shadow-compact-elements", "--files", `${element}icons.ts:24-134,${element}components/atoms/ocelle-button/ocelle-button.ts:224-253`],
+        "--shadow-compact-elements", "--files", `${element}icons.ts:24-134,${element}ocelle-button.ts:224-253`],
       cwd: fixture.collectRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024,
     }]);
     const output = fixture.collected();
@@ -311,7 +312,8 @@ describe("advisory Mutation CLI historical selection boundaries", () => {
   });
 
   const chromeIcons = element + "icons.ts";
-  const chromeButton = element + "components/atoms/ocelle-button/ocelle-button.ts:224-253";
+  // Historical sample selector: the pinned chrome commit predates the colocation move (R-17).
+  const chromeButton = element + "ocelle-button.ts:224-253";
   const iconSelector = `${chromeIcons}:24-134`;
   const iconRanges = [`${chromeIcons}:24-29`, `${chromeIcons}:111-134`];
   it.each([

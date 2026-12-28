@@ -13,7 +13,7 @@
 // overridesText, expandMarkers) are pure and tested in process (gates/test/plant-repo.test.ts); the builders only copy and write
 // files and run git with their results (the process boundary, tested by gates/test/integration/plant-repo.test.ts).
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, globSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -499,6 +499,15 @@ async function copyConfiguration(repo: string, into: string, unlinked?: readonly
     const copied = cp(join(repo, path), join(into, path), { recursive: true });
     // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "rejects building from a repository root without %s, naming it" and "builds from a repository root without the element files that may be absent, leaving them out", and "buildRepoTree: the Storybook workspace (006 research.md R-16) copies storybook/baselines when the repository holds it"
     await (mayBeAbsent(path) ? copied.catch(ignoreMissing) : copied);
+  }
+  // Since the 065 probe (RISK-002), co-located element tests travel with the copied element sources, but the plant
+  // tree never carried test files (packages/elements/test is outside the configuration set) and their test/ imports
+  // do not resolve there (R-17). Remove them from the copy, as before the move; the stories stay, for the Storybook
+  // plants.
+  // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules" (copies the co-located tests out of the tree)
+  for (const file of globSync("packages/elements/src/components/**/*.test.ts", { cwd: repo })) {
+    // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules" (copies the co-located tests out of the tree)
+    await rm(join(into, file), { force: true });
   }
   // Stryker disable next-line all: process boundary, covered by gates-integration: gates/test/integration/plant-repo.test.ts "buildRepoTree copies the configuration set unchanged, lays tree/ over it at repository paths, and links node_modules"
   for (const path of nodeModulesLinks(packages)) {
