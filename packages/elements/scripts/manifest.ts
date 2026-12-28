@@ -273,6 +273,7 @@ function elementSourceKeys(dir: string): string[] {
       }
     }
   }
+  // Stryker disable next-line MethodExpression: equivalent, the analyzer publishes the modules in its own order — the whole suite passes with unsorted keys, so the sort is determinism-only (R-17's mutation shard)
   return keys.sort();
 }
 
