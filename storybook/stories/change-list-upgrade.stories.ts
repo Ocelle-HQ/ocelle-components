@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-code-block.ts";
-import "../../packages/elements/src/ocelle-copy-field.ts";
+import "../../packages/elements/src/components/molecules/ocelle-copy-field/index.ts";
 import "../../packages/elements/src/ocelle-facts.ts";
 import "../../packages/elements/src/ocelle-notice.ts";
 

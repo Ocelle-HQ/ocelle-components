@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { OcelleCopyField } from "../src/ocelle-copy-field.ts";
+import { OcelleCopyField } from "../src/components/molecules/ocelle-copy-field/index.ts";
 
 // The `ocelle-copy-field` entry point (014 research.md R-16, operator decision PLAN-CORRECTNESS-1-015 (a); contracts §
-// Entry points; T078): importing only src/ocelle-copy-field.ts defines `ocelle-copy-field` and the `ocelle-icon` it
+// Entry points; T078): importing only src/components/molecules/ocelle-copy-field/index.ts defines `ocelle-copy-field`
+// and the `ocelle-icon` it
 // renders, and nothing else, and the control works: the field is exposed as a group holding its text and the Copy
 // button, and the icon is drawn. This file's own iframe (Vitest browser mode, isolate on) holds only what this import
 // defines. Plant: the copy field's module not importing the icon's module.
-describe("importing src/ocelle-copy-field.ts", () => {
+describe("importing src/components/molecules/ocelle-copy-field/index.ts", () => {
   it("defines ocelle-copy-field as OcelleCopyField and ocelle-icon, and not ocelle-listbox, ocelle-tabs, ocelle-segmented-choice or ocelle-brand-mark", () => {
     expect({
       field: customElements.get("ocelle-copy-field"),

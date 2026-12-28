@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import "../src/ocelle-icon.ts";
+import "../src/components/atoms/ocelle-icon/index.ts";
 import { afterTask } from "../src/live.ts";
 import "../src/ocelle-notice.ts";
 import type { OcelleNotice } from "../src/ocelle-notice.ts";

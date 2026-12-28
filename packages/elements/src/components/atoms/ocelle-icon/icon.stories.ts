@@ -4,11 +4,13 @@
 // markup has no style attribute (the csp gate's Storybook check). The set's grid shows the eighteen icons, left to
 // right and right to left, where the four inline-direction icons are mirrored (005 T038).
 import type { Meta, StoryObj } from "@storybook/html-vite";
-import "../../packages/elements/src/ocelle-icon.ts";
-import "../../packages/elements/src/ocelle-button.ts";
-import type { IconName } from "../../packages/elements/src/icons.ts";
+import "./index.ts";
+import "../ocelle-button/index.ts";
+import type { IconName } from "../../../icons.ts";
 
-const meta: Meta = { title: "Elements/ocelle-icon" };
+// The id is the Storybook-10 auto id of the former `Elements/ocelle-icon` title, pinned so the baselines, the gates
+// and the integration tests keep their ids (065 probe RISK-003).
+const meta: Meta = { id: "elements-ocelle-icon", title: "Atoms/ocelle-icon" };
 export default meta;
 
 export const Close: StoryObj = { render: () => '<p>Close <ocelle-icon name="close"></ocelle-icon></p>' };

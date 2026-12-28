@@ -54,7 +54,7 @@ describe("the listbox's, the tabs', the segmented choice's, the copy field's and
   });
 
   it("ocelle-copy-field paints exactly R-15's tokens per role, every R-15 pair checked in pairs.json, and the planted copy without the light inset divider row reports it (014 phase 5)", () => {
-    const field = styleTemplate(read("../../src/ocelle-copy-field.ts"));
+    const field = styleTemplate(read("../../src/components/molecules/ocelle-copy-field/ocelle-copy-field.ts"));
     const withoutInsetDivider = pairs.filter((entry) => !(entry.theme === "light" && entry.fg === "color-accent-strong" && entry.bg === "color-inset"));
     expect(selectionPairs(field, copyFieldRows.pairs, pairs)).toEqual({ painted: copyFieldRows.painted, missing: [] });
     expect(selectionPairs(field, copyFieldRows.pairs, withoutInsetDivider)).toEqual({ painted: copyFieldRows.painted, missing: ["color-accent-strong on color-inset in light"] });

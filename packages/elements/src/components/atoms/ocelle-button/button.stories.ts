@@ -8,10 +8,12 @@
 // changes. Names that a label gives contain the visible text (label in name). The elements are imported from the
 // package source by relative path, as the icon stories import theirs.
 import type { Meta, StoryObj } from "@storybook/html-vite";
-import "../../packages/elements/src/ocelle-button.ts";
-import "../../packages/elements/src/ocelle-icon.ts";
+import "./index.ts";
+import "../ocelle-icon/index.ts";
 
-const meta: Meta = { title: "Elements/ocelle-button" };
+// The id is the Storybook-10 auto id of the former `Elements/ocelle-button` title, pinned so the baselines, the gates
+// and the integration tests keep their ids (065 probe RISK-003).
+const meta: Meta = { id: "elements-ocelle-button", title: "Atoms/ocelle-button" };
 export default meta;
 
 /** A story-only wrapper that focuses the `ocelle-button` it holds once that has rendered (plan decision 27). */

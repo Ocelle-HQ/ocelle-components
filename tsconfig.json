@@ -4,5 +4,5 @@
     "noEmit": true
   },
   "include": ["**/*.ts", "storybook/.storybook/**/*.ts"],
-  "exclude": ["gates/plants/**", "gates/test/fixtures/**", "node_modules", "**/node_modules", "packages/*/dist"]
+  "exclude": ["gates/plants/**", "gates/test/fixtures/**", "node_modules", "**/node_modules", "packages/*/dist", "packages/elements/src/**/*.stories.ts"]
 }

@@ -37,14 +37,14 @@
 // (review round 1, R1-01).
 // Importing this module defines `ocelle-button` and no other element.
 import { LitElement, css, html, nothing } from "lit";
-import { ButtonDescription, validSupplement } from "./button-description.ts";
-import { MovedAttributes, controlState, controlStyles, guardHost, linkHref, resolveIds } from "./control.ts";
-import type { ControlState } from "./control.ts";
-import { define } from "./define.ts";
-import { iconSlotStyles } from "./icon-slot.ts";
-import { spinner, spinnerStyles } from "./spinner.ts";
-import { publishTooltipButton } from "./tooltip-button.ts";
-import type { TooltipButton } from "./tooltip-button.ts";
+import { ButtonDescription, validSupplement } from "../../../button-description.ts";
+import { MovedAttributes, controlState, controlStyles, guardHost, linkHref, resolveIds } from "../../../control.ts";
+import type { ControlState } from "../../../control.ts";
+import { define } from "../../../define.ts";
+import { iconSlotStyles } from "../../../icon-slot.ts";
+import { spinner, spinnerStyles } from "../../../spinner.ts";
+import { publishTooltipButton } from "../../../tooltip-button.ts";
+import type { TooltipButton } from "../../../tooltip-button.ts";
 
 const graphemes = new Intl.Segmenter();
 

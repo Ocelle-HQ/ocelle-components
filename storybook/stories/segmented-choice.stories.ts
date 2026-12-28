@@ -9,7 +9,7 @@
 // group has rendered; the hovered stories declare the hover with the pointer parameter (006 FR-031), whose selector
 // matches exactly one segment inside the first viewport.
 import type { Meta, StoryObj } from "@storybook/html-vite";
-import "../../packages/elements/src/ocelle-icon.ts";
+import "../../packages/elements/src/components/atoms/ocelle-icon/index.ts";
 import "../../packages/elements/src/ocelle-segmented-choice.ts";
 
 const meta: Meta = { title: "Elements/ocelle-segmented-choice" };

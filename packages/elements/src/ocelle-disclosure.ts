@@ -30,7 +30,7 @@ import type { PropertyValues } from "lit";
 import { MovedAttributes, controlStyles, resolveIds } from "./control.ts";
 import { define } from "./define.ts";
 import { iconSlotStyles } from "./icon-slot.ts";
-import "./ocelle-icon.ts";
+import "./components/atoms/ocelle-icon/index.ts";
 
 /** The host attributes `ocelle-disclosure` moves onto its summary (FR-007). */
 const moved = ["aria-label", "aria-labelledby", "aria-describedby", "title"] as const;

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-action-row.ts";
-import "../../packages/elements/src/ocelle-button.ts";
+import "../../packages/elements/src/components/atoms/ocelle-button/index.ts";
 import "../../packages/elements/src/ocelle-drawer.ts";
 import "../../packages/elements/src/ocelle-form-select.ts";
 import "../../packages/elements/src/ocelle-list-detail.ts";

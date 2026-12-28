@@ -1,6 +1,7 @@
 // The custom-elements manifest generator (005 FR-007, research.md R-06; reviews/phase-2/spike.md § 2): the analyzer
 // (@custom-elements-manifest/analyzer 0.11.0, a root devDependency) runs in process through its `create` API with its
-// Lit plugin over packages/elements/src/ocelle-*.ts and their reachable internal superclass modules (op 063), as
+// Lit plugin over packages/elements/src/ocelle-*.ts — at the package root or, since the 065 co-location probe, under
+// src/components/<layer>/<tag>/ (RISK-002) — and their reachable internal superclass modules (op 063), as
 // its CLI does with custom-elements-manifest.config.mjs, and the output is normalised: the internal bases' modules are
 // removed, so the manifest publishes the element modules only, while the members an element inherits from a base stay
 // listed on it with `inheritedFrom` and its superclass names the base. When internal ancestors redeclare a field,
@@ -12,7 +13,8 @@
 // `aria-required`, `aria-disabled` and `aria-description` attributes, standard attributes and not members (FR-034;
 // specs/010-feedback-forms FR-034), unless the element declares one with a description (012 research.md R-15: the
 // controls' moved attributes); every module path and module reference is the shipped file, `dist/<p>.js` for the source
-// `src/<p>.ts` (specs/045-manifest-dist-paths FR-001, FR-002), and each element declaration has one
+// `src/<p>.ts` (specs/045-manifest-dist-paths FR-001, FR-002), and an element module the flat `dist/<tag>.js` whatever
+// its source layout (065 probe RISK-001), and each element declaration has one
 // `custom-element-definition` export (FR-004); a reference that names no existing `.ts` under src/ rejects the generator
 // (FR-003); every object's keys are sorted, so the file is stable. `node scripts/manifest.ts`
 // (the package's `manifest` script) writes custom-elements.json; the manifest gate (gates/bin/manifest.ts) generates the
@@ -104,12 +106,25 @@ function byCodePoint(a: string, b: string): number {
 }
 
 /**
+ * Whether `source` (`src/…`) is an element module: `src/<tag>.ts` at the package root (005's layout) or, since the 065
+ * co-location probe (RISK-002), `src/components/<layer>/<tag>/<tag>.ts` beside the rest of the element. An element
+ * module ships at the flat `dist/<tag>.js` whatever its source layout — RISK-001's relayout moves the nested emission
+ * up — so both layouts map to the same shipped path (specs/045-manifest-dist-paths FR-001).
+ */
+function isElementSource(source: string): boolean {
+  if (!element.test(posix.basename(source))) return false;
+  const parts = source.slice("src/".length).split("/");
+  return parts.length === 1 || (parts.length === 4 && parts[0] === "components" && parts[2] === posix.basename(source, ".ts"));
+}
+
+/**
  * The shipped path (`dist/<p>.js`) of the source module a reference names (specs/045-manifest-dist-paths FR-002, FR-003;
  * contracts/manifest-paths.md; research.md R-02). `from` is the referring module's source path (`src/…`). The reference is
  * normalised first, so `..` is resolved here and nowhere later: `./` and `../` against the directory of `from`, a leading
  * `/` and any other path against the package root (the analyzer writes `src/p.ts`, `/src/p.ts` and `./p.ts`, and the stripped
  * `p.ts` of `export * from "../p.ts"`); a normalised `src/<p>.js` is read as `src/<p>.ts`. Then, each with its own message
  * and `exists` asked only after the first two: not under `src/`, not a `.ts` source, and a source that does not exist throw.
+ * An element module, in either layout, ships at the flat `dist/<tag>.js`.
  */
 export function shippedPath(reference: string, from: string, exists: (source: string) => boolean): string {
   const resolved = /^\.{1,2}\//.test(reference) ? posix.join(posix.dirname(from), reference) : posix.normalize(reference.replace(/^\/+/, ""));
@@ -117,6 +132,7 @@ export function shippedPath(reference: string, from: string, exists: (source: st
   if (!source.startsWith("src/")) throw new Error(`${from}: reference "${reference}" resolves outside src/`);
   if (!source.endsWith(".ts")) throw new Error(`${from}: reference "${reference}" is not a .ts source`);
   if (!exists(source)) throw new Error(`${from}: reference "${reference}" names ${source}, which does not exist`);
+  if (isElementSource(source)) return `dist/${posix.basename(source, ".ts")}.js`;
   return `dist/${source.slice("src/".length, -".ts".length)}.js`;
 }
 
@@ -235,6 +251,24 @@ function superclassImport(file: TypeScript.SourceFile, name: string): string | u
   return undefined;
 }
 
+/**
+ * The source keys of every element module under src/, in code-point order: the legacy root scan (`src/<tag>.ts`, 005)
+ * and the nested co-located layout (`src/components/<layer>/<tag>/<tag>.ts`, 065 probe RISK-002) — the probe tree
+ * holds both layouts, so both are discovered.
+ */
+function elementSourceKeys(dir: string): string[] {
+  const keys = readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isFile() && element.test(entry.name)).map((entry) => `src/${entry.name}`);
+  const components = join(dir, "components");
+  if (existsSync(components)) {
+    for (const layer of readdirSync(components, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
+      for (const tag of readdirSync(join(components, layer.name), { withFileTypes: true }).filter((entry) => entry.isDirectory() && element.test(`${entry.name}.ts`))) {
+        keys.push(`src/components/${layer.name}/${tag.name}/${tag.name}.ts`);
+      }
+    }
+  }
+  return keys.sort();
+}
+
 function selectSources(pkg: string, selectedClasses: Map<string, SourceClass>): TypeScript.SourceFile[] {
   const src = join(pkg, "src");
   if (!existsSync(src)) return [];
@@ -294,7 +328,7 @@ function selectSources(pkg: string, selectedClasses: Map<string, SourceClass>): 
     complete.add(declaration);
   }
 
-  const elements = readdirSync(dir).filter((name) => element.test(name)).sort().map((name) => load(`src/${name}`, name));
+  const elements = elementSourceKeys(dir).map((key) => load(key, key));
   for (const input of elements) {
     for (const name of input.classes.keys()) visit(input, name);
   }
@@ -312,7 +346,7 @@ export function manifestSources(pkg: string): { readonly sources: TypeScript.Sou
 }
 
 function isElementModule(path: unknown): boolean {
-  return typeof path === "string" && posix.dirname(path) === "src" && element.test(posix.basename(path));
+  return typeof path === "string" && isElementSource(path);
 }
 
 const originLists = ["members", "attributes", "events"] as const;

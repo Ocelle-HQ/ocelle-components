@@ -7,7 +7,9 @@ import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  { ignores: ["gates/plants/**", "gates/test/fixtures/**", "packages/*/dist/**", "storybook/dist/**", ".stryker-tmp/**", "reports/**"] },
+  // 065 probe (RISK-003): the co-located stories import `@storybook/html-vite`, which the elements package does not
+  // depend on (the storybook package does, and pnpm does not hoist); they are linted by the test lint instead.
+  { ignores: ["gates/plants/**", "gates/test/fixtures/**", "packages/*/dist/**", "storybook/dist/**", ".stryker-tmp/**", "reports/**", "packages/elements/src/**/*.stories.ts"] },
   {
     files: ["**/*.ts"],
     extends: [js.configs.recommended, tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],

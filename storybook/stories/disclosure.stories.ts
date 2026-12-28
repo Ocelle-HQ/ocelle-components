@@ -8,7 +8,7 @@
 // the package source by relative path, as the other element stories import theirs.
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-disclosure.ts";
-import "../../packages/elements/src/ocelle-icon.ts";
+import "../../packages/elements/src/components/atoms/ocelle-icon/index.ts";
 
 const meta: Meta = { title: "Elements/ocelle-disclosure" };
 export default meta;

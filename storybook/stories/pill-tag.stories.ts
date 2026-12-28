@@ -16,7 +16,7 @@
 // text. All in light and dark through the preview's theme global. The element is imported from the package source by relative path, as the other element stories are. No
 // markup has a style attribute, and all text is Latin script.
 import type { Meta, StoryObj } from "@storybook/html-vite";
-import "../../packages/elements/src/ocelle-icon.ts";
+import "../../packages/elements/src/components/atoms/ocelle-icon/index.ts";
 import "../../packages/elements/src/ocelle-pill-tag.ts";
 
 const meta: Meta = { title: "Elements/ocelle-pill-tag" };

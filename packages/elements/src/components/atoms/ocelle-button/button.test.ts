@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import "../src/ocelle-button.ts";
-import "../src/ocelle-icon.ts";
-import "./fixtures/shadow-controls.ts";
-import { inProcessDriver } from "./in-process.ts";
-import { busyScenarios, busySinkScenarios } from "./scenarios/busy.ts";
-import { chromeActionScenarios, initialsScenarios, initialsAfterWhitespaceUpdate, initialsWhitespaceCases, buttonScenarios, forwardedIconScenarios } from "./scenarios/button.ts";
-import { linkScenarios, linkSinkScenarios } from "./scenarios/link.ts";
+import "./index.ts";
+import "../ocelle-icon/index.ts";
+import "../../../../test/fixtures/shadow-controls.ts";
+import { inProcessDriver } from "../../../../test/in-process.ts";
+import { busyScenarios, busySinkScenarios } from "../../../../test/scenarios/busy.ts";
+import { chromeActionScenarios, initialsScenarios, initialsAfterWhitespaceUpdate, initialsWhitespaceCases, buttonScenarios, forwardedIconScenarios } from "../../../../test/scenarios/button.ts";
+import { linkScenarios, linkSinkScenarios } from "../../../../test/scenarios/link.ts";
 
 // User Story 1's browser scenarios for `ocelle-button` in button mode, in process on the element source (012
 // research.md R-11; tasks.md T018): the shared bodies of scenarios/button.ts on the in-process driver, light and dark,

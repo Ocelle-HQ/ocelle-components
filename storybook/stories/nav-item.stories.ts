@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/html-vite";
-import "../../packages/elements/src/ocelle-icon.ts";
+import "../../packages/elements/src/components/atoms/ocelle-icon/index.ts";
 import "../../packages/elements/src/ocelle-nav-item.ts";
 
 const meta: Meta = { title: "Elements/ocelle-nav-item" };

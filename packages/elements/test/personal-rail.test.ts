@@ -2,8 +2,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import "../src/ocelle-personal-rail.ts";
-import "../src/ocelle-button.ts";
-import "../src/ocelle-icon.ts";
+import "../src/components/atoms/ocelle-button/index.ts";
+import "../src/components/atoms/ocelle-icon/index.ts";
 import railItems from "./browser/fixtures/rail-items.css?raw";
 import { inProcessDriver } from "./in-process.ts";
 import { dividerAtEndScenarios, personalRailScenarios, initialsRailScenarios } from "./scenarios/personal-rail.ts";

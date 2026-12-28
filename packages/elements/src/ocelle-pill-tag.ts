@@ -77,7 +77,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { MovedAttributes, controlState, controlStyles, guardHost, linkHref, resolveIds } from "./control.ts";
 import { define } from "./define.ts";
 import { iconSlotStyles } from "./icon-slot.ts";
-import "./ocelle-tooltip.ts";
+import "./components/atoms/ocelle-tooltip/index.ts";
 import { statusOf } from "./status.ts";
 
 /** The host attributes an interactive pill moves onto its inner control (FR-030), in the contract's order. */

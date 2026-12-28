@@ -88,7 +88,7 @@ async function mount(variant: Variant): Promise<MountedPane> {
   expect(recipe?.renderPaneActionFooter, "the shared pane footer host is implemented").toBeTypeOf("function");
   if (recipe === undefined) throw new Error("The shared pane footer host is missing.");
   await Promise.all([
-    import("../../../../packages/elements/src/ocelle-button.ts"),
+    import("../../../../packages/elements/src/components/atoms/ocelle-button/index.ts"),
     import("../../../../packages/elements/src/ocelle-step-indicator.ts"),
   ]);
 

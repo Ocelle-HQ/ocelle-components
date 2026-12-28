@@ -3,7 +3,7 @@ import { define } from "./define.ts";
 import { accessibleName } from "./naming.ts";
 import { SlotState } from "./slot-state.ts";
 import "./ocelle-brand-mark.ts";
-import "./ocelle-icon.ts";
+import "./components/atoms/ocelle-icon/index.ts";
 
 /**
  * The application's brand, product name, host actions and optional navigation menu trigger.

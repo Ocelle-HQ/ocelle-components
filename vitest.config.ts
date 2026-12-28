@@ -197,7 +197,8 @@ export default defineConfig({
         test: {
           name: "elements",
           include: ["packages/elements/**/*.test.ts"],
-          exclude: [...elementExcluded, "packages/elements/test/*.touch.test.ts"],
+          // 065 probe (RISK-004): the co-located layout's touch rows run in elements-touch only, as the legacy ones do.
+          exclude: [...elementExcluded, "packages/elements/test/*.touch.test.ts", "packages/elements/src/components/**/*.touch.test.ts"],
           fileParallelism: false,
           browser: {
             enabled: true,
@@ -215,7 +216,8 @@ export default defineConfig({
         // files stay in elements-browser. Mutated with the elements project (vitest.mutation.elements.config.ts).
         test: {
           name: "elements-touch",
-          include: ["packages/elements/test/*.touch.test.ts"],
+          // 065 probe (RISK-004): the co-located layout's touch rows beside their element too.
+          include: ["packages/elements/test/*.touch.test.ts", "packages/elements/src/components/**/*.touch.test.ts"],
           exclude: elementExcluded,
           browser: {
             enabled: true,
