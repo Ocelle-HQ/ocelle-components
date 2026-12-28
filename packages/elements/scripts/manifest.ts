@@ -123,6 +123,22 @@ function isElementSource(source: string): boolean {
 }
 
 /**
+ * Whether `source` ships at the flat `dist/<basename>.js` without being an element module: a `src/shared/` module,
+ * or a component-owned module — an owned helper or the component's styles module — inside a
+ * `src/components/<layer>/<tag>/` directory (065 R-1, R-9: the relayout flattens both, and the manifest names them
+ * flat). The guard clauses keep every mechanical replacement type-valid and decided (R-17), and the `typeof` clause
+ * gives the tag a definite `string` for the pattern test.
+ */
+// Stryker disable next-line BlockStatement: the {} replacement drops the required return (TS2366); every other replacement stays type-valid and test/node/manifest.test.ts kills it
+function shipsFlat(source: string): boolean {
+  const parts = source.slice("src/".length).split("/");
+  if (parts[0] === "shared") return parts.length === 2;
+  if (parts.length !== 4 || parts[0] !== "components") return false;
+  const tag = parts[2];
+  return typeof tag === "string" && /^ocelle-[\w-]+$/.test(tag);
+}
+
+/**
  * The shipped path (`dist/<p>.js`) of the source module a reference names (specs/045-manifest-dist-paths FR-002, FR-003;
  * contracts/manifest-paths.md; research.md R-02). `from` is the referring module's source path (`src/…`). The reference is
  * normalised first, so `..` is resolved here and nowhere later: `./` and `../` against the directory of `from`, a leading
@@ -139,10 +155,7 @@ export function shippedPath(reference: string, from: string, exists: (source: st
   if (!source.endsWith(".ts")) throw new Error(`${from}: reference "${reference}" is not a .ts source`);
   if (!exists(source)) throw new Error(`${from}: reference "${reference}" names ${source}, which does not exist`);
   if (isElementSource(source)) return `dist/${posix.basename(source, ".ts")}.js`;
-  const parts = source.slice("src/".length).split("/");
-  const shared = parts[0] === "shared" && parts.length === 2;
-  const componentOwned = parts.length === 4 && parts[0] === "components" && /^ocelle-[\w-]+$/.test(parts[2]);
-  if (shared || componentOwned) return `dist/${posix.basename(source, ".ts")}.js`;
+  if (shipsFlat(source)) return `dist/${posix.basename(source, ".ts")}.js`;
   return `dist/${source.slice("src/".length, -".ts".length)}.js`;
 }
 

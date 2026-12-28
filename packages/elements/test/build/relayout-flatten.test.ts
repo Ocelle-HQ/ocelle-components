@@ -58,9 +58,12 @@ describe("the RISK-009 re-probe: shared, owned-helper and styles emissions flatt
 
   it("the packed file list is the base build's set plus the sanctioned styles emissions, and nothing else", async () => {
     // The base module set: every compiled src module except the styles modules the probe adds — the sanctioned
-    // additions (P1 restated). The root entries follow the package's files field; package.json is always packed.
+    // additions (P1 restated) — and the component barrels, source-only APIs whose emissions the relayout drops with
+    // the dist/components/ tree (R-1 clause (d)); the root src/index.ts is a module and ships flat. The root entries
+    // follow the package's files field; package.json is always packed.
     const modules = sources(src);
-    const base = modules.filter((name) => !name.endsWith(".styles.ts")).flatMap(emissions);
+    const barrel = (name: string): boolean => name.startsWith("components/") && name.endsWith("/index.ts");
+    const base = modules.filter((name) => !barrel(name) && !name.endsWith(".styles.ts")).flatMap(emissions);
     const styles = modules.filter((name) => name.endsWith(".styles.ts")).flatMap(emissions);
     const licensed = readdirSync(join(elements, "licenses")).map((name) => `licenses/${name}`);
     // The two JSON reads: the package's own files field and pnpm pack --dry-run --json's documented shape, the

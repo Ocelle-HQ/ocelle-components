@@ -2280,11 +2280,13 @@ function defineCall(text: string): { tag: string; name: string } | undefined {
 // specs/045-manifest-dist-paths FR-001, FR-002, FR-004, FR-005, FR-006; SC-001: the repository's manifest names the
 // shipped modules.
 describe("generate(root) on the repository's element source: shipped paths and definition exports (specs/045-manifest-dist-paths)", () => {
-  /** The source a shipped dist path names: the flat src-root module, or the co-located one since the 065 probe (RISK-002). */
+  /** The source a shipped dist path names: the flat src-root module, the src/shared/ module (RISK-009) or the co-located one since the 065 probe (RISK-002). */
   const sourceFile = (shipped: string): string => {
     const relative = shipped.replace(/^dist\//, "src/").replace(/\.js$/, ".ts");
     const flat = join(repo, "packages/elements", relative);
     if (existsSync(flat)) return flat;
+    const shared = join(repo, "packages/elements", "src", "shared", basename(relative));
+    if (existsSync(shared)) return shared;
     const tag = basename(relative, ".ts");
     const [nested] = globSync(`packages/elements/src/components/*/${tag}/${tag}.ts`, { cwd: repo });
     return nested === undefined ? flat : join(repo, nested);
