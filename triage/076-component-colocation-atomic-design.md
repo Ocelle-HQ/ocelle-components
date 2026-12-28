@@ -7,7 +7,9 @@ in_scope: "Inventory and classification of all 53 ocelle-* elements into Atomic 
 out_of_scope: "New UI components, public API changes, visual redesign, package splits (no new npm packages per layer), dependency upgrades, test framework replacement, weakening of any gate, bulk path rewrites in historical specs/ops/triage/review records, baseline regeneration to conceal differences"
 semver: "PATCH — no change to the public surface: element tags, manifest contract, import paths (@ocelle/elements/ocelle-*.js, root, browser), events/payloads, slots, parts, CSS custom properties, and documented base-style hooks must all be preserved per the issue's compatibility constraints and Principle VII; a surface-preserving structural refactor is a fix-class change"
 spec_prompt: "Migrate the @ocelle/elements library to component co-location with Atomic Design layers and explicit barrel APIs per issue #174 and triage record 076, preserving every public surface contract"
-status: proposed
+status: approved
+decided_by: "human:MOES-Media"
+decided_at: 2026-12-28T19:14:50Z
 ---
 
 # Triage 076: Component co-location, barrel APIs and Atomic Design boundaries
