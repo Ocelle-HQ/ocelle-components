@@ -8,8 +8,9 @@ Unknowns resolved here; feasibility proofs for high-risk empirical claims are re
 
 - 53 custom elements: 53 `packages/elements/src/ocelle-*.ts` modules = 53 manifest modules = 53 tagged
   declarations in `packages/elements/custom-elements.json` (verified by count).
-- 18 element→element import edges across 12 importer modules; the rest of the graph is element→shared-module
-  (`src/define.ts`, `naming.ts`, `selection.ts`, `roving.ts`, `control.ts`, `icon-slot.ts`, `icon-svg.ts`,
+- 18 element→element `from` import edges across 13 importer modules, plus one shared→component side-effect
+  import (`src/overlay.ts` → `./ocelle-icon.ts`, the registration edge behind finding F2); the rest of the graph is element→shared-module
+  (`src/define.ts`, `naming.ts`, `selection.ts`, `roving.ts`, `control.ts`, `icon-slot.ts`, `focusable.ts`, `icon-svg.ts`,
   `icons.ts`, `slot-state.ts`, `internals.ts`, `overflow-region.ts`, `form-control.ts`, `status.ts`,
   `overlay.ts`, `tooltip-button.ts`, `tooltip-description.ts`, `bubble.ts`, `button-description.ts`,
   `card-context.ts`, `shell-compact-sections.ts`, `lane-count.ts`, `link-target.ts`,
@@ -32,7 +33,7 @@ Unknowns resolved here; feasibility proofs for high-risk empirical claims are re
   `test/scenarios/driver.ts`, `test/browser/driver.ts`, `test/live.ts`, `test/animations.ts`, `test/announcer-rules.ts`.
 - Vitest projects classify tests by path: `elements` includes `packages/elements/**/*.test.ts` excluding
   `test/{node,build,browser,browser-file}/**` and `test/*.touch.test.ts`; `elements-touch` includes exactly
-  `packages/elements/test/*.touch.test.ts` (`vitest.config.ts:229-262`).
+  `packages/elements/test/*.touch.test.ts` (`vitest.config.ts:198-219`).
 - Storybook 10.6.5 (`storybook/package.json`), HTML-vite framework; `stories: ["../stories/*.stories.ts"]`
   (`storybook/.storybook/main.ts:16`); 54 story files: 45 titled `Elements/<tag>` (compound families share one
   file), 9 not element stories (`base`, `tokens`, `change-list-plan`, `change-list-upgrade`,
@@ -41,7 +42,7 @@ Unknowns resolved here; feasibility proofs for high-risk empirical claims are re
 - Story ids derive from the CSF `title` (Storybook 10 docs: id = slug(title)+slug(name); an explicit meta `id`
   is prioritized over the title for id generation — the documented mechanism for renaming without breaking
   permalinks).
-- Gates: 19 gates registered in `gates/gates.json` (id/check/command/plantCommand/plantForm/scope), runners in
+- Gates: 18 gates registered in `gates/gates.json` (19 once `architecture` is added), with id/check/command/plantCommand/plantForm/scope per entry; runners in
   `gates/bin/*.ts` sharing `gates/lib/{cli,findings,registry,plant-runner,plant-repo}.ts`, plants under
   `gates/plants/<gate>/`, CI jobs in `.github/workflows/ci.yml` mirroring the registry (plus plants-plan and
   unit-tests-plan/shard/full helper jobs).
@@ -211,8 +212,9 @@ mission. If CI is unavailable for a probe, the run stops at the design gate rath
 `anchored-popover-placement.ts`, `tooltip-button.ts`, `tooltip-description.ts`, `button-description.ts`,
 `card-context.ts`, `lane-count.ts`, `link-target.ts`, `list-detail-measure.ts`, `timeline-time.ts`,
 `workflow-canvas-*.ts` to their owner elements); modules used by two or more elements or by build/test
-infrastructure stay in `src/shared/` (`define`, `naming`, `selection`, `roving`, `control`, `icon-slot`,
-`icon-svg`, `icons`, `slot-state`, `internals`, `overflow-region`, `form-control`, `status`, `overlay`, `bubble`,
+ infrastructure stay in `src/shared/` (`define`, `naming`, `selection`, `roving`, `control`, `icon-slot`,
+ `focusable`, `icon-svg`, `icons`, `slot-state`, `internals`, `overflow-region`, `form-control`, `status`,
+ `overlay`, `bubble`,
 `shell-compact-sections`, `spinner`, `tiers`, `rosette`, `live`, `selection-icon-name`). Test-only helpers stay
 in `test/`. Every file's placement is recorded in the inventory with the rule applied (FR-005/FR-006,
 spec-check note SPEC-1-02).

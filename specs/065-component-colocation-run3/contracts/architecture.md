@@ -13,7 +13,7 @@
 | A3 | A component→component edge never goes upward: `layer(importer) ≥ layer(imported)` | `upward-dependency` |
 | A4 | A same-layer component→component edge requires a justification entry (compound families only) | `undocumented-same-layer` |
 | A5 | The component graph has no cycles | `dependency-cycle` |
-| A6 | `src/shared/` modules never import component modules (only `src/shared/`, `lit`, and node built-ins) | `shared-imports-component` |
+| A6 | `src/shared/` modules never import component modules — only `src/shared/`, `lit`, and node built-ins — except a documented **registration side-effect import of a component's public barrel** (the `overlay.ts` → `ocelle-icon` pattern: the import exists only to guarantee the element is defined before render; it must name the barrel, never an internal module, and carry a justification comment the gate checks) | `shared-imports-component` |
 | A7 | A barrel `index.ts` exports only public symbols (the element class, public types, owned public helpers) | `barrel-exports-internal` |
 | A8 | Registration follows the existing guarded `define()` side-effect pattern; no new registration mechanism | `registration-drift` |
 

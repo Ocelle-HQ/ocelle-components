@@ -32,7 +32,8 @@ dependency added or changed (R-11)
 
 **Testing**: Vitest projects per `vitest.config.ts` (tokens, tokens-browser, styles, styles-browser, elements,
 elements-touch, elements-node, elements-build, elements-browser, elements-browser-file, storybook,
-storybook-browser, storybook-integration, gates, gates-integration); 19 gates in `gates/gates.json`; mutation
+storybook-browser, storybook-integration, gates, gates-integration); 18 gates in `gates/gates.json` (19 with
+`architecture`); mutation
 via `gates/bin/mutation.ts` with diff selection; red/green evidence via `.specify/extensions/story/scripts`
 
 **Target Platform**: browsers under strict CSP (`default-src 'none'; script-src 'self'; style-src 'self'`),
@@ -50,7 +51,7 @@ policy or coverage change to reduce load
 
 **Scale/Scope**: 53 elements; 18 element→element import edges; 175 top-level element test files + 78
 node/build/browser/browser-file tests + 63 scenario bodies; 54 story files (45 element-titled); 904 visual
-baselines; 19 gates + 1 new gate
+baselines; 18 gates + 1 new gate
 
 ## Constitution Check
 

@@ -33,7 +33,9 @@ One custom element: `tag`, `class` (PascalCase), `srcPath` (nested component dir
 
 A directed static edge `importer → imported` with `kind ∈ {import, re-export, side-effect-import, registration}`
 and `moduleKind ∈ {component, shared, lit}`. Only component→component edges carry layer semantics;
-component→shared and component→lit edges are boundary edges (allowed downward only). Slots filled by consumer
+component→shared and component→lit edges are boundary edges (allowed downward only); the one shared→component
+edge in the baseline (`overlay.ts` → `ocelle-icon.ts`, a registration side-effect import) is handled by rule
+A6's documented-exception clause (contracts/architecture.md). Slots filled by consumer
 light DOM are NOT edges (they are composition points, not dependencies) — the gate documents this limit.
 
 ### LayerRule
