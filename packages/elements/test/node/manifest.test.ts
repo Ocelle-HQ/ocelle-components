@@ -2000,6 +2000,7 @@ describe("shippedPath(reference, from, exists)", () => {
     { label: "../icons.ts from src/sub/a.ts", reference: "../icons.ts", from: "src/sub/a.ts", source: "src/icons.ts", shipped: "dist/icons.js" },
     { label: "../icons.ts from src/sub/a.ts with a .js ending", reference: "../icons.js", from: "src/sub/a.ts", source: "src/icons.ts", shipped: "dist/icons.js" },
     { label: "a four-segment path outside components/", reference: "src/x/y/ocelle-a/ocelle-a.ts", from: "src/a.ts", source: "src/x/y/ocelle-a/ocelle-a.ts", shipped: "dist/x/y/ocelle-a/ocelle-a.js" },
+    { label: "a nested path whose segment is not the stem", reference: "src/components/a/b/ocelle-a.ts", from: "src/a.ts", source: "src/components/a/b/ocelle-a.ts", shipped: "dist/components/a/b/ocelle-a.js" },
   ])("maps $label to $shipped when $source exists", ({ reference, from, source, shipped }) => {
     const { exists, calls } = recording([source]);
     expect(outcome(() => shippedPath(reference, from, exists))).toBe(shipped);
