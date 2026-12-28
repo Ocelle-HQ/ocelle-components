@@ -1,6 +1,6 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { generate, iconNames, normalise, serialise, shippedPath, sourcePath, writeManifest } from "../../scripts/manifest.ts";
@@ -226,7 +226,7 @@ describe("normalise(raw, names): standard attributes (012 research.md R-15; task
   });
 });
 
-describe("iconNames(text of src/icons.ts)", () => {
+describe("iconNames(text of src/shared/icons.ts)", () => {
   it.each([
     { label: "a union, after other statements", text: 'export type Other = "x" | "y";\nexport type IconName = "close" | "menu";\n', names: ["close", "menu"] },
     { label: "one name", text: 'export type IconName = "close";\n', names: ["close"] },
@@ -368,9 +368,39 @@ export class Grand extends LitElement {
     await expect(generate(dir)).rejects.toThrow("superclass source escapes src/: ../outside.ts");
   });
 
-  it("leaves IconName unexpanded without src/icons.ts", async () => {
+  it("leaves IconName unexpanded without src/shared/icons.ts", async () => {
     const dir = root({ "packages/elements/src/ocelle-alpha.ts": element("ocelle-alpha") });
     expect(nth(declaration(await generate(dir)).members, 0, "member").type).toEqual({ text: "IconName | undefined" });
+  });
+
+  it("expands IconName from src/shared/icons.ts, the shared module's home since the probe's shared-module move", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-alpha.ts": element("ocelle-alpha"),
+      "packages/elements/src/shared/icons.ts": 'export type IconName = "close" | "menu";\n',
+    });
+    expect(nth(declaration(await generate(dir)).members, 0, "member").type).toEqual({ text: '"close" | "menu" | undefined' });
+  });
+
+  // R-1, R-9: nested discovery names directories — a file sitting directly under a layer directory is not an element
+  // source, even when its name matches the element pattern (the tag scan's isDirectory guard, 065's re-probe slice).
+  it("ignores a file directly under a layer directory, even when its name matches the element pattern", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-alpha.ts": element("ocelle-alpha"),
+      "packages/elements/src/components/atoms/ocelle-stray": "",
+    });
+    const manifest = await generate(dir);
+    expect((manifest.modules as Json[]).map((module) => module.path)).toEqual(["dist/ocelle-alpha.js"]);
+  });
+
+  // The layer scan names directories too: a file directly under src/components/ is not a layer, so the scan never
+  // reads its (nonexistent) entries — dropping the isDirectory filter would throw ENOTDIR instead.
+  it("ignores a file directly under src/components/, which is not a layer directory", async () => {
+    const dir = root({
+      "packages/elements/src/ocelle-alpha.ts": element("ocelle-alpha"),
+      "packages/elements/src/components/stray": "",
+    });
+    const manifest = await generate(dir);
+    expect((manifest.modules as Json[]).map((module) => module.path)).toEqual(["dist/ocelle-alpha.js"]);
   });
 });
 
@@ -1999,6 +2029,12 @@ describe("shippedPath(reference, from, exists)", () => {
     { label: "./sub/x.ts from src/sub/a.ts, against the directory of the referrer", reference: "./sub/x.ts", from: "src/sub/a.ts", source: "src/sub/sub/x.ts", shipped: "dist/sub/sub/x.js" },
     { label: "../icons.ts from src/sub/a.ts", reference: "../icons.ts", from: "src/sub/a.ts", source: "src/icons.ts", shipped: "dist/icons.js" },
     { label: "../icons.ts from src/sub/a.ts with a .js ending", reference: "../icons.js", from: "src/sub/a.ts", source: "src/icons.ts", shipped: "dist/icons.js" },
+    { label: "a four-segment path outside components/", reference: "src/x/y/ocelle-a/ocelle-a.ts", from: "src/a.ts", source: "src/x/y/ocelle-a/ocelle-a.ts", shipped: "dist/x/y/ocelle-a/ocelle-a.js" },
+    { label: "a nested path whose segment is not the stem", reference: "src/components/a/b/ocelle-a.ts", from: "src/a.ts", source: "src/components/a/b/ocelle-a.ts", shipped: "dist/components/a/b/ocelle-a.js" },
+    { label: "../../../shared/icons.ts from a component dir", reference: "../../../shared/icons.ts", from: "src/components/atoms/ocelle-icon/ocelle-icon.ts", source: "src/shared/icons.ts", shipped: "dist/icons.js" },
+    { label: "./spinner.ts from a component dir, an owned helper", reference: "./spinner.ts", from: "src/components/atoms/ocelle-button/ocelle-button.ts", source: "src/components/atoms/ocelle-button/spinner.ts", shipped: "dist/spinner.js" },
+    { label: "a component dir whose name merely contains the tag pattern", reference: "src/components/atoms/xocelle-a/ocelle-a.ts", from: "src/a.ts", source: "src/components/atoms/xocelle-a/ocelle-a.ts", shipped: "dist/components/atoms/xocelle-a/ocelle-a.js" },
+    { label: "a component dir with trailing junk the anchors reject", reference: "src/components/atoms/ocelle-a.x/ocelle-a.x.ts", from: "src/a.ts", source: "src/components/atoms/ocelle-a.x/ocelle-a.x.ts", shipped: "dist/components/atoms/ocelle-a.x/ocelle-a.x.js" },
   ])("maps $label to $shipped when $source exists", ({ reference, from, source, shipped }) => {
     const { exists, calls } = recording([source]);
     expect(outcome(() => shippedPath(reference, from, exists))).toBe(shipped);
@@ -2268,7 +2304,17 @@ function defineCall(text: string): { tag: string; name: string } | undefined {
 // specs/045-manifest-dist-paths FR-001, FR-002, FR-004, FR-005, FR-006; SC-001: the repository's manifest names the
 // shipped modules.
 describe("generate(root) on the repository's element source: shipped paths and definition exports (specs/045-manifest-dist-paths)", () => {
-  const sourceFile = (shipped: string): string => join(repo, "packages/elements", shipped.replace(/^dist\//, "src/").replace(/\.js$/, ".ts"));
+  /** The source a shipped dist path names: the flat src-root module, the src/shared/ module (RISK-009) or the co-located one since the 065 probe (RISK-002). */
+  const sourceFile = (shipped: string): string => {
+    const relative = shipped.replace(/^dist\//, "src/").replace(/\.js$/, ".ts");
+    const flat = join(repo, "packages/elements", relative);
+    if (existsSync(flat)) return flat;
+    const shared = join(repo, "packages/elements", "src", "shared", basename(relative));
+    if (existsSync(shared)) return shared;
+    const tag = basename(relative, ".ts");
+    const [nested] = globSync(`packages/elements/src/components/*/${tag}/${tag}.ts`, { cwd: repo });
+    return nested === undefined ? flat : join(repo, nested);
+  };
 
   it("lists 53 modules whose every path and every module reference is a dist/*.js with an existing src/*.ts", async () => {
     const manifest = await generate(repo);

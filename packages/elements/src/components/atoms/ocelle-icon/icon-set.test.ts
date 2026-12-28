@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import "../src/ocelle-icon.ts";
-import { inProcessDriver } from "./in-process.ts";
-import { iconSetScenarios } from "./scenarios/icon-set.ts";
+import "./index.ts";
+import { inProcessDriver } from "../../../../test/in-process.ts";
+import { iconSetScenarios } from "../../../../test/scenarios/icon-set.ts";
 
 // User Story 2's browser scenarios, the icon set, in process on the element source (005 research.md R-11, T033): the
 // shared bodies of scenarios/icon-set.ts on the in-process driver; the same bodies run on the built browser build on

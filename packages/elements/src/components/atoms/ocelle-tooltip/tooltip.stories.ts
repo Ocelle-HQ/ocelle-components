@@ -12,11 +12,13 @@
 // theirs; the markup has no style attribute. The hover delay, keyboard focus, Escape and the other behaviour are rows of
 // the element's test matrix, not stories (R-16).
 import type { Meta, StoryObj } from "@storybook/html-vite";
-import "../../packages/elements/src/ocelle-dialog.ts";
-import "../../packages/elements/src/ocelle-icon.ts";
-import "../../packages/elements/src/ocelle-tooltip.ts";
+import "../../../ocelle-dialog.ts";
+import "../ocelle-icon/index.ts";
+import "./index.ts";
 
-const meta: Meta = { title: "Elements/ocelle-tooltip" };
+// The id is the Storybook-10 auto id of the former `Elements/ocelle-tooltip` title, pinned so the baselines, the gates
+// and the integration tests keep their ids (065 probe RISK-003).
+const meta: Meta = { id: "elements-ocelle-tooltip", title: "Atoms/ocelle-tooltip" };
 export default meta;
 
 /** The pointer state of every story: the mouse on the centre of the trigger. */

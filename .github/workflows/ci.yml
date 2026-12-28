@@ -25,6 +25,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm run gate:typecheck
+      # Probe-only step (mission 065, RISK-005): the TypeScript-AST dependency scan must run clean on the
+      # pinned toolchain; not part of any mission gate.
+      - run: node packages/elements/scripts/architecture-scan-probe.mjs
   lint:
     name: Code lint
     runs-on: ubuntu-24.04

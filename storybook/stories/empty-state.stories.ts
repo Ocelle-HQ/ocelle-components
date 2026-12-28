@@ -8,7 +8,7 @@
 // sets.
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-empty-state.ts";
-import "../../packages/elements/src/ocelle-icon.ts";
+import "../../packages/elements/src/components/atoms/ocelle-icon/index.ts";
 import "../../packages/elements/src/ocelle-progress.ts";
 
 const meta: Meta = { title: "Elements/ocelle-empty-state" };

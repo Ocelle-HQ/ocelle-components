@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import "../src/ocelle-icon.ts";
+import "../src/components/atoms/ocelle-icon/index.ts";
 import { inProcessDriver } from "./in-process.ts";
 import { driverCommandScenarios } from "./scenarios/driver-commands.ts";
 import type { InPage } from "./scenarios/driver.ts";

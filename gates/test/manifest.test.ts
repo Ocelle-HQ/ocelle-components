@@ -31,7 +31,7 @@ const fullManifestOverlays = [
   "fail-undescribed-slot",
   "pass-reordered",
 ];
-const iconSource = "packages/elements/src/ocelle-icon.ts";
+const iconSource = "packages/elements/src/components/atoms/ocelle-icon/ocelle-icon.ts";
 const remedy = "regenerate it with pnpm --filter @ocelle/elements run manifest";
 const made: string[] = [];
 

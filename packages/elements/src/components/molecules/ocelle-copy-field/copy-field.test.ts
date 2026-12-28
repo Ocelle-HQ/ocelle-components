@@ -1,16 +1,17 @@
 import axe from "axe-core";
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { define } from "../src/define.ts";
-import { OcelleCopyField } from "../src/ocelle-copy-field.ts";
-import { OcelleIcon } from "../src/ocelle-icon.ts";
-import { inProcessDriver } from "./in-process.ts";
-import { copyFieldScenarios } from "./scenarios/copy-field.ts";
-import type { InPage } from "./scenarios/driver.ts";
+import { define } from "../../../define.ts";
+import { OcelleCopyField } from "./index.ts";
+import { OcelleIcon } from "../../atoms/ocelle-icon/index.ts";
+import { inProcessDriver } from "../../../../test/in-process.ts";
+import { copyFieldScenarios } from "../../../../test/scenarios/copy-field.ts";
+import type { InPage } from "../../../../test/scenarios/driver.ts";
 
 // Plain and grouped identifier scenarios run in process on the element source (014 US4, 035 T002). Each case
 // also checks for zero programmatic clipboard calls. Shared cases marked for the fixture run against the built
-// package under strict CSP in test/browser/copy-field.test.ts. Importing src/ocelle-copy-field.ts defines the
+// package under strict CSP in test/browser/copy-field.test.ts. Importing
+// src/components/molecules/ocelle-copy-field/index.ts defines the
 // field and `ocelle-icon` (014 R-16). Then
 // the in-process case of two copies of the package (spec Edge Cases): a second class defined under the tag through the
 // package's guarded `define` throws nothing and leaves the first, whose field still requests. And axe-core, the version

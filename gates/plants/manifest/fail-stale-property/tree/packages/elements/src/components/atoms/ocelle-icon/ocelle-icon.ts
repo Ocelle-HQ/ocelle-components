@@ -5,13 +5,13 @@
 // right-to-left text (R-08). The drawing itself is src/icon-svg.ts's (specs/010-feedback-forms research.md R-07),
 // shared with `ocelle-form-select`'s indicator. Importing this module defines `ocelle-icon` and no other element.
 import { LitElement, css, nothing } from "lit";
-import { define } from "./define.ts";
-import { iconSvg } from "./icon-svg.ts";
-import { iconOf } from "./icons.ts";
-import type { IconName } from "./icons.ts";
-import { accessibleName, expose } from "./naming.ts";
+import { define } from "../../../define.ts";
+import { iconSvg } from "../../../icon-svg.ts";
+import { iconOf } from "../../../shared/icons.ts";
+import type { IconName } from "../../../shared/icons.ts";
+import { accessibleName, expose } from "../../../naming.ts";
 
-export type { IconName } from "./icons.ts";
+export type { IconName } from "../../../shared/icons.ts";
 
 /**
  * An icon of the set, inline SVG in `currentColor` at the `--ocelle-icon-size` token, decorative unless labelled.
@@ -20,6 +20,7 @@ export type { IconName } from "./icons.ts";
  */
 export class OcelleIcon extends LitElement {
   static override properties = {
+    tone: { type: String },
     name: { type: String, reflect: true },
     // Stryker disable next-line ObjectLiteral: equivalent, {} gives Lit's default options, which are type String's (attribute "label", the default converter, not reflected)
     label: { type: String },
@@ -68,6 +69,13 @@ export class OcelleIcon extends LitElement {
    * @default undefined
    */
   declare label: string | undefined;
+
+  /**
+   * A tone, added in source without regenerating the manifest.
+   *
+   * @default undefined
+   */
+  declare tone: string | undefined;
 
   readonly #internals = this.attachInternals();
 

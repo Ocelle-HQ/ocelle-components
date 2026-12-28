@@ -10,8 +10,8 @@
 // Storybook check).
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import "../../packages/elements/src/ocelle-personal-rail.ts";
-import "../../packages/elements/src/ocelle-button.ts";
-import "../../packages/elements/src/ocelle-icon.ts";
+import "../../packages/elements/src/components/atoms/ocelle-button/index.ts";
+import "../../packages/elements/src/components/atoms/ocelle-icon/index.ts";
 
 const meta: Meta = { title: "Elements/ocelle-personal-rail" };
 export default meta;

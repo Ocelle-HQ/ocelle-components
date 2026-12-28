@@ -12,7 +12,9 @@ const cacheDir = fileURLToPath(new URL("../.cache/vite", import.meta.url));
 
 const config: StorybookConfig = {
   framework: { name: "@storybook/html-vite", options: {} },
-  stories: ["../stories/*.stories.ts"],
+  // Since the 065 probe (RISK-003), the co-located slice's stories live beside their element under
+  // packages/elements/src/components/.
+  stories: ["../stories/*.stories.ts", "../../packages/elements/src/components/**/*.stories.ts"],
   staticDirs: ["../.generated"],
   core: { disableTelemetry: true },
   features: {

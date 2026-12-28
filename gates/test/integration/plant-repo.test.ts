@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, globSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { PNG } from "pngjs";
 import { afterEach, describe, expect, it } from "vitest";
@@ -130,6 +130,8 @@ describe("buildRepoTree", () => {
     expect(copiedOrAbsent(into)).toEqual(Object.fromEntries(mayBeAbsent.map((file) => [file, true])));
     expect(existsSync(join(into, "packages/tokens/src/index.ts"))).toBe(false);
     expect(existsSync(join(into, "tree"))).toBe(false);
+    // 065 probe (RISK-002): the co-located element tests are copied out of the plant tree, as test/ never was in it.
+    expect(globSync("packages/elements/src/components/**/*.test.ts", { cwd: into })).toEqual([]);
   });
 
   it("holds the token source, its overrides, the generator and the pair list in a built plant root (002 contracts/gates.md § Configuration set)", async () => {
@@ -399,7 +401,7 @@ describe("buildRepoTree: plant deltas (002 contracts/gates.md § Configuration s
     await buildRepoTree(repo, join(fixtures, "manifest-absent-plant"), into);
     const plain = tempDir("repo-tree");
     await buildRepoTree(repo, join(fixtures, "tree-plant"), plain);
-    expect({ removed: existsSync(join(into, "packages/elements/custom-elements.json")), kept: existsSync(join(plain, "packages/elements/custom-elements.json")), source: existsSync(join(into, "packages/elements/src/ocelle-icon.ts")) }).toEqual({
+    expect({ removed: existsSync(join(into, "packages/elements/custom-elements.json")), kept: existsSync(join(plain, "packages/elements/custom-elements.json")), source: existsSync(join(into, "packages/elements/src/components/atoms/ocelle-icon/ocelle-icon.ts")) }).toEqual({
       removed: false,
       kept: true,
       source: true,

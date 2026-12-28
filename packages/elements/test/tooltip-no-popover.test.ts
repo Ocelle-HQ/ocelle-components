@@ -5,7 +5,8 @@ import { bubbleOpen, defineDialogStandIns, defineTooltipStandIns, frames, never,
 
 // "No Popover API" (008 contracts/checks.md § Tooltip; research.md R-10; Edge Cases "Engine without the Popover API";
 // tasks.md T042), in process only: this file's page removes `showPopover` from `HTMLElement.prototype` before the
-// element is defined, then imports src/ocelle-tooltip.ts. The tooltip renders its bubble part, which has no box; hover
+// element is defined, then imports src/components/atoms/ocelle-tooltip/index.ts. The tooltip renders its bubble
+// part, which has no box; hover
 // past the delay and keyboard focus show nothing, and nothing throws or logs.
 defineDialogStandIns();
 defineTooltipStandIns();
@@ -16,7 +17,7 @@ describe("ocelle-tooltip without the Popover API, in process (R-10)", () => {
     const prototype = HTMLElement.prototype as unknown as Record<string, unknown>;
     delete prototype.showPopover;
     const removed = !("showPopover" in HTMLElement.prototype);
-    await import("../src/ocelle-tooltip.ts");
+    await import("../src/components/atoms/ocelle-tooltip/index.ts");
     // A bounded wait (R-15): the definition, or the observation without it after 1 000 ms.
     await Promise.race([customElements.whenDefined("ocelle-tooltip"), pause(1000)]);
     await start(driver, page());

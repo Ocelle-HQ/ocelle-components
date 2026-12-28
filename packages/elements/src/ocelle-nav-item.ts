@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { linkHref } from "./control.ts";
 import { define } from "./define.ts";
-import "./ocelle-tooltip.ts";
+import "./components/atoms/ocelle-tooltip/index.ts";
 
 interface NavItemPresentation {
   readonly compact: boolean | undefined;

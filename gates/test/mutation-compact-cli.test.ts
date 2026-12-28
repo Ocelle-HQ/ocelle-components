@@ -9,6 +9,7 @@ import { cleanUp } from "./integration/workspace.ts";
 const element = "packages/elements/src/";
 const receiptPrefix = "mutation shadow receipt: ";
 const canvasSelectors = [element + "ocelle-workflow-canvas.ts:511-540", element + "workflow-canvas-viewport.ts:391-420"];
+// Historical sample selector: the pinned button commit predates the colocation move (R-17).
 const buttonSelector = element + "ocelle-button.ts:511-540";
 
 afterEach(cleanUp);
@@ -311,6 +312,7 @@ describe("advisory Mutation CLI historical selection boundaries", () => {
   });
 
   const chromeIcons = element + "icons.ts";
+  // Historical sample selector: the pinned chrome commit predates the colocation move (R-17).
   const chromeButton = element + "ocelle-button.ts:224-253";
   const iconSelector = `${chromeIcons}:24-134`;
   const iconRanges = [`${chromeIcons}:24-29`, `${chromeIcons}:111-134`];

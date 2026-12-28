@@ -1,18 +1,20 @@
 // The custom-elements manifest generator (005 FR-007, research.md R-06; reviews/phase-2/spike.md § 2): the analyzer
 // (@custom-elements-manifest/analyzer 0.11.0, a root devDependency) runs in process through its `create` API with its
-// Lit plugin over packages/elements/src/ocelle-*.ts and their reachable internal superclass modules (op 063), as
+// Lit plugin over packages/elements/src/ocelle-*.ts — at the package root or, since the 065 co-location probe, under
+// src/components/<layer>/<tag>/ (RISK-002) — and their reachable internal superclass modules (op 063), as
 // its CLI does with custom-elements-manifest.config.mjs, and the output is normalised: the internal bases' modules are
 // removed, so the manifest publishes the element modules only, while the members an element inherits from a base stay
 // listed on it with `inheritedFrom` and its superclass names the base. When internal ancestors redeclare a field,
 // attribute or event, its metadata and origin come from the nearest declaration.
 // Every element declaration states its slots, events, CSS parts and CSS custom
 // properties, empty when it has none (FR-007); `IconName` in a type is expanded to the union of the icon names, read
-// from the `IconName` type of src/icons.ts (US1-11); modules are ordered by path, by code point; members and attributes
+// from the `IconName` type of src/shared/icons.ts (US1-11); modules are ordered by path, by code point; members and attributes
 // that are not public are dropped, and so are the observed `aria-label`, `role`, `hidden`, `form`, `aria-invalid`,
 // `aria-required`, `aria-disabled` and `aria-description` attributes, standard attributes and not members (FR-034;
 // specs/010-feedback-forms FR-034), unless the element declares one with a description (012 research.md R-15: the
 // controls' moved attributes); every module path and module reference is the shipped file, `dist/<p>.js` for the source
-// `src/<p>.ts` (specs/045-manifest-dist-paths FR-001, FR-002), and each element declaration has one
+// `src/<p>.ts` (specs/045-manifest-dist-paths FR-001, FR-002), and an element module the flat `dist/<tag>.js` whatever
+// its source layout (065 probe RISK-001), and each element declaration has one
 // `custom-element-definition` export (FR-004); a reference that names no existing `.ts` under src/ rejects the generator
 // (FR-003); every object's keys are sorted, so the file is stable. `node scripts/manifest.ts`
 // (the package's `manifest` script) writes custom-elements.json; the manifest gate (gates/bin/manifest.ts) generates the
@@ -47,7 +49,7 @@ const element = /^ocelle-[\w-]+\.ts$/;
 /** Attributes every element may observe that are standard attributes, not its members (FR-034). */
 const standardAttributes = new Set(["aria-label", "role", "hidden", "form", "aria-invalid", "aria-required", "aria-disabled", "aria-description"]);
 const memberLists = ["slots", "events", "cssParts", "cssProperties"] as const;
-const iconsFile = "icons.ts";
+const iconsFile = "shared/icons.ts";
 const manifestFile = "packages/elements/custom-elements.json";
 
 function isObject(value: unknown): value is Json {
@@ -104,12 +106,47 @@ function byCodePoint(a: string, b: string): number {
 }
 
 /**
+ * Whether `source` (`src/…`) is an element module: `src/<tag>.ts` at the package root (005's layout) or, since the 065
+ * co-location probe (RISK-002), `src/components/<layer>/<tag>/<tag>.ts` beside the rest of the element. An element
+ * module ships at the flat `dist/<tag>.js` whatever its source layout — RISK-001's relayout moves the nested emission
+ * up — so both layouts map to the same shipped path (specs/045-manifest-dist-paths FR-001). The guard clauses keep
+ * every mechanical replacement type-valid and decided (R-17): one chain comparing `parts.length` to two literals
+ * narrows to an impossible comparison under a LogicalOperator mutant (TS2367).
+ */
+// Stryker disable next-line BlockStatement: the {} replacement drops the required return (TS2366); every other replacement stays type-valid and test/node/manifest.test.ts kills it
+function isElementSource(source: string): boolean {
+  if (!element.test(posix.basename(source))) return false;
+  const parts = source.slice("src/".length).split("/");
+  if (parts.length === 1) return true;
+  if (parts.length !== 4) return false;
+  return parts[0] === "components" && parts[2] === posix.basename(source, ".ts");
+}
+
+/**
+ * Whether `source` ships at the flat `dist/<basename>.js` without being an element module: a `src/shared/` module,
+ * or a component-owned module — an owned helper or the component's styles module — inside a
+ * `src/components/<layer>/<tag>/` directory (065 R-1, R-9: the relayout flattens both, and the manifest names them
+ * flat). The guard clauses keep every mechanical replacement type-valid and decided (R-17), and the `typeof` clause
+ * gives the tag a definite `string` for the pattern test.
+ */
+// Stryker disable next-line BlockStatement: the {} replacement drops the required return (TS2366); every other replacement stays type-valid and test/node/manifest.test.ts kills it
+function shipsFlat(source: string): boolean {
+  const parts = source.slice("src/".length).split("/");
+  if (parts[0] === "shared") return parts.length === 2;
+  if (parts.length !== 4 || parts[0] !== "components") return false;
+  const tag = parts[2];
+  return typeof tag === "string" && /^ocelle-[\w-]+$/.test(tag);
+}
+
+/**
  * The shipped path (`dist/<p>.js`) of the source module a reference names (specs/045-manifest-dist-paths FR-002, FR-003;
  * contracts/manifest-paths.md; research.md R-02). `from` is the referring module's source path (`src/…`). The reference is
  * normalised first, so `..` is resolved here and nowhere later: `./` and `../` against the directory of `from`, a leading
  * `/` and any other path against the package root (the analyzer writes `src/p.ts`, `/src/p.ts` and `./p.ts`, and the stripped
  * `p.ts` of `export * from "../p.ts"`); a normalised `src/<p>.js` is read as `src/<p>.ts`. Then, each with its own message
  * and `exists` asked only after the first two: not under `src/`, not a `.ts` source, and a source that does not exist throw.
+ * An element module, in either layout, ships at the flat `dist/<tag>.js`; a src/shared/ module and a component-owned
+ * helper or styles module also ship flat, at `dist/<name>.js`, whatever their source directory (065 R-1, R-9).
  */
 export function shippedPath(reference: string, from: string, exists: (source: string) => boolean): string {
   const resolved = /^\.{1,2}\//.test(reference) ? posix.join(posix.dirname(from), reference) : posix.normalize(reference.replace(/^\/+/, ""));
@@ -117,6 +154,8 @@ export function shippedPath(reference: string, from: string, exists: (source: st
   if (!source.startsWith("src/")) throw new Error(`${from}: reference "${reference}" resolves outside src/`);
   if (!source.endsWith(".ts")) throw new Error(`${from}: reference "${reference}" is not a .ts source`);
   if (!exists(source)) throw new Error(`${from}: reference "${reference}" names ${source}, which does not exist`);
+  if (isElementSource(source)) return `dist/${posix.basename(source, ".ts")}.js`;
+  if (shipsFlat(source)) return `dist/${posix.basename(source, ".ts")}.js`;
   return `dist/${source.slice("src/".length, -".ts".length)}.js`;
 }
 
@@ -189,7 +228,7 @@ export function normalise(raw: Manifest, names: readonly string[], exists: (sour
 }
 
 /**
- * The string literals of the `IconName` type alias in the text of src/icons.ts, in order (a union of them, or one);
+ * The string literals of the `IconName` type alias in the text of src/shared/icons.ts, in order (a union of them, or one);
  * none without the alias.
  */
 export function iconNames(text: string): string[] {
@@ -233,6 +272,27 @@ function superclassImport(file: TypeScript.SourceFile, name: string): string | u
     return path;
   }
   return undefined;
+}
+
+/**
+ * The source keys of every element module under src/, in code-point order: the legacy root scan (`src/<tag>.ts`, 005)
+ * and the nested co-located layout (`src/components/<layer>/<tag>/<tag>.ts`, 065 probe RISK-002) — the probe tree
+ * holds both layouts, so both are discovered.
+ */
+// Stryker disable next-line BlockStatement: the {} replacement drops the required return (TS2366); generate is covered by test/node/manifest.test.ts
+function elementSourceKeys(dir: string): string[] {
+  const keys = readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isFile() && element.test(entry.name)).map((entry) => `src/${entry.name}`);
+  const components = join(dir, "components");
+  if (existsSync(components)) {
+    for (const layer of readdirSync(components, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
+      // Stryker disable next-line LogicalOperator: equivalent, every directory under src/components/<layer> is an element directory (the probe's slice), so the || passes the same tags
+      for (const tag of readdirSync(join(components, layer.name), { withFileTypes: true }).filter((entry) => entry.isDirectory() && element.test(`${entry.name}.ts`))) {
+        keys.push(`src/components/${layer.name}/${tag.name}/${tag.name}.ts`);
+      }
+    }
+  }
+  // Stryker disable next-line MethodExpression: equivalent, the analyzer publishes the modules in its own order — the whole suite passes with unsorted keys, so the sort is determinism-only (R-17's mutation shard)
+  return keys.sort();
 }
 
 function selectSources(pkg: string, selectedClasses: Map<string, SourceClass>): TypeScript.SourceFile[] {
@@ -294,7 +354,7 @@ function selectSources(pkg: string, selectedClasses: Map<string, SourceClass>): 
     complete.add(declaration);
   }
 
-  const elements = readdirSync(dir).filter((name) => element.test(name)).sort().map((name) => load(`src/${name}`, name));
+  const elements = elementSourceKeys(dir).map((key) => load(key, key));
   for (const input of elements) {
     for (const name of input.classes.keys()) visit(input, name);
   }
@@ -312,7 +372,7 @@ export function manifestSources(pkg: string): { readonly sources: TypeScript.Sou
 }
 
 function isElementModule(path: unknown): boolean {
-  return typeof path === "string" && posix.dirname(path) === "src" && element.test(posix.basename(path));
+  return typeof path === "string" && isElementSource(path);
 }
 
 const originLists = ["members", "attributes", "events"] as const;

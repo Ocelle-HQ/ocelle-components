@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import "../src/ocelle-button.ts";
-import "../src/ocelle-icon.ts";
+import "../src/components/atoms/ocelle-button/index.ts";
+import "../src/components/atoms/ocelle-icon/index.ts";
 import { MovedAttributes, guardHost } from "../src/control.ts";
 import { inProcessDriver } from "./in-process.ts";
 

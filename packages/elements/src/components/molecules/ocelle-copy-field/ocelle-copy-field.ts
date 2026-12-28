@@ -26,10 +26,10 @@
 // Forced colours: the boundaries are `ButtonBorder`, the icon `ButtonText`, the ring `Highlight`. No transition or
 // animation. Importing this module defines `ocelle-copy-field` and `ocelle-icon`.
 import { LitElement, css, html, nothing } from "lit";
-import { define } from "./define.ts";
-import { iconSlotStyles } from "./icon-slot.ts";
-import { attachInternalsTo } from "./internals.ts";
-import "./ocelle-icon.ts";
+import { define } from "../../../define.ts";
+import { iconSlotStyles } from "../../../icon-slot.ts";
+import { attachInternalsTo } from "../../../internals.ts";
+import "../../atoms/ocelle-icon/index.ts";
 
 /**
  * A command or identifier with a flush Copy control that asks the host to copy it; the host reports the outcome in

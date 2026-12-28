@@ -8,9 +8,11 @@
 // render signal, once the field has rendered. The grouped identifier stories use fictional values, and the revealed
 // digest opens the same disclosure used by the compact story.
 import type { Meta, StoryObj } from "@storybook/html-vite";
-import "../../packages/elements/src/ocelle-copy-field.ts";
+import "./index.ts";
 
-const meta: Meta = { title: "Elements/ocelle-copy-field" };
+// The id is the Storybook-10 auto id of the former `Elements/ocelle-copy-field` title, pinned so the baselines, the
+// gates and the integration tests keep their ids (065 probe RISK-003).
+const meta: Meta = { id: "elements-ocelle-copy-field", title: "Molecules/ocelle-copy-field" };
 export default meta;
 
 const command = "pnpm --filter @ocelle/elements run manifest";
