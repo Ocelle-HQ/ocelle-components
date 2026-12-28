@@ -269,6 +269,18 @@ Probe finding: five files name old flat element paths and go red when elements m
 files are part of the migration's living-guidance scope (R-10); the probe applies the minimal updates so its CI
 is interpretable.
 
+### R-17 — Moved tests' fixture imports cross the src/test boundary; the slice must resolve them
+
+Probe finding (CI on `probe/component-colocation-run3`): a moved in-process test (`button.test.ts`) importing a
+shared fixture (`test/fixtures/shadow-controls.ts`, also used by non-moved tests) via the rewritten relative
+path resolves on the filesystem but breaks module resolution for the unit-test shards, the mutation gate and
+the plants job ("Cannot find module or type declarations for side-effect import") — the moved test now sits
+under `src/` (excluded from the package tsconfig; Stryker/vitest resolution contexts differ from the root
+typecheck context). The mission's R-3/R-9 must give moved tests a resolution strategy: co-locate a fixture
+when the element is its only consumer, keep shared fixtures in `test/` and import them through a context the
+toolchain covers, or extend the coverage deliberately — decided per fixture in the inventory, proven by green
+unit/mutation/plants jobs before the plan gate.
+
 ### R-16 — RISK-005 splits: expressibility is a design probe; plant firing is implementation evidence
 
 The assurance record's RISK-005 ("A TypeScript-AST scan with rules A1-A8 is expressible with the pinned
