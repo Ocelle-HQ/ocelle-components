@@ -18,6 +18,10 @@ the fixes; judge the result, not the fix note. **Change no artifact.**
 $ARGUMENTS
 ```
 
+For `mode=testing-execution`, act as `tester-timmy` in a fresh session; read the profile and
+`tooling/speckit/testing-review.md`. Commit only the next testing receipt, then stop.
+For `mode=baseline-reconciliation`, act as `verifier-vera` in a fresh session; follow
+`tooling/speckit/baseline-reconciliation.md`. Commit only the reconciliation receipt, then stop.
 For `mode=design-regression`, act as `reviewer-renata` in a fresh session; read the profile and
 `tooling/speckit/design-assurance.md`. Commit only the next regression receipt, then stop.
 For `mode=architecture-execution`, act as `architect-andy` in this independent session: read
@@ -31,7 +35,7 @@ No input is needed for plan verification. If the argument is `mode=execution`, f
 1. Run `.specify/extensions/squad/scripts/status.sh` and read `round` and `dir`. Read `refute.md`, the lens files,
    the fix notes `fixes-*.md`, and the artifacts. Run `node tooling/speckit/bin/design-evidence.mjs verify-input "$FEATURE_DIR"` with the current feature directory; use its exact input_digest and refute_digest.
 2. For each `confirmed` row of `refute.md` (forks included, judged against the chosen option): `resolved` when the
-   artifacts now make the claim false and the change introduced no new contradiction; otherwise `unresolved`,
+   artifacts now make the claim false and the change introduced no new contradiction (a documented proof limitation is not a fix for a mandatory obligation; reopen the approved requirement with the operator if incompatible); otherwise `unresolved`,
    saying what is still wrong.
 3. Write `<dir>/verify-<k>.md`, `<k>` one more than the highest existing verify:
 

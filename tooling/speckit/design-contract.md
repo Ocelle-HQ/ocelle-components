@@ -9,7 +9,7 @@ the spec check, plan squad, constitution, test-first story review and operator a
 Read the pinned spec, plan, research, data model, contracts, quickstart and tasks.
 Read `design-assurance.json` and `tooling/speckit/design-assurance.md`. Include the latest Renata
 regression receipt in remediation; add `assuranceTasks` mappings for every INV/IMP obligation.
-Verify baseline and evidence-selection prerequisites and same-wave gate/fixture updates. Read the previous blind and reconciled execution reviews, matching Architect Andy and Renata receipts and analysis if present. On the first pass create the structured contract. On later passes independently
+Verify baseline and evidence-selection prerequisites and same-wave gate/fixture updates. Read the previous blind and reconciled execution reviews, matching Architect Andy, Timmy and Renata receipts and analysis if present. On the first pass create the structured contract. On later passes independently
 investigate findings and correct task-local issues (sequence, prerequisites, file ownership, evidence); update
 the task document and contract together. Do not change approved spec, plan, public contracts or governance.
 If remediation requires changing one of those, stop for the operator to reopen the affected design review.
@@ -151,10 +151,10 @@ investigate every material finding. Re-run the contract check and
 `node tooling/speckit/bin/design-evidence.mjs snapshot "$FEATURE_DIR" execution`.
 Use the exact new digest and head (including analysis). Compute `blind_digest` as SHA-256 of exact
 blind receipt bytes, e.g. `sha256sum "$FEATURE_DIR/reviews/execution/blind-N.json"`.
-Every blind finding must be retained verbatim in the final findings array, even if another reviewer
+Read the matching independent testing-N.json (Tester Timmy) in addition to architecture and regression; do not suppress a mandatory finding. Every blind finding must be retained verbatim in the final findings array, even if another reviewer
 reports the same problem. Add new uniquely numbered findings. Only a fresh round after independent
 remediation may establish that a prior blocking finding has been resolved; never rewrite prior receipts.
-The final gate aggregates Vera, Andy, Renata **and analysis**; another review cannot waive a blocker.
+The final gate aggregates Vera, Andy, Renata, Timmy **and analysis**; another review cannot waive a blocker.
 
 Write only the next `reviews/execution/check-N.json`, with contiguous increasing N. The blind receipt
 uses the same fields except `blind_digest` (and adds `proofChecks`):
@@ -204,7 +204,7 @@ must personally write and commit the exact `deferral_file` from status, using `d
   "accepted_by":"human:operator",
   "round":3,
   "input_digest":"<current digest>",
-  "receipts":{"blind":"<digest>","execution":"<digest>","architecture":"<digest>","regression":"<digest>"},
+  "receipts":{"blind":"<digest>","execution":"<digest>","architecture":"<digest>","regression":"<digest>","testing":"<digest>"},
   "findings":[{"id":"REG-001","rationale":"Specific accepted residual risk","followUp":"Tracked task and accountable owner"}]
 }
 ```
@@ -225,7 +225,7 @@ A changed plan, assurance artifact or probe evidence requires a fresh plan revie
 
 The strict JSON reader accepts ordinary JSON.stringify-compatible encodings and rejects ambiguous/duplicate
 keys. Markdown evidence tables must retain headers and separators and escape literal pipe characters in cells.
-Historical review files are not retroactively converted. New execution gates require v2 task and Vera receipts; prior branches stay pinned to their workflow version. New rounds use JSON content in the existing
+The final gate also requires Timmy’s exact numbered receipt and includes its digest in deferrals. The baseline reconciliation gate separately blocks entry for unlanded dependent missions. See testing-review.md and baseline-reconciliation.md. Historical review files are not retroactively converted. New execution gates require v2 task and Vera receipts; prior branches stay pinned to their workflow version. New rounds use JSON content in the existing
 lens-*.yaml path (JSON is YAML-compatible).
 
 This increment does not implement a general proof system, signed review receipts, adaptive lens selection,

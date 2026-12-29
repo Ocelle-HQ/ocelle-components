@@ -23,8 +23,8 @@ const snapshot = {digest,head};
 const analysisText = (fields="", rows="") => "---\nanalyzed_at: 2026-01-01T00:00:00Z\nhead: "+head+"\ninput_digest: "+digest+"\ncritical: 0\nhigh: 0\nmedium: 0\nlow: 0\ncoverage: 100\n"+fields+"---\n\n| ID | Category | Severity | Location(s) | Summary | Recommendation |\n|----|----|----|----|----|----|\n"+rows+"\n";
 const specText = (verdict="clean",rows="") => "---\ncheck: 1\nverdict: "+verdict+"\ninput_digest: "+digest+"\n---\n\n| ID | Severity | Where | Finding | Fix |\n|----|----|----|----|----|\n"+rows+"\n";
 const lenses = ["correctness","a11y-security","testability","fresh","architecture"];
-const lens = (name, findings=[]) => ({schema:"review-findings/v1",complete:true,phase:"plan",round:1,lens:name,input_digest:digest,findings,...(name==="architecture"?{reviewer:"architect-andy"}:{})});
-const finding = {id:"PLAN-CORRECTNESS-1-001",severity:3,title:"A compatibility gap",evidence:[{artifact:"plan.md",code:"src/module.js"}],claim:"Missing precondition.",remedies:["Add the precondition."]};
+const lens = (name, findings=[]) => ({schema:"review-findings/v1",complete:true,phase:"plan",round:1,lens:name,input_digest:digest,findings,...(name==="architecture"?{reviewer:"architect-andy"}:name==="testability"?{reviewer:"tester-timmy"}:{})});
+const finding = {id:"PLAN-CORRECTNESS-1-001",severity:3,mandatory:false,title:"A compatibility gap",evidence:[{artifact:"plan.md",code:"src/module.js"}],claim:"Missing precondition.",remedies:["Add the precondition."]};
 const table = (rows="") => "| ID | Verdict | Kind | Decision | Reason |\n|----|----|----|----|----|\n"+rows+"\n";
 const verify = (rows="", d=digest) => "---\ninput_digest: "+d+"\n---\n\n| ID | Status | Reason |\n|----|----|----|\n"+rows+"\n";
 const round = (overrides={}) => ({round:1,input:snapshot,expected:lenses,lenses:Object.fromEntries(lenses.map(n=>[n,lens(n)])),refute:table(),verify:null,verifyNumber:0,accept:null,current:snapshot,...overrides});
@@ -133,4 +133,16 @@ test("execution review: findings route real design decisions to operator",()=>{
   assert.equal(executionReview(review({findings:[f]}),snapshot).blocking,1);
   assert.equal(executionReview(review({findings:[{...f,route:"operator"}]}),snapshot).operator_required,1);
   assert.throws(()=>executionReview(review({findings:[f,f]}),snapshot),/duplicate/);
+});
+
+test("mandatory plan findings cannot be accepted, including mandatory duplicate",()=>{
+  const a=round();
+  a.lenses.correctness.findings=[finding];
+  const duplicate={...finding,id:"PLAN-TESTABILITY-1-001",mandatory:true,obligation:"FR-001"};
+  a.lenses.testability.findings=[duplicate];
+  a.refute=table("| PLAN-CORRECTNESS-1-001 | confirmed | fix | - | Proven |\n| PLAN-TESTABILITY-1-001 | duplicate | - | - | Duplicate of PLAN-CORRECTNESS-1-001 |");
+  a.verifyNumber=1;a.verify=verify("| PLAN-CORRECTNESS-1-001 | unresolved | Still open |");
+  a.accept={round:1,accepted_verify:1,accepted_by:"human:operator",input_digest:digest};
+  assert.equal(planRound(a).mandatory_unresolved,1);
+  assert.equal(planRound(a).ready,false);
 });

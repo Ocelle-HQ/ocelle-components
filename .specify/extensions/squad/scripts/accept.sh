@@ -10,7 +10,7 @@ k=$(squad_latest "$dir" verify- .md)
 status=$("$(dirname "${BASH_SOURCE[0]}")/status.sh")
 read -r digest refute_digest < <(printf '%s' "$status" | node -e '
 const s=JSON.parse(require("node:fs").readFileSync(0,"utf8"));
-if(!s.fresh || s.undecided!==0 || s.unresolved===0 || s.verify===0) process.exit(2);
+if(s.mandatory_unresolved!==0 || !s.fresh || s.undecided!==0 || s.unresolved===0 || s.verify===0) process.exit(2);
 console.log(s.input_digest+" "+s.refute_digest);
 ')
 [[ "$digest" =~ ^[0-9a-f]{64}$ && "$refute_digest" =~ ^[0-9a-f]{64}$ ]] || exit 2

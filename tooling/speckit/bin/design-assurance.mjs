@@ -1,3 +1,4 @@
+import { riskIntegrity } from "./probe-integrity.mjs";
 import { findingPolicy } from "./execution-policy.mjs";
 // Structural checks only. Independent reviewers verify actual sources, completeness and probe execution.
 const must = (ok, message) => { if (!ok) throw new Error("design assurance: " + message); };
@@ -15,7 +16,7 @@ export const REGRESSION_TOPICS = ["impact-completeness", "baseline-compatibility
 
 export function planAssurance(data) {
   object(data, "plan");
-  must(data.schema === "ocelle-design-assurance/v1", "unknown schema");
+  must(["ocelle-design-assurance/v1","ocelle-design-assurance/v2"].includes(data.schema), "unknown schema");
   sha(data.base, "base");
   string(data.scope, "scope");
   string(data.discovery, "repository discovery");
@@ -54,6 +55,7 @@ export function planAssurance(data) {
     must(/^RISK-\d+$/.test(a.id), "invalid assumption ID");
     for (const field of ["claim", "source", "rationale"]) string(a[field], a.id + " " + field);
     must(["high", "low"].includes(a.risk), a.id + ": invalid risk");
+    if (data.schema.endsWith("/v2")) riskIntegrity(a);
     if (a.risk === "low") { must(a.probe === undefined, a.id + ": low risk must use rationale, not a purported probe"); continue; }
     const p = object(a.probe, a.id + " probe");
     for (const field of ["command", "expected"]) string(p[field], a.id + " " + field);

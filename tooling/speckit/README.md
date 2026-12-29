@@ -46,7 +46,7 @@ gate's exit 0; it is skipped when the merged tree has no redaction script or the
 deliverable hygiene, then hand-off. The operator merges.
 
 **Agent profiles:** `triage-tara`, `analyst-anouk` (spec check, analysis), `planner-pim` (spec and squad fixes, op
-setup; never code), `lens-lotte`, `architect-andy`, `refuter-rik`, `verifier-vera`, `implementer-ivan`, `reviewer-renata`. Each
+setup; never code), `lens-lotte`, `architect-andy`, `tester-timmy`, `refuter-rik`, `verifier-vera`, `implementer-ivan`, `reviewer-renata`. Each
 follows the matching command file, so both runners share one procedure. Read-only roles have no Edit tool.
 
 **Enforced outside the model:**
@@ -75,7 +75,7 @@ follows the matching command file, so both runners share one procedure. Read-onl
 | Workflow | Does |
 |---|---|
 | `ocelle-triage` | `triage-tara` decides mission / op / fold / none / decision-needed for the given issues → operator gate (recorded) → a mission runs `ocelle-sdd`; an op is set up under `ops/` and runs `ocelle-implement` |
-| `ocelle-sdd` | specify → `ocelle-spec-check` → plan → `ocelle-plan-squad` → gate → tasks → v2 execution contract → blind Vera review → analyze → independent Andy/Renata → Vera reconciliation (up to three passes) → fail-closed ready check → gate → `ocelle-implement` |
+| `ocelle-sdd` | specify → `ocelle-spec-check` → plan → `ocelle-plan-squad` → gate → tasks → v2 execution contract → blind Vera review → analyze → independent Andy/Renata/Timmy → Vera reconciliation (up to three passes) → fail-closed ready check → gate → baseline reconciliation → `ocelle-implement` |
 | `ocelle-spec-check` | spec-only check after specify; fixes blocking findings (up to three checks); operator gate |
 | `ocelle-plan-squad` | adversarial squad on spec and plan: lenses → refute → forks → fix → verify; fresh-eyes rounds until a round confirms nothing (three rounds at most; no implicit approval at cap) |
 | `ocelle-implement` | for every phase that still needs work, in order: `ocelle-story`; then a final gate |
@@ -96,6 +96,8 @@ run by hand in Claude Code: `/speckit-story-implement 3`, `/speckit-story-review
 `/speckit-story-fix 3`.
 
 ## Design evidence and execution-plan review (draft workflow increment)
+
+See [Tester Timmy](testing-review.md), [strict evidence collection](design-assurance.md) and [pipelined baseline reconciliation](baseline-reconciliation.md). The design gate can be provisionally approved independently of the implementation admission gate; mandatory evidence never becomes optional.
 
 See [Design contract and review protocol](design-contract.md). A new mission cannot enter implementation via the
 interactive or unattended full SDD flow with missing, malformed, incomplete or stale evidence. The deterministic
@@ -159,8 +161,8 @@ answers them in `spec.md` or with `/speckit-clarify`.
 
 Per round, under `reviews/plan/round-R/`:
 
-1. **Lenses** (`/speckit-squad-lens`, four fresh sessions in parallel, no commits):
-   `correctness`, `a11y-security`, `testability`, `fresh`. Each writes `lens-<name>.yaml` with
+1. **Lenses** (`/speckit-squad-lens`, five fresh sessions in parallel, including Andy and Timmy, no commits):
+   `correctness`, `a11y-security`, `testability` (Timmy), `fresh`, `architecture` (Andy). Each writes `lens-<name>.yaml` with
    evidence-backed findings and one remedy (a fix) or several (a fork).
 2. **Refute** (`/speckit-squad-refute`): tries to knock every finding down against the artifacts and the
    repository; writes `refute.md` with confirmed / refuted / duplicate and fix / fork; commits the round.
@@ -168,7 +170,7 @@ Per round, under `reviews/plan/round-R/`:
    every fork is decided.
 4. **Fix → verify** (`/speckit-squad-fix`, then `/speckit-squad-verify` in a fresh session), up to three
    passes per batch; after a batch with unresolved findings: more-rounds, accept (recorded) or reject.
-5. Round 1 runs every lens; rounds 2 and 3 run only `fresh`, attacking the fixes. A round that confirms
+5. Round 1 runs every lens; rounds 2 and 3 run `fresh`, `architecture` and `testability`, attacking the fixes. A round that confirms
    nothing ends the squad.
 
 ## Shared test Driver handoff

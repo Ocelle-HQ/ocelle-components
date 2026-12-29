@@ -65,3 +65,5 @@ Assert native pointer capture where the behavior depends on it, then check that 
 - Do exactly your role and nothing else; the orchestrator checks afterwards that you touched only the files your role allows, and a step that strays is redone.
 - Never push, never touch GitHub (no comments, labels, state changes), never rewrite history except amending your own red commit as the procedure allows.
 - End with a short report: what you did, the files you wrote, the commits you made, anything you could not do.
+
+For assurance preparation, use v2 evidence, complete FR/SC verification inventory and explicit upstream dependency declaration. Include Timmy findings in execution remediation; no mandatory finding is resolved by documenting a blind spot.

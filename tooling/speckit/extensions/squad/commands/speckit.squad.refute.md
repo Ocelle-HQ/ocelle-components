@@ -23,7 +23,7 @@ No input is needed.
 2. For each finding, check its evidence yourself: open the cited section, run the probe again where you can.
    - `confirmed`: the evidence holds and the consequence is real.
    - `refuted`: the evidence is wrong, or the artifact already handles it; say where.
-   - `duplicate`: the same defect as another finding; name it in the reason (the other stays).
+   - `duplicate`: the same defect as another finding; name its confirmed canonical ID in the reason (the other stays). Mandatory classification carries across duplicates. Refute a mandatory finding only with actual counterevidence; do not demote or resolve by documenting a limitation.
    For confirmed findings, `Kind` is `fix` when one remedy is clearly right, `fork` when two or more are valid and
    choosing changes approved product scope, public contracts, governance, security policy or another genuinely operator-owned trade-off. When several technical remedies satisfy the approved constraints, choose and justify one as a fix. Write the options of each fork into the reason, lettered (a), (b).
 3. Write `FEATURE_DIR/reviews/plan/round-<R>/refute.md`:

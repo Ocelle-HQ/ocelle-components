@@ -4,7 +4,7 @@ title: ocelle-sdd
 description: specify, spec check, plan, plan squad, tasks and analyze with operator gates, then implementation by user story with review rounds
 resource: /tooling/speckit/workflows/ocelle-sdd/workflow.yml
 tags: [spec-kit, workflow]
-version: 1.7.0
+version: 1.8.0
 generated: { by: claude-code/agent, at: 2026-11-02T14:00:00Z }
 status: draft
 ---
@@ -13,8 +13,9 @@ status: draft
 
 1. `speckit.specify`, then [ocelle-spec-check](/flows/ocelle-spec-check.md) (ends with the spec gate).
 2. Authorized early draft PR or explicit feasible local-only choice. `speckit.plan`, design assurance (invariants, impacts, required feasibility proof), then [ocelle-plan-squad](/flows/ocelle-plan-squad.md), then a gate to review the plan, its Constitution Check and the squad results.
-3. `speckit.tasks`, v2 execution contract including move endpoints and semantic proof mappings, blind Vera receipt, analysis, independent Andy and Renata receipts, Vera reconciliation, bounded remediation and the fail-closed tasks gate.
-4. [ocelle-implement](/flows/ocelle-implement.md).
+3. `speckit.tasks`, v2 execution contract including move endpoints and semantic proof mappings, blind Vera receipt, analysis, independent Andy, Renata and Timmy receipts, Vera reconciliation, bounded remediation and the fail-closed tasks gate.
+4. Baseline reconciliation after upstream landing for dependent missions; independent missions proceed.
+5. [ocelle-implement](/flows/ocelle-implement.md).
 
 # Gates
 
@@ -23,7 +24,7 @@ status: draft
 | spec (in ocelle-spec-check) | after the spec check | `spec.md`, operator questions in `reviews/spec/` |
 | early draft | after spec approval | approved target, draft and CI delegation, or explicit feasible local-only choice |
 | plan | after the plan squad | `plan.md`, Constitution Check, `design-assurance.json`, probes and `reviews/plan/` |
-| tasks | after independent execution reviews | `tasks.md`, `execution-contract.json`, `analysis-report.md` and current Andy/Renata/Vera receipts (zero unresolved mandatory, medium+ or operator blockers; exact human medium deferrals only) |
+| tasks | after independent execution reviews | `tasks.md`, `execution-contract.json`, `analysis-report.md` and current Andy/Renata/Timmy/Vera receipts (zero unresolved mandatory, medium+ or operator blockers; exact human medium deferrals only) |
 
 Approve continues, reject stops; edit files before approving to change anything.
 
@@ -32,6 +33,8 @@ Approve continues, reject stops; edit files before approving to change anything.
 `specify workflow run ocelle-sdd -i spec="<what to build>"`
 
 # History
+
+- 1.8.0: Timmy testability and execution receipts, strict probe and per-requirement proof, provisional upstream design with fail-closed reconciliation before implementation.
 
 - 1.7.0: mandatory fresh-eyes round after plan fixes; v2 move and requirement-proof contract, separate blind execution receipt, strict finding classification and operator-only bound medium deferrals.
 

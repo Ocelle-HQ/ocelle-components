@@ -17,7 +17,7 @@ $ARGUMENTS
 
 `lens=<name>`, one of `correctness`, `a11y-security`, `testability`, `fresh`, `architecture`. Any other value: stop with an error.
 For `lens=architecture`, act as `architect-andy` in this fresh session: read `.claude/agents/architect-andy.md`
-and `tooling/speckit/architecture-review.md` and apply the six architecture topics. The other lenses remain Lotte.
+and `tooling/speckit/architecture-review.md` and apply the six architecture topics. For lens=testability, act as tester-timmy; read .claude/agents/tester-timmy.md and tooling/speckit/testing-review.md. Other lenses remain Lotte.
 
 ## Steps
 
@@ -35,7 +35,7 @@ and `tooling/speckit/architecture-review.md` and apply the six architecture topi
      the keyboard model of each ARIA pattern; focus management; target sizes; reduced motion; strict CSP (no
      inline script or style, no eval); no I/O and no network requests from elements; dependency and
      supply-chain risk.
-   - **testability:** every requirement can be tested red-first by a test that can fail (Principle VIII); the
+   - **testability (Timmy, every round):** every requirement can be tested red-first by a test that can fail (Principle VIII); the
      planned tests assert observable behaviour; nothing in the plan invites vacuous tests (mocking the unit,
      snapshot-only, untestable visual claims); every new gate has a plant; mutation testing can reach the code.
    - **architecture:** inspect the actual governing architecture, ownership, dependency direction, compatibility,
@@ -58,6 +58,8 @@ and `tooling/speckit/architecture-review.md` and apply the six architecture topi
        {
          "id": "PLAN-CORRECTNESS-1-001",
          "severity": 3,
+         "mandatory": true,
+         "obligation": "Exact mandatory FR/SC, constitution or contract citation",
          "title": "Short finding",
          "evidence": [{"artifact": "file/section and claim"}, {"code": "path:line or executed probe"}],
          "claim": "What is wrong and why it matters",
@@ -69,6 +71,7 @@ and `tooling/speckit/architecture-review.md` and apply the six architecture topi
 
 
    For `architecture` include the extra field `"reviewer": "architect-andy"` in the JSON.
+   For testability include the extra field "reviewer": "tester-timmy". Every finding must declare mandatory; cite obligation when true. No proof-limit disclaimer resolves a MUST.
    Use the actual round and lens in every ID, severity 1–4, and ordinary JSON encoding (JSON.stringify-compatible). A second valid technical solution does not itself require an operator fork. An empty `findings: []` is a valid result. Set `complete: true` only when you finished the whole lens.
 
 ## Report

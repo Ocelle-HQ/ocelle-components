@@ -14,6 +14,9 @@ fi
 if [[ "${1:-}" == regression-input ]]; then
   exec node "$root/tooling/speckit/bin/design-evidence.mjs" regression-input "$feature"
 fi
+if [[ "${1:-}" == testing-input || "${1:-}" == baseline-status || "${1:-}" == baseline-input ]]; then
+  exec node "$root/tooling/speckit/bin/design-evidence.mjs" "$1" "$feature" "${2:-}"
+fi
 if [[ "${1:-}" == execution-input ]]; then
   exec node "$root/tooling/speckit/bin/design-evidence.mjs" architecture-input "$feature"
 fi

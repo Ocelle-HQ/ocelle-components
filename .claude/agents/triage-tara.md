@@ -42,6 +42,13 @@ ship together; split out what can ship independently or needs its own design. Li
 and say for each: `in scope`, `out of scope` (and where it goes), `blocks`, `blocked by`, or `duplicate of`.
 Prefer the smallest mission that delivers a user-visible, independently testable outcome.
 
+For pipelined work, identify every unlanded issue prerequisite, the operator-authorized approved upstream
+design revision and target branch, and the interfaces the new mission depends on. Distinguish design-only
+authorization from implementation authorization. State explicitly whether the mission can be designed
+provisionally or needs a decision; do not treat an unmerged draft as delivered architecture. Pass these
+facts through the triage spec prompt to Pim's baselineDependencies declaration. See
+`tooling/speckit/baseline-reconciliation.md`. Do not inspect unauthorized experiment branches.
+
 ## What you write
 
 `triage/<NNN>-<slug>.md` (NNN one more than the highest existing, slug lowercase with hyphens):

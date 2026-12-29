@@ -120,7 +120,7 @@ function specCheck(text,number,snapshot) {
   return {check:number,verdict,blocking,operator_questions};
 }
 
-export function planLenses(round) { return round === 1 ? ["correctness","a11y-security","testability","fresh","architecture"] : ["fresh","architecture"]; }
+export function planLenses(round) { return round === 1 ? ["correctness","a11y-security","testability","fresh","architecture"] : ["fresh","architecture","testability"]; }
 
 function planRound(input) {
   const r=integer(input.round,"round");insist(r>0,"round: missing");
@@ -132,6 +132,7 @@ function planRound(input) {
   for(const name of expected){
     const lens=obj(input.lenses[name],name);
     if(name==="architecture")insist(lens.reviewer==="architect-andy","architecture lens reviewer missing");
+    if(name==="testability")insist(lens.reviewer==="tester-timmy","testability lens reviewer missing");
     insist(lens.schema==="review-findings/v1"&&lens.complete===true,`${name}: incomplete or invalid lens`);
     insist(lens.phase==="plan"&&lens.round===r&&lens.lens===name&&lens.input_digest===input.input.digest,`${name}: stale or mismatched lens`);
     for(const f of arr(lens.findings,`${name} findings`)){
@@ -139,6 +140,8 @@ function planRound(input) {
       insist(typeof f.id==="string"&&new RegExp(`^PLAN-${name.toUpperCase()}-${r}-\\d+$`).test(f.id),`${name}: invalid finding ID`);
       insist(!found.has(f.id),`duplicate finding ${f.id}`);
       insist(Number.isInteger(f.severity)&&f.severity>=1&&f.severity<=4,`${f.id}: invalid severity`);
+      insist(typeof f.mandatory==="boolean",f.id+": mandatory classification required");
+      if(f.mandatory)str(f.obligation,f.id+": obligation required");
       str(f.title,"finding title");str(f.claim,"finding claim");uniqueStrings(f.remedies,"finding remedies");insist(f.remedies.length>0,"finding remedies missing");
       const ev=arr(f.evidence,"finding evidence");let artifact=false,code=false;
       for(const item of ev){obj(item,"evidence");if(item.artifact!==undefined){str(item.artifact,"artifact evidence");artifact=true;}if(item.code!==undefined){str(item.code,"code evidence");code=true;}}
@@ -148,10 +151,21 @@ function planRound(input) {
   }
   const rows=tableRows(input.refute,["ID","Verdict","Kind","Decision","Reason"]);
   exactSet(rows.map(r=>r[0]),[...found.keys()],"finding disposition inventory");
-  const confirmed=[],forks=[];let undecided=0,fixes=0;
+  const confirmed=[],forks=[],mandatory=new Set();let undecided=0,fixes=0;
+  const confirmedIds=new Set(rows.filter(r=>r[1]==="confirmed").map(r=>r[0]));
   for(const [id,verdict,kind,decision,reason] of rows){
     insist(["confirmed","refuted","duplicate"].includes(verdict),`${id}: invalid verdict`);
-    if(verdict!=="confirmed"){insist(kind==="-"&&decision==="-",`${id}: invalid nonconfirmed disposition`);continue;}
+    if(verdict!=="confirmed"){
+      insist(kind==="-"&&decision==="-","invalid nonconfirmed disposition: "+id);
+      if(verdict==="duplicate"){
+        const targets=reason.match(/PLAN-[A-Z-]+-\d+-\d+/g)??[];
+        const target=targets.find(t=>confirmedIds.has(t));
+        insist(target,"duplicate must name a confirmed canonical finding: "+id);
+        if(found.get(id).mandatory)mandatory.add(target);
+      }
+      continue;
+    }
+    if(found.get(id).mandatory)mandatory.add(id);
     confirmed.push(id);
     insist(["fix","fork"].includes(kind),`${id}: invalid confirmed disposition`);
     if(kind==="fix"){insist(decision==="-",`${id}: invalid fix decision`);fixes++;continue;}
@@ -159,7 +173,7 @@ function planRound(input) {
     if(decision==="undecided"||decision==="-")undecided++;
     else {insist(/^[a-z]$/.test(decision)&&reason.includes(`(${decision})`),`${id}: invalid operator option`);}
   }
-  let unresolved=confirmed.length, fresh=false;
+  let unresolved=confirmed.length, mandatory_unresolved=mandatory.size, fresh=false;
   const k=integer(input.verifyNumber,"verify");
   if(k>0){
     const {fields,body}=header(input.verify);
@@ -168,7 +182,7 @@ function planRound(input) {
     exactSet(vr.map(row=>row[0]),confirmed,"verification inventory");
     for(const row of vr)insist(["resolved","unresolved"].includes(row[1]),`${row[0]}: invalid verification status`);
     fresh=fields.input_digest===input.current.digest;
-    if(fresh)unresolved=vr.filter(row=>row[1]==="unresolved").length;
+    if(fresh){unresolved=vr.filter(row=>row[1]==="unresolved").length;mandatory_unresolved=vr.filter(row=>row[1]==="unresolved"&&mandatory.has(row[0])).length;}
   } else {
     insist(input.verify===null,"verification file without number");
     fresh=input.input.digest===input.current.digest;
@@ -178,10 +192,10 @@ function planRound(input) {
     const a=obj(input.accept,"operator acceptance");
     insist(a.round===r&&a.accepted_verify===k&&k>0&&typeof a.accepted_by==="string"&&/^human:[A-Za-z0-9._-]{1,64}$/.test(a.accepted_by),"invalid operator acceptance");
     hex(a.input_digest,64,"acceptance digest");
-    accepted=fresh&&a.input_digest===input.current.digest&&unresolved>0&&undecided===0;
+    accepted=fresh&&a.input_digest===input.current.digest&&unresolved>0&&undecided===0&&mandatory_unresolved===0;
   }
   const ready=fresh&&undecided===0&&(unresolved===0||accepted);
-  return {round:r,lens_files:expected.length,confirmed:confirmed.length,fixes,forks:forks.length,undecided,verify:k,unresolved,fresh,accepted,ready};
+  return {round:r,lens_files:expected.length,confirmed:confirmed.length,fixes,forks:forks.length,undecided,verify:k,unresolved,mandatory_unresolved,fresh,accepted,ready};
 }
 
 function specIds(text) {

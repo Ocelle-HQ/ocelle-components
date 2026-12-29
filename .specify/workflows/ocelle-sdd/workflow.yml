@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-sdd"
   name: "Ocelle SDD Cycle with Spec Check, Plan Squad and Story Reviews"
-  version: "1.7.0"
+  version: "1.8.0"
   author: "Ocelle-HQ"
   description: "specify → spec check → plan → adversarial plan squad → tasks → analyze, with operator gates, then implementation by user story with review and fix rounds"
 
@@ -192,6 +192,22 @@ steps:
         run: "tooling/speckit/bin/scope-check.sh design-regression {{ steps.regression-input.output.data.head }}"
         output_format: json
 
+      - id: testing-input
+        type: shell
+        run: "bash tooling/speckit/bin/architecture-check.sh testing-input"
+        output_format: json
+
+      - id: testing-review
+        command: speckit.squad.verify
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "mode=testing-execution"
+
+      - id: testing-scope
+        type: shell
+        run: "tooling/speckit/bin/scope-check.sh testing-execution {{ steps.testing-input.output.data.head }}"
+        output_format: json
+
       - id: execution-reconcile-input
         type: shell
         run: "bash tooling/speckit/bin/architecture-check.sh blind-input"
@@ -231,13 +247,55 @@ steps:
   # No task approval is offered until the current evidence and contract are complete.
   - id: review-tasks
     type: gate
-    message: "Review tasks.md, execution-contract.json and {{ steps.design-ready.output.data.file }}. Deterministic contract and independent Vera/Andy/Renata reviews and design assurance are current; zero unresolved mandatory, critical/high/medium blockers and no unresolved operator decisions; any explicit medium deferrals are recorded. Approve this design or reject. Each phase becomes one implement-review-fix unit."
+    message: "Review tasks.md, execution-contract.json and {{ steps.design-ready.output.data.file }}. Deterministic contract and independent Vera/Andy/Renata/Timmy reviews and design assurance are current; zero unresolved mandatory, critical/high/medium blockers and no unresolved operator decisions; any explicit medium deferrals are recorded. Approve this design or reject. Each phase becomes one implement-review-fix unit."
     options: [approve, reject]
     on_reject: abort
 
   - id: design-recheck
     type: shell
     run: ".specify/extensions/squad/scripts/execution-status.sh --final"
+    output_format: json
+
+  - id: baseline-status
+    type: shell
+    run: "bash tooling/speckit/bin/architecture-check.sh baseline-status"
+    output_format: json
+
+  - id: baseline-dependent
+    type: if
+    condition: "{{ steps.baseline-status.output.data.applicable == true and steps.baseline-status.output.data.ready == false }}"
+    then:
+      - id: baseline-landing
+        type: gate
+        message: "Design may be published provisionally. PAUSE until upstream lands on the approved ref; reconcile the actual baseline, re-run affected design and probe checks on the actual candidate, and re-establish ready execution design on the actual candidate (baseline-reconciliation.md). Reject stops; resume from records."
+        options: [reconciled, reject]
+        on_reject: abort
+
+      - id: baseline-input
+        type: shell
+        run: "bash tooling/speckit/bin/architecture-check.sh baseline-input"
+        output_format: json
+
+      - id: baseline-review
+        command: speckit.squad.verify
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "mode=baseline-reconciliation"
+
+      - id: baseline-scope
+        type: shell
+        run: "tooling/speckit/bin/scope-check.sh baseline-reconciliation {{ steps.baseline-input.output.data.head }}"
+        output_format: json
+
+      - id: baseline-approve
+        type: gate
+        message: "Review the independent reconciliation at {{ steps.baseline-input.output.data.file }}. Only the operator may personally write and commit the exact approval at {{ steps.baseline-input.output.data.approvalFile }} per baseline-reconciliation.md. An unresolved mismatch stops; reopen the design. No code before the final gate."
+        options: [recorded, reject]
+        on_reject: abort
+
+  - id: baseline-recheck
+    type: shell
+    run: "bash tooling/speckit/bin/architecture-check.sh baseline-status --final"
     output_format: json
 
   - id: implement

@@ -4,9 +4,12 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { resolve, relative, sep } from "node:path";
-import { analysis, specCheck, planRound, executionContract, executionReview, header, planLenses } from "./design-evidence-core.mjs";
+import { analysis, specCheck, planRound, executionContract, executionReview, header, planLenses, specIds } from "./design-evidence-core.mjs";
 
 import { planAssurance, assuranceTasks, regressionReview } from "./design-assurance.mjs";
+import { proofInventory, verifyPassedProbe } from "./probe-integrity.mjs";
+import { dependencies, reconciliation } from "./baseline-reconciliation.mjs";
+import { testingReview } from "./testing-evidence.mjs";
 import { executionDeferrals } from "./execution-policy.mjs";
 import { architectureRequired, architectureReview } from "./architecture-evidence.mjs";
 
@@ -99,19 +102,27 @@ function analysisStatus() {
 }
 function assuranceStatus(final=false) {
   const file=pathOf("design-assurance.json"), assurance=json(file), status=planAssurance(assurance);
+  proofInventory(assurance,specIds(read(pathOf("spec.md"))));
+  const baseline=dependencies(assurance,git);
   git("merge-base","--is-ancestor",status.base,"HEAD");
   if(final){
     must(treeEntries().some(e=>e.path===file&&e.regular),"design assurance must be committed as a regular file");
     must(status.ready,"design assurance has unproved high-risk assumptions: "+status.pending.join(", "));
+    const tracked=new Set(treeEntries().filter(e=>e.regular).map(e=>e.path));
+    const pins={};
+    for(const name of ["package.json","storybook/package.json"]){
+      try{const p=JSON.parse(git("show",status.base+":"+name));Object.assign(pins,p.dependencies,p.devDependencies,p.engines);}catch{}
+    }
     for(const a of assurance.assumptions){
       if(a.risk!=="high"||a.probe.status!=="passed")continue;
       try{
         git("cat-file","-e",a.probe.head+"^{commit}");
         git("merge-base","--is-ancestor",a.probe.base,a.probe.head);
       }catch{throw new Error(a.id+": probe head is missing or does not descend from exact base: "+a.probe.head+"; fetch the authorized probe ref and verify the receipt");}
+      verifyPassedProbe(a,{git,pins,readReceipt:name=>{const p=pathOf(name);must(tracked.has(p),"probe receipt must be a tracked regular file: "+p);return read(p);}});
     }
   }
-  return {...status,file};
+  return {...status,baseline:{mode:baseline.mode,upstream:baseline.upstream.map(u=>u.id)},file};
 }
 function contractStatus() {
   const file=pathOf("execution-contract.json"), contract=json(file);
@@ -178,6 +189,19 @@ function blindReceipt(dir, round, current) {
   }
   return {file,receipt,digest:hash(bytes)};
 }
+function testingIds(){const c=json(pathOf("execution-contract.json"));return [...c.requirementProofs.map(p=>p.id),...c.assuranceTasks.map(p=>p.id)];}
+function testingReceipt(dir,k,current){
+  const file=dir+"/testing-"+k+".json";
+  return {...testingReview(json(file),current,k,testingIds()),file};
+}
+function baselineStatus(final=false){
+  const d=dependencies(json(pathOf("design-assurance.json")),git);
+  if(d.mode==="independent")return {applicable:false,ready:true};
+  const dir=pathOf("reviews/execution"), n=latest(dir,"baseline-reconciliation-",".json") || 1;
+  const file=dir+"/baseline-reconciliation-"+n+".json", approvalFile=dir+"/baseline-approval-"+n+".json";
+  try{const current=snapshot("execution");return {...reconciliation(d,json(file),json(approvalFile),{git,snapshot:current,receiptDigest:hash(read(file))}),file,approvalFile};}
+  catch(e){if(final)throw e;return {applicable:true,ready:false,reason:e.message,file,approvalFile};}
+}
 function executionStatus(final=false) {
   const contract=contractStatus(), a=analysisStatus(), dir=pathOf("reviews/execution"), k=latest(dir,"check-",".json");
   must(k>0,"independent execution review missing");
@@ -196,17 +220,19 @@ function executionStatus(final=false) {
   const regressionFile=dir+"/regression-"+k+".json";
   const regression=regressionReview(json(regressionFile),current,k,true);
   must(latest(dir,"regression-",".json")===k,"regression and execution review rounds disagree");
-  const blockers=[...result.blockers,...architecture.blockers,...regression.blockers];
+  const testing=testingReceipt(dir,k,current);
+  must(latest(dir,"testing-",".json")===k,"testing and execution review rounds disagree");
+  const blockers=[...result.blockers,...architecture.blockers,...regression.blockers,...testing.blockers];
   const analysisBlocking=a.critical+a.high+a.medium+a.mandatory_low+(a.coverage<100?1:0);
   const deferralFile=dir+"/deferral-"+k+".json";
   const expected={round:k,input_digest:current.digest,receipts:{blind:blind.digest,execution:hash(read(file)),
-    architecture:hash(read(architectureFile)),regression:hash(read(regressionFile))}};
+    architecture:hash(read(architectureFile)),regression:hash(read(regressionFile)),testing:hash(read(testing.file))}};
   const deferred=executionDeferrals(existsSync(resolve(root,deferralFile))?json(deferralFile):null,expected,blockers);
   const active=blockers.filter(f=>!deferred.includes(f.id));
   const blocking=active.length+analysisBlocking;
-  const operator_required=result.operator_required+architecture.operator_required+regression.operator_required;
+  const operator_required=result.operator_required+architecture.operator_required+regression.operator_required+testing.operator_required;
   const status={...result,check:k,file,contract,analysis:a,blind:{file:blind.file,digest:blind.digest},
-    architecture:{...architecture,file:architectureFile},regression:{...regression,file:regressionFile},
+    architecture:{...architecture,file:architectureFile},regression:{...regression,file:regressionFile},testing,baseline:baselineStatus(),
     blocking,operator_required,blockers:active,deferrable:active.filter(f=>f.deferrable),
     can_defer:blocking>0&&analysisBlocking===0&&operator_required===0&&active.every(f=>f.deferrable),
     deferred,deferral_file:deferralFile,deferral_input:expected,ready:blocking===0&&operator_required===0};
@@ -239,7 +265,7 @@ function main() {
       const file=dir+"/blind-"+round+".json", reused=existsSync(resolve(root,file));
       if(reused)blindReceipt(dir,round,current);
       else {
-        must(!["architecture-","regression-"].some(prefix=>existsSync(resolve(root,dir+"/"+prefix+round+".json"))),
+        must(!["architecture-","regression-","testing-"].some(prefix=>existsSync(resolve(root,dir+"/"+prefix+round+".json"))),
           "blind review must precede specialist receipts");
       }
       return {round,head:current.head,input_digest:current.digest,file,reused,...(reused?{receipt_digest:hash(read(file))}:{})};
@@ -260,12 +286,27 @@ function main() {
       if(reused)regressionReview(json(file),current,round,true);
       return {round,head:current.head,input_digest:current.digest,file,reused};
     }
+    case "testing-input": {
+      const current=snapshot("execution"), dir=pathOf("reviews/execution"), round=latest(dir,"check-",".json")+1;
+      blindReceipt(dir,round,snapshot("tasks"));
+      const file=dir+"/testing-"+round+".json", reused=existsSync(resolve(root,file));
+      if(reused)testingReceipt(dir,round,current);
+      return {round,head:current.head,input_digest:current.digest,file,reused,proofIds:testingIds()};
+    }
+    case "baseline-status": return baselineStatus(argument==="--final");
+    case "baseline-input": {
+      executionStatus(true);
+      const current=snapshot("execution");
+      const dir=pathOf("reviews/execution"), round=latest(dir,"baseline-reconciliation-",".json")+1;
+      return {head:current.head,input_digest:current.digest,round,dependencies:dependencies(json(pathOf("design-assurance.json")),git),file:dir+"/baseline-reconciliation-"+round+".json",approvalFile:dir+"/baseline-approval-"+round+".json"};
+    }
     case "execution-status": return executionStatus(argument==="--final");
     case "entry": {
       if(feature.startsWith("ops/"))return {applicable:false,reason:"bounded op; existing op approval applies"};
       const started=entries(pathOf("reviews")).some(name=>/^phase-\d+$/.test(name)&&existsSync(resolve(root,pathOf("reviews/"+name+"/base.sha"))));
       if(started)return {applicable:false,reason:"implementation already started; existing phase review applies"};
-      return {...executionStatus(true),applicable:true};
+      const design=executionStatus(true);
+      return {...design,baseline:baselineStatus(true),applicable:true};
     }
     default: throw new Error("unknown mode: "+String(mode));
   }

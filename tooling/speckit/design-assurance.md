@@ -2,7 +2,7 @@
 
 Applies to new full missions on this workflow. Bounded ops and older work pinned to an earlier workflow
 are not migrated. The planner owns the design; Andy independently challenges it; Renata independently
-checks regression coverage; Vera owns the execution-order verdict. None can approve an operator gate.
+checks regression coverage; Timmy independently checks testability; Vera owns the execution-order verdict. None can approve an operator gate.
 
 ## Plan preparation (Pim, mode=assurance-prepare)
 
@@ -55,7 +55,7 @@ the verified head/base association. No probe bypasses constitution/TDD or implem
 If CI is unavailable or the assumption cannot be tested within scope, stop at the design gate and resolve
 the risk or revise the design with the operator; never invent proof. Re-run a probe when a design,
 relevant base, toolchain or assumption changes. Reviewers must inspect applicability and current proof
-rather than trusting a JSON status. CI is not required for every small probe.
+rather than trusting a JSON status. CI is not required for every small isolated mechanism probe; it is required for high-risk repository integration.
 
 ### Machine-readable artifact (illustrative, not a solution)
 
@@ -67,9 +67,13 @@ claim with real evidence.
 
 ```json
 {
-  "schema":"ocelle-design-assurance/v1",
+  "schema":"ocelle-design-assurance/v2",
   "base":"<full pre-change SHA>",
   "scope":"Actual change and approved constraints",
+  "baselineDependencies":{"mode":"independent","rationale":"Verified issue prerequisites","upstream":[]},
+  "requirementChecks":[{"id":"FR-001","behavior":"Actual requirement behavior",
+    "positive":"Observable valid control","negative":"Observable violation control",
+    "scope":"Exact gate/project/environment/checkpoint","source":"Design and source citation"}],
   "discovery":"Search commands, input paths, inspected consumers and limits",
   "invariants":[{
     "id":"INV-001","rule":"Invariant","authority":"Contract and source path:line",
@@ -94,19 +98,54 @@ claim with real evidence.
   "assumptionScope":"Risk discovery and scope",
   "assumptions":[{
     "id":"RISK-001","risk":"high","claim":"Empirical assertion",
+    "kind":"repository-integration",
+    "claimKind":"positive",
     "source":"Evidence for the question","rationale":"Why failure is material",
     "probe":{
       "status":"passed","mode":"ci","base":"<same full SHA>","head":"<tested full SHA>",
       "command":"Actual bounded assertion command","expected":"Expected assertion","observed":"Actual result",
       "exit":0,"toolchain":"Actual pinned versions","evidence":"Log/artifact path and relevant assertion",
       "isolation":"Disposable probe ref, no production changes in mission",
-      "run":"https://github.com/owner/repo/actions/runs/123"
+      "subject":"changed-tree",
+      "limits":"Bounded representative slice; not proof of entire migration",
+      "assertion":"Specific actual assertion observation",
+      "versions":{"node":"26.13.0","pnpm":"12.16.1"},
+      "receipt":"contracts/probe-evidence/risk-001.md",
+      "receiptDigest":"<sha256 of receipt bytes>",
+      "run":"https://github.com/owner/repo/actions/runs/123",
+      "ci":{"run":{"id":123,"head_sha":"<run head SHA>","status":"completed","conclusion":"success"},
+        "requiredJobs":["Unit tests"],
+        "jobs":[{"name":"Unit tests","head_sha":"<run head SHA>","status":"completed","conclusion":"success"}]}
     }
   }]
 }
 ```
 
-The example omits six categories for brevity; all eight are mandatory. Low-risk assumptions include a
+The example omits six categories for brevity; all eight are mandatory. New missions use v2; older
+workflow pins remain unchanged. requirementChecks must enumerate every actual FR/SC exactly once with
+observable positive and negative controls and precise scope. Explain a genuinely non-applicable
+negative or error control; a bare claim that all gates pass is not proof. Test the actual gate's
+coverage (e.g. forced colors must actually be exercised or verified by a falsifiable CSS equivalence
+comparison). Follow [baseline reconciliation](baseline-reconciliation.md) for upstream dependencies.
+
+Every assumption declares kind (isolated-mechanism or repository-integration) and claimKind
+(positive or negative). High-risk repository integration requires CI using the pinned toolchain;
+cheap isolated mechanism probes may run locally. Negative claims must bound claimScope, enumerate
+plausible alternatives as alternatives [{approach,result,evidence}] (tested-rejected, source-excluded,
+untried), and a high-risk passed negative may not contain untried alternatives. Search the real API
+and test materially different mechanisms; a failed tags experiment says nothing about a meta-ID
+override. Do not claim universal impossibility from a narrow experiment; leave unproved claims pending.
+A deliberate probe tree change requires a real committed tested SHA distinct from the base; the
+baseline subject is only for truly unchanged-tree observations. Include actual node and used tool
+versions under versions, exact pins from the base package manifests (CI includes pnpm). If a tool
+has no recognized pin, resolve and record the pin before approval; do not silently substitute versions.
+Record raw command, expected and actual output/exit, limits, and retained Markdown receipt digest.
+For CI capture the exact successful run metadata and required job names from authorized read-only
+GitHub queries, include each actual job status/conclusion/head, and retain log assertions. For run
+head different from tested merge commit add ci.merge {base,head}; Git parents must match exactly.
+The gate verifies structure, receipt digest and git ancestry/merge parents, not remote authenticity.
+Independent reviewers must read current hosted run/job results, check actual scope and provenance.
+No fabricated success, local-only substitution for integration or planned check as completed proof. Low-risk assumptions include a
 specific rationale and source instead of a probe; do not include a probe field. For a failed/pending
 high-risk probe record `status`, `command`, `expected`, `reason`; it cannot pass a final gate.
 Record no assumptions as an empty list only with evidence in assumptionScope. Validate before committing:
@@ -154,7 +193,7 @@ Assessment checked / not-applicable / unknown; unknown requires a blocking findi
 route blocks; genuinely optional LOW needs `deferralRationale`. Only the human operator can defer
 eligible non-mandatory MEDIUM findings. A clean report still checks every topic.
 Vera commits the blind per-obligation review before this pass, then reconciles all specialist dispositions; the final gate aggregates
-all three reports at the same input digest and numbered round. No missing or stale report is green.
+all four reports (including Timmy’s testing receipt) at the same input digest and numbered round. No missing or stale report is green.
 
 ## CI budget and early draft
 

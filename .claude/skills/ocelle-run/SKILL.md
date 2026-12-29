@@ -30,7 +30,10 @@ Issue numbers start new work at step 1. `resume` continues existing work (see "R
    | triage | `triage-tara` | `triage` |
    | spec check, analysis after tasks | `analyst-anouk` | `spec-check`, `analyze` |
    | spec fix, squad fix, op setup | `planner-pim` | `planner` |
-   | lens (one call per non-architecture lens) | `lens-lotte` | `lens` |
+   | lens (except architecture and testability) | `lens-lotte` | `lens` |
+   | testability plan lens | `tester-timmy` | `lens` |
+   | independent testing execution | `tester-timmy` | `testing-execution` |
+   | baseline reconciliation | `verifier-vera` | `baseline-reconciliation` |
    | architecture plan lens | `architect-andy` | `lens` |
    | architecture execution review | `architect-andy` | `architecture-execution` |
    | architecture phase review | `architect-andy` | `architecture-phase` |
@@ -115,7 +118,7 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
    the assurance in the same scope before starting the squad, or let remaining gaps enter its findings/fix loop.
 4. **Plan squad**, rounds while script `fresh_eyes_required` is true, three at most:
    1. `$Q/round.sh` opens the round and lists its lenses.
-   2. Delegate one `lens-lotte` call per non-architecture lens and `architect-andy` for `lens=architecture`
+   2. Delegate one `lens-lotte` call per ordinary lens, `architect-andy` for `lens=architecture` and `tester-timmy` for `lens=testability`
       **in a single message, in parallel** (`lens=<name>`). When all are back, scope `lens`.
    3. Delegate "refute" to `refuter-rik`; scope `refute`; run `$Q/status.sh`.
    4. **Gate "forks"** while `undecided > 0`: for each undecided fork in `refute.md`, show its options from the
@@ -124,7 +127,7 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
    5. If `confirmed > 0`, batches of up to three passes: delegate "squad fix" to `planner-pim` (scope `planner`),
       then "verify" to `verifier-vera` (scope `verify`), then `$Q/status.sh`; stop the passes when
       `unresolved == 0`. After a batch with `unresolved > 0`: **gate "squad batch"**, options `more-rounds`,
-      `accept`, `reject`; accept runs `$Q/accept.sh` (it validates and commits its record); after five batches only `accept`,
+      `accept`, `reject`; accept runs `$Q/accept.sh` only if mandatory_unresolved is zero (it validates and commits its record); after five batches only `accept`,
       `reject`.
    6. Run `$Q/status.sh` after every round, including after all fixes resolve. If `fresh_eyes_required` is true, open the next round even when `unresolved == 0`. At three rounds, stop rather than approve a repaired design without a fresh-eyes pass unless the existing explicit operator acceptance applies.
 5. Run `$Q/status.sh --final`; on failure stop, never infer approval from absent or stale evidence. **Gate "plan"**: show the squad rounds and their results. Options: `approve`, `reject`. After approval, fold the plan stage.
@@ -140,7 +143,7 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
    - Delegate analysis to `analyst-anouk`; scope `analyze`; run `$Q/analysis-status.sh`.
    - Delegate `mode=architecture-execution` to `architect-andy` in a fresh session; scope `architecture-execution`.
      Require the next architecture receipt; delegate `mode=design-regression` to `reviewer-renata` in a
-     fresh session, scope `design-regression`. Require its matching regression receipt, then delegate `mode=execution` to `verifier-vera` in a fresh session; scope `execution-review`; run
+     fresh session, scope `design-regression`. Require its matching regression receipt. Delegate `mode=testing-execution` to `tester-timmy` in a fresh session, scope `testing-execution`; require the matching Timmy receipt. Then delegate `mode=execution` to `verifier-vera` in a fresh session; scope `execution-review`; run
      `$Q/execution-status.sh`. This is a separate reconciliation session, not a second blind review.
      All mandatory violations and MEDIUM+ findings block; never downgrade to obtain readiness. Continue on
      blocking findings only if no operator decision is required; run all reviewers fresh after task remediation.
@@ -150,9 +153,10 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
      `recorded`, `reject`. The operator must write and commit the exact record; no agent may fabricate it.
      Otherwise stop; there is no approve-as-is escape. Rerun the final script.
 7. Run `$Q/execution-status.sh --final`. **Gate "tasks"**: show the contract and independent review,
-   including Andy, Renata and Vera's remaining nonblocking findings, any explicit operator medium deferrals, assurance mappings and exact probe evidence. Options: `approve`, `reject`. Reject stops.
+   including Andy, Renata, Timmy and Vera's remaining nonblocking findings, any explicit operator medium deferrals, assurance mappings and exact probe evidence. Options: `approve`, `reject`. Reject stops.
    After approval re-run the final check, fold the approved tasks stage, and run it again against the folded tree.
-   No implementation until it passes.
+   No implementation until it passes. A dependent mission may publish this approved provisional design and stop.
+8. **Baseline reconciliation before implementation:** run `bash tooling/speckit/bin/architecture-check.sh baseline-status`. If dependent and not ready, stop at the design checkpoint (no production write); follow baseline-reconciliation.md after the upstream lands. Fetch only operator-approved refs, reconcile the actual new baseline, repeat affected design checks and obtain independent Vera baseline receipt and explicit operator approval. Run baseline-status --final and the full execution-status --final before dispatching Ivan. No mission is allowed to bypass this by starting a phase.
 
 ### Design stage commits
 
@@ -240,7 +244,7 @@ the latest triage record and its status; `.specify/feature.json` and whether the
 `triage.ref`; the spec checks (`$Q/spec-status.sh`); whether `plan.md` exists; the squad (`$Q/status.sh`, any
 `operator-accepted.md`); whether `tasks.md`, `execution-contract.json`, `analysis-report.md` and `reviews/execution/check-*.json` exist;
 `$Q/execution-status.sh --final` for a fresh mission and `$S/units.sh`. A missing artifact means the step is not
-complete; stale or invalid evidence requires re-review, not approval. Confirm the operator task approval before
+complete; stale or invalid evidence requires re-review, not approval. Confirm the operator task approval and baseline reconciliation before
 starting implementation. Continue at the first step that is not complete.
 
 ## After a run
