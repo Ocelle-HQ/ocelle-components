@@ -1,0 +1,197 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "fresh",
+  "input_digest": "f9325152e5bac6fa133a303bffd86f35219af7ec77399c19ec2b76859b2d65fc",
+  "findings": [
+    {
+      "id": "PLAN-FRESH-1-001",
+      "severity": 3,
+      "title": "Co-located stories import @storybook/html-vite types that the elements package cannot resolve, so gate:typecheck goes red at W8",
+      "evidence": [
+        {
+          "artifact": "research.md R-06.1 and contracts/storybook-identity.md §File location move the 45 element stories into component directories; RISK-004/P-5 (design-assurance.json; contracts/probe-evidence/p5-colocated-stories.md) prove only the Storybook build (vite, no typecheck), never gate:typecheck or gate:lint on the moved tree."
+        },
+        {
+          "code": "storybook/stories/button.stories.ts:10 `import type { Meta, StoryObj } from \"@storybook/html-vite\";` (all 54 stories do); gates/bin/typecheck.ts:16 runs root `tsc -p tsconfig.json --noEmit`; tsconfig.json include `[\"**/*.ts\", ...]` covers packages/elements/src/components/**/*.stories.ts; root package.json devDependencies has no storybook; storybook/package.json:13 has @storybook/html-vite 10.6.5; packages/elements/package.json dependencies are lit + @ocelle/tokens only; pnpm-workspace.yaml has no hoist settings, so from packages/elements/src/... the specifier cannot resolve (TS2307)."
+        }
+      ],
+      "claim": "After W8 moves the element stories, every typecheck of the migrated tree fails with 45 unresolvable @storybook/html-vite imports (root gate:typecheck and the package tsconfig include [\"src\"]). The plan's claim that moves are 'pure placement changes' and its probe suite (P-5 ran only the storybook build) do not cover this. Every available fix is an unplanned decision: adding @storybook/html-vite to packages/elements devDependencies changes the lockfile (pins gate, issue non-goal 'no dependency versions unless separately approved'), and excluding *.stories.ts from the root tsconfig narrows the typecheck gate's scope (FR-022 forbids changing gate scope/policy without approval).",
+      "remedies": [
+        "Decide and record in R-06/W8 how co-located stories stay typecheckable (e.g. drop the type-only import and type the meta locally, or an explicit operator-approved tsconfig exclusion), with a probe that runs gate:typecheck and gate:lint on a moved-story fixture before the wave lands."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-002",
+      "severity": 3,
+      "title": "The 53 entry-*.test.ts files have no decided destination: the suffix map, the staying-put list and the issue's own example tree contradict each other",
+      "evidence": [
+        {
+          "artifact": "research.md R-05 suffix table has no entry suffix; contracts/test-classification.md §Staying put lists `entry-root` (a different, existing file) but never the 53 `entry-*.test.ts`; contracts/component-layout.md:27 forbids test-like files outside the listed suffixes in src/components/; issue #174's example tree shows `ocelle-button.entry.test.ts` co-located; spec FR-005 requires co-locating element-owned tests with a single clear owner; design-assurance.json INV-002 says 'moves must update those imports in the same wave' but no wave's same-wave list (R-08 W4-W7) includes the entry tests."
+        },
+        {
+          "code": "packages/elements/test/entry-*.test.ts: 53 files exist (ls | grep -c entry- = 53); packages/elements/test/entry-root.test.ts also exists (distinct file); packages/elements/test/entry-button.test.ts:2 imports `../src/ocelle-button.ts` directly; research.md R-08 W4-W7 same-wave list omits entry-test imports."
+        }
+      ],
+      "claim": "Roughly a fifth of the 261-file test estate (53 entry tests, each owned by exactly one element) is left undecided by the artifacts, and both readings conflict with something: co-locating them as `.entry.test.ts` violates the plan's own suffix rule, keeping them in test/ contradicts FR-005 and the issue's example tree, and either way their `../src/ocelle-<tag>.ts` imports must be rewritten in the same wave — an update no wave lists. The R-09 inventory cannot assign a target the contracts do not define, so W4+ classification is blocked or silently improvised.",
+      "remedies": [
+        "Add an explicit R-05/test-classification decision for the 53 entry tests (either a `.entry.test.ts` suffix in the map or a documented stay decision with rationale), and add their import-path updates to the W4-W7 same-wave list."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-003",
+      "severity": 3,
+      "title": "Co-locating the element-story helper (anchored-popover.ts/.css) breaks the storybook-browser test's globs and silently moves its mutation coverage out of reach",
+      "evidence": [
+        {
+          "artifact": "contracts/storybook-identity.md §File location: 'element-story helpers co-locate'; R-05's mutation discussion covers only scenarios/fixtures and never mentions the storybook-browser project or this helper; test-classification.md §Staying put does not list storybook/test/unit/browser/."
+        },
+        {
+          "code": "storybook/test/unit/browser/anchored-popover.test.ts:12-13 `import.meta.glob(\"../../../stories/anchored-popover.ts\")` and the matching .css glob; after the move both globs match nothing (silent empty set, i.e. a silently weakened test); vitest.mutation.elements.config.ts:9-11 runs only the elements/elements-touch projects, so once the helper sits under packages/elements/src/components/ its changed lines mutate under stryker.elements.config.json (thresholds 100) with no test in that group exercising it (gates/README.md:29: 'a line no test runs' is a finding)."
+        }
+      ],
+      "claim": "The only element-story helper (storybook/stories/anchored-popover.ts + .css, used by Elements/ocelle-anchored-popover) is covered today by the storybook-browser project via import.meta.glob and mutated under the storybook group. The plan co-locates it with the story, which (a) empties the test's globs — an empty glob set makes the suite pass without testing anything, exactly the 'silently weakened' failure the issue forbids — and (b) reassigns its lines to the elements mutation group, whose only projects (elements, elements-touch) never exercise it, so gate:mutation fails or coverage is silently lost. No artifact mentions this coupling.",
+      "remedies": [
+        "Either keep story-only helpers in storybook/stories/ (documenting the exception in R-06/storybook-identity.md), or plan the same-wave update of storybook/test/unit/browser/anchored-popover.test.ts globs plus an explicit mutation-group decision for story helpers, with a probe proving the suite still exercises the moved helper."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-004",
+      "severity": 3,
+      "title": "Constitutional-amendment ownership contradicts across spec, plan and triage: nobody is scheduled to author it, yet SC-007 requires it as an approved record",
+      "evidence": [
+        {
+          "artifact": "spec.md FR-025 ('MUST be proposed through the prescribed amendment process'), SC-007 ('The constitutional amendment ... exist as approved, versioned records') and US6 ('It ships with the mission'); triage/076-component-colocation-atomic-design.md ('Constitutional amendment is in scope', scope item 6); vs research.md R-12(c) ('a separate governance-approved change ... referenced by this mission, not authored by it'), plan.md Constitution Check VII ('not this mission's code') and design-assurance.json INV-007/IMP-022 (verification depends on a record the mission does not author)."
+        },
+        {
+          "code": ".specify/memory/constitution.md:211-213 (amendments by PR + operator approval + /speckit-constitution + semver); grep of all mission artifacts finds no branch, PR or owner for the amendment; W1 lists only a 'constitution amendment reference check' (research.md R-08) — a reference to a record no artifact schedules."
+        }
+      ],
+      "claim": "The spec makes the amendment a deliverable of this mission (FR-025, SC-007, US6 'ships with the mission'); the plan moves it to an unnamed 'separate governance-approved change' that no artifact owns, schedules or branches; triage put it in scope. As planned, SC-007 is unsatisfiable within the mission and the design gate ('no unresolved operator decision', SC-007) cannot close while the amendment floats, and FR-025's Complexity Tracking requirement ('None') hides the deferral.",
+      "remedies": [
+        "Reconcile one way: either the mission PR carries the amendment (then R-12(c)/Constitution Check must say so and W1 must own it), or the spec drops the amendment from SC-007/FR-025 and records the deferral as an explicit, operator-acknowledged scope decision with an owner."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-005",
+      "severity": 2,
+      "title": "R-05's touch-routing analysis contains a false factual claim ('There is no harness.touch.test.ts') that design-assurance says was corrected but the text still denies",
+      "evidence": [
+        {
+          "artifact": "research.md R-05 (finding F-2 paragraph): 'There is no `harness.touch.test.ts`'; design-assurance.json INV-004 claims 'research.md R-05's cited path test/harness/harness.touch.test.ts does not exist (plan finding F-2 corrects the citation; the routing invariant itself holds)'; data-model.md TestClassification invariants say '(the `harness.touch.test.ts` quirk is preserved)' — the artifacts contradict the tree and each other."
+        },
+        {
+          "code": "packages/elements/test/harness.touch.test.ts exists (one of the 7 top-level touch tests); packages/elements/test/browser/harness.touch.test.ts also exists (one of the 3 browser touch tests); ls of both directories confirms."
+        }
+      ],
+      "claim": "The file the glob wave must not re-route exists in both locations, so R-05's sentence is false under every reading, and the design-assurance correction claim does not match the research text (a denial was left where a corrected citation should be). The touch-routing invariant itself holds, but the plan's 'verified against the tree' evidence for the wave-governing glob decision is unreliable as written.",
+      "remedies": [
+        "Correct R-05's sentence to state the actual quirk (harness.touch.test.ts exists top-level and under test/browser/; both routings are directory-shaped and must not match the new component-dir globs) and align INV-004's correction note with the final text."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-006",
+      "severity": 2,
+      "title": "The architecture gate's edge model has no classification for the test-only and story files that co-location puts under src/components/",
+      "evidence": [
+        {
+          "artifact": "research.md R-02 lists allowed static import edges (intra, shared, sibling-barrel, root-barrel, browser-entry, shared-to-component) and R-10 says 'classify edges per R-02' for every parsed src/**/*.ts; contracts/architecture-gate.md rules table has no rule for edges leaving that set and no exclusion clause for test/story files; FR-005/R-05/R-06 mandate co-locating tests, scenarios, fixtures and stories under src/components/."
+        },
+        {
+          "code": "Co-located tests import shared drivers outside src (e.g. packages/elements/test/commands.ts, wired at vitest.config.ts:61-65); stories import `@storybook/html-vite` (storybook/stories/button.stories.ts:10); neither specifier matches any R-02 kind, and the gate contract does not say whether such files are parsed at all — behavior on the migrated tree is undefined (crash/exit 2 or a silent proof hole)."
+        }
+      ],
+      "claim": "From W4 on, src/components/ contains test, scenario, fixture and story files whose imports (test/ drivers, external storybook types) match no R-02 edge kind and no gate rule. The contract never states whether the graph analysis excludes these files or how their edges classify, so the gate either crashes on the first migrated wave or silently skips part of the tree — and the plants cannot prove either behavior because no plant exercises a test/story file under src/components/.",
+      "remedies": [
+        "Extend contracts/architecture-gate.md and R-02/R-10 to state explicitly how *.test.ts, *.scenarios.ts, fixtures/ and *.stories.ts under src/components/ enter the graph (excluded from edge analysis, or kinded), and add one plant per chosen behavior."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-007",
+      "severity": 2,
+      "title": "Registering the architecture gate breaks a fifth mechanical pin the plan does not list: plants-robustness.test.ts pins the non-contrast/brand-rules gate count at 16",
+      "evidence": [
+        {
+          "artifact": "research.md R-10 and contracts/architecture-gate.md §Registration list exactly four registration places (gates.json, ci.yml job, fr020 list, ci-checks.md row) and claim the plants registry check makes omission fail CI; no mission artifact mentions plants-robustness (grep of specs/076-.../ finds zero hits); R-08 promises each wave is 'self-contained and gate-green on merge'."
+        },
+        {
+          "code": "gates/test/integration/plants-robustness.test.ts:186 `expect({ others: 16, plants: 39 }).toEqual(...)` where others = gates.json ids minus contrast/brand-rules (currently 16); adding architecture makes it 17, failing gates-integration in CI at the W1 merge."
+        }
+      ],
+      "claim": "The four-place list is incomplete for a gate-green merge: the gates-integration suite pins the exact count of registered gates, so W1 cannot merge green without an unplanned test edit — the same class of same-wave collateral the plan carefully lists for vitest globs and measuredSeconds keys, but missed here.",
+      "remedies": [
+        "Add gates/test/integration/plants-robustness.test.ts's count pin (and any sibling pin found by the same sweep) to R-10's registration list and R-08's W1 same-wave updates."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-008",
+      "severity": 2,
+      "title": "Byte-identity of the browser bundle is an acceptance invariant no mechanism or probe controls, and P-2 red has no fallback for a bundle-only diff",
+      "evidence": [
+        {
+          "artifact": "contracts/build-mechanism.md §Acceptance requires 'dist/ file-name set, content, and import graph byte-identical' (dist/browser/ocelle-elements.js is inside dist/) and research.md R-03 P-2 byte-compares the browser bundle; but R-03 also builds the bundle from the real nested tree (staging does not apply), and design-assurance RISK-007 only claims the 'observable contract ... asserted by existing tests' — build.test.ts asserts self-containment/banner/defines, not bytes."
+        },
+        {
+          "code": "research.md R-03:109 ('byte-identical ... acceptance proof (P-1/P-2)'); P-1 receipt notes the fixture compiled 'without bundle involvement' (design-assurance RISK-007 source); package.json exports './browser.js' -> './dist/browser/ocelle-elements.js'; the barrel indirection added by the index.ts re-export changes the Vite module graph, so output module order is not mechanically pinned; option C (the only documented fallback) addresses dist layout, not bundle bytes."
+        }
+      ],
+      "claim": "The plan makes byte-identity of the Vite browser bundle an acceptance invariant while its own mechanism analysis concedes the bundle is built from the real nested tree and only observable equivalence is tested. If barrel indirection shifts Rollup's module order, P-2 fails with no mechanism-level remedy and no documented fallback — the stop condition fires on a difference the design never promised to be able to prevent.",
+      "remedies": [
+        "Either drop the browser bundle from the byte-identity invariant (assert observable equivalence per build.test.ts instead, matching RISK-007), or extend the staging mechanism to the bundle entry and prove bundle bytes in P-1/P-2 before the invariant is accepted."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-009",
+      "severity": 2,
+      "title": "The story-evidence tool's implementation-story path contract excludes the moved stories, and the issue names red-check tooling as an affected area the plan never analyses",
+      "evidence": [
+        {
+          "artifact": "Issue #174 lists 'hooks and Spec Kit review/red-check tooling' among areas requiring impact analysis; no mission artifact mentions gates/bin/story-evidence.ts; contracts/test-classification.md and R-05/R-06 analyse vitest/mutation/storybook tooling only."
+        },
+        {
+          "code": "gates/bin/story-evidence.ts:302 `const implementationStoryPath = /^storybook\\/stories\\/...\\.stories\\.ts$/;` and :329 throw 'implementation-story requires an exact .stories.ts path under storybook/stories/'; changedImplementationStory (:1051, used at :1575/:1748) tracks implementation stories by path — after W8 the 45 element stories match neither, so phases can no longer declare or replay them as implementation stories."
+        }
+      ],
+      "claim": "The repo's own red/green story-evidence workflow hardcodes storybook/stories/ as the location of implementation stories. Co-locating 45 element stories silently removes them from that model: future phases touching them cannot declare implementation-story evidence (the parser throws), and changed-story tracking skips them. This is a named impact area of the issue that the plan's impact analysis misses entirely.",
+      "remedies": [
+        "Add story-evidence.ts (and its integration tests) to the R-06/W8 same-wave impact list: extend the implementation-story path model to component directories, or document the tool's reduced scope and how story-level red/green evidence is produced for moved stories."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-010",
+      "severity": 1,
+      "title": "storybook-identity.md's acceptance cites the wrong directory for the hard-coded story-ID assertions",
+      "evidence": [
+        {
+          "artifact": "contracts/storybook-identity.md:47 'gates/test/integration/* ID assertions pass unchanged'; the same file's :9 and research.md R-06 place the hard-coded ID assertions in storybook/test/integration/* (elements-stories.test.ts and siblings)."
+        },
+        {
+          "code": "ls storybook/test/integration/ shows elements-stories.test.ts et al.; gates/test/integration/ contains gate tests (axe.test.ts references stories incidentally), not the story-ID contract tests."
+        }
+      ],
+      "claim": "A reviewer following the acceptance clause would look for the ID assertions in the wrong directory; the citation should name storybook/test/integration/*.",
+      "remedies": [
+        "Fix the citation in storybook-identity.md §Acceptance."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-011",
+      "severity": 1,
+      "title": "spec.md's Feature Branch field does not match the repository's actual mission branch",
+      "evidence": [
+        {
+          "artifact": "spec.md:3 'Feature Branch: 076-component-colocation-atomic-design'; plan.md header 'Branch: feat/component-colocation-run4'; .specify/scripts/bash/check-prerequisites.sh reports BRANCH 076-component-colocation-atomic-design (read from the spec header), while the checkout is on a different branch."
+        },
+        {
+          "code": "git branch --show-current = feat/component-colocation-run4; git rev-parse HEAD = 2c0653d6d (matches the round's HEAD lineage); origin/workflow/design-evidence-and-execution-review tip = 1010cd62 = the pinned base (merge-base HEAD parent = 1010cd62)."
+        }
+      ],
+      "claim": "The spec's branch field is stale relative to the actual branch (and to plan.md), so tooling that reads the branch from the spec header (check-prerequisites) reports the wrong branch for this mission; harmless today but confusing at the PR/landing step, where FR-027 keys off branch identity.",
+      "remedies": [
+        "Set spec.md's Feature Branch to feat/component-colocation-run4 to match plan.md and the checkout."
+      ]
+    }
+  ]
+}

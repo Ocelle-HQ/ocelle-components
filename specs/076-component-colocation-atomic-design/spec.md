@@ -1,6 +1,6 @@
 # Feature Specification: Component co-location, barrel APIs and Atomic Design boundaries
 
-**Feature Branch**: `076-component-colocation-atomic-design`
+**Feature Branch**: `feat/component-colocation-run4`
 
 **Created**: 2026-12-28
 
@@ -67,6 +67,8 @@ As a governance owner, I have a complete classification inventory and dependency
 ### User Story 4 - The visual source of truth keeps its identities (Priority: P2)
 
 As a Storybook maintainer, the navigation is organized by Atomic Design layer while every story keeps its existing ID, baseline key, title, variant, state and committed light/dark baseline image.
+
+*Recorded operator decision (MOES-Media, 2026-12-28): **freeze** — the pinned Storybook version proved unable to preserve IDs under reorganization (probe P-4, negative), so navigation structure and story IDs stay unchanged for this mission; see research.md R-06.2 and contracts/storybook-identity.md §Navigation.*
 
 **Why this priority**: Constitution Principle V makes committed visual baselines the proof of no visual change; the navigation reorganization is only acceptable if it cannot invalidate that evidence.
 
@@ -158,6 +160,7 @@ As the project's governance owner, the proposed constitutional principle and the
 **Storybook**
 
 - **FR-020**: Storybook navigation MUST be organized by Atomic Design layer while retaining existing story IDs, baseline keys, titles, variants, states and light/dark baseline images, with no intentional visual change; if the pinned Storybook version cannot preserve IDs under reorganization, the trade-off goes to the operator before any identity contract changes, and baselines are never regenerated to conceal a change.
+  - *Recorded operator decision (MOES-Media, 2026-12-28): the trade-off was presented and the freeze option chosen — navigation structure and story IDs stay unchanged for this mission; see research.md R-06.2 and contracts/storybook-identity.md §Navigation.*
 
 **Tests and gates**
 

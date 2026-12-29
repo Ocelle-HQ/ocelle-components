@@ -1,0 +1,86 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 3,
+  "lens": "architecture",
+  "reviewer": "architect-andy",
+  "input_digest": "7bd601cb996da1cf4b62069f37e050b8ea7d459ec31f386371dfc06cc0a1cb22",
+  "findings": [
+    {
+      "id": "PLAN-ARCHITECTURE-3-001",
+      "severity": 2,
+      "title": "The architecture gate contract does not classify *.styles.ts — absent from both the module-graph exclusion list and the non-goals, leaving the element-to-own-styles edge and the private-styles-import proof limit unrecorded",
+      "evidence": [
+        {
+          "artifact": "contracts/architecture-gate.md §Module-graph scope: the exclusion list is 'Co-located non-shipped files (*.test.ts, *.scenarios.ts, fixtures/, *.stories.ts under src/components/) are excluded from the graph' — *.styles.ts is absent; §Non-goals likewise names only 'non-shipped test/scenario/fixture/story files'; grep for 'styles' in contracts/architecture-gate.md returns 0 hits (verified)"
+        },
+        {
+          "artifact": "research.md R-13 and contracts/component-layout.md §Naming: each styled element module imports its sibling styles file in the real tree ('the element imports the styles module'), while styles files are never staged ('no styles file is ever staged'); the staged/shipped module set (element files, private helpers, shared modules, root index.ts, browser.ts) therefore has exactly one real-tree import target that is in neither the set nor the exclusion list"
+        },
+        {
+          "code": "git grep -c styles contracts/architecture-gate.md → 0; base tree check: 52 of 53 element files carry a css literal (only ocelle-form-input.ts does not), so 52 real-tree element→styles edges exist post-migration"
+        }
+      ],
+      "claim": "Under the set-scoped reading ('the gate's edge analysis and every rule operate on the staged/shipped module set') the element→own-styles edge silently leaves the graph, but the contract never says so; under an exhaustive reading of the enumerated exclusion list the edge has no defined DependencyEdge kind and the W8 gate can crash or emit an undefined finding on the valid migrated tree. Under either reading a cross-component import of another component's styles file — an FR-010 private-implementation leak — fires no rule, because private-import is scoped to 'another component's non-barrel files (shipped module set)' and styles files are not shipped; that proof limit is not recorded in the contract the way the slot limit is.",
+      "remedies": [
+        "Add '*.styles.ts' to the architecture-gate contract's module-graph-scope exclusion list (or state explicitly that the element→own-styles edge is intra-component and rule-free), so the W8 implementer has no undefined edge kind",
+        "Record in §Non-goals that imports resolving into any component's styles file produce no finding — the private-styles-import proof limit — alongside the existing slot and test/scenario limits"
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-3-002",
+      "severity": 2,
+      "title": "design-assurance.json assumptionScope body still carries the pre-split P-2 statements that PLAN-FRESH-2-004 flagged as the round-2 contradiction",
+      "evidence": [
+        {
+          "artifact": "design-assurance.json §assumptionScope body: 'P-2 (full-tree dist byte-identity on the migrated tree) is an implementation-phase stop condition for wave W2, not a design-time probe, and is deliberately not listed here as pending; the migrated-tree manifest regeneration likewise stays a W3 stop condition (IMP-017)' — versus the same field's appended note: 'Round-2 (2026-12-29): probe P-2 split into P-2a (W2, unmigrated tree) and P-2b (pre-W4, migrated tree) — PLAN-FRESH-2-004'; §discovery carries the same stale tie: 'the full-tree dist byte-identity (P-2) and migrated-tree manifest regeneration are implementation-phase stop conditions (W2/W3)'"
+        },
+        {
+          "artifact": "research.md R-03 probe register (P-2a: W2 stop condition on the unmigrated tree; P-2b: pre-W4 stop condition on the migrated tree), quickstart.md §Stop conditions ('P-2a red ... W2 not merged'; 'P-2b red ... waves W4+ blocked') and contracts/build-mechanism.md §Failure behaviour all use the split ids; reviews/plan/round-2/verify-1.md marks PLAN-FRESH-2-004 resolved citing 'design-assurance (INV-001/INV-011/IMP-006/assumptionScope)'"
+        },
+        {
+          "code": "specs/076-component-colocation-atomic-design/design-assurance.json assumptionScope (read at HEAD b03c22b38): body sentences use the single pre-split id 'P-2' tied to W2 while the appended round-2 note records the split; the body was never restated"
+        }
+      ],
+      "claim": "Round-2's finding was exactly this conflation — one probe id, two input trees, one wave — and the remedy was to restate the probe identity consistently across artifacts. The round-2 note was appended to assumptionScope but the body sentences were left standing: they still call the migrated-tree byte-identity probe 'P-2' and tie it to W2, where post-split W2's probe is P-2a on the unmigrated tree. A reader or tool parsing the body of the field finds a self-contradiction inside one artifact, and the verify record's resolution rests on the note rather than on corrected text.",
+      "remedies": [
+        "Restate the two assumptionScope body sentences to the split probes (P-2a = W2 unmigrated-tree stop condition; P-2b = pre-W4 migrated-tree stop condition; manifest regeneration = W3), keeping the appended round-2 note as the remediation record"
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-3-003",
+      "severity": 1,
+      "title": "build-mechanism step 1's specifier-rewrite enumeration omits the shared→component element-module form carried by the sharedBoundaries seed edge (overlay→icon)",
+      "evidence": [
+        {
+          "artifact": "contracts/build-mechanism.md §Pipeline step 1 enumerates the rewrite forms: '../../../shared/<n>.ts' → './<n>.ts' (and '../../../<n>.ts' → './<n>.ts' while shared modules are unrelocated, W4–W7), sibling barrel '../../<layer>/<tag>/index.ts' → './ocelle-<tag>.ts', same-directory './<h>.ts' unchanged; §Failure behaviour: 'unmapped specifier shape → non-zero exit, no dist/ write'"
+        },
+        {
+          "code": "base packages/elements/src/overlay.ts:14 'import \"./ocelle-icon.ts\";' — the only shared→component edge (research.md R-02 precedence 5, the sharedBoundaries seed); research.md R-08 W4: 'overlay→icon (shared→component side-effect registration, documented sharedBoundaries; specifier rewritten in place — PLAN-FRESH-2-003)', i.e. './components/atoms/icon/ocelle-icon.ts' from W4 and '../components/atoms/icon/ocelle-icon.ts' from W7S — neither form appears in the step-1 enumeration"
+        }
+      ],
+      "claim": "The transform must map the seed edge's specifier in both stages, and the contract that W2 implements enumerates every other form it must rewrite but not this one. Feasibility is protected by the general 'every relative specifier rewritten' rule plus the loud failure on unmapped shapes (the build errors rather than emitting wrong bytes), so this is not a byte-identity hole; but an implementer working from the enumeration alone hits an unmapped-shape build error in W4 with no documented mapping to add for the registry's only sharedBoundaries case.",
+      "remedies": [
+        "Add the shared→component element-module form to build-mechanism.md step 1: './components/<l>/<t>/ocelle-<t>.ts' (W4–W7, rewritten in place) and '../components/<l>/<t>/ocelle-<t>.ts' (from W7S) → './ocelle-<t>.ts' in the staging tree"
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-3-004",
+      "severity": 1,
+      "title": "R-04's 'must pass unchanged' for test/node/manifest.test.ts:2270-2338 contradicts manifest-mapping.md's same-wave counterpart-lookup update obligation",
+      "evidence": [
+        {
+          "artifact": "research.md R-04 §Invariant: 'test/build/manifest-paths.test.ts:63-73 counts and test/node/manifest.test.ts:2270-2338 repository assertions must pass unchanged'; contracts/manifest-mapping.md §Acceptance: 'dist paths with existing src/*.ts counterparts — the counterpart lookup uses the ShippedMapping inverse, updated in the same wave'"
+        },
+        {
+          "code": "base packages/elements/test/node/manifest.test.ts:2271 'const sourceFile = (shipped: string): string => join(repo, \"packages/elements\", shipped.replace(/^dist\\//, \"src/\").replace(/\\.js$/, \".ts\"));' with existsSync(sourceFile(name)) at :2278 and readFileSync(sourceFile(module.path)) at :2289 — flat src/<basename>.ts counterparts that do not exist once any element moves; manifest-paths.test.ts by contrast only counts manifest content and the packed list (verified at base :55-80)"
+        }
+      ],
+      "claim": "manifest-paths.test.ts does pass unchanged, but manifest.test.ts's sourceFile helper and its two assertions compute flat counterpart paths that fail on any moved tree, so the file must be edited in the wave where the first moves land (W4). R-04's unqualified 'must pass unchanged' for the whole 2270-2338 range therefore conflicts with the contract's explicit update obligation — the same cross-artifact drift class round-2 settled for the probe ids (PLAN-FRESH-2-004) and the sibling-barrel notation (PLAN-FRESH-2-005).",
+      "remedies": [
+        "Restate R-04's sentence to match manifest-mapping.md: the assertion semantics hold unchanged; manifest.test.ts's sourceFile counterpart lookup is updated to the ShippedMapping inverse in the same wave as the first move (W4, alongside the 'manifest mapping coverage' item already in R-08)"
+      ]
+    }
+  ]
+}

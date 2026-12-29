@@ -1,0 +1,149 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "testability",
+  "input_digest": "f9325152e5bac6fa133a303bffd86f35219af7ec77399c19ec2b76859b2d65fc",
+  "findings": [
+    {
+      "id": "PLAN-TESTABILITY-1-001",
+      "severity": 2,
+      "title": "R-05's touch-routing verification claim is false and contradicts the data model",
+      "evidence": [
+        {
+          "artifact": "research.md R-05 'Touch routing preserved (verified against the tree, finding F-2)': 'There is no harness.touch.test.ts'; data-model.md TestClassification invariants: '(project, environment) after migration == today for every row (the harness.touch.test.ts quirk is preserved)'",
+          "code": "packages/elements/test/harness.touch.test.ts and packages/elements/test/browser/harness.touch.test.ts both exist (as do test/browser/data-table.touch.test.ts and test/browser/tooltip.touch.test.ts beside their top-level namesakes); elements-touch include vitest.config.ts:218, elements-browser include vitest.config.ts:258, elements exclude vitest.config.ts:200"
+        }
+      ],
+      "claim": "The environment-preservation proof for touch routing is not real as written: the central 'verified against the tree' claim states a file does not exist that exists in two places, and research.md flatly contradicts data-model.md's own 'quirk is preserved' invariant. The dual-basename pattern (harness, data-table and tooltip touch files each run in both elements-touch and elements-browser) is documented nowhere, so the R-09 inventory has no recorded instruction to key on full paths, and the three test/browser/*.touch.test.ts files have no suffix in the R-05 map that would route them to elements-browser. The routing conclusion (new globs match only src/components/**) still holds, but the proof of it contains a false statement.",
+      "remedies": [
+        "Correct the R-05 F-2 claim against the tree and record the dual-basename touch quirk (harness/data-table/tooltip touch files in two projects) in research.md and data-model.md.",
+        "State in R-09/test-classification that the inventory keys on full paths, and that the three test/browser/*.touch.test.ts files stay in place because no co-located suffix routes to elements-browser."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-002",
+      "severity": 2,
+      "title": "The 53 element-owned entry tests have no documented routing target, and the suffix contract forbids the issue's own example name",
+      "evidence": [
+        {
+          "artifact": "research.md R-05 suffix-to-project map (six suffixes: .test/.touch.test/.csp.test/.node.test/.build.test/.file.test — no entry suffix); contracts/test-classification.md suffix table; contracts/component-layout.md 'No test-like file may sit outside these suffixes in src/components/'; issue #174 example tree shows ocelle-button.entry.test.ts co-located; spec FR-005 (co-locate element-owned tests)",
+          "code": "packages/elements/test/entry-*.test.ts: 53 files (verified by ls); e.g. test/entry-action-row.test.ts imports ../src/ocelle-action-row.ts and asserts exactly that element's registration; elements project include vitest.config.ts:199 matches them today; test-classification.md 'Staying put' lists only entry-root"
+        }
+      ],
+      "claim": "The plan's routing design omits the largest element-owned test group — 53 of 261 files (~20% of the estate): no suffix maps them, the staying-put list does not include them, and component-layout's naming rule as written forbids the .entry.test.ts name the issue itself illustrates. R-09 cannot classify them against the plan's own map, and the entry naming is non-uniform (entry-ocelle-tab.test.ts vs entry-action-row.test.ts), so the implementer must invent a routing decision mid-migration — exactly the 'directory-based classification must remain correct' risk the issue reserves.",
+      "remedies": [
+        "Add .entry.test.ts to the R-05 map and the test-classification suffix table (routes to the elements project, environment unchanged: it matches packages/elements/**/*.test.ts and no exclude), and align component-layout's naming rule with the issue's example.",
+        "Have the R-09 inventory assign all 53 entry files (handling both entry-ocelle-* and entry-<short> naming) and list their import-path rewrite (../src/ocelle-<tag>.ts to ./ocelle-<tag>.ts) as same-wave collateral."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-003",
+      "severity": 2,
+      "title": "R-09 reconciliation is evidence, not an executable red-first check; a silently undiscovered test fails no gate",
+      "evidence": [
+        {
+          "artifact": "research.md R-09: 'the diff is computed with the repo's own mechanism (gates/bin/test-shards.ts plan identity = [project, relative path] ...) before/after, so \"no skipped, weakened, deleted, or silently undiscovered tests\" is a mechanical proof, not an assertion'; plan.md Principle VIII row cites R-09 as the red-green proof; W1 artefacts 'classification, test ownership, shipped-mapping tables' have no specified format or location",
+          "code": "gates/bin/test-shards.ts:30-33 identity is JSON.stringify([project, file]) — every relocated file changes identity; vitest silently drops undiscovered files and no gate in gates/gates.json (18 ids) fails on a missing test file; gates/lib/test-evidence.ts estimateTestSeconds falls back when keys are stale (no gate consumes them)"
+        }
+      ],
+      "claim": "The post-move inventory diff is never empty — relocated files carry new paths — so 'mechanical proof' depends on joining against the TestClassification target mapping, whose artefact format and location the plan never specifies. More fundamentally, nothing committed executes the red condition: if a glob change silently drops a test file, vitest simply runs fewer files and no gate turns red — the exact 'silently undiscovered' failure class the issue forbids, defended only by a human reading evidence documents. Principle VIII requires an assertion that can fail; R-09 as planned is an observation, not a test.",
+      "remedies": [
+        "Commit the inventory as machine-readable data (JSON) in W1 and add an executable red-first reconciliation test (or gate) that fails when any inventory row's target is absent from the post-move test-shards plan with a changed project, or when any plan entry lies outside the inventory; run it in every wave gate (quickstart section 3).",
+        "Name the reconciliation artefact path and format in the plan so the 'mechanical' claim is decidable."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-004",
+      "severity": 2,
+      "title": "The two new source files have no planned tests: Principle VIII red-first unmet and the mutation gate will report NoCoverage (exit 1)",
+      "evidence": [
+        {
+          "artifact": "plan.md source tree adds scripts/flatten-for-build.ts and gates/bin/architecture.ts; R-10 specifies plants only for the gate; quickstart section 2 says 'staging-transform unit checks' without a committed test; probe P-1's assertion harness was throwaway ('removed after the probe'); plan.md Constitution Check scores Principle VIII PASS",
+          "code": "gates/lib/mutation/ranges.ts:27-43 scopePathspecs includes packages/*/**/*.ts and gates/bin/**/*.ts with excludes that do not match either new file; gates/bin/mutation.ts:369 'reports a change only to source no test imports as a located NoCoverage finding (exit 1)'; no existing test imports either new file (they do not exist yet)"
+        }
+      ],
+      "claim": "flatten-for-build.ts and gates/bin/architecture.ts are changed source in mutation scope, but the plan commits no test that imports or exercises either: plants run the gate as a subprocess (no in-process coverage), and the staging transform's only executed proof was a disposable fixture harness. On the PR, Stryker will emit located NoCoverage findings for both files and the mutation gate exits 1, while Principle VIII's red-first and proven-able-to-fail requirements are unmet — and the plan scores VIII PASS without covering these files.",
+      "remedies": [
+        "Plan red-first unit tests for both files: gates/test/architecture.test.ts exercising the gate's rules over fixtures (in-process coverage for gates/bin/architecture.ts), and a committed test for the staging transform (transform unit checks with assertions on staged output and collision handling), listed in the plan's source tree and wave gates.",
+        "For any file that genuinely has no failable test, record the Principle VIII exemption with scope, rationale and sunset in Complexity Tracking (currently 'None')."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-005",
+      "severity": 2,
+      "title": "The 'accept, no blanket exclusion' mutation decision does not address NoCoverage for relocated test-only files consumed only by excluded projects",
+      "evidence": [
+        {
+          "artifact": "research.md R-05 mutation collateral: 'co-located scenarios/fixtures under src/components/ are in scope ... Decision: accept, no blanket exclusion — mutants in scenario bodies are judged by the tests that consume them; survivors need equivalent-mutant records'; contracts/test-classification.md repeats the decision",
+          "code": "gates/lib/mutation/ranges.ts:37-39 excludes **/*.test.ts and **/test/** but not src/components fixture .ts; vitest.mutation.config.ts excluded set contains elements-browser and elements-browser-file; packages/elements/test/browser/fixtures/anchored-popover.ts and test/fixtures/list-detail-controls.ts are consumed only via test/browser/global-setup.ts:107,176 and test/browser/*.test.ts; gates/bin/mutation.ts:369 NoCoverage is a located finding with exit 1"
+        }
+      ],
+      "claim": "The no-exclusion direction is right against the issue's no-weakening rule, and the pathspec claim checks out — but the decision's justification fails for relocated .ts files whose only consumers are mutation-excluded projects: element-owned fixture entries (e.g. test/browser/fixtures/anchored-popover.ts) move into src/components/, remain in mutation scope, and are loaded by no in-process test, so every mutant becomes a NoCoverage finding and the mutation gate exits 1 on the PR. The plan's 'judged by the tests that consume them' sentence does not cover this case, leaving a gate-red with no scripted response at implementation time.",
+      "remedies": [
+        "Extend R-05/test-classification to enumerate relocated .ts files whose only consumers are mutation-excluded projects (fixture entries at minimum) and decide their mutation handling now — reasoned Stryker records per gates/lib/mutation/records.ts, or another mechanism — instead of leaving it to the implementer at PR time."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-006",
+      "severity": 2,
+      "title": "The barrel-missing rule's publicExports condition — and its plant — is undecidable against the gate's declared inputs",
+      "evidence": [
+        {
+          "artifact": "contracts/architecture-gate.md Input lists only packages/elements/src/**/*.ts and packages/elements/architecture.json (LayerRegistry: layerOrder, sameLayer, skipLayer, sharedBoundaries); its Rules table barrel-missing condition 'its barrel re-exports anything beyond the placement's publicExports' and Plants 'barrel with extra export' reference data the Input section never declares; data-model.md ComponentPlacement.publicExports has no committed home",
+          "code": "data-model.md LayerRegistry fields (layerOrder, sameLayer, skipLayer, sharedBoundaries — no per-tag layer or publicExports); contracts/architecture-gate.md sections Input, Rules, Plants"
+        }
+      ],
+      "claim": "The gate cannot evaluate the publicExports condition, and the contracted 'barrel with extra export' plant cannot be constructed as written, because the expected export set per placement has no declared source in the gate's inputs — a vacuous sub-check would pass every listed plant while the rule's headline condition is dead.",
+      "remedies": [
+        "Declare the classification input in the gate contract and data-model (e.g. extend packages/elements/architecture.json with per-tag layer and publicExports, or a committed placement file), and make both the barrel-missing and placement rules reference that same committed data so the plants become decidable."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-007",
+      "severity": 3,
+      "title": "Quickstart section 5's dist check is vacuous: dist/ is gitignored, so git diff can never show a difference",
+      "evidence": [
+        {
+          "artifact": "quickstart.md section 5: 'pnpm --filter \"./packages/elements\" run build && git diff --stat packages/elements/dist  # expect: no tracked dist diff'",
+          "code": ".gitignore:7 'packages/*/dist/'; git ls-files packages/elements/dist returns nothing (verified)"
+        }
+      ],
+      "claim": "The compatibility-statement runbook contains a check that cannot fail under any build outcome — the path is untracked and ignored — inviting false confidence in the W9 evidence; the real proof (the step-1 recorded dist file list and hashes) is not referenced by the line that claims to verify it.",
+      "remedies": [
+        "Replace the git-diff line with a byte-comparison of the rebuilt dist against the step-1 recorded hashes/listing (the P-2 mechanism), or drop the line and point at step 1."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-008",
+      "severity": 3,
+      "title": "Multi-condition rules carry a single plant; unproven sub-conditions can ship dead",
+      "evidence": [
+        {
+          "artifact": "contracts/architecture-gate.md Rules: placement has three conditions (path shape, tag equals directory name, layer in registry), barrel-missing has three (no index.ts, extra re-exports, barrel contains implementation), undocumented-edge covers three edge classes (same-layer, skip-layer, shared-to-component); Plants lists one fail case each ('fail cases (>=1 per rule)': misplaced element; barrel with extra export; undocumented same-layer edge)",
+          "code": "contracts/architecture-gate.md sections Rules and Plants; gates/plants/manifest/ (15 dirs, verified) shows the repo's denser per-case precedent"
+        }
+      ],
+      "claim": "A sub-check that is silently dead — e.g. the 'barrel itself contains implementation' condition or the skip-layer and shared-to-component branches of undocumented-edge — would satisfy every listed plant, because the contract's own '>=1 per rule' bar never exercises them; against Principle VIII's proven-non-vacuous requirement, a vacuous condition inside a proven gate still ships unproven.",
+      "remedies": [
+        "Add one plant per rule condition (or per edge class), or state explicitly in the contract why one representative per rule is this gate's acceptance bar."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-009",
+      "severity": 3,
+      "title": "FR-026 (historical records never bulk-rewritten) has no specified verification",
+      "evidence": [
+        {
+          "artifact": "spec.md FR-026 and Edge Cases ('immutable project records ... never bulk-rewritten to match the new architecture'); plan.md waves W1-W9 and quickstart.md name no check, gate or recorded exemption for it",
+          "code": "gates/gates.json gate ids (typecheck, lint, style-lint, unit-tests, test-lint, mutation, csp, prefix, config-copies, pins, signoff, contrast, brand-rules, manifest, storybook-build, visual, axe, sandbox-paths — 18, none is a diff-scope/immutability gate)"
+        }
+      ],
+      "claim": "The one requirement whose violation is only visible in the aggregate PR diff (touching historical specs/ops/triage/reviews records) is the one requirement the plan verifies with nothing: no gate, no test, and no Principle VIII exemption note, so a bulk-rewrite of historical paths would pass every planned check.",
+      "remedies": [
+        "Add a mechanical diff-scope check (fail if the PR diff touches historical record paths outside this feature's directory) or record the Principle VIII exemption with scope, rationale and sunset in Complexity Tracking."
+      ]
+    }
+  ]
+}

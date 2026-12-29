@@ -1,0 +1,72 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 2,
+  "lens": "architecture",
+  "reviewer": "architect-andy",
+  "input_digest": "ca97b1ee454a63eeb2fbc1fc6e9a38177b29278dbc1aade607f89513fae78eaa",
+  "findings": [
+    {
+      "id": "PLAN-ARCHITECTURE-2-001",
+      "severity": 3,
+      "title": "R-13 styles inlining cannot preserve byte-identity on the pinned tree's combined lit imports and composed styles arrays",
+      "evidence": [
+        {
+          "artifact": "contracts/build-mechanism.md §Pipeline step 1: styles files are not staged — 'their css literal is inlined back into the staged element module (styles import removed, the styles module's css import re-added in its place, the identifier replaced by the verbatim literal), so the staged module compiles byte-equal to the flat baseline module'; research.md R-13: 'the element's css template literal moves there verbatim and the element imports it (static override styles = [<short>Styles])'; design-assurance.json INV-001 (byte-identity acceptance) and INV-011; probe-evidence/p1-staging-flatten.md round-1 re-run Limitations: 'proves the mechanics on a 7-module fixture with a css shim (not lit's css)'",
+          "code": "git grep at 1010cd62: 50 of 52 styled elements import css as one of multiple bindings in a single lit import (import { LitElement, css, html } x20; import { LitElement, css, html, nothing } x23; import { LitElement, css } x2; import { LitElement, css, nothing } x1; import { LitElement, adoptStyles, css, html } x1 (ocelle-data-table.ts:7); import { LitElement, css, html, nothing, svg, type PropertyValues } x1; import { css, html, nothing } x2 (ocelle-form-select.ts, ocelle-form-textarea.ts)); only ocelle-dialog.ts and ocelle-drawer.ts have import { css } from \"lit\" alone; ocelle-button.ts:39 (combined import), :44-45 (imports iconSlotStyles, spinnerStyles), :151 (static override styles = [css`…` composed with controlStyles, iconSlotStyles, spinnerStyles]); ocelle-pill-tag.ts:102 (module-level const interactiveStyles = css`…), :140 (interactiveSheet.replaceSync(interactiveStyles.cssText)), :190-371 (static array with two css literals plus iconSlotStyles and controlStyles); tsconfig.base.json (verbatimModuleSyntax: true — import statements emit as written); eslint.config.ts:15-21 (strictTypeChecked includes no-unused-vars, so a retained unused css import fails gate:lint)"
+        }
+      ],
+      "claim": "The extraction R-13 implies leaves the element no longer referencing css, so its lit import loses the css binding; the contract's inlining rule then re-adds a separate import { css } from \"lit\" line in the styles import's place. For the 50 elements whose baseline lit import is combined, the staged module is therefore not byte-equal to the flat baseline module (an extra import line; the original combined line altered), the emitted .js carries two lit import statements where the baseline emitted one, and the .map mappings shift — so the INV-001 byte-identity acceptance, quickstart §5's hash comparison and P-2 all fail on the first styled move (W4). P-2 runs at W2 on the unmigrated tree where no styles files exist, so it cannot detect this before W4; the P-1 fixture's css shim did not exercise combined imports, composed arrays or replaceSync usage (the receipt's own Limitations). Independently, the rule as written is behavior-changing for 13+ elements whose static styles array composes css literals with imported members (controlStyles, iconSlotStyles, spinnerStyles, overflowRegionStyles): static override styles = [<short>Styles] taken literally drops those members (FR-014 violation), and ocelle-pill-tag's module-level interactiveStyles (used via replaceSync at runtime) has no place in the rule at all.",
+      "remedies": [
+        "Rewrite the inlining rule in build-mechanism.md/component-layout.md/R-13 to require exact reconstruction of the baseline module: re-insert css into the element's existing lit import at its original binding position (never as a separate import line); the styles file exports exactly the declarations moved (the literal(s), plus pill-tag's interactiveStyles); the element's styles array keeps its non-extracted members (or the styles file exports the composed array and inlining restores it verbatim).",
+        "Re-run probe P-1 against the real import shapes (combined lit import, composed styles array, replaceSync/adoptStyles usage, a two-literal element) before the design gate — or record the W4 first styled move as an explicit stop-condition probe with the same byte-identity assertion discipline as P-2, since P-2 on the unmigrated tree cannot exercise the inlining path."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-2-002",
+      "severity": 3,
+      "title": "publicExports set-equality invariant contradicts the tree's cross-component imports; the barrel-missing rule is unsatisfiable as stated",
+      "evidence": [
+        {
+          "artifact": "data-model.md §ComponentPlacement: publicExports 'union over all placements = the 53 classes + 17 type names of today's root barrel (set equality is an invariant)'; contracts/component-layout.md §Barrel contract: 'Re-exports exactly the placement's publicExports' and 'Cross-component imports go through the sibling's barrel only; direct imports of another component's files are gate findings (private-import)'; contracts/architecture-gate.md barrel-missing rule: 'its barrel re-exports anything beyond placements[<tag>].publicExports'",
+          "code": "git grep at 1010cd62: ocelle-app-shell.ts:6 imports { OcelleContextSidebar, setContextSidebarCompact } from ./ocelle-context-sidebar.ts; ocelle-app-shell.ts:8 imports { OcelleNavItem, setNavItemPresentation }; ocelle-segmented-choice.ts:33 imports type { Row } from ./ocelle-segment.ts; the names are exported at ocelle-context-sidebar.ts:36, ocelle-nav-item.ts:15, ocelle-segment.ts:42; packages/elements/src/index.ts exports none of the three (53 export { class lines + 17 type names verified; no setContextSidebarCompact/setNavItemPresentation/Row export line)"
+        }
+      ],
+      "claim": "setContextSidebarCompact, setNavItemPresentation and Row are imported across components and, under the barrel-only boundary rule, must be exported by the sibling's barrel — so placements[context-sidebar/nav-item/segment].publicExports must contain names absent from the root barrel, and the stated set-equality invariant (union = 53 classes + 17 type names) is false on the pinned tree. Conversely, if publicExports tracks only the root barrel's names, the required barrels cannot export the names app-shell and segmented-choice import: the W5 build fails (specifier not exported) or the gate's barrel-missing rule fires on the correct barrels. Either way the data-model invariant and the decidable barrel rule contradict each other on the real graph.",
+      "remedies": [
+        "Redefine publicExports as the component's declared public interface: the root barrel's export names for that tag union the names other components import through the barrel (today: setContextSidebarCompact, setNavItemPresentation, Row), and restate the invariant — the root barrel's name set (53 classes + 17 type names) is preserved (verified by test/build/build.test.ts root-index assertions), not the union over placements; keep the gate's barrel-missing rule against the corrected per-tag list, which stays decidable."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-2-003",
+      "severity": 2,
+      "title": "Gate layer-delta rules are undefined for edges incident to non-placed nodes (shared modules, root barrel, browser.ts)",
+      "evidence": [
+        {
+          "artifact": "contracts/architecture-gate.md rules table: upward-dependency fires on 'resolved edge with layerDelta < 0'; undocumented-edge covers 'same-layer or downward skip-layer edge, or shared→component edge'; data-model.md §DependencyEdge: from/to are 'resolved source paths (component, shared module, or barrel)' and layerDelta = to.layer - from.layer; research.md R-10: 'compute layer deltas from directory placement'",
+          "code": "git grep at 1010cd62: shared modules exist as graph nodes (src/control.ts, src/overlay.ts, …) and shared→shared edges exist (e.g. form-control.ts imports live.ts; overlay.ts imports bubble.ts); packages/elements/src/browser.ts:4 imports ./index.ts (browser-entry edge); overlay.ts:14 is the shared→component side-effect edge"
+        }
+      ],
+      "claim": "Shared modules, the root index.ts and browser.ts carry no layer, so layerDelta is undefined for every edge incident to them; the gate contract never scopes upward-dependency (or the layer-delta half of undocumented-edge) to edges between placed component files, and shared→shared edges get no kind in the data-model edge taxonomy. The gate's rules are therefore not decidable as written for a large class of real edges — every component→shared, root-barrel, browser-entry and shared→shared edge — and the plants cannot be constructed unambiguously for them.",
+      "remedies": [
+        "State in architecture-gate.md (and align data-model.md §DependencyEdge) that the layer-delta rules apply only to edges whose endpoints are both placed component files; classify edges incident to shared modules and entries by kind only (shared, root-barrel, browser-entry, shared-to-component), and give shared→shared edges an explicit kind or an explicit non-rule status."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-2-004",
+      "severity": 1,
+      "title": "R-07's overlay importer list omits app-shell",
+      "evidence": [
+        {
+          "artifact": "research.md R-07 shared-module list: 'overlay (dialog+drawer; itself imports ocelle-icon — documented shared boundary)'",
+          "code": "git grep -l at 1010cd62 for imports of ./overlay.ts in packages/elements/src: ocelle-app-shell.ts, ocelle-dialog.ts, ocelle-drawer.ts (three components); overlay.ts:14 carries the documented side-effect import of ./ocelle-icon.ts"
+        }
+      ],
+      "claim": "The importer-count evidence that backs the shared/private boundary under-reports overlay's importers by one component. No classification or rule changes (overlay stays shared; app-shell→overlay is an ordinary component→shared edge that needs no registry entry), but the counts are the stated basis for the W7S relocation boundary and should match the pinned tree.",
+      "remedies": [
+        "Correct R-07's overlay entry to app-shell+dialog+drawer; if the parenthetical counts are component importers, note the counting basis (define/naming/icons are additionally imported by shared modules form-control/overlay/icon-svg respectively, which the component-only counts correctly exclude)."
+      ]
+    }
+  ]
+}

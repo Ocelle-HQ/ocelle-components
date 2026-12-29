@@ -1,0 +1,144 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "architecture",
+  "input_digest": "f9325152e5bac6fa133a303bffd86f35219af7ec77399c19ec2b76859b2d65fc",
+  "reviewer": "architect-andy",
+  "findings": [
+    {
+      "id": "PLAN-ARCHITECTURE-1-001",
+      "severity": 4,
+      "title": "R-01 observed graph omits side-effect element imports; two are upward under the draft classification",
+      "evidence": [
+        {"artifact": "research.md R-01: observed import graph lists only named-import edges (app-shell to context-sidebar/drawer/nav-item, listbox to option, segmented-choice to segment, tabs to tab-panel/tab, workflow-canvas to workflow-node, overlay to icon) and claims 'this keeps every observed element-to-element edge downward'; R-01 atom heuristic is 'standalone primitive with no element-to-element dependency'; ambiguities list does not flag nav-item/pill-tag; R-02 registry seeds list sameLayer app-shell to context-sidebar and skipLayer app-shell to nav-item, workflow-canvas to workflow-node only"},
+        {"artifact": "spec.md FR-008 (atoms MUST NOT depend on higher-layer components); issue #174 ('Atoms must not depend on higher-layer components'); data-model.md LayerRegistry (sameLayer/skipLayer/sharedBoundaries lists only, no upward-exception list); contracts/architecture-gate.md upward-dependency rule (layerDelta < 0 not documented = finding)"},
+        {"code": "packages/elements/src/ocelle-nav-item.ts:5 and ocelle-pill-tag.ts:80 ('import \"./ocelle-tooltip.ts\"' — atom to molecule, upward); ocelle-app-shell.ts:12 ('import \"./ocelle-top-bar.ts\"' — same-layer, unseeded); ocelle-top-bar.ts:5-6 (side-effect imports of brand-mark and icon — skip edges, unseeded); ocelle-copy-field.ts:32, ocelle-disclosure.ts:33, ocelle-event-timeline.ts:29, ocelle-evidence-chain.ts:29, ocelle-facts.ts:27 (side-effect edges R-01 omits); grep of 'import \"./ocelle-' over src at base verifies all ten omissions"},
+        {"code": "packages/elements/test/entry-nav-item.test.ts:4-6 and test/entry-pill-tag.test.ts:7-22 assert standalone imports register ocelle-tooltip (protected contract, so removing the imports is a public-behavior change); test/build/build.test.ts comment block records dist/ocelle-pill-tag.js 'imports exactly one element module, ./ocelle-tooltip.js'"}
+      ],
+      "claim": "R-01's derivation of the layer classification is based on an observed graph that misses every side-effect element import. Under R-01's own draft (nav-item and pill-tag = atoms, tooltip = molecule), nav-item to tooltip and pill-tag to tooltip are upward atom-to-molecule edges: they violate the issue's and FR-008's MUST, they trip the mandated gate's upward-dependency rule on the migrated tree, and the LayerRegistry has no upward-exception list (nor may it have one — the issue forbids upward atom dependencies), so there is no registry-based resolution. R-01's claim that the draft keeps every observed edge downward is false against the pinned tree, and R-01's own atom heuristic ('no element-to-element dependency') contradicts classifying nav-item and pill-tag as atoms. The seed registry additionally omits the same-layer edge app-shell to top-bar and the skip edges top-bar to brand-mark/icon. The two tooltip edges are asserted registration contracts (entry tests), so the resolution is a reclassification with rationale or an explicit escalation under FR-011 — neither is recorded. As drafted, the migrated tree cannot pass the gate the plan mandates.",
+      "remedies": [
+        "Re-derive the observed dependency graph including side-effect and registration imports before finalising the classification, and correct R-01's downward-edges claim",
+        "Resolve the nav-item/pill-tag to tooltip edges inside the downward-only MUST: reclassify with per-element rationale (e.g. both above atoms, making the edges documented same-layer) or escalate the conflict per FR-011; record the resolution in research.md and the registry seed",
+        "Extend the R-02 registry seed with the omitted edges (sameLayer app-shell to top-bar; skipLayer top-bar to brand-mark and top-bar to icon)",
+        "Make the W1 inventory reconcile every observed edge against the committed classification before the gate can be green"
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-002",
+      "severity": 3,
+      "title": "FR-004 styling separation is unaddressed and conflicts with the byte-identical dist acceptance",
+      "evidence": [
+        {"artifact": "spec.md FR-004 ('Component-owned styling MUST be separated into <tag>.styles.ts ... wherever applicable'), spec Edge Cases ('An element with no component-owned styling: no <tag>.styles.ts is invented') and Key Entities ('its optional <tag>.styles.ts'); issue #174 target architecture (example tree shows ocelle-button.styles.ts; 'Separate component-owned styling into <tag>.styles.ts ... wherever applicable'); triage/076 in_scope ('migration of every element into its own directory (source, styles, owned tests/scenarios/stories)')"},
+        {"artifact": "research.md R-01..R-12, contracts/component-layout.md directory layout, data-model.md ComponentPlacement and design-assurance.json contain no mention of <tag>.styles.ts, styling separation or FR-004; design-assurance INV-001 requires dist byte-identity (P-2 stop condition)"},
+        {"code": "grep: 52 of 53 packages/elements/src/ocelle-*.ts carry inline 'css' template component-owned styling (e.g. ocelle-button.ts:151 'static override styles = ['); zero *.styles.ts files exist at base (ls packages/elements/src, 91 files); packages/elements/tsconfig.json include ['src'] with rootDir src means any new src file is emitted to dist (new shipped dist/<name>.js/.d.ts/.js.map)"}
+      ],
+      "claim": "A MUST requirement of the approved spec is addressed by no design artifact. At base, component-owned styling exists inline in 52 of 53 elements (Lit css templates — already the adopted-stylesheet mechanism) and no separate styles files exist. If FR-004 separation is read as applying to inline styling, extracting <tag>.styles.ts files adds new compiled modules and therefore new shipped dist files, which directly contradicts the design's byte-identical flat-dist acceptance (INV-001, P-2) and the packed-listing contract; if separation is read as inapplicable today, the design must say so per element with rationale. The tension between FR-004 and the compatibility invariants is real and unrecorded, and the data model drops the styles field the spec's Key Entities define. Leaving this to the implementation phase risks either a vacuous MUST or an unplanned public-surface change that per FR-016 requires an operator decision.",
+      "remedies": [
+        "Add per-element styling state (inline css template vs separate file vs none) to the W1 inventory and to ComponentPlacement",
+        "State in the plan whether FR-004 separation is applicable at this migration and record the rationale (inline Lit css is already the mandated mechanism; separation would change the shipped file set)",
+        "Surface the separation-versus-byte-identical-dist conflict explicitly and route its resolution (declare inapplicable, or operator decision under FR-016's unavoidable-public-change clause) before design approval"
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-003",
+      "severity": 3,
+      "title": "W1 registers a gate that fails the unmigrated tree; waves W1-W3 cannot be gate-green on merge",
+      "evidence": [
+        {"artifact": "research.md R-08: 'W1 foundation: ... architecture gate + registry + plants (fail/pass/error) + four-place registration' and 'Waves, each self-contained and gate-green on merge'; design-assurance INV-006 lifecycle 'Registry updated in the same wave the gate lands (W1)'; quickstart.md section 3 wave-gate command list includes 'pnpm run gate:architecture'"},
+        {"artifact": "contracts/architecture-gate.md: Input is 'packages/elements/src/**/*.ts (recursive)'; placement rule fires for 'an element module (ocelle-*.ts with a define() call or custom-element class) ... not at src/components/<layer>/<tag>/ocelle-<tag>.ts'; no artifact records a migration-tolerant mode or deferred registration (grep for toleran/defer/legacy-flat over research.md, contracts/architecture-gate.md, design-assurance.json: none)"},
+        {"code": "packages/elements/src at base is flat: 91 files, no components/ directory (ls); all 53 element modules sit at src/ocelle-<tag>.ts, each an ocelle-*.ts with a guarded define() call; gates/bin has no architecture.ts and gates/gates.json holds 18 entries without 'architecture' at base"}
+      ],
+      "claim": "The gate as specified exits 1 with 53 placement findings on the unmigrated flat tree, yet W1 registers it in all four places (including the ci.yml job that runs it against the repository tree) and every wave must merge gate-green, with the wave-gate runbook executing gate:architecture. During W1-W3 no element has moved, so the registered gate is red on every pre-move wave: the plan's own sequencing invariant ('gate-green on merge') is unsatisfiable as written, and FR-022/SC-006 assume green gates throughout. The design needs an explicit, documented reconciliation — not an implementation-phase surprise.",
+      "remedies": [
+        "Choose and document one resolution: defer the gate binary plus four-place registration to the first move wave (W4); or add a migration-tolerant state to packages/elements/architecture.json that the gate honours until the moves complete (with its own fail/pass/error plants); or reorder the waves so registration coincides with the first green tree",
+        "Align INV-006's lifecycle text, R-08's wave contract and quickstart section 3 with the chosen resolution so W1-W3 mergeability is well-defined"
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-004",
+      "severity": 3,
+      "title": "duplicate-basename rule as written fails every valid migrated tree (54 index.ts basenames under src/)",
+      "evidence": [
+        {"artifact": "contracts/architecture-gate.md rules table: 'duplicate-basename | two src files share a basename (shipped-name collision, R-03) | both files'; design-assurance INV-009 rule: 'no two files under packages/elements/src/ share a basename across the migrated tree'; research.md R-10 rule list 'duplicate-basename (shipped-name collision, shared with R-03's build check)'"},
+        {"artifact": "research.md R-03: 'barrels (index.ts inside component dirs) are not staged' and the build collision check is scoped to staged files ('two staged files with one basename is a build error'); contracts/build-mechanism.md step 1 collision bullet likewise staged-scoped; data-model.md ComponentPlacement.barrel = '<dir>index.ts'; contracts/component-layout.md gives every component directory an index.ts"},
+        {"code": "packages/elements/src/index.ts exists at base (root barrel); post-migration the tree holds 53 component barrels named index.ts plus the root index.ts = 54 src files sharing the basename 'index.ts'; non-staged test/scenario/fixture files under src/components/ are also counted by the rule as written"}
+      ],
+      "claim": "The rule's stated rationale is shipped-name uniqueness, and barrels, tests, scenarios and fixtures are never staged or shipped — yet the condition as written ('two src files share a basename', INV-009's 'no two files under src/') counts every component barrel. Implementing it literally makes the gate fail on every valid migrated tree, so SC-003 ('the architecture gate passes on the valid migrated tree') is unsatisfiable as specified. R-03's staging collision check shows the correct scope; the gate rule and the INV-009 text must match it.",
+      "remedies": [
+        "Scope the duplicate-basename rule in contracts/architecture-gate.md and the INV-009 rule text to the staged/shipped module set (element files, private helpers, shared modules, root index.ts and browser.ts), excluding barrels, tests, scenarios and fixtures",
+        "Record that shipped-name uniqueness is enforced by the R-03 staging collision check for build output and by the gate rule for the same staged set, so the two checks cannot drift"
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-005",
+      "severity": 2,
+      "title": "Component directory naming deviates from the approved issue/triage/spec wording without a recorded justification",
+      "evidence": [
+        {"artifact": "spec.md FR-002: 'exactly one directory under packages/elements/src/components/<layer>/ named after its existing custom-element tag'; issue #174 required target architecture: 'Use one directory per custom element under packages/elements/src/components/<layer>/, named after the existing custom-element tag' with example tree 'atoms/ocelle-button/'; triage/076 target: 'packages/elements/src/components/<layer>/<ocelle-tag>/'; spec Assumptions disclaim the example's file count and classification as binding, not its naming"},
+        {"artifact": "data-model.md ComponentPlacement: 'short | string | tag without prefix (directory name)' and dir '<layer>/<short>/'; contracts/component-layout.md Naming: 'directory name == <short>'; contracts/architecture-gate.md placement rule enforces '<tag> != directory name' against the short-name convention"},
+        {"code": "research.md R-01 layer table keys components by short names (e.g. 'button', 'tabs'); no artifact records the interpretation of 'named after its existing custom-element tag' as the prefix-stripped short name"}
+      ],
+      "claim": "The plan silently reinterprets an approved MUST's wording: the issue's prose, the issue's example tree and the approved triage target all name directories after the full custom-element tag (ocelle-button), while the plan, its data model, its layout contract and the gate's placement rule use the prefix-stripped short name (button). The choice is stated explicitly in the data model but never justified against the approved wording, and the gate will enforce the deviated convention from W1. Either the naming aligns with the contract text or the deviation is recorded as an explicit, approved interpretation.",
+      "remedies": [
+        "Record the naming interpretation in the plan or research with its rationale (the ocelle- prefix is redundant inside the package), and have the spec owner/operator confirm it; or align directory naming to the full tag",
+        "Ensure the confirmed convention is what the gate placement rule, component-layout contract and data model enforce before W1"
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-006",
+      "severity": 2,
+      "title": "Same-wave collateral enumeration misses the test estate's src-import surface, moduleBuild output shape and importer-specifier updates",
+      "evidence": [
+        {"artifact": "research.md R-05 'Same-wave collateral' names only vitest globs, measuredSeconds keys, global-setup/serve paths, eslint.test.config and mutation scope; R-08 W4..W7 bullet names 'vitest globs, measuredSeconds keys, global-setup/serve paths, root barrel re-export paths, manifest mapping coverage — same wave'; R-09 inventory scope is the 261 .test.ts files; design-assurance INV-002 transitive names entry-test imports only; IMP-027 keeps shared drivers/fixtures in place"},
+        {"code": "grep: 109 files under packages/elements/test/ import '../src/...' or '../../src/...' paths (element sources and shared modules) — every one breaks when its target moves; test/browser/plants-entry.ts:5-6 imports ../fixtures/notice-plants.ts and ../../src/define.ts (staying file, moving targets); test/fixtures/{form-input-plants,form-select-plants,notice-plants}.ts import ../../src/ocelle-<tag>.ts; test/fixtures/{test-host,overflow-host,overflow-host-block}.ts import ../../src/<shared>.ts which move to src/shared/"},
+        {"code": "packages/elements/test/browser/global-setup.ts:60 compiles tsconfig.json (rootDir src) into host/module — post-migration the emitted tree is nested, so the './module/ocelle-card.js' reference (:87) and the 'ocelle-anchored-popover.js' entryPoint with its existsSync guard (:103-108) change shape; root tsconfig.json include ['**/*.ts'] makes gate:typecheck cover test/ files, so the gap is caught red at the wave gate rather than silently"}
+      ],
+      "claim": "The migration's dominant edit surface — source imports inside the test estate — is not enumerated by the same-wave update contract. Staying shared-infrastructure files (plants-entry, harness-adjacent fixtures, shared-module tests such as control/roving/selection/status/tiers tests that import src/<n>.ts moving to src/shared/) need their imports rewritten in the same wave as the moves; the collateral list names only global-setup and serve. Separately, global-setup's moduleBuild output shape changes from flat to nested (rootDir mirroring), breaking its compiled-module references — a change the 'fixture/source paths' wording does not cover — and R-08's wave bullet omits the importer-specifier updates (moved siblings via barrel) its own rationale assumes. The *-plants fixtures' ownership (element-owned movers vs staying 'plants' suite) is unresolved and R-09's 261-file inventory does not cover fixtures. Typecheck catches the misses as red at the wave gate, so this is an under-specification of the wave contract, not a silent failure path.",
+      "remedies": [
+        "Extend R-05's collateral list, R-08's wave bullets and the R-09 inventory to enumerate: src-import rewrites for every staying test/fixture/scenario/harness file (the 109 grep hits, split by owner), the global-setup moduleBuild references and whether moduleBuild keeps tsconfig.json with nested references or switches to the staging build, importer-specifier updates in each move wave, and ownership of the *-plants fixtures",
+        "State the detection point for each (typecheck/vitest red at the wave gate) so the wave contract is falsifiable as written"
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-007",
+      "severity": 1,
+      "title": "manifest-mapping.md Gate section contradicts its own F-3 finding",
+      "evidence": [
+        {"artifact": "contracts/manifest-mapping.md section Gate: 'No-description finding locations become the nested source path automatically (they derive from sourcePath)'; the same contract's 'sourcePath inverse (finding F-3)' section states the flat inverse path does not exist post-migration and the inverse must resolve through a basename-to-real-nested-path index; design-assurance IMP-018 decisionEvidence calls the automatic claim 'false under the basename mapping the same contract mandates'"},
+        {"code": "gates/bin/manifest.ts:109 derives the no-description location as packages/elements/${sourcePath(element.path)}; packages/elements/scripts/manifest.ts:124-128 sourcePath is the strict flat inverse dist/<p>.js to src/<p>.ts"}
+      ],
+      "claim": "The contract an implementer follows contains a self-contradiction: the Gate section promises the finding locations fix themselves, while the same document's F-3 section (and IMP-018) say it does not and W3 must resolve the inverse. Coverage is not lost — IMP-018 carries the obligation — but the stale false sentence should not survive in the governing contract text.",
+      "remedies": [
+        "Correct the Gate section to state the F-3 inverse resolution (recursive basename-to-source lookup) and delete the 'automatically' claim, keeping the W3 obligation consistent across contract and design-assurance"
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-008",
+      "severity": 1,
+      "title": "P-4 receipt's docs/autodocs limitation claim is not supported by the cited config",
+      "evidence": [
+        {"artifact": "contracts/probe-evidence/p4-storybook-navigation.md Limitations: 'docs-only pages/autodocs are disabled by this repository's Storybook config (storybook/.storybook/main.ts:18-27 features), so that avenue is not exercisable here and was not tested'"},
+        {"code": "storybook/.storybook/main.ts:18-27 features block disables exactly highlight, backgrounds, measure, outline, viewport, actions, controls and interactions — no docs or autodocs key appears; whether those are enabled by Storybook 10 defaults cannot be checked in this clone (no node_modules installed)"}
+      ],
+      "claim": "The probe's negative finding rests on the toId derivation, the manager-bundle inspection and the tags experiment — all sound and independently consistent with the repo-visible identity chain (baseline filename regex, a11y-exception keys, hard-coded ID tests). But the Limitations sentence attributes the docs avenue's untestability to a config disablement that the cited config does not contain. The record of why an avenue was not tested should be accurate, since the freeze decision relies on 'no mechanism exists' being a complete conclusion.",
+      "remedies": [
+        "Correct the receipt's Limitations to state that docs/autodocs were not tested and why (or verify the Storybook 10 defaults in a probe worktree and record the observed feature state)"
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-009",
+      "severity": 1,
+      "title": "quickstart section 5 dist check is vacuous (dist is gitignored and untracked)",
+      "evidence": [
+        {"artifact": "quickstart.md section 5: 'pnpm --filter \"./packages/elements\" run build && git diff --stat packages/elements/dist  # expect: no tracked dist diff'; section 1 baseline capture: 'Record: dist file list + hashes'"},
+        {"code": ".gitignore:7 'packages/*/dist/'; 'git ls-files packages/elements/dist' returns 0 files at base; 'git check-ignore packages/elements/dist/ocelle-button.js' matches — the git-diff command can never show a difference"}
+      ],
+      "claim": "The W9 compatibility runbook's first check cannot fail: dist is gitignored and has no tracked files, so 'git diff --stat' over it is empty by construction. The real acceptance comparison is against the section-1 baseline evidence (file list plus hashes), and the runbook should carry that comparison so the compatibility statement rests on a falsifiable command.",
+      "remedies": [
+        "Replace the git-diff line with an explicit comparison of the rebuilt dist file list and hashes against the recorded section-1 baseline"
+      ]
+    }
+  ]
+}

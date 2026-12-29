@@ -1,0 +1,120 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 2,
+  "lens": "fresh",
+  "input_digest": "ca97b1ee454a63eeb2fbc1fc6e9a38177b29278dbc1aade607f89513fae78eaa",
+  "findings": [
+    {
+      "id": "PLAN-FRESH-2-001",
+      "severity": 3,
+      "title": "The constitutional amendment is owned by W1, yet SC-007 approval is claimed to precede the design gate closing — a timing contradiction verify-2 blessed",
+      "evidence": [
+        {
+          "artifact": "research.md R-08 W1 ('the amendment is in mission scope; W1 owns it; operator approval at its gate meets the SC-007 precondition before the design gate closes') and R-12(c) (same claim); spec.md SC-007 and Assumptions ('This run is design-only: it stops at the approved design gate. Implementation follows later')",
+          "code": "spec.md:197 (SC-007), spec.md:203 (design-only assumption); research.md:442-445 (R-08 W1), research.md:601-605 (R-12(c)); .specify/memory/constitution.md:211-213 (amendments: pull request + operator approval + /speckit-constitution)"
+        }
+      ],
+      "claim": "W1 is an implementation wave that runs after the design gate closes; the two claims cannot both hold. At design-gate closure either the approved amendment record does not yet exist (SC-007's first clause unmet — the gate closes with an SC-007 item unresolved, contradicting 'no unresolved operator decision'), or the design asserts an approval that has not occurred — exactly the fabricated or backfilled approval FR-028 forbids. Round-1 verify-2 recorded PLAN-FRESH-1-004 as 'resolved' on the strength of both contradictory sentences, so the contradiction is now baked into the baseline and the design gate's own exit semantics are ambiguous.",
+      "remedies": [
+        "Move the amendment's drafting and proposal into the design phase (the proposed amendment PR is part of the design-gate artifacts; operator approval at the design gate meets SC-007 before closure) and reassign W1 to carry the approved record only",
+        "Or restate SC-007/US6/R-12(c) so the approved record is a mission-level outcome reached at W1's PR gate, drop 'before the design gate closes', and state that the design gate closes with SC-007's first clause scheduled for W1"
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-2-002",
+      "severity": 2,
+      "title": "The executable R-09 reconciliation check is under-specified: its literal exit-1 condition cannot catch a lost test, and as written it goes red at every wave gate",
+      "evidence": [
+        {
+          "artifact": "research.md R-09 ('exit 1 if any inventory row's target is absent from the post-move plan with a changed project, or any plan entry lies outside the inventory', run at every wave gate) and R-08 W1/W2; contracts/test-classification.md §Reconciliation proof (same exit condition + 'Red condition: any unclassified file, any environment change, any undiscovered file'); quickstart.md §3",
+          "code": "gates/bin/test-shards.ts:103-107 (processTests → context.globTestSpecifications — the plan spans all 15 vitest projects); vitest.config.ts:146-325 (15 projects); gates/bin/test-shards.ts:30-32 (identity [project, file]); research.md R-08 W2 (packages/elements/test/node/flatten.test.ts — a mission-added element test absent from the one-shot W1 inventory)"
+        }
+      ],
+      "claim": "Four independent gaps. (a) The literal exit-1 condition ('target absent from the post-move plan with a changed project') cannot fire for a lost file — an absent entry has no project to compare — so a silently undiscovered test, the exact failure mode the issue forbids, passes the literal condition; the separately stated red condition ('any undiscovered file') is not expressed in the script's contract. (b) Scope: the test-shards plan collects every vitest project, while the inventory covers only packages/elements' 261 files — read literally, every gates/storybook/tokens plan entry 'lies outside the inventory' and the check exits 1 on every run. (c) Join key: the inventory keys on the pre-move file while post-move plan entries are target paths; 'outside the inventory' must mean file ∪ target, which is nowhere stated. (d) The mission's own new element tests (check-test-inventory.test.ts in W1, flatten.test.ts in W2, both under packages/elements/test/node/) appear in the post-move plan but not in the one-shot W1 inventory of the 261 pre-move files — so from W1/W2 onward every wave gate exits 1. As specified the check is either red at every wave gate or silent about the primary failure mode; neither can be the 'mechanical proof' R-09 claims for the issue's test-preservation acceptance.",
+      "remedies": [
+        "Specify the join in test-classification.md: scope to the six elements projects; join key = inventory.file ∪ inventory.target; a plan entry outside that union exits 1 unless listed on a committed mission-added allowlist; an inventory row whose file is absent and whose target is absent exits 1 (undiscovered); define per-wave strictness (target-absence applies only to rows whose move is scheduled for the current wave)",
+        "Pin the specified semantics with the red-first unit test (lost file, re-environmented file, extra plan entry, mission-added file, intermediate wave)"
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-2-003",
+      "severity": 2,
+      "title": "sharedBoundaries is specified as documenting 'shared→component barrel edges' while its only seed is a side-effect import of an element module — and private-import, read literally, flags that seed on the valid tree",
+      "evidence": [
+        {
+          "artifact": "research.md R-02 precedence 5 ('shared → component barrel only when documented'); data-model.md LayerRegistry ('sharedBoundaries … documented shared→component barrel edges (seed: overlay→ocelle-icon, side-effect registration)'); contracts/architecture-gate.md rule table (private-import: 'any import resolving into another component's non-barrel files'; undocumented-edge: 'shared→component edge')",
+          "code": "packages/elements/src/overlay.ts:14 (import \"./ocelle-icon.ts\" — an element module, side-effect registration, not a barrel; no barrels exist at base)"
+        }
+      ],
+      "claim": "R-02 and data-model describe the registry's sharedBoundaries as barrel edges, but the only seed and only existing case is a shared module side-effect-importing an element module — nothing states that post-migration overlay imports a barrel. The gate contract's undocumented-edge rule says 'shared→component edge' without the barrel qualifier, and private-import's literal condition ('any import resolving into another component's non-barrel files') matches the seed case itself, with no stated sharedBoundaries exemption. An implementer building the gate from the data-model wording makes the valid migrated tree red on the registry's own seed.",
+      "remedies": [
+        "State the edge kind sharedBoundaries documents (shared→component element module, side-effect registration), align R-02 precedence 5 and data-model to it, and use one wording across the gate rules",
+        "Add the sharedBoundaries exemption to private-import (or restrict private-import to component importers) and a plant proving the seed case passes"
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-2-004",
+      "severity": 2,
+      "title": "P-2 carries two contradictory scopes across four artifacts; the stop-condition chain for the highest-risk mechanism is not executable as written",
+      "evidence": [
+        {
+          "artifact": "research.md R-03 ('full pnpm run build on the migrated tree vs base … P-2 is the stop condition for wave W2; until it is green no element moves are merged') vs R-08 W2 ('probe P-2 green (staged dist set byte-identical on the unmigrated tree …)'); quickstart.md §Stop conditions ('P-2 red … → waves W4+ blocked'); design-assurance.json assumptionScope ('P-2 … an implementation-phase stop condition for wave W2')",
+          "code": "research.md R-03 probe-P-2 paragraph; research.md R-08 W2 bullet; quickstart.md §Stop conditions — three artifacts, two input trees, one probe id"
+        }
+      ],
+      "claim": "W2 lands the build mechanism on the unmigrated tree, where a migrated-tree build cannot run, so R-03's own sentence is impossible at its stated wave; R-08 redefines P-2's input to the unmigrated tree; quickstart and design-assurance tie the same id to W2 and to W4+ respectively. No artifact states that P-2 runs twice (unmigrated proof at W2, migrated byte-identity before W4). An implementer following R-03 literally cannot run P-2 at W2; one following R-08 leaves the migrated-tree gate implicit. The probe register — the design's own risk model — is ambiguous about the gate bounding the staging-flatten mechanism.",
+      "remedies": [
+        "Split the probe: P-2a (W2: staging of the unmigrated tree reproduces today's dist exactly) and P-2b (pre-W4: full build on the migrated tree, staged dist set byte-identical to base) — or state explicitly that P-2 runs at W2 on the unmigrated tree and again on the migrated tree as the W4 precondition",
+        "Apply the same wording in the probe register, R-03, R-08, quickstart and design-assurance"
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-2-005",
+      "severity": 2,
+      "title": "R-08 W5's sibling-barrel specifier '../../tooltip/index.ts' resolves to a nonexistent path; three artifacts now use three notations for the same edge",
+      "evidence": [
+        {
+          "artifact": "research.md R-08 W5 ('same-wave mutual nav-item→tooltip and pill-tag→tooltip via `../../tooltip/index.ts`'); research.md R-02 precedence 3 ('component → sibling component barrel (`../../<layer>/<tag>/index.ts`)'); contracts/build-mechanism.md step 1 ('sibling barrel `../../<l2>/<t2>/index.ts`')",
+          "code": "packages/elements/src/ocelle-nav-item.ts:5 and packages/elements/src/ocelle-pill-tag.ts:80 (the base side-effect imports of ./ocelle-tooltip.ts that W5 rewrites); depth arithmetic: from src/components/molecules/nav-item/ two levels up is src/components/, so '../../tooltip/index.ts' names src/components/tooltip/index.ts, which does not exist"
+        }
+      ],
+      "claim": "The wave plan's executable specifier for the W5 mutual edges is wrong: the correct same-layer form is '../tooltip/index.ts', or the general R-02/build-mechanism form '../../molecules/tooltip/index.ts'. The broken form was added by the round-1 PLAN-CORRECTNESS-1-004 remediation (per-wave importer rewrites) and survived verify-2; meanwhile R-02, build-mechanism and R-08 now use three different notations for the sibling-barrel edge, so the rewrite contract an implementer follows at W5 is self-inconsistent.",
+      "remedies": [
+        "Fix the W5 specifier to the same-layer form (../tooltip/index.ts) or the general form (../../molecules/tooltip/index.ts)",
+        "Use one notation consistently across R-02 precedence 3, build-mechanism step 1 and R-08's wave lists"
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-2-006",
+      "severity": 1,
+      "title": "Two false factual claims about vitest exclude attribution survive in the round-1-remediated contracts",
+      "evidence": [
+        {
+          "artifact": "contracts/test-classification.md §Glob changes ('its exclude never matches test/**'); research.md R-05 ('elementExcluded (`:134`) covers only the node/, build/, browser/, browser-file/ dirs + top-level touch')",
+          "code": "vitest.config.ts:132-134 (elementExcluded includes packages/elements/test/node/**, test/build/**, test/browser/**, test/browser-file/** — all test/** paths); vitest.config.ts:198-201 (the top-level touch exclusion is an extra entry of the elements project's own exclude list, not of elementExcluded); vitest.config.ts:217-222 (elements-touch exclude is elementExcluded)"
+        }
+      ],
+      "claim": "elements-touch's exclude is elementExcluded, which does match test/** subdirectory paths, so 'its exclude never matches test/**' is false; and R-05 attributes the top-level touch exclusion to elementExcluded when it is the elements project's own extra exclude entry. The routing-preservation conclusion holds (the includes are directory-shaped), so these are false premises rather than false outcomes — but they are the same class of residual factual error round-1's PLAN-TESTABILITY-1-001/PLAN-FRESH-1-005 remediation existed to remove, in contracts describing the config an implementer edits in the same wave.",
+      "remedies": [
+        "Restate both sentences from the actual config: preservation rides on the directory-shaped includes (top-level test/*.touch.test.ts today; the extended include adds only component-dir patterns); elementExcluded does match test/ subdirectories, and the top-level touch exclusion is the elements project's extra exclude entry"
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-2-007",
+      "severity": 1,
+      "title": "W8's first devDependencies entry in packages/elements drops the manifest out of plants impact classification; no wave lists the affected-manifests shape update",
+      "evidence": [
+        {
+          "artifact": "research.md R-06.3 and R-08 W8 (@storybook/html-vite exact pin 10.6.5 lands as a packages/elements devDependency); design-assurance.json RISK-011; gates/lib/affected-manifests.ts manifestShape for the elements manifest",
+          "code": "gates/lib/affected-manifests.ts:24-25 (elements shape fields: publishedFields + customElements + dependencies + peerDependencies — no devDependencies) and :83-86 (a manifest with any undeclared field fails manifest()); gates/lib/plant-runner.ts:438-446 (impact 'full' → 'not mapped'); gates/bin/plants.ts:508-511 (full → every plant runs)"
+        }
+      ],
+      "claim": "After W8 the elements manifest always classifies as impact 'full' → 'not mapped', so every plants --affected selection touching packages/elements/package.json runs the full plant set: no gate fails, but the narrowing is silently lost on the manifest the mission edits most, and no artifact lists the shape update (or an accepted degradation) in W8's same-wave collateral — the same class of miss as round-1's count-pin finding (PLAN-FRESH-1-007), which the plan's own registration-rigor pattern should have caught.",
+      "remedies": [
+        "Add 'devDependencies' to the elements manifest's declared fields in affected-manifests.ts in W8's same-wave list (with gates/test/affected-manifests.test.ts), or record the plants-selection degradation as an accepted cost — the plan should say which"
+      ]
+    }
+  ]
+}

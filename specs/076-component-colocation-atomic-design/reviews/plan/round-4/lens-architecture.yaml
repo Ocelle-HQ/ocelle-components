@@ -1,0 +1,62 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 4,
+  "lens": "architecture",
+  "reviewer": "architect-andy",
+  "input_digest": "816d3a7947dacc9d9d68469ca95097230ba3947209206355c1d9f7cab3b3aa80",
+  "findings": [
+    {
+      "id": "PLAN-ARCHITECTURE-4-001",
+      "severity": 2,
+      "title": "The gate's cycle rule cannot see barrel-mediated cycles as the graph scope is written: component barrels are outside the parsed staged/shipped set, sibling-barrel edges end at unparsed sinks, and every legal inter-component cycle — including the same-layer compound-family cycles FR-009 and issue #174 require the gate to reject — is invisible to the SCC; the two-file cycle plant is undecidable as written",
+      "evidence": [
+        {
+          "artifact": "contracts/architecture-gate.md §Module-graph scope: \"The gate's edge analysis and every rule operate on the **staged/shipped module set**: element files (ocelle-<short>.ts), component-private helpers, shared modules (src/shared/), the root index.ts and browser.ts\" — component barrels are in neither that set nor the exclusion list (*.test.ts/*.scenarios.ts/*.styles.ts/fixtures//*/*.stories.ts); §Input says \"packages/elements/src/**/*.ts (recursive), parsed with the TypeScript 6.0.3 compiler API\" (barrels match this glob — the two sections disagree for barrels); §Rules: \"export * from and re-exports count as edges\" (only parsed files' re-exports can become edges); cycle rule (line 47): \"edge participates in a static import cycle (SCC > 1)\"; plants (line 93) require a \"two-file cycle\" fail case.",
+          "code": "contracts/architecture-gate.md:9,24,47,93; contracts/build-mechanism.md:24 (\"component barrels are not staged\"), :46 (set definition without barrels); research.md:70 (R-02 precedence 3: component → sibling component barrel — \"the declared boundary\"), :103 (\"Cycles: any import cycle is a finding (static SCC over the resolved edge set)\"), :650-655 (R-10: \"parse each src/**/*.ts of the **staged/shipped module set** (element files, private helpers, shared modules, root index.ts, browser.ts ...), extract import specifiers, resolve to repo paths, classify edges per R-02, ... SCC for cycles\"); data-model.md:50 (layerDelta \"defined **only for placed↔placed edges**\" — the barrel endpoint counts as placed for layer rules, and the sameLayer/skipLayer seeds at research.md:76-84 are exactly barrel-mediated edges post-migration, so barrels are graph nodes for rules but the contract never says they are parsed with re-export edges); tree re-derivation: the only inter-component import forms at base are element-file imports (research.md:70-77) that become sibling-barrel imports post-migration — verified all 12 side-effect + 8 named import lines against packages/elements/src/*.ts."
+        },
+        {
+          "artifact": "spec.md FR-009 (\"circular dependencies MUST be rejected even within a layer\"), FR-012/FR-023 and SC-003 (\"zero cycles\"); issue #174 (\"reject circular dependencies even within a layer\"; gate must validate \"circular dependencies ... Add representative defect plants\"); round-1 precedent PLAN-TESTABILITY-1-006 (undecidable sub-check, plant not constructible as written — severity 2).",
+          "code": "spec.md FR-009/FR-023/SC-003; reviews/plan/round-1/refute.md (PLAN-TESTABILITY-1-006 row); the real tree has no cycles at base (re-derived edge set is a DAG — verified), so the gate is green under either reading today; a future same-layer barrel cycle (e.g. nav-item ↔ tooltip via barrels) passes the gate under the literal set-scope reading because no edge leaves the barrel node."
+        }
+      ],
+      "claim": "Under the literal graph scope the component barrels are not parsed sources: no re-export edge leaves them, and a sibling-barrel edge (element file of A → index.ts of B) resolves to a barrel sink with no outgoing edge. R-02 precedence 3 makes sibling-barrel imports the only legal inter-component form post-migration, so every legal-form inter-component cycle — including the same-layer compound-family cycles FR-009 and issue #174 explicitly require the gate to reject — is invisible to the SCC rule, and the gate passes a tree containing a real barrel-mediated cycle. The \"two-file cycle\" fail plant is undecidable as written: under the literal scope it fires only for an illegal direct element→element import pair (which also trips private-import), never for the legal barrel form — the same class as round-1 PLAN-TESTABILITY-1-006. The alternative reading (§Input's recursive src/**/*.ts parse) rescues the rule but contradicts §Module-graph scope and R-10's explicit member enumeration; the contract is internally inconsistent on a point that decides the behavior of a core rule. The data-model already treats barrel endpoints as placed nodes for layer rules, so the only missing piece is the declaration that barrels are parsed with their re-exports as edges.",
+      "remedies": [
+        "State in contracts/architecture-gate.md §Module-graph scope and research.md R-10 that component barrels are parsed as graph nodes and their re-exports count as edges (equivalently: sibling-barrel edges resolve transitively to the sibling element module), so the SCC covers barrel-mediated cycles; keep §Input consistent with the chosen scope.",
+        "Keep the two-file cycle fail plant in the legal barrel form (two components importing each other's barrels) so the plant proves the rule on the form the gate actually enforces post-migration.",
+        "Technical contract fix only — the accepted architecture (barrel-only boundary, absolute cycle rejection) is unchanged; no operator decision required."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-4-002",
+      "severity": 1,
+      "title": "research.md R-03's probe record is stale: it states the P-1 receipt \"records three runs\" and the probe register names only the round-2 re-run, while the receipt now records four runs (the round-3 shared→component rewrite re-run added by the PLAN-FRESH-3-003 remedy)",
+      "evidence": [
+        {
+          "artifact": "research.md R-03 probe paragraph (lines 195-196): \"...asserting staged-source byte-equality; the receipt records three runs.\"; probe register row (line 790) describes the method as \"synthetic nested fixture, TS 6.0.3 standalone, diff outputs (round-2 re-run: real import shapes — combined lit imports, composed arrays, anchored sheets, standalone css import)\" with no round-3 mention; contracts/probe-evidence/p1-staging-flatten.md records four runs: the original, the round-1 re-run (styles inlining + byte-identity), the round-2 re-run (exact reconstruction on real import shapes) and the round-3 re-run (§\"Round-3 re-run (2026-12-29) — shared→component rewrite coverage\", line 209).",
+          "code": "contracts/probe-evidence/p1-staging-flatten.md:209 (Round-3 re-run section — four runs in the receipt); reviews/plan/round-3/verify-2.md (PLAN-FRESH-3-003 resolved: \"the P-1 receipt records four runs, the round-3 re-run exercising both forms\"); the round-3 remedy amended build-mechanism.md, R-08 and the receipt but not research.md R-03's run count or the register row; R-11 designates the register as the design's evidence chain."
+        }
+      ],
+      "claim": "The receipt is authoritative and correct (four runs, exit 0 each, real-shape coverage verified against the tree this round: 50 combined lit imports / 2 standalone css / 1 unstyled / 14 array-form styles / button composed array / pill-tag interactiveStyles+replaceSync / both shared→component forms), and no decision depends on the count — but R-03's summary now understates the probe record, the same artifact-accuracy class round 3 settled as PLAN-ARCHITECTURE-3-002. Residual drift of the round-3 remedy, not a new defect in the mechanism.",
+      "remedies": [
+        "Update research.md R-03's run count to four and extend the probe register's P-1 row (and R-03's acceptance-proof sentence) to name the round-3 re-run's coverage (shared→component rewrite forms, both post-migration variants)."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-4-003",
+      "severity": 1,
+      "title": "R-05's mutation-exclusion rationale (\"W5 — the wave that first relocates a fixture\") is contradicted by R-08 W4, which moves fixtures in W4, and by R-05's own *-plants \"element-owned → move\" list (notice-plants is owned by the atom notice, which moves in W4)",
+      "evidence": [
+        {
+          "artifact": "research.md R-05 mutation bullet (line 348): \"so ranges.ts scopePathspecs gains packages/elements/src/components/**/fixtures/** in **W5** — the wave that first relocates a fixture\"; R-08 W4 (line 523): \"Each wave: move sources + co-located tests + fixtures + single-owner scenario bodies\"; R-05 same-wave collateral (line 337): the *-plants fixtures (form-input-plants, form-select-plants, notice-plants, reading-plants, overflow-host*, test-host, live-loop, live-regions, shadow-controls) are \"element-owned → move\" — notice-plants.ts is owned by the atom notice, which R-01 moves in W4.",
+          "code": "Tree verification at the pin: packages/elements/test/fixtures/notice-plants.ts exists with consumers test/browser/plants-entry.ts (elements-browser, mutation-excluded) and test/plants.test.ts (top-level → elements project, mutation-covered — vitest.config.ts:198-201 recursive include, elementExcluded :132-134 does not match top-level); the only fixture whose sole consumer is mutation-excluded is test/browser/fixtures/anchored-popover.ts (sole consumer test/browser/global-setup.ts:107 — verified by grep), and anchored-popover is a molecule moving in W5; gates/lib/mutation/ranges.ts:27-41 scopePathspecs excludes **/test/** (verified), so a moved fixture under src/components/**/fixtures/** enters mutation scope in the wave it moves."
+        }
+      ],
+      "claim": "The exclusion mechanism itself is sound: the W5 landing rides in the same wave as the first relocation of a fixture whose consumers are all mutation-excluded (anchored-popover, W5), and every fixture relocatable in W4 (notice-plants) has an elements-project consumer, so its mutants stay mutation-covered and no structural NoCoverage arises before W5. But the stated rationale is inaccurate as written — R-08 W4 relocates fixtures from W4, so W5 is the first wave to relocate an *uncovered* fixture, not the first to relocate a fixture. Record-accuracy only; no gate, wave or decision depends on the claim.",
+      "remedies": [
+        "Restate R-05's rationale as \"the first wave that relocates a fixture whose sole consumers are mutation-excluded projects (anchored-popover, W5)\", or align the sentence with the W1 inventory's fixture wave split."
+      ]
+    }
+  ]
+}
