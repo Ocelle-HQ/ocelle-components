@@ -51,6 +51,20 @@
       },
       "registered_skills": [],
       "installed_at": "2026-11-02T21:14:17.211092+00:00"
+    },
+    "research": {
+      "version": "1.0.0",
+      "source": "local",
+      "manifest_hash": "sha256:87f9de8cc43a7b32041618d533344d149129ea0f54195a1ae349d9f9a099d61a",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.research.step"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-12-29T22:25:04.386220+00:00"
     }
   }
 }

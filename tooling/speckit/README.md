@@ -32,6 +32,16 @@ turns an idea or tracker request into a grounded, self-contained issue with expl
 acceptance criteria and verification. It drafts by default; it only creates or edits GitHub issues when
 the operator explicitly requests that action. Issue authorship does not replace triage or authorize execution.
 
+**Research:** `ocelle-research` ([protocol](research-protocol.md), [flow](../../knowledge/speckit-flows/flows/ocelle-research.md)) is a standalone discovery mission, not plan-stage research. In a separate operator-initialized `research/<slug>` worktree, use `specify workflow run ocelle-research` or `/ocelle-research`. Rita scopes and gathers independent streams, Maya defines the method, Timmy verifies probes, Alice synthesizes, Rik/Andy/Timmy/Vera independently challenge every candidate. Exact evidence and decisions are bound to committed snapshots. The human approves methodology and decides adopt/pilot/defer/decline; mandatory blockers cannot be waived at the review cap. Accepted research can draft an ADR/issue handoff, not publish or enter delivery. Cross-product research belongs in the docs repo once the portable package is installed. No live mission changes.
+
+Install/update the standalone research package (source and installed copies are committed):
+
+```bash
+specify extension add --dev tooling/speckit/extensions/research
+specify workflow add --dev tooling/speckit/workflows/ocelle-research
+node --test tooling/speckit/test/research.test.mjs
+```
+
 **Landing:** `/ocelle-land <PR>` (`.claude/skills/ocelle-land/`) is the maintainer pass after a mission or op PR
 is ready, or on a contributor PR: viability triage, bring the branch up to date by merging `main` (never a rebase,
 which would break the red/green evidence SHAs), classify every red check, a fresh `reviewer-renata` landing review

@@ -48,7 +48,9 @@
       "Bash(.specify/extensions/squad/scripts/execution-status.sh:*)",
       "Bash(.specify/extensions/squad/scripts/entry.sh:*)",
       "Bash(node tooling/speckit/bin/architecture-evidence.mjs:*)",
-      "Bash(bash tooling/speckit/bin/architecture-check.sh:*)"
+      "Bash(bash tooling/speckit/bin/architecture-check.sh:*)",
+      "Bash(node tooling/speckit/bin/research.mjs input *)",
+      "Bash(node tooling/speckit/bin/research.mjs status)"
     ],
     "deny": [
       "Bash(git push * *:main)",

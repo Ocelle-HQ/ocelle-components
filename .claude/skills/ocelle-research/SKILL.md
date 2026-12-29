@@ -1,0 +1,36 @@
+---
+name: ocelle-research
+description: Orchestrate an isolated evidence-driven research mission with independent specialist sessions, bounded review rounds and human methodology and decision gates.
+argument-hint: "[resume]"
+user-invocable: true
+---
+
+# /ocelle-research
+
+Standalone research, not a software delivery mission. Read tooling/speckit/research-protocol.md.
+Run only in an operator-initialized research/<slug> worktree. Do not create/switch branches or touch
+.specify/feature.json. To initialize, show the operator the protocol's worktree and init commands.
+Run `node tooling/speckit/bin/research.mjs status`. Stop on any nonzero exit; no repair by weakening
+the checker or rewriting receipts. For each status.next:
+
+- scope, methodology, gather-a, gather-b, probe, synthesize, fresh, architecture, testing, verify,
+  handoff: get `research.mjs input <role>`. Delegate to the protocol's named profile in a fresh
+  session with only the worktree, role, input digest, allowed files and procedure. No proposed
+  conclusions or prior reviewer findings in the brief. If subagents unavailable stop; do not
+  pretend independent review happened. Require one signed-off commit; run
+  `research.mjs check <role> <prior-head>`; then read status again.
+- approve-methodology: display brief, methodology, digest, scope and budget. Ask operator to personally
+  run approval command with exact digest; do not invoke it as an agent. Pause until status advances.
+- begin-round: controller runs `research.mjs begin-round`. On each completed blocked round show
+  findings and next steps; when the last completed round is a positive multiple of three, ask operator to approve another batch (including on resume)
+  or stop. Never accept unresolved blockers. Prior rounds stay intact.
+- decision: run `research.mjs require-ready`, show report, unknowns, alternatives, review receipts
+  and digest. Ask operator to personally run decide with exact digest and choice. No agent writes
+  this decision. Pause until status advances.
+- complete: run `research.mjs require-complete`; provide dossier, decision, review rounds,
+  evidence limits and draft handoff if present. No publication or implementation.
+
+Use CI only on a distinct operator-authorized probe branch; agents never push, dispatch CI or
+change issues/PRs without separate authorization. Research may proceed in parallel with delivery
+on its own branch. Resume from status, never restart an existing round or switch agent profiles
+mid-session. No automatic downstream mission or merge.

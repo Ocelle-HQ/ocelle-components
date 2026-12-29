@@ -1,0 +1,25 @@
+---
+name: speckit-research-step
+description: 'Perform one bounded Ocelle research role in a fresh session; add only its dossier artifacts'
+compatibility: Requires spec-kit project structure with .specify/ directory
+metadata:
+  author: Ocelle-HQ
+  source: research:commands/speckit.research.step.md
+---
+
+# Research step
+
+```text
+$ARGUMENTS
+```
+
+Exactly one role, from scope, methodology, gather-a, gather-b, probe, synthesize, fresh, architecture,
+testing, verify, handoff. Refuse any other input. Read tooling/speckit/research-protocol.md;
+use its role-to-profile table and read that profile. Act as that role in this fresh session.
+Run `node tooling/speckit/bin/research.mjs input <role>` (the literal role). If it fails, stop.
+Read the named artifacts and pinned baseline, perform the role with the specified independence
+and evidence constraints. Never read a sibling stream or review before the independent pass.
+Write only the exact returned files and commit once signed off, never push. Never call
+init, approve-methodology, begin-round, decide or a delivery workflow. If tools unavailable,
+record evidence limits per protocol, not invented results. Return receipt path, head, findings
+and limitations. No GitHub writes or probes without separate operator authorization.

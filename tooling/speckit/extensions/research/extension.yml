@@ -1,0 +1,25 @@
+schema_version: "1.0"
+extension:
+  id: research
+  name: "Ocelle Research"
+  version: "1.0.0"
+  description: "Independent research, evidence, experiments and operator-gated decisions"
+  author: Ocelle-HQ
+  repository: https://github.com/Ocelle-HQ/ocelle-components
+  license: Apache-2.0
+requires:
+  speckit_version: ">=1.2.5"
+  tools:
+    - name: git
+      required: true
+    - name: node
+      required: true
+provides:
+  commands:
+    - name: speckit.research.step
+      file: commands/speckit.research.step.md
+      description: "Perform one bounded Ocelle research role in a fresh session; add only its dossier artifacts"
+tags:
+  - research
+  - evidence
+  - workflow

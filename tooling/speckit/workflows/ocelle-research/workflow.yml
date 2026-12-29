@@ -1,0 +1,209 @@
+schema_version: "1.0"
+workflow:
+  id: "ocelle-research"
+  name: "Ocelle Research"
+  version: "1.0.0"
+  author: "Ocelle-HQ"
+  description: "Independent research with methodology approval, evidence, fresh adversarial rounds and a human decision"
+requires:
+  speckit_version: ">=1.2.5"
+  integrations:
+    any: ["claude"]
+inputs:
+  integration:
+    type: string
+    default: "auto"
+steps:
+  - id: scope-input
+    type: shell
+    run: "node tooling/speckit/bin/research.mjs input scope"
+    output_format: json
+  - id: scope
+    command: speckit.research.step
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "scope"
+  - id: scope-check
+    type: shell
+    run: "node tooling/speckit/bin/research.mjs check scope {{ steps.scope-input.output.data.head }}"
+    output_format: json
+  - id: methodology-input
+    type: shell
+    run: "node tooling/speckit/bin/research.mjs input methodology"
+    output_format: json
+  - id: methodology
+    command: speckit.research.step
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "methodology"
+  - id: methodology-check
+    type: shell
+    run: "node tooling/speckit/bin/research.mjs check methodology {{ steps.methodology-input.output.data.head }}"
+    output_format: json
+  - id: methodology-gate
+    type: gate
+    message: "Review brief and methodology at digest {{ steps.methodology-check.output.data.method_digest }}. Approve only the research scope, methods and resource budget; no implementation or publication."
+    options: [approve, reject]
+    on_reject: abort
+  - id: methodology-approved
+    type: shell
+    run: "node tooling/speckit/bin/research.mjs approve-methodology {{ steps.methodology-check.output.data.method_digest }}"
+    output_format: json
+  - id: rounds
+    type: do-while
+    condition: "{{ steps.round-status.output.data.ready == false }}"
+    max_iterations: 3
+    steps:
+      - id: begin-round
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs begin-round"
+        output_format: json
+      - id: gather-a-input
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs input gather-a"
+        output_format: json
+      - id: gather-a
+        command: speckit.research.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "gather-a"
+      - id: gather-a-check
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs check gather-a {{ steps.gather-a-input.output.data.head }}"
+        output_format: json
+      - id: gather-b-input
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs input gather-b"
+        output_format: json
+      - id: gather-b
+        command: speckit.research.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "gather-b"
+      - id: gather-b-check
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs check gather-b {{ steps.gather-b-input.output.data.head }}"
+        output_format: json
+      - id: probe-input
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs input probe"
+        output_format: json
+      - id: probe
+        command: speckit.research.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "probe"
+      - id: probe-check
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs check probe {{ steps.probe-input.output.data.head }}"
+        output_format: json
+      - id: synthesize-input
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs input synthesize"
+        output_format: json
+      - id: synthesize
+        command: speckit.research.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "synthesize"
+      - id: synthesize-check
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs check synthesize {{ steps.synthesize-input.output.data.head }}"
+        output_format: json
+      - id: fresh-input
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs input fresh"
+        output_format: json
+      - id: fresh
+        command: speckit.research.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "fresh"
+      - id: fresh-check
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs check fresh {{ steps.fresh-input.output.data.head }}"
+        output_format: json
+      - id: architecture-input
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs input architecture"
+        output_format: json
+      - id: architecture
+        command: speckit.research.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "architecture"
+      - id: architecture-check
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs check architecture {{ steps.architecture-input.output.data.head }}"
+        output_format: json
+      - id: testing-input
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs input testing"
+        output_format: json
+      - id: testing
+        command: speckit.research.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "testing"
+      - id: testing-check
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs check testing {{ steps.testing-input.output.data.head }}"
+        output_format: json
+      - id: verify-input
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs input verify"
+        output_format: json
+      - id: verify
+        command: speckit.research.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "verify"
+      - id: verify-check
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs check verify {{ steps.verify-input.output.data.head }}"
+        output_format: json
+      - id: round-status
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs status"
+        output_format: json
+  - id: ready
+    type: shell
+    run: "node tooling/speckit/bin/research.mjs require-ready"
+    output_format: json
+  - id: operator-decision
+    type: gate
+    message: "Review research report and all receipts for {{ steps.ready.output.data.directory }}, digest {{ steps.ready.output.data.candidate_digest }}. Unknown questions: {{ steps.ready.output.data.unknown }}. Adopt only with no unknowns; pilot, defer or decline otherwise. No implementation approval."
+    options: [adopt, pilot, defer, decline, reject]
+    on_reject: abort
+  - id: record-decision
+    type: shell
+    run: "node tooling/speckit/bin/research.mjs decide {{ steps.ready.output.data.candidate_digest }} {{ steps.operator-decision.output.choice }}"
+    output_format: json
+  - id: draft-if-actionable
+    type: if
+    condition: "{{ steps.record-decision.output.data.next == 'handoff' }}"
+    then:
+      - id: handoff-input
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs input handoff"
+        output_format: json
+      - id: handoff
+        command: speckit.research.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "handoff"
+      - id: handoff-check
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs check handoff {{ steps.handoff-input.output.data.head }}"
+        output_format: json
+  - id: complete
+    type: shell
+    run: "node tooling/speckit/bin/research.mjs require-complete"
+    output_format: json
+outputs:
+  decision:
+    value: "{{ steps.complete.output.data.decision }}"
+  directory:
+    value: "{{ steps.complete.output.data.directory }}"
+  round:
+    value: "{{ steps.complete.output.data.round }}"
