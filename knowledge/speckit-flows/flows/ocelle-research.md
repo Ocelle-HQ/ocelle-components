@@ -1,23 +1,31 @@
-# Ocelle Research — standalone discovery
+# Ocelle Research — standalone discovery (v2)
 
 ```mermaid
 flowchart TD
   A[Operator initializes isolated research worktree] --> B[Rita: scope]
-  B --> C[Maya: methodology]
-  C --> D{Operator approves method?}
-  D -- no --> X[Stop]
-  D -- yes --> E[Rita: two independent streams]
+  B --> C[Maya: methodology or numbered revision]
+  C --> C1[Timmy: independent methodology challenge]
+  C1 --> C2{Method blockers resolved?}
+  C2 -- no, budget remains --> C
+  C2 -- no, cap --> X[Stop]
+  C2 -- yes --> D{Operator approves method?}
+  D -- no --> X
+  D -- yes --> E[Rita: two independent streams and raw captures]
   E --> F[Timmy: bounded probes]
-  F --> G[Alice: synthesize]
+  F --> G[Alice: evidence and alternative/lifecycle matrix]
   G --> H[Rik, Andy, Timmy, Vera: independent assurance]
   H --> I{All blockers resolved?}
   I -- no, budget remains --> E
   I -- no, cap --> X
-  I -- yes --> J{Operator decision}
-  J -- adopt or pilot --> K[Draft ADR / issue handoff]
+  I -- yes --> R[Vera: current source and search reconciliation]
+  R --> S{Fresh and no material or unknown drift?}
+  S -- no --> X
+  S -- yes --> J{Operator decision on exact digest}
+  J -- eligible adopt or pilot --> K[Draft ADR / issue handoff]
   J -- defer or decline --> L[Archive decision]
   K --> M[Separate approval and normal delivery triage]
 ```
 
 See [research protocol](../../../tooling/speckit/research-protocol.md).
-No delivery mission, ADR ratification or GitHub publication is implicitly authorized.
+V1 dossiers retain their original gates and digests. No delivery mission, ADR ratification or GitHub
+publication is implicitly authorized.

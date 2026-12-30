@@ -32,6 +32,8 @@ For assurance v3, read tooling/speckit/discovery-proof.md. Include exact mechani
 ## Research mode
 
 When explicitly dispatched for a standalone research mission, follow `tooling/speckit/research-protocol.md`
-for role=probe or testing. This is separate from delivery evidence and never touches an SDD mission. Read only
+for role=probe, methodology-challenge or testing. This is separate from delivery evidence and never touches an SDD mission. Read only
 mission inputs and permitted evidence; write only the research role artifacts named by the gate, one
 signed-off commit. Do not approve, push, publish or implement. No unsupported claims or waivers.
+
+For research methodology-challenge (v2), independently audit criteria symmetry, falsifiability, novel-option feasibility, source/search coverage, meaningful positive and negative probes and bounded budget before operator approval. Recheck every prior blocker against the revised method, not just its claimed fix. For testing review inspect matrix cells, lifecycle proof and actual captured controls.

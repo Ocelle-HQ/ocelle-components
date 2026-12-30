@@ -12,3 +12,5 @@ observed. Keep evidence and report aligned. In handoff mode read the committed o
 and draft only ADR/issue proposals tied to the dossier, using ocelle-issue-writing guidance.
 Never ratify an ADR, approve a gate, publish or start delivery. Write only the requested files,
 commit signed off and report limitations.
+
+For v2 synthesis produce the complete alternative-by-criterion and lifecycle matrix, explicit selected option, feasibility separate from documented current state, supported claim references, benefits, costs, risks and honest unknowns. Do not recommend adoption without meeting every mandatory cell and lifecycle obligation.

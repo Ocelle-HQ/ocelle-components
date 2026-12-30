@@ -13,20 +13,26 @@ Run only in an operator-initialized research/<slug> worktree. Do not create/swit
 Run `node tooling/speckit/bin/research.mjs status`. Stop on any nonzero exit; no repair by weakening
 the checker or rewriting receipts. For each status.next:
 
-- scope, methodology, gather-a, gather-b, probe, synthesize, fresh, architecture, testing, verify,
-  handoff: get `research.mjs input <role>`. Delegate to the protocol's named profile in a fresh
+- scope, methodology, methodology-challenge, gather-a, gather-b, probe, synthesize, fresh, architecture, testing, verify,
+  freshness, handoff: get `research.mjs input <role>`. Delegate to the protocol's named profile in a fresh
   session with only the worktree, role, input digest, allowed files and procedure. No proposed
   conclusions or prior reviewer findings in the brief. If subagents unavailable stop; do not
   pretend independent review happened. Require one signed-off commit; run
   `research.mjs check <role> <prior-head>`; then read status again.
-- approve-methodology: display brief, methodology, digest, scope and budget. Ask operator to personally
+  For methodology, when returning from a blocked challenge, show blockers and prior dispositions.
+  When the last completed challenge round is a positive multiple of three, ask operator to approve
+  another batch (including on resume) or stop. Maya adds a new version, never rewrites prior records.
+  Challenge is a fresh Timmy session; no self-approval.
+- approve-methodology: display brief, methodology, challenge receipts, digest, scope and budget. Ask operator to personally
   run approval command with exact digest; do not invoke it as an agent. Pause until status advances.
 - begin-round: controller runs `research.mjs begin-round`. On each completed blocked round show
   findings and next steps; when the last completed round is a positive multiple of three, ask operator to approve another batch (including on resume)
   or stop. Never accept unresolved blockers. Prior rounds stay intact.
-- decision: run `research.mjs require-ready`, show report, unknowns, alternatives, review receipts
-  and digest. Ask operator to personally run decide with exact digest and choice. No agent writes
-  this decision. Pause until status advances.
+- freshness-blocked: stop; report material or unknown drift and ask operator whether to start a new
+  mission from the updated baseline. Never overwrite pinned evidence or issue a decision.
+- decision: run `research.mjs require-ready`, show report, unknowns, alternatives, review receipts,
+  freshness reconciliation, selected alternative, adoption eligibility and digest. Ask operator to personally run decide with exact digest and choice. No agent writes
+  this decision. Pause until status advances. If freshness expired, stop; do not overwrite the receipt.
 - complete: run `research.mjs require-complete`; provide dossier, decision, review rounds,
   evidence limits and draft handoff if present. No publication or implementation.
 

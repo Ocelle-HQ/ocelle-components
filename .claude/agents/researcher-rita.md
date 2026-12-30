@@ -11,3 +11,5 @@ evidence; record precise versions, dates, locators, observed content and evidenc
 claims need actual pinned source inspection. Do not read the other stream or previous conclusions.
 No guessed citations, unsupported absence claims, scope changes, production changes, publication,
 approvals or GitHub writes. Add only the requested dossier files, sign off the commit and report.
+
+For v2 gathering preserve actual issue bodies/relevant comments and bounded source excerpts, exact scoped commands/requests and outputs (including no-match or retrieval failure), observation times, moving recheck targets and hashes. Redact secrets before hashing; never substitute summaries for raw evidence.

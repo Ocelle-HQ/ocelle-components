@@ -28,6 +28,139 @@ const reviewer = {fresh:'refuter-rik',architecture:'architect-andy',testing:'tes
 const stages = ['gather-a','gather-b','probe','synthesize',...roles];
 const roundFile = role => ({'gather-a':['stream-a.json'],'gather-b':['stream-b.json'],probe:['experiments.json'],synthesize:['evidence.json','report.md'],fresh:['review-fresh.json'],architecture:['review-architecture.json'],testing:['review-testing.json'],verify:['review-verify.json']})[role];
 
+// V2 adds machine-checked contracts, not automated judgments of truth.
+const methodTopics=['symmetry','falsifiability','feasibility','sources','probes','budget'];
+const lifecycleTopics=['state','change','invalidation','rollback','access-isolation','recovery'];
+const altId=x=>id(x,/^ALT-[0-9]{3}$/,'alternative');
+const normalized=x=>x.trim().toLowerCase().replace(/\s+/g,' ');
+const timestamp=v=>{need(typeof v==='string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v))&&Date.parse(v)<=Date.now(),'invalid observation timestamp');return Date.parse(v);};
+export function validateMethodV2(m) {
+  need(Number.isInteger(m.freshnessMaxHours)&&m.freshnessMaxHours>=1&&m.freshnessMaxHours<=168,'freshnessMaxHours must be 1..168');
+  for(const c of m.checks) need(typeof c.mandatory==='boolean','criterion mandatory must be boolean');
+  need(m.checks.some(c=>c.mandatory),'at least one mandatory criterion');
+  str(m.feasibilityPolicy,'feasibility policy');
+}
+export function validateMethodChallenge(r,input,qs,prior) {
+  bound(r,'ocelle-research-method-challenge/v2','methodology-challenge',input);
+  need(r.reviewer==='tester-timmy'&&r.complete===true,'independent methodology challenge incomplete');
+  exact(arr(r.coverage,'method challenge coverage').map(x=>x.id),[...qs,...methodTopics],'method challenge coverage');
+  for(const x of r.coverage) str(x.checked,'challenge evidence');
+  unique(arr(r.findings,'method findings').map(f=>{
+    need([...qs,...methodTopics].includes(f.target),'method challenge target');
+    one(f.severity,['blocking','note'],'severity');
+    for(const k of ['finding','evidence','remedy']) str(f[k],k);
+    return id(f.id,/^METHOD-[0-9]{3}$/,'method finding');
+  }),'method findings');
+  exact(arr(r.previous,'prior method findings').map(x=>x.id),prior,'prior method findings');
+  for(const x of r.previous){one(x.status,['resolved','unresolved'],'disposition');str(x.evidence,'method resolution evidence');}
+}
+function capture(c,label,allowEmpty=false) {
+  object(c,label); timestamp(c.observedAt);
+  need(typeof c.raw==='string'&&(allowEmpty||c.raw.trim().length>0),label+': raw capture required');
+  need(c.sha256===digest(c.raw),label+': raw capture digest mismatch');
+  str(c.command,label+' retrieval command or request');str(c.scope,label+' scope');str(c.redactions,label+' redactions');
+}
+export function validateStreamV2(s,qs) {
+  for(const x of s.sources){
+    object(x.recheck,'freshness target');url(x.recheck.url);str(x.recheck.ref,'current ref or resource identifier');
+    const original=new URL(x.url),moving=new URL(x.recheck.url);
+    need(original.origin===moving.origin,'freshness target must use original source origin');
+    if(x.kind==='repository'){
+      need(x.recheck.ref!==x.revision&&!/^[0-9a-f]{40}$/.test(x.recheck.ref),'freshness requires a moving repository ref');
+      if(original.hostname==='github.com') need(original.pathname.split('/').slice(1,3).join('/')===moving.pathname.split('/').slice(1,3).join('/'),'freshness target is a different repository');
+    }
+    if(/\/issues\/\d+(?:[/?#]|$)/.test(x.url)) need(original.pathname.replace(/\/$/,'')===moving.pathname.replace(/\/$/,''),'freshness target is a different issue');
+    capture(x.capture,x.id);
+    need(x.capture.observedAt.slice(0,10)===x.accessed,'capture access date mismatch');
+    one(x.capture.kind,['excerpt','response','issue'],'capture kind');
+    if(/\/issues\/\d+(?:[/?#]|$)/.test(x.url)) need(x.capture.kind==='issue','live issue requires issue body capture');
+    if(x.capture.kind==='issue') need(x.capture.complete===true,'issue capture must include full body and relevant comments or explicitly report unavailable evidence as a search limitation');
+  }
+  unique(arr(s.searches,'searches').map(x=>{
+    const n=id(x.id,/^[AB]-SEARCH-[0-9]{3}$/,'search');
+    need(n.startsWith(s.role==='gather-a'?'A-':'B-'),'wrong search stream');
+    refs(x.questions,qs,'search questions');need(x.questions.length>0,'unscoped search');
+    one(x.status,['observed','unavailable'],'search status');capture(x,x.id,true);
+    if(x.status==='observed') need(Number.isInteger(x.exitCode)&&[0,1].includes(x.exitCode),'observed search must have successful or no-match exit');
+    else str(x.limits,'unavailable search limits');
+    return n;
+  }),'search IDs');
+  for(const q of qs) need(s.searches.some(x=>x.questions.includes(q)),'missing reproducible search for '+q);
+}
+export function validateEvidenceV2(e,qs,method,streams) {
+  const ids=e.alternatives.map(a=>altId(a.id));
+  unique(ids,'alternative IDs'); unique(e.alternatives.map(a=>normalized(a.name)),'alternative names');
+  need(e.alternatives.filter(a=>a.kind==='status-quo').length===1,'exactly one status quo required');
+  const claims=e.claims.map(c=>c.id), covered=[];
+  const searches=streams.flatMap(s=>s.searches);
+  for(const c of e.claims){
+    need(typeof c.absence==='boolean','claim absence flag must be boolean');refs(c.alternatives,ids,'claim alternative references');
+    refs(c.searches,searches.filter(s=>s.questions.includes(c.question)).map(s=>s.id),'claim search references');
+    if(c.absence&&c.status!=='unknown') need(c.searches.some(i=>searches.find(s=>s.id===i).status==='observed'),'absence claim missing observed scoped search');
+  }
+  const assess=(a,allowed,label,option,question)=>{
+    one(a.status,allowed,label+' status');str(a.reason,label+' reason');refs(a.claims,claims,label+' claims');
+    need(a.claims.every(i=>e.claims.find(c=>c.id===i).alternatives.includes(option)),label+' wrong alternative claims');
+    if(question) need(a.claims.every(i=>e.claims.find(c=>c.id===i).question===question),label+' wrong criterion claims');
+    if(['pass','fail','supported','refuted'].includes(a.status)) need(a.claims.some(i=>e.claims.find(c=>c.id===i).status!=='unknown'),label+' lacks evidence');
+    if(a.status==='not-applicable') need(a.claims.length===0,label+' not applicable cannot masquerade as evidence');
+  };
+  for(const a of e.alternatives) {
+    one(a.kind,['status-quo','proposal'],'alternative kind');str(a.benefits,'benefits');str(a.costs,'costs');str(a.risks,'risks');
+    assess(a.feasibility,['supported','refuted','unknown'],'feasibility',a.id);covered.push(a.id+'/feasibility');
+    exact(arr(a.criteria,'criteria').map(x=>x.question),qs,'alternative criteria');
+    for(const c of a.criteria){assess(c,['pass','fail','unknown'],'criterion',a.id,c.question);covered.push(a.id+'/'+c.question);}
+    exact(arr(a.lifecycle,'lifecycle').map(x=>x.topic),lifecycleTopics,'lifecycle inventory');
+    for(const l of a.lifecycle){assess(l,['supported','refuted','unknown','not-applicable'],'lifecycle '+l.topic,a.id);covered.push(a.id+'/lifecycle/'+l.topic);}
+  }
+  need(e.selected===null||ids.includes(e.selected),'selected alternative missing or unknown');
+  if(['adopt','pilot'].includes(e.recommendation)) need(e.selected!==null,'actionable recommendation requires selected alternative');
+  const selected=e.alternatives.find(a=>a.id===e.selected);
+  const adoptable=Boolean(selected&&selected.feasibility.status==='supported'&&selected.criteria.every(c=>!method.checks.find(k=>k.question===c.question).mandatory||c.status==='pass')&&selected.lifecycle.every(l=>['supported','not-applicable'].includes(l.status))&&e.answers.every(a=>a.status!=='unknown'));
+  if(e.recommendation==='adopt') need(adoptable,'adoption requires supported feasibility, passing mandatory criteria, resolved lifecycle and answers');
+  if(e.recommendation==='pilot') need(selected.feasibility.status!=='refuted','cannot pilot refuted feasibility');
+  return {adoptable,selected:e.selected,pilotable:Boolean(selected&&selected.feasibility.status!=='refuted'),covered};
+}
+export function validateFreshness(r,input,streams,claims,method) {
+  bound(r,'ocelle-research-freshness/v2','freshness',input);
+  need(r.reviewer==='verifier-vera'&&r.complete===true,'independent freshness reconciliation incomplete');
+  const sources=streams.flatMap(s=>s.sources);
+  exact(arr(r.sources,'freshness sources').map(x=>x.id),sources.map(x=>x.id),'freshness source inventory');
+  const checkedAt=timestamp(r.checkedAt);
+  for(const x of r.sources){
+    const original=sources.find(s=>s.id===x.id);
+    need(x.url===original.recheck.url&&x.ref===original.recheck.ref,'freshness target differs from captured source');
+    one(x.impact,['unchanged','non-material','material','unknown'],'freshness impact');
+    capture(x.capture,'freshness '+x.id,true);
+    const observed=timestamp(x.capture.observedAt);
+    need(observed>=timestamp(original.capture.observedAt)&&observed<=checkedAt&&checkedAt-observed<=method.freshnessMaxHours*3600000,'freshness observation outside window');
+    str(x.comparison,'baseline comparison');refs(x.claims,claims,'affected claims');
+    if(x.impact!=='unknown'){
+      need(x.capture.raw.trim().length>0,'freshness requires observed content');
+      if(original.kind==='repository'){
+        sha(x.revision);
+        if(x.impact==='unchanged') need(x.revision===original.revision,'changed revision cannot be unchanged');
+      } else if(x.impact==='unchanged') need(x.capture.sha256===original.capture.sha256,'changed mutable source cannot be unchanged');
+    }
+  }
+  const searches=streams.flatMap(s=>s.searches);
+  exact(arr(r.searches,'freshness searches').map(x=>x.id),searches.map(x=>x.id),'freshness search inventory');
+  for(const x of r.searches){
+    const original=searches.find(s=>s.id===x.id);
+    need(x.command===original.command&&x.scope===original.scope,'freshness search differs from original scope');
+    one(x.impact,['unchanged','non-material','material','unknown'],'search freshness impact');
+    capture(x.capture,'freshness search '+x.id,true);
+    const observed=timestamp(x.capture.observedAt);
+    need(observed>=timestamp(original.observedAt)&&observed<=checkedAt&&checkedAt-observed<=method.freshnessMaxHours*3600000,'freshness search outside window');
+    str(x.comparison,'search baseline comparison');refs(x.claims,claims,'affected claims');
+    if(x.impact!=='unknown'){
+      need(Number.isInteger(x.exitCode)&&[0,1].includes(x.exitCode),'freshness requires observed search');
+      if(x.impact==='unchanged') need(original.status==='observed'&&x.exitCode===original.exitCode&&x.capture.sha256===original.sha256,'changed search cannot be unchanged');
+    }
+  }
+  return {blocked:[...r.sources,...r.searches].filter(x=>['material','unknown'].includes(x.impact)).map(x=>x.id),checkedAt,expires:checkedAt+method.freshnessMaxHours*3600000};
+}
+
 export function validateBrief(b, missionDigest) {
   bound(b,'ocelle-research-brief/v1','scope',missionDigest);
   for(const k of ['decision','scope','nonGoals','constraints']) str(b[k],k);
@@ -106,15 +239,15 @@ export function validateEvidence(e,input,qs,streams,experiments,method) {
   str(e.dissent,'dissent and uncertainty');
   return claimIds;
 }
-export function validateReview(r,role,input,qs,claims,prior) {
+export function validateReview(r,role,input,qs,claims,prior,extra=[]) {
   bound(r,'ocelle-research-review/v1',role,input);
   need(r.reviewer===reviewer[role] && r.complete===true,'incomplete or wrong reviewer');
-  exact(arr(r.coverage,'review coverage').map(x=>x.id),[...qs,...claims],'review inventory');
+  exact(arr(r.coverage,'review coverage').map(x=>x.id),[...qs,...claims,...extra],'review inventory');
   for(const x of r.coverage) str(x.checked,'review evidence');
   unique(arr(r.findings,'findings').map(f=>{
     const n=id(f.id,new RegExp('^'+role.toUpperCase()+'-[0-9]{3}$'),'finding');
     one(f.severity,['blocking','note'],'finding severity');
-    need([...qs,...claims,'methodology','report'].includes(f.target),'finding target');
+    need([...qs,...claims,...extra,'methodology','report'].includes(f.target),'finding target');
     for(const k of ['finding','evidence','remedy']) str(f[k],k);
     return n;
   }),'finding IDs');
@@ -141,13 +274,15 @@ function context(cwd) {
   const within=()=>{
     clean();
     const m=json('mission.json');
-    need(m.schema==='ocelle-research-mission/v1'&&m.slug===match[1]&&m.branch===branch,'mission identity mismatch');
+    need(['ocelle-research-mission/v1','ocelle-research-mission/v2'].includes(m.schema)&&m.slug===match[1]&&m.branch===branch,'mission identity mismatch');
     sha(m.base);str(m.question,'operator question');
     git('merge-base','--is-ancestor',m.base,head());
+    need(git('log','--format=%H',m.base+'..HEAD','--',rel+'/mission.json').split('\n').length===1,'mission manifest must remain immutable');
     // No code, other mission, feature pointer, history merge or symlink changes.
     const changed=git('log','--format=','--name-only','--no-renames',m.base+'..HEAD').split('\n').filter(Boolean);
     need(changed.every(p=>p.startsWith(rel+'/')),'out-of-mission change since baseline');
     need(!git('rev-list','--merges',m.base+'..HEAD'),'merge in research mission');
+    if(m.schema.endsWith('/v2')) need(git('log','--format=','--name-status','--no-renames',m.base+'..HEAD').split('\n').filter(Boolean).every(x=>x.startsWith('A\t')),'v2 research ledger is append-only');
     for(const line of git('ls-files','-s','--',rel).split('\n').filter(Boolean))
       need(line.startsWith('100644 '),'nonregular or executable mission file');
     return m;
@@ -159,8 +294,8 @@ function context(cwd) {
   };
   const stage=(p)=>existsSync(path(p));
   const inspect=()=>{
-    within();
-    const result={directory:rel,head:head(),next:'scope',round:0,ready:false,blocking:0};
+    const manifest=within(),v2=manifest.schema.endsWith('/v2');
+    const result={directory:rel,head:head(),version:v2?2:1,next:'scope',round:0,ready:false,blocking:0};
     const roundDirs=stage('rounds')?readdirSync(path('rounds')):[];
     const allowed=new Set(['mission.json']);
     const finish=()=>{const files=git('ls-files','--',rel).split('\n').filter(Boolean).map(p=>p.slice(rel.length+1));need(files.every(p=>allowed.has(p)),'unexpected or out-of-order mission file');return result;};
@@ -168,10 +303,25 @@ function context(cwd) {
     allowed.add('brief.json');
     const qs=validateBrief(json('brief.json'),hash(['mission.json']));result.questions=qs;
     result.next='methodology';
-    if(!stage('methodology.json'))return finish();
-    allowed.add('methodology.json');
-    const method=json('methodology.json');validateMethod(method,hash(['mission.json','brief.json']),qs);
-    const methodDigest=hash(['mission.json','brief.json','methodology.json']);result.method_digest=methodDigest;result.next='approve-methodology';
+    const methodFiles=['mission.json','brief.json'];let method,methodPrior=[];
+    for(let n=1;;n++){
+      result.method_round=n;result.method_blockers=methodPrior;
+      const mp=n===1?'methodology.json':'methodology-review/'+n+'-methodology.json';
+      result.method_files=[...methodFiles];
+      if(!stage(mp))return finish();
+      allowed.add(mp);method=json(mp);validateMethod(method,hash(methodFiles),qs);methodFiles.push(mp);
+      if(!v2)break;
+      validateMethodV2(method);
+      result.next='methodology-challenge';result.method_files=[...methodFiles];
+      const rp='methodology-review/'+n+'-challenge.json';
+      if(!stage(rp))return finish();
+      allowed.add(rp);const receipt=json(rp);validateMethodChallenge(receipt,hash(methodFiles),qs,methodPrior);methodFiles.push(rp);
+      methodPrior=[...receipt.previous.filter(x=>x.status==='unresolved').map(x=>x.id),...receipt.findings.filter(x=>x.severity==='blocking').map(x=>n+'/'+x.id)];
+      result.method_blockers=methodPrior;
+      if(!methodPrior.length)break;
+      result.next='methodology';
+    }
+    const methodDigest=hash(methodFiles);result.method_digest=methodDigest;result.method_files=[...methodFiles];result.next='approve-methodology';
     if(!stage('methodology-approval.json'))return finish();
     allowed.add('methodology-approval.json');
     const approval=json('methodology-approval.json');need(approval.schema==='ocelle-research-method-approval/v1'&&approval.accepted_by==='human:operator'&&approval.input_digest===methodDigest,'stale methodology approval');
@@ -185,8 +335,8 @@ function context(cwd) {
       const rjson=p=>json(f(p));const has=p=>stage(f(p));
       const round=rjson('round.json');allowed.add(f('round.json'));
       need(round.schema==='ocelle-research-round/v1'&&round.round===n&&round.method_digest===methodDigest&&JSON.stringify(round.previous)===JSON.stringify(prior),'invalid round start');
-      const baseFiles=['mission.json','brief.json','methodology.json','methodology-approval.json',f('round.json')];
-      const gatherDigest=hash(baseFiles);let streams=[],experiments,evidence,claims=[],reviews={};
+      const baseFiles=[...methodFiles,'methodology-approval.json',f('round.json')];
+      const gatherDigest=hash(baseFiles);let streams=[],experiments,evidence,claims=[],reviews={},assessment;
       const probeFiles=[...baseFiles,f('stream-a.json'),f('stream-b.json')];
       const evidenceFiles=[...probeFiles,f('experiments.json')];
       const candidateFiles=[...evidenceFiles,f('evidence.json'),f('report.md')];
@@ -196,14 +346,14 @@ function context(cwd) {
         if(!files.every(has)) return finish();
         files.forEach(p=>allowed.add(f(p)));
         if(role.startsWith('gather')){
-          const s=rjson(files[0]);validateStream(s,role,gatherDigest,qs);streams.push(s);
+          const s=rjson(files[0]);validateStream(s,role,gatherDigest,qs);if(v2)validateStreamV2(s,qs);streams.push(s);
         } else if(role==='probe'){
-          experiments=rjson(files[0]);validateExperiments(experiments,hash(probeFiles),method);
+          experiments=rjson(files[0]);validateExperiments(experiments,hash(probeFiles),method);if(v2)for(const x of experiments.results.filter(x=>x.status==='observed'))capture(x.capture,'probe '+x.question);
         } else if(role==='synthesize'){
-          evidence=rjson(files[0]);claims=validateEvidence(evidence,hash(evidenceFiles),qs,streams,experiments,method);str(read(f('report.md')),'report');
+          evidence=rjson(files[0]);claims=validateEvidence(evidence,hash(evidenceFiles),qs,streams,experiments,method);str(read(f('report.md')),'report');if(v2)assessment=validateEvidenceV2(evidence,qs,method,streams);
         } else {
           const inputs=role==='verify'?[...candidateFiles,...roles.slice(0,3).map(x=>f(roundFile(x)[0]))]:candidateFiles;
-          const receipt=rjson(files[0]);validateReview(receipt,role,hash(inputs),qs,claims,prior);reviews[role]=receipt;
+          const receipt=rjson(files[0]);validateReview(receipt,role,hash(inputs),qs,claims,prior,assessment?.covered??[]);reviews[role]=receipt;
         }
       }
       const blockers=roles.flatMap(role=>reviews[role].findings.filter(x=>x.severity==='blocking').map(x=>n+'/'+x.id));
@@ -212,7 +362,20 @@ function context(cwd) {
       result.blocking=prior.length;result.blockers=prior;result.ready=prior.length===0;
       result.candidate_digest=hash([...candidateFiles,...roles.map(x=>f(roundFile(x)[0]))]);
       result.recommendation=evidence.recommendation;result.unknown=evidence.answers.filter(a=>a.status==='unknown').map(a=>a.question);
-      result.next=result.ready?'decision':'begin-round';
+      result.next=result.ready?'decision':'begin-round';result.reviews_ready=result.ready;
+      if(v2){
+        Object.assign(result,{adoptable:assessment.adoptable,pilotable:assessment.pilotable,selected:assessment.selected});
+        if(result.ready){
+          result.ready=false;result.next='freshness';
+          const fp=f('freshness.json');
+          if(!stage(fp))return finish();
+          allowed.add(fp);
+          const fresh=validateFreshness(json(fp),result.candidate_digest,streams,claims,method);
+          result.freshness_blockers=fresh.blocked;result.freshness_expires=fresh.expires;result.freshness_checked_at=fresh.checkedAt;
+          result.candidate_digest=hash([...candidateFiles,...roles.map(x=>f(roundFile(x)[0])),fp]);
+          result.ready=fresh.blocked.length===0;result.next=result.ready?'decision':'freshness-blocked';
+        }
+      }
     }
     if(stage('decision.json')){
       need(result.ready,'decision on unready research');
@@ -220,6 +383,7 @@ function context(cwd) {
       need(d.schema==='ocelle-research-decision/v1'&&d.accepted_by==='human:operator'&&d.input_digest===result.candidate_digest,'stale decision');
       one(d.choice,['adopt','pilot','defer','decline'],'operator decision');
       need(d.choice!=='adopt'||result.unknown.length===0,'adoption with unknown questions');
+      if(v2){const decided=timestamp(d.decidedAt);need(decided>=result.freshness_checked_at&&decided<=result.freshness_expires,'decision outside freshness window');need(d.choice!=='adopt'||result.adoptable,'adoption criteria not met');need(d.choice!=='pilot'||result.pilotable,'pilot needs viable selected alternative');}
       result.decision=d.choice;result.next=['adopt','pilot'].includes(d.choice)?'handoff':'complete';
       if(stage('handoff.md')){
         need(result.next==='handoff','handoff without adopt/pilot');allowed.add('handoff.md');str(read('handoff.md'),'handoff');result.next='complete';
@@ -229,13 +393,15 @@ function context(cwd) {
   };
   const input=(role,s)=>{
     need(s.next===role,'expected '+s.next+', not '+role);
-    const f=p=>'rounds/'+s.round+'/'+p, base=['mission.json','brief.json','methodology.json','methodology-approval.json',f('round.json')];
+    const f=p=>'rounds/'+s.round+'/'+p, base=[...(s.method_files??[]),'methodology-approval.json',f('round.json')];
     const probe=[...base,f('stream-a.json'),f('stream-b.json')];
     const synthesis=[...probe,f('experiments.json')];
     const candidate=[...synthesis,f('evidence.json'),f('report.md')];
     let files,inputs;
     if(role==='scope'){files=['brief.json'];inputs=['mission.json'];}
-    else if(role==='methodology'){files=['methodology.json'];inputs=['mission.json','brief.json'];}
+    else if(role==='methodology'){files=[s.method_round===1?'methodology.json':'methodology-review/'+s.method_round+'-methodology.json'];inputs=s.method_files;}
+    else if(role==='methodology-challenge'){files=['methodology-review/'+s.method_round+'-challenge.json'];inputs=s.method_files;}
+    else if(role==='freshness'){files=[f('freshness.json')];inputs=[...candidate,...roles.map(x=>f(roundFile(x)[0]))];}
     else if(role==='handoff'){files=['handoff.md'];inputs=['decision.json'];}
     else {need(stages.includes(role),'unknown role');files=roundFile(role).map(f);inputs=role.startsWith('gather')?base:role==='probe'?probe:role==='synthesize'?synthesis:role==='verify'?[...candidate,...roles.slice(0,3).map(x=>f(roundFile(x)[0]))]:candidate;}
     return {...s,role,files:files.map(p=>rel+'/'+p),input_digest:hash(inputs)};
@@ -246,7 +412,7 @@ export function run(args,cwd=process.cwd()){
   const [cmd,...a]=args,c=context(cwd);
   if(cmd==='init'){
     c.clean();need(a.length===1,'init requires one operator question');str(a[0],'question');need(!existsSync(c.dir),'mission directory already exists');
-    c.writeCommit('mission.json',{schema:'ocelle-research-mission/v1',branch:c.branch,slug:c.slug,base:c.head(),question:a[0]},'docs(research): initialize mission');
+    c.writeCommit('mission.json',{schema:'ocelle-research-mission/v2',branch:c.branch,slug:c.slug,base:c.head(),question:a[0]},'docs(research): initialize mission');
     return c.inspect();
   }
   if(cmd==='check'){
@@ -254,13 +420,15 @@ export function run(args,cwd=process.cwd()){
     need(c.git('rev-parse','HEAD^')===old,'role must write exactly one commit on prior head');
     need(c.git('log','-1','--format=%B').includes('Signed-off-by:'),'role commit missing signoff');
     const s=c.inspect(),f=p=>c.rel+'/rounds/'+s.round+'/'+p;
-    const files=role==='scope'?[c.rel+'/brief.json']:role==='methodology'?[c.rel+'/methodology.json']:role==='handoff'?[c.rel+'/handoff.md']:roundFile(role)?.map(f);
+    const challengeRound=s.next==='methodology'?s.method_round-1:s.method_round;
+    const files=role==='scope'?[c.rel+'/brief.json']:role==='methodology'?[c.rel+'/'+(s.method_round===1?'methodology.json':'methodology-review/'+s.method_round+'-methodology.json')]:role==='methodology-challenge'?[c.rel+'/methodology-review/'+challengeRound+'-challenge.json']:role==='freshness'?[f('freshness.json')]:role==='handoff'?[c.rel+'/handoff.md']:roundFile(role)?.map(f);
     need(files,'unknown role');const diff=c.git('diff','--name-status','--no-renames',old,'HEAD').split('\n').filter(Boolean);
     need(diff.every(x=>x.startsWith('A\t')),'role may only add its new files');exact(diff.map(x=>x.slice(2)),files,'role scope');
     return s;
   }
   const s=c.inspect();
   if(cmd==='status')return s;
+  if(cmd==='require-method-ready'){need(s.next==='approve-methodology','methodology challenge not ready; resolve blockers or stop');return s;}
   if(cmd==='input'){need(a.length===1,'input <role>');return c.input(a[0],s);}
   if(cmd==='approve-methodology'){
     need(s.next==='approve-methodology'&&a.length===1&&a[0]===s.method_digest,'methodology approval must match reviewed digest');
@@ -269,12 +437,15 @@ export function run(args,cwd=process.cwd()){
     need(s.next==='begin-round'&&a.length===0,'cannot start next round');
     c.writeCommit('rounds/'+(s.round+1)+'/round.json',{schema:'ocelle-research-round/v1',round:s.round+1,method_digest:s.method_digest,previous:s.blockers??[]},'docs(research): open review round '+(s.round+1));
   } else if(cmd==='require-ready'){
-    need(s.next==='decision'&&s.ready,'research not ready; resolve blockers or stop');return s;
+    need(s.next==='decision'&&s.ready,'research not ready; resolve blockers or stop');
+    need(s.version===1||Date.now()<=s.freshness_expires,'freshness expired; stop and restart research from new baseline');return s;
   } else if(cmd==='decide'){
     need(s.next==='decision'&&s.ready&&a.length===2&&a[0]===s.candidate_digest,'decision must match ready reviewed digest');
+    need(s.version===1||Date.now()<=s.freshness_expires,'freshness expired; stop and restart research from new baseline');
     const choice=one(a[1],['adopt','pilot','defer','decline'],'decision');
     need(choice!=='adopt'||s.unknown.length===0,'unknown answers cannot be adopted');
-    c.writeCommit('decision.json',{schema:'ocelle-research-decision/v1',accepted_by:'human:operator',input_digest:a[0],choice},'docs(research): record operator '+choice);
+    if(s.version===2){need(choice!=='adopt'||s.adoptable,'adoption criteria not met');need(choice!=='pilot'||s.pilotable,'pilot needs viable selected alternative');}
+    c.writeCommit('decision.json',{schema:'ocelle-research-decision/v1',accepted_by:'human:operator',input_digest:a[0],choice,...(s.version===2?{decidedAt:new Date().toISOString()}:{})},'docs(research): record operator '+choice);
   } else if(cmd==='require-complete'){
     need(s.next==='complete','research handoff not complete');return s;
   } else fail('unknown command');

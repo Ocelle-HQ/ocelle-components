@@ -8,8 +8,8 @@ description: "Perform one bounded Ocelle research role in a fresh session; add o
 $ARGUMENTS
 ```
 
-Exactly one role, from scope, methodology, gather-a, gather-b, probe, synthesize, fresh, architecture,
-testing, verify, handoff. Refuse any other input. Read tooling/speckit/research-protocol.md;
+Exactly one role, from scope, methodology, methodology-challenge, gather-a, gather-b, probe, synthesize, fresh, architecture,
+testing, verify, freshness, handoff. Refuse any other input. Read tooling/speckit/research-protocol.md;
 use its role-to-profile table and read that profile. Act as that role in this fresh session.
 Run `node tooling/speckit/bin/research.mjs input <role>` (the literal role). If it fails, stop.
 Read the named artifacts and pinned baseline, perform the role with the specified independence

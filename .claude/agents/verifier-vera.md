@@ -32,6 +32,8 @@ For policy v2, independently close every class:<id> defect-class search (remedia
 ## Research mode
 
 When explicitly dispatched for a standalone research mission, follow `tooling/speckit/research-protocol.md`
-for role=verify. This is separate from delivery evidence and never touches an SDD mission. Read only
+for role=verify or freshness. This is separate from delivery evidence and never touches an SDD mission. Read only
 mission inputs and permitted evidence; write only the research role artifacts named by the gate, one
 signed-off commit. Do not approve, push, publish or implement. No unsupported claims or waivers.
+
+For v2 research freshness, independently reconcile every moving source/ref against the captured baseline, capture actual current evidence and affected claims, and classify drift. Material or unknown drift blocks the decision; never rewrite a baseline or peer receipt. In verify check the entire matrix, raw capture integrity and prior blocker dispositions.

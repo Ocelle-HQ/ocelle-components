@@ -36,3 +36,5 @@ When explicitly dispatched for a standalone research mission, follow `tooling/sp
 for role=architecture. This is separate from delivery evidence and never touches an SDD mission. Read only
 mission inputs and permitted evidence; write only the research role artifacts named by the gate, one
 signed-off commit. Do not approve, push, publish or implement. No unsupported claims or waivers.
+
+For v2 research architecture review, compare every option including status quo under identical criteria. Trace lifecycle transitions, state ownership, changes/invalidation, rollback, access/isolation and recovery. Challenge portability and migration assumptions at the adapter boundary, including concurrency, partial failures and stale state. Lack of present implementation alone is not proof of infeasibility.

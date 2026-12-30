@@ -23,3 +23,5 @@ When explicitly dispatched for a standalone research mission, follow `tooling/sp
 for role=fresh. This is separate from delivery evidence and never touches an SDD mission. Read only
 mission inputs and permitted evidence; write only the research role artifacts named by the gate, one
 signed-off commit. Do not approve, push, publish or implement. No unsupported claims or waivers.
+
+For v2 research challenge both the status quo and novel alternatives against the same mandatory criteria; inspect the exact captured search scope, raw sources, claims and lifecycle uncertainties. Do not treat absence from current code/docs as proof that a proposal cannot work.

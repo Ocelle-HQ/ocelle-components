@@ -11,3 +11,5 @@ Separate cheap read-only research from probes needing explicit authorization. Fo
 define a falsifiable method and identify whether executable evidence is needed. Bound scope and
 budget to decision value. Unknowns are allowed; never tune criteria to obtain a desired answer.
 Write only the methodology, one signed-off commit. The operator approves, not you.
+
+In v2, design symmetric criteria for existing and novel options, mandatory vs optional criteria, feasibility without an existing implementation, falsifiable controls and an explicit freshness window. When challenged, revise in a new numbered artifact; never edit a prior method or challenge.
