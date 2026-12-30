@@ -124,17 +124,19 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
    4. **Gate "forks"** while `undecided > 0`: for each undecided fork in `refute.md`, show its options from the
       Reason column and ask the operator to choose. Write each chosen letter into that row's Decision column and
       commit `refute.md` alone (`docs(plan): operator fork decisions, squad round <R>`).
-   5. If `confirmed > 0`, batches of up to three passes: delegate "squad fix" to `planner-pim` (scope `planner`),
-      then "verify" to `verifier-vera` (scope `verify`), then `$Q/status.sh`; stop the passes when
+   5. If `confirmed > 0`, batches of up to three passes: run `bash tooling/speckit/bin/architecture-check.sh remediation-start plan` (controller only; immutable before pin). Delegate "squad fix" to `planner-pim` (scope `planner`), requiring the impact report and fix note. Run `bash tooling/speckit/bin/architecture-check.sh remediation-candidate plan`; stop on missing, stale or incomplete impact evidence. Then "verify" to `verifier-vera` (scope `verify`), requiring both the verification and independent impact receipt. Run `$Q/status.sh`; stop the passes when
       `unresolved == 0`. After a batch with `unresolved > 0`: **gate "squad batch"**, options `more-rounds`,
       `accept`, `reject`; accept runs `$Q/accept.sh` only if mandatory_unresolved is zero (it validates and commits its record); after five batches only `accept`,
       `reject`.
    6. Run `$Q/status.sh` after every round, including after all fixes resolve. If `fresh_eyes_required` is true, open the next round even when `unresolved == 0`. At three rounds, stop rather than approve a repaired design without a fresh-eyes pass unless the existing explicit operator acceptance applies.
 5. Run `$Q/status.sh --final`; on failure stop, never infer approval from absent or stale evidence. **Gate "plan"**: show the squad rounds and their results. Options: `approve`, `reject`. After approval, fold the plan stage.
 6. **Tasks.** Run `/speckit-tasks`. Up to three execution-check passes:
-   - Delegate `mode=execution-prepare` to `planner-pim`; scope `execution-prepare`. The first pass creates the
-     structured contract; later passes may correct tasks and contract only. Approved spec/plan changes require
-     reopening the relevant design gate, never silent edits.
+   - Run `bash tooling/speckit/bin/architecture-check.sh remediation-start execution` (controller only).
+     Delegate `mode=execution-prepare` to `planner-pim`; scope `execution-prepare`. The first pass creates the
+     structured contract; later passes may correct tasks and contract only, plus the numbered impact report.
+     Approved spec/plan changes require reopening the relevant design gate, never silent edits.
+     Run `bash tooling/speckit/bin/architecture-check.sh remediation-candidate execution` before blind review;
+     require exact collateral coverage. Do not brief blind Vera with impact conclusions.
    - Run `bash tooling/speckit/bin/architecture-check.sh blind-input`. Delegate `mode=execution-blind` to
      `verifier-vera` in a fresh session; scope `execution-blind`. Brief only the role, pinned worktree,
      artifact paths, round and exact input digest; no other review findings, verdicts, counts or prior review

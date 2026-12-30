@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-sdd"
   name: "Ocelle SDD Cycle with Spec Check, Plan Squad and Story Reviews"
-  version: "1.8.0"
+  version: "1.9.0"
   author: "Ocelle-HQ"
   description: "specify → spec check → plan → adversarial plan squad → tasks → analyze, with operator gates, then implementation by user story with review and fix rounds"
 
@@ -129,11 +129,21 @@ steps:
     condition: "{{ steps.execution-status.output.data.blocking > 0 and steps.execution-status.output.data.operator_required == 0 }}"
     max_iterations: 3
     steps:
+      - id: execution-remediation-start
+        type: shell
+        run: "bash tooling/speckit/bin/architecture-check.sh remediation-start execution"
+        output_format: json
+
       - id: execution-prepare
         command: speckit.squad.fix
         integration: "{{ inputs.integration }}"
         input:
           args: "mode=execution-prepare"
+
+      - id: execution-remediation-candidate
+        type: shell
+        run: "bash tooling/speckit/bin/architecture-check.sh remediation-candidate execution"
+        output_format: json
 
       - id: execution-blind-input
         type: shell

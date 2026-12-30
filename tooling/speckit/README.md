@@ -105,6 +105,15 @@ spec, the plan and the constitution, never the implementer's reasoning. The comm
 run by hand in Claude Code: `/speckit-story-implement 3`, `/speckit-story-review 3`,
 `/speckit-story-fix 3`.
 
+## Remediation impact closure
+
+New missions pin a remediation policy at their first plan round. See [the remediation protocol](remediation-impact.md).
+Every fix pass captures a before inventory, derives affected IDs and connected task/proof owners, checks
+changed and unchanged design artifacts, and requires independent Vera closure of collateral effects before
+convergence. Execution preparation revalidates inherited plan obligations, retains blind review and is
+restricted to task-local changes; unresolved collateral is blocking, not optional deferral. Native and
+interactive workflows use the same checks. Pinned older missions continue on their original workflow.
+
 ## Design evidence and execution-plan review (draft workflow increment)
 
 See [Tester Timmy](testing-review.md), [strict evidence collection](design-assurance.md) and [pipelined baseline reconciliation](baseline-reconciliation.md). The design gate can be provisionally approved independently of the implementation admission gate; mandatory evidence never becomes optional.

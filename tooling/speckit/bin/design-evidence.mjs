@@ -2,15 +2,16 @@
 // Read-only gate. The model supplies claims; this binds and validates the records.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { resolve, relative, sep } from "node:path";
-import { analysis, specCheck, planRound, executionContract, executionReview, header, planLenses, specIds } from "./design-evidence-core.mjs";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, mkdirSync, writeFileSync } from "node:fs";
+import { resolve, relative, sep, dirname } from "node:path";
+import { analysis, specCheck, planRound, executionContract, executionReview, header, tableRows, planLenses, specIds } from "./design-evidence-core.mjs";
 
 import { planAssurance, assuranceTasks, regressionReview } from "./design-assurance.mjs";
 import { proofInventory, verifyPassedProbe } from "./probe-integrity.mjs";
 import { dependencies, reconciliation } from "./baseline-reconciliation.mjs";
 import { testingReview } from "./testing-evidence.mjs";
 import { executionDeferrals } from "./execution-policy.mjs";
+import { TOPICS, idsIn, delta, relatedIds, scopePath, validateBefore, validateImpact, validateImpactReview } from "./remediation-impact.mjs";
 import { architectureRequired, architectureReview } from "./architecture-evidence.mjs";
 
 const MAX = 64 * 1024 * 1024;
@@ -154,6 +155,161 @@ function refuteInput() {
   must(h.input_digest===r.input.digest&&h.lens_digest===r.lens_digest,"refutation does not bind to the round/lens evidence");
   return {...r,refute,refute_digest:hash(refute)};
 }
+// The policy is pinned by opening round 1 on this workflow. Older, already-pinned missions
+// retain their historical evidence format. Removing a previously committed policy cannot opt out.
+function impactPolicy(){
+  const p=pathOf("reviews/plan/remediation-policy.json");
+  if(!existsSync(resolve(root,p))){
+    must(!git("log","-1","--format=%H","--",p).trim(),"remediation policy was removed");
+    return false;
+  }
+  must(json(p).schema==="ocelle-remediation-policy/v1","invalid remediation policy");
+  return true;
+}
+function impactPaths(stage,round,pass){
+  const dir=pathOf(stage==="plan"?"reviews/plan/round-"+round:"reviews/execution");
+  return {dir,before:dir+"/impact-before-"+pass+".json",report:dir+"/impact-"+pass+".json",review:dir+"/impact-review-"+pass+".json"};
+}
+function impactPosition(stage){
+  must(["plan","execution"].includes(stage),"unknown remediation stage");
+  if(stage==="plan"){
+    const r=refuteInput(), pass=latest(r.dir,"verify-",".md")+1;
+    return {stage,round:r.round,pass,refute:r.refute};
+  }
+  const round=latest(pathOf("reviews/execution"),"check-",".json")+1;
+  return {stage,round,pass:round};
+}
+function designInventory(){
+  // Preview may run while Pim is editing. Only regular current-feature files count; the
+  // committed-candidate check separately enforces a clean worktree and exact scope.
+  const paths=[...new Set(git("ls-files","-c","-o","--exclude-standard","-z","--",feature).split("\0").filter(Boolean))].sort();
+  return paths.filter(p=>p.startsWith(feature+"/")&&!p.startsWith(pathOf("reviews/"))&&p!==pathOf("analysis-report.md")&&existsSync(resolve(root,p))).map(p=>{
+    const f=resolve(root,p), info=lstatSync(f);
+    must(info.isFile()&&realpathSync(f)===f&&info.size<=MAX,"invalid remediation artifact: "+p);
+    return {path:p.slice(feature.length+1),sha256:createHash("sha256").update(readFileSync(f)).digest("hex")};
+  });
+}
+function priorImpactIds(stage){
+  if(stage!=="execution")return [];
+  const base=pathOf("reviews/plan");
+  // Carry forward all repaired plan obligations into the execution preparation; new tasks
+  // must be checked against the corrected plan, including a reopened plan with stale tasks.
+  return [...new Set(entries(base).filter(x=>/^round-[1-9]\d*$/.test(x)).flatMap(r=>
+    entries(base+"/"+r).filter(x=>/^impact-[1-9]\d*\.json$/.test(x)).flatMap(x=>json(base+"/"+r+"/"+x).requiredIds)))].sort();
+}
+function impactFindings(p){
+  if(p.stage==="plan"){
+    const ids=tableRows(p.refute,["ID","Verdict","Kind","Decision","Reason"]).filter(x=>x[1]==="confirmed").map(x=>x[0]);
+    if(p.pass>1)for(const x of json(impactPaths("plan",p.round,p.pass-1).review).checks.filter(x=>x.status==="blocking"))ids.push("impact/"+x.id);
+    return [...new Set(ids)].sort();
+  }
+  if(p.round===1)return [];
+  const dir=pathOf("reviews/execution"), n=p.round-1, ids=[];
+  for(const name of ["blind","check","architecture","regression","testing"]){
+    const file=dir+"/"+name+"-"+n+".json";
+    for(const f of json(file).findings)ids.push(name+"/"+f.id);
+  }
+  const a=pathOf("analysis-report.md");
+  for(const row of tableRows(read(a),["ID","Category","Severity","Location(s)","Summary","Recommendation"]))ids.push("analysis/"+row[0]);
+  const prior=dir+"/impact-review-"+n+".json";
+  for(const x of json(prior).checks.filter(x=>x.status==="blocking"))ids.push("impact/"+x.id);
+  return [...new Set(ids)].sort();
+}
+function remediationStart(stage){
+  must(impactPolicy(),"new remediation workflow requires pinned policy; use the original workflow for legacy missions");
+  clean();
+  const p=impactPosition(stage), paths=impactPaths(stage,p.round,p.pass), current=snapshot("plan");
+  if(stage==="plan")must(impactFindings(p).length>0,"no confirmed findings to remediate");
+  if(existsSync(resolve(root,paths.before))){
+    const b=json(paths.before);validateBefore(b,stage,p.round,p.pass);
+    // Never overwrite an input, including after an interrupted pass.
+    return {...p,...paths,before_digest:hash(read(paths.before)),inventory:b.inventory,findingIds:b.findingIds,inheritedIds:b.inheritedIds,reused:true};
+  }
+  const findingIds=impactFindings(p), inherited=new Set(priorImpactIds(stage));
+  if(stage==="plan"){
+    const r=refuteInput();
+    for(const lens of Object.values(r.lenses))for(const f of lens.findings)if(findingIds.includes(f.id))for(const id of idsIn(JSON.stringify(f)))inherited.add(id);
+    if(p.pass>1)for(const id of json(impactPaths("plan",p.round,p.pass-1).report).requiredIds)inherited.add(id);
+  }else if(p.round>1){
+    const dir=pathOf("reviews/execution");
+    for(const name of ["blind","check","architecture","regression","testing"])for(const f of json(dir+"/"+name+"-"+(p.round-1)+".json").findings)for(const id of idsIn(JSON.stringify(f)))inherited.add(id);
+    for(const id of idsIn(read(pathOf("analysis-report.md"))))inherited.add(id);
+  }
+  const b={schema:"ocelle-remediation-before/v1",stage,round:p.round,pass:p.pass,head:current.head,source_digest:current.source_digest,inventory:designInventory(),findingIds,inheritedIds:[...inherited].sort()};
+  mkdirSync(dirname(resolve(root,paths.before)),{recursive:true});
+  writeFileSync(resolve(root,paths.before),JSON.stringify(b,null,2)+"\n",{flag:"wx"});
+  git("add","--",paths.before);git("commit","-s","-m","docs(design): pin "+stage+" remediation "+p.round+"/"+p.pass,"--",paths.before);
+  clean();
+  return {...p,...paths,before_digest:hash(read(paths.before)),inventory:b.inventory,findingIds:b.findingIds,inheritedIds:b.inheritedIds,reused:false};
+}
+function remediationPreview(stage,round,pass){
+  const paths=impactPaths(stage,round,pass), b=json(paths.before);
+  validateBefore(b,stage,round,pass);
+  must(snapshot("plan",false).source_digest===b.source_digest,"remediation source revision changed");
+  git("merge-base","--is-ancestor",b.head,"HEAD");
+  const after=designInventory(), changes=delta(b.inventory,after), changed=changes.filter(x=>x.change!=="unchanged");
+  must(changed.every(x=>scopePath(stage,x.path)),"remediation changes an approved/out-of-stage artifact");
+  // The actual changed lines are the seed, not a model-selected list. Also inspect both old
+  // and new execution contracts; a deleted dependency must not drop out of the closure.
+  const patch=changed.length?git("diff","--no-ext-diff","--no-renames","--unified=0",b.head,"--",...changed.map(x=>pathOf(x.path))):"";
+  const seed=new Set(b.inheritedIds);
+  for(const line of patch.split("\n"))if(/^[+-](?![+-])/.test(line))for(const id of idsIn(line))seed.add(id);
+  for(const x of changed.filter(x=>x.change==="added")){
+    // Binary evidence is still content-bound and reviewed by path, but has no textual IDs.
+    const bytes=readFileSync(resolve(root,pathOf(x.path)));
+    if(!bytes.includes(0))for(const id of idsIn(bytes.toString("utf8")))seed.add(id);
+  }
+  let old=null,now=null;
+  if(b.inventory.some(x=>x.path==="execution-contract.json"))old=JSON.parse(git("show",b.head+":"+pathOf("execution-contract.json")));
+  if(after.some(x=>x.path==="execution-contract.json"))now=json(pathOf("execution-contract.json"));
+  const requiredIds=relatedIds([...seed],[old,now]);
+  return {...paths,stage,round,pass,before_digest:hash(read(paths.before)),after,changes,requiredIds,findingIds:b.findingIds,topics:TOPICS,
+    downstream:stage==="plan"&&changed.length>0&&after.some(x=>["tasks.md","execution-contract.json"].includes(x.path))?"revalidate-tasks":"none"};
+}
+function impactReviewInput(stage,round,pass,live=false,scope=false){
+  const paths=impactPaths(stage,round,pass), b=json(paths.before), report=json(paths.report);
+  validateBefore(b,stage,round,pass);
+  const current=live?remediationPreview(stage,round,pass):null;
+  const coverage=validateImpact(b,report,hash(read(paths.before)),current);
+  if(scope){
+    clean();
+    const allowed=new Set([paths.before,paths.report,...coverage.changed.map(pathOf)]);
+    if(stage==="plan")allowed.add(paths.dir+"/fixes-"+pass+".md");
+    const changed=git("log","--format=","--name-only","--no-renames","-z",b.head+"..HEAD").split("\0").map(x=>x.replace(/^\n+/,"")).filter(Boolean);
+    must(changed.every(p=>allowed.has(p)),"remediation wrote outside the current pass");
+    must(!git("rev-list","--merges",b.head+"..HEAD").trim(),"remediation may not merge history");
+  }
+  const impact_digest=hash({before:hash(read(paths.before)),report:hash(read(paths.report))});
+  return {...paths,stage,round,pass,head:git("rev-parse","HEAD").trim(),impact_digest,...coverage};
+}
+function reviewedImpact(stage,round,pass,current=false){
+  const v=impactReviewInput(stage,round,pass,false,false), b=json(v.before), report=json(v.report);
+  if(current){
+    // Compare the actual stage inputs without relying on pre-fold commit availability.
+    // After task preparation the task artifacts are expected to evolve independently of
+    // previously approved plan inputs.
+    const select=x=>stage==="plan"?!["tasks.md","execution-contract.json"].includes(x.path):true;
+    must(JSON.stringify(report.after.filter(select))===JSON.stringify(designInventory().filter(select)),"remediation candidate changed after independent review");
+  }
+  return {...validateImpactReview(json(v.review),b,report,v.impact_digest,v),...v,impact_review_digest:hash(read(v.review))};
+}
+function historicalPlanImpacts(){
+  const base=pathOf("reviews/plan"), rounds=latest(base,"round-","");
+  for(let n=1;n<=rounds;n++){
+    const dir=base+"/round-"+n, confirmed=tableRows(read(dir+"/refute.md"),["ID","Verdict","Kind","Decision","Reason"]).filter(x=>x[1]==="confirmed");
+    if(!confirmed.length)continue;
+    const k=latest(dir,"verify-",".md");
+    must(k>0,"confirmed plan round missing remediation verification");
+    must(latest(dir,"impact-before-",".json")===k&&latest(dir,"impact-",".json")===k&&latest(dir,"impact-review-",".json")===k,"remediation pass evidence incomplete");
+    for(let i=1;i<=k;i++){
+      const v=reviewedImpact("plan",n,i);
+      const saved=json(v.before).findingIds, expected=impactFindings({stage:"plan",round:n,pass:i,refute:read(dir+"/refute.md")});must(saved.length===expected.length&&expected.every(x=>saved.includes(x)),"remediation finding inventory disagrees with refutation or previous impact blockers");
+      const h=header(read(dir+"/verify-"+i+".md")).fields;
+      must(h.impact_digest===v.impact_digest&&h.impact_review_digest===v.impact_review_digest,"plan verification not bound to remediation");
+      if(i===k)must(v.ready,"historical plan remediation impact still blocking");
+    }
+  }
+}
 function planStatus(final=false) {
   const r=refuteInput(), current=snapshot("plan"), verifyNumber=latest(r.dir,"verify-",".md");
   const verify=verifyNumber?read(r.dir+"/verify-"+verifyNumber+".md"):null;
@@ -166,11 +322,23 @@ function planStatus(final=false) {
     accept={round:Number(a.round),accepted_verify:Number(a.accepted_verify),accepted_by:a.accepted_by,input_digest:a.input_digest};
   }
   const status=planRound({...r,current,verifyNumber,verify,accept});
+  if(impactPolicy()&&status.confirmed>0){
+    if(verifyNumber){
+      const v=reviewedImpact("plan",r.round,verifyNumber,status.fresh&&!existsSync(resolve(root,impactPaths("plan",r.round,verifyNumber+1).before)));
+      must(header(verify).fields.impact_digest===v.impact_digest&&header(verify).fields.impact_review_digest===v.impact_review_digest,"plan verification not bound to remediation");
+      status.impact=v;
+      if(v.blocking){status.unresolved+=v.blocking;status.mandatory_unresolved+=v.blocking;status.ready=false;status.accepted=false;}
+    }
+    if(existsSync(resolve(root,impactPaths("plan",r.round,verifyNumber+1).before))){
+      status.ready=false;status.accepted=false;status.unresolved=Math.max(1,status.unresolved);status.mandatory_unresolved=Math.max(1,status.mandatory_unresolved);
+    }
+  }
   const fresh_eyes_required=status.ready&&status.confirmed>0&&!status.accepted;
   if(final){
     must(status.ready,"plan review is not ready: incomplete, stale, unresolved or undecided evidence");
     must(!fresh_eyes_required,"plan review requires a fresh-eyes round after confirmed findings; cap is not approval");
     assuranceStatus(true);
+    if(impactPolicy())historicalPlanImpacts();
   }
   return {...status,fresh_eyes_required,dir:r.dir,input_digest:current.digest,refute_digest:r.refute_digest};
 }
@@ -229,15 +397,24 @@ function executionStatus(final=false) {
     architecture:hash(read(architectureFile)),regression:hash(read(regressionFile)),testing:hash(read(testing.file))}};
   const deferred=executionDeferrals(existsSync(resolve(root,deferralFile))?json(deferralFile):null,expected,blockers);
   const active=blockers.filter(f=>!deferred.includes(f.id));
-  const blocking=active.length+analysisBlocking;
+  const impact=impactPolicy()?reviewedImpact("execution",k,k,true):null;
+  if(impact)must(receipt.impact_digest===impact.impact_digest&&receipt.impact_review_digest===impact.impact_review_digest,"execution reconciliation not bound to remediation");
+  const blocking=active.length+analysisBlocking+(impact?.blocking??0);
   const operator_required=result.operator_required+architecture.operator_required+regression.operator_required+testing.operator_required;
   const status={...result,check:k,file,contract,analysis:a,blind:{file:blind.file,digest:blind.digest},
     architecture:{...architecture,file:architectureFile},regression:{...regression,file:regressionFile},testing,baseline:baselineStatus(),
-    blocking,operator_required,blockers:active,deferrable:active.filter(f=>f.deferrable),
-    can_defer:blocking>0&&analysisBlocking===0&&operator_required===0&&active.every(f=>f.deferrable),
+    blocking,operator_required,impact,blockers:active,deferrable:active.filter(f=>f.deferrable),
+    can_defer:blocking>0&&!(impact?.blocking)&&analysisBlocking===0&&operator_required===0&&active.every(f=>f.deferrable),
     deferred,deferral_file:deferralFile,deferral_input:expected,ready:blocking===0&&operator_required===0};
   if(final){
     planStatus(true);
+    if(impactPolicy()){
+      must(latest(dir,"impact-before-",".json")===k&&latest(dir,"impact-",".json")===k&&latest(dir,"impact-review-",".json")===k,"execution remediation pass evidence incomplete");
+      for(let n=1;n<k;n++){
+        const prior=reviewedImpact("execution",n,n), old=json(dir+"/check-"+n+".json");
+        must(old.impact_digest===prior.impact_digest&&old.impact_review_digest===prior.impact_review_digest,"historical execution impact binding missing");
+      }
+    }
     must(status.ready,"execution design is not ready: resolve mandatory, critical/high/medium findings and operator decisions; regenerate and re-review");
   }
   return status;
@@ -245,6 +422,11 @@ function executionStatus(final=false) {
 function main() {
   switch(mode){
     case "snapshot": return snapshot(argument);
+    case "remediation-start": return remediationStart(argument);
+    case "remediation-preview": {const p=impactPosition(argument);return remediationPreview(p.stage,p.round,p.pass);}
+    case "remediation-candidate": {
+      const p=impactPosition(argument);return impactReviewInput(p.stage,p.round,p.pass,true,p.stage==="plan"||!existsSync(resolve(root,pathOf("reviews/execution/blind-"+p.round+".json"))));
+    }
     case "contract": return contractStatus();
     case "assurance": return assuranceStatus(argument==="--final");
     case "spec-status": return specStatus();
@@ -256,13 +438,15 @@ function main() {
     }
     case "verify-input": {
       const r=refuteInput(), current=snapshot("plan");
-      return {round:r.round,dir:r.dir,input_digest:current.digest,refute_digest:r.refute_digest,head:current.head};
+      const impact=impactPolicy()?impactReviewInput("plan",r.round,latest(r.dir,"verify-",".md")+1,true,true):null;
+      return {round:r.round,dir:r.dir,input_digest:current.digest,refute_digest:r.refute_digest,head:current.head,impact};
     }
     case "plan-status": return planStatus(argument==="--final");
     case "blind-input": {
       contractStatus();
       const current=snapshot("tasks"), dir=pathOf("reviews/execution"), round=latest(dir,"check-",".json")+1;
       const file=dir+"/blind-"+round+".json", reused=existsSync(resolve(root,file));
+      if(impactPolicy())impactReviewInput("execution",round,round,true,!reused);
       if(reused)blindReceipt(dir,round,current);
       else {
         must(!["architecture-","regression-","testing-"].some(prefix=>existsSync(resolve(root,dir+"/"+prefix+round+".json"))),

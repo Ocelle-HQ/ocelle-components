@@ -329,4 +329,4 @@ function executionReview(review,snapshot) {
   return {blocking,operator_required,findings:findings.length,blockers,ready:blocking===0&&operator_required===0};
 }
 
-export { analysis, specCheck, planRound, executionContract, executionReview, header, taskRows, specIds };
+export { analysis, specCheck, planRound, executionContract, executionReview, header, tableRows, taskRows, specIds };

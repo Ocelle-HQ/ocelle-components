@@ -23,12 +23,12 @@ For `mode=architecture-execution`, act as `architect-andy` in this independent s
 `.claude/agents/architect-andy.md` and follow the execution receipt procedure in
 `tooling/speckit/architecture-review.md`, commit only `reviews/execution/architecture-N.json`, then stop.
 For `mode=execution-blind`, act as `verifier-vera` in a fresh session and follow the blind procedure in `tooling/speckit/design-contract.md`. Commit only the next `reviews/execution/blind-N.json`; do not read other review conclusions.
-No input is needed for plan verification. If the argument is `mode=execution`, follow the independent execution-review procedure in `tooling/speckit/design-contract.md` instead, then stop. Do not edit the design or the contract.
+No input is needed for plan verification. Read `tooling/speckit/remediation-impact.md` for the independent collateral closure receipt. Do not read it in blind execution mode. If the argument is `mode=execution`, follow the independent execution-review procedure in `tooling/speckit/design-contract.md` instead, then stop. Do not edit the design or the contract.
 
 ## Steps
 
 1. Run `.specify/extensions/squad/scripts/status.sh` and read `round` and `dir`. Read `refute.md`, the lens files,
-   the fix notes `fixes-*.md`, and the artifacts. Run `node tooling/speckit/bin/design-evidence.mjs verify-input "$FEATURE_DIR"` with the current feature directory; use its exact input_digest and refute_digest.
+   the fix notes `fixes-*.md`, and the artifacts. Run `node tooling/speckit/bin/design-evidence.mjs verify-input "$FEATURE_DIR"` with the current feature directory; use its exact input_digest, refute_digest and impact. Independently validate the collateral inventory against source and every actual dependency/negative control.
 2. For each `confirmed` row of `refute.md` (forks included, judged against the chosen option): `resolved` when the
    artifacts now make the claim false and the change introduced no new contradiction (a documented proof limitation is not a fix for a mandatory obligation; reopen the approved requirement with the operator if incompatible); otherwise `unresolved`,
    saying what is still wrong.
@@ -38,6 +38,8 @@ No input is needed for plan verification. If the argument is `mode=execution`, f
    ---
    input_digest: <verify-input input_digest>
    refute_digest: <verify-input refute_digest>
+   impact_digest: <verify-input impact.impact_digest>
+   impact_review_digest: <SHA-256 of exact impact-review-K.json bytes>
    ---
 
    # Squad round <R>: verify <k>
@@ -48,4 +50,4 @@ No input is needed for plan verification. If the argument is `mode=execution`, f
    ```
 
    One row per confirmed finding. Keep the table header and separator when empty; escape literal pipes in cells.
-4. Commit only the verify file: `docs(plan): squad round <R> verify <k> — <unresolved> unresolved`, signed off.
+4. Write the independent impact-review-K.json per remediation-impact.md, then commit only it and the verify file: `docs(plan): squad round <R> verify <k> — <unresolved> unresolved`, signed off.

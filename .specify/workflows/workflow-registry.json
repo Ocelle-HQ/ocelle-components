@@ -35,8 +35,8 @@
     },
     "ocelle-plan-squad": {
       "name": "Adversarial Plan Squad",
-      "version": "1.4.0",
-      "description": "Five initial lenses including Andy and Timmy; fresh, architecture and testability review every follow-up round; fix and verify until convergence.",
+      "version": "1.5.0",
+      "description": "Fresh plan rounds with committed remediation impact inventory and independent collateral closure.",
       "source": "tooling/speckit/workflows/ocelle-plan-squad",
       "installed_at": "2026-11-02T14:21:00.327495+00:00",
       "updated_at": "2026-11-02T14:21:00.327516+00:00"
@@ -51,8 +51,8 @@
     },
     "ocelle-sdd": {
       "name": "Ocelle SDD Cycle with Spec Check, Plan Squad and Story Reviews",
-      "version": "1.8.0",
-      "description": "Design assurance v2, independent Timmy execution proof review, baseline reconciliation prior to implementation; existing spec, plan, task and operator gates.",
+      "version": "1.9.0",
+      "description": "Design assurance, remediation impact closure, independent execution review and baseline reconciliation.",
       "source": "tooling/speckit/workflows/ocelle-sdd",
       "installed_at": "2026-11-02T15:17:11.575546+00:00",
       "updated_at": "2026-11-02T15:17:11.575569+00:00"

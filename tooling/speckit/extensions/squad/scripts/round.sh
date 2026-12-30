@@ -12,7 +12,12 @@ mkdir -p "$base/round-$r"
 git rev-parse HEAD > "$base/round-$r/base.sha"
 printf '%s\n' "$input" > "$base/round-$r/input.json"
 # Commit the round's opening alone, so the tree is clean before the lenses run (their scope check counts files).
-git add -- "$base/round-$r/base.sha" "$base/round-$r/input.json"
-git commit -q -s -m "docs(plan): open squad round $r" -- "$base/round-$r/base.sha" "$base/round-$r/input.json"
+files=("$base/round-$r/base.sha" "$base/round-$r/input.json")
+if (( r == 1 )); then
+  printf '%s\n' '{"schema":"ocelle-remediation-policy/v1"}' > "$base/remediation-policy.json"
+  files+=("$base/remediation-policy.json")
+fi
+git add -- "${files[@]}"
+git commit -q -s -m "docs(plan): open squad round $r" -- "${files[@]}"
 if (( r == 1 )); then lenses='["correctness","a11y-security","testability","fresh","architecture"]'; else lenses='["fresh","architecture","testability"]'; fi
 printf '{"round":%d,"lenses":%s,"dir":"%s"}\n' "$r" "$lenses" "$(squad_json_escape "$base/round-$r")"

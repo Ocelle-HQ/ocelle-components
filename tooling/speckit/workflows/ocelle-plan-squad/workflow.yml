@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-plan-squad"
   name: "Adversarial Plan Squad"
-  version: "1.4.0"
+  version: "1.5.0"
   author: "Ocelle-HQ"
   description: "Adversarial review of spec and plan after the plan phase: five lenses in parallel (including architecture), refute, operator forks, fix and verify; then fresh-eyes, architecture and Timmy testability rounds on the fixes until one confirms nothing (at most three rounds)"
 
@@ -90,14 +90,29 @@ steps:
                 condition: "{{ steps.verify-status.output.data.unresolved > 0 }}"
                 max_iterations: 3
                 steps:
+                  - id: remediation-start
+                    type: shell
+                    run: "bash tooling/speckit/bin/architecture-check.sh remediation-start plan"
+                    output_format: json
+
                   - id: fix
                     command: speckit.squad.fix
                     integration: "{{ inputs.integration }}"
 
-                  # A fresh session that did not make the fixes judges them.
+                  - id: remediation-candidate
+                    type: shell
+                    run: "bash tooling/speckit/bin/architecture-check.sh remediation-candidate plan"
+                    output_format: json
+
+                  # A fresh session judges the whole collateral impact, not only the original finding.
                   - id: verify
                     command: speckit.squad.verify
                     integration: "{{ inputs.integration }}"
+
+                  - id: verify-scope
+                    type: shell
+                    run: "tooling/speckit/bin/scope-check.sh verify {{ steps.remediation-candidate.output.data.head }}"
+                    output_format: json
 
                   - id: verify-status
                     type: shell

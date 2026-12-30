@@ -90,8 +90,10 @@ node tooling/speckit/bin/design-evidence.mjs contract "$FEATURE_DIR"
 
 Resolve structural findings before committing. A successful mechanical check does not establish that the
 declared facts, edges, ownership or test claims are complete. Do not omit a real prerequisite to get green.
-Commit only tasks.md and execution-contract.json, signed off. On an unchanged repeated pass a no-op is
-appropriate, but an unchanged blocker will still prevent approval. Never commit or approve on the operator's behalf.
+Follow `tooling/speckit/remediation-impact.md`: read the controller's numbered before pin, trace changes through
+all related task owners and verification controls including inherited plan repairs, and run remediation-preview
+execution after edits. Commit tasks.md, execution-contract.json and the exact numbered impact report, signed off.
+Even an unchanged pass has an impact report; an unchanged blocker still prevents approval. Never commit or approve on the operator's behalf.
 
 ## Blind execution review (verifier, mode=execution-blind)
 
@@ -156,7 +158,10 @@ reports the same problem. Add new uniquely numbered findings. Only a fresh round
 remediation may establish that a prior blocking finding has been resolved; never rewrite prior receipts.
 The final gate aggregates Vera, Andy, Renata, Timmy **and analysis**; another review cannot waive a blocker.
 
-Write only the next `reviews/execution/check-N.json`, with contiguous increasing N. The blind receipt
+After independently checking the blind/specialist receipts and actual task design, also follow
+`tooling/speckit/remediation-impact.md` to independently close the collateral impact. Write the
+numbered impact-review-N.json, bind its exact byte digest as impact_review_digest and the candidate
+impact_digest in check-N.json. Commit only both receipts, with contiguous increasing N. The blind receipt
 uses the same fields except `blind_digest` (and adds `proofChecks`):
 
 ```json
