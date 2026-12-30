@@ -120,11 +120,14 @@ function run(mode, rawFeature, argument) {
   const phases = parsePhases(read(feature + "/tasks.md") ?? "");
   const bases = phases.map(p => record(p.phase, "base.sha")?.trim() ?? null);
   const contract = JSON.parse(read(feature + "/execution-contract.json") ?? "null");
-  const needsArchitecture=architectureRequired(contract);
   const expectedTasks = phases.flatMap(p => p.ids.map(id => ({ id, phase: p.phase })));
-  requireThat(contract?.schema === "ocelle-execution-contract/v1" && Array.isArray(contract.tasks) &&
-    JSON.stringify(contract.tasks.map(t => ({id:t.id,phase:t.phase}))) === JSON.stringify(expectedTasks),
+  // The design stage emits v2, while older approved missions retain v1. Both share the ordered phase inventory.
+  requireThat(["ocelle-execution-contract/v1", "ocelle-execution-contract/v2"].includes(contract?.schema),
+    "unsupported execution contract schema; expected ocelle-execution-contract/v1 or /v2");
+  requireThat(Array.isArray(contract.tasks) &&
+    JSON.stringify(contract.tasks.map(t => ({id:t?.id,phase:t?.phase}))) === JSON.stringify(expectedTasks),
     "task inventory disagrees with the approved execution contract");
+  const needsArchitecture=architectureRequired(contract);
   if (bases[0]) {
     requireThat(sha(bases[0]), "invalid first phase base");
     const normalize = text => text.replace(/^(\s*- \[)[ xX](\] T\d+)/gm, "$1 $2");

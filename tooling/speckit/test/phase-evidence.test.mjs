@@ -72,22 +72,25 @@ test("blocking findings cannot coexist with an approved review",()=>{
   const e=receipt(); e.blocking=true;
   assert.ok(inspect(e).problems.includes("no current approval or operator acceptance"));
 });
-for(const marked of [false,true])test("native git fixture: evidence-only commits preserve approval; source changes invalidate it (architecture="+marked+")",()=>{
+for(const version of [1,2])for(const marked of [false,true])test("native git fixture: evidence-only commits preserve approval; source changes invalidate it (schema=v"+version+", architecture="+marked+")",()=>{
   const root=mkdtempSync(join(tmpdir(),"ocelle-phase-gate-"));
   const path="specs/001-fixture", review=path+"/reviews/phase-1";
   const cli=fileURLToPath(new URL("../bin/phase-evidence.mjs",import.meta.url));
   const git=(...args)=>execFileSync("git",args,{cwd:root,encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();
   const write=(name,body)=>{const file=join(root,name);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,body);};
   const commit=message=>{git("add",".");git("commit","-qm",message);return git("rev-parse","HEAD");};
-  const run=mode=>spawnSync(process.execPath,[cli,mode,path],{cwd:root,encoding:"utf8"});
+  const run=(mode,...args)=>spawnSync(process.execPath,[cli,mode,path,...args],{cwd:root,encoding:"utf8"});
   try {
     git("init","-q");git("config","user.name","Fixture");git("config","user.email","fixture@example.invalid");
     write(path+"/spec.md","# Spec\n");write(path+"/plan.md","# Plan\n");
     write(path+"/tasks.md","## Phase 1: Setup\n- [ ] T001 prove\n");
-    write(path+"/execution-contract.json",JSON.stringify({schema:"ocelle-execution-contract/v1",tasks:[{id:"T001",phase:1}],...(marked?{architectureReview:"required",assuranceTasks:[]}:{})}));
+    write(path+"/execution-contract.json",JSON.stringify({schema:"ocelle-execution-contract/v"+version,tasks:[{id:"T001",phase:1}],...(marked?{architectureReview:"required",assuranceTasks:[]}:{})}));
     if(marked){write(path+"/design-assurance.json","{}");write(path+"/contracts/probe-evidence/probe.txt","fixture");}
     write(".specify/extensions/story/story-config.yml",'plants_command: "plants"\n');
     const base=commit("design");
+    const admission=run("admit-phase","1");
+    assert.equal(admission.status,0,admission.stderr);
+    assert.deepEqual(JSON.parse(admission.stdout),{ready:true,phase:1});
     write(review+"/base.sha",base+"\n");write(path+"/tasks.md","## Phase 1: Setup\n- [X] T001 prove\n");
     write("src.txt","implementation\n");const head=commit("implementation");
     assert.equal(run("require-all").status,2);
@@ -114,5 +117,36 @@ for(const marked of [false,true])test("native git fixture: evidence-only commits
     assert.equal(run("require-all").status,2);
     write(path+"/tasks.md","## Phase 1: Setup\n- [X] T001 changed scope\n");commit("scope drift");
     assert.match(run("require-all").stderr,/approved design drift/);
+  } finally {rmSync(root,{recursive:true,force:true});}
+});
+
+test("native phase admission rejects unsupported schemas separately from mismatched task inventories",()=>{
+  const root=mkdtempSync(join(tmpdir(),"ocelle-phase-admission-"));
+  const path="specs/001-fixture";
+  const cli=fileURLToPath(new URL("../bin/phase-evidence.mjs",import.meta.url));
+  const git=(...args)=>execFileSync("git",args,{cwd:root,encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();
+  const cases=[
+    {contract:{schema:"ocelle-execution-contract/v3",tasks:[{id:"T001",phase:1}]},expected:/unsupported execution contract schema/},
+    {contract:null,expected:/unsupported execution contract schema/},
+    {contract:{tasks:[{id:"T001",phase:1}]},expected:/unsupported execution contract schema/},
+    ...[1,2].flatMap(version=>[
+      {contract:{schema:"ocelle-execution-contract/v"+version,tasks:[{id:"T002",phase:1}]},expected:/task inventory disagrees/},
+      {contract:{schema:"ocelle-execution-contract/v"+version,tasks:[{id:"T001",phase:2}]},expected:/task inventory disagrees/},
+      {contract:{schema:"ocelle-execution-contract/v"+version,tasks:[]},expected:/task inventory disagrees/},
+      {contract:{schema:"ocelle-execution-contract/v"+version,tasks:[null]},expected:/task inventory disagrees/},
+      {contract:{schema:"ocelle-execution-contract/v"+version},expected:/task inventory disagrees/},
+    ]),
+  ];
+  try {
+    git("init","-q");git("config","user.name","Fixture");git("config","user.email","fixture@example.invalid");
+    mkdirSync(join(root,path),{recursive:true});
+    writeFileSync(join(root,path,"tasks.md"),"## Phase 1: Setup\n- [ ] T001 prove\n");
+    for(const [index,{contract,expected}] of cases.entries()){
+      writeFileSync(join(root,path,"execution-contract.json"),JSON.stringify(contract));
+      git("add",".");git("commit","-qm","case "+index);
+      const result=spawnSync(process.execPath,[cli,"admit-phase",path,"1"],{cwd:root,encoding:"utf8"});
+      assert.equal(result.status,2,JSON.stringify(contract));
+      assert.match(result.stderr,expected,JSON.stringify(contract));
+    }
   } finally {rmSync(root,{recursive:true,force:true});}
 });
