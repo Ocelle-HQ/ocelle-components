@@ -11,6 +11,7 @@ equal today's:
 | (none) `.test.ts` | `elements` | browser/chromium (`vitest.config.ts:198-201`) | `test/*.test.ts` top-level |
 | `.entry.test.ts` | `elements` | browser/chromium (`vitest.config.ts:198-201`) | top-level `test/entry-*.test.ts` — 52 element-owned files in two families (9 `entry-ocelle-*`, 43 `entry-<short>`); variant suffixes kept (`ocelle-card-order.entry.test.ts`, `ocelle-card-order-reverse.entry.test.ts` — never collapsed, FR-006/FR-021; PLAN-FRESH-3-001); `entry-root.test.ts` stays (PLAN-TESTABILITY-1-002) |
 | `.touch.test.ts` | `elements-touch` | browser/chromium + `hasTouch` (`:217-222`) | `test/*.touch.test.ts` top-level |
+| `.touch.csp.test.ts` | `elements-browser` | node + Chromium on strict-CSP fixture pages (`:256-260`) — the elements-touch include does not match the compound name while `**/*.csp.test.ts` does, so routing silently preserves today's elements-browser; this row makes that normative (a map-faithful `.touch.test.ts` name would route to elements-touch ≠ today, FR-021) | `test/browser/*.touch.test.ts` — 2 scheduled moves: `tooltip.touch.csp.test.ts` (W5/T024), `data-table.touch.csp.test.ts` (W6/T027); the third (`harness.touch.test.ts`) stays (PLAN-FRESH-9-001) |
 | `.csp.test.ts` | `elements-browser` | node + Chromium on strict-CSP fixture pages (`:256-260`) | `test/browser/*.test.ts` |
 | `.node.test.ts` | `elements-node` | node (`:234`) | `test/node/*.test.ts` |
 | `.build.test.ts` | `elements-build` | node, serial (`:244-248`) | `test/build/*.test.ts` |
@@ -61,12 +62,25 @@ equal today's:
 ## Staying put
 
 `test/harness/`, shared browser suites (plants, frames, driver*, scrollbar, live-capture,
-link-subpixel, harness*), `commands*`, `exports`, `consumers`, `chromium`, `entry-root`,
+link-subpixel, harness*), the three staying-body-consuming browser suites
+overflow-region-block, overlay-entry-toggle and selection-icon-names (PLAN-FRESH-8-004),
+`commands*`, `exports`, `consumers`, `chromium`, `entry-root`,
 `in-process`, `live*`, `test/node/` + `test/build/` package-artifact tests, `scenarios/`
-**cross-component** bodies (button — button+metric+pill-tag×3+status-indicator; link —
-action-row+button+pill-tag), `fixtures/` shared pages. Single-owner scenario bodies do **not**
-stay: `scenarios/card.ts` (card tests only) and `scenarios/busy.ts` (button tests only)
-co-locate per FR-005's single-clear-owner test (PLAN-FRESH-3-004).
+bodies that are **not** single-owner (33 at the pin — corrected census 2026-12-29, round 7:
+tooltip is a mover, PLAN-FRESH-7-001; the 19 cross-component/multi-consumer element bodies —
+button (button+metric+pill-tag×3+status-indicator), link (action-row+button+pill-tag), board,
+section-header, status-indicator, pill-tag, data-table, drawer, dialog, form-input,
+form-select, form-twins, icon, lane, notice, notice-matrix, overflow-block, scroller,
+workflow-node — plus the 14 non-element scenario infrastructure files: driver,
+driver-additions, driver-commands, driver-recorders, harness, harness-scenarios,
+harness-status, layout (8 same-dir importers), probe, frames, consumers, slot,
+selection-icon-names, overlay-entry-toggle-witness),
+`fixtures/` shared pages. Single-owner scenario bodies (30 at the pin — full enumeration at
+research R-05/R-08) do **not** stay: they co-locate as body-qualified `<body>.scenarios.ts`
+per FR-005's single-clear-owner test — `scenarios/card.ts` (card tests only) → card's
+directory as `card.scenarios.ts` (W5) and `scenarios/busy.ts` (button tests only) → button's
+directory as `busy.scenarios.ts` (W4) are two of the 30 (PLAN-FRESH-3-004,
+PLAN-ARCHITECTURE-7-001).
 
 ## Reconciliation proof (R-09) — executable, not a bare plan diff
 
@@ -75,8 +89,12 @@ co-locate per FR-005's single-clear-owner test (PLAN-FRESH-3-004).
   (TestClassification rows keyed on full paths: file, owner, project, environment, target,
   suffix, scheduled move wave — three dual-basename touch pairs make basename keys ambiguous —
   plus a committed mission-added allowlist, e.g. W2's `flatten.test.ts`; PLAN-FRESH-2-002;
-  the inventory extends to the 63 `test/scenarios/` bodies with owner + target, and the join
-  covers those non-`.test.ts` relocations — PLAN-FRESH-3-004).
+  the inventory extends to the 63 `test/scenarios/` bodies with owner + target + each moving
+  body's own outgoing-specifier rewrites (corrected census 2026-12-29, round 7: 30 single-owner
+  movers per research R-05/R-08, 33 stays — see §Staying put); those non-`.test.ts`
+  relocations are reconciled **outside** the vitest plan join — tree existence of `file`/`target`
+  plus a move-set entry per scheduled body, the undiscovered rule applying to test rows only
+  (the carve-out below) — PLAN-FRESH-3-004, PLAN-FRESH-7-003/004, PLAN-ARCHITECTURE-8-001).
 - Reconciliation script: `packages/elements/scripts/check-test-inventory.ts` (no root
   `scripts/` dir exists; the elements package already owns `scripts/manifest.ts`), with a
   red-first unit test at `packages/elements/test/node/check-test-inventory.test.ts`.
@@ -92,9 +110,13 @@ co-locate per FR-005's single-clear-owner test (PLAN-FRESH-3-004).
      satisfied by a plan entry matching its `file` (move not yet scheduled) or its `target`
      (move scheduled for ≤ `<wave>`); **undiscovered**: a row whose `file` and `target` are
      both absent from the scoped plan exits 1; **extra plan entries** inside scope exit 1
-     unless on the committed mission-added allowlist; **per-wave strictness**: target-absence
-     applies only to rows scheduled for the current wave, later-wave rows are judged on
-     `file`.
+  unless on the committed mission-added allowlist; **per-wave strictness**: target-absence
+  applies only to rows scheduled for the current wave, later-wave rows are judged on `file`;
+  **scenario-body rows** (the 63 bodies) are reconciled **outside** the plan join — vitest
+  includes are `*.test.ts`-shaped, so a body can never match a plan `file`/`target` (project
+  n/a): a row is satisfied by tree existence of its `file` (move not yet scheduled) or of its
+  `target` at ≤ `<wave>` (move scheduled); every scheduled body must carry a move-set entry;
+  the undiscovered rule applies to test rows only (PLAN-ARCHITECTURE-8-001).
 - Every relocation maps to the same `(project, environment)`; the check contains no lost,
   duplicated, or re-environmented test.
 - Red condition: any unclassified file, any environment change, any undiscovered file, any
@@ -103,4 +125,5 @@ co-locate per FR-005's single-clear-owner test (PLAN-FRESH-3-004).
   against the committed inventory is the executable check. The semantics are pinned by the
   red-first unit test `packages/elements/test/node/check-test-inventory.test.ts` with the
   five cases PLAN-FRESH-2-002 names: lost file, re-environmented file, extra plan entry,
-  mission-added file, intermediate wave.
+  mission-added file, intermediate wave — plus a scenario-body row whose scheduled target is
+  absent from the move set (PLAN-ARCHITECTURE-8-001).

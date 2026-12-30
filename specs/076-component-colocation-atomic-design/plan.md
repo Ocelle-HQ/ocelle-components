@@ -135,7 +135,7 @@ packages/elements/
 │       │   ├── ocelle-<short>.entry.test.ts # entry tests (full-tag prefix, variant suffixes kept — PLAN-TESTABILITY-1-002, PLAN-FRESH-3-001)
 │       │   ├── <short>.touch.test.ts  # touch-environment variants (suffix-classified)
 │       │   ├── <short>.csp.test.ts    # strict-CSP browser variants
-│       │   ├── <short>.scenarios.ts   # scenario bodies (test-only; single-owner bodies co-locate — PLAN-FRESH-3-004)
+│       │   ├── <body>.scenarios.ts    # scenario bodies (test-only; single-owner bodies co-locate, body-qualified names — PLAN-FRESH-3-004, PLAN-ARCHITECTURE-7-001)
 │       │   └── fixtures/              # element-owned fixture pages/entries
 │       ├── molecules/<short>/…
 │       ├── organisms/<short>/…

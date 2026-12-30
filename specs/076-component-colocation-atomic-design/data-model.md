@@ -77,7 +77,7 @@ PLAN-FRESH-1-008).
 |---|---|
 | file | current path (261 `.test.ts` under `packages/elements` **plus the 63 `test/scenarios/` bodies** — PLAN-FRESH-3-004) |
 | owner | `element:<tag>` \| `shared-infra` \| `package-artifact` |
-| project | today's vitest project (`elements`, `elements-touch`, `elements-node`, `elements-build`, `elements-browser`, `elements-browser-file`) |
+| project | today's vitest project (`elements`, `elements-touch`, `elements-node`, `elements-build`, `elements-browser`, `elements-browser-file`) — `n/a` for scenario-body rows (reconciled outside the plan join) |
 | environment | browser/chromium, browser/touch, node, node+chromium-CSP, node+chromium-file |
 | target | co-located path + suffix after migration, or `stay` |
 | wave | scheduled move wave (`W4`..`W7`) or `stay` — drives the per-wave strictness of `check-test-inventory.ts <inventory> <plan> <wave>` (PLAN-FRESH-2-002) |
@@ -85,18 +85,26 @@ PLAN-FRESH-1-008).
 **Invariants (R-05/R-09)**: rows are keyed on **full paths** — three dual-basename touch pairs
 (`harness`, `data-table`, `tooltip`) exist at both top level and `test/browser/` and route to
 two projects each (PLAN-TESTABILITY-1-001); every file has exactly one row; `(project,
-environment)` after migration == today for every row; the entry suffix `.entry.test.ts` routes
+environment)` after migration == today for every test row (scenario-body rows carry project
+`n/a`); the entry suffix `.entry.test.ts` routes
 to `elements` unchanged (52 element-owned files in two naming families; `entry-root` stays);
 the post-move `globTestSpecifications` identity (`[project, file]`,
-`gates/bin/test-shards.ts:30-31`) joined against the committed inventory JSON is empty modulo
-the intended relocations, and every relocated file's project+environment is unchanged. Exact
+`gates/bin/test-shards.ts:30-31`) joined against the committed inventory's test rows shows only
+the intended relocations (scenario-body rows reconcile outside this join), and every relocated
+file's project+environment is unchanged. Exact
 join semantics (PLAN-FRESH-2-002, test-classification.md §Reconciliation): scope = the six
 elements projects; join key = `file` ∪ `target`; undiscovered rows and extra scoped plan
 entries (outside the committed mission-added allowlist) exit 1; target-absence strictness
 applies only to rows scheduled for the current wave. The inventory extends to the 63
-`test/scenarios/` bodies (owner via the single-clear-owner test + target: single-owner bodies
-co-locate — card→card, busy→button; cross-component bodies stay — button, link; PLAN-FRESH-3-004),
-and the join covers those non-`.test.ts` relocations.
+`test/scenarios/` bodies (owner via the single-clear-owner test + target: the 30 single-owner
+bodies co-locate as body-qualified `<body>.scenarios.ts` — corrected census 2026-12-29
+(round 7), enumerated at research R-05/R-08, W4:9/W5:17/W6:1/W7:3; the other 33 stay — 19
+cross-component/multi-consumer element bodies incl. button and link + 14 non-element scenario
+infrastructure files incl. layout; PLAN-FRESH-3-004, PLAN-FRESH-7-001/003,
+PLAN-ARCHITECTURE-7-001),
+and those relocations are reconciled **outside** the vitest plan join (tree existence of
+`file`/`target` + a move-set entry per scheduled body; the undiscovered rule applies to test
+rows only — PLAN-ARCHITECTURE-8-001).
 
 ## StoryIdentity
 

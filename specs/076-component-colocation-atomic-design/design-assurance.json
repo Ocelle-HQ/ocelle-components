@@ -452,7 +452,7 @@
           "baseline": "vitest.config.ts:61-65 wires commands.ts/live.ts as browser commands; shared bodies under test/scenarios/ and test/browser/fixtures/; element-owned files move with documented ownership",
           "source": "vitest.config.ts:61-65; packages/elements/test/commands.ts; packages/elements/test/live.ts",
           "decision": "preserve",
-          "decisionEvidence": "R-05/R-08/R-09: shared infrastructure stays under test/; the R-09 inventory assigns every one of the 261 files an owner (element:<tag> | shared-infra | package-artifact), plus every test/scenarios/ body (63) with owner + target — single-owner bodies co-locate (card→card, busy→button), cross-component bodies stay (button, link) — and the join covers those non-.test.ts relocations (PLAN-FRESH-3-004)",
+          "decisionEvidence": "R-05/R-08/R-09: shared infrastructure stays under test/; the R-09 inventory assigns every one of the 261 files an owner (element:<tag> | shared-infra | package-artifact), plus every test/scenarios/ body (63) with owner + target — single-owner bodies co-locate (card→card, busy→button), cross-component bodies stay (button, link) — and those non-.test.ts relocations are reconciled outside the vitest plan join: tree existence of file/target plus a move-set entry per scheduled body; the undiscovered rule applies to test rows only (PLAN-FRESH-3-004, PLAN-ARCHITECTURE-8-001)",
           "verification": "Shared suites run in unchanged projects; the inventory maps every file with no unclassified row."
         },
         {

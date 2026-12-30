@@ -1,0 +1,78 @@
+{
+  "schema": "review-findings/v1",
+  "reviewer": "architect-andy",
+  "complete": true,
+  "phase": "plan",
+  "round": 8,
+  "lens": "architecture",
+  "input_digest": "d6a7ca2d3f4e207642f0ef108af0ea506ca9cd7d3f43e8bf8bd07ca0dc140278",
+  "findings": [
+    {
+      "id": "PLAN-ARCHITECTURE-8-001",
+      "severity": 3,
+      "title": "The round-7-extended W1 inventory cannot pass the pinned reconciliation join: the 63 scenario-body rows can never appear in the *.test.ts plan output, so the 'undiscovered exits 1' rule fires on every row at W1 and every wave gate, while the 'join covers those non-.test.ts relocations' claim has no executable mechanism",
+      "evidence": [
+        {
+          "artifact": "contracts/test-classification.md §Reconciliation proof (as amended by 37ca9e97b): \"join key = inventory file ∪ target (full paths); a row is satisfied by a plan entry matching its file (move not yet scheduled) or its target (move scheduled for ≤ <wave>); undiscovered: a row whose file and target are both absent from the scoped plan exits 1\" and \"the join covers those non-.test.ts relocations — PLAN-FRESH-3-004, PLAN-FRESH-7-003/004\"; research.md R-09 carries the same coverage claim; data-model.md TestClassification: file field \"261 .test.ts under packages/elements plus the 63 test/scenarios/ bodies\", project field \"today's vitest project (elements, elements-touch, elements-node, elements-build, elements-browser, elements-browser-file)\", invariant \"(project, environment) after migration == today for every row\"; tasks.md T007: \"it passes joining the T002 inventory against the unmigrated tree's own plan output\"; T002: \"classify all 261 ... and the 63 scenario bodies\"."
+        },
+        {
+          "code": "Probe (this session, HEAD 35e35a5ef): gates/bin/test-shards.ts:30-32 identity is JSON.stringify([project, file]) over vitest specs, and every one of the 15 vitest.config.ts project includes is *.test.ts-shaped (:199 packages/elements/**/*.test.ts, :218 test/*.touch.test.ts, :236 test/node/**, :246 test/build/**, :258 test/browser/**, :270 test/browser-file/**, rest packages/tokens|styles|storybook|gates) — no include can match a .scenarios.ts body; independent repo-wide import scan reproduces the corrected census exactly (30 single-owner movers W4:9/W5:17/W6:1/W7:3, 33 stays) and all 63 bodies are test/scenarios/*.ts. Therefore every scenario row has both file and target absent from the scoped plan at W1 and at every wave: under the pinned rule the check exits 1 (T007 green and wave gates T022/T025/T028/T031/T034/T041 unsatisfiable); the only escape — giving rows a project outside the six values or excluding non-.test.ts rows from the join — is specified nowhere, contradicts the data-model project enumeration, and makes the coverage claim mechanically unverifiable."
+        },
+        {
+          "artifact": "reviews/plan/round-7/verify-1.md PLAN-FRESH-7-003 (resolved): \"the contract move set carries all 30 scenario-body moves (probe: 393 total moves, 30 from test/scenarios/, in the owning waves T020:9/T024:17/T027:1/T030:3 ...); design-evidence.mjs contract exits 0\" — the round-7 fix extended T002 and the move set but left the join semantics untouched; T006's five pinned red cases (lost file, re-environmented file, extra plan entry, mission-added file, intermediate wave — test-classification.md §Reconciliation) contain no scenario-row case. Round-3 verifies (round-3/verify-1.md, verify-2.md PLAN-FRESH-3-004) asserted the coverage claim (\"R-09/data-model/test-classification extend the join to the non-.test.ts relocations\") without exhibiting a mechanism."
+        },
+        {
+          "code": "execution-contract.json requirementProofs FR-006 negative: \"a duplicated scenario body appears as an extra scoped plan entry and fails reconciliation\" — scenario bodies can never be scoped plan entries (same false premise as the coverage claim); probe re-run this session: node tooling/speckit/bin/design-evidence.mjs contract exits 0 ({tasks:47, requirements:35, checkpoints:10})."
+        }
+      ],
+      "claim": "The mission's central mechanical proof — the per-wave R-09 reconciliation — is unsatisfiable as specified once the inventory extends to the scenario bodies the round-7 fix just extended. The TestClassification entity does not fit the 63 bodies (they have no 'today's vitest project'; consumers of a single-owner body span two projects on dual pairs — e.g. tooltip: elements + elements-browser), and the plan-based undiscovered rule fires on every one of them at W1 and every wave gate. An implementer following the contract literally either cannot reach T007 green / any wave gate green, or silently skips the rows outside the join — in which case the 30 relocations the round-7 fix hooked are the one move class the reconciliation does not actually check, and the 'join covers those non-.test.ts relocations' claim (R-09, test-classification, data-model, IMP-027, FR-006 negative) is false. The validator's completeness for the corrected census is therefore not established by any executable mechanism.",
+      "remedies": [
+        "Specify scenario-row handling in contracts/test-classification.md §Reconciliation, R-09, data-model.md and tasks T006/T007: e.g. rows whose file does not end in .test.ts are outside the plan join and instead reconciled against the contract move set / tree existence (file present pre-move, target present post-move for the scheduled wave), or carry an explicit out-of-scope marker with a separate existence check; state the project/environment value (or n/a) for such rows in the data model.",
+        "Add a scenario-row case to T006's red-first unit test (row satisfied pre-move; row undiscovered at a wave where the move did not happen) so the handling is pinned test-first.",
+        "Correct the FR-006 negative mechanism (a duplicated scenario body is caught by the inventory join key set / move set, not by 'extra scoped plan entries').",
+        "Technical contract fix only — the census, move set and wave hooks verified this session are unchanged; no operator decision required."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-8-002",
+      "severity": 2,
+      "title": "The moved bodies' own ?raw asset imports are a third undocumented same-wave rewrite class (brand-mark W4, personal-rail W7), and the cited typecheck backstop does not apply to it — vite/client's *?raw wildcard keeps a broken asset specifier green; only the wave's vitest run catches it",
+      "evidence": [
+        {
+          "code": "Probe (this session, HEAD 35e35a5ef): packages/elements/test/scenarios/brand-mark.ts:19-20 — /// <reference types=\"vite/client\" /> + import reference from \"../../../../specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg?raw\" (W4 mover per the corrected census and the contract move set T020); packages/elements/test/scenarios/personal-rail.ts:35-37 — same reference + import readmeText from \"../../README.md?raw\" (W7 mover, T030); packages/elements/test/personal-rail.test.ts:7 — import railItems from \"./browser/fixtures/rail-items.css?raw\" (W7 co-located test); node_modules/vite/client.d.ts:249 declare module '*?raw' (ambient wildcard matches any ?raw specifier text regardless of path resolution); tsconfig.base.json types: [\"node\"], root tsconfig include [\"**/*.ts\"] — the only repo d.ts is gates/types/pngjs.d.ts, so the wildcard is the sole typing. Depth math: from src/components/atoms/brand-mark/ the brand-mark specifier resolves under packages/ (4 levels up), not the repo root (needs 5); from src/components/templates/personal-rail/ the personal-rail specifier resolves inside src/components (needs 4 levels up to packages/elements)."
+        },
+        {
+          "artifact": "research.md R-05 collateral (as amended by 37ca9e97b): \"moved scenario bodies' own outgoing specifiers break on the move — same-wave rewrite obligation (PLAN-FRESH-7-004): test-local infrastructure imports — busy.ts:41-45 ... icon-set.ts:12-16 ...; and the tokens/test class: 8 bodies actually import ../../../tokens/test/expected.ts ... of which 3 move\" — two classes named, completeness implied; tasks.md T002: \"the scenario-body rows also record each moving body's own outgoing-specifier rewrites (test-local infrastructure + tokens/test table — R-05 collateral)\"; reviews/plan/gate-decisions.md correction note names the same two classes (\"verified direct importers: 3 movers ...\"); grep this session: no mission artifact (research.md, tasks.md, contracts/, data-model.md, gate-decisions.md, plan.md, quickstart.md) mentions ?raw, specs/005 or ocelle-docs-logo."
+        },
+        {
+          "code": "The round-7 backstop claim — \"R-09's [project, file] join is blind to specifier breakage and the wave typecheck catches it\" (gate-decisions correction note; R-05 collateral) — holds for the tokens/test class (a plain relative .ts import: TS2307 on a broken path) but not for ?raw specifiers: the file's own vite/client reference travels with the file and the ambient wildcard matches the specifier text even when the path resolves nowhere, so gate:typecheck (gates/bin/typecheck.ts: tsc -p tsconfig.json --noEmit) stays green on an unrewritten asset import; detection is the wave's vitest run (vite's raw loader reads the real path) — both bodies are imported by element tests (test/brand-mark.test.ts + test/browser/brand-mark.test.ts; test/personal-rail.test.ts) that run in the wave's focused gates and CI, so the wave still goes red before merge."
+        }
+      ],
+      "claim": "The round-7 fix documented \"both undocumented rewrite classes\" of moved bodies' outgoing specifiers as complete; a third class exists — the two movers' own ?raw asset imports (brand-mark.ts:20 cross-spec SVG, W4; personal-rail.ts:37 README.md, W7; plus the W7 co-located test's fixture ?raw import, which rides the documented fixture-move class). These break on the move (depth +2), are not enumerated in R-05's class list, T002's recording parenthetical, or the gate-decisions note, and are not caught by the cited typecheck backstop (the *?raw wildcard swallows the wrong path). The W1 inventory row written under the two-class reading silently omits these rewrites, and the plan's stated detection point for the class is wrong — an enumeration and backstop-accuracy gap, not an escape path (the wave's tests still catch it pre-merge).",
+      "remedies": [
+        "Add the asset class to R-05 collateral and T002's parenthetical: brand-mark.ts:20 → ../../../../../specs/005-icons-brand-mark/sources/ocelle-docs-logo.reference.svg?raw (W4) and personal-rail.ts:37 → ../../../../README.md?raw (W7), same-wave rewrites.",
+        "State the detection point honestly: broken ?raw specifiers stay typecheck-green (vite/client *?raw wildcard); the wave's vitest run is the detection."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-8-003",
+      "severity": 2,
+      "title": "The eslint.test.config.ts extension that keeps test-lint coverage of co-located scenarios/fixtures has no owning task and is absent from R-08's wave bullets — from W4 (the first wave relocating scenario bodies and fixtures) the co-located files silently escape the test-lint files glob with no gate failing",
+      "evidence": [
+        {
+          "artifact": "research.md R-05 collateral: \"eslint.test.config.ts:20 files extended with **/*.scenarios.ts and packages/elements/src/components/**/fixtures/**/*.ts so co-located test-only helpers keep test-lint coverage (strengthening, not weakening — today they would escape via neither **/test/** nor *.test.ts)\"; contracts/test-classification.md §Glob changes (same-wave-as-moves-they-govern): \"eslint.test.config.ts:20 files gain **/*.scenarios.ts and packages/elements/src/components/**/fixtures/**/*.ts\"; R-08 W4..W7 same-wave update list: \"update vitest globs, measuredSeconds keys, global-setup/serve paths, root barrel re-export paths, manifest mapping coverage — same wave\" — no eslint; tasks.md T020 green same-wave list (verbatim, line 53): \"update vitest globs, measuredSeconds keys, global-setup/serve paths, root-barrel re-exports and the manifest mapping coverage pins ... in the same wave\" — no eslint."
+        },
+        {
+          "code": "Probe (this session): eslint.test.config.ts files glob is [\"**/*.test.ts\", \"**/*.spec.ts\", \"**/test/**/*.ts\", \"**/*.stories.ts\"] — a co-located src/components/<layer>/<short>/<body>.scenarios.ts matches none of them; grep -c 'eslint|test-lint' tasks.md = 0 (no task of 47 mentions either); R-05 mutation bullet: \"W4 already relocated fixtures whose mutants stay covered via their mutation-covered consumers\" and the corrected census moves 9 scenario bodies in W4 — W4 is the first relocation wave for both classes; the loss is silent (lint passes; the files simply do not match)."
+        },
+        {
+          "artifact": "Contrast with the round-7 fix's own hooking standard (reviews/plan/gate-decisions.md correction note; round-7/verify-1.md PLAN-FRESH-7-004): the rewrite classes were made same-wave obligations \"in research R-05 collateral ..., R-08 wave text, tasks T020/T024 bodies, test-classification §Reconciliation and R-09 inventory rows, and the gate-decisions note\" — the eslint extension has hooks in R-05 collateral and test-classification §Glob changes only; the execution instrument (tasks.md, \"exact repository-relative paths in every description\") and R-08's normative wave list never name it."
+        }
+      ],
+      "claim": "The extension is a W4 same-wave obligation — after W4 every relocated scenario body and fixture sits outside the test-lint files glob, so test-lint coverage of the moved test estate is silently lost from W4 onward unless the glob is extended in that wave. Because tasks.md is the execution checklist and no task (red or green) names eslint.test.config.ts, an implementer following tasks literally never extends it; no gate detects the loss (lint simply stops seeing the files), so the mission weakens test-lint exactly where R-05/test-classification say it must not (\"strengthening, not weakening\"), with no red anywhere — the silent-degradation class the mission's evidence rules exist to prevent.",
+      "remedies": [
+        "Hook the extension into W4 execution: add eslint.test.config.ts (both patterns) to T020's same-wave update list and to R-08's W4..W7 wave bullets (or state W1 config-first if preferred); record that this item has no gate detection — the explicit owner is the only enforcement."
+      ]
+    }
+  ]
+}

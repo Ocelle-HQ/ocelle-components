@@ -14,7 +14,7 @@ packages/elements/src/
     ├── <helper>.ts           # private modules (single-importer, R-07)
     ├── <short>.test.ts       # co-located tests (suffix = environment, test-classification.md)
     ├── ocelle-<short>.entry.test.ts # entry tests (full-tag prefix; variant suffixes kept — card owns three, PLAN-FRESH-3-001)
-    ├── <short>.scenarios.ts  # scenario bodies (test-only; single-owner bodies co-locate — PLAN-FRESH-3-004)
+    ├── <body>.scenarios.ts   # scenario bodies (test-only; single-owner bodies co-locate, body-qualified names — PLAN-FRESH-3-004, PLAN-ARCHITECTURE-7-001)
     └── fixtures/             # element-owned fixture pages/entries
 ```
 
@@ -42,8 +42,18 @@ packages/elements/src/
   **variant suffixes kept**: the card tag owns three distinct definition-order suites →
   `ocelle-card.entry.test.ts`, `ocelle-card-order.entry.test.ts`,
   `ocelle-card-order-reverse.entry.test.ts` (never collapsed — FR-006/FR-021;
-  PLAN-FRESH-3-001). Single-owner `test/scenarios/` bodies co-locate as `<short>.scenarios.ts`
-  (card→card, busy→button); cross-component bodies (button, link) stay (PLAN-FRESH-3-004).
+  PLAN-FRESH-3-001). Single-owner `test/scenarios/` bodies co-locate as body-qualified
+  `<body>.scenarios.ts` (30 at the pin — corrected census 2026-12-29, round 7: +tooltip,
+  PLAN-FRESH-7-001; full enumeration at research R-05/R-08; card→card.scenarios.ts and
+  busy→busy.scenarios.ts in button's directory are two of them; dual-owner bodies keep
+  distinct qualified targets — workflow-node-inspection/-navigation, row-states,
+  pill-tag-interactive/-truncation, PLAN-ARCHITECTURE-7-001); the other 33 bodies stay —
+  19 cross-component/multi-consumer element bodies (button, link, board, section-header,
+  status-indicator, pill-tag, data-table, drawer, dialog, form-input, form-select,
+  form-twins, icon, lane, notice, notice-matrix, overflow-block, scroller, workflow-node) +
+  14 non-element scenario infrastructure files (driver, driver-additions, driver-commands,
+  driver-recorders, harness, harness-scenarios, harness-status, layout, probe, frames,
+  consumers, slot, selection-icon-names, overlay-entry-toggle-witness) (PLAN-FRESH-3-004).
 - Styles files: every styled element (52 of 53 — `ocelle-form-input.ts` carries no `css`
   literal and gets no styles file) has `ocelle-<short>.styles.ts` beside it (FR-004),
   exporting exactly the declarations that move (pill-tag: additionally `interactiveStyles` +

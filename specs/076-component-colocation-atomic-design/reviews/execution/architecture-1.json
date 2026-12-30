@@ -1,0 +1,74 @@
+{
+  "schema": "ocelle-architecture-review/v1",
+  "reviewer": "architect-andy",
+  "complete": true,
+  "stage": "execution",
+  "round": 1,
+  "head": "bfcc8dc470a324e177e96c2042b515694d5f067d",
+  "input_digest": "abad94e7df8e05ef9f4633682f4fcd7b3385d0499977e09d017d187220b721dc",
+  "topics": [
+    {
+      "id": "boundaries",
+      "assessment": "checked",
+      "evidence": "Independently reconstructed the layer/private/shared split from the pinned tree and matched it to the design: 91 flat src files (53 ocelle-*.ts + 38 shared incl. index.ts/browser.ts) confirmed by listing; R-01 layer table (19 atoms / 21 molecules / 7 organisms / 6 templates = 53) matches the move waves (T020=19, T024=21, T027=7, T030=6 element moves, EXACT MATCH against src/ocelle-*.ts); R-07 shared-vs-private confirmed — 22 multi-importer modules move in T033 (src/shared/<n>.ts) and 14 single-importer helpers move into their component dir (button-description/spinner/rosette/link-target→W4, anchored-popover-placement/tooltip-description→W5, lane-count/list-detail-measure/workflow-canvas-{edit,graph,navigation,types,viewport}→W6, shell-compact-sections→W7); the single documented sharedBoundary overlay→ocelle-icon is a real element-module side-effect edge at packages/elements/src/overlay.ts:14 (import \"./ocelle-icon.ts\"), overlay.ts sits at src/ not src/shared/ as PLAN-ARCHITECTURE-2-004 states. Barrel/publicExports boundary (contracts/component-layout.md §Barrel contract; architecture.json placements per data-model.md) is decidable against the registry. No boundary defect found."
+    },
+    {
+      "id": "compatibility",
+      "assessment": "checked",
+      "evidence": "Public-surface preservation anchors verified at the pin: packages/elements/package.json:6-63 exports map (root + 53 ./ocelle-<short>.js + ./browser.js + ./custom-elements.json), src/index.ts:13-84 (53 class + type exports), src/browser.ts:4; manifest byte-identity contract (contracts/manifest-mapping.md; scripts/manifest.ts:46 element regex, :114-121 shippedPath, :124-128 sourcePath, :297 readdirSync, :314-316 isElementModule, :398 throw) and gates/bin/manifest.ts:100-117; story identity chain (storybook/.storybook/main.ts:15 flat glob, 904 baselines confirmed by listing, story IDs = slug(title)--slug(name) per contracts/storybook-identity.md). FR-014/FR-015/FR-016/FR-020 design is sound (staging-flatten keeps dist byte-identical; P-1/P-3 receipts under contracts/probe-evidence/). One proof-citation defect on the preservation requirements is filed as ARCH-003 (compatibility topic)."
+    },
+    {
+      "id": "sequencing",
+      "assessment": "checked",
+      "evidence": "Walked the wave DAG (W1→W9, tasks.md §Dependencies; execution-contract.json tasks[].dependsOn/requires/establishes + 10 checkpoints). Phase order and red→green pairs (T019→T020, T023→T024, T026→T027, T029→T030, T038→T039) are serial and write-disjoint (verified: no same-phase write overlap). Two sequencing/ownership defects found: ARCH-001 (mandatory same-wave config writes unowned) and ARCH-002 (red/green invalidation-write ownership contradiction producing a module-resolution-broken intermediate commit). Mechanical contract check `node tooling/speckit/bin/design-evidence.mjs contract` exits 0 (tasks:47, requirements:35, checkpoints:10, assurance mapped:45) — a green mechanical check does not establish write-scope completeness, per design-contract.md."
+    },
+    {
+      "id": "graph-and-inventory",
+      "assessment": "checked",
+      "evidence": "Move inventory reconciled both directions against the tracked tree: every move `from` exists at the pin (T020=77, T024=128, T027=55, T030=38, T033=22, T035=45; all from-paths present); every move `from`/`to` is covered by the same task's `writes` (jq check: zero uncovered moves); all 53 element sources are moved across W4..W7 with no leftover and no double-move; all 22 shared modules move in T033; all 45 element-owned stories move in T035; 41 element-owned browser fixtures move to component fixtures/ dirs. Basename uniqueness over the staged/shipped set (INV-009) is consistent with the flat dist contract. Inventory is complete in both directions; no unresolved edge or stale identity found."
+    },
+    {
+      "id": "enforcement",
+      "assessment": "checked",
+      "evidence": "Architecture-gate enforcement design verified against the tree: gates/gates.json holds 18 gates (jq length); registration six places (contracts/architecture-gate.md §Registration) with places 1-4 mechanically enforced (gates/lib/registry.ts:22-46 fr020 list, ci-checks-contract.ts checkCiContract) and places 5-6 unenforced (plants-robustness.test.ts:186 count pin {others:16, plants:39} confirmed; root package.json gate:architecture script); fail/pass/error plant categories incl. the module-graph-scope exclusion pass case and the sharedBoundaries seed case; red-first gates/test/architecture.test.ts (Principle VIII). R-09 executable reconciliation (check-test-inventory.ts join semantics, PLAN-FRESH-2-002) is pinned by a red-first unit test. Enforcement mechanism is sound; the gap is ownership of the config files it depends on (ARCH-001), not the gate design."
+    },
+    {
+      "id": "integration",
+      "assessment": "checked",
+      "evidence": "Build/packaging/toolchain integration verified at the pin: staging-flatten mechanism (contracts/build-mechanism.md §Pipeline; tsconfig.build.json rootDir=staging/outDir=dist; .staging/ gitignored; P-1 round-3 receipt exercises both post-migration shared→component rewrite forms), manifest recursive discovery + basename mapping (contracts/manifest-mapping.md), CI shard count `node gates/bin/test-shards.ts plan … 6` at .github/workflows/ci.yml:58, pinned toolchain (TS 6.0.3, pnpm 12.16.1, Node 26.13.0, Vitest 5.0.5, Storybook 10.6.5) and the single operator-fork devDependency (@storybook/html-vite 10.6.5, PLAN-A11Y-SECURITY-1-001(a), T036 + affected-manifests shape PLAN-FRESH-2-007). No integration defect found beyond the unowned config writes in ARCH-001."
+    }
+  ],
+  "findings": [
+    {
+      "id": "ARCH-001",
+      "severity": "note",
+      "impact": "MEDIUM",
+      "mandatory": true,
+      "obligation": "tooling/speckit/design-contract.md (execution contract): \"Declare write paths literally (no wildcards)\" and \"another task's writes cannot substitute for either endpoint\"; tooling/speckit/design-assurance.md: \"assign fixture/gate path updates in the same migration wave as the changes which invalidate them\"; contracts/test-classification.md §Glob changes (same-wave include/exclude edits); research.md R-05 routing map and same-wave collateral; design-assurance.json IMP-016.",
+      "route": "remediate",
+      "claim": "The execution contract assigns no task's literal write scope to vitest.config.ts or eslint.test.config.ts, although the approved design mandates same-wave updates to both. (a) vitest.config.ts: without the elements-project exclude additions and the elements-touch/elements-browser include additions, co-located `<short>.touch.test.ts` and `<short>.csp.test.ts` are discovered by the recursive `elements` project (include packages/elements/**/*.test.ts, vitest.config.ts:199; its only touch exclude is top-level packages/elements/test/*.touch.test.ts at :200) instead of elements-touch/elements-browser, changing (project, environment) and failing the R-09 reconciliation at the wave gate. (b) eslint.test.config.ts: without extending files with **/*.scenarios.ts and packages/elements/src/components/**/fixtures/**/*.ts, co-located test-only helpers escape test-lint (they match neither **/test/** nor *.test.ts), a silent coverage narrowing against FR-022. tasks.md T020 schedules \"update vitest globs … in the same wave\" and Dependencies lists \"globs\", but the machine-checked contract omits both files from every writes list.",
+      "evidence": "execution-contract.json: jq over all task writes returns 0 entries matching vitest.config or eslint.test.config; T019/T020/T023/T024/T026/T029 writes lists contain neither file. vitest.config.ts:198-201 (elements recursive include + top-level-only touch exclude), :216-219 (elements-touch top-level include), :255-261 (elements-browser test/browser include). eslint.test.config.ts:20 (files: **/*.test.ts, **/*.spec.ts, **/test/**/*.ts, **/*.stories.ts). test-classification.md §Glob changes specifies the exact elements exclude additions and elements-touch/elements-browser include additions. Fixture/test relocation is real: 41 element-owned fixtures and the dual-basename touch pairs (harness, data-table, tooltip) move in W4..W7.",
+      "remedy": "Add vitest.config.ts to the write scope of the waves that first relocate suffixed co-located tests (csp class: W4/T020; touch class: W5/T024 and W6/T027) and eslint.test.config.ts to W4/T020, carrying exactly the include/exclude edits contracts/test-classification.md §Glob changes specifies, so each affected wave owns the config update that keeps routing and test-lint coverage correct."
+    },
+    {
+      "id": "ARCH-002",
+      "severity": "note",
+      "impact": "MEDIUM",
+      "mandatory": false,
+      "route": "remediate",
+      "claim": "The red tasks T019/T023/T026/T029 are labeled \"Red (tests only)\" but their literal write scopes include production source packages/elements/src/index.ts (root-barrel re-export rewrite ./ocelle-<short>.ts → ./components/<layer>/<short>/index.ts), gates/lib/test-evidence.ts and packages/elements/test/browser/global-setup.ts, while the green move tasks T020/T024/T027/T030 omit src/index.ts entirely. tasks.md §Dependencies states \"Move-wave green tasks rewrite every invalidated expectation in the same wave (globs, measuredSeconds keys, serve paths, root barrel re-exports, manifest coverage, importer specifiers)\" — the opposite ownership. Under the contract's literal scope the red commit rewrites the root barrel to re-export from component barrels that do not exist until the green commit, so at the red commit the package root barrel and every consumer (entry-root test, test/build/build.test.ts root-index assertions, gate:typecheck) fail module resolution; the green task then creates the barrels. T019's \"manifest mapping coverage\" item also has no corresponding write in any task.",
+      "evidence": "execution-contract.json: T019/T023/T026/T029 writes = [gates/lib/test-evidence.ts, packages/elements/test/browser/global-setup.ts, packages/elements/src/index.ts]; T020/T024/T027/T030 writes exclude packages/elements/src/index.ts (jq select returns none). tasks.md:52 (T019 \"Red (tests only): update the expectations the move invalidates — … root-barrel re-export paths (packages/elements/src/index.ts …)\"); tasks.md:129 (Dependencies: green tasks rewrite root barrel re-exports). packages/elements/src/index.ts:14-18 currently re-exports ./ocelle-<short>.ts, so the red rewrite dangles until the barrels exist.",
+      "remedy": "Reconcile the artifacts so the root barrel is resolvable at every commit that merges: either move the src/index.ts (and test-evidence.ts / global-setup.ts) invalidation writes into the green move tasks and keep the red tasks test-only, or correct tasks.md §Dependencies and the \"tests only\" label to match the contract's red-ownership and name the task that creates the barrels as the one that must land the re-export rewrite in the same wave. Either way, also give T019's \"manifest mapping coverage\" item an owning write or drop it from the task text."
+    },
+    {
+      "id": "ARCH-003",
+      "severity": "note",
+      "impact": "MEDIUM",
+      "mandatory": false,
+      "route": "remediate",
+      "claim": "The requirementProofs rows for FR-013 (no new npm packages / release boundary) and FR-019 (@ocelle/tokens and @ocelle/styles untouched) name owner/verify tasks whose scoped text does not schedule the described check. FR-019's positive control cites a \"(T043 check)\" that is absent from T043's text (T043 covers rebuilt staged-dist, manifest bytes, story IDs, test environments — not a packages/tokens|styles diff), and its owner T011 (build-mechanism green) is unrelated to tokens/styles; FR-013's \"The mission PR adds no packages/* directory\" is likewise unscheduled by verify=T042 (full CI). The nearest scheduled diff-scope check is T046's general \"the draft PR … contains only this mission's changes\", and IMP-026's verification (\"No diff under packages/tokens or packages/styles in the mission PR\"), so the preservation is reachable — but the proof rows' evidence scope points at checks that do not exist where cited, which is not the \"exact evidence scope\" design-contract.md requires and risks a reviewer trusting a mis-cited control.",
+      "evidence": "execution-contract.json requirementProofs: FR-013 owner=T020 verify=T042 positive=\"The mission PR adds no packages/* directory; CI green proves the single-package surface\"; FR-019 owner=T011 verify=T042 positive=\"The mission PR diff contains no packages/tokens or packages/styles paths (T043 check)\". tasks.md:106 (T043 text — no tokens/styles diff check); T042/T046 text schedule no packages/* or tokens/styles diff check beyond T046's general branch-hygiene scope; design-assurance.json IMP-026 verification is the real tokens/styles diff proof.",
+      "remedy": "Re-point the FR-013/FR-019 requirementProofs at the task that actually performs the diff-scope check (T046 branch hygiene / the IMP-026 PR-diff verification), correct the FR-019 owner away from T011, and remove or replace the dangling \"(T043 check)\" citation so each preservation control names a real, scheduled, falsifiable check."
+    }
+  ]
+}

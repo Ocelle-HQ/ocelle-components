@@ -262,6 +262,7 @@ is added to `vitest.config.ts` in the **same wave** as the moves it governs:
 | `<short>.test.ts` | `elements` (include already recursive `packages/elements/**/*.test.ts`, `vitest.config.ts:199`) | today's top-level `test/*.test.ts` (browser/chromium) |
 | `ocelle-<short>.entry.test.ts` | `elements` (include already recursive; `elementExcluded` (`:132-134`) excludes `test/node/**`, `test/build/**`, `test/browser/**`, `test/browser-file/**` and the top-level touch exclusion is the elements project's own extra exclude entry (`:200`) — the co-located suffix is in neither list, so it is not excluded; PLAN-FRESH-2-006) | today's top-level `test/entry-*.test.ts` (browser/chromium) — 52 element-owned files, two families (9 `entry-ocelle-*`, 43 `entry-<short>`); variant suffixes kept (card owns three — PLAN-FRESH-3-001); `entry-root.test.ts` stays (PLAN-TESTABILITY-1-002) |
 | `<short>.touch.test.ts` | `elements-touch` (include extended to `packages/elements/src/components/**/*.touch.test.ts`; `elements` exclude extended the same way) | today's top-level `*.touch.test.ts` |
+| `<short>.touch.csp.test.ts` | `elements-browser` (the elements-touch include does not match the compound name while `**/*.csp.test.ts` does — routing silently preserves today's environment; the row makes that normative, PLAN-FRESH-9-001) | today's `test/browser/*.touch.test.ts` — 2 scheduled moves (`tooltip.touch.csp.test.ts` W5/T024, `data-table.touch.csp.test.ts` W6/T027); `harness.touch.test.ts` stays |
 | `<short>.csp.test.ts` | `elements-browser` (include extended to component dirs) | today's `test/browser/*.test.ts` |
 | `<short>.node.test.ts` | `elements-node` (include extended) | today's `test/node/*.test.ts` |
 | `<short>.build.test.ts` | `elements-build` (include extended) | today's `test/build/*.test.ts` |
@@ -277,18 +278,37 @@ inventory and every reconciliation key on **full paths**, never basenames (the e
 is no `harness.touch.test.ts`" claim was false). The extended globs add component-dir patterns
 to the **includes** only; the excludes stay as they are — `elementExcluded` does match `test/`
 subdirectories, and the routing preservation rides on the directory-shaped includes, not on
-the excludes (PLAN-FRESH-2-006) — so both routings stay exactly as they are. This is an
+the excludes (PLAN-FRESH-2-006) — so both routings stay exactly as they are. The two
+`test/browser/*.touch.test.ts` moves (tooltip W5, data-table W6) carry the compound
+`.touch.csp.test.ts` suffix: the elements-touch include does not match the compound name while
+`**/*.csp.test.ts` does, so routing silently preserves elements-browser — the suffix-map row
+makes that normative, and a map-faithful `.touch.test.ts` name would route to elements-touch ≠
+today (FR-021) (PLAN-FRESH-9-001). This is an
 inventory-verified invariant (R-09), not an assumption.
 
 **Shared-infrastructure tests stay** under `test/` (harness/, shared browser suites: plants,
 frames, driver, scrollbar, live-capture, link-subpixel; commands; exports; consumers;
 chromium; entry-root; in-process; live*). Package-artifact tests (`test/node/`, `test/build/`)
 stay. Element-owned ones move; the inventory task (R-09) assigns every one of the 261 files
-plus every `test/scenarios/` body (63, verified at the pin): single-owner bodies co-locate
-(`scenarios/card.ts` → card's directory — consumed only by card tests; `scenarios/busy.ts` →
-button's directory — button tests only; the FR-005 single-clear-owner test), cross-component
-bodies stay (`scenarios/button.ts` — button+metric+pill-tag×3+status-indicator;
-`scenarios/link.ts` — action-row+button+pill-tag; PLAN-FRESH-3-004).
+plus every `test/scenarios/` body (63, verified at the pin): single-owner bodies co-locate as
+body-qualified `<body>.scenarios.ts` in the owner's directory (PLAN-ARCHITECTURE-7-001; the
+FR-005 single-clear-owner test — **30 at the pin**, corrected census 2026-12-29, round 7:
+tooltip is a mover — all 7 of its importers are tooltip-element tests, PLAN-FRESH-7-001;
+repo-wide scan of both `scenarios/<b>.ts` and same-dir `./<b>.ts` import patterns;
+W4 — brand-mark, busy→button, empty-state, icon-set→icon, metric, ocelle-link→link,
+progress, workflow-node-inspection→workflow-node, workflow-node-navigation→workflow-node;
+W5 — action-row, card, code-block, copy-field, disclosure, event-timeline, evidence-chain,
+facts, form-select-initial-submission→form-select, form-textarea, listbox,
+pill-tag-interactive→pill-tag, pill-tag-truncation→pill-tag, row-states→action-row,
+segmented-choice, tabs, tooltip; W6 — list-detail; W7 — context-sidebar, page-header,
+personal-rail), and the other 33 bodies stay: 19 cross-component/multi-consumer element
+bodies (`scenarios/button.ts` — button+metric+pill-tag×3+status-indicator; `scenarios/link.ts`
+— action-row+button+pill-tag; plus board, section-header, status-indicator, pill-tag,
+data-table, drawer, dialog, form-input, form-select, form-twins, icon, lane, notice,
+notice-matrix, overflow-block, scroller, workflow-node) + 14 non-element scenario
+infrastructure files (driver, driver-additions, driver-commands, driver-recorders, harness,
+harness-scenarios, harness-status, layout — 8 same-dir importers, probe, frames, consumers,
+slot, selection-icon-names, overlay-entry-toggle-witness); PLAN-FRESH-3-004.
 Entry tests are element-owned and move as `ocelle-<short>.entry.test.ts` with **variant
 suffixes kept** (52 files: 9 `entry-ocelle-*` + 43 `entry-<short>`; the `card` tag owns three
 distinct definition-order suites — `entry-card`, `entry-card-order`, `entry-card-order-reverse`
@@ -323,10 +343,60 @@ package-artifact and stays; `step-indicator`, `workflow-canvas`, `workflow-node`
   `entry-card-order-reverse`, `section-header-connect`, `step-indicator` (all exact two-level)
   — and 6 sit outside it (`browser/serve.ts`, `browser-file/link-file.test.ts`,
   `scenarios/code-block.ts`, `scenarios/empty-state.ts`, `scenarios/facts.ts`,
-  `scenarios/progress.ts`). Moving files change depth by +3 levels (test/ →
-  `src/components/<layer>/<short>/`), so `../../tokens/src/` becomes
-  `../../../../../tokens/src/`; the W1 inventory splits this class by owner and each moving
-  wave rewrites its movers' specifiers (and surviving importers') in the same wave;
+  `scenarios/progress.ts`). Moving files change depth by their **directory-depth delta** —
+  test/-level importers shift **+3** levels (2→5), the scenario-body importers
+  (`scenarios/code-block.ts`, `scenarios/empty-state.ts`, `scenarios/facts.ts`,
+  `scenarios/progress.ts` — all movers, W5/W4/W5/W4) **and**
+  `test/browser-file/link-file.test.ts` (T020 mover) shift **+2** (3→5) — so every
+  specifier in the class lands at the same five-level `../../../../../tokens/src/` form; the
+  rule is the depth delta, never a flat "+3" (PLAN-FRESH-8-003, PLAN-FRESH-9-002); the W1
+  inventory splits this class by owner and each moving wave rewrites its movers' specifiers
+  (and surviving importers') in the same wave;
+- moved files' **own outgoing specifiers** break on the move — same-wave rewrite
+  obligation (PLAN-FRESH-7-004), covering the 30 scenario bodies **and the 189 moved
+  `.test.ts` rows** (140 top-level + 48 browser + 1 browser-file; own-import edges to staying
+  test-local infrastructure: serve 95, in-process 69, driver 55, commands 3, layout-wait 3 —
+  PLAN-FRESH-9-003/ARCHITECTURE-9-001): test-local infrastructure imports — `busy.ts:41-45`
+  (`./icon.ts`, `./button.ts`, `./link.ts`, `./driver.ts`, all stay) and `icon-set.ts:12-16`
+  (`../icons-expected.ts`, `../pixels.ts`, `./driver.ts`, `./icon.ts`) — become
+  `../../../../test/...` forms from `src/components/<layer>/<short>/`; and the **tokens/test
+  class**: 8 bodies actually import `../../../tokens/test/expected.ts` (a bare `grep -l
+  tokens/test` returns 28 — the extras mention the table in comments only; verified
+  importers: `consumers`, `form-input`, `icon`, `metric`, `notice`, `pill-tag-interactive`,
+  `pill-tag-truncation`, `pill-tag`), of which **3 move** (`metric.ts:29`,
+  `pill-tag-interactive.ts`, `pill-tag-truncation.ts` — the round-7 lens figure of 17 counted
+  comment mentions; its own example `scenarios/icon.ts:20` is a staying body). The depth
+  shift for scenario files is +2 levels (3-level specifier → 5-level from
+  `src/components/<layer>/<short>/`), so `../../../tokens/test/expected.ts` becomes
+  `../../../../../tokens/test/expected.ts` — not the +3 stated for test/-level files;
+  R-09's `[project, file]` join is blind to specifier breakage — the wave gate catches it:
+  `pnpm run gate:typecheck` runs the **root** tsconfig (`gates/bin/typecheck.ts:15-16` →
+  `tsc -p tsconfig.json`, `include **/*.ts`) which already contains all 63 bodies at the pin
+  (`--listFiles`=63, exit 0), and the mechanism is root-project **TS2307** on the broken
+  relative specifier — the elements project (`rootDir=src`, `include=["src"]`) is run by no
+  gate after W2 (the build uses `tsconfig.build.json`) and a depth-exact replica errors
+  TS6059 on the documented `../../../../test/...` form (PLAN-FRESH-8-001); the W1 inventory
+  records each moving body's outgoing rewrites in its scenario-body row and each moved test
+  row's own infrastructure imports in its row; moved test rows' own imports break the same
+  way and the same root-project TS2307 catches a missed rewrite (the root `include **/*.ts`
+  covers `src/components/`) — detected at the wave gate, not silent (PLAN-FRESH-9-003) —
+  **except** the two moved-test rows carrying wildcard-declared asset imports:
+  `test/link.test.ts:6` (`../../tokens/fonts/SchibstedGrotesk-wght.woff2?url`, W4/T020) and
+  `test/personal-rail.test.ts:7` (`./browser/fixtures/rail-items.css?raw`, W7/T030) —
+  vite/client.d.ts:249/254's `*?raw`/`*?url` wildcards match any path, so a broken asset
+  specifier typechecks **green** (probe: root `tsc -p tsconfig.json --noEmit` exit 0 with the
+  `?url` specifier broken) and detection for those two edges is the wave's vitest run only
+  (PLAN-ARCHITECTURE-10-002);
+- `?raw` **asset** imports (PLAN-FRESH-8-002): `brand-mark.ts:19-20` (W4 — the specs/005 SVG
+  via `?raw`) and `personal-rail.ts:35-37` (W7 — `../../README.md?raw`) carry
+  `/// <reference types="vite/client" />`; vite/client.d.ts:249's `declare module '*?raw'`
+  matches any path, so a broken `?raw` specifier typechecks **green** (probe: exit 0,
+  "was not resolved" in traceResolution) — invisible to the TS2307 backstop; detection = the
+  wave's vitest run (module resolution fails at test time). Same +2-level shift as the rest
+  of the class. personal-rail's dependency is content-bearing: its US4-10 scenario
+  (personal-rail.ts:822-825) runs the README's `matchMedia("(width < Npx)")` orientation
+  example — the same fragment `readme.test.ts:476-477` pins — so T044's README rewrite must
+  preserve that example (R-12);
 - `test/browser/global-setup.ts:57-67` moduleBuild: W2 switches it to the staging tree
   (flatten + `tsc` over staging with `--outDir host/module --declaration false --sourceMap
   false`), so the flat `host/module` layout and its consumers (`:87` `./module/ocelle-card.js`,
@@ -527,8 +597,16 @@ multi-component reuse exists for them.
 - **W4..W7 component moves**: atoms → molecules → organisms → templates (dependency order:
   leaves first); **P-2b green (migrated-tree build, PLAN-FRESH-2-004) is the precondition for
   the first move wave W4**. Each wave: move sources + co-located tests + fixtures +
-  single-owner scenario bodies (W4: busy→button; W5: card→card — importer rewrites same wave,
-  PLAN-FRESH-3-004); update
+  single-owner scenario bodies (corrected census 2026-12-29 — W4: brand-mark, busy→button,
+  empty-state, icon-set→icon, metric, ocelle-link→link, progress, workflow-node-inspection→
+  workflow-node, workflow-node-navigation→workflow-node; W5: action-row, card, code-block,
+  copy-field, disclosure, event-timeline, evidence-chain, facts,
+  form-select-initial-submission→form-select, form-textarea, listbox,
+  pill-tag-interactive→pill-tag, pill-tag-truncation→pill-tag, row-states→action-row,
+  segmented-choice, tabs, tooltip; W6: list-detail; W7: context-sidebar, page-header,
+  personal-rail — importer rewrites same wave, and the moved bodies' own outgoing specifiers
+  (R-05 collateral: test-local infrastructure + the tokens/test expected table + `?raw` asset
+  imports) rewritten same wave, PLAN-FRESH-3-004, PLAN-FRESH-7-004/8-002); update
   vitest globs,
   measuredSeconds keys, global-setup/serve paths, root barrel re-export paths, manifest
   mapping coverage — **same wave**; **rewrite every importer's specifiers of the wave's moved
@@ -547,7 +625,9 @@ multi-component reuse exists for them.
   intermediate `../../../<n>.ts` form until W7S; surviving files' `../src/` specifiers
   rewritten per the W1 owner split (R-05); moving files' `../../tokens/src/` specifiers
   rewritten to their new depth (`../../../../../tokens/src/`) in the same wave
-  (PLAN-FRESH-3-007). **W5 additionally** lands the `ranges.ts`
+  (PLAN-FRESH-3-007; the +3-level shift applies to test/-level files — the four scenario-body
+  movers' three-level `../../../tokens/src/` specifiers shift +2 to the same five-level form,
+  PLAN-FRESH-8-003). **W5 additionally** lands the `ranges.ts`
   mutation exclusion for relocated element-owned fixtures (PLAN-TESTABILITY-1-005). Run the
   R-09 reconciliation check + focused gates locally, full CI on the PR.
 - **W7S shared relocation**: `src/<n>.ts` → `src/shared/<n>.ts`; every component→shared
@@ -591,16 +671,24 @@ same-wave reviewability and the ≤-review-size norm of the repo.
 environment (derived from `vitest.config.ts` globs, per ScoutTests §1), target location,
 suffix and scheduled move wave — **plus every `test/scenarios/` body (63, verified at the
 pin): owner (element tag via the single-clear-owner test / cross-component shared) and target
-(co-located `<short>.scenarios.ts` for single-owner bodies — card→card, busy→button; `stay`
-for cross-component bodies — button, link)**; the join extends to these non-`.test.ts`
-relocations (PLAN-FRESH-3-004) — committed as JSON at
+(co-located as body-qualified `<body>.scenarios.ts` for the 30 single-owner bodies —
+corrected census 2026-12-29 (round 7), full enumeration at R-05/R-08; `stay` for the other
+33 — 19 cross-component/multi-consumer element bodies incl. button and link, plus 14
+non-element scenario infrastructure files incl. layout; scenario-body rows record each
+moving body's own outgoing-specifier rewrites)**; the join extends to these non-`.test.ts`
+relocations (PLAN-FRESH-3-004), **reconciled outside the vitest plan join**: plan includes are
+`*.test.ts`-shaped so a body can never match a plan `file`/`target` (identity `[project,
+file]`; project n/a) — scenario rows are satisfied by tree existence of `file` (move not yet
+scheduled) or `target` (move scheduled ≤ wave), and every scheduled body carries a move-set
+entry (PLAN-ARCHITECTURE-8-001) — committed as JSON at
 `specs/076-component-colocation-atomic-design/inventory/test-classification.json`, rows keyed
 on **full paths** (the three dual-basename touch pairs make basename keys ambiguous; R-05),
 plus a committed mission-added allowlist (e.g. W2's `flatten.test.ts`).
 The reconciliation is **red** when any file is unclassified, mapped to a changed environment,
-or would be undiscovered after the glob changes; **green** when every file maps 1:1 to a
+or would be undiscovered after the glob changes; **green** when every test row maps 1:1 to a
 project+environment identical to today and the post-move vitest inventory (`globTestSpecifications`)
-diff is empty. The diff is computed with the repo's own mechanism (`node gates/bin/test-shards.ts
+diff is empty, and every scenario-body row reconciles against the move set with its target
+present (project n/a — PLAN-ARCHITECTURE-8-001). The diff is computed with the repo's own mechanism (`node gates/bin/test-shards.ts
 plan <plan> <count>`; identity = `[project, file]`, `gates/bin/test-shards.ts:30-31` — the
 earlier citation to `gates/lib/test-evidence.ts:30-33` named the `TestRun` interface, not the
 identity) and joined against the committed inventory by
@@ -617,7 +705,8 @@ rows scheduled for the current wave, later-wave rows are judged on `file`. Run a
 gate** — so "no skipped, weakened, deleted, or silently undiscovered tests" is a mechanical
 proof, not an assertion. The semantics are pinned by the red-first unit test
 `packages/elements/test/node/check-test-inventory.test.ts` (lost file, re-environmented file,
-extra plan entry, mission-added file, intermediate wave; test-classification.md). The primitive
+extra plan entry, mission-added file, intermediate wave, plus a scenario-body row whose
+scheduled target is absent from the move set; test-classification.md). The primitive
 alone is not sufficient (PLAN-TESTABILITY-1-003); the join against the W1 inventory is the
 executable check. Entry tests: all 52 element-owned `entry-*.test.ts` (9 `entry-ocelle-*` +
 43 `entry-<short>`; `entry-root.test.ts` stays) receive rows in both naming families, with the
@@ -723,7 +812,11 @@ before approval.
 ## R-12 Documentation home
 
 **Decision**: (a) authoring conventions + architecture rules: extend
-`packages/elements/README.md` (consumer-facing: layout, barrels, how to add a component);
+`packages/elements/README.md` (consumer-facing: layout, barrels, how to add a component) — the
+README is also **content-bearing**: `test/scenarios/personal-rail.ts` imports it via `?raw` and
+its US4-10 scenario runs the `matchMedia("(width < Npx)")` orientation example
+(`readme.test.ts:476-477` pins the same fragment), so the rewrite must preserve that example
+(PLAN-FRESH-8-002);
 (b) gate contract: `gates/README.md` (repo already documents gates there — `gates-readme.test.ts`
 pins parts of it; update in the same wave); (c) the constitution amendment (new Atomic-Design
 principle) is **in mission scope** (round-1 fork decision PLAN-FRESH-1-004 (a), recorded in
