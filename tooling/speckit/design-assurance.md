@@ -14,7 +14,9 @@ tests, CI policy, triage or spec/plan here. If the underlying plan needs changin
 for the existing plan squad. Ordinary confirmed plan fixes may update this artifact and receipts together
 with the plan; re-review them. Never use an earlier experiment's design as the source of truth.
 
-### Invariant matrix
+#Read [discovery and empirical verification](discovery-proof.md) before writing assurance v3. Complete the pinned populations and mechanism records before the first review; pending empirical proof blocks final approval.
+
+## Invariant matrix
 
 Identify all affected architectural obligations (including preservation of existing boundaries).
 For every rule, cite the controlling requirement, ADR or contract and inspect actual enforcement code.
@@ -67,7 +69,7 @@ claim with real evidence.
 
 ```json
 {
-  "schema":"ocelle-design-assurance/v2",
+  "schema":"ocelle-design-assurance/v3",
   "base":"<full pre-change SHA>",
   "scope":"Actual change and approved constraints",
   "baselineDependencies":{"mode":"independent","rationale":"Verified issue prerequisites","upstream":[]},
@@ -121,7 +123,7 @@ claim with real evidence.
 }
 ```
 
-The example omits six categories for brevity; all eight are mandatory. New missions use v2; older
+The example omits six categories and the v3 discoveryInventories/mechanisms fields described in discovery-proof.md for brevity; all are mandatory. New missions use v3; older
 workflow pins remain unchanged. requirementChecks must enumerate every actual FR/SC exactly once with
 observable positive and negative controls and precise scope. Explain a genuinely non-applicable
 negative or error control; a bare claim that all gates pass is not proof. Test the actual gate's

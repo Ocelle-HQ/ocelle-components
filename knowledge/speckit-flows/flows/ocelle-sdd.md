@@ -4,7 +4,7 @@ title: ocelle-sdd
 description: specify, spec check, plan, plan squad, tasks and analyze with operator gates, then implementation by user story with review rounds
 resource: /tooling/speckit/workflows/ocelle-sdd/workflow.yml
 tags: [spec-kit, workflow]
-version: 1.8.0
+version: 1.10.0
 generated: { by: claude-code/agent, at: 2026-11-02T14:00:00Z }
 status: draft
 ---
@@ -12,8 +12,8 @@ status: draft
 # Steps
 
 1. `speckit.specify`, then [ocelle-spec-check](/flows/ocelle-spec-check.md) (ends with the spec gate).
-2. Authorized early draft PR or explicit feasible local-only choice. `speckit.plan`, design assurance (invariants, impacts, required feasibility proof), then [ocelle-plan-squad](/flows/ocelle-plan-squad.md), then a gate to review the plan, its Constitution Check and the squad results.
-3. `speckit.tasks`, v2 execution contract including move endpoints and semantic proof mappings, blind Vera receipt, analysis, independent Andy, Renata and Timmy receipts, Vera reconciliation, bounded remediation and the fail-closed tasks gate.
+2. Authorized early draft PR or explicit feasible local-only choice. `speckit.plan`, design assurance v3 (invariants, impacts, pinned discovery populations, verification mechanisms and required feasibility/control proof), then [ocelle-plan-squad](/flows/ocelle-plan-squad.md), then a gate to review the plan, its Constitution Check and the squad results.
+3. `speckit.tasks`, v2 execution contract including move endpoints and semantic proof mappings, blind Vera receipt, analysis, independent Andy, Renata and Timmy receipts, Vera reconciliation, bounded defect-class remediation and the fail-closed tasks gate.
 4. Baseline reconciliation after upstream landing for dependent missions; independent missions proceed.
 5. [ocelle-implement](/flows/ocelle-implement.md).
 
@@ -33,6 +33,9 @@ Approve continues, reject stops; edit files before approving to change anything.
 `specify workflow run ocelle-sdd -i spec="<what to build>"`
 
 # History
+
+- 1.10.0: complete selected discovery populations, empirical control pairs, defect-class investigations, independent population/mechanism coverage and task move reconciliation. New missions only.
+- 1.9.0: remediation impact inventories and independent collateral closure.
 
 - 1.8.0: Timmy testability and execution receipts, strict probe and per-requirement proof, provisional upstream design with fail-closed reconciliation before implementation.
 

@@ -77,6 +77,7 @@ and `tooling/speckit/architecture-review.md` and apply the six architecture topi
 
    For `architecture` include the extra field `"reviewer": "architect-andy"` in the JSON.
    For testability include the extra field "reviewer": "tester-timmy". Every finding must declare mandatory; cite obligation when true. No proof-limit disclaimer resolves a MUST.
+   For assurance v3, read tooling/speckit/discovery-proof.md and input.json reviewCoverage. Andy adds exact discoveryChecks for reviewCoverage.discovery; Timmy adds exact mechanismChecks for reviewCoverage.mechanisms. Each row has id, assessment, evidence and a mandatory finding ID if unknown. Independently inspect completeness and actual positive/negative controls before concluding.
    Use the actual round and lens in every ID, severity 1–4, and ordinary JSON encoding (JSON.stringify-compatible). A second valid technical solution does not itself require an operator fork. An empty `findings: []` is a valid result. Set `complete: true` only when you finished the whole lens.
 
 ## Report

@@ -16,7 +16,7 @@ export const REGRESSION_TOPICS = ["impact-completeness", "baseline-compatibility
 
 export function planAssurance(data) {
   object(data, "plan");
-  must(["ocelle-design-assurance/v1","ocelle-design-assurance/v2"].includes(data.schema), "unknown schema");
+  must(["ocelle-design-assurance/v1","ocelle-design-assurance/v2","ocelle-design-assurance/v3"].includes(data.schema), "unknown schema");
   sha(data.base, "base");
   string(data.scope, "scope");
   string(data.discovery, "repository discovery");
@@ -55,7 +55,7 @@ export function planAssurance(data) {
     must(/^RISK-\d+$/.test(a.id), "invalid assumption ID");
     for (const field of ["claim", "source", "rationale"]) string(a[field], a.id + " " + field);
     must(["high", "low"].includes(a.risk), a.id + ": invalid risk");
-    if (data.schema.endsWith("/v2")) riskIntegrity(a);
+    if (!data.schema.endsWith("/v1")) riskIntegrity(a);
     if (a.risk === "low") { must(a.probe === undefined, a.id + ": low risk must use rationale, not a purported probe"); continue; }
     const p = object(a.probe, a.id + " probe");
     for (const field of ["command", "expected"]) string(p[field], a.id + " " + field);

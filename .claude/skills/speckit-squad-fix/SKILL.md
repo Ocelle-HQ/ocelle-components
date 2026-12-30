@@ -21,7 +21,7 @@ $ARGUMENTS
 
 For `mode=assurance-prepare base=<full SHA>`, act as Planner Pim and follow
 `tooling/speckit/design-assurance.md` and `ocelle-change-impact`. Write only the assurance artifact and
-its probe receipts, then stop. Confirmed plan fixes may update the assurance artifact with the plan.
+its probe receipts, then stop. New missions use assurance v3 and the complete populations + mechanism controls in tooling/speckit/discovery-proof.md. Confirmed plan fixes may update the assurance artifact with the plan.
 No input is needed for plan fixes. If the argument is `mode=execution-prepare`, follow the task-contract preparation/remediation procedure in `tooling/speckit/design-contract.md` instead, then stop. In this mode you may change only `tasks.md`, `execution-contract.json` and the numbered remediation impact report, never the approved spec or plan.
 
 ## Steps
@@ -36,7 +36,7 @@ No input is needed for plan fixes. If the argument is `mode=execution-prepare`, 
 4. Perform root-cause and collateral impact analysis per remediation-impact.md: trace actual affected files,
    requirements, consumers, owners, dependencies, proofs and negative controls. Check the real tool/selector paths
    and other instances of the defect, not only the listed remedy. Run the remediation preview and write its exact
-   impact report. If existing tasks need revalidation, record downstream revalidate-tasks, not silent task edits.
+   impact report. For policy v2, include the defect-class search inventory, inspect equivalent instances and refresh affected discovery populations and empirical proof. If existing tasks need revalidation, record downstream revalidate-tasks, not silent task edits.
    If the plan's Constitution Check changes, update it before the final preview.
 5. Write `<dir>/fixes-<k>.md`, `<k>` one more than the highest existing: `| ID | Resolution | Where |`,
    Resolution `fixed`, `decided: (<letter>)` or `disputed: <reason>`.

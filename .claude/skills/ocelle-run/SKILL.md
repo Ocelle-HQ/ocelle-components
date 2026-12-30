@@ -113,7 +113,7 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
    `tooling/speckit/design-assurance.md`; use scoped checks and CI, not repeated heavy local gates. Run `/speckit-plan` with the spec prompt.
    Delegate `mode=assurance-prepare base=<recorded pre-mission full SHA>` to `planner-pim`; scope
    `assurance-prepare`. Require the plan artifact and run `design-evidence.mjs assurance` for the
-   feature. Pending high-risk evidence cannot pass final plan approval. Arrange authorized remote probes
+   feature with --require-v3 (discovery-proof.md). Require exact discovery populations and mechanism records before round 1. Pending high-risk evidence cannot pass final plan approval. Arrange authorized remote probes
    rather than asking a review agent to push. If probes are pending, obtain real receipts and have Pim refresh
    the assurance in the same scope before starting the squad, or let remaining gaps enter its findings/fix loop.
 4. **Plan squad**, rounds while script `fresh_eyes_required` is true, three at most:
@@ -124,7 +124,7 @@ Script locations: `S=.specify/extensions/story/scripts`, `Q=.specify/extensions/
    4. **Gate "forks"** while `undecided > 0`: for each undecided fork in `refute.md`, show its options from the
       Reason column and ask the operator to choose. Write each chosen letter into that row's Decision column and
       commit `refute.md` alone (`docs(plan): operator fork decisions, squad round <R>`).
-   5. If `confirmed > 0`, batches of up to three passes: run `bash tooling/speckit/bin/architecture-check.sh remediation-start plan` (controller only; immutable before pin). Delegate "squad fix" to `planner-pim` (scope `planner`), requiring the impact report and fix note. Run `bash tooling/speckit/bin/architecture-check.sh remediation-candidate plan`; stop on missing, stale or incomplete impact evidence. Then "verify" to `verifier-vera` (scope `verify`), requiring both the verification and independent impact receipt. Run `$Q/status.sh`; stop the passes when
+   5. If `confirmed > 0`, batches of up to three passes: run `bash tooling/speckit/bin/architecture-check.sh remediation-start plan` (controller only; immutable before pin). Delegate "squad fix" to `planner-pim` (scope `planner`), requiring the impact report, defect-class investigations and fix note. Run `bash tooling/speckit/bin/architecture-check.sh remediation-candidate plan`; stop on missing, stale or incomplete impact evidence. Then "verify" to `verifier-vera` (scope `verify`), requiring both the verification and independent impact receipt. Run `$Q/status.sh`; stop the passes when
       `unresolved == 0`. After a batch with `unresolved > 0`: **gate "squad batch"**, options `more-rounds`,
       `accept`, `reject`; accept runs `$Q/accept.sh` only if mandatory_unresolved is zero (it validates and commits its record); after five batches only `accept`,
       `reject`.

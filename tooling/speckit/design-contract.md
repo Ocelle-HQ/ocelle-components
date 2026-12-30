@@ -236,3 +236,5 @@ lens-*.yaml path (JSON is YAML-compatible).
 This increment does not implement a general proof system, signed review receipts, adaptive lens selection,
 Muster evaluation, context bundles or a task executor. The native integration must still be verified.
 Direct low-level phase commands are not a substitute for the full approved SDD flow.
+
+For assurance v3, reconcile every discovered baseline move and modify/remove row with its literal task owner, and ensure the task contract introduces no undiscovered baseline moves. Timmy maps every mechanism from discovery-proof.md to the real owner/verification checkpoint; Vera independently closes policy v2 defect-class scans. Reopen approved design when a population, ownership or mechanism changes.

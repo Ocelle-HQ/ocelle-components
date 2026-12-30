@@ -8,6 +8,8 @@ Do not brief him with their conclusions. No reviewer implements or changes appro
 
 ## Plan lens
 
+For assurance v3, follow discovery-proof.md: independently inspect every pinned mechanism, run or corroborate focused positive and deliberate negative/error controls, and add exact mechanismChecks to the lens receipt. A planned test is not an observed result.
+
 Use the normal plan lens schema and filename with reviewer tester-timmy. Walk **every** FR/SC's
 actual wording against design-assurance.json requirementChecks and the real source/gate/test code.
 For preservation claims, test what could regress even if the existing gates return green. For example,
@@ -22,7 +24,7 @@ new design on every round, not just previously confirmed items.
 
 After blind Vera commits the blind receipt and Anouk commits analysis, call
 `node tooling/speckit/bin/design-evidence.mjs testing-input "$FEATURE_DIR"`. It returns round, head,
-input_digest, file, proofIds and reused. If reused validate/return the current receipt. Otherwise
+input_digest, file, proofIds and reused (and mechanismIds for assurance v3). Add exact mechanismChecks for those IDs, using the same assessment/evidence/finding format as the plan lens; check real task mappings and timing. If reused validate/return the current receipt. Otherwise
 independently inspect the complete proof inventory before reading other reviews. For each FR/SC and
 INV/IMP, examine the real positive and negative/error control, scope, actual test environment, precise
 command, owner and verification tasks, prerequisites, source/destination paths and checkpoint. A

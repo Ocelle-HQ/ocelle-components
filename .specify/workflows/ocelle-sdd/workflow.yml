@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-sdd"
   name: "Ocelle SDD Cycle with Spec Check, Plan Squad and Story Reviews"
-  version: "1.9.0"
+  version: "1.10.0"
   author: "Ocelle-HQ"
   description: "specify → spec check → plan → adversarial plan squad → tasks → analyze, with operator gates, then implementation by user story with review and fix rounds"
 
@@ -86,7 +86,7 @@ steps:
     then:
       - id: obtain-proof
         type: gate
-        message: "High-risk probes remain unproved in design-assurance.json. Obtain scoped evidence on the approved baseline; use authorized isolated CI for expensive work. Record actual receipts under contracts/probe-evidence/ and commit only those receipts before choosing evidence-ready. Do not write mission implementation or fabricate proof."
+        message: "High-risk probes or empirical control pairs remain unproved in design-assurance.json. Apply discovery-proof.md. Obtain scoped evidence on the approved baseline; use authorized isolated CI for expensive work. Record actual receipts under contracts/probe-evidence/ and commit only those receipts before choosing evidence-ready. Do not write mission implementation or fabricate proof."
         options: [evidence-ready, reject]
         on_reject: abort
       - id: assurance-refresh-input

@@ -28,6 +28,8 @@ In execution mode, compare actual source/destination inventory to literal same-t
 check proof scope and effective boundaries. Mandatory breaches block regardless of impact; follow the
 strict execution receipt policy in architecture-review.md. No review count or successful validator overrides a MUST.
 
+For assurance v3, follow tooling/speckit/discovery-proof.md: independently derive the complete source/consumer populations, compare them to the pinned inventory, check actual ownership and destinations, and write exact discoveryChecks in the architecture lens. At tasks review reconcile the complete move/write inventory. Unknown coverage is a mandatory finding.
+
 ## Research mode
 
 When explicitly dispatched for a standalone research mission, follow `tooling/speckit/research-protocol.md`

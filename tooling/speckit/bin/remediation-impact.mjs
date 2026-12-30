@@ -61,14 +61,15 @@ export function relatedIds(seed,contracts){
   return [...new Set([...ids,...taskIds])].sort();
 }
 export function validateBefore(b,stage,round,pass){
-  obj(b,"before");must(b.schema==="ocelle-remediation-before/v1"&&b.stage===stage&&b.round===round&&b.pass===pass,"invalid before identity");
+  obj(b,"before");must(["ocelle-remediation-before/v1","ocelle-remediation-before/v2"].includes(b.schema)&&b.stage===stage&&b.round===round&&b.pass===pass,"invalid before identity");
   must(/^[0-9a-f]{40}$/.test(b.head)&&hex(b.source_digest),"invalid before head/source pin");
   inventory(b.inventory,"before");array(b.findingIds,"finding IDs");exact(b.findingIds,[...new Set(b.findingIds)],"finding IDs");
   for(const id of b.findingIds)text(id,"finding id");
   array(b.inheritedIds,"inherited IDs");exact(b.inheritedIds,[...new Set(b.inheritedIds)],"inherited IDs");
+  if(b.schema.endsWith("/v2")){array(b.populationIds,"before population IDs");exact(b.populationIds,[...new Set(b.populationIds)],"before population IDs");must(b.populationIds.length>0&&b.populationIds.every(id=>/^POP-\d+$/.test(id)),"invalid before population inventory");}
 }
 export function validateImpact(b,report,beforeDigest,candidate=null){
-  obj(report,"impact");must(report.schema==="ocelle-remediation-impact/v1"&&report.stage===b.stage&&report.round===b.round&&report.pass===b.pass&&report.before_digest===beforeDigest,"stale or wrong impact input");
+  obj(report,"impact");must(report.schema===b.schema.replace("before","impact")&&report.stage===b.stage&&report.round===b.round&&report.pass===b.pass&&report.before_digest===beforeDigest,"stale or wrong impact input");
   const after=inventory(report.after,"after");
   const d=delta(b.inventory,after), changed=d.filter(x=>x.change!=="unchanged");
   must(changed.every(x=>scopePath(b.stage,x.path)),"out-of-stage artifact changed");
@@ -95,8 +96,39 @@ export function validateImpact(b,report,beforeDigest,candidate=null){
   // Never edit them in a plan fix; require fresh execution preparation against the repaired plan.
   const downstream=b.stage==="plan"&&changed.length>0&&after.some(x=>["tasks.md","execution-contract.json"].includes(x.path));
   must(report.downstream===(downstream?"revalidate-tasks":"none"),"downstream reconciliation disposition incorrect");
-  const keys=[...d.map(x=>"file:"+x.path),...report.requiredIds.map(x=>"id:"+x),...b.findingIds.map(x=>"finding:"+x),...TOPICS.map(x=>"topic:"+x)];
-  return {keys,changed:changed.map(x=>x.path),downstream,unresolved:report.findings.filter(x=>["unresolved","reopen"].includes(x.status)).map(x=>x.id)};
+  const classes=b.schema.endsWith("/v2")?classSearches(b,report,d,candidate):{keys:[],unresolved:[]};
+  const keys=[...classes.keys,...d.map(x=>"file:"+x.path),...report.requiredIds.map(x=>"id:"+x),...b.findingIds.map(x=>"finding:"+x),...TOPICS.map(x=>"topic:"+x)];
+  return {keys,changed:changed.map(x=>x.path),downstream,unresolvedClasses:classes.unresolved,unresolved:report.findings.filter(x=>["unresolved","reopen"].includes(x.status)).map(x=>x.id)};
+}
+// Group equivalent findings, but require every finding to belong to exactly one actual
+// defect-class investigation. The independent reviewer checks scope and sibling closures.
+function classSearches(b,r,files,candidate){
+  const pop=array(r.populationIds,"after population IDs");
+  exact(pop,[...new Set(pop)],"after population IDs");must(pop.length>0&&pop.every(id=>/^POP-\d+$/.test(id)),"invalid after population inventory");
+  if(candidate)exact(pop,candidate.populationIds,"current discovery populations");
+  const valid=new Set([...b.populationIds,...pop]);
+  const rows=array(r.classSearches,"defect-class searches");
+  exact(rows.flatMap(x=>array(x.findingIds,"class finding IDs")),b.findingIds,"defect-class finding coverage");
+  exact(rows.map(x=>x.id),[...new Set(rows.map(x=>x.id))],"class IDs");
+  for(const x of rows){
+    must(/^CLASS-\d+$/.test(x.id)&&x.findingIds.length>0,"invalid defect class identity");
+    for(const k of ["defect","method","scopeRationale","counterexample","result","limits"])text(x[k],x.id+" "+k);
+    must(["repository","design-only"].includes(x.scope),"invalid defect class scope");
+    const a=array(x.artifacts,"class artifacts");must(a.length>0&&a.every(p=>files.some(f=>f.path===p)),"class missing actual design artifacts");
+    const scans=array(x.populations,"class populations");
+    exact(scans.map(s=>s.id),[...new Set(scans.map(s=>s.id))],"class populations");
+    must(scans.every(s=>valid.has(s.id)),"class uses unknown discovery population");
+    must(x.scope!=="repository"||scans.length>0,"repository class requires population search");
+    for(const s of scans)for(const k of ["method","result","evidence"])text(s[k],x.id+" "+s.id+" "+k);
+    must(["closed","unresolved","reopen"].includes(x.status),"invalid defect class disposition");
+    const siblings=array(x.siblings,"sibling instances");exact(siblings.map(s=>s.location),[...new Set(siblings.map(s=>s.location))],"sibling locations");
+    for(const s of siblings){
+      for(const k of ["location","evidence","resolution"])text(s[k],x.id+" sibling "+k);
+      must(["repaired","no-change","unresolved","reopen"].includes(s.status),"invalid sibling disposition");
+    }
+    must(x.status!=="closed"||siblings.every(s=>["repaired","no-change"].includes(s.status)),"closed defect class contains unresolved sibling");
+  }
+  return {keys:rows.map(x=>"class:"+x.id),unresolved:rows.filter(x=>x.status!=="closed").map(x=>x.id)};
 }
 export function validateImpactReview(r,b,report,expectedDigest,coverage){
   obj(r,"independent review");
@@ -109,5 +141,6 @@ export function validateImpactReview(r,b,report,expectedDigest,coverage){
   const blockers=r.checks.filter(x=>x.status==="blocking");
   // A planner cannot declare unresolved/reopen and have it silently vanish in verification.
   for(const id of coverage.unresolved)must(blockers.some(x=>x.id==="finding:"+id),"unresolved finding must block: "+id);
+  for(const id of coverage.unresolvedClasses??[])must(blockers.some(x=>x.id==="class:"+id),"unresolved defect class must block: "+id);
   return {blocking:blockers.length,blockers,ready:blockers.length===0};
 }

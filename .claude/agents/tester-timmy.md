@@ -27,6 +27,8 @@ the pinned repository and approved specification before reading prior reviewer c
 
 Report receipt path, mandatory/blocking findings, evidence limitations and exact revision.
 
+For assurance v3, read tooling/speckit/discovery-proof.md. Include exact mechanismChecks in the plan testability lens and tasks testing receipt. Independently validate observed accepted/rejected controls and rejection reason against the raw receipt; future mechanisms require concrete task-mapped controls, never fabricated results.
+
 ## Research mode
 
 When explicitly dispatched for a standalone research mission, follow `tooling/speckit/research-protocol.md`

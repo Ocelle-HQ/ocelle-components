@@ -9,7 +9,7 @@ if [[ "${1:-}" == remediation-start || "${1:-}" == remediation-preview || "${1:-
   exec node "$root/tooling/speckit/bin/design-evidence.mjs" "$1" "$feature" "${2:-}"
 fi
 if [[ "${1:-}" == assurance-status ]]; then
-  exec node "$root/tooling/speckit/bin/design-evidence.mjs" assurance "$feature"
+  exec node "$root/tooling/speckit/bin/design-evidence.mjs" assurance "$feature" --require-v3
 fi
 if [[ "${1:-}" == blind-input ]]; then
   exec node "$root/tooling/speckit/bin/design-evidence.mjs" blind-input "$feature"

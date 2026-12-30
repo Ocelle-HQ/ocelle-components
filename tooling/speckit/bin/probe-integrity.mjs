@@ -5,7 +5,7 @@ const text=x=>typeof x==="string"&&x.trim().length>0;
 const sha=x=>typeof x==="string"&&/^[0-9a-f]{40}$/.test(x);
 const digest=x=>createHash("sha256").update(x).digest("hex");
 export function proofInventory(data, requirements) {
-  need(data.schema==="ocelle-design-assurance/v2","new design requires assurance v2");
+  need(["ocelle-design-assurance/v2","ocelle-design-assurance/v3"].includes(data.schema),"new design requires assurance v2 or v3");
   const rows=data.requirementChecks;
   need(Array.isArray(rows)&&rows.length===requirements.length&&requirements.every(id=>rows.filter(r=>r?.id===id).length===1),"exact FR/SC verification inventory required");
   for(const row of rows)for(const k of ["behavior","positive","negative","scope","source"])

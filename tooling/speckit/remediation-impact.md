@@ -91,6 +91,42 @@ research-and-probes; downstream-and-baseline. If genuinely inapplicable explain 
 plan with existing downstream artifacts and actual changes, downstream is revalidate-tasks; otherwise
 none. Do not manufacture a resolution or defer a mandatory proof by declaring it out of scope.
 
+### Defect-class investigation (policy v2)
+
+For new policy v2, the before/report schema suffix is v2; preview supplies populationIds
+from the actual current assurance v3. Preserve the existing fields; also set populationIds to the
+exact preview inventory and classSearches to one investigation per distinct defect class (group
+equivalent findings; every before finding ID must appear exactly once). First preparation with
+zero findings uses an empty classSearches list. Search actual related populations, including
+the pre-fix population IDs pinned in before; do not restrict the scan to the original instance.
+For a cross-artifact-only inconsistency use design-only with explicit justification; no repository
+behavior is presumed. Record actual search method, scope, result, counterexample/negative control,
+limits and all discovered sibling instances including their disposition. Inspect both old and new
+mechanisms, configurations, consumers, and intermediate waves; repair the whole class or reopen.
+Do not enumerate merely examples of an allegedly exhaustive set. Report unknown as unresolved,
+not an empty success. See discovery-proof.md.
+
+    "populationIds":["POP-001"],
+    "classSearches":[{
+      "id":"CLASS-001","findingIds":["PLAN-FRESH-1-001"],"defect":"Underlying class",
+      "scope":"repository","scopeRationale":"Why scope covers equivalent variants",
+      "artifacts":["plan.md","contracts/check.md"],
+      "populations":[{"id":"POP-001","method":"actual full-path scan","result":"observed results","evidence":"command and output locator"}],
+      "method":"Search across plan, source, adjacent surfaces and consumers",
+      "counterexample":"Specific disconfirming/control observation",
+      "result":"What the scan found, including justified zero additional siblings",
+      "limits":"Boundaries or unresolved uncertainty",
+      "siblings":[{"location":"path:line","status":"repaired","evidence":"Actual inspected result","resolution":"Concrete repair"}],
+      "status":"closed"
+    }]
+
+Status closed/unresolved/reopen; siblings repaired/no-change/unresolved/reopen. For zero siblings,
+explain the actual scan result and scope. No class can close with unresolved siblings. Previewed
+population IDs and exact finding coverage are mechanically checked; semantic exhaustiveness
+depends on independent judgement. Vera must independently check each new class:<id> key;
+an unresolved class must be blocking. Repeat affected discovery and mechanism checks using
+the real source/controls, not Pim's summary. Existing historical v1 missions retain their format.
+
 ## Vera: independent closure
 
 After performing your independent pass against source, inspect before/after, impact report, actual

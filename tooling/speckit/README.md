@@ -519,3 +519,5 @@ receipts and reconciliation. All mandatory violations and MEDIUM+ findings block
 optional LOW requires rationale. Only the operator can record a digest-bound deferral of eligible
 non-mandatory medium findings after the remediation cap. See design-contract.md. These structural
 controls cannot prove reviewer honesty or semantic correctness; an independent source review remains essential.
+
+New SDD missions require [discovery inventories and empirical controls](discovery-proof.md) (assurance v3) and [defect-class closure](remediation-impact.md) (policy v2). Existing pinned missions and standalone research keep their prior contracts.

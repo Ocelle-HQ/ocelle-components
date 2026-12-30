@@ -12,6 +12,7 @@ import { dependencies, reconciliation } from "./baseline-reconciliation.mjs";
 import { testingReview } from "./testing-evidence.mjs";
 import { executionDeferrals } from "./execution-policy.mjs";
 import { TOPICS, idsIn, delta, relatedIds, scopePath, validateBefore, validateImpact, validateImpactReview } from "./remediation-impact.mjs";
+import { enhanced, selectPaths, discoveryInventories, mechanismInventory, coverageIds, independentCoverage, mechanismReceipts, discoveryTasks } from "./discovery-proof.mjs";
 import { architectureRequired, architectureReview } from "./architecture-evidence.mjs";
 
 const MAX = 64 * 1024 * 1024;
@@ -66,8 +67,8 @@ function clean() {
 function upstream() {
   try {return git("rev-parse","--verify","refs/remotes/origin/main").trim();} catch {return null;}
 }
-function treeEntries() {
-  return git("ls-tree","-r","-z","--full-tree","HEAD").split("\0").filter(Boolean).map(line=>{
+function treeEntries(revision="HEAD") {
+  return git("ls-tree","-r","-z","--full-tree",revision).split("\0").filter(Boolean).map(line=>{
     const i=line.indexOf("\t");
     must(i>0,"invalid Git tree entry");
     return {entry:line,path:line.slice(i+1),regular:/^100(644|755) blob [0-9a-f]{40}\t/.test(line)};
@@ -94,18 +95,26 @@ function snapshot(stage,requireClean=true) {
   for(const name of required)must(select.some(e=>e.path===pathOf(name)&&e.regular),"missing tracked design artifact: "+name);
   must(select.every(e=>e.regular),"reviewed artifact is not a regular Git blob");
   const remote=upstream(), sourceDigest=hash(source), artifacts=select.map(e=>e.entry);
-  const digest=hash({schema:"ocelle-design-input/v1",stage,feature,sourceDigest,artifacts,upstream:remote});
-  return {schema:"ocelle-design-input/v1",stage,feature,head,upstream:remote,source_digest:sourceDigest,digest,files:select.map(e=>e.path)};
+  const reviewCoverage=stage==="plan"&&select.some(e=>e.path===pathOf("design-assurance.json"))?coverageIds(JSON.parse(git("show",head+":"+pathOf("design-assurance.json")))):null;
+  const digest=hash({schema:"ocelle-design-input/v1",stage,feature,sourceDigest,artifacts,upstream:remote,...(reviewCoverage?{reviewCoverage}:{})});
+  return {schema:"ocelle-design-input/v1",stage,feature,head,upstream:remote,source_digest:sourceDigest,digest,files:select.map(e=>e.path),...(reviewCoverage?{reviewCoverage}:{})};
 }
 function analysisStatus() {
   const file=pathOf("analysis-report.md"), result=analysis(read(file),snapshot("tasks"),true);
   return {...result,file};
 }
-function assuranceStatus(final=false) {
+function assuranceStatus(final=false,requireEnhanced=false) {
   const file=pathOf("design-assurance.json"), assurance=json(file), status=planAssurance(assurance);
   proofInventory(assurance,specIds(read(pathOf("spec.md"))));
   const baseline=dependencies(assurance,git);
   git("merge-base","--is-ancestor",status.base,"HEAD");
+  if(requireEnhanced||impactPolicy()===2)must(enhanced(assurance),"new workflow requires assurance v3 discovery and mechanism evidence");
+  if(enhanced(assurance)){
+    status.discovery=discoveryInventories(assurance,treeEntries(status.base).map(e=>e.path));
+    status.mechanisms=mechanismInventory(assurance,[...assurance.requirementChecks.map(r=>r.id),...status.obligations]);
+    status.pending.push(...status.mechanisms.pending);
+    status.ready=status.pending.length===0;
+  }
   if(final){
     must(treeEntries().some(e=>e.path===file&&e.regular),"design assurance must be committed as a regular file");
     must(status.ready,"design assurance has unproved high-risk assumptions: "+status.pending.join(", "));
@@ -122,6 +131,7 @@ function assuranceStatus(final=false) {
       }catch{throw new Error(a.id+": probe head is missing or does not descend from exact base: "+a.probe.head+"; fetch the authorized probe ref and verify the receipt");}
       verifyPassedProbe(a,{git,pins,readReceipt:name=>{const p=pathOf(name);must(tracked.has(p),"probe receipt must be a tracked regular file: "+p);return read(p);}});
     }
+    if(enhanced(assurance))mechanismReceipts(assurance,name=>{const p=pathOf(name);must(tracked.has(p),"mechanism receipt must be tracked");return read(p);});
   }
   return {...status,baseline:{mode:baseline.mode,upstream:baseline.upstream.map(u=>u.id)},file};
 }
@@ -129,7 +139,9 @@ function contractStatus() {
   const file=pathOf("execution-contract.json"), contract=json(file);
   must(contract.schema==="ocelle-execution-contract/v2","new execution design requires v2 contract (literal move inventory and requirement proofs)");
   const result=executionContract(contract,read(pathOf("spec.md")),read(pathOf("tasks.md")));
-  return {...result,assurance:assuranceTasks(assuranceStatus(true),contract),file};
+  const a=json(pathOf("design-assurance.json")), assurance=assuranceStatus(true);
+  if(enhanced(a))discoveryTasks(a,contract,treeEntries(a.base).map(e=>e.path));
+  return {...result,assurance:assuranceTasks(assurance,contract),file};
 }
 function specStatus() {
   const dir=pathOf("reviews/spec"), k=latest(dir,"check-",".md");
@@ -148,6 +160,13 @@ function roundInputs() {
   must(files.length===expected.length&&expected.every(n=>files.includes("lens-"+n+".yaml")),"incomplete or unexpected lens inventory");
   const bytes=files.map(name=>[name,read(dir+"/"+name)]);
   const lenses=Object.fromEntries(bytes.map(([name,value])=>[name.slice(5,-5),jsonText(value,name)]));
+  if(impactPolicy()===2){
+    must(input.reviewCoverage,"missing pinned independent discovery/mechanism coverage");
+    independentCoverage(lenses.architecture.discoveryChecks,input.reviewCoverage.discovery,lenses.architecture.findings,"Andy discovery coverage");
+    independentCoverage(lenses.testability.mechanismChecks,input.reviewCoverage.mechanisms,lenses.testability.findings,"Timmy mechanism coverage");
+    const now=snapshot("plan",false);
+    if(now.digest===input.digest)must(JSON.stringify(now.reviewCoverage)===JSON.stringify(input.reviewCoverage),"review coverage does not match candidate");
+  }
   return {round,dir,input,expected,lenses,lens_digest:hash({input:input.digest,bytes})};
 }
 function refuteInput() {
@@ -163,8 +182,13 @@ function impactPolicy(){
     must(!git("log","-1","--format=%H","--",p).trim(),"remediation policy was removed");
     return false;
   }
-  must(json(p).schema==="ocelle-remediation-policy/v1","invalid remediation policy");
-  return true;
+  const schema=json(p).schema;
+  must(["ocelle-remediation-policy/v1","ocelle-remediation-policy/v2"].includes(schema),"invalid remediation policy");
+  if(schema.endsWith("/v1"))for(const commit of git("log","--format=%H","--",p).trim().split("\n").filter(Boolean)){
+    let old;try{old=JSON.parse(git("show",commit+":"+p));}catch{continue;}
+    must(old.schema!=="ocelle-remediation-policy/v2","enhanced remediation policy was downgraded");
+  }
+  return schema.endsWith("/v2")?2:1;
 }
 function impactPaths(stage,round,pass){
   const dir=pathOf(stage==="plan"?"reviews/plan/round-"+round:"reviews/execution");
@@ -235,7 +259,8 @@ function remediationStart(stage){
     for(const name of ["blind","check","architecture","regression","testing"])for(const f of json(dir+"/"+name+"-"+(p.round-1)+".json").findings)for(const id of idsIn(JSON.stringify(f)))inherited.add(id);
     for(const id of idsIn(read(pathOf("analysis-report.md"))))inherited.add(id);
   }
-  const b={schema:"ocelle-remediation-before/v1",stage,round:p.round,pass:p.pass,head:current.head,source_digest:current.source_digest,inventory:designInventory(),findingIds,inheritedIds:[...inherited].sort()};
+  const policy=impactPolicy();
+  const b={schema:"ocelle-remediation-before/v"+policy,stage,round:p.round,pass:p.pass,head:current.head,source_digest:current.source_digest,inventory:designInventory(),findingIds,inheritedIds:[...inherited].sort(),...(policy===2?{populationIds:coverageIds(json(pathOf("design-assurance.json"))).discovery}:{})};
   mkdirSync(dirname(resolve(root,paths.before)),{recursive:true});
   writeFileSync(resolve(root,paths.before),JSON.stringify(b,null,2)+"\n",{flag:"wx"});
   git("add","--",paths.before);git("commit","-s","-m","docs(design): pin "+stage+" remediation "+p.round+"/"+p.pass,"--",paths.before);
@@ -245,6 +270,7 @@ function remediationStart(stage){
 function remediationPreview(stage,round,pass){
   const paths=impactPaths(stage,round,pass), b=json(paths.before);
   validateBefore(b,stage,round,pass);
+  must(impactPolicy()!==2||b.schema.endsWith("/v2"),"enhanced remediation before pin required");
   must(snapshot("plan",false).source_digest===b.source_digest,"remediation source revision changed");
   git("merge-base","--is-ancestor",b.head,"HEAD");
   const after=designInventory(), changes=delta(b.inventory,after), changed=changes.filter(x=>x.change!=="unchanged");
@@ -263,12 +289,13 @@ function remediationPreview(stage,round,pass){
   if(b.inventory.some(x=>x.path==="execution-contract.json"))old=JSON.parse(git("show",b.head+":"+pathOf("execution-contract.json")));
   if(after.some(x=>x.path==="execution-contract.json"))now=json(pathOf("execution-contract.json"));
   const requiredIds=relatedIds([...seed],[old,now]);
-  return {...paths,stage,round,pass,before_digest:hash(read(paths.before)),after,changes,requiredIds,findingIds:b.findingIds,topics:TOPICS,
+  return {...paths,stage,round,pass,before_digest:hash(read(paths.before)),after,changes,requiredIds,findingIds:b.findingIds,topics:TOPICS,...(b.schema.endsWith("/v2")?{populationIds:coverageIds(json(pathOf("design-assurance.json"))).discovery}:{ }),
     downstream:stage==="plan"&&changed.length>0&&after.some(x=>["tasks.md","execution-contract.json"].includes(x.path))?"revalidate-tasks":"none"};
 }
 function impactReviewInput(stage,round,pass,live=false,scope=false){
   const paths=impactPaths(stage,round,pass), b=json(paths.before), report=json(paths.report);
   validateBefore(b,stage,round,pass);
+  must(impactPolicy()!==2||b.schema.endsWith("/v2"),"enhanced remediation before pin required");
   const current=live?remediationPreview(stage,round,pass):null;
   const coverage=validateImpact(b,report,hash(read(paths.before)),current);
   if(scope){
@@ -360,7 +387,9 @@ function blindReceipt(dir, round, current) {
 function testingIds(){const c=json(pathOf("execution-contract.json"));return [...c.requirementProofs.map(p=>p.id),...c.assuranceTasks.map(p=>p.id)];}
 function testingReceipt(dir,k,current){
   const file=dir+"/testing-"+k+".json";
-  return {...testingReview(json(file),current,k,testingIds()),file};
+  const receipt=json(file), result=testingReview(receipt,current,k,testingIds());
+  if(impactPolicy()===2)independentCoverage(receipt.mechanismChecks,coverageIds(json(pathOf("design-assurance.json"))).mechanisms,receipt.findings,"Timmy execution mechanism coverage");
+  return {...result,file};
 }
 function baselineStatus(final=false){
   const d=dependencies(json(pathOf("design-assurance.json")),git);
@@ -428,7 +457,15 @@ function main() {
       const p=impactPosition(argument);return impactReviewInput(p.stage,p.round,p.pass,true,p.stage==="plan"||!existsSync(resolve(root,pathOf("reviews/execution/blind-"+p.round+".json"))));
     }
     case "contract": return contractStatus();
-    case "assurance": return assuranceStatus(argument==="--final");
+    case "assurance": return assuranceStatus(argument==="--final",argument==="--require-v3");
+    case "discovery-preview": {
+      const a=json(pathOf("design-assurance.json"));
+      must(enhanced(a),"discovery preview requires assurance v3 draft");
+      must(/^[0-9a-f]{40}$/.test(a.base),"invalid discovery base");
+      git("merge-base","--is-ancestor",a.base,"HEAD");
+      const paths=treeEntries(a.base).map(e=>e.path);
+      return {base:a.base,populations:a.discoveryInventories.map(p=>({id:p.id,paths:selectPaths(p.selectors,paths)}))};
+    }
     case "spec-status": return specStatus();
     case "analysis-status": return analysisStatus();
     case "round-input": {
@@ -475,7 +512,7 @@ function main() {
       blindReceipt(dir,round,snapshot("tasks"));
       const file=dir+"/testing-"+round+".json", reused=existsSync(resolve(root,file));
       if(reused)testingReceipt(dir,round,current);
-      return {round,head:current.head,input_digest:current.digest,file,reused,proofIds:testingIds()};
+      return {round,head:current.head,input_digest:current.digest,file,reused,proofIds:testingIds(),...(impactPolicy()===2?{mechanismIds:coverageIds(json(pathOf("design-assurance.json"))).mechanisms}:{})};
     }
     case "baseline-status": return baselineStatus(argument==="--final");
     case "baseline-input": {
@@ -505,7 +542,8 @@ function snapshotBeforeReview(input) {
     ...git("ls-files","--others","--exclude-standard","-z").split("\0")
   ].filter(Boolean);
   if(paths.some(p=>!p.startsWith(dir+"/lens-")||!p.endsWith(".yaml")||p.slice(dir.length+1).includes("/")))return false;
-  return snapshot("plan",false).digest===input.digest;
+  const now=snapshot("plan",false);
+  return now.digest===input.digest&&JSON.stringify(now.reviewCoverage)===JSON.stringify(input.reviewCoverage);
 }
 try { console.log(JSON.stringify(main())); }
 catch(error) { console.error("design-evidence: "+(error instanceof Error?error.message:String(error)));process.exitCode=2; }

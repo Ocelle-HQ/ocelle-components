@@ -10,7 +10,7 @@ import { sampleAssurance } from "./design-assurance-fixture.mjs";
 import { REGRESSION_TOPICS } from "../bin/design-assurance.mjs";
 const cli=fileURLToPath(new URL("../bin/design-evidence.mjs",import.meta.url));
 const feature="specs/001-fixture", finding="PLAN-FRESH-1-001", evidence="Synthetic fixture inspected source and exact controls";
-function fixture(){
+function fixture(enhanced=false){
   const root=realpathSync(mkdtempSync(join(tmpdir(),"ocelle-impact-")));
   const git=(...args)=>execFileSync("git",args,{cwd:root,encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();
   const put=(name,body)=>{const p=join(root,feature,name);mkdirSync(dirname(p),{recursive:true});writeFileSync(p,body);};
@@ -19,21 +19,27 @@ function fixture(){
   const r=(mode,arg,ok=true)=>{const p=spawnSync(process.execPath,[cli,mode,feature,...(arg?[arg]:[])],{cwd:root,encoding:"utf8"});if(!ok){assert.notEqual(p.status,0,p.stdout);return p.stderr;}assert.equal(p.status,0,p.stderr);return JSON.parse(p.stdout);};
   git("init","-q");git("config","user.name","Fixture");git("config","user.email","fixture@example.invalid");
   writeFileSync(join(root,"source.ts"),"export const fixture=1;\n");
+  if(enhanced)writeFileSync(join(root,"package.json"),JSON.stringify({engines:{node:process.versions.node}}));
   put("spec.md","- FR-001: Preserve the entry.\n- SC-001: Entry works.\n");
   put("plan.md","FR-001 uses initial proof.\n");put("contracts/layout.md","FR-001 consumer uses proof.\n");
   commit("baseline");const base=git("rev-parse","HEAD");git("update-ref","refs/remotes/origin/main",base);
   const a=sampleAssurance(base);a.schema="ocelle-design-assurance/v2";a.baselineDependencies={mode:"independent",rationale:"fixture independent",upstream:[]};
   a.requirementChecks=["FR-001","SC-001"].map(id=>({id,behavior:"Preserve",positive:"Compare",negative:"Reject",scope:"Fixture",source:"spec.md"}));
-  json("design-assurance.json",a);json("reviews/plan/remediation-policy.json",{schema:"ocelle-remediation-policy/v1"});commit("policy and assurance");
-  const round=(n,confirmed)=>{
+  if(enhanced){
+    a.schema="ocelle-design-assurance/v3";
+    a.discoveryInventories=[{id:"POP-001",purpose:"fixture source",selectors:[{root:"source.ts",suffixes:[]}],scopeRationale:evidence,method:evidence,limits:evidence,members:[{source:"source.ts",classification:"module",owner:"fixture",consumers:evidence,disposition:"preserve",target:"source.ts",checkpoint:"phase 1",verification:evidence,evidence}]}];
+    a.mechanisms=[{id:"MECH-001",kind:"proposed",obligations:["FR-001","SC-001","INV-001","IMP-001"],claim:evidence,source:evidence,scope:evidence,checkpoint:"phase 1",rationale:evidence,positive:{command:"valid check",expected:"accept"},negative:{command:"invalid check",expected:"reject",failureReason:"contract violation"}}];
+  }
+  json("design-assurance.json",a);json("reviews/plan/remediation-policy.json",{schema:"ocelle-remediation-policy/v"+(enhanced?2:1)});commit("policy and assurance");
+  const round=(n,confirmed,omitCoverage=false)=>{
     const p=r("snapshot","plan"),dir="reviews/plan/round-"+n+"/";json(dir+"input.json",p);put(dir+"base.sha",p.head+"\n");commit("open round");
     for(const lens of n===1?["correctness","a11y-security","testability","fresh","architecture"]:["fresh","architecture","testability"]){
-      json(dir+"lens-"+lens+".yaml",{schema:"review-findings/v1",complete:true,phase:"plan",round:n,lens,input_digest:p.digest,...(lens==="architecture"?{reviewer:"architect-andy"}:lens==="testability"?{reviewer:"tester-timmy"}:{}),findings:confirmed&&lens==="fresh"?[{id:finding,severity:3,mandatory:true,obligation:"FR-001",title:"Proof too weak",claim:"Plan fails FR-001",evidence:[{artifact:"plan.md",code:"source.ts"}],remedies:["Fix proof"]}]:[]});
+      json(dir+"lens-"+lens+".yaml",{schema:"review-findings/v1",complete:true,phase:"plan",round:n,lens,input_digest:p.digest,...(lens==="architecture"?{reviewer:"architect-andy",...(enhanced&&!omitCoverage?{discoveryChecks:[{id:"POP-001",assessment:"checked",evidence}]}:{})}:lens==="testability"?{reviewer:"tester-timmy",...(enhanced&&!omitCoverage?{mechanismChecks:[{id:"MECH-001",assessment:"checked",evidence}]}:{})}:{}),findings:confirmed&&lens==="fresh"?[{id:finding,severity:3,mandatory:true,obligation:"FR-001",title:"Proof too weak",claim:"Plan fails FR-001",evidence:[{artifact:"plan.md",code:"source.ts"}],remedies:["Fix proof"]}]:[]});
     }
     const pin=r("round-input");put(dir+"refute.md","---\ninput_digest: "+pin.input_digest+"\nlens_digest: "+pin.lens_digest+"\n---\n\n| ID | Verdict | Kind | Decision | Reason |\n|---|---|---|---|---|\n"+(confirmed?"| "+finding+" | confirmed | fix | - | Fixture defect |\n":""));commit("refute");
   };
   const draft=(stage)=>{const p=r("remediation-preview",stage);
-    return {p,report:{schema:"ocelle-remediation-impact/v1",stage,round:p.round,pass:p.pass,before_digest:p.before_digest,after:p.after,requiredIds:p.requiredIds,files:p.changes.map(x=>({...x,evidence})),findings:p.findingIds.map(id=>({id,status:"repaired",rootCause:"Fixture counterexample",resolution:"Fixture change",evidence,files:["plan.md"],obligations:p.requiredIds})),obligations:p.requiredIds.map(id=>({id,evidence})),topics:TOPICS.map(id=>({id,evidence})),downstream:p.downstream}};
+    return {p,report:{schema:"ocelle-remediation-impact/v"+(enhanced?2:1),stage,round:p.round,pass:p.pass,before_digest:p.before_digest,after:p.after,requiredIds:p.requiredIds,files:p.changes.map(x=>({...x,evidence})),findings:p.findingIds.map(id=>({id,status:"repaired",rootCause:"Fixture counterexample",resolution:"Fixture change",evidence,files:["plan.md"],obligations:p.requiredIds})),obligations:p.requiredIds.map(id=>({id,evidence})),topics:TOPICS.map(id=>({id,evidence})),downstream:p.downstream,...(enhanced?{populationIds:p.populationIds,classSearches:p.findingIds.length?[{id:"CLASS-001",findingIds:p.findingIds,defect:"fixture class",scope:"repository",scopeRationale:evidence,artifacts:["plan.md"],populations:[{id:"POP-001",method:evidence,result:evidence,evidence}],method:evidence,counterexample:evidence,result:evidence,limits:evidence,siblings:[],status:"closed"}]:[]}:{})}};
   };
   const report=(stage,mutate=x=>x)=>{const {p,report}=draft(stage);json(p.report.slice(feature.length+1),mutate(report));commit("fix impact");return p;};
   const closure=(blocked=false)=>{
@@ -67,8 +73,8 @@ test("plan repair cannot reach verification without exact report, collateral blo
     const path="reviews/plan/round-1/impact-review-2.json", old=JSON.parse(readFileSync(join(f.root,feature,path),"utf8"));old.checks[0].evidence="changed";f.json(path,old);f.commit("tamper old receipt");assert.match(f.r("plan-status","--final",false),/not bound/);
   }finally{f.close();}
 });
-test("new execution preparation captures linked task/proof IDs and rejects edits to approved plan",()=>{
-  const f=fixture();try{
+for(const enhanced of [false,true])test("execution preparation captures linked task/proof IDs and rejects edits to approved plan (enhanced="+enhanced+")",()=>{
+  const f=fixture(enhanced);try{
     f.round(1,true);f.r("remediation-start","plan");f.put("plan.md","FR-001 corrected.\n");f.report("plan");f.closure();f.round(2,false);
     f.put("tasks.md","## Phase 1\n- [ ] T001 Setup\n- [ ] T002 Verify\n");f.commit("tasks");
     const b=f.r("remediation-start","execution");assert.ok(b.inheritedIds.includes("FR-001"));
@@ -92,7 +98,14 @@ test("new execution preparation captures linked task/proof IDs and rejects edits
     const e=f.r("snapshot","execution");
     f.json("reviews/execution/architecture-1.json",{schema:"ocelle-architecture-review/v1",reviewer:"architect-andy",complete:true,stage:"execution",round:1,input_digest:e.digest,head:e.head,topics:["boundaries","compatibility","sequencing","graph-and-inventory","enforcement","integration"].map(id=>({id,assessment:"checked",evidence})),findings:[]});
     f.json("reviews/execution/regression-1.json",{schema:"ocelle-design-regression/v1",reviewer:"reviewer-renata",complete:true,round:1,input_digest:e.digest,head:e.head,topics:REGRESSION_TOPICS.map(id=>({id,assessment:"checked",evidence})),findings:[]});
-    f.json("reviews/execution/testing-1.json",{schema:"ocelle-testing-review/v1",reviewer:"tester-timmy",complete:true,round:1,input_digest:e.digest,head:e.head,proofChecks:proofChecks.map(p=>({...p,positive:"valid",negative:"invalid",scope:"fixture"})),findings:[]});f.commit("specialists");
+    const testing={schema:"ocelle-testing-review/v1",reviewer:"tester-timmy",complete:true,round:1,input_digest:e.digest,head:e.head,proofChecks:proofChecks.map(p=>({...p,positive:"valid",negative:"invalid",scope:"fixture"})),findings:[]};
+    f.json("reviews/execution/testing-1.json",testing);f.commit("specialists");
+    if(enhanced){
+      assert.match(f.r("testing-input",undefined,false),/mechanism coverage/);
+      testing.mechanismChecks=[{id:"MECH-001",assessment:"checked",evidence}];
+      f.json("reviews/execution/testing-1.json",testing);f.commit("correct fixture missing mechanism coverage");
+      assert.deepEqual(f.r("testing-input").mechanismIds,["MECH-001"]);
+    }
     const c=f.r("remediation-candidate","execution"), rr={schema:"ocelle-remediation-review/v1",reviewer:"verifier-vera",complete:true,stage:"execution",round:1,pass:1,impact_digest:c.impact_digest,checks:c.keys.map(id=>({id,status:id==="id:T002"?"blocking":"checked",evidence,remedy:"Fix proof"}))};
     const check={schema:"ocelle-execution-review/v2",complete:true,round:1,input_digest:e.digest,head:e.head,blind_digest:digest(readFileSync(join(f.root,feature,"reviews/execution/blind-1.json"),"utf8")),topics,findings:[],impact_digest:c.impact_digest};
     f.json("reviews/execution/check-1.json",check);f.commit("missing impact review");assert.match(f.r("execution-status",undefined,false),/impact-review/);
@@ -112,10 +125,60 @@ test("source, installed workflows, command and controller wiring match; old poli
     assert.ok(a.indexOf("remediation-start "+stage)<a.indexOf("remediation-candidate "+stage));
     assert.ok(a.indexOf("remediation-candidate "+stage)<a.indexOf(stage==="plan"?"id: verify\n":"id: execution-blind-input"));
   }
-  for(const n of ["fix","verify"]){
+  for(const n of ["fix","verify","lens"]){
     const c="extensions/squad/commands/speckit.squad."+n+".md";assert.equal(read("tooling/speckit/"+c),read(".specify/"+c));
     const s="speckit-squad-"+n+"/SKILL.md";assert.equal(read(".claude/skills/"+s),read(".specify/extensions/squad/.specify-dev/agent-commands/claude/"+s));
   }
   assert.equal(read("tooling/speckit/extensions/squad/scripts/round.sh"),read(".specify/extensions/squad/scripts/round.sh"));
   assert.match(read(".claude/skills/ocelle-run/SKILL.md"),/remediation-candidate execution/);
+});
+
+test("v3 round pins exact independent population/mechanism coverage and v2 class closure survives folding",()=>{
+  const f=fixture(true);try{
+    assert.equal(f.r("assurance","--require-v3").ready,true);
+    assert.deepEqual(f.r("discovery-preview").populations,[{id:"POP-001",paths:["source.ts"]}]);
+    f.round(1,true);
+    const pin=f.r("remediation-start","plan");assert.deepEqual(pin.findingIds,[finding]);
+    f.put("plan.md","FR-001 corrected fixture proof.\n");
+    f.report("plan",x=>({...x,classSearches:[]}));
+    assert.match(f.r("remediation-candidate","plan",false),/defect-class finding coverage/);
+    f.report("plan",x=>{x.classSearches[0].siblings=[{location:"source.ts:1",status:"unresolved",evidence,resolution:"must resolve"}];return x;});
+    assert.match(f.r("remediation-candidate","plan",false),/closed defect class/);
+    f.report("plan",x=>{x.classSearches[0].status="unresolved";return x;});
+    const v=f.r("remediation-candidate","plan");assert.ok(v.keys.includes("class:CLASS-001"));
+    // A falsely clean independent review of an unresolved class cannot clear the gate.
+    f.closure();assert.match(f.r("plan-status",undefined,false),/unresolved defect class must block/);
+    // Replace the deliberately malformed fixture verification before advancing.
+    f.git("reset","--hard","HEAD^");f.report("plan");f.closure();
+    f.round(2,false);assert.equal(f.r("plan-status","--final").ready,true);
+    const base=f.git("rev-parse","refs/remotes/origin/main");f.git("reset","--soft",base);f.git("commit","-qsm","fold exact v3 design tree");
+    assert.equal(f.r("plan-status","--final").ready,true);
+    f.json("reviews/plan/remediation-policy.json",{schema:"ocelle-remediation-policy/v1"});f.commit("attempt downgrade");
+    assert.match(f.r("plan-status","--final",false),/downgraded/);
+  }finally{f.close();}
+});
+test("v3 plan cannot refute without independent population and mechanism inventory",()=>{
+  const f=fixture(true);try{
+    assert.throws(()=>f.round(1,false,true),/discovery coverage/);
+  }finally{f.close();}
+});
+
+test("v3 final assurance binds actual accepted/rejected controls to raw receipt, exact Git base and tool pin",()=>{
+  const f=fixture(true);try{
+    const a=JSON.parse(readFileSync(join(f.root,feature,"design-assurance.json"),"utf8"));
+    const code="if(process.argv[1]==='valid'){console.log('accepted')}else{console.error('intended invalid case');process.exit(1)}";
+    const good=spawnSync(process.execPath,["-e",code,"valid"],{encoding:"utf8"}),bad=spawnSync(process.execPath,["-e",code,"invalid"],{encoding:"utf8"});
+    const m=a.mechanisms[0];m.kind="existing";m.probe="RISK-001";
+    m.positive={command:"node -e "+JSON.stringify(code)+" valid",expected:"accept",observed:good.stdout.trim(),outcome:"accepted",exit:good.status,locator:"valid trace"};
+    m.negative={command:"node -e "+JSON.stringify(code)+" invalid",expected:"reject",failureReason:"intended invalid case",observed:bad.stderr.trim(),observedReason:bad.stderr.trim(),outcome:"rejected",exit:bad.status,locator:"invalid trace"};
+    const raw=[m.positive.locator,m.positive.command,m.positive.observed,m.negative.locator,m.negative.command,m.negative.observed].join("\n")+"\n";
+    a.assumptions=[{id:"RISK-001",risk:"high",claim:"test accepts good and rejects bad",kind:"isolated-mechanism",claimKind:"positive",source:"fixture",rationale:"paired control",
+      probe:{status:"passed",mode:"local",base:a.base,head:a.base,command:"synthetic paired node control",expected:"valid 0 and invalid 1",observed:"paired exit results",exit:0,toolchain:"node",evidence:"raw receipt",isolation:"temporary fixture",subject:"baseline",limits:"fixture only",assertion:"observed exits",versions:{node:process.versions.node},receipt:"contracts/probe-evidence/control.md",receiptDigest:digest(raw)}}];
+    assert.equal(good.status,0);assert.equal(bad.status,1);
+    f.put("contracts/probe-evidence/control.md",raw);f.json("design-assurance.json",a);f.commit("paired proof");
+    assert.equal(f.r("assurance","--final").ready,true);
+    // Even a rehashed receipt lacking the actual negative control cannot pass.
+    const short=raw.split("invalid trace")[0];a.assumptions[0].probe.receiptDigest=digest(short);f.put("contracts/probe-evidence/control.md",short);f.json("design-assurance.json",a);f.commit("omit negative trace");
+    assert.match(f.r("assurance","--final",false),/control not found in retained raw receipt/);
+  }finally{f.close();}
 });

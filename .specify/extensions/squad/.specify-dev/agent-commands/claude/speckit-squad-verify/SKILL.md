@@ -33,7 +33,7 @@ No input is needed for plan verification. Read `tooling/speckit/remediation-impa
 ## Steps
 
 1. Run `.specify/extensions/squad/scripts/status.sh` and read `round` and `dir`. Read `refute.md`, the lens files,
-   the fix notes `fixes-*.md`, and the artifacts. Run `node tooling/speckit/bin/design-evidence.mjs verify-input "$FEATURE_DIR"` with the current feature directory; use its exact input_digest, refute_digest and impact. Independently validate the collateral inventory against source and every actual dependency/negative control.
+   the fix notes `fixes-*.md`, and the artifacts. Run `node tooling/speckit/bin/design-evidence.mjs verify-input "$FEATURE_DIR"` with the current feature directory; use its exact input_digest, refute_digest and impact. Independently validate the collateral inventory against source and every actual dependency/negative control. For policy v2 independently validate each class:<id> search, sibling disposition, population scope and affected mechanism pair (discovery-proof.md).
 2. For each `confirmed` row of `refute.md` (forks included, judged against the chosen option): `resolved` when the
    artifacts now make the claim false and the change introduced no new contradiction (a documented proof limitation is not a fix for a mandatory obligation; reopen the approved requirement with the operator if incompatible); otherwise `unresolved`,
    saying what is still wrong.
