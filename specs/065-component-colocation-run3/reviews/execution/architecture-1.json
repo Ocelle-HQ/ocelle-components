@@ -1,0 +1,67 @@
+{
+  "schema": "ocelle-architecture-review/v1",
+  "reviewer": "architect-andy",
+  "complete": true,
+  "stage": "execution",
+  "round": 1,
+  "head": "ffbfad26a11d4835cba161aa5f741ea21af842f2",
+  "input_digest": "bf8dc0e0797189a1185cb46b0ce4b289b47d8504a5cc43194213388c883956ed",
+  "topics": [
+    {
+      "id": "boundaries",
+      "assessment": "checked",
+      "evidence": "contracts/architecture.md A1-A8 plus § Participation and § Rule inputs are realized by the task set: T011 builds gates/bin/architecture.ts + gates/lib/architecture/{inputs/{owned-set,same-layer-justifications,barrel-public}.json} + 10 plants (8 rejection + valid control + error) per contracts/gate-architecture.md; T004/T013/T018/T023/T028 place elements per contracts/component-directory.md layout; T013-T016/T018-T021/T023-T026/T028-T030 move multi-owner modules to src/shared/ per R-9 (corrected lists per plan round-1 PLAN-ARCHITECTURE-1-001: tooltip-button/card-context/timeline-time stay shared; shell-compact-sections/spinner/rosette move to ocelle-app-shell/ocelle-button/ocelle-brand-mark); T031 rewrites the root barrel re-export-only with src/browser.ts untouched; A6's documented overlay.ts→ocelle-icon registration exception is contract text, not a task exception. Layer order templates>organisms>molecules>atoms>foundations matches data-model.md Layer. Downward-only edges enforced by T015/T020/T025/T030; barrels expose only the A7 public surface via barrel-public.json (T011/T039)."
+    },
+    {
+      "id": "compatibility",
+      "assessment": "checked",
+      "evidence": "contracts/preservation.md P1-P12 map to tasks: T001 baseline at pinned base d59b3e45 (verified ancestor of HEAD via git merge-base --is-ancestor); T005/T006 relayout keeps flat dist/ with exports map and files field unchanged; T007 dual-layout discovery with byte-identical custom-elements.json regeneration (RISK-002/RISK-009 probe receipts under contracts/probe-evidence/, both passed); T033 pins explicit story ids, T036 compares built index against the T001 baseline with no regeneration; T010 per-phase (project, file) inventory-equivalence check protects SC-006; T045 writes the compatibility statement restating preservation P1 with the sole sanctioned addition (per-element styles emissions, operator decision FRESH-1-002(a)); T042 final full-gate comparison. No dependency changes (R-11/INV-013, pins gate)."
+    },
+    {
+      "id": "sequencing",
+      "assessment": "checked",
+      "evidence": "Phase chain 1→9 is linear with explicit dependsOn in execution-contract.json (validated: node tooling/speckit/bin/design-evidence.mjs contract exit 0, 46 tasks, 36 requirements, 9 checkpoints, 42 assurance rows). Baseline capture (T001-T003) precedes all destructive writes; scaffold + red-first gate skeleton + inventory check (T004-T012) precede every wave; manifest dual-layout discovery (T007) and recursive story glob (T008) land in phase 2 before any element moves, resolving plan round-1 PLAN-CORRECTNESS-1-002/-1-003; bottom-up waves atoms→molecules→organisms→templates keep every intermediate tree importable (R-7); gate finalization (T038-T041) after the migrated tree; T044 constitution proposal does not block phases. architectureReview marker is 'required'. Checkpoints after T003/T012/T017/T022/T027/T032/T037/T041/T046 match tasks.md phase ends."
+    },
+    {
+      "id": "graph-and-inventory",
+      "assessment": "checked",
+      "evidence": "Classification inventory verified against the pinned tree: 53 src/ocelle-*.ts element modules at base d59b3e45 (ls count) = 24 atoms + 16 molecules + 11 organisms + 2 templates (data-model.md); gates/gates.json holds 18 entries (verified), matching initialFact gate-registry-18 and the +1 architecture entry at T038. owned-set.json is re-derived mechanically from importer counts per R-9 single-importer rule (contracts/architecture.md § Rule inputs, TESTABILITY-1-001 resolution). DependencyEdge moduleKind covers component/shared/lit/story/test/entry with entry exempt and stories/tests placement-only (§ Participation, PLAN-ARCHITECTURE-1-006/FRESH-1-003 resolutions). No upward edges, no cycles, empty same-layer justifications at first pass per data-model.md; T039 completes the inputs for the migrated tree. design-assurance.json: 15 INV + 27 IMP obligations, all 42 mapped with existing owners/verify targets (design-evidence.mjs assurance exit 0, ready true); RISK-001..005/009 high-risk probes passed with receipts, RISK-006..008 low with rationale."
+    },
+    {
+      "id": "enforcement",
+      "assessment": "checked",
+      "evidence": "gate:architecture enforcement is inspected as mechanism, not green output: runner contract (exit 0/1/2, could-not-run never a pass), plants job proves each of the 10 plants fires for its intended rule (gate-architecture.md; contracts/architecture.md § Error controls), red-first plants committed in phase 2 (T011/T012) before any element moves, CI job landed at T038 in the registry-mirroring shape, T040 proves non-vacuity in CI on the migrated tree. Rule inputs are committed before plants are written (TESTABILITY-1-001). Per-phase inventory-equivalence check (T010, elements-node unit test) enforces SC-006 in every phase (TESTABILITY-1-005). Mutation keeps diff selection after relocation (T041, INV-008/IMP-012/013, R-17 item 3 historical selectors stay pinned)."
+    },
+    {
+      "id": "integration",
+      "assessment": "checked",
+      "evidence": "Build/test integration surfaces are task-assigned: T006 wires relayout after tsc before pack with exports map/files unchanged; T008 adds recursive stories glob, root-tsconfig @storybook/html-vite paths mapping and eslint type-aware stories ignore, plus package tsconfig excludes for co-located tests/stories (R-13, three config surfaces per PLAN-CORRECTNESS-1-007 resolution); T009 updates vitest include/touch patterns so classification follows files (R-3). Toolchain pinned: TypeScript 6.0.3, Node 26.13.0, pnpm 12.16.1 (plan Technical Context); no new dependency (R-11, gate uses typescript compiler API + node built-ins only). Coverage limit recorded: local origin/main ref is unavailable (only origin/workflow/design-evidence-and-execution-review exists); the mission is stacked on that approved workflow branch and the pinned base d59b3e45 is verified its tip-lineage ancestor of HEAD, so the drift check compares against the approved pin, not main."
+    }
+  ],
+  "findings": [
+    {
+      "id": "ARCH-001",
+      "severity": "note",
+      "route": "remediate",
+      "claim": "The R-15/R-17 same-wave re-pin and plant-exclusion obligations are enforced only by checkpoint prose and the per-phase green requirement; no task description or contract writes entry names the affected files.",
+      "evidence": "research.md R-15 names six files that go red when elements move (gates/bin/mutation-compact-shadow.ts, gates/test/manifest.test.ts, gates/test/plant-repo.test.ts, gates/test/test-evidence.test.ts, gates/test/mutation-compact-cli.test.ts, storybook/test/integration/elements-stories.test.ts — existence verified at HEAD) and R-17 requires the plant-copy exclusion in gates/lib/plant-repo.ts (exists). Only elements-stories.test.ts has a task (T035); the five gate files and plant-repo.ts appear in no task writes (wave tasks T014/T019/T024/T029 write packages/elements/test and storybook/stories only); the obligation appears only as checkpoint evidence prose 'same-wave R-15/R-17 gate-test re-pins and plant-tree exclusions recorded per the migration inventory' (analysis-report.md I2, MEDIUM).",
+      "remedy": "Task owner (Pim) names the five gate files and gates/lib/plant-repo.ts in the wave task descriptions and contract writes entries for phases 3-7; per-phase green plants plus the checkpoint requirement already force the in-wave fix, so this is non-blocking."
+    },
+    {
+      "id": "ARCH-002",
+      "severity": "note",
+      "route": "remediate",
+      "claim": "T033 wording drifts from its actual phase-7 scope.",
+      "evidence": "tasks.md T033 says 'Co-locate the 45 element-titled stories', but stories are co-located with their elements in phases 3-6 (T014/T019/T024/T029); phase 7's scope per R-4/R-7 phase (4) is retitle-by-layer + pinned explicit ids + nav roles for the 9 staying stories, and the contract's T033 establishes storybook-layer-titles (analysis-report.md I1, MEDIUM).",
+      "remedy": "Reword T033 (and any checkpoint prose repeating it) to retitle/pin, with no file moves in phase 7."
+    },
+    {
+      "id": "ARCH-003",
+      "severity": "note",
+      "route": "remediate",
+      "claim": "The six ⚠ ambiguous classification rows are flagged for squad resolution but no artifact records their final resolution.",
+      "evidence": "data-model.md flags ocelle-empty-state, ocelle-evidence-step, ocelle-section-header, ocelle-step-indicator, ocelle-workflow-canvas and ocelle-workflow-board with ⚠ ('the squad must resolve'); plan round-1 refute/verify/fixes record no classification finding, and tasks.md waves consume the committed inventory as-is. The dependency constraints hold under either reading for the flagged rows (data-model.md § Dependency constraints: e.g. evidence-step atom-or-molecule keeps evidence-chain→evidence-step downward; workflow-canvas organism→workflow-node atom downward; workflow-board template→workflow-lane organism downward).",
+      "remedy": "T002's committed classification inventory should record the final classification rationale per ⚠ row (FR-012 requires rationale for ambiguous components); non-blocking because the committed inventory and gate inputs are the binding source and no edge changes under either reading."
+    }
+  ]
+}

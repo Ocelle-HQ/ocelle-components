@@ -1,0 +1,87 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "testability",
+  "input_digest": "349eb28ee35f978ed190661711b21917f6f43041a1cb3b02a78e645f9e6f31b2",
+  "findings": [
+    {
+      "id": "PLAN-TESTABILITY-1-001",
+      "severity": 2,
+      "title": "Gate rules A1, A4 and A7 depend on machine-readable inputs the contract never defines, so their red-first plants cannot prove a defined intended reason",
+      "evidence": [
+        {"artifact": "contracts/architecture.md rules table lines 11-18: A1 requires 'every file of the element's owned set ... lives in that directory'; A4 requires 'a justification entry'; A7 requires 'exports only public symbols'"},
+        {"artifact": "contracts/gate-architecture.md plants list (lines 30-37): 8 fail plants + 1 control, one per rule, each to 'fire for its intended rule'"},
+        {"artifact": "data-model.md LayerRule (line 41-45) names sameLayerJustifications as a concept; no artifact path or format is given anywhere in the feature dir for it, the owned-set mapping, or the public-symbol set"},
+        {"code": "contracts/architecture.md:11,14,17 (rule predicates); data-model.md:41-49 (LayerRule, BarrelContract)"}
+      ],
+      "claim": "A1 needs to know each element's owned-set (which helpers/tests/stories/styles it owns, per R-9), A4 needs to read same-layer justification entries, and A7 needs to decide which exported symbols are 'public'. None of the three inputs has a specified machine-readable home or decision procedure in contracts/ or data-model.md. Without a defined predicate, the implementer invents one at gate-implementation time and the plant then proves the invented rule, not the contract's rule: FR-002 ('internal implementation details MUST NOT be public') and FR-015's non-vacuity guarantee are only as strong as a predicate that exists before the plants are written. A red-first plant must fail for a reason the contract names; here the contract names none for A1/A4/A7 (A2, A3, A5, A6, A8 are decidable from the AST plus directory placement and A6's in-source justification comment).",
+      "remedies": [
+        "Before tasks finalize, extend contracts/architecture.md with the decision procedure and input artifact for each of A1, A4 and A7: e.g. A7's public set derived from the baseline root src/index.ts export surface plus manifest-declared members (or @internal JSDoc, consistent with stripInternal), A4's justification entries as a committed file the gate reads, A1's owned set re-derived from the import graph (single-importer modules) or a committed inventory file.",
+        "State each rule's pass/fail criterion in the contract so the plants' expected findings name a contract-defined reason, and add one plant assertion per rule that pins the criterion (e.g. a barrel exporting a baseline-public symbol passes; one exporting an unlisted symbol fails A7)."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-002",
+      "severity": 2,
+      "title": "R-13 drops 45 co-located story files out of typecheck coverage with the disposition deferred to 'the squad' and no committed compensating check",
+      "evidence": [
+        {"code": "git diff d59b3e45..probe/component-colocation-run3 -- tsconfig.json: root exclude gains 'packages/elements/src/**/*.stories.ts'; packages/elements/tsconfig.json gains exclude of src/components/**/*.test.ts and *.stories.ts"},
+        {"code": "gates/bin/typecheck.ts:12-14: the typecheck gate runs tsc -p tsconfig.json (the root config), so the root exclude removes the stories from gate:typecheck"},
+        {"artifact": "research.md R-13 (line 246): stories 'leave typecheck/type-aware lint coverage while test-lint still lints them'; 'The squad dispositions this tradeoff'"},
+        {"artifact": "plan.md SC-004 and Constraints: 'no threshold, run policy or coverage change to reduce load' — unqualified against the narrowed typecheck surface"}
+      ],
+      "claim": "Verified in the probe diff: after co-location, @storybook/html-vite does not resolve from packages/elements/src (pnpm no-hoist), so the probe excluded the stories from both the root and package tsconfigs. gate:typecheck is the only gate that typechecks stories (the Storybook build is Vite transpile-only), so 45 story files ship into the mission under no type check at all, and test-lint is non-type-aware (eslint.test.config.ts comment: 'None needs type information'). R-13 records the hole but defers the decision to this squad with no owner, no committed remedy and no Principle VIII exemption statement; SC-004's 'no coverage change' claim is left unqualified. The plan also names only the package tsconfig, while the coverage-relevant change is the root tsconfig exclude.",
+      "remedies": [
+        "Dispose of R-13 in this round: preferred, restore typecheck coverage without a new dependency by mapping the specifier in the root tsconfig (paths for @storybook/html-vite into storybook/node_modules, skipLibCheck already true) and re-including the stories, validated by a probe run of gate:typecheck; alternatively record the coverage loss as a Principle VIII exemption with the stated reason and qualify SC-004/R-13 wording accordingly.",
+        "Update R-13 to name the root tsconfig change explicitly (the one gate:typecheck actually runs), not only the package tsconfig."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-003",
+      "severity": 3,
+      "title": "The relayout step (R-1, self-rated high risk) has no committed red-first test, and its mutants are unreachable by any mutation project",
+      "evidence": [
+        {"artifact": "research.md R-1 (line 58): specifier-rewriting relayout step; 'Risk: high (build/packaging identity)'; proof is probe P1 on the isolated probe branch"},
+        {"artifact": "research.md R-8 (line 209): 'Probe commits stay reachable on the probe branch and are never cherry-picked into the mission'"},
+        {"code": "vitest.mutation.config.ts:30-45: the default mutation config excludes elements-build ('whose tests start tsc, Vite and pnpm pack'); stryker.elements.config.json runs only the elements and elements-touch projects; gates/lib/mutation/ranges.ts scopePathspecs includes packages/*/**/*.ts, so a scripts/relayout.ts is mutation-in-scope"},
+        {"code": "packages/elements/test/build/build.test.ts:59-104: the committed build tests pin the flat dist outcome, which passes identically before the relayout step exists (flat sources) and after (relaid-out flat sources), so they never go red for the relayout unit"}
+      ],
+      "claim": "Principle VIII requires every behaviour change to have a test committed red-first that fails against the pre-unit code. The relayout step is new behaviour with a testable outcome (nested scratch build must flat-relayout with resolvable specifiers), but the plan's only executable proof is the design-phase probe receipt, which R-8 forbids carrying into the mission; the existing build tests can fail for a broken relayout only once sources are already nested, a state no commit reaches because the relayout ships in phase 2 before the phase-3 moves. Separately, if the relayout ships as TypeScript under packages/elements/scripts/ it lands in mutation scope, but the only vitest project that exercises the build (elements-build) is excluded from both mutation configs, so its mutants get no coverage — a surviving/NoCoverage mutant in changed code, which Principle VIII makes a blocking finding unless recorded as equivalent.",
+      "remedies": [
+        "Commit the probe's nested-scratch assertion as a mission test in the elements-build project, written red-first before the relayout step, so the unit has a committed red run against the pre-relayout code.",
+        "Specify the relayout transform as an in-process module (fixture nested dist in, expected flat dist out) with unit tests in a mutation-included project (e.g. elements-node) so mutation can reach and kill its mutants; or state the exemption reason in the plan if the transform is declared behaviour-free."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-004",
+      "severity": 3,
+      "title": "The architecture contract defines an exit-2 'could not run — never a pass' path but the plant list has no error plant for it",
+      "evidence": [
+        {"artifact": "contracts/gate-architecture.md runner contract line 26: 'Exit 2: could not run (missing tree, unreadable module) with could not run: <cause> — never a pass'"},
+        {"artifact": "contracts/gate-architecture.md plants list lines 30-37: 8 fail plants + pass-valid-tree control; no error plant"},
+        {"code": "gates/plants/manifest/break-missing/plant.json: the manifest gate, the closest precedent the contract names, plants its own exit-2 path (expect error, cause 'manifest: could not run: ... is missing'); gates/lib/plant-judge.ts supports expect:error with a cause substring; 38 expect:error plants exist across gates/plants/"}
+      ],
+      "claim": "The exit-2 path is contract-defined behaviour whose whole point is anti-vacuity ('never a pass'), and the repository's established gate shape proves such paths with error plants (the manifest gate's break-* plants; plant-judge's cause checking). The architecture plant list omits one, so a regression that turns an unreadable tree into a silent pass would be caught by nothing — exactly the vacuity FR-015 and Principle VIII ('gates are proven, too') forbid.",
+      "remedies": [
+        "Add an error plant to contracts/gate-architecture.md and gates/plants/architecture/ (e.g. error-missing-tree: expect error, cause 'could not run'), and list it among the plants the plants job must fire."
+      ]
+    },
+    {
+      "id": "PLAN-TESTABILITY-1-005",
+      "severity": 3,
+      "title": "Test-inventory equivalence (SC-006/P7, FR-022 'no test silently undiscovered') has no committed per-phase enforcement",
+      "evidence": [
+        {"artifact": "contracts/preservation.md P7 (line 13): verification is 'inventory diff at probe head; unit-tests-plan/shard/full + mutation-plan in CI'"},
+        {"artifact": "research.md R-3 (line 105): proof is a one-shot 'before/after (project, file) inventory comparison' plus a focused elements-touch run at the probe head"},
+        {"code": "gates/reporters/unit-test-inventory.ts:1-2: 'Optional overlay ... for a same-revision rollout comparison' — no cross-revision identity check exists; gates/bin/test-shards.ts verify compares plan vs reports within one run; gates/lib/mutation/ranges.ts:108: a deleted file's +++ /dev/null 'gives no path', so a dropped test is invisible to mutation; quickstart.md §4 makes the shard-plan identity diff a manual step"}
+      ],
+      "claim": "Nothing in the repository compares the (project, file) test inventory across revisions, and the plan adds no committed check. During the phase-3 waves a test that is accidentally dropped, skipped, or re-pathed out of its vitest project's include leaves every gate green (vitest runs what it discovers; the unit-tests jobs verify within-run completeness only; mutation skips deletions). R-7's 'gates stay green per phase' therefore does not protect SC-006, and a silent loss is first caught by the final manual inventory comparison — after the fact, not red-first per phase.",
+      "remedies": [
+        "Commit a baseline (project, file) inventory (from the pinned base) plus an inventory-equivalence check — a gate or an elements-node unit test — that the migration runs in every phase, so a dropped or misclassified test fails within the phase instead of at the final candidate comparison.",
+        "Alternatively state in R-7 which committed check protects SC-006 per phase, if one exists beyond the probe-head diff."
+      ]
+    }
+  ]
+}

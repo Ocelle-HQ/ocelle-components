@@ -1,0 +1,101 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "architecture",
+  "reviewer": "architect-andy",
+  "input_digest": "349eb28ee35f978ed190661711b21917f6f43041a1cb3b02a78e645f9e6f31b2",
+  "findings": [
+    {
+      "id": "PLAN-ARCHITECTURE-1-001",
+      "severity": 3,
+      "title": "R-9's named placement lists contradict R-9's own single-owner rule in both directions for six modules",
+      "evidence": [
+        {"artifact": "research.md R-9: move list names tooltip-button.ts, card-context.ts, timeline-time.ts as single-owner moves; shared list names shell-compact-sections, spinner, rosette as multi-owner stays"},
+        {"code": "packages/elements/src/ocelle-card.ts:19 and packages/elements/src/ocelle-section-header.ts:26 (card-context.ts has two element owners: notifyHeaders, inCompactCardHeader)"},
+        {"code": "packages/elements/src/ocelle-button.ts:46-47 and packages/elements/src/ocelle-tooltip.ts:14-15 (tooltip-button.ts has two element owners)"},
+        {"code": "packages/elements/src/ocelle-event-timeline.ts:31 and packages/elements/src/ocelle-timeline-event.ts:19 (timeline-time.ts has two element owners: hasTime, hasSlottedTime)"},
+        {"code": "packages/elements/src/ocelle-app-shell.ts:10 (shell-compact-sections sole importer), packages/elements/src/ocelle-button.ts:45 (spinner sole), packages/elements/src/ocelle-brand-mark.ts:13 (rosette sole); no further importers in storybook/stories or test/"}
+      ],
+      "claim": "R-9's rule says a module with exactly one element owner moves into that element's directory and modules with two or more owners stay in src/shared/; the enumerated examples get this wrong for six modules. The migration inventory is produced from R-9 and the data-model first pass, so an inventory built from these lists would place three two-owner modules inside a single component directory (creating A2 private-import edges or silently widening a barrel's public surface) and leave three single-owner modules in src/shared/ against the rule. The rule text is sound; the lists feeding the inventory are not.",
+      "remedies": [
+        "Re-derive both lists mechanically from importer counts at the pinned base (or correct the six entries: tooltip-button, card-context and timeline-time stay shared; shell-compact-sections, spinner and rosette move to ocelle-app-shell, ocelle-button and ocelle-brand-mark respectively) and record the rule application per module in the inventory, as R-9 itself requires."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-002",
+      "severity": 3,
+      "title": "R-1's relayout as written cannot place the shared-module and owned-helper emissions that R-9's moves create, and the passing RISK-001 probe exercised neither shape",
+      "evidence": [
+        {"artifact": "research.md R-1 steps (a) moves only element-module emissions to flat dist/<name>.*, (b) rewrites only shared-module specifiers (-> ./x.js) and component-barrel specifiers (-> ./ocelle-<tag>.js), (d) deletes only dist/components/"},
+        {"code": "probe 075e2f6 packages/elements/scripts/relayout.mjs classify(): throws 'is not a component module' for any component-directory specifier whose name is neither index nor the tag, and throws 'is not a src-root module' for any specifier resolving under a src subdirectory (parts.length !== 1)"},
+        {"code": "git diff --stat d59b3e45..075e2f6: the probe moved only the four-element slice; shared modules stayed at the src root (overlay.ts, bubble.ts edited in place) and no owned-helper module moved"},
+        {"code": "packages/elements/custom-elements.json: inheritedFrom.module names the flat published paths dist/form-control.js (66x), dist/overlay.js (14x), dist/workflow-canvas-types.js (11x)"},
+        {"artifact": "contracts/preservation.md P1 (packed file list identical to the base build) and P3 (manifest byte-identical); packages/elements/package.json files field ships all of dist"}
+      ],
+      "claim": "Under R-9, src/shared/x.ts emits dist/shared/x.js and an owned helper moved into a component directory emits dist/components/<layer>/<tag>/<helper>.js. R-1's clauses relocate only element-module emissions and delete only dist/components/, so nothing moves shared or helper emissions to the flat dist/<name>.js that the packed-file-list contract (P1) and the manifest's inheritedFrom references (P3) name; the probe's proven classify() explicitly throws on both specifier shapes, so the RISK-001 passed receipt does not extend to R-9's target tree. An implementer following R-1 literally gets either a loud build failure at relayout or a package whose manifest references dangle. R-2's 'every published path stays the flat dist/<name>.js' likewise presupposes a shared-source-to-flat mapping that no clause states.",
+      "remedies": [
+        "Extend R-1 with explicit clauses relocating shared-module and owned-helper emissions to flat dist/<name>.js (plus the matching classify/rewrite branches and R-2's generator mapping for src/shared sources), and re-prove the target shape - a shared/ directory and at least one owned-helper move - with a probe receipt before plan approval; alternatively defer R-9's moves to a later wave carrying its own proof."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-003",
+      "severity": 2,
+      "title": "No phase assigns the R-2 manifest-generator update, yet phase 3 claims gates stay green per phase",
+      "evidence": [
+        {"artifact": "research.md R-7: phase (2) scaffold lists components/, shared/, barrels, relayout step, gate skeleton, vitest patterns - no scripts/manifest.ts; phase (5) covers 'docs/scaffolding path updates' only after the waves; phase (3) states 'gates stay green per phase'"},
+        {"code": "packages/elements/scripts/manifest.ts:46 (root scan /^ocelle-[\\w-]+\\.ts$/) and :398 (throws when no element module is found under src root)"},
+        {"code": "gates/bin/manifest.ts:15 (imports generate and sourcePath from packages/elements/scripts/manifest.ts)"},
+        {"artifact": "contracts/probe-evidence/probe-risk-002-manifest.md: the probe tree required dual-layout discovery to keep gate:manifest green"}
+      ],
+      "claim": "Once the first wave moves element modules out of the src root, the generator's root scan yields an incomplete manifest (or throws), turning gate:manifest red mid-migration - contradicting R-7 phase (3)'s 'gates stay green per phase'. The generator update and the gates/bin/manifest.ts sourcePath mapping that R-2 decides are assigned to no phase.",
+      "remedies": [
+        "Assign R-2's recursive (dual-layout) discovery plus the gates/bin/manifest.ts sourcePath mapping to phase (2), before any element moves, so the waves keep gate:manifest green; state this explicitly in R-7."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-004",
+      "severity": 2,
+      "title": "Rules A1-A8 leave A2's subject undefined for co-located owned stories that import other components' modules directly",
+      "evidence": [
+        {"artifact": "contracts/architecture.md A2: 'A component imports another component only through that component's index.ts barrel' - stories are named in A1's owned set but no rule states whether a story is an A2 subject"},
+        {"code": "storybook/stories/app-shell.stories.ts:2-5 (direct module imports of ocelle-app-shell, ocelle-button, ocelle-personal-rail, ocelle-pill-tag) and storybook/stories/card.stories.ts:7-8 (ocelle-card + ocelle-section-header)"},
+        {"code": "probe 075e2f6 packages/elements/src/components/atoms/ocelle-button/button.stories.ts uses barrel imports for cross-component registration ('./index.ts', '../ocelle-icon/index.ts')"},
+        {"artifact": "research.md R-5 (the gate scans packages/elements/src with the TypeScript compiler API) and R-4 (stories move with their element) - neither records an import-style decision"}
+      ],
+      "claim": "After co-location, owned stories sit inside the gate's scan scope and import other components directly today (app-shell, card and other base stories). If stories are A2 subjects, the migration must rewrite those imports to barrels; if exempt, the boundary is unenforced for story edges. The probe's de facto barrel convention suggests the former, but no contract text decides, so the gate, its plants and the migration's story-import rewrites can diverge.",
+      "remedies": [
+        "State in contracts/architecture.md whether owned stories are A2 subjects (cross-component imports via barrels) or an explicit exemption with rationale, and record the story-import rewrites - including the nine staying stories whose src paths move - in R-4 and the migration inventory."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-005",
+      "severity": 2,
+      "title": "plan.md declares the tsconfig unchanged and R-3 claims lint globs match unchanged, while the probe and R-13 prove config surfaces must change",
+      "evidence": [
+        {"artifact": "plan.md Project Structure: 'tsconfig.json # unchanged (rootDir src, outDir dist)'; research.md R-3: 'eslint (**/*.ts) ... already match co-located files unchanged'"},
+        {"code": "probe diff d59b3e45..075e2f6: packages/elements/tsconfig.json gains exclude [src/components/**/*.test.ts, src/components/**/*.stories.ts]; root tsconfig.json gains exclude packages/elements/src/**/*.stories.ts; eslint.config.ts gains ignore packages/elements/src/**/*.stories.ts"},
+        {"artifact": "research.md R-13 attributes the exclusions to 'the package tsconfig' only and does not mention the root tsconfig or eslint config changes the probe actually made"}
+      ],
+      "claim": "The root typecheck gate runs the root tsconfig (include **/*.ts, gates/bin/typecheck.ts) and eslint's type-aware lint both pick up co-located stories importing @storybook/html-vite, which the elements package does not depend on (pnpm no-hoist), so both tsconfigs and the eslint config must change; the plan's structure section and R-3 state the opposite and R-13 is incomplete about which files change. These are migration surfaces the plan currently declares untouched.",
+      "remedies": [
+        "Reconcile plan.md's structure section, R-3 and R-13 with the probe's actual config diffs (package and root tsconfig excludes, eslint ignore), and list those files in the migration inventory."
+      ]
+    },
+    {
+      "id": "PLAN-ARCHITECTURE-1-006",
+      "severity": 1,
+      "title": "The DependencyEdge model has no moduleKind for the package-root files whose imports are real edges in the scan scope",
+      "evidence": [
+        {"artifact": "data-model.md DependencyEdge: moduleKind is component, shared or lit only"},
+        {"code": "packages/elements/src/index.ts re-exports from component barrels (probe diff shows ./components/<layer>/<tag>/index.ts specifiers) and packages/elements/src/browser.ts:4 imports './index.ts'"},
+        {"artifact": "contracts/architecture.md: rules and proof limits are silent on root-file edges"}
+      ],
+      "claim": "The gate scans all of packages/elements/src, including src/index.ts and src/browser.ts; their edges (root barrel to component barrels, browser entry to root barrel) are neither component-to-component nor shared-to-component, and neither the edge model nor the rule text says how they are classified or exempted, leaving a small unresolved edge class in an otherwise complete graph model.",
+      "remedies": [
+        "Add a root/package-entry moduleKind (or an explicit exemption statement) to data-model.md's DependencyEdge and to contracts/architecture.md's proof limits."
+      ]
+    }
+  ]
+}

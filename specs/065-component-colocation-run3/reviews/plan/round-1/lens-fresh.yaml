@@ -1,0 +1,89 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "fresh",
+  "input_digest": "349eb28ee35f978ed190661711b21917f6f43041a1cb3b02a78e645f9e6f31b2",
+  "findings": [
+    {
+      "id": "PLAN-FRESH-1-001",
+      "severity": 3,
+      "title": "R-1's relayout covers only element emissions; the shared and single-owner-helper emissions R-9 creates have no flattening clause and break the manifest and packed-file contracts",
+      "evidence": [
+        {"artifact": "research.md R-1 clauses (a)-(d): move 'each emitted element module' to flat dist/<name>.js, rewrite specifiers, delete dist/components/; no clause moves dist/shared/ or non-tag emissions, and none deletes dist/shared/"},
+        {"artifact": "research.md R-9: multi-owner modules (incl. icons.ts) move to src/shared/; single-owner helpers (incl. workflow-canvas-*.ts) move into their owner element's directory"},
+        {"code": "packages/elements/custom-elements.json: 12 declaration references to non-element modules — dist/icons.js (IconName) and dist/workflow-canvas-types.js (11 WorkflowCanvas* types); package.json files:[\"dist\"] ships every emission"},
+        {"code": "probe/component-colocation-run3:packages/elements/scripts/relayout.mjs: moves only <tag><ext> emissions; classify() throws 'not a component module' for any specifier resolving to a non-index/non-tag component file and 'not a src-root module' for src/shared specifiers"},
+        {"code": "git ls-tree probe/component-colocation-run3 -- packages/elements/src: shared modules stayed at the src root in the probe; no helper moved, so neither dist/shared/ nor a moved-helper emission was ever exercised by probe P1/P2"}
+      ],
+      "claim": "R-9 moves modules whose emissions tsc places under dist/shared/ and dist/components/<layer>/<tag>/, but R-1's clauses only move element-module emissions and delete dist/components/. Implemented literally, dist/icons.js and dist/workflow-canvas-types.js never ship (manifest references dangle, gate:manifest and P3 fail), dist/shared/ adds files absent from the base (P1 fails), and moved elements' rewritten specifiers ('./x.js' siblings per R-1(b)) point at files the relayout never creates. The probe reference script crashes on these specifiers ('not a component module' / 'not a src-root module'), so the state the plan's own R-9 creates was never proven.",
+      "remedies": [
+        "Extend R-1 with explicit clauses: flatten every emission under dist/shared/ and dist/components/ to its flat dist/<name>.js sibling (element modules, single-owner helpers, styles modules), delete dist/shared/ and dist/components/ after rewriting, and extend specifier rewriting to helper and styles targets",
+        "State in R-2 that the manifest generator maps nested helper modules (workflow-canvas-types) to their flat dist names for reference resolution",
+        "Re-run the dist-identity probe with a slice that includes one moved shared module and one moved single-owner helper referenced by the manifest"
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-002",
+      "severity": 3,
+      "title": "FR-003's new <tag>.styles.ts emissions are new shipped files, contradicting P1's 'packed file list identical to the base build'; no relayout clause covers them",
+      "evidence": [
+        {"artifact": "spec.md FR-003 + SPEC-1-01 (research R-12): every element with component-owned styling gains a <tag>.styles.ts module; contracts/component-directory.md lists it in the layout"},
+        {"artifact": "contracts/preservation.md P1: 'the packed file list (file names) identical to the base build — ... which changes file contents, not the shipped file set'; comparison method: any mismatch on P1-P12 is blocking"},
+        {"code": "packages/elements/package.json files:[\"dist\", ...]: every tsc emission ships; baseline src has no styles modules (all styling inline css``), so dist/<tag>.styles.js/.d.ts/.js.map are additions"},
+        {"code": "probe tree: the 4 sliced elements have no <tag>.styles.ts (probe slice never exercised styles emissions); relayout.mjs classify() would throw on a styles specifier"}
+      ],
+      "claim": "The migration creates module files that did not exist at the base; their emissions are new files in the packed package, so P1's identity claim ('not the shipped file set') is false as written, and the relayout has no clause for the styles module's own emission or for the element module's './<tag>.styles.js' specifier. Either the preservation contract over-promises or the relayout silently drops/breaks styles output; the probes did not test this state, and no document reconciles the two.",
+      "remedies": [
+        "Restate P1 precisely: the base file set is preserved and the only additions are the per-element styles-module emissions (with the manifest, exports map and gate scopes unaffected), or design the relayout to fold styles into the element emission",
+        "Add the styles-module emission and specifier handling to R-1's clauses",
+        "Include a styles-bearing element in the identity probe slice"
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-003",
+      "severity": 3,
+      "title": "The architecture gate's layer graph does not say whether story and test files count as component modules, and the probe's own slice already contains upward and same-layer story edges that fail A3/A4 under the natural reading",
+      "evidence": [
+        {"artifact": "contracts/architecture.md A1 places 'co-located tests, owned stories, owned helpers' in the component directory's owned set; A2-A5 speak of 'a component' importing without defining which file kinds are components for the graph; gate-architecture.md scope is 'packages/elements/src component directories, barrels, shared modules and the dependency graph'"},
+        {"artifact": "data-model.md DependencyEdge: moduleKind ∈ {component, shared, lit} — no kind for story or test files; 'Only component→component edges carry layer semantics'"},
+        {"code": "probe/component-colocation-run3:packages/elements/src/components/atoms/ocelle-tooltip/tooltip.stories.ts:15 imports '../../../ocelle-dialog.ts' (atom story -> organism element: upward); icon.stories.ts:8 and button.stories.ts:12 import each other's barrels (atom->atom same-layer, not a compound family)"},
+        {"code": "packages/elements/scripts/architecture-scan-probe.mjs parses every .ts under src (stories and tests included) and emits every edge — the expressibility proof's graph already contains these edges; the receipt (probe-risk-005) proves expressibility only, not rule scoping"}
+      ],
+      "claim": "After co-location, story files import other elements (tooltip story -> dialog; icon <-> button) and test files import harness modules outside src. If the gate counts these as component->component edges, the migrated tree itself violates A3 (upward) and A4 (undocumented same-layer), so the A1-A8 positive control fails on the real tree; if the gate excludes them, the contract must say so — it does not, and the data model's moduleKind set has no entry for the new file kinds. The gate's central positive control is therefore undefined as designed.",
+      "remedies": [
+        "Define in contracts/architecture.md (and the data model's moduleKind) which modules participate in the A2-A5 layer graph — e.g. element implementation modules and barrels only, with stories/tests placed by A1 but excluded from layer edges — and how edges leaving src/ (test harness imports) are treated",
+        "Add the migrated tree's story/test imports as an explicit positive-control expectation so the scoping decision is proven, not assumed"
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-004",
+      "severity": 2,
+      "title": "R-13 records only the package-tsconfig exclusion; the root-tsconfig and eslint ignores that actually remove stories from typecheck/lint are in the probe diff but not in the plan text",
+      "evidence": [
+        {"artifact": "research.md R-13: 'the package tsconfig excludes src/components/**/*.stories.ts (and **/*.test.ts)' — no mention of the root tsconfig or eslint"},
+        {"code": "git diff d59b3e45..probe/component-colocation-run3 -- tsconfig.json: root exclude gains 'packages/elements/src/**/*.stories.ts'; -- eslint.config.ts: ignores gain 'packages/elements/src/**/*.stories.ts'"},
+        {"code": "gates/bin/typecheck.ts runs 'tsc -p tsconfig.json' (the root config, include **/*.ts): without the root exclusion, co-located stories importing @storybook/html-vite fail typecheck (TS2307 under pnpm no-hoist) and gate:typecheck goes red"}
+      ],
+      "claim": "The exclusion that makes gate:typecheck and gate:lint pass on co-located stories lives in the root tsconfig and eslint config, not (only) the package tsconfig R-13 names. An implementer following R-13's text literally leaves stories in the root typecheck program and the eslint program and gets red typecheck/lint; the plan's recorded mechanism is incomplete even though the probe's diff shows the full fix.",
+      "remedies": [
+        "Record the full exclusion set in R-13 exactly as the probe applied it: package tsconfig (tests + stories), root tsconfig (stories), eslint ignores (stories)"
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-1-005",
+      "severity": 2,
+      "title": "R-14 defers the owned-scenario-body decision to the tasks phase without a decision criterion, and option (a)'s shared-harness governance impact is unstated",
+      "evidence": [
+        {"artifact": "research.md R-14: single-owner scenario bodies (test/scenarios/copy-field.ts, icon-set.ts) import test-only modules and cannot move; 'The mission must resolve this (restructure the imports, or record scenario bodies as package-level test infrastructure with ownership documented) before the tasks phase finalizes the inventory'"},
+        {"code": "packages/elements/test/scenarios/copy-field.ts and icon-set.ts import ./driver.ts, ../icons-expected.ts (and reference packages/tokens/test/expected.ts); each is imported by exactly one top-level test (test/copy-field.test.ts, test/icon-set.test.ts)"},
+        {"artifact": "spec.md FR-004 requires element-owned scenario bodies co-located 'where they have a single clear owner'; research R-7 routes shared test-driver changes through the shared-Driver handoff (tooling/speckit/README.md, ops/065 ownership procedure)"}
+      ],
+      "claim": "FR-004's co-location duty and R-14's immovability collide for the two single-owner bodies, and the plan defers the resolution without stating which option is preferred or what would decide between them. Option (a) restructures shared test-harness imports — touching the shared-Driver handoff governance and the P7 test-inventory contract — which is a design decision with governance consequences, not a tasks-phase implementation detail; option (b) is an exception to FR-004 the squad should disposition. Deferring both leaves the requirement's meaning open at the point where tasks are generated.",
+      "remedies": [
+        "Decide the placement of the two owned scenario bodies in the plan (with rationale), or record an explicit decision criterion plus the governance routing each option triggers (shared-Driver handoff for (a), FR-004 exception record for (b))"
+      ]
+    }
+  ]
+}

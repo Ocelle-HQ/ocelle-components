@@ -1,0 +1,88 @@
+{
+  "schema": "ocelle-execution-review/v1",
+  "complete": true,
+  "input_digest": "bf8dc0e0797189a1185cb46b0ce4b289b47d8504a5cc43194213388c883956ed",
+  "head": "5741f8717a098450341cae362de04b155c02e8dc",
+  "topics": [
+    {
+      "id": "sequencing",
+      "assessment": "checked",
+      "evidence": "Walked the execution-contract.json DAG against tasks.md: phases 1-9 linear (T001-T003 baseline/classification before any destructive move; T004-T012 scaffold with red-first gate skeleton T011 and inventory check T010 before waves; bottom-up atoms T013-T017, molecules T018-T022, organisms T023-T027, templates+barrel T028-T032; Storybook T033-T037; gate finalization T038-T041; polish T042-T046). node tooling/speckit/bin/design-evidence.mjs contract exit 0: 46 tasks, 36 requirements, 9 checkpoints, 42 assurance rows, no parallel write overlap. Fact lifecycle sound: flat-src-layout required only by T007/T013 (phase 2/3) and invalidated by T013; baseline-evidence (T001) is required by T036/T042/T045 checkpoints, all after capture. Every phase's final task has a checkpoint (T003/T012/T017/T022/T027/T032/T037/T041/T046). T013/T014 (and wave pairs) are [P] with disjoint declared writes; T015/T020/T025/T030 serialise on the moved tree. No temporary mixed state leaves the tree unimportable: relayout/manifest/vitest/story-glob machinery (T005-T009) lands before any move."
+    },
+    {
+      "id": "compatibility",
+      "assessment": "checked",
+      "evidence": "Preservation obligations P1-P12 (contracts/preservation.md) are task-assigned and baseline-bound: T001 captures the baseline at pinned base d59b3e45 (verified ancestor of HEAD; git diff d59b3e45..HEAD excluding specs/ and triage/ is empty, so the live tree equals the baseline); T006 keeps exports map and files field unchanged (published-paths-contract); T007 dual-layout discovery with byte-identical custom-elements.json regeneration (RISK-002/RISK-009 probe receipts under contracts/probe-evidence/, six receipts present); T031 root barrel re-export-only, src/browser.ts untouched; T033 pins explicit story ids and T036 compares the built index against the T001 baseline with no regeneration (904 storybook/baselines PNGs and 54 storybook/stories counted at HEAD); T010 per-phase (project, file) inventory-equivalence check protects the 175 packages/elements/test/*.test.ts inventory (SC-006); T042/T045 prove and restate preservation end-to-end with the sole sanctioned addition (per-element styles emissions, operator decision FRESH-1-002(a)). Migration-only frozen evidence (probe receipts, baselines) is kept separate from permanent authoring rules (contracts/, gate rule inputs)."
+    },
+    {
+      "id": "integration",
+      "assessment": "checked",
+      "evidence": "Build/test/packaging integration surfaces are task-assigned on the actual pinned tooling (TypeScript 6.0.3, Node 26.13.0, pnpm 12.16.1 per plan Technical Context; no new dependency, RISK-008/R-11): T005-T006 relayout after tsc before pack; T007 manifest discovery in packages/elements/scripts/manifest.ts and gates/bin/manifest.ts; T008 recursive stories glob + root-tsconfig @storybook/html-vite paths + eslint ignore + package tsconfig excludes; T009 vitest include/touch patterns. Expensive empirical assumptions (build+pack byte-compare, visual 904-baseline compare, gate scan expressibility) carry passed CI probe receipts under the same base with run URLs (52254608362, 52225230349, 52316154409); local node here is v22.22.2 and was deliberately not used for probe claims. CI delegation matches task bases: T040 proves plants fire in CI on the migrated tree; T041/T042/T046 run affected plants per phase. No probe re-run was needed: no design, base, toolchain or assumption changed since the probes."
+    },
+    {
+      "id": "architecture",
+      "assessment": "checked",
+      "evidence": "contracts/architecture.md A1-A8, component-directory.md and gate-architecture.md are realized by the task set: T011 red-first gate skeleton (registry/plants shape, 10 plants) committed in phase 2 before any element moves; T038 lands the gates.json entry (18 gates verified at HEAD via jq length gates/gates.json; +1 architecture = 19) and the ci.yml job; T039 completes rule inputs; T040 proves non-vacuity in CI. Shared-module placement follows R-9 with the plan round-1 corrected lists (Andy receipt ARCH topic). Andy's independent architecture-1.json receipt (head ffbfad2, same input digest bf8dc0e0) is checked with 0 blocking findings and three notes (ARCH-001/002/003) routed to tasks; Renata's regression-1.json (head 1633fe1) is checked with 0 blocking findings and REG-001 (MEDIUM) routed to tasks. No omitted blocker is waived; no unresolved decision remains (FRESH-1-002(a)/FRESH-1-005(a) recorded, TESTABILITY-1-001 resolved). No downstream approved mission is contradicted."
+    },
+    {
+      "id": "verification",
+      "assessment": "checked",
+      "evidence": "All 36 requirement keys (FR-001..FR-028, SC-001..SC-008) appear in contract covers (verified via jq unique over covers; matches analysis-report.md coverage table). Non-vacuous evidence per requirement: red-first relayout unit test (T005), red gate plants before moves (T011/T012, expected red until phase 5), per-phase affected-plant runs kept in reviews/phase-N/plants.md, per-phase inventory-equivalence check (T010, elements-node project), CI non-vacuity proof (T040: each planted violation fails for its intended reason plus valid migrated tree passes), final full-gate run vs T001 baseline (T042), compatibility statement (T045). Checkpoint evidence strings state observable comparisons (byte-identical manifest, pinned story id sets, packed-package compare), not green output alone. Analysis report at head 8b813a0 has 0 CRITICAL/0 HIGH; the only design-input change since then is the report itself (git diff 8b813a0..HEAD excluding reviews/ = analysis-report.md only), so the analysis is current and its MEDIUM/LOW findings are routed below."
+    },
+    {
+      "id": "repository-drift",
+      "assessment": "checked",
+      "evidence": "Coverage limit recorded: the local origin/main ref is unavailable; the only remote ref is origin/workflow/design-evidence-and-execution-review at d59b3e45 (the pinned base, verified via git rev-parse and merge-base HEAD origin/workflow/... = d59b3e45). The mission branch is 26 commits ahead of that ref; git diff origin/workflow/...HEAD excluding specs/ shows only triage/076-component-colocation-run3.md (review/triage record, not product). No network fetch was performed. Drift is not consequential: the production tree at HEAD equals the pinned baseline, and the approved target branch is the workflow branch itself, which is present locally at the base. All counts cited by the design were re-verified at HEAD: 53 packages/elements/src/ocelle-*.ts modules, 56 exports keys, 18 gates, 19 gates/plants dirs, 904 baseline PNGs, 54 stories, 175 test files."
+    }
+  ],
+  "findings": [
+    {
+      "id": "EXEC-001",
+      "severity": "MEDIUM",
+      "route": "tasks",
+      "claim": "REG-001 confirmed independently: the probe head SHA recorded for RISK-002/003/005 (34ce99c724a2d723b3e2df12df298d3432fa7f9d) does not resolve; the real probe commit is 34ce99c724a2d723b3e2df12df298d3432fa7f95 on probe/component-colocation-run3.",
+      "evidence": "git cat-file -t 34ce99c724a2d723b3e2df12df298d3432fa7f9d -> missing; git rev-parse 34ce99c7 -> ...fa7f95; git branch --contains shows probe/component-colocation-run3. The wrong SHA is recorded in design-assurance.json assumptions[RISK-002/003/005].probe.head and in the three contracts/probe-evidence/probe-risk-00{2,3,5} receipts.",
+      "remedy": "Pim corrects the recorded head to ...fa7f95 in design-assurance.json and the three probe receipts, re-runs node tooling/speckit/bin/design-evidence.mjs assurance --final, and the corrected artifacts are re-reviewed (artifact fix, no design change)."
+    },
+    {
+      "id": "EXEC-002",
+      "severity": "MEDIUM",
+      "route": "tasks",
+      "claim": "Analysis I2 / ARCH-001 confirmed: the six R-15 files that go red on element moves and gates/lib/plant-repo.ts (R-17) are not named in any task description or contract writes; only storybook/test/integration/elements-stories.test.ts has a task (T035). The same-wave re-pin obligation lives only in checkpoint prose.",
+      "evidence": "All six files plus gates/lib/plant-repo.ts exist at HEAD (verified); jq over contract writes shows none of gates/bin/mutation-compact-shadow.ts, gates/test/{manifest,plant-repo,test-evidence,mutation-compact-cli}.test.ts or gates/lib/plant-repo.ts in any task's writes; research.md R-15/R-17 name them.",
+      "remedy": "Pim names the five gate test files and gates/lib/plant-repo.ts in the wave task descriptions (T014/T019/T024/T029 family) and contract writes for phases 3-7; the per-phase green plants and checkpoint evidence already force the in-wave fix, so this is non-blocking."
+    },
+    {
+      "id": "EXEC-003",
+      "severity": "MEDIUM",
+      "route": "tasks",
+      "claim": "Analysis I1 / ARCH-002 confirmed: tasks.md T033 says 'Co-locate the 45 element-titled stories' but co-location happens in phases 3-6 (T014/T019/T024/T029); phase 7 scope is retitle-by-layer + pinned explicit ids + nav roles. The contract's T033 establishes=storybook-layer-titles matches the retitle reading, so only the wording drifts.",
+      "evidence": "tasks.md Phase 7 T033 text vs tasks.md Phases 3-6 wave tasks and research.md R-7 phase (4); execution-contract.json T033 establishes=storybook-layer-titles.",
+      "remedy": "Reword T033 (and checkpoint prose repeating it) to retitle/pin with no file moves in phase 7."
+    },
+    {
+      "id": "EXEC-004",
+      "severity": "MEDIUM",
+      "route": "tasks",
+      "claim": "Analysis A1 confirmed: design-assurance.json RISK-008 restates the narrowed RISK-005 claim (rules A1-A8 expressible with the typescript compiler API) but carries no probe and no status, leaving two assumptions for one claim.",
+      "evidence": "jq assumptions[RISK-008] shows low risk with source+rationale and no probe object; RISK-005 carries the passed scan-expressibility probe (contracts/probe-evidence/probe-risk-005-scan-expressibility.md); research.md R-16 records the updated assumption.",
+      "remedy": "Drop RISK-008 or mark it superseded by RISK-005/R-16 in design-assurance.json (artifact fix, no design change), then re-validate assurance --final."
+    },
+    {
+      "id": "EXEC-005",
+      "severity": "LOW",
+      "route": "tasks",
+      "claim": "Co-location tasks T014/T019/T024/T029 declare only source-side writes (packages/elements/test, storybook/stories); the destination side of the test/story moves (packages/elements/src/components/<layer>/<tag>/) is not declared in their writes and is covered only through the parallel move tasks' directory entries (T013/T018/T023/T028). The contract rule asks for both sides of moves declared literally.",
+      "evidence": "jq writes for T013 (declares both src/ocelle-*.ts sources and components/<layer>/<tag> destination dirs) vs T014/T019/T024/T029 (source dirs only); design-evidence-core.mjs overlap check passes because duplicating destination paths across parallel tasks would trip the nested-overlap assertion, so the omission appears deliberate.",
+      "remedy": "Optional: note in each co-location task description that destinations are the wave task's component directories, or extend the validator contract to accept directory-level destination declarations; non-blocking because coverage of the destinations is unambiguous from the paired move tasks."
+    },
+    {
+      "id": "EXEC-006",
+      "severity": "LOW",
+      "route": "tasks",
+      "claim": "Analysis I3 confirmed: plan.md describes research.md as 'decisions R-1..R-12' while research.md carries R-13..R-17 appended post-plan, and its headings run out of numeric order.",
+      "evidence": "plan.md Project Structure tree vs research.md headings (R-13, R-14, R-15, R-17, R-16, R-12 observed by grep); content complete and cross-referenced.",
+      "remedy": "Update the plan tree comment to R-1..R-17 (or R-1..R-12 + probe findings) and reorder/annotate research headings; documentation-only fix."
+    }
+  ]
+}
