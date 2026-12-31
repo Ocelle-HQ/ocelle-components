@@ -3,7 +3,7 @@
 // - the browser build, with the package's own vite.browser.config.ts and only its output directory replaced:
 //   `<dir>/dist/browser/ocelle-elements.js`;
 // - for US1 scenario 10, two test-only bundles of the module build, each made the way a bundler host makes one: the
-//   module build (`tsc -p packages/elements/tsconfig.json`, into `<dir>/host/module/`), and a host whose own
+//   module build (flatten-for-build stages the src tree, `tsc` compiles the staging tree, into `<dir>/host/module/`), and a host whose own
 //   node_modules links `lit` to the package's dependency, bundled by Vite twice from two entries into
 //   `<dir>/bundles/bundle-a.js` and `bundle-b.js`, each with its own copy of Lit (production build, the default
 //   conditions). Each entry records the `OcelleIcon` class its copy of the module build exported on
@@ -53,11 +53,27 @@ async function browserBuild(dir: string): Promise<void> {
   await build({ configFile: join(elements, "vite.browser.config.ts"), root: elements, logLevel: "error", build: { outDir: join(dir, "dist") } });
 }
 
-/** Emits the package modules and resolves Lit exactly as a package consumer does. */
+/** Emits the package modules — from the W2 staging tree (076 contracts/build-mechanism.md § Pipeline, tasks T012) —
+ * and resolves Lit exactly as a package consumer does. */
 function moduleBuild(dir: string): string {
   const host = join(dir, "host");
+  const staging = join(dir, "staging");
+  const staged = spawnSync(process.execPath, [join(elements, "scripts", "flatten-for-build.ts"), "--staging-dir", staging], {
+    cwd: elements,
+    encoding: "utf8",
+  });
+  if (staged.status !== 0) throw new Error(`flatten-for-build exited ${String(staged.status)}: ${staged.stdout}${staged.stderr}`);
+  const tsconfig = join(dir, "tsconfig.module.json");
+  writeFileSync(
+    tsconfig,
+    JSON.stringify({
+      extends: join(elements, "tsconfig.build.json"),
+      compilerOptions: { rootDir: join(staging, "src"), outDir: join(host, "module"), declaration: false, sourceMap: false },
+      include: [join(staging, "src")],
+    }),
+  );
   const tsc = join(repo, "node_modules", "typescript", "bin", "tsc");
-  const args = [tsc, "-p", join(elements, "tsconfig.json"), "--outDir", join(host, "module"), "--declaration", "false", "--sourceMap", "false"];
+  const args = [tsc, "-p", tsconfig];
   const ran = spawnSync(process.execPath, args, { cwd: elements, encoding: "utf8" });
   if (ran.status !== 0) throw new Error(`tsc exited ${String(ran.status)}: ${ran.stdout}${ran.stderr}`);
   mkdirSync(join(host, "node_modules"), { recursive: true });

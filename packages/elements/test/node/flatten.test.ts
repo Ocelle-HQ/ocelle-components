@@ -448,7 +448,9 @@ describe("fixupMapSources", () => {
       join(dist, "stray.js.map"),
       JSON.stringify({ version: 3, file: "stray.js.map", sourceRoot: "", sources: ["../.staging/src/stray.ts"], names: [], mappings: "AAAA" }),
     );
-    expect(() => fixupMapSources({ packageDir: dir, stagingDir: staging, distDir: dist })).toThrow(/no staged module/);
+    expect(() => {
+      fixupMapSources({ packageDir: dir, stagingDir: staging, distDir: dist });
+    }).toThrow(/no staged module/);
   });
 });
 
