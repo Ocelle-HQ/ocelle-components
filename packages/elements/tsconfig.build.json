@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".staging/src",
+    "outDir": "dist"
+  },
+  "include": [".staging/src"]
+}
