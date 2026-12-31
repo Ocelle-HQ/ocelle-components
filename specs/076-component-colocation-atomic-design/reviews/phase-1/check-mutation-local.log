@@ -1,0 +1,5 @@
+$ node gates/bin/mutation.ts -- --base 70cff30301c59c15f7a05e454f86aaa705e5af02
+mutation: initial test run (stryker.config.json): failed tests; 25 s between logger records
+mutation: could not run: Stryker wrote no report (There were failed tests in the initial test run.); run pnpm test and check stryker.config.json
+[ELIFECYCLE] Command failed with exit code 2.
+MUTATION_EXIT=2

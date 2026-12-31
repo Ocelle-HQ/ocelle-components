@@ -1,0 +1,43 @@
+{
+  "schema": "ocelle-architecture-review/v1",
+  "reviewer": "architect-andy",
+  "complete": true,
+  "stage": "phase",
+  "round": 2,
+  "phase": 1,
+  "base": "70cff30301c59c15f7a05e454f86aaa705e5af02",
+  "head": "3ef8879569fc67111d561ac0441ea85cd00566eb",
+  "topics": [
+    {
+      "id": "boundaries",
+      "assessment": "checked",
+      "evidence": "Phase diff 70cff303..3ef887956 (git diff --name-status, 28 files) stays additive-only: mission data/fixtures, one tooling script plus its co-located node test, reviews/phase-1 evidence, and the tasks.md checkbox flips. Since the round-1 head 0c7480978 the only product change is packages/elements/test/node/check-test-inventory.test.ts (the three fix commits 51bbc397c/aa885679f/765de1c1e are purely additive there — 16 new cases, no deletions; the single deletion each in aa885679f/765de1c1e is a round-1-fixes.md line); git diff --name-only 0c7480978..HEAD -- packages/elements/scripts packages/elements/src gates/ is empty, so scripts/check-test-inventory.ts, the registry, the inventory, the gates and ci.yml are untouched. Registry wiring stays deferred to W8 exactly as contracts/architecture-gate.md:67-71 mandates (PLAN-ARCHITECTURE-1-003; the gate binary lands in W8 per :42). Re-derived at HEAD, not inherited: packages/elements/architecture.json holds 53 placements, layers 19 atoms / 21 molecules / 7 organisms / 6 templates (jq); SCOPED_PROJECTS is exactly the six elements* projects (check-test-inventory.ts:51-58); inventory/test-classification.json holds 324 rows = 261 test + 63 scenario rows with missionAdded exactly the one new test (jq)."
+    },
+    {
+      "id": "compatibility",
+      "assessment": "checked",
+      "evidence": "The diff is additive-only (name-status: A plus tasks.md M) — no public API, dist, manifest, story or runtime change at base..HEAD, and nothing outside the test file and reviews/phase-1 changed since round 1 (diff 0c7480978..HEAD: 1 test file + evidence). The join's behavior is unchanged (scripts/check-test-inventory.ts diff empty since round 1); the 16 new cases pin existing behavior and all pass on the unmutated script at HEAD (pnpm exec vitest run --project elements-node: 1474 passed, 11 files). Baseline fixtures under inventory/baseline/ are untouched since round 1, so the frozen comparison scope (PLAN-FRESH-1-008) stands as recorded in round 1."
+    },
+    {
+      "id": "sequencing",
+      "assessment": "checked",
+      "evidence": "execution-contract.json checkpoint[0] (after T009) requires architecture-registry, test-classification-inventory, baseline-fixtures, edge-reconciliation, plant-ownership, inventory-check-tool, approved-amendment-record and w1-green — every one present at HEAD (packages/elements/architecture.json; inventory/test-classification.json; inventory/baseline/*; reviews/phase-1/edge-reconciliation.md; inventory/plant-ownership.md; scripts/check-test-inventory.ts + test; reviews/plan/gate-decisions.md §2 SC-007; reviews/phase-1/tdd-check.json status pass with head_exit 0, final_tests_on_base_exit 3, final_tests_on_scaffold_exit 1, problems []). reviews/phase-1/base.sha equals the given base and git merge-base --is-ancestor confirms base..HEAD. The three fix rounds are test-only strengthenings inside W1 (each fix commit touches only the test file plus round-1-fixes.md; each evidence commit 9a747c0eb/8bcf64251/3ef887956 touches only reviews/phase-1); no wave advances and no ordering changes, so W2 can start from the current state without hidden work."
+    },
+    {
+      "id": "graph-and-inventory",
+      "assessment": "checked",
+      "evidence": "Counts re-derived independently at HEAD with jq: 324 inventory rows = 261 test rows (the six scoped projects per contracts/test-classification.md) + 63 scenario rows (project n/a); missionAdded = exactly [packages/elements/test/node/check-test-inventory.test.ts]. The join's graph keys are unchanged since round 1 (script diff empty): scope filter on the six elements* projects (:82-:84), instance-label strip (:61 regex, :83), join key file ∪ target (:85, :101-:103), per-wave strictness (:89 scheduled predicate, :102 inTarget), missionAdded allowlist (:86, :109). The new foreign-project case pins the :103 project edge of the target join (a scheduled row whose target sits in the plan under elements-node is not discovered by its elements row), and the stay-label cases pin the known-key set (:85) against a plan entry named stay."
+    },
+    {
+      "id": "enforcement",
+      "assessment": "checked",
+      "evidence": "Independently exercised at HEAD: vitest --project elements-node 1474 passed (vitest 5.0.5); R-09 join — node gates/bin/test-shards.ts plan /tmp/run4-r2-plan.json 6 exited 0 (466 plan entries) and node packages/elements/scripts/check-test-inventory.ts <committed inventory> <plan> W1 exited 0; gate:typecheck green; gate:test-lint green (684 files, no finding). Disposable mutant probes in a git worktree at HEAD (symlinked node_modules, worktree removed after; baseline 24/24 pass unmutated): :103 ConditionalExpression `entry.project === row.project`→true killed by 'does not discover a scheduled row through its target under a foreign project'; :97 StringLiteral scenario-file-missing killed by 'flags an unscheduled scenario body whose file is absent from the tree'; :120 usage literal killed by 'throws the usage error when an argv argument is missing'; :89 `row.wave !== \"stay\"`→false killed by three tests. The :119 guard's CompileError mutants pass as invalid per gates/lib/mutation/report.ts:2-3 ('CompileError is invalid and Ignored is an equivalent record, all of which pass'); the checker-failure escalation (report.ts:16-20, :414-419) fires only when every mutant of a changed file is a CompileError carrying one file-level diagnostic, which does not hold here, so leaving :119 untouched is consistent with the gate contract. Local mutation sweep remains environmentally blocked at HEAD (pnpm run gate:mutation -- --base 70cff303… exited 2, 'initial test run (stryker.config.json): failed tests', no report — the same R1-03 condition, re-run this session); the authoritative full sweep stays the CI runs recorded in round-1-fixes.md (52832533221 at 9a747c0eb, 52854554303 at 8bcf64251), taken as recorded — this session never touches GitHub. Evidence limits: CI run metadata not independently verified, and no CI mutation sweep is recorded at the exact final candidate (the third-pass tests landed after run 52854554303); the kill of the :97/:120/:103 clusters at the candidate content is proven by the probes above."
+    },
+    {
+      "id": "integration",
+      "assessment": "checked",
+      "evidence": "Pinned toolchain observed: node v22.22.2, pnpm 12.16.1, vitest 5.0.5, typescript 6.0.3. plants.md carries the R1-02 fix (tested-sha 7392de2f recorded beside the candidate alias with the empty-git-diff tree-identity note). tdd-check.json was re-recorded at pre-rewrite head 3bc028dd9 (status pass, head_exit 0, final_tests_on_base_exit 3, final_tests_on_scaffold_exit 1, problems []); git diff 3bc028dd9 HEAD -- packages/ gates/ .github/ package.json pnpm-lock.yaml is empty — the recorded head's product tree is byte-identical to the candidate, and its only delta to ancestor 765de1c1e is the operator-approved-removed round-2 receipt, so the recorded SHA is a content-valid pre-rewrite alias (evidence limit noted, not a defect: the evidence commit necessarily trails the tested head). The pnpm-lock.yaml churn from my local pnpm runs was restored before committing; the committed tree is the candidate plus this receipt only."
+    }
+  ],
+  "findings": []
+}

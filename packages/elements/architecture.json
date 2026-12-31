@@ -1,0 +1,399 @@
+{
+  "layerOrder": [
+    "templates",
+    "organisms",
+    "molecules",
+    "atoms"
+  ],
+  "placements": {
+    "ocelle-action-row": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleActionRow"
+      ]
+    },
+    "ocelle-anchored-popover": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleAnchoredPopover"
+      ]
+    },
+    "ocelle-app-shell": {
+      "layer": "templates",
+      "publicExports": [
+        "AppShellTier",
+        "OcelleAppShell"
+      ]
+    },
+    "ocelle-brand-mark": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleBrandMark"
+      ]
+    },
+    "ocelle-breadcrumbs": {
+      "layer": "molecules",
+      "publicExports": [
+        "BreadcrumbItem",
+        "OcelleBreadcrumbs"
+      ]
+    },
+    "ocelle-button": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleButton"
+      ]
+    },
+    "ocelle-card": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleCard"
+      ]
+    },
+    "ocelle-code-block": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleCodeBlock"
+      ]
+    },
+    "ocelle-context-sidebar": {
+      "layer": "templates",
+      "publicExports": [
+        "OcelleContextSidebar",
+        "setContextSidebarCompact"
+      ]
+    },
+    "ocelle-copy-field": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleCopyField"
+      ]
+    },
+    "ocelle-data-table": {
+      "layer": "organisms",
+      "publicExports": [
+        "OcelleDataTable"
+      ]
+    },
+    "ocelle-dialog": {
+      "layer": "organisms",
+      "publicExports": [
+        "OcelleDialog"
+      ]
+    },
+    "ocelle-disclosure": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleDisclosure"
+      ]
+    },
+    "ocelle-drawer": {
+      "layer": "organisms",
+      "publicExports": [
+        "OcelleDrawer"
+      ]
+    },
+    "ocelle-empty-state": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleEmptyState"
+      ]
+    },
+    "ocelle-event-timeline": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleEventTimeline"
+      ]
+    },
+    "ocelle-evidence-chain": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleEvidenceChain"
+      ]
+    },
+    "ocelle-evidence-step": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleEvidenceStep"
+      ]
+    },
+    "ocelle-fact": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleFact"
+      ]
+    },
+    "ocelle-facts": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleFacts"
+      ]
+    },
+    "ocelle-form-input": {
+      "layer": "molecules",
+      "publicExports": [
+        "FormInputType",
+        "OcelleFormInput"
+      ]
+    },
+    "ocelle-form-select": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleFormSelect"
+      ]
+    },
+    "ocelle-form-textarea": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleFormTextarea"
+      ]
+    },
+    "ocelle-icon": {
+      "layer": "atoms",
+      "publicExports": [
+        "IconName",
+        "OcelleIcon"
+      ]
+    },
+    "ocelle-link": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleLink"
+      ]
+    },
+    "ocelle-list-detail": {
+      "layer": "organisms",
+      "publicExports": [
+        "OcelleListDetail"
+      ]
+    },
+    "ocelle-listbox": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleListbox"
+      ]
+    },
+    "ocelle-metric": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleMetric"
+      ]
+    },
+    "ocelle-nav-item": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleNavItem",
+        "setNavItemPresentation"
+      ]
+    },
+    "ocelle-nav-pill": {
+      "layer": "atoms",
+      "publicExports": [
+        "NavPillItem",
+        "OcelleNavPill"
+      ]
+    },
+    "ocelle-notice": {
+      "layer": "atoms",
+      "publicExports": [
+        "NoticeSize",
+        "NoticeTone",
+        "OcelleNotice"
+      ]
+    },
+    "ocelle-option": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleOption"
+      ]
+    },
+    "ocelle-page-header": {
+      "layer": "templates",
+      "publicExports": [
+        "OcellePageHeader"
+      ]
+    },
+    "ocelle-personal-rail": {
+      "layer": "templates",
+      "publicExports": [
+        "OcellePersonalRail"
+      ]
+    },
+    "ocelle-pill-tag": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcellePillTag"
+      ]
+    },
+    "ocelle-progress": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleProgress"
+      ]
+    },
+    "ocelle-scroller": {
+      "layer": "templates",
+      "publicExports": [
+        "OcelleScroller"
+      ]
+    },
+    "ocelle-section-header": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleSectionHeader"
+      ]
+    },
+    "ocelle-segment": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleSegment",
+        "Row"
+      ]
+    },
+    "ocelle-segmented-choice": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleSegmentedChoice"
+      ]
+    },
+    "ocelle-skip-link": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleSkipLink"
+      ]
+    },
+    "ocelle-status-indicator": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleStatusIndicator"
+      ]
+    },
+    "ocelle-step-indicator": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleStepIndicator",
+        "StepIndicatorStep"
+      ]
+    },
+    "ocelle-tab": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleTab"
+      ]
+    },
+    "ocelle-tab-panel": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleTabPanel"
+      ]
+    },
+    "ocelle-tabs": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleTabs"
+      ]
+    },
+    "ocelle-timeline-event": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleTimelineEvent"
+      ]
+    },
+    "ocelle-tooltip": {
+      "layer": "molecules",
+      "publicExports": [
+        "OcelleTooltip"
+      ]
+    },
+    "ocelle-top-bar": {
+      "layer": "templates",
+      "publicExports": [
+        "OcelleTopBar"
+      ]
+    },
+    "ocelle-workflow-board": {
+      "layer": "organisms",
+      "publicExports": [
+        "OcelleWorkflowBoard"
+      ]
+    },
+    "ocelle-workflow-canvas": {
+      "layer": "organisms",
+      "publicExports": [
+        "OcelleWorkflowCanvas",
+        "WorkflowCanvasConnection",
+        "WorkflowCanvasGraph",
+        "WorkflowCanvasLayoutEntry",
+        "WorkflowCanvasMode",
+        "WorkflowCanvasNode",
+        "WorkflowCanvasOutcome",
+        "WorkflowCanvasPoint",
+        "WorkflowCanvasViewport",
+        "WorkflowCanvasViewportRequestDetail"
+      ]
+    },
+    "ocelle-workflow-lane": {
+      "layer": "organisms",
+      "publicExports": [
+        "OcelleWorkflowLane"
+      ]
+    },
+    "ocelle-workflow-node": {
+      "layer": "atoms",
+      "publicExports": [
+        "OcelleWorkflowNode"
+      ]
+    }
+  },
+  "sameLayer": [
+    {
+      "from": "ocelle-app-shell",
+      "to": "ocelle-context-sidebar",
+      "reason": "Template family: the shell composes its sidebar panel (R-02 same-layer, documented)."
+    },
+    {
+      "from": "ocelle-app-shell",
+      "to": "ocelle-top-bar",
+      "reason": "Template family: the shell composes its top bar (R-02 same-layer, documented)."
+    },
+    {
+      "from": "ocelle-nav-item",
+      "to": "ocelle-tooltip",
+      "reason": "Nav chrome registers tooltip presentation as a side effect; reclassified to molecules (R-01) so the edge is same-layer, not upward."
+    },
+    {
+      "from": "ocelle-pill-tag",
+      "to": "ocelle-tooltip",
+      "reason": "Pill tags register tooltip presentation as a side effect; reclassified to molecules (R-01) so the edge is same-layer, not upward."
+    }
+  ],
+  "skipLayer": [
+    {
+      "from": "ocelle-app-shell",
+      "to": "ocelle-nav-item",
+      "reason": "Template embeds navigation items across layers (R-01 named import)."
+    },
+    {
+      "from": "ocelle-workflow-canvas",
+      "to": "ocelle-workflow-node",
+      "reason": "Canvas embeds workflow nodes and imports their types across layers (R-01)."
+    },
+    {
+      "from": "ocelle-top-bar",
+      "to": "ocelle-brand-mark",
+      "reason": "Template embeds the brand mark across layers (R-01 side-effect import)."
+    },
+    {
+      "from": "ocelle-top-bar",
+      "to": "ocelle-icon",
+      "reason": "Template embeds icons across layers (R-01 side-effect import)."
+    }
+  ],
+  "sharedBoundaries": [
+    {
+      "from": "overlay",
+      "to": "ocelle-icon",
+      "reason": "The only shared-module -> component-element boundary; kept as-is and declared (R-02)."
+    }
+  ]
+}

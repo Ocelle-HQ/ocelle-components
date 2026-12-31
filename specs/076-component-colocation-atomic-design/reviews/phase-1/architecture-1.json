@@ -1,0 +1,43 @@
+{
+  "schema": "ocelle-architecture-review/v1",
+  "reviewer": "architect-andy",
+  "complete": true,
+  "stage": "phase",
+  "round": 1,
+  "phase": 1,
+  "base": "70cff30301c59c15f7a05e454f86aaa705e5af02",
+  "head": "0c7480978fe880f55a034dae4ce3fb4b5ac22cbb",
+  "topics": [
+    {
+      "id": "boundaries",
+      "assessment": "checked",
+      "evidence": "Phase diff 70cff303..0c748097 (git diff --name-status, 22 files) adds only mission data/fixtures, one tooling script and its co-located node test, reviews/phase-1 evidence, and flips tasks.md checkboxes; no production src, no gates/gates.json, no .github/workflows/ci.yml, no root package.json, no .specify/memory/constitution.md change. The architecture-gate wiring stays deferred to W8 exactly as contracts/architecture-gate.md §Registration mandates (PLAN-ARCHITECTURE-1-003). New files follow repo convention: packages/elements/scripts/check-test-inventory.ts mirrors scripts/manifest.ts's import.meta.main pattern (:416), and the test sits in test/node/ (elements-node project). packages/elements/architecture.json matches contracts/architecture-gate.md §Input: layerOrder templates>organisms>molecules>atoms, 53 placements keyed by full tag (ls packages/elements/src/ocelle-*.ts | wc -l = 53), layers 19/21/7/6, sameLayer 4 + skipLayer 4 + sharedBoundaries overlay->ocelle-icon. Spot-checked against real import edges: ocelle-app-shell.ts:6-12 (context-sidebar named+setContextSidebarCompact, nav-item named+setNavItemPresentation, drawer, top-bar side-effect), ocelle-nav-item.ts:5 and ocelle-pill-tag.ts:80 (tooltip side-effect), ocelle-top-bar.ts:5-6 (brand-mark, icon), ocelle-workflow-canvas.ts:5-6 (workflow-node side-effect+type) — all classified per the registry lists."
+    },
+    {
+      "id": "compatibility",
+      "assessment": "checked",
+      "evidence": "Diff is additive-only (name-status shows A plus tasks.md M): no public API, dist, manifest, story or runtime change. Baseline fixtures (inventory/baseline/) freeze the comparison scope per quickstart §1 and PLAN-FRESH-1-008: dist-file-list.txt 273 entries = 91 staged modules x 3 (js/d.ts/map, counted); story-ids.txt 452 entries = storybook-identity.md's invariant count; custom-elements.sha256 (285998c6…) re-verified at head via sha256sum packages/elements/custom-elements.json — identical. vitest-plan-6.txt regenerates identically on the candidate tree: node gates/bin/test-shards.ts plan /tmp/run4-plan.json 6 exited 0 and jq -S .inventory of the regenerated plan diffed empty against the committed fixture (466 plan entries; the six elements* scoped rows plus mission-added test = the join's scope)."
+    },
+    {
+      "id": "sequencing",
+      "assessment": "checked",
+      "evidence": "W1 commits only the data and tool later waves consume; execution-contract.json checkpoint[0] (after T009) requires architecture-registry, test-classification-inventory, baseline-fixtures, edge-reconciliation, plant-ownership, inventory-check-tool, approved-amendment-record and w1-green — every one present at head (packages/elements/architecture.json, inventory/test-classification.json, inventory/baseline/*, reviews/phase-1/edge-reconciliation.md, inventory/plant-ownership.md, scripts/check-test-inventory.ts + test, reviews/plan/gate-decisions.md §2 SC-007 APPROVE 2026-12-29 referenced by T008 with no constitution edit, reviews/phase-1/tdd-check.json green). The operator-approved prerequisite reorder is consistent with the given facts: base 70cff303 is the v2-admission alignment commit (only tooling/speckit/bin/phase-evidence.mjs + its test), it descends from the mission base 243a0ed9 (git log 243a0ed9..70cff303 = one commit), and the reorder preserved content — git diff 7392de2f7..adb9d8ae is empty and git diff e1628f565..7516242a7 is empty (byte-identical trees across the reorder at the evidence and plants-receipt points). W2 can start from the committed baseline fixtures; no hidden work observed."
+    },
+    {
+      "id": "graph-and-inventory",
+      "assessment": "checked",
+      "evidence": "inventory/test-classification.json holds 324 rows = 261 test rows (elements 176, elements-browser 63, elements-touch 7, elements-node 10, elements-build 4, elements-browser-file 1 — the six scoped projects, contracts/test-classification.md) + 63 scenario rows with project n/a, matching T002's census; rows are keyed on full paths (the PLAN-TESTABILITY-1-001 dual-basename harness/data-table/tooltip pairs), each moved row records rewrites + srcImports, and missionAdded is exactly the one new test (PLAN-FRESH-2-002). Single-owner scenario rows carry co-located targets with waves (card->card.scenarios.ts W5, busy->button's directory W4), dual-owner/multi bodies stay — consistent with the corrected census (PLAN-FRESH-7-001). reviews/phase-1/edge-reconciliation.md enumerates the full observed graph (235 edges; 18 component->component = 10 adjacent + 4 sameLayer + 4 skipLayer matching the registry exactly; 12 side-effect registrations; 1 shared->component; zero upward, zero cycles) and my independent import-edge spot-checks concur. inventory/plant-ownership.md enumerates all 335 plant directories, classifies the 47 element-path references into four non-live-dependency classes, and assigns same-wave owners W4..W8 (FR-022, no blanket exemption)."
+    },
+    {
+      "id": "enforcement",
+      "assessment": "checked",
+      "evidence": "Independently exercised the R-09 join, not just the green record: allowed case node packages/elements/scripts/check-test-inventory.ts <committed inventory> <committed vitest-plan-6.txt> W1 exited 0 on the candidate tree; prohibited case with the plan truncated to one entry exited 1 with undiscovered-row findings. test/node/check-test-inventory.test.ts passes 8/8 at head (pnpm exec vitest run --project elements-node …, 169 ms), pinning every named red condition (lost file, re-environmented file, extra scoped plan entry, mission-added allowlist, per-wave strictness, absent scenario target) plus CLI exit codes. The TDD chain is recorded and coherent: red commit 6f3eacce is test-only against the sentinel stub (scaffold 7e53f297), tdd-check.json shows red exit 1 with assertion diagnostics at 6f3eacce, missing-module at base, green at e5329e66c (check-head.log). The architecture gate itself is not enforced at W1 by approved design (registration deferred to W8, contracts/architecture-gate.md §Registration) — a contract-mandated deferral, not a missing enforcement."
+    },
+    {
+      "id": "integration",
+      "assessment": "checked",
+      "evidence": "gate:typecheck green at head (pnpm run gate:typecheck, ~10 s, 'no type error in the files of tsconfig.json') — the new script and test sit in the root tsc scope. Plants receipt reviews/phase-1/plants.md: CI run 52780191971, candidate adb9d8ae, exit 0, '335 plants of 18 gates and the registry judged, every plant as expected'; the recorded command is exactly the repo's own CI aggregation step (ci.yml:433 pnpm run gate:plants -- --verdict storybook/.visual/plant-shards after the shard uploads, ci.yml:403-416), a superset of T009's --affected phrasing. Evidence limits recorded: (1) CI run metadata was not independently verified — this session never touches GitHub per contract; the receipt is taken as recorded. (2) The CI run executed on the content-identical pre-reorder tree (old receipt candidate 7392de2f7); byte-identity to the re-recorded candidate adb9d8ae was verified locally (empty tree diff) and the re-record commit documents the re-pointing. (3) Local probes ran on node v22.22.2 while the pinned toolchain is 26.13.0 (.node-version); CI evidence and the committed vitest logs were produced under the pinned version. (4) vitest-plan-6.txt's revision field still names the pre-reorder red SHA 0fffdae5 — informational metadata only; the fixture content is verified fresh against head and no gate consumes the field. (5) dist-hash baselines were not re-derived locally (a full build re-runs the heavy suite the receipts already cover); the file-name set is internally consistent (91x3) and the custom-elements hash re-verified."
+    }
+  ],
+  "findings": []
+}
