@@ -1,0 +1,60 @@
+{
+  "schema": "ocelle-architecture-review/v1",
+  "reviewer": "architect-andy",
+  "complete": true,
+  "stage": "phase",
+  "round": 1,
+  "phase": 2,
+  "base": "7776840c061b523ab04eca491e090513186987f1",
+  "head": "19cf253ac0ac887438abec1073b7de608861ca52",
+  "topics": [
+    {
+      "id": "boundaries",
+      "assessment": "checked",
+      "evidence": "The W2 build mechanism is package-local: packages/elements/scripts/flatten-for-build.ts sits beside scripts/manifest.ts and scripts/check-test-inventory.ts; the phase diff (git diff 7776840c..19cf253ac) touches no cross-package boundary — no packages/elements/src module moved, tsconfig.json (nested-aware typecheck config, contracts/build-mechanism.md §Pipeline: 'unchanged and stays nested-aware') is untouched, no new dependency (packages/elements/package.json diff is the build script only; pnpm-lock.yaml untouched per the phase commits), and the architecture gate stays unwired until W8 (gates/gates.json unchanged). The test-infrastructure switch to the staging tree (packages/elements/test/browser/global-setup.ts moduleBuild, T012) is the contract-sanctioned consumer of the transform (contracts/build-mechanism.md §Pipeline step 1 --staging-dir; tasks T012), and its tmp-tree resolution fix (0cfeec0f5: staging package.json + realpath'd lit/@types symlinks) keeps the browser module build resolving exactly as an in-package consumer does."
+    },
+    {
+      "id": "compatibility",
+      "assessment": "checked",
+      "evidence": "INV-001 (flat dist contract) holds on the unmigrated tree: I independently re-ran probe P-2a at candidate content f12bf937b in a disposable worktree (/tmp, node_modules symlinked, removed after): node scripts/flatten-for-build.ts → exit 0 'staged 91 modules'; tsc -p tsconfig.build.json → exit 0; --fixup-maps → exit 0; sha256sum -c inventory/baseline/dist-hashes.sha256 → all 273 entries OK; the emitted dist file set (273 entries) diffs empty against inventory/baseline/dist-file-list.txt; dist/ocelle-icon.js.map sources = ['../src/ocelle-icon.ts'] (real nested path, no staging leak — the one documented deviation, contracts/build-mechanism.md §Acceptance). The build script keeps the vite browser build and license-copy steps in order; .staging is gitignored (.gitignore diff) and removed by the script and the probe. No public API, manifest or story surface changed (no src/ or custom-elements.json diff)."
+    },
+    {
+      "id": "sequencing",
+      "assessment": "checked",
+      "evidence": "W2 lands before the move waves and before W3, so the staging tree exists for the manifest byte-identity comparison (tasks.md §Dependencies: 'Phase 2 (W2) → Phase 3 (W3)'); the P-2a probe is the merge precondition (PLAN-FRESH-2-004) and is green (reviews/phase-2/p-2a.md, independently re-verified this round). TDD order holds: red a9bae7534 touches only packages/elements/test/node/flatten.test.ts (475 lines, git show --stat), green e66098309 follows; scaffold 0299b8166 precedes. The mutation-fix rounds (df8195e02, 5795028b3, 0cfeec0f5) and the cap-raise pair (40a331cc9 + 56ea0bdc5, contract synced same wave) each close a CI-discovered defect before the reconciled candidate. T014 (phase gate) is still open and its tdd-check head lane was still running at receipt time (check-head.log/tdd-check.json pending in a second evidence-only commit) — phase-gate completion is the orchestrator's in-flight work, not an architectural gap."
+    },
+    {
+      "id": "graph-and-inventory",
+      "assessment": "checked",
+      "evidence": "The new test is registered where the R-09 join needs it: inventory/test-classification.json missionAdded gains packages/elements/test/node/flatten.test.ts (diff), closing the extra-plan-entry the round-3 receipt found. Baseline fixtures exist and are complete (inventory/baseline/dist-hashes.sha256 and dist-file-list.txt, 273 entries each). The pre-reconciliation SHAs cited in reviews/phase-2/p-2a.md (65246aef, 2f147813) and mutation-fix.md (85bb26b3, 3fba03fa) are all reachable commits and are mapped 1:1 in reviews/history-map.txt to the current red/base/green commits (65246aef→a9bae753, 2f147813→7776840c, 85bb26b3→e6609830, 3fba03fa→df8195e0); phase-1 receipts were not rewritten (INV-010), only base.sha/red-commits/scaffold.sha re-anchored (6601e701). No .staging or dist artifact is committed (git status clean; .gitignore covers packages/elements/.staging/)."
+    },
+    {
+      "id": "enforcement",
+      "assessment": "checked",
+      "evidence": "The transform fails loudly by construction (flatten-for-build.ts: basename collision, unmapped specifier, missing/invalid styles record, non-unique anchor and non-zero-exit CLI paths all throw or return non-zero; no silent fallback, contracts/build-mechanism.md §Failure behaviour). Unit enforcement: packages/elements/test/node/flatten.test.ts — I ran it independently at the candidate in a disposable worktree: 40/40 passed (vitest --project elements-node, exit 0), covering flat-tree staging, R-13 census (50 combined + 2 standalone), record validation branches, collision/sort/layout errors, fixup and CLI. Mutation enforcement is recorded per gates/lib/mutation/records.ts (13 records, 0 bad format; 167+ mutant probes in mutation-fix.md). Gate enforcement: the ci-workflow contract test was re-pinned to the new cap in the same wave (56ea0bdc5, gates/test/ci-workflow.test.ts toBe(15)); the plants gate ran green on the reconciled candidate (reviews/phase-2/plants.md, run 53044698119 — I verified read-only via gh: conclusion success, headSha 6601e7013)."
+    },
+    {
+      "id": "integration",
+      "assessment": "checked",
+      "evidence": "Pinned toolchain used (Node 26.13.0 / pnpm 12.16.1 per quickstart §0; the probe ran the repo's own node_modules/.bin/tsc). CI integration verified read-only: run 53044698119 (plants + main CI) succeeded on headSha 6601e7013287e7e458abc0b4bf636901a1d973db, the candidate named in plants.md; the two commits after it (f12bf937b, 19cf253ac) add only review records/logs. The round-3 T012 defect (elements-browser unit shards red from tmp-tree resolution) is fixed and the fix predates the green run (0cfeec0f5 < 6601e7013). Limits: the full gate:mutation sweep is never run locally (shared-machine OOM, exit 2, recorded in mutation-fix.md) — mutation verdicts rest on the recorded CI runs; the tdd-check head lane was still executing at receipt time; GitHub was queried read-only only (no push, no write)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "ARCH-001",
+      "severity": "note",
+      "route": "remediate",
+      "claim": "The ci.yml non-src mutation-shard timeout cap raise 10→15 minutes (40a331cc9, contract sync 56ea0bdc5) is claimed 'Operator-approved (Run 4)' in the commit message, but no in-repo decision record exists for it (triage/076-component-colocation-atomic-design.md and reviews/plan/gate-decisions.md are silent; grep for the cap decision finds nothing outside .stryker-tmp).",
+      "evidence": "git show 40a331cc9 (commit body); .github/workflows/ci.yml:190 and gates/test/ci-workflow.test.ts:67 pin 15; no decision artifact matched 'raised from 10|cap raise|10->15' in triage/, ops/ or the mission's reviews/plan/.",
+      "remedy": "Record the Run-4 operator decision for the cap raise in a reviewable location (e.g. reviews/phase-2/ or the plan gate-decisions record). The change itself does not weaken mutation detection — every mutant still runs, Timeout remains a verdict — and the gate contract test was updated in the same wave, so this is an evidence-recording gap, not a policy regression."
+    },
+    {
+      "id": "ARCH-002",
+      "severity": "note",
+      "route": "remediate",
+      "claim": "The P-2a receipt is recorded as reviews/phase-2/p-2a.md, while execution-contract.json T013's literal write scope names reviews/phase-2/p2a-receipt.md.",
+      "evidence": "execution-contract.json tasks[T013].writes vs reviews/phase-2/ listing; tasks.md T013 and the T014 checkpoint evidence require only 'record the receipt in reviews/phase-2/' (satisfied — p-2a.md carries the full probe receipt, independently re-verified this round).",
+      "remedy": "Align the receipt file name with the contract write scope in a later evidence commit, or record the deviation in the phase evidence; no content change is needed."
+    }
+  ]
+}
