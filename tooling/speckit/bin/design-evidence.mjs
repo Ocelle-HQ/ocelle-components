@@ -14,6 +14,7 @@ import { executionDeferrals } from "./execution-policy.mjs";
 import { TOPICS, idsIn, delta, relatedIds, scopePath, validateBefore, validateImpact, validateImpactReview } from "./remediation-impact.mjs";
 import { enhanced, selectPaths, discoveryInventories, mechanismInventory, coverageIds, independentCoverage, mechanismReceipts, discoveryTasks } from "./discovery-proof.mjs";
 import { architectureRequired, architectureReview } from "./architecture-evidence.mjs";
+import { phaseTestingRequired } from "./phase-testing-evidence.mjs";
 
 const MAX = 64 * 1024 * 1024;
 const hash = value => createHash("sha256").update(typeof value === "string" ? value : JSON.stringify(value)).digest("hex");
@@ -138,6 +139,7 @@ function assuranceStatus(final=false,requireEnhanced=false) {
 function contractStatus() {
   const file=pathOf("execution-contract.json"), contract=json(file);
   must(contract.schema==="ocelle-execution-contract/v2","new execution design requires v2 contract (literal move inventory and requirement proofs)");
+  must(phaseTestingRequired(contract),"new mission requires implementationTestingReview policy");
   const result=executionContract(contract,read(pathOf("spec.md")),read(pathOf("tasks.md")));
   const a=json(pathOf("design-assurance.json")), assurance=assuranceStatus(true);
   if(enhanced(a))discoveryTasks(a,contract,treeEntries(a.base).map(e=>e.path));

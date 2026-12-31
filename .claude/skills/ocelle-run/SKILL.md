@@ -36,6 +36,7 @@ Issue numbers start new work at step 1. `resume` continues existing work (see "R
    | baseline reconciliation | `verifier-vera` | `baseline-reconciliation` |
    | architecture plan lens | `architect-andy` | `lens` |
    | architecture execution review | `architect-andy` | `architecture-execution` |
+   | independent implementation testing | `tester-timmy` | `testing-phase` |
    | architecture phase review | `architect-andy` | `architecture-phase` |
    | refute | `refuter-rik` | `refute` |
    | verify | `verifier-vera` | `verify` |
@@ -184,6 +185,14 @@ Run `$Q/entry.sh` before `$S/units.sh`. For a fresh mission this requires the cu
    writes with the peer owner. Continue unrelated assignments. Delegate "implement phase N" to
    `implementer-ivan`. Scope `implement`.
 2. Batches of up to three rounds, five batches at most:
+   - Run `bash tooling/speckit/bin/architecture-check.sh testing-phase-required`. If applicable, obtain
+     `testing-phase-input N`; delegate `mode=testing-phase phase=N` to `tester-timmy` in a fresh session
+     **before Andy and Renata**, scope `testing-phase`, with only worktree, phase, receipt path and input pin.
+     Request independent contract-derived positive and deliberate negative/error controls, not prior reviewer
+     conclusions. Run `bash tooling/speckit/bin/architecture-check.sh testing-phase-check N <prior-head>`
+     (the exact head returned by input). This verifies one signed-off receipt-only commit or exact reuse.
+     Missing/stale evidence or operator route stops; other blockers enter the review/fix loop below.
+     Do not treat passing TDD/mutation/CI as a substitute or dispatch heavy probes locally by default.
    - Run `bash tooling/speckit/bin/architecture-check.sh required`. If `applicable` is true, delegate
      `mode=architecture phase=N` to `architect-andy` in a fresh session, scope `architecture-phase`, then
      run `bash tooling/speckit/bin/architecture-check.sh phase-status N`. Missing/stale evidence or an

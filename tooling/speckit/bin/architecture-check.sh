@@ -20,6 +20,9 @@ fi
 if [[ "${1:-}" == testing-input || "${1:-}" == baseline-status || "${1:-}" == baseline-input ]]; then
   exec node "$root/tooling/speckit/bin/design-evidence.mjs" "$1" "$feature" "${2:-}"
 fi
+if [[ "${1:-}" == testing-phase-* ]]; then
+  exec node "$root/tooling/speckit/bin/phase-testing-evidence.mjs" "${1#testing-phase-}" "$feature" "${2:-}" "${3:-}"
+fi
 if [[ "${1:-}" == execution-input ]]; then
   exec node "$root/tooling/speckit/bin/design-evidence.mjs" architecture-input "$feature"
 fi

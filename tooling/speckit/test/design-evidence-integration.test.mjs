@@ -97,7 +97,7 @@ test("design evidence survives record commits, rejects missing/stale records and
     assert.equal(run("plan-status","--final").ready,true);
 
     put("tasks.md","## Phase 1: Setup\n- [ ] T001 Prepare adapter\n## Phase 2: Work\n- [ ] T002 Relocate module\n");
-    const contract={schema:"ocelle-execution-contract/v2",architectureReview:"required",
+    const contract={schema:"ocelle-execution-contract/v2",architectureReview:"required",implementationTestingReview:"required",
       assuranceTasks:[{id:"INV-001",owner:"T001",verify:["T002"]},{id:"IMP-001",owner:"T001",verify:["T002"]}],
       requirementProofs:[
         {id:"FR-001",owner:"T001",verify:"T002",behavior:"Old format remains valid",positive:"Compare output",negative:"Invalid format fails",scope:"Public entry"},
@@ -109,6 +109,9 @@ test("design evidence survives record commits, rejects missing/stale records and
       {after:"T001",requires:["adapter"],evidence:"Build adapter."},
       {after:"T002",requires:["old-entry","new-location"],evidence:"Exercise public entry."}
     ]};
+    const {implementationTestingReview,...unmarked}=contract;
+    json("execution-contract.json",unmarked);
+    assert.match(run("contract",undefined,false),/implementationTestingReview policy/);
     json("execution-contract.json",contract);commit("tasks and contract");
     assert.equal(run("contract").tasks,2);
     assert.match(run("analysis-status",undefined,false),/missing evidence/);

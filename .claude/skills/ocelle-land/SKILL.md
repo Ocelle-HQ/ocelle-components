@@ -135,7 +135,13 @@ surface, gate or contract change, as opposed to a mechanical chore: a pin bump, 
 5. **Folds, test first.**
    - **Mission or op PR**: a finding to fix becomes an operator round on the phase it belongs to (rule 9). Then the
      planner adds the task, and `implementer-ivan` follows `speckit-story-fix` (red under `red.sh N fix-M`, then
-     green). For a marked architecture mission, delegate a fresh Andy phase review (`mode=architecture phase=N`, scope `architecture-phase`) before TDD replay and validate `bash tooling/speckit/bin/architecture-check.sh phase-status N`. Then `$S/tdd-check.sh N`, a `reviewer-renata` round on the phase, and `verdict.sh`. Behaviour-neutral
+     green). For an implementation-testing-marked mission, obtain `testing-phase-input N` via
+     `bash tooling/speckit/bin/architecture-check.sh`, delegate a fresh `mode=testing-phase phase=N` to
+     Tester Timmy (scope `testing-phase`) before Andy or Renata, and require
+     `bash tooling/speckit/bin/architecture-check.sh testing-phase-check N <prior-head>`. Re-exercise
+     the approved contract controls on the integrated candidate. The explicit human change-request round
+     is not a Timmy receipt; reconcile the last independent round. If design changed, reopen the design
+     gate instead of bypassing evidence. For a marked architecture mission, delegate a fresh Andy phase review (`mode=architecture phase=N`, scope `architecture-phase`) before TDD replay and validate `bash tooling/speckit/bin/architecture-check.sh phase-status N`. Then `$S/tdd-check.sh N`, a `reviewer-renata` round on the phase, and `verdict.sh`. Behaviour-neutral
      coverage fixes may show the test can fail with hand-applied mutants instead of a red commit, as phase 3 round 6
      of mission 001 accepted. The reviewer decides.
    - **Contributor or chore PR**: one fold commit per remediation, delegated to `implementer-ivan`, each with a

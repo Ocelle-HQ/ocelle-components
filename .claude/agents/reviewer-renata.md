@@ -41,3 +41,8 @@ In design-regression mode, assess each requirement and assurance proof semantica
 behavior, distinguishing controls, effective selectors/exclusions, consumer outputs and exact base/candidate
 receipts. Treat any mandatory obligation violation as blocking, regardless of severity; MEDIUM also blocks
 unless explicitly deferred by the human operator under the execution procedure.
+
+For a mission marked implementationTestingReview required, phase mode also consumes the current independent
+Timmy phase-testing receipt. After your own review, reconcile each contract-derived control and blocking
+PHASE-TEST finding into the verdict; bind phase_testing_digest. Do not approve or waive missing, stale,
+failed or unknown controls, even if mutation testing is green.

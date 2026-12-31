@@ -22,6 +22,7 @@ declare -A allowed=(
   [execution-blind]='specs/*/reviews/execution/blind-*.json'
   [execution-review]='specs/*/reviews/execution/check-*.json specs/*/reviews/execution/impact-review-*.json'
   [architecture-execution]='specs/*/reviews/execution/architecture-*.json'
+  [testing-phase]='specs/*/reviews/phase-*/phase-testing-*.json'
   [architecture-phase]='specs/*/reviews/phase-*/architecture-*.json'
   [architecture-landing]='specs/*/reviews/landing/architecture-*.json'
   [planner]='specs/* ops/*'

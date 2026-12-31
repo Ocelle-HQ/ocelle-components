@@ -78,7 +78,7 @@ for(const enhanced of [false,true])test("execution preparation captures linked t
     f.round(1,true);f.r("remediation-start","plan");f.put("plan.md","FR-001 corrected.\n");f.report("plan");f.closure();f.round(2,false);
     f.put("tasks.md","## Phase 1\n- [ ] T001 Setup\n- [ ] T002 Verify\n");f.commit("tasks");
     const b=f.r("remediation-start","execution");assert.ok(b.inheritedIds.includes("FR-001"));
-    const contract={schema:"ocelle-execution-contract/v2",architectureReview:"required",initialFacts:["base"],tasks:[
+    const contract={schema:"ocelle-execution-contract/v2",architectureReview:"required",implementationTestingReview:"required",initialFacts:["base"],tasks:[
       {id:"T001",phase:1,dependsOn:[],requires:["base"],establishes:["ready"],invalidates:[],covers:["FR-001"],writes:[],moves:[]},
       {id:"T002",phase:1,dependsOn:["T001"],requires:["ready"],establishes:[],invalidates:[],covers:["SC-001"],writes:[],moves:[]}],
       checkpoints:[{after:"T002",requires:["ready"],evidence:"check"}],

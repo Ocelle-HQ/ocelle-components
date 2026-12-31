@@ -89,7 +89,7 @@ follows the matching command file, so both runners share one procedure. Read-onl
 | `ocelle-spec-check` | spec-only check after specify; fixes blocking findings (up to three checks); operator gate |
 | `ocelle-plan-squad` | adversarial squad on spec and plan: lenses → refute → forks → fix → verify; fresh-eyes rounds until a round confirms nothing (three rounds at most; no implicit approval at cap) |
 | `ocelle-implement` | for every phase that still needs work, in order: `ocelle-story`; then a final gate |
-| `ocelle-story` | one phase: red → green, then batches of up to three rounds of check → review → fix; after a batch without approval the operator picks more rounds, accept or stop |
+| `ocelle-story` | one phase: red → green, then batches of up to three rounds of independent Timmy contract controls → Andy → check → Renata review → fix; after a batch without approval the operator picks more rounds, accept or stop |
 
 ```bash
 specify workflow run ocelle-triage -i issues="#4"                  # start here: triage, then mission or op
@@ -116,7 +116,7 @@ interactive workflows use the same checks. Pinned older missions continue on the
 
 ## Design evidence and execution-plan review (draft workflow increment)
 
-See [Tester Timmy](testing-review.md), [strict evidence collection](design-assurance.md) and [pipelined baseline reconciliation](baseline-reconciliation.md). The design gate can be provisionally approved independently of the implementation admission gate; mandatory evidence never becomes optional.
+New missions pin implementationTestingReview required. Each phase review round begins with independent contract-derived positive and deliberate negative/error controls from Timmy, before Andy and Renata. His exact candidate-bound receipt and digest are mandatory even at escalation acceptance; existing unmarked missions retain their pinned format. See [Tester Timmy](testing-review.md), [strict evidence collection](design-assurance.md) and [pipelined baseline reconciliation](baseline-reconciliation.md). The design gate can be provisionally approved independently of the implementation admission gate; mandatory evidence never becomes optional.
 
 See [Design contract and review protocol](design-contract.md). A new mission cannot enter implementation via the
 interactive or unattended full SDD flow with missing, malformed, incomplete or stale evidence. The deterministic

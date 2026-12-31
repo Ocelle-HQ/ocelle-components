@@ -25,6 +25,13 @@ The input names the phase: `phase=<N>` or a bare number. If it names none, stop 
 1. Run `.specify/extensions/story/scripts/verdict.sh <N>` and read `round`, `verdict` and `file`. If the verdict is
    not `changes_requested`, report that and stop without a change.
 2. Read the review file, `tdd-check.json`, `spec.md`, `plan.md`, `tasks.md` and `.specify/memory/constitution.md`.
+   When the execution contract has `implementationTestingReview: required` and the latest review is Renata's, read that round's
+   `phase-testing-<k>.json` and Renata's corresponding PHASE-TEST findings. Turn each verified behavioural
+   violation into a committed failing regression test before fixing it; use the independently observed
+   distinguishing input and failure reason. Missing coverage needs a falsifiable test, not a threshold
+   change. Never edit Timmy's receipt, change the approved contract or waive an unknown. Stop for a
+   design decision when required. An explicit human change-request round is not a specialist receipt; follow
+   its recorded decision. Re-review the entire phase on the fixed candidate.
    When the execution contract has `architectureReview: required`, also read the current round's
    `architecture-<k>.json`. Resolve all its blocking findings through the corresponding Renata rows; do not
    modify Andy's record, change the approved architecture or treat a decision-required finding as implementable.

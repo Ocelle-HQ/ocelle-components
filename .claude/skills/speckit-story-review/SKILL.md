@@ -24,6 +24,11 @@ If input also contains `mode=architecture`, act as `architect-andy` in this fres
 `.claude/agents/architect-andy.md` and follow the phase receipt procedure in
 `tooling/speckit/architecture-review.md`; commit only the architecture receipt and stop. Do not write Renata's verdict.
 
+If input contains `mode=testing-phase`, act as `tester-timmy` in a fresh session before reading peer
+review conclusions. Read `.claude/agents/tester-timmy.md` and follow the implementation phase procedure
+in `tooling/speckit/testing-review.md`. Commit only the exact numbered phase testing receipt, or return
+a validated existing receipt; do not write Renata's verdict.
+
 Read `.claude/agents/reviewer-renata.md` and apply its **Review checklist — both modes** and approval standard
 as Reviewer Renata, including when this command runs in a fresh generic agent session. The phase procedure
 below governs the record and permitted writes. Andy's architecture route above is separate.
@@ -33,6 +38,13 @@ below governs the record and permitted writes. Andy's architecture route above i
 1. Run `.specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks` and read `FEATURE_DIR`.
    Read `spec.md`, `plan.md`, `tasks.md`, `.specify/memory/constitution.md` and the earlier review rounds and fix
    notes of this phase in `FEATURE_DIR/reviews/phase-<N>/`, if any.
+   For an implementation-testing-marked mission, run `bash tooling/speckit/bin/architecture-check.sh testing-phase-status <N>`.
+   Confirm all positive and deliberate negative controls against the actual approved contracts and candidate;
+   read the committed receipt **after** your own independent pass. Record its exact digest as
+   `phase_testing_digest` in frontmatter. Carry every Timmy blocker into the Findings table with an ordinary
+   R-ID, original PHASE-TEST-ID, evidence and remedy; any design-decision route stops. Missing, stale, malformed
+   or blocking Timmy evidence cannot yield approval, even with a green mutation sweep. Set contract_check
+   to fail for unresolved mandatory controls. Do not waive failures or unknown controls.
    For an architecture-marked mission, run `bash tooling/speckit/bin/architecture-check.sh phase-status <N>`
    before writing a verdict. Read its committed receipt and all findings; missing, malformed, mismatched or
    stale evidence blocks the round. Record the returned `digest` as `architecture_digest` in the frontmatter.
@@ -133,6 +145,8 @@ below governs the record and permitted writes. Andy's architecture route above i
    (each blocking finding of round <k-1>: resolved or not, with evidence)
    ```
 
+   When implementation testing is applicable, add `phase_testing_digest: <exact testing-phase-status digest>`
+   to this frontmatter. Do not approve unless the receipt is ready.
    When architecture is applicable, add `architecture_digest: <exact phase-status digest>` to this frontmatter.
    `verdict` is `approved` only when there is no blocking finding, every check passes and `tdd_check` is `pass`
    (or a justified `exempt`); otherwise `changes_requested`. For execution-contract missions the four check fields are required; set `pass` only for verified evidence, `not_applicable` only with an explicit reason tied to the contract. An approval does not override the machine completion gate. Never backfill a review or TDD check from a completion claim.

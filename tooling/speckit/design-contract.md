@@ -23,6 +23,7 @@ use actual task and requirement IDs and actual repository-relative paths. Do not
 {
   "schema": "ocelle-execution-contract/v2",
   "architectureReview": "required",
+  "implementationTestingReview": "required",
   "assuranceTasks": [{"id":"IMP-001","owner":"T001","verify":["T002"]}],
   "requirementProofs": [
     {"id":"FR-001","owner":"T001","verify":"T002","behavior":"Old public input remains valid","positive":"Compare old and candidate output","negative":"Reject incompatible input","scope":"Public entry in the published build"},
@@ -61,7 +62,7 @@ use actual task and requirement IDs and actual repository-relative paths. Do not
 ```
 
 The mapping example is illustrative; every approved invariant and impact ID needs exactly one mapping.
-The architectureReview marker is mandatory for every new mission; never remove it to bypass the specialist gate.
+Both architectureReview and implementationTestingReview markers are mandatory for every new mission; never remove either to bypass a specialist gate. The latter requires Timmy's implementation control receipt in every phase and round (see testing-review.md).
 Include every task exactly once and in the document order, with actual phase. All FR/SC IDs must map to
 tasks, including no-change constraints via a verification task. Facts are stable IDs for conditions, not
 promises: initial facts must be true at the pinned base; later facts must have earlier producers that are

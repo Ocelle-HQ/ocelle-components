@@ -5,6 +5,7 @@ import { relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { architectureRequired, architectureReview } from "./architecture-evidence.mjs";
+import { phaseTestingRequired, phaseTestingIds, phaseTestingReview, priorPhaseTesting } from "./phase-testing-evidence.mjs";
 
 const sha = value => typeof value === "string" && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
 const requireThat = (ok, message) => { if (!ok) throw new Error(message); };
@@ -61,7 +62,8 @@ export function inspectPhase(p, evidence, sameContent, plantsRequired) {
   check(review?.reviewer === "reviewer-renata", "independent reviewer identity absent");
   check(identical(review?.base, base), "review base does not match recorded phase base");
   check(identical(review?.head, boundary), "review does not cover the phase boundary");
-  check(tdd?.phase === String(p.phase), "TDD check missing or phase mismatch");
+  // The focused Node runner emits a number; the legacy Bash runner emits a canonical string.
+  check(tdd?.phase === p.phase || tdd?.phase === String(p.phase), "TDD check missing or phase mismatch");
   check(identical(tdd?.head, boundary), "TDD evidence is stale or missing");
   check(tdd?.status === "pass" || (tdd?.status === "exempt" && exempt), "TDD did not pass or has no exemption record");
   if (tdd?.status === "pass") {
@@ -79,6 +81,10 @@ export function inspectPhase(p, evidence, sameContent, plantsRequired) {
   if (evidence.architectureRequired) {
     check(evidence.architecture?.ready && review?.architecture_digest === evidence.architecture?.digest,
       "architecture review missing, stale, blocking or not bound to phase verdict");
+  }
+  if (evidence.testingRequired) {
+    check(evidence.testing?.ready && review?.phase_testing_digest === evidence.testing?.digest,
+      "phase testing review missing, stale, blocking or not bound to phase verdict");
   }
   check(review?.mutation_check === "pass" || review?.mutation_check === "not_applicable", "mutation review missing or failed");
   check(review?.checks_check === "pass", "required check review missing or failed");
@@ -128,6 +134,7 @@ function run(mode, rawFeature, argument) {
     JSON.stringify(contract.tasks.map(t => ({id:t?.id,phase:t?.phase}))) === JSON.stringify(expectedTasks),
     "task inventory disagrees with the approved execution contract");
   const needsArchitecture=architectureRequired(contract);
+  const needsTesting=phaseTestingRequired(contract);
   if (bases[0]) {
     requireThat(sha(bases[0]), "invalid first phase base");
     const normalize = text => text.replace(/^(\s*- \[)[ xX](\] T\d+)/gm, "$1 $2");
@@ -137,6 +144,8 @@ function run(mode, rawFeature, argument) {
       requireThat(git("diff", "--name-only", bases[0], "HEAD", "--", feature + "/contracts/probe-evidence/").trim() === "",
         "approved design drift: probe evidence; reopen the design gate");
     }
+    if (needsTesting) requireThat(git("diff", "--name-only", bases[0], "HEAD", "--", feature + "/contracts/").trim() === "",
+      "approved design drift: contracts; reopen the design gate");
     for (const name of pinned) {
       const current = read(feature + "/" + name);
       const original = git("show", bases[0] + ":" + feature + "/" + name);
@@ -183,7 +192,15 @@ function run(mode, rawFeature, argument) {
         {stage:"phase",round,phase:p.phase,base:bases[index],head:boundary},sameContent); }
       catch { /* missing/invalid/stale specialist evidence cannot pass */ }
     }
-    return inspectPhase(p, { base: bases[index], boundary, tdd, review, round, plants, architectureRequired:needsArchitecture, architecture,
+    let testing=null;
+    if(needsTesting && round) {
+      try {
+        const previous=priorPhaseTesting(name=>record(p.phase,name),p.phase,round);
+        testing=phaseTestingReview(record(p.phase,"phase-testing-"+round+".json"),
+          {phase:p.phase,round,base:bases[index],head:boundary,proofIds:phaseTestingIds(contract,p.phase),previous},sameContent);
+      } catch { /* missing/invalid/stale specialist evidence cannot pass */ }
+    }
+    return inspectPhase(p, { testingRequired:needsTesting,testing,base: bases[index], boundary, tdd, review, round, plants, architectureRequired:needsArchitecture, architecture,
       exempt: Boolean(record(p.phase, "tdd-exempt.md")?.trim()), accepted, blocking, reviewSections }, sameContent, plantsRequired);
   });
   const pending = results.filter(r => r.problems.length);
