@@ -101,11 +101,13 @@ function mapping(packageDir: string): Mapping {
       if (parts[0] === "components") {
         if (parts.length > 4) continue; // fixtures/<...> and any deeper tree are never staged.
         if (parts.length < 4) throw new Error(`invalid src layout: ${name} is not a component module path`);
+        // Stryker disable next-line StringLiteral: unreachable fallback — the tier guard above leaves parts.length at exactly 4, so parts[3] is always the captured leaf.
         const leaf = parts[3] ?? "";
         if (leaf === "index.ts" || leaf.endsWith(".styles.ts") || TEST_LIKE.test(leaf)) continue;
         staged = `src/${leaf}`;
       } else if (parts[0] === "shared") {
         if (parts.length !== 2) throw new Error(`invalid src layout: ${name} sits below src/shared`);
+        // Stryker disable next-line StringLiteral: unreachable fallback — the shared-tier guard above forces parts.length to 2, so parts[1] is always the captured name.
         staged = `src/${parts[1] ?? ""}`;
       } else if (parts.length === 1) {
         staged = `src/${name}`;
@@ -124,6 +126,7 @@ function mapping(packageDir: string): Mapping {
       throw new Error(`basename collision: src/${basename} is staged from ${sources.join(" and ")}`);
     }
   }
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: staged keys are unique (a basename collision throws first), so the comparator's equality branch is unreachable and its ternary/comparison mutants are only observable through output order, which the sorted-staged-paths test pins down; the record is blanket because mutant names are per-line; UnaryOperator and MethodExpression are not recorded and are killed by that test.
   modules.sort((a, b) => (a.staged < b.staged ? -1 : a.staged > b.staged ? 1 : 0));
   return { modules, bySource: new Map(modules.map(({ source, staged }) => [source, staged])) };
 }
@@ -132,6 +135,7 @@ function mapping(packageDir: string): Mapping {
 function resolvePosix(from: string, spec: string): string {
   const out: string[] = [];
   for (const part of `${from}/${spec}`.split("/")) {
+    // Stryker disable next-line ConditionalExpression,StringLiteral: split parts are never empty, so the empty-part guard and its operand mutants are unreachable; the blanket record is accepted although the "." guard is exercised by the specifier-resolution tests.
     if (part === "" || part === ".") continue;
     if (part === "..") out.pop();
     else out.push(part);
@@ -170,16 +174,19 @@ function parseStylesRecord(text: string, stylesSource: string): StylesRecord {
   if (line === undefined) throw new Error(`styles record missing in ${stylesSource}`);
   let record: unknown;
   try {
+    // Stryker disable next-line StringLiteral: the RECORD_LINE regex always captures group 1, so the parse fallback is dead code.
     record = JSON.parse(line[1] ?? "");
   } catch {
     throw new Error(`styles record is not valid JSON in ${stylesSource}`);
   }
+  // Stryker disable next-line ConditionalExpression,LogicalOperator: RECORD_LINE captures only a {...} object literal, so record is always a non-null object here and every operand mutant of this guard is unreachable; the blanket record is accepted although the test-true mutant is killed by the valid-record tests.
   if (typeof record !== "object" || record === null) throw new Error(`styles record mismatch in ${stylesSource}: not an object`);
   const fields = record as Record<string, unknown>;
   const fail: (what: string) => never = (what) => {
     throw new Error(`styles record mismatch in ${stylesSource}: ${what}`);
   };
   if (typeof fields.import !== "string" || fields.import.length === 0) fail("import must be a non-empty string");
+  // Stryker disable next-line ConditionalExpression: the typeof guard is redundant — any non-string mode also fails the replace/insert membership check, so dropping its operand cannot change the outcome.
   if (typeof fields.mode !== "string" || (fields.mode !== "replace" && fields.mode !== "insert")) fail("mode must be 'replace' or 'insert'");
   if (typeof fields.anchor !== "string") fail("anchor must be a string");
   if (typeof fields.fragments !== "object" || fields.fragments === null || Array.isArray(fields.fragments)) fail("fragments must be an object");
@@ -204,6 +211,7 @@ function parseStylesRecord(text: string, stylesSource: string): StylesRecord {
 
 /** The unique line index of `anchor`, failing loudly when it is absent or not unique (a record mismatch). */
 function uniqueLine(lines: readonly string[], anchor: string, source: string): number {
+  // Stryker disable next-line UnaryOperator: found is always overwritten when count is at least 1, and count of 0 throws before the initial value is observable.
   let found = -1;
   let count = 0;
   lines.forEach((line, index) => {
@@ -225,6 +233,7 @@ function uniqueLine(lines: readonly string[], anchor: string, source: string): n
 function reconstruct(elementText: string, elementSource: string, stylesText: string, stylesSource: string): string {
   const record = parseStylesRecord(stylesText, stylesSource);
   const lines = elementText.split("\n");
+  // Stryker disable next-line UnaryOperator: importAt is always overwritten when exactly one styles import exists, and any other count throws before the initial value is observable.
   let importAt = -1;
   let importCount = 0;
   lines.forEach((line, index) => {
@@ -239,6 +248,7 @@ function reconstruct(elementText: string, elementSource: string, stylesText: str
   lines.splice(importAt, 1);
   let text = lines.join("\n");
   for (const [ident, fragment] of Object.entries(record.fragments)) {
+    // Stryker disable next-line StringLiteral: the occurrence count only feeds the zero check, so a first-occurrence-only match is equivalent here; the blanket record is accepted although the template mutant is exercised by the absent-identifier test.
     const occurrences = text.match(new RegExp(`\\b${ident}\\b`, "g"))?.length ?? 0;
     if (occurrences === 0) throw new Error(`record mismatch: fragment identifier ${ident} not found in ${elementSource}`);
     text = text.replace(new RegExp(`\\b${ident}\\b`, "g"), () => fragment);
@@ -279,6 +289,7 @@ export function fixupMapSources(options: FixupOptions): void {
   const stagingDir = options.stagingDir ?? join(packageDir, ".staging");
   const distDir = options.distDir ?? join(packageDir, "dist");
   const byStaged = new Map(modules.map(({ source, staged }) => [join(stagingDir, staged), join(packageDir, source)]));
+  // Stryker disable next-line MethodExpression: each dist map is rewritten independently, so the readdir entry order cannot change any file's content — the sort is unobservable; the blanket record is accepted although the filter and endsWith mutants are exercised by the dist-sibling test.
   for (const name of readdirSync(distDir).filter((entry) => entry.endsWith(".js.map")).sort()) {
     const path = join(distDir, name);
     const map: Record<string, unknown> = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
@@ -309,6 +320,7 @@ export function main(argv: readonly string[], options?: MainOptions): number {
       i += 1;
     } else {
       process.stderr.write(
+        // Stryker disable next-line StringLiteral: argv elements are never nullish, so the empty-argument fallback is dead code; the blanket record is accepted although the template mutant is exercised by the unknown-argument test.
         `flatten-for-build: unknown argument ${arg ?? ""}\nusage: node scripts/flatten-for-build.ts [--staging-dir <path>] | --fixup-maps [--staging-dir <path>]\n`,
       );
       return 2;

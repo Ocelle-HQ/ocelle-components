@@ -9,7 +9,7 @@
 // the loud failures (basename collision, record mismatch, unmapped specifier, map sources entry with no staged
 // module) each fail. The transform itself (scripts/flatten-for-build.ts) is a neutral sentinel stub in the scaffold;
 // every test fails on its assertions until the transform is implemented, which is the red this phase records.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -283,6 +283,113 @@ const INPUT_BASELINE = [
 ].join("\n");
 const INPUT_MIGRATED = INPUT_BASELINE.replace('"./control.ts"', '"../../../control.ts"');
 
+// The minimal styled shape (the record-validation fixtures below): one combined lit import, one recorded
+// identifier, one fragment — every invalid-record case varies only one field of this record.
+const MINIMAL_ELEMENT = [
+  "// Minimal element (W2 fixture).",
+  'import { LitElement, html } from "lit";',
+  'import { minimalStyles } from "./ocelle-minimal.styles.ts";',
+  "export class OcelleMinimal extends LitElement {",
+  "  static override styles = [minimalStyles];",
+  "}",
+  "",
+].join("\n");
+const MINIMAL_RECORD = {
+  import: 'import { LitElement, css, html } from "lit";',
+  mode: "replace",
+  anchor: 'import { LitElement, html } from "lit";',
+  fragments: { minimalStyles: "MS" },
+  anchored: [],
+};
+const minimalFixture = (record: unknown): Record<string, string> => ({
+  "components/atoms/minimal/ocelle-minimal.ts": MINIMAL_ELEMENT,
+  "components/atoms/minimal/ocelle-minimal.styles.ts": recordHeader(record) + 'export const minimalStyles = "MS";\n',
+});
+
+// The twice-identifier shape: one recorded identifier used twice in the element, so the global flag of the
+// fragment replace is observable (a first-occurrence-only replace leaves the second identifier behind).
+const TWICE_ELEMENT = [
+  "// Twice element (W2 fixture).",
+  'import { LitElement, html } from "lit";',
+  'import { twiceStyles } from "./ocelle-twice.styles.ts";',
+  "export class OcelleTwice extends LitElement {",
+  "  static override styles = [twiceStyles, twiceStyles];",
+  "}",
+  "",
+].join("\n");
+const TWICE_BASELINE = [
+  "// Twice element (W2 fixture).",
+  'import { LitElement, css, html } from "lit";',
+  "export class OcelleTwice extends LitElement {",
+  "  static override styles = [TWICE, TWICE];",
+  "}",
+  "",
+].join("\n");
+const TWICE_RECORD = {
+  import: 'import { LitElement, css, html } from "lit";',
+  mode: "replace",
+  anchor: 'import { LitElement, html } from "lit";',
+  fragments: { twiceStyles: "TWICE" },
+  anchored: [],
+};
+const twiceFixture = (record: unknown): Record<string, string> => ({
+  "components/atoms/twice/ocelle-twice.ts": TWICE_ELEMENT,
+  "components/atoms/twice/ocelle-twice.styles.ts": recordHeader(record) + 'export const twiceStyles = "TWICE";\n',
+});
+
+// The double-`.ts` shape: a component module whose leaf carries a second `.ts`, so the styles-sibling suffix
+// replacement is only correct anchored to the end of the path; the unanchored mutant resolves a sibling that
+// does not exist and then fails the styles import as an unmapped specifier.
+const TWIX_ELEMENT = [
+  "// Twix element (W2 fixture).",
+  'import { LitElement, html } from "lit";',
+  'import { twixStyles } from "./x.ts.styles.ts";',
+  "export class OcelleTwix extends LitElement {",
+  "  static override styles = [twixStyles];",
+  "}",
+  "",
+].join("\n");
+const TWIX_BASELINE = [
+  "// Twix element (W2 fixture).",
+  'import { LitElement, css, html } from "lit";',
+  "export class OcelleTwix extends LitElement {",
+  "  static override styles = [TWIX];",
+  "}",
+  "",
+].join("\n");
+const TWIX_RECORD = {
+  import: 'import { LitElement, css, html } from "lit";',
+  mode: "replace",
+  anchor: 'import { LitElement, html } from "lit";',
+  fragments: { twixStyles: "TWIX" },
+  anchored: [],
+};
+const twixFixture = (record: unknown): Record<string, string> => ({
+  "components/atoms/twix/x.ts.ts": TWIX_ELEMENT,
+  "components/atoms/twix/x.ts.styles.ts": recordHeader(record) + 'export const twixStyles = "TWIX";\n',
+});
+
+// The repeated-anchor shape: the record's restore anchor is one verbatim line appearing twice, so the anchor
+// uniqueness count is observable (a count that never increments passes the uniqueness gate silently).
+const DUO_ELEMENT = [
+  "// Duo element (W2 fixture).",
+  'import { LitElement, html } from "lit";',
+  'import { nothing } from "lit";',
+  'import { nothing } from "lit";',
+  'import { duoStyles } from "./ocelle-duo.styles.ts";',
+  "export class OcelleDuo extends LitElement {",
+  "  static override styles = [duoStyles];",
+  "}",
+  "",
+].join("\n");
+const DUO_RECORD = {
+  import: 'import { css } from "lit";',
+  mode: "insert",
+  anchor: 'import { nothing } from "lit";',
+  fragments: { duoStyles: "DUO" },
+  anchored: [],
+};
+
 describe("flattenForBuild", () => {
   it("stages today's flat tree unchanged: every src module is staged byte-identically and no styles file exists", () => {
     const staging = join(temp(), "staging");
@@ -422,6 +529,182 @@ describe("flattenForBuild", () => {
     });
     expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, ".staging") })).toThrow(/unmapped specifier/);
   });
+
+  it("never stages a non-TypeScript file or a tree below a component's direct children", () => {
+    const dir = fixturePackage({
+      "components/atoms/alpha/ocelle-alpha.ts": "export const alpha = 1;\n",
+      "components/atoms/alpha/fixtures/deep.ts": "export const deep = 1;\n",
+      "components/atoms/alpha/fixtures/nested/deeper.ts": "export const deeper = 1;\n",
+      "notes.md": "# Not TypeScript.\n",
+      "index.ts": 'export { alpha } from "./components/atoms/alpha/ocelle-alpha.ts";\n',
+    });
+    const result = flattenForBuild({ packageDir: dir, stagingDir: join(dir, ".staging") });
+    expect(stagedOf(result).sort()).toEqual(["src/index.ts", "src/ocelle-alpha.ts"]);
+  });
+
+  it("throws on a component-tier file that is not a component module path", () => {
+    const dir = fixturePackage({ "components/atoms/loose.ts": "export const loose = 1;\n" });
+    expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, ".staging") })).toThrow(/is not a component module path/);
+  });
+
+  it("throws on a module below src/shared", () => {
+    const dir = fixturePackage({ "shared/nested/panel.ts": "export const panel = 1;\n" });
+    expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, ".staging") })).toThrow(/sits below src\/shared/);
+  });
+
+  it("throws on a file below an unknown src directory", () => {
+    const dir = fixturePackage({ "utils/tool.ts": "export const tool = 1;\n" });
+    expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, ".staging") })).toThrow(/sits below an unknown src directory/);
+  });
+
+  it("names both sources and their separator in the basename collision error", () => {
+    const dir = fixturePackage({
+      "components/atoms/one/ocelle-x.ts": "export const one = 1;\n",
+      "components/molecules/two/ocelle-x.ts": "export const two = 2;\n",
+    });
+    let message = "";
+    try {
+      flattenForBuild({ packageDir: dir, stagingDir: join(dir, ".staging") });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toContain("basename collision: src/ocelle-x.ts is staged from ");
+    expect(message).toContain(" and ");
+    expect(message).toContain("components/atoms/one/ocelle-x.ts");
+    expect(message).toContain("components/molecules/two/ocelle-x.ts");
+  });
+
+  it("returns the staged modules sorted by staged path whatever the directory order", () => {
+    // 16 root modules written in reverse order: the directory's readdir order is a filesystem detail, so only a
+    // genuinely sorted result is stable — a sort-removal or comparator mutant surfaces the raw scan order.
+    const files: Record<string, string> = {};
+    for (let i = 15; i >= 0; i -= 1) files[`t${String(i).padStart(2, "0")}.ts`] = `export const t${String(i)} = ${String(i)};\n`;
+    const dir = fixturePackage(files);
+    const result = flattenForBuild({ packageDir: dir, stagingDir: join(dir, ".staging") });
+    expect(stagedOf(result)).toEqual(Array.from({ length: 16 }, (_, i) => `src/t${String(i).padStart(2, "0")}.ts`));
+  });
+
+  it("fails loudly when the styles record is not valid JSON", () => {
+    const dir = fixturePackage({
+      "components/atoms/alpha/ocelle-alpha.ts": ALPHA_MIGRATED,
+      "components/atoms/alpha/ocelle-alpha.styles.ts": "/**\n * @ocelle-styles-record {not json}\n */\n" + alphaStylesBody,
+    });
+    expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, ".staging") })).toThrow(/styles record is not valid JSON/);
+  });
+
+  it("fails loudly on an invalid record import field", () => {
+    const emptyImport = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, import: "" }));
+    expect(() => flattenForBuild({ packageDir: emptyImport, stagingDir: join(emptyImport, ".staging") })).toThrow(
+      /import must be a non-empty string/,
+    );
+    const numericImport = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, import: 42 }));
+    expect(() => flattenForBuild({ packageDir: numericImport, stagingDir: join(numericImport, ".staging") })).toThrow(
+      /import must be a non-empty string/,
+    );
+  });
+
+  it("fails loudly on an invalid record mode field", () => {
+    const swapMode = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, mode: "swap" }));
+    expect(() => flattenForBuild({ packageDir: swapMode, stagingDir: join(swapMode, ".staging") })).toThrow(
+      /mode must be 'replace' or 'insert'/,
+    );
+    const numericMode = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, mode: 42 }));
+    expect(() => flattenForBuild({ packageDir: numericMode, stagingDir: join(numericMode, ".staging") })).toThrow(
+      /mode must be 'replace' or 'insert'/,
+    );
+  });
+
+  it("fails loudly on an invalid record anchor field", () => {
+    const numericAnchor = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, anchor: 42 }));
+    expect(() => flattenForBuild({ packageDir: numericAnchor, stagingDir: join(numericAnchor, ".staging") })).toThrow(
+      /anchor must be a string/,
+    );
+  });
+
+  it("fails loudly on an invalid record fragments field", () => {
+    const arrayFragments = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, fragments: [] }));
+    expect(() => flattenForBuild({ packageDir: arrayFragments, stagingDir: join(arrayFragments, ".staging") })).toThrow(
+      /fragments must be an object/,
+    );
+    const numericFragments = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, fragments: 42 }));
+    expect(() => flattenForBuild({ packageDir: numericFragments, stagingDir: join(numericFragments, ".staging") })).toThrow(
+      /fragments must be an object/,
+    );
+    const nullFragments = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, fragments: null }));
+    expect(() => flattenForBuild({ packageDir: nullFragments, stagingDir: join(nullFragments, ".staging") })).toThrow(
+      /fragments must be an object/,
+    );
+    const nonIdentifier = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, fragments: { "1bad": "MS" } }));
+    expect(() => flattenForBuild({ packageDir: nonIdentifier, stagingDir: join(nonIdentifier, ".staging") })).toThrow(
+      /fragment identifier 1bad is not an identifier/,
+    );
+    const numericFragment = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, fragments: { minimalStyles: 42 } }));
+    expect(() => flattenForBuild({ packageDir: numericFragment, stagingDir: join(numericFragment, ".staging") })).toThrow(
+      /fragment minimalStyles must be a string/,
+    );
+  });
+
+  it("fails loudly on an invalid record anchored field", () => {
+    const objectAnchored = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, anchored: {} }));
+    expect(() => flattenForBuild({ packageDir: objectAnchored, stagingDir: join(objectAnchored, ".staging") })).toThrow(
+      /anchored must be an array/,
+    );
+    const numericEntry = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, anchored: [42] }));
+    expect(() => flattenForBuild({ packageDir: numericEntry, stagingDir: join(numericEntry, ".staging") })).toThrow(
+      /each anchored entry must be an object/,
+    );
+    const nullEntry = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, anchored: [null] }));
+    expect(() => flattenForBuild({ packageDir: nullEntry, stagingDir: join(nullEntry, ".staging") })).toThrow(
+      /each anchored entry must be an object/,
+    );
+    const numericText = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, anchored: [{ text: 42, anchor: "x" }] }));
+    expect(() => flattenForBuild({ packageDir: numericText, stagingDir: join(numericText, ".staging") })).toThrow(
+      /each anchored entry needs a text and an anchor string/,
+    );
+    const missingAnchor = fixturePackage(minimalFixture({ ...MINIMAL_RECORD, anchored: [{ text: "MS" }] }));
+    expect(() => flattenForBuild({ packageDir: missingAnchor, stagingDir: join(missingAnchor, ".staging") })).toThrow(
+      /each anchored entry needs a text and an anchor string/,
+    );
+  });
+
+  it("fails loudly when a recorded fragment identifier is absent from the element", () => {
+    const dir = fixturePackage(alphaFixture({ ...ALPHA_RECORD, fragments: { absentIdent: ALPHA_FRAGMENT } }));
+    expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, ".staging") })).toThrow(
+      /fragment identifier absentIdent not found/,
+    );
+  });
+
+  it("replaces every occurrence of a recorded fragment identifier (twice-identifier shape)", () => {
+    const dir = fixturePackage(twiceFixture(TWICE_RECORD));
+    const staging = join(dir, ".staging");
+    flattenForBuild({ packageDir: dir, stagingDir: staging });
+    expect(stagedText(staging, "src/ocelle-twice.ts")).toEqual(TWICE_BASELINE);
+  });
+
+  it("reconstructs a module whose leaf carries a second .ts (end-anchored styles-sibling suffix)", () => {
+    const dir = fixturePackage(twixFixture(TWIX_RECORD));
+    const staging = join(dir, ".staging");
+    const result = flattenForBuild({ packageDir: dir, stagingDir: staging });
+    expect(stagedOf(result).sort()).toEqual(["src/x.ts.ts"]);
+    expect(stagedText(staging, "src/x.ts.ts")).toEqual(TWIX_BASELINE);
+  });
+
+  it("restages into an existing staging directory, replacing its previous contents", () => {
+    const dir = fixturePackage(alphaFixture(ALPHA_RECORD));
+    const staging = join(dir, ".staging");
+    flattenForBuild({ packageDir: dir, stagingDir: staging });
+    writeFileSync(join(staging, "src/stray.ts"), "export const stray = 1;\n");
+    flattenForBuild({ packageDir: dir, stagingDir: staging });
+    expect(walkTs(staging)).toEqual(["src/browser.ts", "src/control.ts", "src/index.ts", "src/ocelle-alpha.ts"]);
+  });
+
+  it("fails loudly when the restore anchor is not unique (repeated-anchor shape)", () => {
+    const dir = fixturePackage({
+      "components/atoms/duo/ocelle-duo.ts": DUO_ELEMENT,
+      "components/atoms/duo/ocelle-duo.styles.ts": recordHeader(DUO_RECORD) + 'export const duoStyles = "DUO";\n',
+    });
+    expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, ".staging") })).toThrow(/is not unique/);
+  });
 });
 
 describe("fixupMapSources", () => {
@@ -452,6 +735,50 @@ describe("fixupMapSources", () => {
       fixupMapSources({ packageDir: dir, stagingDir: staging, distDir: dist });
     }).toThrow(/no staged module/);
   });
+
+  it("defaults the staging and dist directories to the package's .staging and dist", () => {
+    const dir = fixturePackage(alphaFixture(ALPHA_RECORD));
+    flattenForBuild({ packageDir: dir });
+    const map = { version: 3, file: "ocelle-alpha.js.map", sourceRoot: "", sources: ["../.staging/src/ocelle-alpha.ts"], names: [], mappings: "AAAA" };
+    const dist = join(dir, "dist");
+    mkdirSync(dist, { recursive: true });
+    writeFileSync(join(dist, "ocelle-alpha.js.map"), JSON.stringify(map));
+    fixupMapSources({ packageDir: dir });
+    expect(readFileSync(join(dist, "ocelle-alpha.js.map"), "utf8")).toEqual(
+      JSON.stringify({ ...map, sources: ["../src/components/atoms/alpha/ocelle-alpha.ts"] }),
+    );
+  });
+
+  it("touches only the .js.map files in dist and leaves the sibling module alone", () => {
+    const dir = fixturePackage(alphaFixture(ALPHA_RECORD));
+    const staging = join(dir, ".staging");
+    const dist = join(dir, "dist");
+    mkdirSync(dist, { recursive: true });
+    flattenForBuild({ packageDir: dir, stagingDir: staging });
+    const map = { version: 3, file: "ocelle-alpha.js.map", sourceRoot: "", sources: ["../.staging/src/ocelle-alpha.ts"], names: [], mappings: "AAAA" };
+    writeFileSync(join(dist, "ocelle-alpha.js.map"), JSON.stringify(map));
+    writeFileSync(join(dist, "ocelle-alpha.js"), "export const alpha = 1;\n");
+    fixupMapSources({ packageDir: dir, stagingDir: staging, distDir: dist });
+    expect(readFileSync(join(dist, "ocelle-alpha.js.map"), "utf8")).toEqual(
+      JSON.stringify({ ...map, sources: ["../src/components/atoms/alpha/ocelle-alpha.ts"] }),
+    );
+    expect(readFileSync(join(dist, "ocelle-alpha.js"), "utf8")).toEqual("export const alpha = 1;\n");
+  });
+
+  it("throws when an emitted map has no sources array", () => {
+    const dir = fixturePackage(alphaFixture(ALPHA_RECORD));
+    const staging = join(dir, ".staging");
+    const dist = join(dir, "dist");
+    mkdirSync(dist, { recursive: true });
+    flattenForBuild({ packageDir: dir, stagingDir: staging });
+    writeFileSync(
+      join(dist, "nosources.js.map"),
+      JSON.stringify({ version: 3, file: "nosources.js.map", sourceRoot: "", names: [], mappings: "AAAA" }),
+    );
+    expect(() => {
+      fixupMapSources({ packageDir: dir, stagingDir: staging, distDir: dist });
+    }).toThrow(/not a source map with sources/);
+  });
 });
 
 describe("main", () => {
@@ -473,5 +800,66 @@ describe("main", () => {
     });
     expect(main([], { packageDir: clash, stagingDir: join(clash, ".staging") })).not.toBe(0);
     expect(main(["--bogus"], { packageDir: dir, stagingDir: staging })).not.toBe(0);
+  });
+
+  it("--fixup-maps rewrites the emitted map's sources, not merely a staging pass", () => {
+    const dir = fixturePackage(alphaFixture(ALPHA_RECORD));
+    const staging = join(dir, ".staging");
+    const dist = join(dir, "dist");
+    mkdirSync(dist, { recursive: true });
+    flattenForBuild({ packageDir: dir, stagingDir: staging });
+    const map = { version: 3, file: "ocelle-alpha.js.map", sourceRoot: "", sources: ["../.staging/src/ocelle-alpha.ts"], names: [], mappings: "AAAA" };
+    writeFileSync(join(dist, "ocelle-alpha.js.map"), JSON.stringify(map));
+    expect(main(["--fixup-maps"], { packageDir: dir, stagingDir: staging, distDir: dist })).toBe(0);
+    expect(readFileSync(join(dist, "ocelle-alpha.js.map"), "utf8")).toEqual(
+      JSON.stringify({ ...map, sources: ["../src/components/atoms/alpha/ocelle-alpha.ts"] }),
+    );
+  });
+
+  it("stages into the --staging-dir path named in argv", () => {
+    const dir = fixturePackage(alphaFixture(ALPHA_RECORD));
+    const staging = join(dir, "elsewhere");
+    expect(main(["--staging-dir", staging], { packageDir: dir })).toBe(0);
+    expect(existsSync(join(staging, "src/ocelle-alpha.ts"))).toBe(true);
+  });
+
+  it("exits 2 naming the missing --staging-dir path on stderr", () => {
+    const dir = fixturePackage(alphaFixture(ALPHA_RECORD));
+    const writes: string[] = [];
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      writes.push(String(chunk));
+      return true;
+    });
+    const code = main(["--staging-dir"], { packageDir: dir });
+    stderr.mockRestore();
+    expect(code).toBe(2);
+    expect(writes.join("")).toContain("--staging-dir requires a path");
+  });
+
+  it("names an unknown argument on stderr", () => {
+    const dir = fixturePackage(alphaFixture(ALPHA_RECORD));
+    const writes: string[] = [];
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      writes.push(String(chunk));
+      return true;
+    });
+    const code = main(["--bogus"], { packageDir: dir, stagingDir: join(dir, ".staging") });
+    stderr.mockRestore();
+    expect(code).toBe(2);
+    expect(writes.join("")).toContain("unknown argument --bogus");
+  });
+
+  it("defaults the package directory to the script's own package and reports the staged count on stdout", () => {
+    const staging = join(temp(), "staging");
+    const writes: string[] = [];
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      writes.push(String(chunk));
+      return true;
+    });
+    const code = main(["--staging-dir", staging]);
+    stdout.mockRestore();
+    expect(code).toBe(0);
+    expect(writes.join("")).toMatch(/staged \d+ modules/);
+    expect(existsSync(join(staging, "src/index.ts"))).toBe(true);
   });
 });
