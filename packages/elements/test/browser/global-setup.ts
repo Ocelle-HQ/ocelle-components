@@ -63,6 +63,14 @@ function moduleBuild(dir: string): string {
     encoding: "utf8",
   });
   if (staged.status !== 0) throw new Error(`flatten-for-build exited ${String(staged.status)}: ${staged.stdout}${staged.stderr}`);
+  // The tmp staging tree sits outside every package, so tsc's walk-up resolution finds neither an ESM
+  // `package.json` nor a `node_modules` there (TS2307/TS2688 + TS1287/TS1295); give the tree both — the
+  // same ones the in-package `.staging` tree resolves through — before compiling it.
+  writeFileSync(join(staging, "package.json"), JSON.stringify({ type: "module" }));
+  const dirNm = join(dir, "node_modules");
+  mkdirSync(dirNm, { recursive: true });
+  symlinkSync(realpathSync(join(elements, "node_modules", "lit")), join(dirNm, "lit"), "dir");
+  symlinkSync(realpathSync(join(repo, "node_modules", "@types")), join(dirNm, "@types"), "dir");
   const tsconfig = join(dir, "tsconfig.module.json");
   writeFileSync(
     tsconfig,

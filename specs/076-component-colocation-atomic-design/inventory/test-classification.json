@@ -1,7 +1,8 @@
 {
   "mission": "076-component-colocation-atomic-design",
   "missionAdded": [
-    "packages/elements/test/node/check-test-inventory.test.ts"
+    "packages/elements/test/node/check-test-inventory.test.ts",
+    "packages/elements/test/node/flatten.test.ts"
   ],
   "rows": [
     {

@@ -1,7 +1,9 @@
 # Mutation-fix receipt — phase 2 (W2 — Build mechanism), test-strengthening round
 
-CI mutation run 52880695974 came back Plants green + Unit green but **Mutation red**: Survived and NoCoverage
-mutants across `packages/elements/scripts/flatten-for-build.ts`. The transform behaviour was already correct;
+CI mutation run 52880695974 came back Plants green + Unit green — **corrected in round 3: the Unit claim was
+wrong; all six elements-browser unit shards were red on this and every later CI run (the T012 moduleBuild
+defect, see round 3)** — but **Mutation red**: Survived and NoCoverage mutants across
+`packages/elements/scripts/flatten-for-build.ts`. The transform behaviour was already correct;
 this round adds tests that kill the mutants and records the genuine equivalents. Run on HEAD `85bb26b36` +
 this round's changes, 2026-12-31. The full `gate:mutation` sweep is never run locally (shared-machine OOM;
 environmentally blocked, exit 2) — kills were verified by **individual mutant probes** in a disposable
@@ -114,3 +116,59 @@ in the repo tree; nothing pushed.
 **Verdict: mutation-fix round 2 GREEN (candidate).** All four CI findings are killed by an added test
 or, for the one provably dead template literal, recorded with its reason per
 `gates/lib/mutation/records.ts`.
+
+---
+
+# Mutation-fix receipt — phase 2, round 3 (W2 browser moduleBuild: tmp-tree resolution)
+
+CI unit runs 52880695974 / 52891707359 / 52899080368 all came back with **all six elements-browser unit
+shards red** — round 1's "Unit green" for 52880695974 was wrong (a truncated watcher misled the author;
+corrected above), and round 2's "digest-mismatch infra fault" attribution for 52891707359 is superseded
+here: the red is a T012 defect in `packages/elements/test/browser/global-setup.ts`, not infra and not the
+transform. `moduleBuild` stages the src tree into `/tmp/.../staging` — outside the package — and runs `tsc`
+there; two failures follow: (1) nodenext resolution walks up from the staging tree, finds no `node_modules`,
+and `lit` + the `@types` fail to resolve (TS2307/TS2688); (2) no `package.json` with `"type": "module"`
+exists up the `/tmp` chain, so `tsc` treats the ESM sources as CommonJS (510×TS1287 + 171×TS1295). `tsc`
+exits non-zero → `moduleBuild` throws → the setup provides `{problem}` → every elements-browser test fails.
+The in-package build path (`packages/elements/.staging`) works only because the walk-up finds
+`packages/elements/package.json` + `node_modules`; the `lit/directives ... optimizeDeps` and
+`test/a.test.ts`/`test/missing.test.ts` log lines are benign noise.
+
+## The fix (global-setup.ts `moduleBuild`, after staging, before the tsconfig write)
+
+Make the tmp tree self-resolving: write `<dir>/staging/package.json` `{"type":"module"}`, then
+`<dir>/node_modules` with realpath'd `lit` (the package's dependency) and `@types` (the repo's) symlinks.
+The existing `host/node_modules/lit` symlink for the Vite bundle step is kept. `flatten-for-build.ts` and
+`tsconfig.build.json` are untouched — the build-script path is correct and P-2a's byte-identical dist stays
+valid.
+
+## Repro (throwaway dir, exactly what `moduleBuild` does)
+
+Stage with flatten-for-build into `<d>/staging`, write `<d>/tsconfig.module.json` (extends
+`packages/elements/tsconfig.build.json`, rootDir/include `<d>/staging/src`, outDir `<d>/out`), run
+`node node_modules/typescript/bin/tsc -p <d>/tsconfig.module.json`:
+
+- before (no staging `package.json`, no `<dir>/node_modules`): **exit 2** — the walk-up from `/tmp` finds
+  neither `@types` nor an ESM `package.json` (locally tsc aborted at the TS2688 `'node'` type-library
+  diagnostic; the CI logs carry the fuller TS2307/TS2688/TS1287/TS1295 mix);
+- after (fix applied): **exit 0**, zero errors, 91 js emitted.
+
+## Also in this round
+
+Registered `packages/elements/test/node/flatten.test.ts` in
+`specs/076-component-colocation-atomic-design/inventory/test-classification.json` `missionAdded` — the wave
+gate's test-inventory join was missing it (extra-plan-entry).
+
+## Checks (repo root, HEAD + this round)
+
+1. Repro above: tsc exit 2 before → exit 0 after.
+2. `node node_modules/vitest/vitest.mjs run --project elements-node packages/elements/test/node/flatten.test.ts` → **40 passed**
+3. `node gates/bin/typecheck.ts` → no type error
+4. `node gates/bin/lint.ts` → 891 files, no finding
+5. `node gates/bin/test-lint.ts` → 684 files, no finding
+
+No existing test was weakened, skipped, deleted or loosened. `pnpm-lock.yaml` untouched; no `.staging` in
+the repo tree; nothing pushed.
+
+**Verdict: mutation-fix round 3 GREEN (candidate).** The T012 tmp-tree resolution defect is fixed and its
+repro reproduced; the six unit shards' red cause is gone. CI exercises elements-browser on the next run.
