@@ -126,7 +126,7 @@ function mapping(packageDir: string): Mapping {
       throw new Error(`basename collision: src/${basename} is staged from ${sources.join(" and ")}`);
     }
   }
-  // Stryker disable next-line ConditionalExpression,EqualityOperator: staged keys are unique (a basename collision throws first), so the comparator's equality branch is unreachable and its ternary/comparison mutants are only observable through output order, which the sorted-staged-paths test pins down; the record is blanket because mutant names are per-line; UnaryOperator and MethodExpression are not recorded and are killed by that test.
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: staged keys are unique (a basename collision throws first), so the comparator's equality branch is unreachable and its comparison mutants are only observable through output order; the record is blanket because mutant names are per-line. The not-recorded UnaryOperator and MethodExpression mutants are killed by the directory-order-reversed component fixture test — the root-file sorted test cannot kill them, a name-ordered readdir already returns that scan in staged order.
   modules.sort((a, b) => (a.staged < b.staged ? -1 : a.staged > b.staged ? 1 : 0));
   return { modules, bySource: new Map(modules.map(({ source, staged }) => [source, staged])) };
 }
@@ -179,7 +179,7 @@ function parseStylesRecord(text: string, stylesSource: string): StylesRecord {
   } catch {
     throw new Error(`styles record is not valid JSON in ${stylesSource}`);
   }
-  // Stryker disable next-line ConditionalExpression,LogicalOperator: RECORD_LINE captures only a {...} object literal, so record is always a non-null object here and every operand mutant of this guard is unreachable; the blanket record is accepted although the test-true mutant is killed by the valid-record tests.
+  // Stryker disable next-line ConditionalExpression,LogicalOperator,StringLiteral: RECORD_LINE captures only a {...} object literal, so JSON.parse always yields a non-null object here and the not-an-object guard is dead code — its throw's template literal can never execute, and the operand mutants are unreachable under any input; the blanket StringLiteral record is accepted although the line's "object" literal mutant is killed by the valid-record tests.
   if (typeof record !== "object" || record === null) throw new Error(`styles record mismatch in ${stylesSource}: not an object`);
   const fields = record as Record<string, unknown>;
   const fail: (what: string) => never = (what) => {

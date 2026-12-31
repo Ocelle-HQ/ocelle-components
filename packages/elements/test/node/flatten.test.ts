@@ -584,6 +584,19 @@ describe("flattenForBuild", () => {
     expect(stagedOf(result)).toEqual(Array.from({ length: 16 }, (_, i) => `src/t${String(i).padStart(2, "0")}.ts`));
   });
 
+  it("sorts staged modules by staged path when directory order is the reverse of leaf order", () => {
+    // Two component directories whose names sort opposite their staged leaves (aaa/ocelle-z before bbb/ocelle-a),
+    // so the readdir scan order is NOT the staged order even on a name-ordered filesystem: a sort-removal
+    // (MethodExpression) or comparator-direction (UnaryOperator) mutant surfaces the raw scan order [z, a], which
+    // the root-file test above cannot expose because a name-ordered readdir already returns that scan sorted.
+    const dir = fixturePackage({
+      "components/atoms/aaa/ocelle-z.ts": "export const z = 1;\n",
+      "components/atoms/bbb/ocelle-a.ts": "export const a = 1;\n",
+    });
+    const result = flattenForBuild({ packageDir: dir, stagingDir: join(dir, ".staging") });
+    expect(stagedOf(result)).toEqual(["src/ocelle-a.ts", "src/ocelle-z.ts"]);
+  });
+
   it("fails loudly when the styles record is not valid JSON", () => {
     const dir = fixturePackage({
       "components/atoms/alpha/ocelle-alpha.ts": ALPHA_MIGRATED,
@@ -847,6 +860,25 @@ describe("main", () => {
     stderr.mockRestore();
     expect(code).toBe(2);
     expect(writes.join("")).toContain("unknown argument --bogus");
+  });
+
+  it("names a transform error on stderr with the flatten-for-build prefix and a trailing newline", () => {
+    const clash = fixturePackage({
+      "components/atoms/one/ocelle-x.ts": "export const one = 1;\n",
+      "components/molecules/two/ocelle-x.ts": "export const two = 2;\n",
+    });
+    const writes: string[] = [];
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      writes.push(String(chunk));
+      return true;
+    });
+    const code = main([], { packageDir: clash, stagingDir: join(clash, ".staging") });
+    stderr.mockRestore();
+    expect(code).toBe(1);
+    const output = writes.join("");
+    expect(output.startsWith("flatten-for-build: ")).toBe(true);
+    expect(output).toContain("basename collision");
+    expect(output.endsWith("\n")).toBe(true);
   });
 
   it("defaults the package directory to the script's own package and reports the staged count on stdout", () => {
