@@ -1,9 +1,9 @@
-# Ocelle Research — standalone discovery (v2)
+# Ocelle Research — standalone discovery (v3)
 
 ```mermaid
 flowchart TD
-  A[Operator initializes isolated research worktree] --> B[Rita: scope]
-  B --> C[Maya: methodology or numbered revision]
+  A[Operator initializes isolated research worktree] --> B[Rita: scope and exclusions]
+  B --> C[Maya: neutral criteria and comparison axis]
   C --> C1[Timmy: independent methodology challenge]
   C1 --> C2{Method blockers resolved?}
   C2 -- no, budget remains --> C
@@ -27,5 +27,6 @@ flowchart TD
 ```
 
 See [research protocol](../../../tooling/speckit/research-protocol.md).
-V1 dossiers retain their original gates and digests. No delivery mission, ADR ratification or GitHub
+V1 and v2 dossiers retain their original gates and digests. V3 adds scope fidelity,
+required discovery coverage, outcome-neutral controls and comparable complete alternatives. No delivery mission, ADR ratification or GitHub
 publication is implicitly authorized.

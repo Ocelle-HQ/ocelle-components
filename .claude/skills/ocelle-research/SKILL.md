@@ -22,8 +22,11 @@ the checker or rewriting receipts. For each status.next:
   For methodology, when returning from a blocked challenge, show blockers and prior dispositions.
   When the last completed challenge round is a positive multiple of three, ask operator to approve
   another batch (including on resume) or stop. Maya adds a new version, never rewrites prior records.
-  Challenge is a fresh Timmy session; no self-approval.
-- approve-methodology: display brief, methodology, challenge receipts, digest, scope and budget. Ask operator to personally
+  Challenge is a fresh Timmy session; no self-approval. If v3 scope fidelity reveals an omitted immutable
+  operator requirement, stop for a new mission; never rewrite the brief or weaken the method.
+- approve-methodology: display original question, brief, methodology, challenge receipts, digest, scope and budget.
+  In v3 explicitly show every scope/discovery exclusion, neutral pass/fail conditions and comparison axis;
+  do not ask for approval until the operator can see all restrictions. Ask operator to personally
   run approval command with exact digest; do not invoke it as an agent. Pause until status advances.
 - begin-round: controller runs `research.mjs begin-round`. On each completed blocked round show
   findings and next steps; when the last completed round is a positive multiple of three, ask operator to approve another batch (including on resume)

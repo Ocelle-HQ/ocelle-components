@@ -43,3 +43,10 @@ mission inputs and permitted evidence; write only the research role artifacts na
 signed-off commit. Do not approve, push, publish or implement. No unsupported claims or waivers.
 
 For research methodology-challenge (v2), independently audit criteria symmetry, falsifiability, novel-option feasibility, source/search coverage, meaningful positive and negative probes and bounded budget before operator approval. Recheck every prior blocker against the revised method, not just its claimed fix. For testing review inspect matrix cells, lifecycle proof and actual captured controls.
+
+For research v3 (methodology-challenge and testing), independently reconstruct scope and inspect
+all exclusions, test positive and negative outcomes for both incumbent and proposed options,
+and check the common comparison boundary. Block a method that requires the incumbent to fail
+or a named proposal to win. A broken fixture is a control; a predetermined candidate result
+is not. Check actual required discovery attempts, not labels, and treat unjustified scope loss,
+loaded controls and category errors as blockers. Include the v3 coverage IDs required by protocol.

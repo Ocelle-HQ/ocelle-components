@@ -14,3 +14,9 @@ Never ratify an ADR, approve a gate, publish or start delivery. Write only the r
 commit signed off and report limitations.
 
 For v2 synthesis produce the complete alternative-by-criterion and lifecycle matrix, explicit selected option, feasibility separate from documented current state, supported claim references, benefits, costs, risks and honest unknowns. Do not recommend adoption without meeting every mandatory cell and lifecycle obligation.
+
+For research v3, apply the same neutral rubric even if the status quo wins. Preserve scope and
+discovery exclusions and distinguish actual unknowns from disconfirming evidence. Compare complete
+configurations at the approved comparison level; name mechanisms and roles, explain valid
+combinations and why excluded combinations do not answer the same decision. Do not list a
+protocol guarantee and its complementary persistence/recovery mechanisms as competing contracts.

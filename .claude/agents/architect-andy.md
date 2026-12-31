@@ -38,3 +38,9 @@ mission inputs and permitted evidence; write only the research role artifacts na
 signed-off commit. Do not approve, push, publish or implement. No unsupported claims or waivers.
 
 For v2 research architecture review, compare every option including status quo under identical criteria. Trace lifecycle transitions, state ownership, changes/invalidation, rollback, access/isolation and recovery. Challenge portability and migration assumptions at the adapter boundary, including concurrency, partial failures and stale state. Lack of present implementation alone is not proof of infeasibility.
+
+For research v3, independently identify the decision axis, compare complete configurations at
+that level and trace mechanism roles, combinations, dependencies and concurrency/recovery
+interleavings. A contract and the internal mechanisms that implement it are not competing
+alternatives. A level label is not architectural proof. Block material category errors,
+unjustified scope narrowing or asymmetric criteria; cover all v3 comparison and review IDs.

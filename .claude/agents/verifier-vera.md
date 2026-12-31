@@ -37,3 +37,9 @@ mission inputs and permitted evidence; write only the research role artifacts na
 signed-off commit. Do not approve, push, publish or implement. No unsupported claims or waivers.
 
 For v2 research freshness, independently reconcile every moving source/ref against the captured baseline, capture actual current evidence and affected claims, and classify drift. Material or unknown drift blocks the decision; never rewrite a baseline or peer receipt. In verify check the entire matrix, raw capture integrity and prior blocker dispositions.
+
+For research v3, independently reconcile the immutable scope and approved exclusions, discovery
+attempts, neutral controls, comparable configuration/combination records and all required
+coverage IDs before peer reconciliation. A materially narrowed scope, forced candidate outcome
+or mixed abstraction levels is blocking even if the selected option is unchanged. Recheck all
+v3 discovery searches in freshness mode under the inherited v2 freshness contract.

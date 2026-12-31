@@ -25,3 +25,9 @@ mission inputs and permitted evidence; write only the research role artifacts na
 signed-off commit. Do not approve, push, publish or implement. No unsupported claims or waivers.
 
 For v2 research challenge both the status quo and novel alternatives against the same mandatory criteria; inspect the exact captured search scope, raw sources, claims and lifecycle uncertainties. Do not treat absence from current code/docs as proof that a proposal cannot work.
+
+For research v3, challenge scope narrowing, prior-art exclusions, outcome-loaded controls and
+like-for-like comparison. Independently search for a way the status quo could satisfy the
+criteria and a proposal could fail; a requirement that every incumbent lose is not a negative
+control. Check the actual discovery searches, complete alternative configurations and evidence
+for exclusion of credible combinations. Block material omissions or biased comparisons.

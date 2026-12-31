@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-research"
   name: "Ocelle Research"
-  version: "2.0.0"
+  version: "3.0.0"
   author: "Ocelle-HQ"
   description: "Independent research with challenged methodology, captured evidence, alternative and lifecycle assurance, baseline reconciliation and a human decision"
 requires:
@@ -45,9 +45,9 @@ steps:
         type: shell
         run: "node tooling/speckit/bin/research.mjs check methodology {{ steps.methodology-input.output.data.head }}"
         output_format: json
-      - id: challenge-if-v2
+      - id: challenge-if-required
         type: if
-        condition: "{{ steps.methodology-check.output.data.version == 2 }}"
+        condition: "{{ steps.methodology-check.output.data.next == 'methodology-challenge' }}"
         then:
           - id: methodology-challenge-input
             type: shell
@@ -72,7 +72,7 @@ steps:
     output_format: json
   - id: methodology-gate
     type: gate
-    message: "Review brief, methodology and independent challenge receipts at digest {{ steps.methodology-ready.output.data.method_digest }}. Approve only the research scope, methods and resource budget; no implementation or publication."
+    message: "Review brief, methodology and independent challenge receipts at digest {{ steps.methodology-ready.output.data.method_digest }}. Inspect scope and discovery exclusions, two-sided controls and the comparison axis (v3) before approving. Approve only the research scope, methods and resource budget; no implementation or publication."
     options: [approve, reject]
     on_reject: abort
   - id: methodology-approved
@@ -196,7 +196,7 @@ steps:
         type: shell
         run: "node tooling/speckit/bin/research.mjs status"
         output_format: json
-  - id: freshness-if-v2
+  - id: freshness-if-required
     type: if
     condition: "{{ steps.round-status.output.data.next == 'freshness' }}"
     then:

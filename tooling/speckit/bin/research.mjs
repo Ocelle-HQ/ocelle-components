@@ -30,6 +30,10 @@ const roundFile = role => ({'gather-a':['stream-a.json'],'gather-b':['stream-b.j
 
 // V2 adds machine-checked contracts, not automated judgments of truth.
 const methodTopics=['symmetry','falsifiability','feasibility','sources','probes','budget'];
+const v3Topics=['scope-fidelity','outcome-neutrality','option-comparability'];
+const discoveryTopics=['baseline','prior-art','counterevidence'];
+const comparisonLevels=['contract','implementation','architecture','product','policy','other'];
+const challengeTopics=version=>version>=3?[...methodTopics,...v3Topics]:methodTopics;
 const lifecycleTopics=['state','change','invalidation','rollback','access-isolation','recovery'];
 const altId=x=>id(x,/^ALT-[0-9]{3}$/,'alternative');
 const normalized=x=>x.trim().toLowerCase().replace(/\s+/g,' ');
@@ -40,19 +44,76 @@ export function validateMethodV2(m) {
   need(m.checks.some(c=>c.mandatory),'at least one mandatory criterion');
   str(m.feasibilityPolicy,'feasibility policy');
 }
-export function validateMethodChallenge(r,input,qs,prior) {
+export function validateMethodChallenge(r,input,qs,prior,version=2) {
   bound(r,'ocelle-research-method-challenge/v2','methodology-challenge',input);
   need(r.reviewer==='tester-timmy'&&r.complete===true,'independent methodology challenge incomplete');
-  exact(arr(r.coverage,'method challenge coverage').map(x=>x.id),[...qs,...methodTopics],'method challenge coverage');
+  exact(arr(r.coverage,'method challenge coverage').map(x=>x.id),[...qs,...challengeTopics(version)],'method challenge coverage');
   for(const x of r.coverage) str(x.checked,'challenge evidence');
   unique(arr(r.findings,'method findings').map(f=>{
-    need([...qs,...methodTopics].includes(f.target),'method challenge target');
+    need([...qs,...challengeTopics(version)].includes(f.target),'method challenge target');
     one(f.severity,['blocking','note'],'severity');
     for(const k of ['finding','evidence','remedy']) str(f[k],k);
     return id(f.id,/^METHOD-[0-9]{3}$/,'method finding');
   }),'method findings');
   exact(arr(r.previous,'prior method findings').map(x=>x.id),prior,'prior method findings');
   for(const x of r.previous){one(x.status,['resolved','unresolved'],'disposition');str(x.evidence,'method resolution evidence');}
+}
+// V3 makes the research boundaries and comparison unit explicit. Semantic adequacy
+// (including whether the operator's original words are faithfully represented) is
+// independently reviewed; string/ID validation is not a truth or bias detector.
+export function validateBriefV3(b,qs) {
+  const items=arr(b.scopeItems,'scope inventory');
+  need(items.length>0,'empty scope inventory');
+  unique(items.map(x=>{
+    const n=id(x.id,/^SCOPE-[0-9]{3}$/,'scope item');
+    str(x.request,'scope request');str(x.reason,'scope disposition reason');
+    one(x.disposition,['included','excluded'],'scope disposition');
+    refs(x.questions,qs,'scope item questions');
+    need(x.disposition==='included'?x.questions.length>0:x.questions.length===0,'scope disposition and questions disagree');
+    return n;
+  }),'scope IDs');
+  const included=new Set(items.filter(x=>x.disposition==='included').flatMap(x=>x.questions));
+  exact([...included],qs,'scope question coverage');
+}
+export function validateMethodV3(m,qs) {
+  const plans=arr(m.discovery,'discovery plan');
+  exact(plans.map(x=>x.question+'/'+x.topic),qs.flatMap(q=>discoveryTopics.map(t=>q+'/'+t)),'discovery inventory');
+  for(const x of plans){
+    one(x.disposition,['required','excluded'],'discovery disposition');
+    str(x.plan,'discovery plan');str(x.reason,'discovery reason');
+    need(x.topic==='prior-art'||x.disposition==='required','baseline and counterevidence discovery cannot be excluded');
+  }
+  for(const c of m.checks){
+    const d=object(c.disconfirmation,'two-sided decision controls');
+    for(const k of ['statusQuoPass','statusQuoFail','proposalPass','proposalFail']) str(d[k],'decision control '+k);
+    for(const prefix of ['statusQuo','proposal']) need(normalized(d[prefix+'Pass'])!==normalized(d[prefix+'Fail']),'pass and fail controls must discriminate');
+  }
+  const cmp=object(m.comparison,'comparison');
+  one(cmp.level,comparisonLevels,'comparison level');
+  str(cmp.unit,'comparison unit');str(cmp.compositionPolicy,'comparison composition policy');
+}
+export function validateStreamV3(s,method) {
+  const required=method.discovery.filter(x=>x.disposition==='required');
+  for(const search of s.searches){
+    refs(search.discovery,discoveryTopics,'search discovery topics');
+    need(search.discovery.length>0,'search discovery topics required');
+    for(const q of search.questions)for(const topic of search.discovery)
+      need(required.some(x=>x.question===q&&x.topic===topic),'search outside approved discovery plan');
+  }
+  for(const plan of required) need(s.searches.some(x=>x.questions.includes(plan.question)&&x.discovery.includes(plan.topic)),
+    'missing discovery search for '+plan.question+'/'+plan.topic);
+}
+export function validateEvidenceV3(e,method,assessment) {
+  for(const a of e.alternatives){
+    const cmp=object(a.comparison,'alternative comparison');
+    need(cmp.level===method.comparison.level,'alternative comparison level differs from approved decision axis');
+    str(cmp.configuration,'comparison configuration');
+    unique(arr(cmp.components,'comparison components').map(x=>{
+      str(x.role,'comparison component role');return normalized(str(x.name,'comparison component name'));
+    }),'comparison components');
+    str(cmp.composition,'comparison composition rationale');
+  }
+  return {...assessment,covered:[...assessment.covered,...v3Topics,...e.alternatives.map(a=>a.id+'/comparison')]};
 }
 function capture(c,label,allowEmpty=false) {
   object(c,label); timestamp(c.observedAt);
@@ -274,7 +335,7 @@ function context(cwd) {
   const within=()=>{
     clean();
     const m=json('mission.json');
-    need(['ocelle-research-mission/v1','ocelle-research-mission/v2'].includes(m.schema)&&m.slug===match[1]&&m.branch===branch,'mission identity mismatch');
+    need(['ocelle-research-mission/v1','ocelle-research-mission/v2','ocelle-research-mission/v3'].includes(m.schema)&&m.slug===match[1]&&m.branch===branch,'mission identity mismatch');
     sha(m.base);str(m.question,'operator question');
     git('merge-base','--is-ancestor',m.base,head());
     need(git('log','--format=%H',m.base+'..HEAD','--',rel+'/mission.json').split('\n').length===1,'mission manifest must remain immutable');
@@ -282,7 +343,7 @@ function context(cwd) {
     const changed=git('log','--format=','--name-only','--no-renames',m.base+'..HEAD').split('\n').filter(Boolean);
     need(changed.every(p=>p.startsWith(rel+'/')),'out-of-mission change since baseline');
     need(!git('rev-list','--merges',m.base+'..HEAD'),'merge in research mission');
-    if(m.schema.endsWith('/v2')) need(git('log','--format=','--name-status','--no-renames',m.base+'..HEAD').split('\n').filter(Boolean).every(x=>x.startsWith('A\t')),'v2 research ledger is append-only');
+    if(!m.schema.endsWith('/v1')) need(git('log','--format=','--name-status','--no-renames',m.base+'..HEAD').split('\n').filter(Boolean).every(x=>x.startsWith('A\t')),'research ledger is append-only');
     for(const line of git('ls-files','-s','--',rel).split('\n').filter(Boolean))
       need(line.startsWith('100644 '),'nonregular or executable mission file');
     return m;
@@ -294,14 +355,15 @@ function context(cwd) {
   };
   const stage=(p)=>existsSync(path(p));
   const inspect=()=>{
-    const manifest=within(),v2=manifest.schema.endsWith('/v2');
-    const result={directory:rel,head:head(),version:v2?2:1,next:'scope',round:0,ready:false,blocking:0};
+    const manifest=within(),version=Number(manifest.schema.slice(-1)),v2=version>=2,v3=version>=3;
+    const result={directory:rel,head:head(),version,next:'scope',round:0,ready:false,blocking:0};
     const roundDirs=stage('rounds')?readdirSync(path('rounds')):[];
     const allowed=new Set(['mission.json']);
     const finish=()=>{const files=git('ls-files','--',rel).split('\n').filter(Boolean).map(p=>p.slice(rel.length+1));need(files.every(p=>allowed.has(p)),'unexpected or out-of-order mission file');return result;};
     if(!stage('brief.json')) return finish();
     allowed.add('brief.json');
-    const qs=validateBrief(json('brief.json'),hash(['mission.json']));result.questions=qs;
+    const brief=json('brief.json'),qs=validateBrief(brief,hash(['mission.json']));result.questions=qs;
+    if(v3){validateBriefV3(brief,qs);result.scope_exclusions=brief.scopeItems.filter(x=>x.disposition==='excluded');}
     result.next='methodology';
     const methodFiles=['mission.json','brief.json'];let method,methodPrior=[];
     for(let n=1;;n++){
@@ -312,10 +374,11 @@ function context(cwd) {
       allowed.add(mp);method=json(mp);validateMethod(method,hash(methodFiles),qs);methodFiles.push(mp);
       if(!v2)break;
       validateMethodV2(method);
+      if(v3){validateMethodV3(method,qs);result.discovery_exclusions=method.discovery.filter(x=>x.disposition==='excluded').map(({question,topic,reason})=>({question,topic,reason}));}
       result.next='methodology-challenge';result.method_files=[...methodFiles];
       const rp='methodology-review/'+n+'-challenge.json';
       if(!stage(rp))return finish();
-      allowed.add(rp);const receipt=json(rp);validateMethodChallenge(receipt,hash(methodFiles),qs,methodPrior);methodFiles.push(rp);
+      allowed.add(rp);const receipt=json(rp);validateMethodChallenge(receipt,hash(methodFiles),qs,methodPrior,version);methodFiles.push(rp);
       methodPrior=[...receipt.previous.filter(x=>x.status==='unresolved').map(x=>x.id),...receipt.findings.filter(x=>x.severity==='blocking').map(x=>n+'/'+x.id)];
       result.method_blockers=methodPrior;
       if(!methodPrior.length)break;
@@ -346,11 +409,11 @@ function context(cwd) {
         if(!files.every(has)) return finish();
         files.forEach(p=>allowed.add(f(p)));
         if(role.startsWith('gather')){
-          const s=rjson(files[0]);validateStream(s,role,gatherDigest,qs);if(v2)validateStreamV2(s,qs);streams.push(s);
+          const s=rjson(files[0]);validateStream(s,role,gatherDigest,qs);if(v2)validateStreamV2(s,qs);if(v3)validateStreamV3(s,method);streams.push(s);
         } else if(role==='probe'){
           experiments=rjson(files[0]);validateExperiments(experiments,hash(probeFiles),method);if(v2)for(const x of experiments.results.filter(x=>x.status==='observed'))capture(x.capture,'probe '+x.question);
         } else if(role==='synthesize'){
-          evidence=rjson(files[0]);claims=validateEvidence(evidence,hash(evidenceFiles),qs,streams,experiments,method);str(read(f('report.md')),'report');if(v2)assessment=validateEvidenceV2(evidence,qs,method,streams);
+          evidence=rjson(files[0]);claims=validateEvidence(evidence,hash(evidenceFiles),qs,streams,experiments,method);str(read(f('report.md')),'report');if(v2)assessment=validateEvidenceV2(evidence,qs,method,streams);if(v3)assessment=validateEvidenceV3(evidence,method,assessment);
         } else {
           const inputs=role==='verify'?[...candidateFiles,...roles.slice(0,3).map(x=>f(roundFile(x)[0]))]:candidateFiles;
           const receipt=rjson(files[0]);validateReview(receipt,role,hash(inputs),qs,claims,prior,assessment?.covered??[]);reviews[role]=receipt;
@@ -412,7 +475,7 @@ export function run(args,cwd=process.cwd()){
   const [cmd,...a]=args,c=context(cwd);
   if(cmd==='init'){
     c.clean();need(a.length===1,'init requires one operator question');str(a[0],'question');need(!existsSync(c.dir),'mission directory already exists');
-    c.writeCommit('mission.json',{schema:'ocelle-research-mission/v2',branch:c.branch,slug:c.slug,base:c.head(),question:a[0]},'docs(research): initialize mission');
+    c.writeCommit('mission.json',{schema:'ocelle-research-mission/v3',branch:c.branch,slug:c.slug,base:c.head(),question:a[0]},'docs(research): initialize mission');
     return c.inspect();
   }
   if(cmd==='check'){
@@ -444,8 +507,8 @@ export function run(args,cwd=process.cwd()){
     need(s.version===1||Date.now()<=s.freshness_expires,'freshness expired; stop and restart research from new baseline');
     const choice=one(a[1],['adopt','pilot','defer','decline'],'decision');
     need(choice!=='adopt'||s.unknown.length===0,'unknown answers cannot be adopted');
-    if(s.version===2){need(choice!=='adopt'||s.adoptable,'adoption criteria not met');need(choice!=='pilot'||s.pilotable,'pilot needs viable selected alternative');}
-    c.writeCommit('decision.json',{schema:'ocelle-research-decision/v1',accepted_by:'human:operator',input_digest:a[0],choice,...(s.version===2?{decidedAt:new Date().toISOString()}:{})},'docs(research): record operator '+choice);
+    if(s.version>=2){need(choice!=='adopt'||s.adoptable,'adoption criteria not met');need(choice!=='pilot'||s.pilotable,'pilot needs viable selected alternative');}
+    c.writeCommit('decision.json',{schema:'ocelle-research-decision/v1',accepted_by:'human:operator',input_digest:a[0],choice,...(s.version>=2?{decidedAt:new Date().toISOString()}:{})},'docs(research): record operator '+choice);
   } else if(cmd==='require-complete'){
     need(s.next==='complete','research handoff not complete');return s;
   } else fail('unknown command');

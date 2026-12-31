@@ -13,3 +13,10 @@ No guessed citations, unsupported absence claims, scope changes, production chan
 approvals or GitHub writes. Add only the requested dossier files, sign off the commit and report.
 
 For v2 gathering preserve actual issue bodies/relevant comments and bounded source excerpts, exact scoped commands/requests and outputs (including no-match or retrieval failure), observation times, moving recheck targets and hashes. Redact secrets before hashing; never substitute summaries for raw evidence.
+
+For research v3 scope, reconstruct the full immutable operator request as scopeItems, including
+requested prior art, comparisons and constraints; map each included item to questions, surface
+every exclusion with its reason, and do not silently narrow the source population. For gathering,
+execute the approved baseline, prior-art and counterevidence plans independently; tag actual
+search attempts with discovery topics, capture unavailable attempts honestly and bound conclusions
+to coverage. Never treat a fixed baseline pin as a ban on discovering related primary sources.
