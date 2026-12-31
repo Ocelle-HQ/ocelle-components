@@ -1,0 +1,4 @@
+# History fold phase-1 of feat/component-colocation-run4: old commit -> new commit (pre-fold head kept as refs/ocelle/prefold/phase-1/feat/component-colocation-run4, 608d63d41b90c123e8940cb7fe9dd77f05d9ddee).
+7e53f2971e5c2805100846dca8485a9be0f94b57 6e4c6f1392367cae86e97afd26067b75099c11f1
+6f3eacce50b2d4f0255f63ea4e063e26c25bc7cb f874a93750cbb21d7d88d2e625d595c252cc8eb6
+608d63d41b90c123e8940cb7fe9dd77f05d9ddee 966bcd946da12d0067ab4cae3c5721761f503b6c
