@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // to `--files` unchanged, so line-range entries `path:start-end` reach the gate as the plan printed them (phase 3
 // round 9, O9-01). The value reaches the script through the environment, never pasted into it.
 // Op 015 (#35, operator decisions Q1 A to Q3 A, ops/015-mutation-shard-timeout/reviews/triage/operator-decisions.md):
-// a shard whose files value names packages/elements/src/ runs under N minutes, every other shard under 10. N = 75, from
+// a shard whose files value names packages/elements/src/ runs under N minutes, every other shard under 15 (raised from 10 in Run 4). N = 75, from
 // specs/010-feedback-forms operator rounds 6 and 8 (reviews/phase-2/round-6.md O6-01, round-8.md O8-02): element
 // shards took 2493–2717 s on run 44354367030, one cancelled at 45 minutes, and 2748 s on this machine
 // (reviews/phase-2/mutation.md § O7-01); N exceeds the elements dry-run limit of stryker.elements.config.json.
@@ -40,7 +40,7 @@ describe("ci.yml mutation jobs (phase 3 round 9, O9-01)", () => {
       "    needs: mutation-plan",
       "    if: needs.mutation-plan.outputs.shards != '[]'",
       "    runs-on: ubuntu-24.04",
-      "    timeout-minutes: ${{ contains(matrix.shard.files, 'packages/elements/src/') && 75 || 10 }}",
+      "    timeout-minutes: ${{ contains(matrix.shard.files, 'packages/elements/src/') && 75 || 15 }}",
       "    strategy:",
       "      fail-fast: false",
       "      matrix:",
@@ -54,7 +54,7 @@ describe("ci.yml mutation jobs (phase 3 round 9, O9-01)", () => {
     ]);
   });
 
-  it("mutation-shard gives a shard with element source a limit of exactly 75 minutes (010 operator rounds 6 and 8), 10 to the others, above the elements dry-run limit (op 015)", () => {
+  it("mutation-shard gives a shard with element source a limit of exactly 75 minutes (010 operator rounds 6 and 8), 15 to the others, above the elements dry-run limit (op 015)", () => {
     const limitLine = /^ {4}timeout-minutes: \$\{\{ contains\(matrix\.shard\.files, 'packages\/elements\/src\/'\) && ([1-9]\d*) \|\| ([1-9]\d*) \}\}$/;
     const matches = job("mutation-shard")
       .map((line) => limitLine.exec(line))
@@ -64,7 +64,7 @@ describe("ci.yml mutation jobs (phase 3 round 9, O9-01)", () => {
     const elements = JSON.parse(readFileSync(new URL("../../stryker.elements.config.json", import.meta.url), "utf8")) as { dryRunTimeoutMinutes: unknown };
     expect(typeof elements.dryRunTimeoutMinutes).toBe("number");
     expect(minutes).toBe(75);
-    expect(Number(matches[0]?.[2])).toBe(10);
+    expect(Number(matches[0]?.[2])).toBe(15);
     expect(minutes).toBeGreaterThan(elements.dryRunTimeoutMinutes as number);
   });
 });
