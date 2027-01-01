@@ -31,3 +31,5 @@ like-for-like comparison. Independently search for a way the status quo could sa
 criteria and a proposal could fail; a requirement that every incumbent lose is not a negative
 control. Check the actual discovery searches, complete alternative configurations and evidence
 for exclusion of credible combinations. Block material omissions or biased comparisons.
+
+For research v4, challenge every scope item and both stream lineages against actual prior captures; inspect retired and revised alternatives and whether the same option is being compared. A missing scope item or lost decisive evidence is blocking, not a cosmetic note.

@@ -1,4 +1,4 @@
-# Ocelle research missions (v3)
+# Ocelle research missions (v4)
  
 A standalone discovery lifecycle, not the software plan's `research.md`. A research issue or
 operator question is an input, not implementation authorization. Research publication, ADR
@@ -58,9 +58,9 @@ question, baseline and branch; do not rewrite it.
 
 ### Version and compatibility
 
-New init writes mission/v3. The contracts below retain the base record schemas; v3 inherits all
-v2 requirements and adds the safeguards explicitly marked V3. Status/input reports version.
-V1 and v2 dossiers retain their original validation, gates, digests and meaning, including when
+New init writes mission/v4. The contracts retain the base record schemas; v4 inherits V2 and V3
+requirements and adds the safeguards explicitly marked V4. Status/input reports version.
+V1, V2 and V3 dossiers retain their original validation, gates, digests and meaning, including when
 audited with this controller. Never change a manifest version or migrate a running/finished
 mission. V2+ dossier history is append-only; even a reverted modification to a prior artifact is
 rejected. The operator must pin the full authorized question, investigation scope, constraints and
@@ -109,7 +109,7 @@ If rejected, stop. A stale digest cannot approve. Do not equate method approval 
 
 ### V3 scope fidelity, neutral controls and like-for-like comparison
 
-These additions are mandatory only for a mission/v3 manifest. They apply before any evidence
+These additions are mandatory for mission/v3 and later manifests. They apply before any evidence
 gathering and again in every independent assurance round.
 
 **Scope and discovery.** Rita adds brief.scopeItems, an inventory of each material request and
@@ -172,6 +172,101 @@ discovery exclusion (status exposes scope_exclusions and discovery_exclusions), 
 conditions, comparison axis, budget and challenge receipts. Approval of the exact digest is
 explicit approval of those limits, not permission to implement. If the operator rejects an
 exclusion, revise the method before approval or start a new mission if scope must change.
+
+### V4 scope-item proof, admission policy and cross-round continuity
+
+These rules apply only to new mission/v4 dossiers. Do not retrofit previous dossiers.
+
+**Before methodology approval:** Maya adds method.scopeChecks [{id,method,criterion}], exactly
+one per included SCOPE ID; independently falsifiable at that item's granularity. Exclusions
+remain those approved by the operator. Copy the exact JSON object printed by
+`node tooling/speckit/bin/research.mjs decision-policy` into method.decisionPolicy.
+It is the same policy the controller executes. Adopt requires selected supported feasibility,
+all mandatory criteria passing, resolved applicable lifecycle, all answers known. Pilot requires
+a selected alternative whose feasibility is not refuted; it deliberately allows unknowns.
+Defer/decline do not require a selected alternative. The policy governs *admission*, not the
+recommended product decision: recommend defer if a pilot is not prudent, even if admissible.
+Do not invent a stricter/looser admission rule in selectionPolicy, feasibilityPolicy, checks,
+controls or prose. Timmy's pre-approval coverage must include every included SCOPE ID and
+`decision-policy` in addition to V3 topics/questions (input.method_challenge_inventory lists exact IDs). Independently test the semantic consistency
+of all prose/criteria with the executable policy, specifically pilot with unknown feasibility
+or answers, adoption with unknowns, and refuted feasibility. An inconsistency or scope gap is a
+blocking finding, never an advisory to fix after immutable operator approval. Show the actual
+controller policy, scope checks and limits at the human gate. The structured comparison is
+machine-checked; semantic contradictions require the fresh challenge.
+
+**Gathering and synthesis:** Each source, search and claim adds scopeItems:[included SCOPE IDs]
+linked to its question(s); no unscoped or excluded IDs. Each independent stream must record
+at least one search attempt per included scope item and associated question (unavailable is
+an honest attempt, not proof). A definitive claim requires a source
+mapped to each scope item it claims to address. Synthesis adds evidence.scopeCoverage:
+[{id,status:"assessed"|"uncovered",claims:[claim IDs],searches:[search IDs],reason}].
+Exactly one row per included item. Claims and searches must be the exact inverse of their
+scopeItems mappings. Assessed means at least one linked claim and observed scoped search for each associated question,
+not necessarily a supported conclusion. Uncovered means evidence insufficient: no definitive
+linked claims, all associated answers unknown, specific reason; an unavailable search does
+not constitute coverage. No blanket question-level label may hide an unanswered scope item.
+Review each item against its own approved method and criterion, including whether the sources
+actually cover it; labels alone do not prove relevance. Unknown coverage is not a reason to
+fabricate proof; an honest bounded unknown can support defer or a carefully scoped pilot.
+
+**Evidence continuity:** Round 1 stream.lineage is []. In later rounds the input returns that
+stream's own previous_stream path. A/B may read only their own prior capture records, not prior
+synthesis or a sibling stream. Copy verified captures unchanged (including access date, hash,
+scope and alias); gather incremental evidence rather than retyping or replacing it wholesale.
+New captures use unused stream-specific IDs across the entire dossier. For every immediately
+previous source and search add lineage [{id,disposition:"retained"|"replaced"|"retired",
+current:alias|null,reason}]. Retained means identical full record and same ID; replaced means
+fresh ID of same kind with changed record (new capture or explicit correction to metadata).
+A metadata correction may reuse the verified raw capture and its digest, never invent a new
+observation time; explain the specific change. A new alias alone is not a replacement. Retired means
+current:null and record absent, with concrete why no longer relevant; never recycle IDs.
+One-to-one dispositions must account for all prior records. A new search with the same evidence
+can be added if needed, but must not be used to silently erase a prior record. A failed refresh
+does not invalidate the historical capture; preserve it with its timestamp and explicitly
+record uncertainty. The final freshness gate still rechecks the current inventory.
+
+**Alternative continuity:** Each alternative adds identity (stable conceptual identifier, not
+a round-local label). Keep immutable ALT ID, identity and kind across rounds. Synthesis input
+returns previous_evidence. evidence.alternativeLineage has one row for every current or
+immediately previous alternative: [{id,disposition:"added"|"retained"|"revised"|"retired",
+reason,claims:[current claim IDs]}]. First round all added; later additions need supporting
+claims and unused ID and identity. Retained means same name and comparison configuration
+(assessment cells can legitimately change). Revised means changed name or comparison,
+same identity and kind, with supporting claims and reason. A fundamentally different option
+must get a new ID and identity. Retired means a prior proposal explicitly absent now with
+current supporting claims and concrete reason; status quo cannot be retired. Prior identities
+and retired IDs cannot be repurposed. Do not quietly drop a disfavored alternative or convert
+one into another. Earlier evidence and decisions remain in the append-only ledger; round.json
+binds previous_candidate to the full previous candidate digest (null in round 1). The next
+candidate therefore commits to the preceding round as well as the current evidence.
+
+**Deterministic report:** Write evidence.json before report.md. Write narrative and analysis
+with stable claim/option references, not manually transcribed citation catalogs or evidence
+totals. Append the canonical inventory exactly once (read-only operation; runs with the
+synthesis draft uncommitted):
+
+```bash
+node tooling/speckit/bin/research.mjs render-inventory <round> >> knowledge/research/<slug>/rounds/<round>/report.md
+```
+
+Replace placeholders with the actual round and slug, and ensure the narrative ends with a
+newline. This derives source/search counts, URL/version/locator/raw digest, content identities,
+citing claims, scope coverage, alternative and evidence lineage directly from the JSON.
+Never hand-edit the marked block. If evidence changes before committing, remove the old block
+and rerender. The controller checks exact bytes at synthesis admission and rejects a missing,
+stale or duplicate block. The command renders only; it is not gate approval or a dossier write.
+All later reviews bind the report and structured evidence. Narrative claims still require
+independent semantic verification; generated tables do not establish truth.
+
+**Independent assurance:** All four reviewers cover every included SCOPE ID, every
+`lineage/ALT-xxx` row (including retired alternatives), and `evidence-lineage/gather-a` and
+`evidence-lineage/gather-b`, in addition to existing topics/questions/claims/option matrix.
+The v4 input exposes review_inventory for exact coverage. Inspect prior-round records and
+actual current evidence; unjustified retirement, alias or option substitution, lost material
+evidence, missing scope proof, contradiction between report and ledger, or admission-policy
+inconsistency is blocking. Reviewers cannot waive structural errors or modify any prior file.
+Honest known limitations are allowed only as bounded conclusions, not hidden coverage gaps.
 
 ### Gathering, experiments and synthesis
 

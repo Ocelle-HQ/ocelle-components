@@ -43,3 +43,5 @@ attempts, neutral controls, comparable configuration/combination records and all
 coverage IDs before peer reconciliation. A materially narrowed scope, forced candidate outcome
 or mixed abstraction levels is blocking even if the selected option is unchanged. Recheck all
 v3 discovery searches in freshness mode under the inherited v2 freshness contract.
+
+For research v4, independently verify every scope-item row and previous/current evidence and alternative lineage before reading peer receipts. Check the generated inventory against the structured ledger and report narrative; any hidden scope gap, policy contradiction or lost material evidence blocks. Verify earlier blocker remediation against stable IDs and actual captures.

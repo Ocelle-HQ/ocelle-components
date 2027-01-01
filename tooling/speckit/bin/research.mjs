@@ -33,7 +33,7 @@ const methodTopics=['symmetry','falsifiability','feasibility','sources','probes'
 const v3Topics=['scope-fidelity','outcome-neutrality','option-comparability'];
 const discoveryTopics=['baseline','prior-art','counterevidence'];
 const comparisonLevels=['contract','implementation','architecture','product','policy','other'];
-const challengeTopics=version=>version>=3?[...methodTopics,...v3Topics]:methodTopics;
+const challengeTopics=version=>version>=4?[...methodTopics,...v3Topics,'decision-policy']:version>=3?[...methodTopics,...v3Topics]:methodTopics;
 const lifecycleTopics=['state','change','invalidation','rollback','access-isolation','recovery'];
 const altId=x=>id(x,/^ALT-[0-9]{3}$/,'alternative');
 const normalized=x=>x.trim().toLowerCase().replace(/\s+/g,' ');
@@ -44,13 +44,13 @@ export function validateMethodV2(m) {
   need(m.checks.some(c=>c.mandatory),'at least one mandatory criterion');
   str(m.feasibilityPolicy,'feasibility policy');
 }
-export function validateMethodChallenge(r,input,qs,prior,version=2) {
+export function validateMethodChallenge(r,input,qs,prior,version=2,scopeIds=[]) {
   bound(r,'ocelle-research-method-challenge/v2','methodology-challenge',input);
   need(r.reviewer==='tester-timmy'&&r.complete===true,'independent methodology challenge incomplete');
-  exact(arr(r.coverage,'method challenge coverage').map(x=>x.id),[...qs,...challengeTopics(version)],'method challenge coverage');
+  exact(arr(r.coverage,'method challenge coverage').map(x=>x.id),[...qs,...challengeTopics(version),...scopeIds],'method challenge coverage');
   for(const x of r.coverage) str(x.checked,'challenge evidence');
   unique(arr(r.findings,'method findings').map(f=>{
-    need([...qs,...challengeTopics(version)].includes(f.target),'method challenge target');
+    need([...qs,...challengeTopics(version),...scopeIds].includes(f.target),'method challenge target');
     one(f.severity,['blocking','note'],'severity');
     for(const k of ['finding','evidence','remedy']) str(f[k],k);
     return id(f.id,/^METHOD-[0-9]{3}$/,'method finding');
@@ -115,6 +115,137 @@ export function validateEvidenceV3(e,method,assessment) {
   }
   return {...assessment,covered:[...assessment.covered,...v3Topics,...e.alternatives.map(a=>a.id+'/comparison')]};
 }
+// V4: one executable admission policy, scope-item proof, and append-only lineage.
+const canonical=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
+const same=(a,b)=>canonical(a)===canonical(b);
+const includedScope=b=>b.scopeItems.filter(x=>x.disposition==='included');
+export function researchDecisionPolicy(){
+  return {
+    adopt:{selection:'required',feasibility:'supported',mandatory:'pass',lifecycle:'resolved',answers:'known'},
+    pilot:{selection:'required',feasibility:'not-refuted',mandatory:'any',lifecycle:'any',answers:'any'},
+    defer:{selection:'optional',feasibility:'any',mandatory:'any',lifecycle:'any',answers:'any'},
+    decline:{selection:'optional',feasibility:'any',mandatory:'any',lifecycle:'any',answers:'any'}
+  };
+}
+function decisionEligible(choice,selected,answers,method){
+  const p=researchDecisionPolicy()[choice];
+  return (p.selection!=='required'||Boolean(selected))&&
+    (p.feasibility==='any'||(p.feasibility==='supported'?selected.feasibility.status==='supported':selected.feasibility.status!=='refuted'))&&
+    (p.mandatory==='any'||selected.criteria.every(c=>!method.checks.find(k=>k.question===c.question).mandatory||c.status===p.mandatory))&&
+    (p.lifecycle==='any'||selected.lifecycle.every(l=>['supported','not-applicable'].includes(l.status)))&&
+    (p.answers==='any'||answers.every(a=>a.status!=='unknown'));
+}
+export function validateMethodV4(m,b){
+  need(same(m.decisionPolicy,researchDecisionPolicy()),'methodology decision policy differs from controller admission policy');
+  exact(arr(m.scopeChecks,'scope checks').map(x=>x.id),includedScope(b).map(x=>x.id),'scope check inventory');
+  for(const x of m.scopeChecks){str(x.method,'scope method');str(x.criterion,'scope criterion');}
+}
+function scopeRefs(values,items,questions,label){
+  refs(values,items.filter(x=>x.questions.some(q=>questions.includes(q))).map(x=>x.id),label);
+  need(values.length>0,label+': requires included scope');
+  for(const q of questions)need(items.some(x=>values.includes(x.id)&&x.questions.includes(q)),label+': question missing scope mapping');
+}
+const records=s=>[...s.sources,...s.searches];
+const withoutAlias=({id:_,...record})=>record;
+const sourceRecord=x=>/^[AB]-S[0-9]{3}$/.test(x.id);
+const evidenceKey=x=>digest(canonical(sourceRecord(x)?{url:x.url,version:x.version,revision:x.revision,locator:x.locator,sha256:x.capture.sha256}:{command:x.command,scope:x.scope,status:x.status,exitCode:x.exitCode,sha256:x.sha256}));
+export function validateStreamV4(s,b,previous=null,history=new Set(records(previous??{sources:[],searches:[]}).map(x=>x.id))){
+  const items=includedScope(b);
+  for(const x of s.sources){
+    const questions=s.coverage.filter(c=>c.sources.includes(x.id)).map(c=>c.question);
+    scopeRefs(x.scopeItems,items,questions,'source scope '+x.id);
+  }
+  for(const x of s.searches)scopeRefs(x.scopeItems,items,x.questions,'search scope '+x.id);
+  for(const item of items)for(const q of item.questions)need(s.searches.some(x=>x.scopeItems.includes(item.id)&&x.questions.includes(q)),'missing search attempt for scope '+item.id+'/'+q);
+  const old=previous?records(previous):[],current=records(s);
+  const rows=arr(s.lineage,'evidence lineage');
+  exact(rows.map(x=>x.id),old.map(x=>x.id),'evidence lineage inventory');
+  const currentIds=current.map(x=>x.id);
+  for(const row of rows){
+    const before=old.find(x=>x.id===row.id),after=current.find(x=>x.id===row.current);
+    one(row.disposition,['retained','replaced','retired'],'evidence lineage disposition');str(row.reason,'evidence lineage reason');
+    if(row.disposition==='retired'){need(row.current===null&&!currentIds.includes(row.id),'retired evidence alias cannot be reused');continue;}
+    need(after&&sourceRecord(before)===sourceRecord(after),'evidence lineage target missing or wrong kind');
+    if(row.disposition==='retained')need(after.id===before.id&&same(after,before),'retained evidence must preserve alias and exact capture record');
+    else need(after.id!==before.id&&!history.has(after.id)&&!currentIds.includes(before.id)&&!same(withoutAlias(after),withoutAlias(before)),'replaced evidence cannot reuse an alias and must change the record');
+  }
+  unique(rows.filter(x=>x.current!==null).map(x=>x.current),'evidence lineage targets');
+  for(const x of current)if(history.has(x.id))need(rows.some(r=>r.id===x.id&&r.disposition==='retained'),'evidence alias reuse: '+x.id);
+}
+export function validateEvidenceV4(e,b,streams,assessment,previous=null,history=new Map((previous?.alternatives??[]).map(a=>[a.id,a]))){
+  const items=includedScope(b),claims=e.claims.map(c=>c.id),searches=streams.flatMap(s=>s.searches),sources=streams.flatMap(s=>s.sources);
+  for(const c of e.claims){
+    scopeRefs(c.scopeItems,items,[c.question],'claim scope '+c.id);
+    for(const i of c.sources)need(sources.find(x=>x.id===i).scopeItems.some(s=>c.scopeItems.includes(s)),'citation outside claim scope');
+    for(const i of c.searches)need(searches.find(x=>x.id===i).scopeItems.some(s=>c.scopeItems.includes(s)),'search outside claim scope');
+    if(c.status!=='unknown')for(const i of c.scopeItems)need(c.sources.some(j=>sources.find(x=>x.id===j).scopeItems.includes(i)),'definitive claim lacks source for scope '+i);
+  }
+  exact(arr(e.scopeCoverage,'scope coverage').map(x=>x.id),items.map(x=>x.id),'scope coverage inventory');
+  for(const x of e.scopeCoverage){
+    const linked=e.claims.filter(c=>c.scopeItems.includes(x.id)),scoped=searches.filter(s=>s.scopeItems.includes(x.id));
+    exact(arr(x.claims,'scope claims'),linked.map(c=>c.id),'scope claim inventory '+x.id);
+    exact(arr(x.searches,'scope searches'),scoped.map(s=>s.id),'scope search inventory '+x.id);
+    one(x.status,['assessed','uncovered'],'scope coverage status');str(x.reason,'scope coverage reason');
+    if(x.status==='assessed'){
+      for(const q of items.find(i=>i.id===x.id).questions)need(linked.some(c=>c.question===q)&&scoped.some(s=>s.status==='observed'&&s.questions.includes(q)),'assessed scope requires claims and observed search '+x.id+'/'+q);
+    }
+    else {
+      need(linked.every(c=>c.status==='unknown'),'uncovered scope cannot have definitive claims');
+      need(e.answers.filter(a=>items.find(i=>i.id===x.id).questions.includes(a.question)).every(a=>a.status==='unknown'),'uncovered scope requires unknown answers');
+    }
+  }
+  const old=previous?.alternatives??[],current=e.alternatives;
+  for(const a of current)str(a.identity,'alternative stable identity');
+  unique(current.map(a=>normalized(a.identity)),'alternative identities');
+  const rows=arr(e.alternativeLineage,'alternative lineage'),ids=[...new Set([...old,...current].map(a=>a.id))];
+  exact(rows.map(x=>x.id),ids,'alternative lineage inventory');
+  for(const row of rows){
+    const before=old.find(a=>a.id===row.id),after=current.find(a=>a.id===row.id);
+    one(row.disposition,['added','retained','revised','retired'],'alternative lineage disposition');str(row.reason,'alternative lineage reason');refs(row.claims,claims,'alternative lineage claims');
+    if(row.disposition==='added'){
+      need(after&&!before&&!history.has(row.id),'alternative ID reuse or incorrect added disposition');
+      need(![...history.values()].some(a=>normalized(a.identity)===normalized(after.identity)),'alternative identity reuse');
+      if(previous)need(row.claims.length>0,'added alternative requires current supporting claims');
+    }else if(row.disposition==='retired'){
+      need(before&&!after&&before.kind!=='status-quo'&&row.claims.length>0,'retired alternative requires prior proposal, absence and evidence');
+    }else {
+      need(before&&after&&before.identity===after.identity&&before.kind===after.kind,'alternative identity or kind changed');
+      const unchanged=before.name===after.name&&same(before.comparison,after.comparison);
+      if(row.disposition==='retained')need(unchanged,'retained alternative configuration changed; record revision');
+      else need(!unchanged&&row.claims.length>0,'revised alternative requires actual change and evidence');
+    }
+  }
+  return {...assessment,covered:[...assessment.covered,...items.map(x=>x.id),...rows.map(x=>'lineage/'+x.id),'evidence-lineage/gather-a','evidence-lineage/gather-b']};
+}
+const inventoryStart='<!-- ocelle-research-inventory:begin -->',inventoryEnd='<!-- ocelle-research-inventory:end -->';
+const cell=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\|/g,'&#124;').replace(/\r?\n/g,' ').replace(/\x60/g,'&#96;');
+const table=(header,rows)=>[header.map(cell).join(' | '),header.map(()=> '---').join(' | '),...rows.map(row=>row.map(cell).join(' | '))].map(x=>'| '+x+' |').join('\n');
+const order=rows=>[...rows].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+export function renderResearchInventory(e,streams,experiments){
+  const sources=order(streams.flatMap(s=>s.sources)),searches=order(streams.flatMap(s=>s.searches)),claims=order(e.claims);
+  const citing=(field,id)=>claims.filter(c=>c[field].includes(id)).map(c=>c.id).join(', ')||'—';
+  return [inventoryStart,'## Generated evidence inventory',
+    'Sources: '+sources.length+'; Searches: '+searches.length+'; Claims: '+claims.length+'; Alternatives: '+e.alternatives.length+'; Scope items: '+e.scopeCoverage.length+'; Experiments: '+experiments.results.length+'.',
+    'Distinct source capture keys: '+new Set(sources.map(evidenceKey)).size+'; Distinct search capture keys: '+new Set(searches.map(evidenceKey)).size+' (not independent-source counts).',
+    'Supported claims: '+claims.filter(c=>c.status==='supported').length+'; Refuted claims: '+claims.filter(c=>c.status==='refuted').length+'; Unknown claims: '+claims.filter(c=>c.status==='unknown').length+'; Criteria: '+e.alternatives.reduce((n,a)=>n+a.criteria.length,0)+'; Lifecycle assessments: '+e.alternatives.reduce((n,a)=>n+a.lifecycle.length,0)+'.',
+    'Observed searches: '+searches.filter(s=>s.status==='observed').length+'; Unavailable searches: '+searches.filter(s=>s.status==='unavailable').length+'.',
+    '### Source captures',
+    table(['ID','URL','Version / revision','Locator','Capture SHA-256','Evidence key','Citing claims'],sources.map(s=>[s.id,s.url,[s.version,s.revision].filter(Boolean).join(' / '),s.locator,s.capture.sha256,evidenceKey(s),citing('sources',s.id)])),
+    '### Search captures',
+    table(['ID','Command','Scope','Status / exit','Capture SHA-256','Evidence key','Citing claims'],searches.map(s=>[s.id,s.command,s.scope,s.status+' / '+(s.exitCode??'—'),s.sha256,evidenceKey(s),citing('searches',s.id)])),
+    '### Scope coverage',
+    table(['ID','Status','Claims','Searches','Reason'],order(e.scopeCoverage).map(x=>[x.id,x.status,[...x.claims].sort().join(', '),[...x.searches].sort().join(', '),x.reason])),
+    '### Alternative lineage',
+    table(['ID','Disposition','Stable identity (current)','Reason','Claims'],order(e.alternativeLineage).map(x=>[x.id,x.disposition,e.alternatives.find(a=>a.id===x.id)?.identity??'—',x.reason,[...x.claims].sort().join(', ')])),
+    '### Evidence lineage',
+    table(['Prior alias','Disposition','Current alias','Reason'],order(streams.flatMap(s=>s.lineage)).map(x=>[x.id,x.disposition,x.current??'—',x.reason])),
+    inventoryEnd].join('\n\n');
+}
+export function validateResearchInventory(report,e,streams,experiments){
+  const start=report.indexOf(inventoryStart),end=report.indexOf(inventoryEnd);
+  need(start>=0&&end>start&&start===report.lastIndexOf(inventoryStart)&&end===report.lastIndexOf(inventoryEnd),'generated inventory missing or duplicated');
+  need(report.slice(start,end+inventoryEnd.length)===renderResearchInventory(e,streams,experiments),'generated inventory differs from structured evidence');
+}
 function capture(c,label,allowEmpty=false) {
   object(c,label); timestamp(c.observedAt);
   need(typeof c.raw==='string'&&(allowEmpty||c.raw.trim().length>0),label+': raw capture required');
@@ -177,10 +308,10 @@ export function validateEvidenceV2(e,qs,method,streams) {
   need(e.selected===null||ids.includes(e.selected),'selected alternative missing or unknown');
   if(['adopt','pilot'].includes(e.recommendation)) need(e.selected!==null,'actionable recommendation requires selected alternative');
   const selected=e.alternatives.find(a=>a.id===e.selected);
-  const adoptable=Boolean(selected&&selected.feasibility.status==='supported'&&selected.criteria.every(c=>!method.checks.find(k=>k.question===c.question).mandatory||c.status==='pass')&&selected.lifecycle.every(l=>['supported','not-applicable'].includes(l.status))&&e.answers.every(a=>a.status!=='unknown'));
+  const adoptable=decisionEligible('adopt',selected,e.answers,method);
   if(e.recommendation==='adopt') need(adoptable,'adoption requires supported feasibility, passing mandatory criteria, resolved lifecycle and answers');
-  if(e.recommendation==='pilot') need(selected.feasibility.status!=='refuted','cannot pilot refuted feasibility');
-  return {adoptable,selected:e.selected,pilotable:Boolean(selected&&selected.feasibility.status!=='refuted'),covered};
+  if(e.recommendation==='pilot') need(decisionEligible('pilot',selected,e.answers,method),'cannot pilot refuted feasibility');
+  return {adoptable,selected:e.selected,pilotable:decisionEligible('pilot',selected,e.answers,method),covered};
 }
 export function validateFreshness(r,input,streams,claims,method) {
   bound(r,'ocelle-research-freshness/v2','freshness',input);
@@ -335,7 +466,7 @@ function context(cwd) {
   const within=()=>{
     clean();
     const m=json('mission.json');
-    need(['ocelle-research-mission/v1','ocelle-research-mission/v2','ocelle-research-mission/v3'].includes(m.schema)&&m.slug===match[1]&&m.branch===branch,'mission identity mismatch');
+    need(['ocelle-research-mission/v1','ocelle-research-mission/v2','ocelle-research-mission/v3','ocelle-research-mission/v4'].includes(m.schema)&&m.slug===match[1]&&m.branch===branch,'mission identity mismatch');
     sha(m.base);str(m.question,'operator question');
     git('merge-base','--is-ancestor',m.base,head());
     need(git('log','--format=%H',m.base+'..HEAD','--',rel+'/mission.json').split('\n').length===1,'mission manifest must remain immutable');
@@ -355,7 +486,7 @@ function context(cwd) {
   };
   const stage=(p)=>existsSync(path(p));
   const inspect=()=>{
-    const manifest=within(),version=Number(manifest.schema.slice(-1)),v2=version>=2,v3=version>=3;
+    const manifest=within(),version=Number(manifest.schema.slice(-1)),v2=version>=2,v3=version>=3,v4=version>=4;
     const result={directory:rel,head:head(),version,next:'scope',round:0,ready:false,blocking:0};
     const roundDirs=stage('rounds')?readdirSync(path('rounds')):[];
     const allowed=new Set(['mission.json']);
@@ -364,6 +495,7 @@ function context(cwd) {
     allowed.add('brief.json');
     const brief=json('brief.json'),qs=validateBrief(brief,hash(['mission.json']));result.questions=qs;
     if(v3){validateBriefV3(brief,qs);result.scope_exclusions=brief.scopeItems.filter(x=>x.disposition==='excluded');}
+    if(v4){result.scope_items=includedScope(brief).map(x=>x.id);result.decision_policy=researchDecisionPolicy();result.method_challenge_inventory=[...qs,...challengeTopics(version),...result.scope_items];}
     result.next='methodology';
     const methodFiles=['mission.json','brief.json'];let method,methodPrior=[];
     for(let n=1;;n++){
@@ -375,10 +507,11 @@ function context(cwd) {
       if(!v2)break;
       validateMethodV2(method);
       if(v3){validateMethodV3(method,qs);result.discovery_exclusions=method.discovery.filter(x=>x.disposition==='excluded').map(({question,topic,reason})=>({question,topic,reason}));}
+      if(v4)validateMethodV4(method,brief);
       result.next='methodology-challenge';result.method_files=[...methodFiles];
       const rp='methodology-review/'+n+'-challenge.json';
       if(!stage(rp))return finish();
-      allowed.add(rp);const receipt=json(rp);validateMethodChallenge(receipt,hash(methodFiles),qs,methodPrior,version);methodFiles.push(rp);
+      allowed.add(rp);const receipt=json(rp);validateMethodChallenge(receipt,hash(methodFiles),qs,methodPrior,version,v4?result.scope_items:[]);methodFiles.push(rp);
       methodPrior=[...receipt.previous.filter(x=>x.status==='unresolved').map(x=>x.id),...receipt.findings.filter(x=>x.severity==='blocking').map(x=>n+'/'+x.id)];
       result.method_blockers=methodPrior;
       if(!methodPrior.length)break;
@@ -389,15 +522,17 @@ function context(cwd) {
     allowed.add('methodology-approval.json');
     const approval=json('methodology-approval.json');need(approval.schema==='ocelle-research-method-approval/v1'&&approval.accepted_by==='human:operator'&&approval.input_digest===methodDigest,'stale methodology approval');
     result.next='begin-round';
-    let prior=[];
+    let prior=[],previousCandidate=null,previousEvidence=null,previousStreams=[];
+    const alternativeHistory=new Map(),evidenceHistory=new Set();
     const sorted=roundDirs.map(x=>{need(/^[1-9][0-9]*$/.test(x),'invalid round directory');return Number(x);}).sort((a,b)=>a-b);
     exact(sorted,Array.from({length:sorted.length},(_,i)=>i+1),'round sequence');
     for(const n of sorted){
       need(result.next==='begin-round','round started before prior convergence check');
-      result.round=n; const prefix='rounds/'+n+'/';const f=p=>prefix+p;
+      result.round=n;if(v4){delete result.review_inventory;delete result.scope_uncovered;} const prefix='rounds/'+n+'/';const f=p=>prefix+p;
       const rjson=p=>json(f(p));const has=p=>stage(f(p));
       const round=rjson('round.json');allowed.add(f('round.json'));
       need(round.schema==='ocelle-research-round/v1'&&round.round===n&&round.method_digest===methodDigest&&JSON.stringify(round.previous)===JSON.stringify(prior),'invalid round start');
+      if(v4)need(round.previous_candidate===previousCandidate,'invalid previous candidate digest');
       const baseFiles=[...methodFiles,'methodology-approval.json',f('round.json')];
       const gatherDigest=hash(baseFiles);let streams=[],experiments,evidence,claims=[],reviews={},assessment;
       const probeFiles=[...baseFiles,f('stream-a.json'),f('stream-b.json')];
@@ -409,11 +544,11 @@ function context(cwd) {
         if(!files.every(has)) return finish();
         files.forEach(p=>allowed.add(f(p)));
         if(role.startsWith('gather')){
-          const s=rjson(files[0]);validateStream(s,role,gatherDigest,qs);if(v2)validateStreamV2(s,qs);if(v3)validateStreamV3(s,method);streams.push(s);
+          const s=rjson(files[0]);validateStream(s,role,gatherDigest,qs);if(v2)validateStreamV2(s,qs);if(v3)validateStreamV3(s,method);if(v4)validateStreamV4(s,brief,previousStreams.find(x=>x.role===role),evidenceHistory);streams.push(s);
         } else if(role==='probe'){
           experiments=rjson(files[0]);validateExperiments(experiments,hash(probeFiles),method);if(v2)for(const x of experiments.results.filter(x=>x.status==='observed'))capture(x.capture,'probe '+x.question);
         } else if(role==='synthesize'){
-          evidence=rjson(files[0]);claims=validateEvidence(evidence,hash(evidenceFiles),qs,streams,experiments,method);str(read(f('report.md')),'report');if(v2)assessment=validateEvidenceV2(evidence,qs,method,streams);if(v3)assessment=validateEvidenceV3(evidence,method,assessment);
+          evidence=rjson(files[0]);claims=validateEvidence(evidence,hash(evidenceFiles),qs,streams,experiments,method);str(read(f('report.md')),'report');if(v2)assessment=validateEvidenceV2(evidence,qs,method,streams);if(v3)assessment=validateEvidenceV3(evidence,method,assessment);if(v4){assessment=validateEvidenceV4(evidence,brief,streams,assessment,previousEvidence,alternativeHistory);validateResearchInventory(read(f('report.md')),evidence,streams,experiments);result.scope_uncovered=evidence.scopeCoverage.filter(x=>x.status==='uncovered').map(x=>x.id);result.review_inventory=[...qs,...claims,...assessment.covered];}
         } else {
           const inputs=role==='verify'?[...candidateFiles,...roles.slice(0,3).map(x=>f(roundFile(x)[0]))]:candidateFiles;
           const receipt=rjson(files[0]);validateReview(receipt,role,hash(inputs),qs,claims,prior,assessment?.covered??[]);reviews[role]=receipt;
@@ -424,6 +559,7 @@ function context(cwd) {
       prior=[...open,...blockers];
       result.blocking=prior.length;result.blockers=prior;result.ready=prior.length===0;
       result.candidate_digest=hash([...candidateFiles,...roles.map(x=>f(roundFile(x)[0]))]);
+      if(v4){previousCandidate=result.candidate_digest;previousEvidence=evidence;previousStreams=streams;for(const a of evidence.alternatives)alternativeHistory.set(a.id,a);for(const s of streams)for(const x of records(s))evidenceHistory.add(x.id);}
       result.recommendation=evidence.recommendation;result.unknown=evidence.answers.filter(a=>a.status==='unknown').map(a=>a.question);
       result.next=result.ready?'decision':'begin-round';result.reviews_ready=result.ready;
       if(v2){
@@ -467,15 +603,25 @@ function context(cwd) {
     else if(role==='freshness'){files=[f('freshness.json')];inputs=[...candidate,...roles.map(x=>f(roundFile(x)[0]))];}
     else if(role==='handoff'){files=['handoff.md'];inputs=['decision.json'];}
     else {need(stages.includes(role),'unknown role');files=roundFile(role).map(f);inputs=role.startsWith('gather')?base:role==='probe'?probe:role==='synthesize'?synthesis:role==='verify'?[...candidate,...roles.slice(0,3).map(x=>f(roundFile(x)[0]))]:candidate;}
-    return {...s,role,files:files.map(p=>rel+'/'+p),input_digest:hash(inputs)};
+    const previous=s.version>=4&&s.round>1?(role.startsWith('gather')?{previous_stream:rel+'/rounds/'+(s.round-1)+'/'+roundFile(role)[0]}:role==='synthesize'?{previous_evidence:rel+'/rounds/'+(s.round-1)+'/evidence.json'}:{}):{};
+    return {...s,...previous,role,files:files.map(p=>rel+'/'+p),input_digest:hash(inputs)};
   };
-  return {git,rel,dir,path,head,clean,inspect,input,writeCommit,hash,branch,slug:match[1]};
+  return {git,rel,dir,path,read,json,head,clean,inspect,input,writeCommit,hash,branch,slug:match[1]};
 }
 export function run(args,cwd=process.cwd()){
-  const [cmd,...a]=args,c=context(cwd);
+  const [cmd,...a]=args;
+  if(cmd==='decision-policy'){need(!a.length,'decision-policy takes no arguments');return researchDecisionPolicy();}
+  const c=context(cwd);
+  if(cmd==='render-inventory'){
+    need(a.length===1&&/^[1-9][0-9]*$/.test(a[0]),'render-inventory <round>');
+    need(c.json('mission.json').schema==='ocelle-research-mission/v4','render-inventory requires v4');
+    const prefix='rounds/'+a[0];
+    for(const dir of ['rounds',prefix])need(lstatSync(c.path(dir)).isDirectory(),'non-directory round path');
+    return renderResearchInventory(c.json(prefix+'/evidence.json'),['stream-a.json','stream-b.json'].map(p=>c.json(prefix+'/'+p)),c.json(prefix+'/experiments.json'));
+  }
   if(cmd==='init'){
     c.clean();need(a.length===1,'init requires one operator question');str(a[0],'question');need(!existsSync(c.dir),'mission directory already exists');
-    c.writeCommit('mission.json',{schema:'ocelle-research-mission/v3',branch:c.branch,slug:c.slug,base:c.head(),question:a[0]},'docs(research): initialize mission');
+    c.writeCommit('mission.json',{schema:'ocelle-research-mission/v4',branch:c.branch,slug:c.slug,base:c.head(),question:a[0]},'docs(research): initialize mission');
     return c.inspect();
   }
   if(cmd==='check'){
@@ -498,7 +644,7 @@ export function run(args,cwd=process.cwd()){
     c.writeCommit('methodology-approval.json',{schema:'ocelle-research-method-approval/v1',accepted_by:'human:operator',input_digest:a[0]},'docs(research): record operator methodology approval');
   } else if(cmd==='begin-round'){
     need(s.next==='begin-round'&&a.length===0,'cannot start next round');
-    c.writeCommit('rounds/'+(s.round+1)+'/round.json',{schema:'ocelle-research-round/v1',round:s.round+1,method_digest:s.method_digest,previous:s.blockers??[]},'docs(research): open review round '+(s.round+1));
+    c.writeCommit('rounds/'+(s.round+1)+'/round.json',{schema:'ocelle-research-round/v1',round:s.round+1,method_digest:s.method_digest,previous:s.blockers??[],...(s.version>=4?{previous_candidate:s.candidate_digest??null}:{})},'docs(research): open review round '+(s.round+1));
   } else if(cmd==='require-ready'){
     need(s.next==='decision'&&s.ready,'research not ready; resolve blockers or stop');
     need(s.version===1||Date.now()<=s.freshness_expires,'freshness expired; stop and restart research from new baseline');return s;
@@ -515,5 +661,5 @@ export function run(args,cwd=process.cwd()){
   return c.inspect();
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  try{console.log(JSON.stringify(run(process.argv.slice(2))));}catch(e){console.error(e.message);process.exitCode=1;}
+  try{const result=run(process.argv.slice(2));console.log(typeof result==='string'?result:JSON.stringify(result));}catch(e){console.error(e.message);process.exitCode=1;}
 }

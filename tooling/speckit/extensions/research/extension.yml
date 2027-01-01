@@ -2,7 +2,7 @@ schema_version: "1.0"
 extension:
   id: research
   name: "Ocelle Research"
-  version: "3.0.0"
+  version: "4.0.0"
   description: "Independent research, evidence, experiments and operator-gated decisions"
   author: Ocelle-HQ
   repository: https://github.com/Ocelle-HQ/ocelle-components

@@ -53,9 +53,9 @@
       "installed_at": "2026-11-02T21:14:17.211092+00:00"
     },
     "research": {
-      "version": "3.0.0",
+      "version": "4.0.0",
       "source": "local",
-      "manifest_hash": "sha256:98bb060b3d3626d07ae6a9ca9dc55d1a8df554d30638918591b45527fbde946f",
+      "manifest_hash": "sha256:c29a21d74d66d37801eab113939e29c30be9368e36837fb555840081ecdf65ad",
       "enabled": true,
       "priority": 10,
       "registered_commands": {

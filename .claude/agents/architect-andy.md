@@ -44,3 +44,5 @@ that level and trace mechanism roles, combinations, dependencies and concurrency
 interleavings. A contract and the internal mechanisms that implement it are not competing
 alternatives. A level label is not architectural proof. Block material category errors,
 unjustified scope narrowing or asymmetric criteria; cover all v3 comparison and review IDs.
+
+For research v4, independently examine every scope item and alternative lineage row, including retired options; distinguish changed assessment from changed identity. Check both stream lineages and challenge lost material evidence or scope, not just the current option matrix.

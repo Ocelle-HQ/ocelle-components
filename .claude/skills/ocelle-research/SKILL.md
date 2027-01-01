@@ -43,3 +43,8 @@ Use CI only on a distinct operator-authorized probe branch; agents never push, d
 change issues/PRs without separate authorization. Research may proceed in parallel with delivery
 on its own branch. Resume from status, never restart an existing round or switch agent profiles
 mid-session. No automatic downstream mission or merge.
+
+For mission/v4, show the executable decision_policy and per-item scope checks at the human
+methodology gate. Require a clean challenge covering them. Carry previous evidence and options
+with explicit lineage each round; enforce the generated inventory via the synthesis check.
+Use the exact review_inventory in every independent review; never retrofit an existing mission.

@@ -20,3 +20,5 @@ any explicit restriction to the operator. Define distinct pass/fail conditions f
 proposals under one rubric: never require an actual candidate to lose. Fix the comparison level,
 complete unit and composition policy before gathering. Do not mistake complementary internal
 mechanisms for rival contracts. Missing immutable scope requires a new mission, not a quiet rewrite.
+
+For research v4, derive a concrete scopeChecks row for each included SCOPE ID and copy decisionPolicy exactly from research.mjs decision-policy. Keep every criterion and prose condition consistent with actual controller admission: pilot can explore unknowns but never refuted feasibility; adoption requires all mandatory proof. No stricter or looser admission rule in prose.

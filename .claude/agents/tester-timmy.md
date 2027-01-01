@@ -74,3 +74,5 @@ negative control, replay or mutation evidence; include exact CI run/artifact whe
 An approved receipt means every ID is justified and no blocking finding remains; never
 approve unsupported evidence or write a fake red commit. Renata independently checks
 the proof and binds this receipt to her phase verdict.
+
+For research v4 methodology-challenge, independently validate each scope check and the decision-policy topic against the executable controller, including unknown-feasibility/unknown-answer pilot, refuted-feasibility pilot, and adoption with unknowns. Contradictory criteria or prose are blocking before human approval. For research testing, cover exact review_inventory including every scope and lineage row; challenge claimed scope proof and continuity against specific captures.

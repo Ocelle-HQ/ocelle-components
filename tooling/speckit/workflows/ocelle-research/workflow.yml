@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-research"
   name: "Ocelle Research"
-  version: "3.0.0"
+  version: "4.0.0"
   author: "Ocelle-HQ"
   description: "Independent research with challenged methodology, captured evidence, alternative and lifecycle assurance, baseline reconciliation and a human decision"
 requires:
@@ -72,7 +72,7 @@ steps:
     output_format: json
   - id: methodology-gate
     type: gate
-    message: "Review brief, methodology and independent challenge receipts at digest {{ steps.methodology-ready.output.data.method_digest }}. Inspect scope and discovery exclusions, two-sided controls and the comparison axis (v3) before approving. Approve only the research scope, methods and resource budget; no implementation or publication."
+    message: "Review brief, methodology and independent challenge receipts at digest {{ steps.methodology-ready.output.data.method_digest }}. Inspect scope and discovery exclusions, two-sided controls and the comparison axis (v3+); for v4 also inspect every scope check and the exact executable decision policy before approving. Approve only the research scope, methods and resource budget; no implementation or publication."
     options: [approve, reject]
     on_reject: abort
   - id: methodology-approved
@@ -219,7 +219,7 @@ steps:
     output_format: json
   - id: operator-decision
     type: gate
-    message: "Review research report and all receipts for {{ steps.ready.output.data.directory }}, digest {{ steps.ready.output.data.candidate_digest }}. Unknown questions: {{ steps.ready.output.data.unknown }}. Adopt only with no unknowns and an eligible selected alternative. Pilot only when viable; defer or decline otherwise. Review freshness receipt before deciding. No implementation approval."
+    message: "Review research report and all receipts for {{ steps.ready.output.data.directory }}, digest {{ steps.ready.output.data.candidate_digest }}. Unknown questions: {{ steps.ready.output.data.unknown }}. Adopt only with no unknowns and an eligible selected alternative. Pilot may explore unknowns with a selected alternative not refuted on feasibility; defer or decline otherwise. For v4 inspect uncovered scope items and generated evidence inventory. Review freshness receipt before deciding. No implementation approval."
     options: [adopt, pilot, defer, decline, reject]
     on_reject: abort
   - id: record-decision

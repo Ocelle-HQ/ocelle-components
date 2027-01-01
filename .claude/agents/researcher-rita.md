@@ -20,3 +20,5 @@ every exclusion with its reason, and do not silently narrow the source populatio
 execute the approved baseline, prior-art and counterevidence plans independently; tag actual
 search attempts with discovery topics, capture unavailable attempts honestly and bound conclusions
 to coverage. Never treat a fixed baseline pin as a ban on discovering related primary sources.
+
+For research v4, record each source/search scopeItems and keep source/search aliases stable across rounds. Read only your own previous_stream; retain exact captures and record a reasoned lineage disposition for every prior source/search. Add fresh aliases for genuinely new or replaced captures. Never recycle aliases or silently discard evidence.

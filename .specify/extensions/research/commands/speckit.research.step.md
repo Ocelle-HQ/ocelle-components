@@ -18,3 +18,9 @@ Write only the exact returned files and commit once signed off, never push. Neve
 init, approve-methodology, begin-round, decide or a delivery workflow. If tools unavailable,
 record evidence limits per protocol, not invented results. Return receipt path, head, findings
 and limitations. No GitHub writes or probes without separate operator authorization.
+
+For mission/v4 use the V4 contract: methodology must copy the controller decision policy and
+map every included scope item. The methodology-challenge must cover those items and policy.
+Gatherers carry only their own prior stream forward with explicit lineage; synthesis records
+option/scope lineage and appends the exact generated inventory before committing. All four
+reviewers use the exact review_inventory and independently inspect continuity and scope.

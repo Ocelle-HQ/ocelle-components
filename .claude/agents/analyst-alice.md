@@ -20,3 +20,5 @@ discovery exclusions and distinguish actual unknowns from disconfirming evidence
 configurations at the approved comparison level; name mechanisms and roles, explain valid
 combinations and why excluded combinations do not answer the same decision. Do not list a
 protocol guarantee and its complementary persistence/recovery mechanisms as competing contracts.
+
+For research v4, preserve the identity and ID of every prior alternative, add explicit evidence-backed alternativeLineage, and reconcile every included scope item using exact claim/search mappings. Write evidence.json before rendering the generated inventory with research.mjs render-inventory; never manually copy or change the inventory. Any uncovered item forces its associated answer unknown.

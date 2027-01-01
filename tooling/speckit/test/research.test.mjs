@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
-import { run, validateStream, validateEvidence, validateExperiments, validateReview, validateMethodV2, validateMethodChallenge, validateStreamV2, validateEvidenceV2, validateFreshness } from '../bin/research.mjs';
+import { run, validateStream, validateEvidence, validateExperiments, validateReview, validateMethodV2, validateMethodChallenge, validateStreamV2, validateEvidenceV2, validateFreshness, researchDecisionPolicy, validateMethodV4, validateStreamV4, validateEvidenceV4, renderResearchInventory, validateResearchInventory } from '../bin/research.mjs';
 
 const make=()=>{
   const cwd=realpathSync(mkdtempSync(join(tmpdir(),'ocelle-research-test-')));
@@ -128,10 +128,10 @@ test('native wiring and source/installed/generated parity, no delivery dispatch'
   assert.ok(source.indexOf('require-ready')<source.indexOf('id: operator-decision'));
   assert.ok(source.indexOf('id: methodology-gate')<source.indexOf('approve-methodology'));
   assert.ok(!source.includes('workflow: "ocelle-sdd"')&&!source.includes('workflow: "ocelle-implement"'));
-  assert.equal(JSON.parse(file('.specify/workflows/workflow-registry.json')).workflows['ocelle-research'].version,'3.0.0');
+  assert.equal(JSON.parse(file('.specify/workflows/workflow-registry.json')).workflows['ocelle-research'].version,'4.0.0');
   assert.ok(source.includes("steps.methodology-check.output.data.next == 'methodology-challenge'"));
   assert.ok(!source.includes('output.data.version == 2'));
-  assert.equal(JSON.parse(file('.specify/extensions/.registry')).extensions.research.version,'3.0.0');
+  assert.equal(JSON.parse(file('.specify/extensions/.registry')).extensions.research.version,'4.0.0');
   assert.equal(JSON.parse(file('.specify/extensions/.registry')).extensions.research.manifest_hash,'sha256:'+createHash('sha256').update(file('tooling/speckit/extensions/research/extension.yml')).digest('hex'));
   assert.deepEqual(JSON.parse(file('.specify/extensions/.registry')).extensions.research.registered_commands.claude,['speckit.research.step']);
 });
@@ -246,7 +246,7 @@ const methodV3={
 const challengeV3=()=>({...challenge(),coverage:[...methodCoverage,...v3Topics.map(id=>({id,checked:'specific check: '+id}))]});
 const streamV3=prefix=>{const s=streamV2(prefix);s.searches=discoveryTopics.map((topic,i)=>({...s.searches[0],id:prefix+'-SEARCH-00'+(i+1),discovery:[topic]}));return s;};
 const evidenceV3=()=>({...evidenceV2(),selected:'ALT-001',alternatives:evidenceV2().alternatives.map(a=>({...a,comparison:{level:'contract',configuration:a.kind==='status-quo'?'existing complete contract':'extended complete contract',components:[{name:'identity',role:'protocol primitive'}],composition:'Shared identity; distinct complete choices, internal mechanisms can coexist.'}}))});
-const initV3=f=>{assert.equal(f.r('init','Assess existing capability and prior art').version,3);};
+const initV3=f=>{f.commit({'knowledge/research/fixture/mission.json':{schema:'ocelle-research-mission/v3',branch:'research/fixture',slug:'fixture',base:f.git('rev-parse','HEAD'),question:'Assess existing capability and prior art'}});assert.equal(f.r('status').version,3);};
 const scope3=f=>{initV3(f);f.role('scope',scopeV3);};
 const method3=f=>{scope3(f);f.role('methodology',methodV3);};
 const readyMethod3=f=>{method3(f);const s=f.role('methodology-challenge',challengeV3());f.r('approve-methodology',s.method_digest);f.r('begin-round');};
@@ -275,7 +275,92 @@ test('v3 rejects cross-layer alternatives and missing composition rationale',()=
 test('v3 complete mission permits status quo to win and requires specialist comparison coverage',()=>{
  const f=make();try{gather3(f);const e=evidenceV3();f.role('synthesize',e,'# Report');review3(f,e);const fresh=freshRecord();
  fresh.searches=['A','B'].flatMap(p=>streamV3(p).searches.map(s=>({id:s.id,command:s.command,scope:s.scope,impact:'unchanged',comparison:'reran at current ref',claims:[],exitCode:s.exitCode,capture:cap(s.raw)})));
- const ready=f.role('freshness',fresh);assert.equal(ready.selected,'ALT-001');assert.equal(ready.adoptable,true);f.r('decide',ready.candidate_digest,'adopt');assert.equal(f.r('status').next,'handoff');
+ fresh.checkedAt=new Date().toISOString();const ready=f.role('freshness',fresh);assert.equal(ready.selected,'ALT-001');assert.equal(ready.adoptable,true);f.r('decide',ready.candidate_digest,'adopt');assert.equal(f.r('status').next,'handoff');
  }finally{f.close();}
  const g=make();try{gather3(g);const e=evidenceV3();g.role('synthesize',e,'# Report');const coverage=['Q-001','C-001',...e.alternatives.flatMap(a=>[a.id+'/feasibility',a.id+'/Q-001',...topics.map(t=>a.id+'/lifecycle/'+t)])].map(id=>({id,checked:'verified '+id}));assert.throws(()=>g.role('fresh',{schema:'ocelle-research-review/v1',reviewer:'refuter-rik',complete:true,coverage,findings:[]}),/inventory/);}finally{g.close();}
+});
+
+const scopeV4={...scopeV3,scopeItems:[{id:'SCOPE-001',request:'baseline',disposition:'included',reason:'requested',questions:['Q-001']},{id:'SCOPE-002',request:'prior art',disposition:'included',reason:'requested',questions:['Q-001']}]};
+const scopeIds=['SCOPE-001','SCOPE-002'];
+const method4=()=>({...methodV3,decisionPolicy:researchDecisionPolicy(),scopeChecks:scopeIds.map(id=>({id,method:'inspect '+id,criterion:'specific result for '+id}))});
+const streams4=()=>['A','B'].map(p=>{const s=streamV3(p);return {...s,sources:s.sources.map(x=>({...x,scopeItems:scopeIds})),searches:s.searches.map(x=>({...x,scopeItems:scopeIds})),lineage:[]};});
+const evidence4=streams=>{const e=evidenceV3();return {...e,claims:e.claims.map(c=>({...c,scopeItems:scopeIds})),alternatives:e.alternatives.map(a=>({...a,identity:a.kind})),scopeCoverage:scopeIds.map(id=>({id,status:'assessed',reason:'observed and evaluated',claims:['C-001'],searches:streams.flatMap(s=>s.searches.map(x=>x.id))})),alternativeLineage:e.alternatives.map(a=>({id:a.id,disposition:'added',reason:'initial candidate',claims:['C-001']}))};};
+const challenge4=()=>({...challengeV3(),coverage:[...challengeV3().coverage,...['decision-policy',...scopeIds].map(id=>({id,checked:'specific check: '+id}))]});
+const experiments4={schema:'ocelle-research-experiments/v1',results:[]};
+test('v4 method requires each scope item and exact controller admission policy',()=>{
+ const m=method4();validateMethodV4(m,scopeV4);
+ for(const mutate of [x=>x.scopeChecks.pop(),x=>x.scopeChecks[1].id=x.scopeChecks[0].id,x=>x.decisionPolicy.pilot.feasibility='supported',x=>delete x.decisionPolicy.adopt]){
+   const y=structuredClone(m);mutate(y);assert.throws(()=>validateMethodV4(y,scopeV4),/scope|policy|inventory/i);
+ }
+});
+test('v4 coverage cannot be laundered through a single question or unavailable search',()=>{
+ const streams=streams4(),e=evidence4(streams),m=method4();
+ validateStreamV4(streams[0],scopeV4);
+ const old=validateEvidenceV2(e,['Q-001'],m,streams);
+ validateEvidenceV4(e,scopeV4,streams,old);
+ for(const mutate of [x=>x.scopeCoverage.pop(),x=>x.scopeCoverage[1].claims=[],x=>x.scopeCoverage[1].searches.pop(),x=>x.claims[0].scopeItems=['SCOPE-001'],x=>x.scopeCoverage[1].status='uncovered']){
+   const y=structuredClone(e);mutate(y);assert.throws(()=>validateEvidenceV4(y,scopeV4,streams,old),/scope|inventory|uncovered/i);
+ }
+ const s=structuredClone(streams[0]);s.searches[0].scopeItems=['SCOPE-999'];assert.throws(()=>validateStreamV4(s,scopeV4),/scope/i);
+ const unavailable=structuredClone(streams);for(const stream of unavailable)for(const search of stream.searches)search.status='unavailable';
+ assert.throws(()=>validateEvidenceV4(e,scopeV4,unavailable,old),/scope|observed/i);
+});
+test('v4 retained capture is immutable, removed capture requires explicit disposition, aliases cannot be recycled',()=>{
+ const s=streams4()[0],next=structuredClone(s);
+ next.lineage=[...s.sources,...s.searches].map(x=>({id:x.id,disposition:'retained',current:x.id,reason:'carry verified capture'}));
+ validateStreamV4(next,scopeV4,s);
+ const broken=structuredClone(next);broken.sources[0].capture.raw='changed';assert.throws(()=>validateStreamV4(broken,scopeV4,s),/retained/i);
+ const missing=structuredClone(next);missing.lineage.pop();assert.throws(()=>validateStreamV4(missing,scopeV4,s),/inventory/i);
+ const recycled=structuredClone(next);recycled.lineage[0].disposition='replaced';assert.throws(()=>validateStreamV4(recycled,scopeV4,s),/reuse|replaced/i);
+ const replaced=structuredClone(next);replaced.sources[0].id='A-S002';replaced.coverage[0].sources=['A-S002'];replaced.sources[0].locator='new locator';replaced.lineage[0]={id:'A-S001',disposition:'replaced',current:'A-S002',reason:'better capture'};validateStreamV4(replaced,scopeV4,s);
+ assert.throws(()=>validateStreamV4(replaced,scopeV4,s,new Set(['A-S001','A-S002',...s.searches.map(x=>x.id)])),/reuse/i);
+});
+test('v4 alternatives have immutable identity and explicit per-round retirement, no ID recycling',()=>{
+ const streams=streams4(),e=evidence4(streams),old=validateEvidenceV2(e,['Q-001'],method4(),streams);
+ const next=structuredClone(e);next.alternativeLineage=next.alternativeLineage.map(x=>({...x,disposition:'retained'}));
+ validateEvidenceV4(next,scopeV4,streams,old,e);
+ for(const mutate of [x=>x.alternativeLineage.pop(),x=>x.alternatives[1].identity='different option',x=>x.alternatives[1].comparison.configuration='different configuration',x=>x.alternativeLineage[1].disposition='added']){
+   const y=structuredClone(next);mutate(y);assert.throws(()=>validateEvidenceV4(y,scopeV4,streams,old,e),/alternative|identity|lineage|retained/i);
+ }
+ const retired=structuredClone(next);retired.alternatives[1]={...retired.alternatives[1],id:'ALT-003',identity:'new design'};retired.alternativeLineage[1]={id:'ALT-002',disposition:'retired',reason:'disproved',claims:['C-001']};retired.alternativeLineage.push({id:'ALT-003',disposition:'added',reason:'found alternative',claims:['C-001']});
+ validateEvidenceV4(retired,scopeV4,streams,old,e);
+ assert.throws(()=>validateEvidenceV4(next,scopeV4,streams,old,retired,new Map(e.alternatives.map(a=>[a.id,a]))),/reuse|retired|lineage|alternative/i);
+});
+test('v4 citation inventory is deterministic and rejects stale counts, aliases and duplicate sections',()=>{
+ const streams=streams4(),e=evidence4(streams),s=renderResearchInventory(e,streams,experiments4);
+ assert.equal(s,renderResearchInventory(e,streams,experiments4));assert.match(s,/A-S001/);assert.match(s,/SCOPE-002/);
+ validateResearchInventory('# narrative\n'+s,e,streams,experiments4);
+ for(const invalid of ['# narrative',s+'\n'+s,s.replace('A-S001','A-S999'),s.replace('Sources: 2','Sources: 9')])assert.throws(()=>validateResearchInventory(invalid,e,streams,experiments4),/inventory/i);
+});
+test('v4 CLI admission, generated report, chained next round, and independent scope coverage',()=>{
+ const f=make();try{
+   assert.equal(f.r('init','Evaluate baseline and prior art').version,4);
+   f.role('scope',scopeV4);f.role('methodology',method4());
+   const m=f.role('methodology-challenge',challenge4());f.r('approve-methodology',m.method_digest);f.r('begin-round');
+   const streams=streams4(),e=evidence4(streams);
+   f.role('gather-a',streams[0]);f.role('gather-b',streams[1]);f.role('probe',experiments4);
+   const i=f.r('input','synthesize');const body={...e,role:'synthesize',input_digest:i.input_digest};writeFileSync(join(f.cwd,i.files[0]),JSON.stringify(body));const rendered=f.r('render-inventory','1');f.commit({[i.files[0]]:body,[i.files[1]]:'# Report\n'+rendered});
+   let status=f.r('check','synthesize',i.head);assert.equal(status.next,'fresh');
+   const coverage=['Q-001','C-001',...v3Topics,...scopeIds,'evidence-lineage/gather-a','evidence-lineage/gather-b',...e.alternatives.flatMap(a=>[a.id+'/feasibility',a.id+'/Q-001',...topics.map(t=>a.id+'/lifecycle/'+t),a.id+'/comparison','lineage/'+a.id])].map(id=>({id,checked:'verified '+id}));
+   for(const [role,reviewer] of Object.entries({fresh:'refuter-rik',architecture:'architect-andy',testing:'tester-timmy',verify:'verifier-vera'}))status=f.role(role,{schema:'ocelle-research-review/v1',reviewer,complete:true,coverage,findings:role==='fresh'?[blocker]:[],...(role==='verify'?{previous:[]}:{})});
+   const prior=status.candidate_digest;f.r('begin-round');const next=f.r('input','gather-a');assert.equal(next.previous_stream,'knowledge/research/fixture/rounds/1/stream-a.json');
+   assert.equal(JSON.parse(readFileSync(join(f.cwd,'knowledge/research/fixture/rounds/2/round.json'),'utf8')).previous_candidate,prior);
+   const retained=streams.map(s=>({...s,lineage:[...s.sources,...s.searches].map(x=>({id:x.id,disposition:'retained',current:x.id,reason:'verified prior capture remains relevant'}))}));
+   f.role('gather-a',retained[0]);f.role('gather-b',retained[1]);f.role('probe',experiments4);
+   const second={...e,recommendation:'pilot',answers:e.answers.map(a=>({...a,status:'unknown'})),alternatives:e.alternatives.map(a=>({...a,feasibility:{...a.feasibility,status:'unknown'}})),alternativeLineage:e.alternativeLineage.map(x=>({...x,disposition:'retained'}))};
+   const j=f.r('input','synthesize'),body2={...second,role:'synthesize',input_digest:j.input_digest};writeFileSync(join(f.cwd,j.files[0]),JSON.stringify(body2));f.commit({[j.files[0]]:body2,[j.files[1]]:'# Round 2 report\n'+f.r('render-inventory','2')});f.r('check','synthesize',j.head);
+   for(const [role,reviewer] of Object.entries({fresh:'refuter-rik',architecture:'architect-andy',testing:'tester-timmy',verify:'verifier-vera'}))status=f.role(role,{schema:'ocelle-research-review/v1',reviewer,complete:true,coverage,findings:[],...(role==='verify'?{previous:[{id:'1/FRESH-001',status:'resolved',evidence:'verified current source'}]}:{})});
+   assert.equal(status.next,'freshness');assert.equal(status.adoptable,false);assert.equal(status.pilotable,true);
+   const fresh=freshRecord();fresh.searches=retained.flatMap(s=>s.searches.map(x=>({id:x.id,command:x.command,scope:x.scope,impact:'unchanged',comparison:'reran pinned search',claims:[],exitCode:x.exitCode,capture:cap(x.raw)})));
+   fresh.checkedAt=new Date().toISOString();const ready=f.role('freshness',fresh);assert.equal(ready.ready,true);assert.throws(()=>f.r('decide',ready.candidate_digest,'adopt'),/unknown/);f.r('decide',ready.candidate_digest,'pilot');assert.equal(f.r('status').next,'handoff');
+
+ }finally{f.close();}
+});
+
+test('v4 blocks a methodology challenge missing scope or controller-policy coverage',()=>{
+ const f=make();try{f.r('init','Validate each scope item');f.role('scope',scopeV4);f.role('methodology',method4());const c=challenge4();c.coverage=c.coverage.filter(x=>x.id!=='decision-policy');assert.throws(()=>f.role('methodology-challenge',c),/inventory/);assert.throws(()=>f.r('require-method-ready'),/inventory/);}finally{f.close();}
+});
+test('pilot admission cannot accept refuted feasibility; unknown remains permissible',()=>{
+ const streams=streams4(),e=evidence4(streams),m=method4();e.recommendation='pilot';e.alternatives[0].feasibility.status='unknown';assert.equal(validateEvidenceV2(e,['Q-001'],m,streams).pilotable,true);
+ e.alternatives[0].feasibility.status='refuted';assert.throws(()=>validateEvidenceV2(e,['Q-001'],m,streams),/refuted feasibility/);
 });
