@@ -1,4 +1,6 @@
 // Read-only implementation evidence gate for missions using the execution contract.
+import { createHash } from "node:crypto";
+import { validateCIReceipt, validateLineageReview, validateCandidateInputs } from "./story-ci-evidence.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
@@ -75,6 +77,14 @@ export function inspectPhase(p, evidence, sameContent, plantsRequired) {
       tdd.red_commits.every(r => sha(r.sha) && r.exit_code === 1) &&
       Array.isArray(tdd.problems) && tdd.problems.length === 0,
     "TDD pass lacks independent red/green results");
+  }
+  if (tdd?.post_red_lineage || evidence.lineageRequired) {
+    check(evidence.lineage?.ready && review?.tdd_lineage_digest === evidence.lineage?.digest,
+      "post-red lineage independent review missing, stale or not bound to phase verdict");
+  }
+  if (tdd?.ci || evidence.ciRequired) {
+    check(evidence.ci?.ready && review?.tdd_ci_digest === evidence.ci?.digest,
+      "CI TDD evidence missing, stale or not bound to phase verdict");
   }
   check(review?.tdd_check === tdd?.status, "review and TDD verdict disagree");
   check(review?.contract_check === "pass", "contract fidelity review missing or failed");
@@ -200,7 +210,32 @@ function run(mode, rawFeature, argument) {
           {phase:p.phase,round,base:bases[index],head:boundary,proofIds:phaseTestingIds(contract,p.phase),previous},sameContent);
       } catch { /* missing/invalid/stale specialist evidence cannot pass */ }
     }
-    return inspectPhase(p, { testingRequired:needsTesting,testing,base: bases[index], boundary, tdd, review, round, plants, architectureRequired:needsArchitecture, architecture,
+    const lineageText = record(p.phase,"post-red-lineage.json");
+    const lineageReviewText = record(p.phase,"tdd-lineage-review.json");
+    const ciText = record(p.phase,"tdd-ci-receipt.json");
+    const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+    let lineage = null, ci = null;
+    if (lineageText !== null || tdd?.post_red_lineage) {
+      try {
+        requireThat(lineageText !== null && digest(lineageText) === tdd.post_red_lineage.digest &&
+          git("show",tdd.head+":"+phaseDir(p.phase)+"/post-red-lineage.json") === lineageText,
+          "lineage descriptor differs from candidate");
+        validateCandidateInputs(feature,p.phase,tdd.head,boundary);
+        validateLineageReview(JSON.parse(lineageReviewText ?? "null"),tdd);
+        lineage={ready:true,digest:digest(lineageReviewText)};
+      } catch { /* cannot approve missing or stale review */ }
+    }
+    if (ciText !== null || tdd?.ci) {
+      try {
+        const receipt=JSON.parse(ciText ?? "null");
+        validateCIReceipt(receipt,tdd);
+        requireThat(tdd.ci && receipt.feature===feature && receipt.phase===p.phase && receipt.base===bases[index],
+          "CI TDD receipt differs from phase");
+        validateCandidateInputs(feature,p.phase,receipt.candidate,boundary);
+        ci={ready:true,digest:digest(ciText)};
+      } catch { /* cannot approve missing or stale hosted evidence */ }
+    }
+    return inspectPhase(p, { lineageRequired:lineageText !== null,lineage,ciRequired:ciText !== null,ci,testingRequired:needsTesting,testing,base: bases[index], boundary, tdd, review, round, plants, architectureRequired:needsArchitecture, architecture,
       exempt: Boolean(record(p.phase, "tdd-exempt.md")?.trim()), accepted, blocking, reviewSections }, sameContent, plantsRequired);
   });
   const pending = results.filter(r => r.problems.length);

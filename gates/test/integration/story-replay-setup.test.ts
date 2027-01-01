@@ -7,7 +7,7 @@ import { baseEnv, cleanUp, repo, tempDir } from "./workspace.ts";
 
 const causalFixtureFile = "gates/test/fixtures/registry/gates.json";
 const runnerFiles = [
-  "gates/bin/story-evidence.ts", "gates/lib/story-cache.ts", "gates/lib/test-evidence.ts",
+  "gates/bin/story-evidence.ts", "gates/lib/story-cache.ts", "gates/lib/story-lineage.ts", "gates/lib/test-evidence.ts",
   "gates/lib/story-replay-resolution.ts",
   "gates/lib/story-selection.ts", "gates/lib/vitest-run.ts", "gates/lib/spawn.ts",
   ".specify/extensions/story/story-config.yml", ".specify/extensions/story/scripts/common.sh",

@@ -523,3 +523,86 @@ non-mandatory medium findings after the remediation cap. See design-contract.md.
 controls cannot prove reviewer honesty or semantic correctness; an independent source review remains essential.
 
 New SDD missions require [discovery inventories and empirical controls](discovery-proof.md) (assurance v3) and [defect-class closure](remediation-impact.md) (policy v2). Existing pinned missions and standalone research keep their prior contracts.
+
+
+### Strengthened test lineage and hosted story TDD
+
+Keep the original tests-only red commits and their ledger. A later *green* test
+strengthening (including mutation-kill tests) is not a new historical red. If the
+final assertion identity differs, do not falsify a fix-red, reset the original red,
+delete tests, or use an exemption. The ordinary runner remains strict. For the
+structured modern replay path only, commit `reviews/phase-N/post-red-lineage.json`:
+
+```json
+{
+  "schema": "ocelle-tdd-lineage/v1",
+  "phase": 2,
+  "base": "<original phase base SHA>",
+  "redCommits": [{"label": "phase", "sha": "<original red SHA>"}],
+  "testFiles": [{"path": "path/to/test.test.ts", "blob": "<candidate Git blob SHA>"}],
+  "mappings": [{"label": "phase", "from": "<exact assertionKey from historical red>",
+    "to": {"project": "project-name", "file": "path/to/test.test.ts", "test": "case name",
+      "source": {"text": "expect(value).toStrictEqual(expected)", "occurrence": 1, "line": 12}},
+    "reason": "explain why this preserves or strengthens the original obligation"}],
+  "additional": []
+}
+```
+
+The runner reports `lineage_inputs` (phase, base, original red ledger and sorted
+selected changed/deleted/collateral test blobs; deleted file blob is null) in hosted
+runs, even when the ordinary replay fails. Use historical `red_commits[].evidence.assertions`
+and current test sources plus replay logs to derive the mappings. The key is the
+JSON-encoded array `[project,file,test,source.text,source.occurrence,helper.file,helper.text,helper.occurrence]`;
+missing elements are null. Each mapping refers to one historical assertion; unmapped
+assertions remain required. Add newly failing assertions under `additional` as
+`{lane, assertion, reason}`, with lane `base`, `scaffold` (if present), or an
+actual `fix-N` label. Each lane still requires exactly its expected assertion
+failures, not arbitrary failure. All original red commits are checked independently;
+HEAD must pass the final tests. Review must establish stronger/equivalent semantics,
+including why assertions no longer observed in a historical lane are still protected.
+This path is **not** a substitute for test-first behavior fixes: real behavior defects
+must still have genuine fix-reds. Historical-helper, causal-fixture and special
+fix-parent-resolution replay cannot be combined with this descriptor; stop if needed.
+
+Timmy independently reviews every mapping, added failure and test blob using
+contract-derived controls (including mutation or isolated negative probes for extra
+assertions not proved by replay); see his profile for the exact
+`tdd-lineage-review.json` schema. Renata checks this evidence, reviews all earlier
+findings and binds the SHA-256 of the exact receipt as `tdd_lineage_digest`.
+The phase gate refuses missing, stale or incomplete lineage evidence.
+
+For environment-sensitive tests, or to avoid heavy local work, use the same-repository
+PR opt-in marker (one marker, replace with the **actual** feature directory and phase):
+
+```html
+<!-- ocelle-story-tdd: specs/076-example 2 -->
+```
+
+The separate **Story TDD** workflow runs on the same hosted Ubuntu image and setup
+as CI. It checks out the exact PR head with full history, executes the focused
+runner for every lane (including all HEAD cases, no CI-only deferral), captures
+the environment/font inventory and logs, and uploads an attempt-specific artifact
+even when replay fails. A failed run is diagnostic only. The original source,
+checks, thresholds and approved test expectations are unchanged. No local font
+guessing or CI-only skip is needed.
+
+After a successful run, in a clean checkout of its exact candidate:
+
+```bash
+node tooling/speckit/bin/story-ci-evidence.mjs import specs/076-example 2 <run-id>
+```
+
+Import queries GitHub's live workflow run, attempt-specific job and artifact;
+verifies exact candidate, successful results, ZIP SHA-256 and report; then writes
+`tdd-ci-receipt.json` and `tdd-check.json`. Inspect the original artifact (logs,
+manifest and font inventory). Commit the generated evidence, not a manually
+edited result. The ordinary tdd-check script validates/reuses a hosted receipt
+rather than rerunning locally. Renata independently verifies the live run and
+artifact and binds the SHA-256 of the imported receipt as `tdd_ci_digest`. The
+phase gate requires these bindings and refuses changed candidate source or phase
+replay inputs. Rerun on a changed candidate; never remap a hosted run's SHA after
+history folding. The folding tool preserves the whole prefix through the latest
+protected TDD candidate, and may fold only the subsequent suffix. This deliberately
+trades some history compression for immutable evidence. Keep prior receipts and local diagnostics as historical evidence,
+not as current approval. Remove the PR marker once the phase is complete to avoid
+extra runs on subsequent pushes. Full CI gates and phase approvals still apply.

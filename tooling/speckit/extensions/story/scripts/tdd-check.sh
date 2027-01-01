@@ -17,6 +17,9 @@ root=$(story_repo_root); feature_dir=$(story_feature_dir); feature_rel=${feature
 focused=$(story_config focused_runner)
 if [[ -n "$focused" ]]; then
   cd "$root"
+  if [[ "${OCELLE_STORY_FULL_CI:-}" != 1 && -f "$feature_dir/reviews/phase-$phase/tdd-ci-receipt.json" ]]; then
+    exec node "$root/tooling/speckit/bin/story-ci-evidence.mjs" reuse "$feature_rel" "$phase"
+  fi
   exec node "$root/$focused" check "$feature_rel" "$phase" "$(story_config setup_command)" "$(story_config test_pathspec)"
 fi
 dir="$feature_dir/reviews/phase-$phase"; mkdir -p "$dir"
