@@ -45,9 +45,9 @@ describe("config-copies gate", () => {
     expect(result.code).toBe(1);
     expect(result.out.slice(0, 2)).toEqual([
       `${specify}: config-copies: test-pathspec: test_pathspec is ":(glob)**/*.test.ts", expected ` +
-        `":(glob)**/*.test.ts :(glob)**/*.spec.ts :(glob)**/test/** :(glob)**/*.stories.ts"`,
+        `":(glob)**/*.test.ts :(glob)**/*.spec.ts :(glob)**/test/** :(glob)**/*.stories.ts :(exclude,glob)**/*.mjs"`,
       `${tooling}: config-copies: test-pathspec: test_pathspec is ":(glob)**/*.test.ts", expected ` +
-        `":(glob)**/*.test.ts :(glob)**/*.spec.ts :(glob)**/test/** :(glob)**/*.stories.ts"`,
+        `":(glob)**/*.test.ts :(glob)**/*.spec.ts :(glob)**/test/** :(glob)**/*.stories.ts :(exclude,glob)**/*.mjs"`,
     ]);
   });
 
@@ -62,7 +62,7 @@ describe("config-copies gate", () => {
 
 // Added in the phase 3 mutation catch-up of phase 2 (T049): mutants that survived the phase 2 tests.
 describe("config-copies gate (mutation catch-up)", () => {
-  const expected = '":(glob)**/*.test.ts :(glob)**/*.spec.ts :(glob)**/test/** :(glob)**/*.stories.ts"';
+  const expected = '":(glob)**/*.test.ts :(glob)**/*.spec.ts :(glob)**/test/** :(glob)**/*.stories.ts :(exclude,glob)**/*.mjs"';
 
   it("names the first line one copy has and the other lacks, and counts the findings in the summary", async () => {
     expect(await check("appended")).toEqual({

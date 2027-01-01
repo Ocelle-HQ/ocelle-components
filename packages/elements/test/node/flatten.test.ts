@@ -690,7 +690,13 @@ describe("flattenForBuild", () => {
   it("replaces every occurrence of a recorded fragment identifier (twice-identifier shape)", () => {
     const dir = fixturePackage(twiceFixture(TWICE_RECORD));
     const staging = join(dir, ".staging");
-    flattenForBuild({ packageDir: dir, stagingDir: staging });
+    let thrown: unknown;
+    try {
+      flattenForBuild({ packageDir: dir, stagingDir: staging });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeUndefined();
     expect(stagedText(staging, "src/ocelle-twice.ts")).toEqual(TWICE_BASELINE);
   });
 
