@@ -63,6 +63,18 @@ below governs the record and permitted writes. Andy's architecture route above i
    - `unavailable`: blocking unless this phase sets up the test runner or has no behaviour.
    - `exempt`: read `tdd-exempt.md`; if any test could have failed for this phase, the exemption is a blocking
      finding.
+   - If `post_red_lineage` is present, require a fresh independent Tester Timmy review of the exact
+     descriptor and candidate (`tdd-lineage-review.json`). Inspect historical red logs, mapping and
+     added failures, every final test blob and any extra negative-control/mutation evidence. The review
+     must establish that no original obligation was weakened or lost and changed/new assertions distinguish
+     incorrect behavior. Verify the actual controls, not just receipt structure. Bind the SHA-256 of that
+     review file as `tdd_lineage_digest` in the round frontmatter. Missing or blocking lineage is a blocker.
+   - If `ci` is present, independently verify the live Story TDD run, exact candidate, attempt, successful
+     job, artifact digest and all red/base/scaffold/fix/head lanes. No deferred tests are permitted in this
+     hosted receipt. Read the downloaded logs and the CI environment manifest; do not treat a local font
+     discrepancy or an unrelated green check as proof. Bind the SHA-256 of `tdd-ci-receipt.json` as
+     `tdd_ci_digest` in the round frontmatter. Review-only commits can reuse the receipt; changed code or
+     replay inputs require a new run. See tooling/speckit/README.md for the import command.
    - If the verdict lists `deferred_ci`, check every project/file in it. The diff must show maintenance of an
      existing aggregate assertion, such as an exact Storybook story or baseline count. Any new behavior
      assertion, weakened assertion, recorded red assertion or helper, build proof, or browser interaction proof
