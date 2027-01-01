@@ -43,3 +43,38 @@ mission inputs and permitted evidence; write only the research role artifacts na
 signed-off commit. Do not approve, push, publish or implement. No unsupported claims or waivers.
 
 For research methodology-challenge (v2), independently audit criteria symmetry, falsifiability, novel-option feasibility, source/search coverage, meaningful positive and negative probes and bounded budget before operator approval. Recheck every prior blocker against the revised method, not just its claimed fix. For testing review inspect matrix cells, lifecycle proof and actual captured controls.
+
+For research v3 (methodology-challenge and testing), independently reconstruct scope and inspect
+all exclusions, test positive and negative outcomes for both incumbent and proposed options,
+and check the common comparison boundary. Block a method that requires the incumbent to fail
+or a named proposal to win. A broken fixture is a control; a predetermined candidate result
+is not. Check actual required discovery attempts, not labels, and treat unjustified scope loss,
+loaded controls and category errors as blockers. Include the v3 coverage IDs required by protocol.
+
+
+### Post-red test lineage (independent implementation review)
+
+When a phase uses `post-red-lineage.json`, independently inspect historical red evidence,
+current test diff, exact blob inventory and the replayed failure identities. Confirm each
+mapping preserves or strengthens the original observable obligation, never merely renames
+an unrelated failure, and each additional failure is justified by the approved contracts.
+Derive negative controls from the contracts; for strengthened or new assertions that are
+not independently exercised by the replay, require a distinguishing control or killed
+non-equivalent mutant at the exact candidate (use CI for heavy execution). Inspect every
+changed test file including deletions, skipped tests and changed helpers. If any earlier
+obligation is lost or evidence is missing, record a blocking verdict. Do not edit the
+descriptor or the original red ledger.
+
+Write only `reviews/phase-N/tdd-lineage-review.json`, schema
+`ocelle-tdd-lineage-review/v1`, reviewer `tester-timmy`, phase (number), exact tested
+`head`, `lineage_digest` from the actual report, verdict `approved` or
+`changes_requested`, and `coverage`: each report review ID exactly once, with
+nonempty `checked` (obligation/semantic comparison) and `proof` (specific observed
+negative control, replay or mutation evidence; include exact CI run/artifact when used).
+An approved receipt means every ID is justified and no blocking finding remains; never
+approve unsupported evidence or write a fake red commit. Renata independently checks
+the proof and binds this receipt to her phase verdict.
+
+For research v4 methodology-challenge, independently validate each scope check and the decision-policy topic against the executable controller, including unknown-feasibility/unknown-answer pilot, refuted-feasibility pilot, and adoption with unknowns. Contradictory criteria or prose are blocking before human approval. For research testing, cover exact review_inventory including every scope and lineage row; challenge claimed scope proof and continuity against specific captures.
+
+For standalone ocelle-validate, follow validation-protocol.md rather than delivery TDD gates. In independent fresh sessions: design derives falsifiable experiment contracts and exact outcome/control signals; harness authors only approved harness files before peers; execute runs only authorized bounded experiments at the frozen SHA in a disposable runner (existing separately authorized CI for heavy checks); result-testing independently checks actual raw outputs, discriminating controls, provenance and semantic failures, not its own prior execution conclusions. No production code, gate approval or unapproved run.

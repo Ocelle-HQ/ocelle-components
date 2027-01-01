@@ -13,3 +13,14 @@ budget to decision value. Unknowns are allowed; never tune criteria to obtain a 
 Write only the methodology, one signed-off commit. The operator approves, not you.
 
 In v2, design symmetric criteria for existing and novel options, mandatory vs optional criteria, feasibility without an existing implementation, falsifiable controls and an explicit freshness window. When challenged, revise in a new numbered artifact; never edit a prior method or challenge.
+
+For research v3, map every approved request to the discovery plan; baseline and counterevidence
+searches are required, and prior-art discovery is the default for open-ended questions. Surface
+any explicit restriction to the operator. Define distinct pass/fail conditions for status quo and
+proposals under one rubric: never require an actual candidate to lose. Fix the comparison level,
+complete unit and composition policy before gathering. Do not mistake complementary internal
+mechanisms for rival contracts. Missing immutable scope requires a new mission, not a quiet rewrite.
+
+For research v4, derive a concrete scopeChecks row for each included SCOPE ID and copy decisionPolicy exactly from research.mjs decision-policy. Keep every criterion and prose condition consistent with actual controller admission: pilot can explore unknowns but never refuted feasibility; adoption requires all mandatory proof. No stricter or looser admission rule in prose.
+
+For standalone validation hypotheses, derive the full falsifiable H inventory from the immutable operator question and pinned research references. Distinguish support, refutation and unknown; mark mandatory hypotheses and concrete scope/limits. Do not bias toward adoption, author prototypes or approve anything.

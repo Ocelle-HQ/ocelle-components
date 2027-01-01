@@ -1,9 +1,9 @@
-# Ocelle Research — standalone discovery (v2)
+# Ocelle Research — standalone discovery (v4)
 
 ```mermaid
 flowchart TD
-  A[Operator initializes isolated research worktree] --> B[Rita: scope]
-  B --> C[Maya: methodology or numbered revision]
+  A[Operator initializes isolated research worktree] --> B[Rita: scope and exclusions]
+  B --> C[Maya: neutral criteria and comparison axis]
   C --> C1[Timmy: independent methodology challenge]
   C1 --> C2{Method blockers resolved?}
   C2 -- no, budget remains --> C
@@ -27,5 +27,12 @@ flowchart TD
 ```
 
 See [research protocol](../../../tooling/speckit/research-protocol.md).
-V1 dossiers retain their original gates and digests. No delivery mission, ADR ratification or GitHub
+V1, v2 and v3 dossiers retain their original gates and digests. V3 adds scope fidelity,
+required discovery coverage, outcome-neutral controls and comparable complete alternatives. No delivery mission, ADR ratification or GitHub
 publication is implicitly authorized.
+
+V4 adds pre-approval executable decision-policy reconciliation and scope-item checks;
+source/search/claim item mappings and independent per-item coverage; stable identities and
+explicit source/search and alternative lineage between rounds; a previous-candidate digest
+chain; and a deterministic citation/evidence appendix enforced at synthesis. Only new v4
+missions use these contracts. Existing v1–v3 missions remain pinned.

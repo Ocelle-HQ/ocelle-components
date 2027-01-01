@@ -32,7 +32,9 @@ turns an idea or tracker request into a grounded, self-contained issue with expl
 acceptance criteria and verification. It drafts by default; it only creates or edits GitHub issues when
 the operator explicitly requests that action. Issue authorship does not replace triage or authorize execution.
 
-**Research:** `ocelle-research` ([protocol](research-protocol.md), [flow](../../knowledge/speckit-flows/flows/ocelle-research.md)) is a standalone discovery mission, not plan-stage research. In a separate operator-initialized `research/<slug>` worktree, use `specify workflow run ocelle-research` or `/ocelle-research`. V2 adds an independent Timmy methodology challenge before operator approval, preserved source/search/probe captures, evidence-bound alternative and lifecycle matrices, and a final independent Vera reconciliation against current sources and searches. Material or unknown drift stops decisions; adoption requires passing mandatory criteria, supported feasibility and resolved lifecycle obligations for the selected alternative. The human still approves methodology and decides adopt/pilot/defer/decline; mandatory blockers cannot be waived at the review cap. Accepted research can draft an ADR/issue handoff, not publish or enter delivery. Cross-product research belongs in the docs repo once the portable package is installed. Existing v1 dossiers retain their original contract; no live mission changes.
+**Research:** `ocelle-research` ([protocol](research-protocol.md), [flow](../../knowledge/speckit-flows/flows/ocelle-research.md)) is a standalone discovery mission, not plan-stage research. In a separate operator-initialized `research/<slug>` worktree, use `specify workflow run ocelle-research` or `/ocelle-research`. V2 adds an independent Timmy methodology challenge before operator approval, preserved source/search/probe captures, evidence-bound alternative and lifecycle matrices, and a final independent Vera reconciliation against current sources and searches. Material or unknown drift stops decisions; adoption requires passing mandatory criteria, supported feasibility and resolved lifecycle obligations for the selected alternative. The human still approves methodology and decides adopt/pilot/defer/decline; mandatory blockers cannot be waived at the review cap. Accepted research can draft an ADR/issue handoff, not publish or enter delivery. Cross-product research belongs in the docs repo once the portable package is installed. V3 adds explicit operator scope/exclusions, required baseline/contrary/prior-art discovery,
+two-sided outcome controls and same-level comparable alternatives with composition review.
+V4 binds individual scope items, executable admission policy before approval, stable previous-round evidence and alternatives, and the generated citation inventory into the research gate; historical v1–v3 dossiers retain their contracts.
 
 Install/update the standalone research package (source and installed copies are committed):
 
@@ -40,6 +42,16 @@ Install/update the standalone research package (source and installed copies are 
 specify extension add --dev tooling/speckit/extensions/research
 specify workflow add --dev tooling/speckit/workflows/ocelle-research
 node --test tooling/speckit/test/research.test.mjs
+```
+
+**Empirical validation:** `ocelle-validate` ([protocol](validation-protocol.md), [flow](../../knowledge/speckit-flows/flows/ocelle-validate.md)) is the standalone bridge between research and delivery design. In an operator-initialized `validation/<slug>` worktree it derives falsifiable hypotheses and experiment contracts, requires independent design and Protocol Peter reviews, records a human design approval, writes an independent harness before optional isolated prototype peers, freezes the exact candidate, requires a fresh human authorization for each bounded evidence round, and independently reviews captured positive/negative controls and actual results. Refuted and inconclusive outcomes are valid; proceeding requires supported mandatory hypotheses. Nothing grants production implementation or publication. Use existing separately authorized CI for heavy execution. The operator chooses proceed/revise/retest/abandon; follow-on delivery retains normal triage and SDD gates.
+
+Install the portable validation package before starting a new mission (controller, protocol, named profiles, source/installed extension and workflow, agent skills):
+
+```bash
+specify extension add --dev tooling/speckit/extensions/validation
+specify workflow add --dev tooling/speckit/workflows/ocelle-validate
+node --test tooling/speckit/test/validation.test.mjs
 ```
 
 **Landing:** `/ocelle-land <PR>` (`.claude/skills/ocelle-land/`) is the maintainer pass after a mission or op PR
@@ -521,3 +533,86 @@ non-mandatory medium findings after the remediation cap. See design-contract.md.
 controls cannot prove reviewer honesty or semantic correctness; an independent source review remains essential.
 
 New SDD missions require [discovery inventories and empirical controls](discovery-proof.md) (assurance v3) and [defect-class closure](remediation-impact.md) (policy v2). Existing pinned missions and standalone research keep their prior contracts.
+
+
+### Strengthened test lineage and hosted story TDD
+
+Keep the original tests-only red commits and their ledger. A later *green* test
+strengthening (including mutation-kill tests) is not a new historical red. If the
+final assertion identity differs, do not falsify a fix-red, reset the original red,
+delete tests, or use an exemption. The ordinary runner remains strict. For the
+structured modern replay path only, commit `reviews/phase-N/post-red-lineage.json`:
+
+```json
+{
+  "schema": "ocelle-tdd-lineage/v1",
+  "phase": 2,
+  "base": "<original phase base SHA>",
+  "redCommits": [{"label": "phase", "sha": "<original red SHA>"}],
+  "testFiles": [{"path": "path/to/test.test.ts", "blob": "<candidate Git blob SHA>"}],
+  "mappings": [{"label": "phase", "from": "<exact assertionKey from historical red>",
+    "to": {"project": "project-name", "file": "path/to/test.test.ts", "test": "case name",
+      "source": {"text": "expect(value).toStrictEqual(expected)", "occurrence": 1, "line": 12}},
+    "reason": "explain why this preserves or strengthens the original obligation"}],
+  "additional": []
+}
+```
+
+The runner reports `lineage_inputs` (phase, base, original red ledger and sorted
+selected changed/deleted/collateral test blobs; deleted file blob is null) in hosted
+runs, even when the ordinary replay fails. Use historical `red_commits[].evidence.assertions`
+and current test sources plus replay logs to derive the mappings. The key is the
+JSON-encoded array `[project,file,test,source.text,source.occurrence,helper.file,helper.text,helper.occurrence]`;
+missing elements are null. Each mapping refers to one historical assertion; unmapped
+assertions remain required. Add newly failing assertions under `additional` as
+`{lane, assertion, reason}`, with lane `base`, `scaffold` (if present), or an
+actual `fix-N` label. Each lane still requires exactly its expected assertion
+failures, not arbitrary failure. All original red commits are checked independently;
+HEAD must pass the final tests. Review must establish stronger/equivalent semantics,
+including why assertions no longer observed in a historical lane are still protected.
+This path is **not** a substitute for test-first behavior fixes: real behavior defects
+must still have genuine fix-reds. Historical-helper, causal-fixture and special
+fix-parent-resolution replay cannot be combined with this descriptor; stop if needed.
+
+Timmy independently reviews every mapping, added failure and test blob using
+contract-derived controls (including mutation or isolated negative probes for extra
+assertions not proved by replay); see his profile for the exact
+`tdd-lineage-review.json` schema. Renata checks this evidence, reviews all earlier
+findings and binds the SHA-256 of the exact receipt as `tdd_lineage_digest`.
+The phase gate refuses missing, stale or incomplete lineage evidence.
+
+For environment-sensitive tests, or to avoid heavy local work, use the same-repository
+PR opt-in marker (one marker, replace with the **actual** feature directory and phase):
+
+```html
+<!-- ocelle-story-tdd: specs/076-example 2 -->
+```
+
+The separate **Story TDD** workflow runs on the same hosted Ubuntu image and setup
+as CI. It checks out the exact PR head with full history, executes the focused
+runner for every lane (including all HEAD cases, no CI-only deferral), captures
+the environment/font inventory and logs, and uploads an attempt-specific artifact
+even when replay fails. A failed run is diagnostic only. The original source,
+checks, thresholds and approved test expectations are unchanged. No local font
+guessing or CI-only skip is needed.
+
+After a successful run, in a clean checkout of its exact candidate:
+
+```bash
+node tooling/speckit/bin/story-ci-evidence.mjs import specs/076-example 2 <run-id>
+```
+
+Import queries GitHub's live workflow run, attempt-specific job and artifact;
+verifies exact candidate, successful results, ZIP SHA-256 and report; then writes
+`tdd-ci-receipt.json` and `tdd-check.json`. Inspect the original artifact (logs,
+manifest and font inventory). Commit the generated evidence, not a manually
+edited result. The ordinary tdd-check script validates/reuses a hosted receipt
+rather than rerunning locally. Renata independently verifies the live run and
+artifact and binds the SHA-256 of the imported receipt as `tdd_ci_digest`. The
+phase gate requires these bindings and refuses changed candidate source or phase
+replay inputs. Rerun on a changed candidate; never remap a hosted run's SHA after
+history folding. The folding tool preserves the whole prefix through the latest
+protected TDD candidate, and may fold only the subsequent suffix. This deliberately
+trades some history compression for immutable evidence. Keep prior receipts and local diagnostics as historical evidence,
+not as current approval. Remove the PR marker once the phase is complete to avoid
+extra runs on subsequent pushes. Full CI gates and phase approvals still apply.

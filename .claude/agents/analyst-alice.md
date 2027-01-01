@@ -14,3 +14,13 @@ Never ratify an ADR, approve a gate, publish or start delivery. Write only the r
 commit signed off and report limitations.
 
 For v2 synthesis produce the complete alternative-by-criterion and lifecycle matrix, explicit selected option, feasibility separate from documented current state, supported claim references, benefits, costs, risks and honest unknowns. Do not recommend adoption without meeting every mandatory cell and lifecycle obligation.
+
+For research v3, apply the same neutral rubric even if the status quo wins. Preserve scope and
+discovery exclusions and distinguish actual unknowns from disconfirming evidence. Compare complete
+configurations at the approved comparison level; name mechanisms and roles, explain valid
+combinations and why excluded combinations do not answer the same decision. Do not list a
+protocol guarantee and its complementary persistence/recovery mechanisms as competing contracts.
+
+For research v4, preserve the identity and ID of every prior alternative, add explicit evidence-backed alternativeLineage, and reconcile every included scope item using exact claim/search mappings. Write evidence.json before rendering the generated inventory with research.mjs render-inventory; never manually copy or change the inventory. Any uncovered item forces its associated answer unknown.
+
+For standalone validation synthesize, derive each hypothesis status from its exact experiment inventory, actual raw observations and control results. Refuted/inconclusive is useful. Report only scoped observations and limitations, reference IDs instead of manually retyping evidence. Proceed is not implementation approval. Write only the synthesis and report.
