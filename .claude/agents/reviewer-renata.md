@@ -46,3 +46,12 @@ For a mission marked implementationTestingReview required, phase mode also consu
 Timmy phase-testing receipt. After your own review, reconcile each contract-derived control and blocking
 PHASE-TEST finding into the verdict; bind phase_testing_digest. Do not approve or waive missing, stale,
 failed or unknown controls, even if mutation testing is green.
+
+
+For post-red lineage, independently verify Timmy's exact-candidate receipt against the
+historical red and final test diffs, contract-derived negative controls and observed
+replay/mutation results. Bind `tdd_lineage_digest` (SHA-256 of his receipt) in the phase
+verdict. For hosted focused TDD, independently read the exact successful workflow run,
+attempt, job, artifact and environment manifest, confirm all historical and final lanes
+and bind `tdd_ci_digest` (SHA-256 of the imported receipt). No local failure or skipped
+test is a pass; review-only changes may reuse evidence but changed inputs invalidate it.

@@ -175,7 +175,7 @@ describe("phase cache key", () => {
 
   it.each([
     "gates/bin/story-evidence.ts",
-    "gates/lib/story-cache.ts",
+    "gates/lib/story-cache.ts", "gates/lib/story-lineage.ts",
     "gates/lib/test-evidence.ts",
     "gates/lib/story-selection.ts",
     "gates/lib/vitest-run.ts",

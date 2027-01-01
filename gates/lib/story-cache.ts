@@ -83,6 +83,7 @@ export function browserIdentity(override: string | undefined, probe: BrowserProb
 const runnerPaths = [
   "gates/bin/story-evidence.ts",
   "gates/lib/story-cache.ts",
+  "gates/lib/story-lineage.ts",
   "gates/lib/test-evidence.ts",
   "gates/lib/story-selection.ts",
   "gates/lib/vitest-run.ts",

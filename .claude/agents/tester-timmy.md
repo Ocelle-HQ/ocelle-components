@@ -43,3 +43,27 @@ mission inputs and permitted evidence; write only the research role artifacts na
 signed-off commit. Do not approve, push, publish or implement. No unsupported claims or waivers.
 
 For research methodology-challenge (v2), independently audit criteria symmetry, falsifiability, novel-option feasibility, source/search coverage, meaningful positive and negative probes and bounded budget before operator approval. Recheck every prior blocker against the revised method, not just its claimed fix. For testing review inspect matrix cells, lifecycle proof and actual captured controls.
+
+
+### Post-red test lineage (independent implementation review)
+
+When a phase uses `post-red-lineage.json`, independently inspect historical red evidence,
+current test diff, exact blob inventory and the replayed failure identities. Confirm each
+mapping preserves or strengthens the original observable obligation, never merely renames
+an unrelated failure, and each additional failure is justified by the approved contracts.
+Derive negative controls from the contracts; for strengthened or new assertions that are
+not independently exercised by the replay, require a distinguishing control or killed
+non-equivalent mutant at the exact candidate (use CI for heavy execution). Inspect every
+changed test file including deletions, skipped tests and changed helpers. If any earlier
+obligation is lost or evidence is missing, record a blocking verdict. Do not edit the
+descriptor or the original red ledger.
+
+Write only `reviews/phase-N/tdd-lineage-review.json`, schema
+`ocelle-tdd-lineage-review/v1`, reviewer `tester-timmy`, phase (number), exact tested
+`head`, `lineage_digest` from the actual report, verdict `approved` or
+`changes_requested`, and `coverage`: each report review ID exactly once, with
+nonempty `checked` (obligation/semantic comparison) and `proof` (specific observed
+negative control, replay or mutation evidence; include exact CI run/artifact when used).
+An approved receipt means every ID is justified and no blocking finding remains; never
+approve unsupported evidence or write a fake red commit. Renata independently checks
+the proof and binds this receipt to her phase verdict.

@@ -214,9 +214,15 @@ Run `$Q/entry.sh` before `$S/units.sh`. For a fresh mission this requires the cu
       `base.sha`, `scaffold.sha`, `red-commits` and the `- base:` line of `plants.md`, appends to
       `reviews/history-map.txt` and commits `chore(phase-N)`. Not ok: report its problems and stop; HEAD is back
       on `OLD`.
+      If the phase uses post-red lineage or a hosted TDD receipt, the tool preserves the
+      entire prefix through the exact tested candidate and folds only the later suffix.
+      A no-op with the same old/new head means keep history; no archive or force-push
+      is needed. Never remap hosted provenance or historical red identities. Reuse
+      the validated hosted receipt after the suffix fold; new candidate source or
+      replay inputs require a new CI run.
    4. `$S/tdd-check.sh N` must report `pass` (or a reviewer-justified `exempt`) on the new SHAs; commit its outputs alone
       (`chore(phase-N): red/green check after the fold`).
-   5. **Gate "fold phase N"**: show the commit counts (before → after) and ask, multiple choice, for the force-push:
+   5. If the fold was a no-op, report the preserved prefix and keep history. Otherwise **gate "fold phase N"**: show the commit counts (before → after) and ask, multiple choice, for the force-push:
       `git push origin $OLD:refs/heads/archive/<branch>-prefold-phase-N`, then
       `git push --force-with-lease=<branch>:$OLD origin <branch>`; or keep the history unfolded (`git reset --hard
       $OLD`, recorded as the operator's decision). Never force-push without that answer. The archive branch keeps the
