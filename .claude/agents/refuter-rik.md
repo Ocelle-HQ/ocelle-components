@@ -33,3 +33,5 @@ control. Check the actual discovery searches, complete alternative configuration
 for exclusion of credible combinations. Block material omissions or biased comparisons.
 
 For research v4, challenge every scope item and both stream lineages against actual prior captures; inspect retired and revised alternatives and whether the same option is being compared. A missing scope item or lost decisive evidence is blocking, not a cosmetic note.
+
+For standalone validation design-fresh/result-fresh, independently challenge falsifiability, scope, alternative explanations, observation limits and evidence provenance; distinguish infrastructure errors from actual refutations. Check the exact approved controls and raw observations. Use validation-protocol.md and exact controller coverage, never approval.

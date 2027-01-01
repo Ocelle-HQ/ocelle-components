@@ -44,6 +44,16 @@ specify workflow add --dev tooling/speckit/workflows/ocelle-research
 node --test tooling/speckit/test/research.test.mjs
 ```
 
+**Empirical validation:** `ocelle-validate` ([protocol](validation-protocol.md), [flow](../../knowledge/speckit-flows/flows/ocelle-validate.md)) is the standalone bridge between research and delivery design. In an operator-initialized `validation/<slug>` worktree it derives falsifiable hypotheses and experiment contracts, requires independent design and Protocol Peter reviews, records a human design approval, writes an independent harness before optional isolated prototype peers, freezes the exact candidate, requires a fresh human authorization for each bounded evidence round, and independently reviews captured positive/negative controls and actual results. Refuted and inconclusive outcomes are valid; proceeding requires supported mandatory hypotheses. Nothing grants production implementation or publication. Use existing separately authorized CI for heavy execution. The operator chooses proceed/revise/retest/abandon; follow-on delivery retains normal triage and SDD gates.
+
+Install the portable validation package before starting a new mission (controller, protocol, named profiles, source/installed extension and workflow, agent skills):
+
+```bash
+specify extension add --dev tooling/speckit/extensions/validation
+specify workflow add --dev tooling/speckit/workflows/ocelle-validate
+node --test tooling/speckit/test/validation.test.mjs
+```
+
 **Landing:** `/ocelle-land <PR>` (`.claude/skills/ocelle-land/`) is the maintainer pass after a mission or op PR
 is ready, or on a contributor PR: viability triage, bring the branch up to date by merging `main` (never a rebase,
 which would break the red/green evidence SHAs), classify every red check, a fresh `reviewer-renata` landing review

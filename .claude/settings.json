@@ -50,7 +50,9 @@
       "Bash(node tooling/speckit/bin/architecture-evidence.mjs:*)",
       "Bash(bash tooling/speckit/bin/architecture-check.sh:*)",
       "Bash(node tooling/speckit/bin/research.mjs input *)",
-      "Bash(node tooling/speckit/bin/research.mjs status)"
+      "Bash(node tooling/speckit/bin/research.mjs status)",
+      "Bash(node tooling/speckit/bin/validation.mjs input *)",
+      "Bash(node tooling/speckit/bin/validation.mjs status)"
     ],
     "deny": [
       "Bash(git push * *:main)",

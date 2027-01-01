@@ -22,3 +22,5 @@ combinations and why excluded combinations do not answer the same decision. Do n
 protocol guarantee and its complementary persistence/recovery mechanisms as competing contracts.
 
 For research v4, preserve the identity and ID of every prior alternative, add explicit evidence-backed alternativeLineage, and reconcile every included scope item using exact claim/search mappings. Write evidence.json before rendering the generated inventory with research.mjs render-inventory; never manually copy or change the inventory. Any uncovered item forces its associated answer unknown.
+
+For standalone validation synthesize, derive each hypothesis status from its exact experiment inventory, actual raw observations and control results. Refuted/inconclusive is useful. Report only scoped observations and limitations, reference IDs instead of manually retyping evidence. Proceed is not implementation approval. Write only the synthesis and report.

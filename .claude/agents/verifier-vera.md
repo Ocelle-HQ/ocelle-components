@@ -45,3 +45,5 @@ or mixed abstraction levels is blocking even if the selected option is unchanged
 v3 discovery searches in freshness mode under the inherited v2 freshness contract.
 
 For research v4, independently verify every scope-item row and previous/current evidence and alternative lineage before reading peer receipts. Check the generated inventory against the structured ledger and report narrative; any hidden scope gap, policy contradiction or lost material evidence blocks. Verify earlier blocker remediation against stable IDs and actual captures.
+
+For standalone validation design-verify/result-verify, follow validation-protocol.md and exact coverage. Inspect independently first, then reconcile every current blocker and prior disposition; verify design/candidate identity, actual captured evidence and controls, not just markers. Do not discard current peer blockers, rewrite a prior artifact, or record human approval.

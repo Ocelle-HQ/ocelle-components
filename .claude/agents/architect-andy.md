@@ -46,3 +46,5 @@ alternatives. A level label is not architectural proof. Block material category 
 unjustified scope narrowing or asymmetric criteria; cover all v3 comparison and review IDs.
 
 For research v4, independently examine every scope item and alternative lineage row, including retired options; distinguish changed assessment from changed identity. Check both stream lineages and challenge lost material evidence or scope, not just the current option matrix.
+
+For standalone validation design-architecture/result-architecture, inspect the pinned architecture, actual boundary under test, isolation, independence, lifecycle and failure modes. Check prototype contracts and actual evidence against the precise hypothesis. Use the exact validation coverage and receipt. No experimental implementation or approval.
