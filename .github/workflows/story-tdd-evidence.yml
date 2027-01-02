@@ -19,8 +19,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - id: evidence
-        env:
-          OCELLE_STORY_FULL_CI: "1"
         run: node tooling/speckit/bin/story-ci-evidence.mjs execute
       - if: always() && steps.evidence.outputs.phase != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

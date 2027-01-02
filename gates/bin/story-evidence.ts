@@ -236,6 +236,11 @@ function exactLegacyFiles(files: readonly TestFile[], paths: readonly string[]):
 
 export async function replayStoryWorker(root: string, inputPath: string, outputPath: string, runVitest: WorkerRunner): Promise<void> {
   const input = readJson(inputPath) as WorkerInput;
+  // Runner-only env must not leak into the vitest workers: checkReplayPhase reads
+  // process.env.OCELLE_STORY_FULL_CI and the forced-lineage branch provokes git calls the
+  // suite's strict doubles reject. Capture the flag for the diagnostic, then scrub it.
+  const fullCI = process.env.OCELLE_STORY_FULL_CI === "1";
+  delete process.env.OCELLE_STORY_FULL_CI;
   const result = await runVitest(root, async (context) => {
     const specs = await context.globTestSpecifications();
     const inventory = specs.map((spec) => ({ ...testFile(root, spec), spec }));
@@ -289,7 +294,7 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
       sources: Object.fromEntries(sources),
     };
     const evidence = classifyStoryEvidence(classification);
-    if (process.env.OCELLE_STORY_FULL_CI === "1" && evidence.status === "invalid" && input.expected.length > 0) {
+    if (fullCI && evidence.status === "invalid" && input.expected.length > 0) {
       // Diagnostic only: a second classification of the same observation, not a second execution
       // or a permissive verdict. It helps construct the exact projection for an independent review.
       const observed = classifyStoryEvidence({ ...classification, expected: [] });
