@@ -32,7 +32,7 @@ For policy v2, independently close every class:<id> defect-class search (remedia
 ## Research mode
 
 When explicitly dispatched for a standalone research mission, follow `tooling/speckit/research-protocol.md`
-for role=verify or freshness. This is separate from delivery evidence and never touches an SDD mission. Read only
+for role=verify, freshness or handoff-verify. This is separate from delivery evidence and never touches an SDD mission. Read only
 mission inputs and permitted evidence; write only the research role artifacts named by the gate, one
 signed-off commit. Do not approve, push, publish or implement. No unsupported claims or waivers.
 
@@ -47,3 +47,12 @@ v3 discovery searches in freshness mode under the inherited v2 freshness contrac
 For research v4, independently verify every scope-item row and previous/current evidence and alternative lineage before reading peer receipts. Check the generated inventory against the structured ledger and report narrative; any hidden scope gap, policy contradiction or lost material evidence blocks. Verify earlier blocker remediation against stable IDs and actual captures.
 
 For standalone validation design-verify/result-verify, follow validation-protocol.md and exact coverage. Inspect independently first, then reconcile every current blocker and prior disposition; verify design/candidate identity, actual captured evidence and controls, not just markers. Do not discard current peer blockers, rewrite a prior artifact, or record human approval.
+
+For research v5, verify scenario coverage and exact capture provenance before reading peer receipts.
+Then reconcile blockerGroups as a lossless partition of every current blocking ID and prior unresolved
+ID, grouping only the same cause and remedy; give distinct defects their own group. All original IDs
+still need independent next-round disposition. In handoff-verify (fresh session, never Alice's
+session) compare every statement, number and qualifier in the exact draft to the reviewed candidate,
+freshness and operator decision. Check scenario case/issue mapping, dependencies and non-authorization.
+Write only the digest-bound handoff review receipt and carry all prior unresolved IDs forward.
+Do not bless an inaccurate draft or amend prior evidence.

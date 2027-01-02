@@ -1,4 +1,4 @@
-# Ocelle research missions (v4)
+# Ocelle research missions (v5)
  
 A standalone discovery lifecycle, not the software plan's `research.md`. A research issue or
 operator question is an input, not implementation authorization. Research publication, ADR
@@ -54,13 +54,14 @@ question, baseline and branch; do not rewrite it.
 | testing | tester-timmy | review-testing.json |
 | verify | verifier-vera | review-verify.json |
 | freshness (v2) | verifier-vera | freshness.json in final round |
-| handoff | analyst-alice | handoff.md |
+| handoff | analyst-alice | handoff.md or handoff-review/<n>-draft.md (v5) |
+| handoff-verify (v5) | verifier-vera | handoff-review/<n>-review.json |
 
 ### Version and compatibility
 
-New init writes mission/v4. The contracts retain the base record schemas; v4 inherits V2 and V3
-requirements and adds the safeguards explicitly marked V4. Status/input reports version.
-V1, V2 and V3 dossiers retain their original validation, gates, digests and meaning, including when
+New init writes mission/v5. The contracts retain the base record schemas; v5 inherits V2–V4
+and adds the safeguards explicitly marked V5. Status/input reports version.
+V1, V2, V3 and V4 dossiers retain their original validation, gates, digests and meaning, including when
 audited with this controller. Never change a manifest version or migrate a running/finished
 mission. V2+ dossier history is append-only; even a reverted modification to a prior artifact is
 rejected. The operator must pin the full authorized question, investigation scope, constraints and
@@ -175,7 +176,7 @@ exclusion, revise the method before approval or start a new mission if scope mus
 
 ### V4 scope-item proof, admission policy and cross-round continuity
 
-These rules apply only to new mission/v4 dossiers. Do not retrofit previous dossiers.
+These rules apply to mission/v4 and later dossiers. Do not retrofit previous dossiers.
 
 **Before methodology approval:** Maya adds method.scopeChecks [{id,method,criterion}], exactly
 one per included SCOPE ID; independently falsifiable at that item's granularity. Exclusions
@@ -491,3 +492,108 @@ session isolation, source availability or live CI. Reviewers must check those in
 operator gate receipts are local attestations, not cryptographic human authentication; operators
 must control the gate. No unapproved downstream mutation. Existing delivery missions do not adopt
 this workflow mid-run.
+
+## V5: reproducible captures, remediation groups, scenario coverage, verified handoff
+
+These additions are mandatory only for an immutable mission/v5 manifest. They do not migrate,
+invalidate or change decisions of v1–v4 dossiers. Use a new isolated worktree for new research.
+
+### Exact retrieval provenance
+
+Every source capture's command and every search's command is the actual full executable command
+or exact API request (including relevant parameters, projections, pagination, pinned revision,
+and bounded selection). Record what was actually used, including commands that failed. Do not
+abbreviate a filter with a standalone ellipsis, reconstruct a command from output, confuse a
+moving ref with a pin or silently swap the access path. A request may be recorded without its
+secret-bearing credentials; name required authentication/environment prerequisites without secrets,
+and record redactions as required above. The controller rejects standalone ellipsis tokens in
+source, search and freshness retrieval command fields. Concrete git ranges such as A...B are
+not placeholders. A lint cannot prove replayability or actual execution; Rik and Vera compare
+commands, projections and captured bytes independently, bound partial results/absence claims,
+and reproduce lightweight reads when authorized. Unavailable evidence stays unavailable, not
+fabricated. Reproduce via the recorded authorized access mechanism; never add credentials to
+a ledger or relax freshness. Preserve V4 capture lineage for any corrected retrieval.
+
+### Approved validation scenarios and case-level mapping
+
+During methodology Maya adds:
+- validationScope: [{id:"SCOPE-001",disposition:"required"|"not-applicable",reason}].
+  Inventory exactly every included scope item. "Required" means the operator's research expects
+  a proposed empirical/conformance validation case for that item. Not-applicable must be
+  justified; a research-only question without future validation can have no scenarios.
+- validationScenarios: [{id:"SCEN-001",question:"Q-001",scopeItems:["SCOPE-001"],scenario}].
+  Every required scope item maps to one or more scenarios, scoped to the linked question.
+  Separate materially different scenarios, not only overarching guarantees. E.g. lost ack,
+  duplicate request, changed payload, restart before persistence, stale replay, wrong digest,
+  streaming/partial artifacts, finalization and version mismatch are distinct if requested.
+  Assign stable IDs before the human methodology gate. Timmy's exact method challenge inventory
+  includes validation-scenarios and each SCEN ID; independently derive scenarios from the full
+  request and block omissions or generic merging. Methodology may change only through the
+  existing pre-approval challenge loop; after approval a scope change needs a new mission.
+
+During synthesis add evidence.validationCases, exactly one row per approved SCEN ID:
+[{id,status:"planned"|"uncovered",reason,claims:[current claim IDs],hypothesis,expected,
+positiveControl,negativeControl,environment,evidence,passCriteria,failCriteria,dependencies,
+uncertainty}]. A planned row requires a scoped claim and every text field; the expected
+observable outcome, discriminating negative control, and specific pass/fail must distinguish
+a conforming from a violating implementation. State dependence on provisional recommendations
+and on unknown facts; use an explicit "none" only with a reason where meaningful. A genuinely
+uncovered scenario instead requires status, reason and scoped claims (may be empty); it is not
+validation-ready. No experimental execution is authorized by this matrix. Generated report
+inventory includes the scenario and case rows verbatim from the approved methodology and
+candidate; use render-inventory, never hand-edit it. Reviewers independently check the full
+scenario inventory, control meaning, scope and dependency claims, including uncovered cases.
+Every receipt covers validation-scenarios plus each SCEN ID. Block any silent omission or
+falsely described conformance. Surface validation_uncovered at the decision and carry these
+gaps into the draft; do not authorize a validation run with missing cases. This is a proposed
+plan only; ocelle-validate performs its own design, controls and approvals on the live baseline.
+
+### One remediation action per underlying defect, without dropping blocker IDs
+
+After Vera completes her own independent pass and reconciles the peer receipts, her ordinary
+verify receipt additionally contains blockerGroups: [{primary:"1/FRESH-001",
+members:["1/FRESH-001","1/VERIFY-001"],reason,remedy}]. Partition the exact union of every
+current blocking ID and every previous unresolved ID into disjoint nonempty groups. Each
+primary is a member. Group only evidence-confirmed identical root cause and remediation;
+same target, topic, or repeated wording alone is not equivalence. Put a distinct defect in
+its own group; with zero blockers use []. Preserve every original receipt and severity,
+and all earlier independent dispositions. The controller exposes remediation_groups and
+remediation_count; round.previous_groups binds them into the next input. The orchestrator
+briefs one remediation action per group, with all members/evidence. This saves duplicated
+work, not independent reviews. The gate and prior blocker inventory remain based on ALL
+original IDs, not group count. Next Vera must independently resolve every ID against the
+current evidence. A grouping cannot waive, downgrade or silently resolve a finding.
+
+### Fresh independent draft-handoff verification
+
+After an adopt or pilot decision, Alice produces handoff.md (round 1). The v5 handoff input
+digest binds all final candidate artifacts, four review receipts, freshness receipt and
+decision, plus previous draft/review files for revisions. Only then status.next=handoff-verify.
+A fresh Vera session (never the handoff author) compares the exact draft to the reviewed
+candidate and operator decision, not just its summary. Verify especially counts, units,
+denominators, negation, scope of statements, uncertainty, source/prototype provenance,
+adverse evidence, recommendation vs recorded decision, dependencies and stable case/claim
+IDs. Draft issue acceptance and pilot scope must trace to reviewed evidence; uncovered
+validation scenarios are gaps, not runnable cases. No implementation, publication,
+ratification, issue creation or further workflow is authorized by a research decision.
+Block factual inversions, unsubstantiated additions or misleading authority language.
+
+Receipt schema ocelle-research-handoff-review/v1, role:"handoff-verify",
+reviewer:"verifier-vera", complete:true, input_digest from input, coverage:
+[{id,checked}] exactly the handoff_inventory: decision-and-selection, claim-and-number-fidelity,
+uncertainty-and-dissent, scope-and-dependencies, proposal-traceability, validation-scenarios,
+draft-only-boundaries, plus each approved SCEN ID. For every topic include specific checked
+locations/claims, not mere approval. findings:[{id:"HANDOFF-001",severity:"blocking"|"note",
+target:inventory ID,finding,evidence,remedy}], previous:[{id:"1/HANDOFF-001",
+status:"resolved"|"unresolved",evidence}] exactly the prior open IDs. First previous:[];
+never waive, rewrite evidence or alter decision. The controller hashes exact current draft
+and all preceding receipts, rejects missing/stale/partial review, and exposes handoff_blockers.
+If blocked, status.next=handoff and Alice adds handoff-review/2-draft.md (then 3, etc.);
+Vera adds handoff-review/2-review.json, rechecking all topics and prior findings. The
+first receipt is handoff-review/1-review.json. All files remain append-only. A material
+defect in underlying research, instead of its draft, stops for operator-directed new
+research/reconciliation. Native run caps at three handoff review rounds, fail closed via
+require-complete; interactive operator must explicitly authorize another batch at cap.
+Only a clean final receipt with no unresolved IDs reaches complete. Use status.handoff_file
+and status.handoff_review to identify the final draft, not necessarily handoff.md. Defer/decline
+still completes without a handoff. A completed handoff remains a draft for separate approval.

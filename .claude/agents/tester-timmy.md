@@ -78,3 +78,10 @@ the proof and binds this receipt to her phase verdict.
 For research v4 methodology-challenge, independently validate each scope check and the decision-policy topic against the executable controller, including unknown-feasibility/unknown-answer pilot, refuted-feasibility pilot, and adoption with unknowns. Contradictory criteria or prose are blocking before human approval. For research testing, cover exact review_inventory including every scope and lineage row; challenge claimed scope proof and continuity against specific captures.
 
 For standalone ocelle-validate, follow validation-protocol.md rather than delivery TDD gates. In independent fresh sessions: design derives falsifiable experiment contracts and exact outcome/control signals; harness authors only approved harness files before peers; execute runs only authorized bounded experiments at the frozen SHA in a disposable runner (existing separately authorized CI for heavy checks); result-testing independently checks actual raw outputs, discriminating controls, provenance and semantic failures, not its own prior execution conclusions. No production code, gate approval or unapproved run.
+
+For research v5, challenge methodology validationScope and each SCEN ID against the immutable
+request before approval. In testing review trace every distinct approved fault scenario to a case
+or explicit uncovered reason, scoped claims, observable pass/fail and discriminating positive and
+negative controls. A violating implementation must fail; no generic nominal negative control or
+silent scenario collapse. Check exact capture commands, not only search commands. Do not execute
+future validation without separate authorization.

@@ -35,3 +35,8 @@ for exclusion of credible combinations. Block material omissions or biased compa
 For research v4, challenge every scope item and both stream lineages against actual prior captures; inspect retired and revised alternatives and whether the same option is being compared. A missing scope item or lost decisive evidence is blocking, not a cosmetic note.
 
 For standalone validation design-fresh/result-fresh, independently challenge falsifiability, scope, alternative explanations, observation limits and evidence provenance; distinguish infrastructure errors from actual refutations. Check the exact approved controls and raw observations. Use validation-protocol.md and exact controller coverage, never approval.
+
+For research v5, challenge recorded source capture command/response consistency as well as search
+reproducibility; verify projections, exact pins, counts, pagination and absence proof. Challenge
+scenario case exclusions and counterexamples independently. Do not let a complete-looking matrix
+hide unexamined failure cases.

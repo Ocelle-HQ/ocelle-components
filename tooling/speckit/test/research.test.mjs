@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
-import { run, validateStream, validateEvidence, validateExperiments, validateReview, validateMethodV2, validateMethodChallenge, validateStreamV2, validateEvidenceV2, validateFreshness, researchDecisionPolicy, validateMethodV4, validateStreamV4, validateEvidenceV4, renderResearchInventory, validateResearchInventory } from '../bin/research.mjs';
+import { run, validateStream, validateEvidence, validateExperiments, validateReview, validateMethodV2, validateMethodChallenge, validateStreamV2, validateEvidenceV2, validateFreshness, researchDecisionPolicy, validateMethodV4, validateStreamV4, validateEvidenceV4, renderResearchInventory, validateResearchInventory, validateMethodV5, validateStreamV5, validateEvidenceV5, validateBlockerGroups, validateHandoffReview } from '../bin/research.mjs';
 
 const make=()=>{
   const cwd=realpathSync(mkdtempSync(join(tmpdir(),'ocelle-research-test-')));
@@ -122,16 +122,18 @@ test('native wiring and source/installed/generated parity, no delivery dispatch'
   assert.equal(file('tooling/speckit/extensions/research/extension.yml'),file('.specify/extensions/research/extension.yml'));
   assert.equal(file('tooling/speckit/extensions/research/commands/speckit.research.step.md'),file('.specify/extensions/research/commands/speckit.research.step.md'));
   assert.equal(file('.claude/skills/speckit-research-step/SKILL.md'),file('.specify/extensions/research/.specify-dev/agent-commands/claude/speckit-research-step/SKILL.md'));
-  for(const role of ['scope','methodology','methodology-challenge','gather-a','gather-b','probe','synthesize','fresh','architecture','testing','verify','freshness','handoff']){
+  for(const role of ['scope','methodology','methodology-challenge','gather-a','gather-b','probe','synthesize','fresh','architecture','testing','verify','freshness','handoff','handoff-verify']){
     assert.ok(source.includes('input '+role)&&source.includes('check '+role+' {{'));
   }
   assert.ok(source.indexOf('require-ready')<source.indexOf('id: operator-decision'));
   assert.ok(source.indexOf('id: methodology-gate')<source.indexOf('approve-methodology'));
   assert.ok(!source.includes('workflow: "ocelle-sdd"')&&!source.includes('workflow: "ocelle-implement"'));
-  assert.equal(JSON.parse(file('.specify/workflows/workflow-registry.json')).workflows['ocelle-research'].version,'4.0.0');
+  assert.equal(JSON.parse(file('.specify/workflows/workflow-registry.json')).workflows['ocelle-research'].version,'5.0.0');
   assert.ok(source.includes("steps.methodology-check.output.data.next == 'methodology-challenge'"));
   assert.ok(!source.includes('output.data.version == 2'));
-  assert.equal(JSON.parse(file('.specify/extensions/.registry')).extensions.research.version,'4.0.0');
+  assert.ok(source.includes("steps.handoff-check.output.data.next == 'handoff-verify'"));
+  assert.ok(source.indexOf('check handoff-verify')<source.indexOf('require-complete'));
+  assert.equal(JSON.parse(file('.specify/extensions/.registry')).extensions.research.version,'5.0.0');
   assert.equal(JSON.parse(file('.specify/extensions/.registry')).extensions.research.manifest_hash,'sha256:'+createHash('sha256').update(file('tooling/speckit/extensions/research/extension.yml')).digest('hex'));
   assert.deepEqual(JSON.parse(file('.specify/extensions/.registry')).extensions.research.registered_commands.claude,['speckit.research.step']);
 });
@@ -282,6 +284,7 @@ test('v3 complete mission permits status quo to win and requires specialist comp
 
 const scopeV4={...scopeV3,scopeItems:[{id:'SCOPE-001',request:'baseline',disposition:'included',reason:'requested',questions:['Q-001']},{id:'SCOPE-002',request:'prior art',disposition:'included',reason:'requested',questions:['Q-001']}]};
 const scopeIds=['SCOPE-001','SCOPE-002'];
+const initV4=f=>{f.commit({'knowledge/research/fixture/mission.json':{schema:'ocelle-research-mission/v4',branch:'research/fixture',slug:'fixture',base:f.git('rev-parse','HEAD'),question:'Evaluate baseline and prior art'}});assert.equal(f.r('status').version,4);};
 const method4=()=>({...methodV3,decisionPolicy:researchDecisionPolicy(),scopeChecks:scopeIds.map(id=>({id,method:'inspect '+id,criterion:'specific result for '+id}))});
 const streams4=()=>['A','B'].map(p=>{const s=streamV3(p);return {...s,sources:s.sources.map(x=>({...x,scopeItems:scopeIds})),searches:s.searches.map(x=>({...x,scopeItems:scopeIds})),lineage:[]};});
 const evidence4=streams=>{const e=evidenceV3();return {...e,claims:e.claims.map(c=>({...c,scopeItems:scopeIds})),alternatives:e.alternatives.map(a=>({...a,identity:a.kind})),scopeCoverage:scopeIds.map(id=>({id,status:'assessed',reason:'observed and evaluated',claims:['C-001'],searches:streams.flatMap(s=>s.searches.map(x=>x.id))})),alternativeLineage:e.alternatives.map(a=>({id:a.id,disposition:'added',reason:'initial candidate',claims:['C-001']}))};};
@@ -334,7 +337,7 @@ test('v4 citation inventory is deterministic and rejects stale counts, aliases a
 });
 test('v4 CLI admission, generated report, chained next round, and independent scope coverage',()=>{
  const f=make();try{
-   assert.equal(f.r('init','Evaluate baseline and prior art').version,4);
+   initV4(f);
    f.role('scope',scopeV4);f.role('methodology',method4());
    const m=f.role('methodology-challenge',challenge4());f.r('approve-methodology',m.method_digest);f.r('begin-round');
    const streams=streams4(),e=evidence4(streams);
@@ -353,14 +356,117 @@ test('v4 CLI admission, generated report, chained next round, and independent sc
    assert.equal(status.next,'freshness');assert.equal(status.adoptable,false);assert.equal(status.pilotable,true);
    const fresh=freshRecord();fresh.searches=retained.flatMap(s=>s.searches.map(x=>({id:x.id,command:x.command,scope:x.scope,impact:'unchanged',comparison:'reran pinned search',claims:[],exitCode:x.exitCode,capture:cap(x.raw)})));
    fresh.checkedAt=new Date().toISOString();const ready=f.role('freshness',fresh);assert.equal(ready.ready,true);assert.throws(()=>f.r('decide',ready.candidate_digest,'adopt'),/unknown/);f.r('decide',ready.candidate_digest,'pilot');assert.equal(f.r('status').next,'handoff');
+   const h=f.r('input','handoff');f.commit({[h.files[0]]:'# Historical V4 draft'});f.r('check','handoff',h.head);assert.equal(f.r('require-complete').decision,'pilot');
 
  }finally{f.close();}
 });
 
 test('v4 blocks a methodology challenge missing scope or controller-policy coverage',()=>{
- const f=make();try{f.r('init','Validate each scope item');f.role('scope',scopeV4);f.role('methodology',method4());const c=challenge4();c.coverage=c.coverage.filter(x=>x.id!=='decision-policy');assert.throws(()=>f.role('methodology-challenge',c),/inventory/);assert.throws(()=>f.r('require-method-ready'),/inventory/);}finally{f.close();}
+ const f=make();try{initV4(f);f.role('scope',scopeV4);f.role('methodology',method4());const c=challenge4();c.coverage=c.coverage.filter(x=>x.id!=='decision-policy');assert.throws(()=>f.role('methodology-challenge',c),/inventory/);assert.throws(()=>f.r('require-method-ready'),/inventory/);}finally{f.close();}
 });
 test('pilot admission cannot accept refuted feasibility; unknown remains permissible',()=>{
  const streams=streams4(),e=evidence4(streams),m=method4();e.recommendation='pilot';e.alternatives[0].feasibility.status='unknown';assert.equal(validateEvidenceV2(e,['Q-001'],m,streams).pilotable,true);
  e.alternatives[0].feasibility.status='refuted';assert.throws(()=>validateEvidenceV2(e,['Q-001'],m,streams),/refuted feasibility/);
+});
+
+const method5=()=>({...method4(),validationScope:[{id:'SCOPE-001',disposition:'required',reason:'Future conformance required'},{id:'SCOPE-002',disposition:'not-applicable',reason:'Historical survey only'}],validationScenarios:[
+  {id:'SCEN-001',question:'Q-001',scopeItems:['SCOPE-001'],scenario:'Lost acknowledgement followed by retry'},
+  {id:'SCEN-002',question:'Q-001',scopeItems:['SCOPE-001'],scenario:'Partial result followed by terminal seal'}
+]});
+const case5=(id)=>({id,status:'planned',reason:'Requires empirical validation',claims:['C-001'],hypothesis:'A correct implementation retains its result',expected:'Retry retains result identity; no duplicated effect',positiveControl:'Correct peer reuses original identity',negativeControl:'Violating peer creates duplicate identity',environment:'Two independent peers and injected failure',evidence:'Trace of both requests and outcomes',passCriteria:'Same identity and one effect',failCriteria:'Distinct identity or repeated effect',dependencies:'Independent of prior provisional inputs',uncertainty:'Not exercised yet'});
+const evidence5=streams=>({...evidence4(streams),validationCases:[case5('SCEN-001'),case5('SCEN-002')]});
+const challenge5=()=>({...challenge4(),coverage:[...challenge4().coverage,...['validation-scenarios','SCEN-001','SCEN-002'].map(id=>({id,checked:'specific check: '+id}))]});
+const grouped=[{primary:'1/FRESH-001',members:['1/FRESH-001','1/VERIFY-001'],reason:'Same capture defect independently found',remedy:'Capture exact source once'}];
+const handoffFinding={id:'HANDOFF-001',severity:'blocking',target:'claim-and-number-fidelity',finding:'inverted 18 missing coverage mappings',evidence:'Reviewed capture states 18 unmapped; draft states 18 mapped',remedy:'Correct numerical interpretation in next draft'};
+function readyMethod5(f){
+  assert.equal(f.r('init','Research capability, propose lost ack and partial result validation cases').version,5);
+  f.role('scope',scopeV4);f.role('methodology',method5());
+  const m=f.role('methodology-challenge',challenge5());assert.deepEqual(m.validation_scenarios.map(x=>x.id),['SCEN-001','SCEN-002']);
+  f.r('approve-methodology',m.method_digest);f.r('begin-round');
+}
+function round5(f,streams,e,previous=[],findings={},groups=[]){
+  f.role('gather-a',streams[0]);f.role('gather-b',streams[1]);f.role('probe',experiments4);
+  const i=f.r('input','synthesize'),body={...e,role:'synthesize',input_digest:i.input_digest};
+  writeFileSync(join(f.cwd,i.files[0]),JSON.stringify(body));f.commit({[i.files[0]]:body,[i.files[1]]:'# Report\n'+f.r('render-inventory',String(i.round))});
+  let s=f.r('check','synthesize',i.head);
+  const coverage=s.review_inventory.map(id=>({id,checked:'verified '+id}));
+  for(const [role,reviewer] of Object.entries({fresh:'refuter-rik',architecture:'architect-andy',testing:'tester-timmy',verify:'verifier-vera'}))
+    s=f.role(role,{schema:'ocelle-research-review/v1',reviewer,complete:true,coverage,findings:findings[role]??[],...(role==='verify'?{previous,blockerGroups:groups}:{})});
+  return s;
+}
+function fresh5(f,streams){
+  const fresh=freshRecord();
+  fresh.searches=streams.flatMap(s=>s.searches.map(x=>({id:x.id,command:x.command,scope:x.scope,impact:'unchanged',comparison:'reran pinned search',claims:[],exitCode:x.exitCode,capture:cap(x.raw)})));
+  fresh.checkedAt=new Date().toISOString();return f.role('freshness',fresh);
+}
+const handoffReview=(f,findings=[],previous=[])=>f.role('handoff-verify',i=>({schema:'ocelle-research-handoff-review/v1',reviewer:'verifier-vera',complete:true,coverage:i.handoff_inventory.map(id=>({id,checked:'independently compared draft to exact candidate '+id})),findings,previous}));
+const draft=(f,body)=>{const i=f.r('input','handoff');f.commit({[i.files[0]]:body});return f.r('check','handoff',i.head);};
+test('v5 exact retrieval lint rejects source projections AND searches; v4 historical inputs unchanged',()=>{
+ const s=streams4()[0];validateStreamV5(s);
+ for(const command of ['gh api ...','gh api issues --jq "..."','python -c …','curl https://example.invalid; ...']) {
+   for(const change of [x=>x.sources[0].capture.command=command,x=>x.searches[0].command=command]){
+     const x=structuredClone(s);change(x);assert.throws(()=>validateStreamV5(x),/abbreviated retrieval/);
+     validateStreamV2(x,['Q-001']);validateStreamV4(x,scopeV4);
+   }
+ }
+ const exact=structuredClone(s);exact.sources[0].capture.command='git diff aaa...bbb -- path';validateStreamV5(exact);
+ const f=make();try{readyMethod5(f);const x=structuredClone(s);x.sources[0].capture.command='gh api issues --jq ...';assert.throws(()=>f.role('gather-a',x),/abbreviated retrieval/);}finally{f.close();}
+});
+test('v5 methodology requires explicit validation disposition and approved fault scenario IDs',()=>{
+ const m=method5();validateMethodV5(m,scopeV4);
+ for(const mutate of [x=>x.validationScope.pop(),x=>x.validationScenarios=[],x=>x.validationScenarios[0].scopeItems=['SCOPE-002'],x=>x.validationScenarios[1].id='SCEN-001',x=>x.validationScenarios[1].scenario=x.validationScenarios[0].scenario,x=>x.validationScenarios[0].question='Q-999']){
+   const y=structuredClone(m);mutate(y);assert.throws(()=>validateMethodV5(y,scopeV4));
+ }
+ const na={...m,validationScope:m.validationScope.map(x=>({...x,disposition:'not-applicable'})),validationScenarios:[]};validateMethodV5(na,scopeV4);
+ const f=make();try{f.r('init','Future conformance scenario list');f.role('scope',scopeV4);f.role('methodology',m);assert.throws(()=>f.role('methodology-challenge',challenge4()),/inventory/);}finally{f.close();}
+});
+test('v5 case coverage prevents a missing partial result scenario, cross-scope claim and non-discriminating controls',()=>{
+ const streams=streams4(),e=evidence5(streams),m=method5();
+ const a=validateEvidenceV5(e,m,{covered:[]});assert.deepEqual(a.covered,['validation-scenarios','SCEN-001','SCEN-002']);
+ for(const mutate of [x=>x.validationCases.pop(),x=>x.validationCases[1].id='SCEN-001',x=>x.validationCases[0].positiveControl=x.validationCases[0].negativeControl,x=>x.validationCases[0].passCriteria=x.validationCases[0].failCriteria,x=>x.validationCases[0].claims=['C-999'],x=>x.validationCases[0].environment='',x=>x.validationCases[0].claims=[]]){
+   const y=structuredClone(e);mutate(y);assert.throws(()=>validateEvidenceV5(y,m,{covered:[]}));
+ }
+ const gap=structuredClone(e);gap.validationCases[1]={id:'SCEN-002',status:'uncovered',reason:'No contract for partial sealing yet',claims:[]};validateEvidenceV5(gap,m,{covered:[]});
+ const rendered=renderResearchInventory(gap,streams,experiments4,m);assert.match(rendered,/SCEN-002.*Partial result followed by terminal seal.*uncovered/);
+ validateResearchInventory(rendered,gap,streams,experiments4,m);
+ assert.throws(()=>validateResearchInventory(rendered.replace('No contract for partial sealing yet','secretly implemented'),gap,streams,experiments4,m),/inventory/);
+});
+test('v5 remediation grouping is a lossless partition, not a way to waive an ID',()=>{
+ const ids=['1/FRESH-001','1/VERIFY-001'];validateBlockerGroups(grouped,ids);
+ for(const g of [[],[{...grouped[0],members:[ids[0]]}],[...grouped,{primary:ids[1],members:[ids[1]],reason:'duplicate',remedy:'fix'}],[{...grouped[0],primary:'1/OTHER-001'}],[{...grouped[0],reason:''}]]){
+   assert.throws(()=>validateBlockerGroups(g,ids),/inventory|duplicate|primary|text/);
+ }
+ const f=make();try{
+   readyMethod5(f);const streams=streams4(),e=evidence5(streams);
+   const s=round5(f,streams,e,[],{fresh:[blocker],verify:[{...blocker,id:'VERIFY-001'}]},grouped);
+   assert.equal(s.blocking,2);assert.equal(s.remediation_count,1);assert.throws(()=>f.r('require-ready'),/not ready/);
+   f.r('begin-round');assert.deepEqual(f.r('input','gather-a').previous_groups,grouped);
+   const retained=streams.map(s=>({...s,lineage:[...s.sources,...s.searches].map(x=>({id:x.id,disposition:'retained',current:x.id,reason:'still relevant'}))}));
+   const next={...e,alternativeLineage:e.alternativeLineage.map(x=>({...x,disposition:'retained'}))};
+   const unresolved=[{primary:ids[1],members:[ids[1]],reason:'Original defect still open in this evidence',remedy:'Recheck source'}];
+   const r=round5(f,retained,next,[{id:ids[0],status:'resolved',evidence:'source verified'},{id:ids[1],status:'unresolved',evidence:'remaining contradiction'}],{},unresolved);
+   assert.equal(r.blocking,1);assert.equal(r.remediation_count,1);assert.deepEqual(r.blockers,[ids[1]]);
+ }finally{f.close();}
+});
+test('v5 handoff must independently verify each exact draft; numeric inversion forces append-only revision',()=>{
+ const f=make();try{
+   readyMethod5(f);const streams=streams4(),s=round5(f,streams,evidence5(streams));assert.equal(s.next,'freshness');
+   const ready=fresh5(f,streams);f.r('decide',ready.candidate_digest,'pilot');
+   const first=draft(f,'# Draft: 18 of 133 have mappings.');assert.equal(first.next,'handoff-verify');assert.throws(()=>f.r('require-complete'),/not complete/);
+   const review1=handoffReview(f,[handoffFinding]);assert.equal(review1.next,'handoff');assert.deepEqual(review1.handoff_blockers,['1/HANDOFF-001']);assert.throws(()=>f.r('require-complete'),/not complete/);
+   const second=draft(f,'# Revised draft: 18 of 133 lack mappings.');assert.equal(second.handoff_file,'handoff-review/2-draft.md');assert.equal(second.next,'handoff-verify');
+   const completed=handoffReview(f,[],[{id:'1/HANDOFF-001',status:'resolved',evidence:'rechecked corrected number against captured result'}]);assert.equal(completed.next,'complete');
+   assert.equal(f.r('require-complete').handoff_review,'handoff-review/2-review.json');
+   assert.match(readFileSync(join(f.cwd,'knowledge/research/fixture/handoff.md'),'utf8'),/have mappings/);
+   f.commit({'knowledge/research/fixture/handoff-review/2-draft.md':'post-review mutation'});assert.throws(()=>f.r('require-complete'),/append-only/);
+ }finally{f.close();}
+});
+test('v5 handoff review rejects stale digest, missing coverage or prior dispositions; defer needs no handoff',()=>{
+ const inventory=['claim-and-number-fidelity','SCEN-001'],prior=['1/HANDOFF-001'],input='digest';
+ const review={schema:'ocelle-research-handoff-review/v1',role:'handoff-verify',reviewer:'verifier-vera',complete:true,input_digest:input,coverage:inventory.map(id=>({id,checked:'compared exact draft to candidate'})),findings:[],previous:prior.map(id=>({id,status:'resolved',evidence:'verified correction'}))};
+ validateHandoffReview(review,input,inventory,prior);
+ for(const mutate of [x=>x.input_digest='stale',x=>x.coverage.pop(),x=>x.previous=[],x=>x.reviewer='analyst-alice',x=>x.complete=false]){
+   const y=structuredClone(review);mutate(y);assert.throws(()=>validateHandoffReview(y,input,inventory,prior));
+ }
+ const f=make();try{readyMethod5(f);const streams=streams4();round5(f,streams,evidence5(streams));const ready=fresh5(f,streams);f.r('decide',ready.candidate_digest,'defer');assert.equal(f.r('require-complete').decision,'defer');assert.throws(()=>f.r('input','handoff-verify'),/expected complete/);}finally{f.close();}
 });

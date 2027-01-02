@@ -14,11 +14,15 @@ Run `node tooling/speckit/bin/research.mjs status`. Stop on any nonzero exit; no
 the checker or rewriting receipts. For each status.next:
 
 - scope, methodology, methodology-challenge, gather-a, gather-b, probe, synthesize, fresh, architecture, testing, verify,
-  freshness, handoff: get `research.mjs input <role>`. Delegate to the protocol's named profile in a fresh
+  freshness, handoff, handoff-verify: get `research.mjs input <role>`. Delegate to the protocol's named profile in a fresh
   session with only the worktree, role, input digest, allowed files and procedure. No proposed
   conclusions or prior reviewer findings in the brief. If subagents unavailable stop; do not
   pretend independent review happened. Require one signed-off commit; run
   `research.mjs check <role> <prior-head>`; then read status again.
+  For v5 handoff-verify, delegate to fresh Vera, never the draft author. When status.next=handoff
+  after a blocked receipt, present findings and delegate a numbered replacement to Alice. On each
+  positive multiple of three completed blocked handoff rounds ask the operator to authorize another
+  batch or stop (including resume); no implicit publication, waiver or delivery.
   For methodology, when returning from a blocked challenge, show blockers and prior dispositions.
   When the last completed challenge round is a positive multiple of three, ask operator to approve
   another batch (including on resume) or stop. Maya adds a new version, never rewrites prior records.
@@ -37,7 +41,7 @@ the checker or rewriting receipts. For each status.next:
   freshness reconciliation, selected alternative, adoption eligibility and digest. Ask operator to personally run decide with exact digest and choice. No agent writes
   this decision. Pause until status advances. If freshness expired, stop; do not overwrite the receipt.
 - complete: run `research.mjs require-complete`; provide dossier, decision, review rounds,
-  evidence limits and draft handoff if present. No publication or implementation.
+  evidence limits and latest independently reviewed draft handoff/receipt if present. No publication or implementation.
 
 Use CI only on a distinct operator-authorized probe branch; agents never push, dispatch CI or
 change issues/PRs without separate authorization. Research may proceed in parallel with delivery
@@ -48,3 +52,8 @@ For mission/v4, show the executable decision_policy and per-item scope checks at
 methodology gate. Require a clean challenge covering them. Carry previous evidence and options
 with explicit lineage each round; enforce the generated inventory via the synthesis check.
 Use the exact review_inventory in every independent review; never retrofit an existing mission.
+
+For v5 show validation_scope and validation_scenarios at methodology approval and validation_uncovered at decision.
+Require the generated scenario/case inventory; do not treat a research plan as executed evidence.
+Use the final handoff_file and handoff_review paths; require-complete fails while any handoff blocker
+stands. Historical manifests retain their original contract; never retrofit them.

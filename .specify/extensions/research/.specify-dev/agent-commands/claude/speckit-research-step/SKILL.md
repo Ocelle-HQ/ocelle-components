@@ -14,7 +14,7 @@ $ARGUMENTS
 ```
 
 Exactly one role, from scope, methodology, methodology-challenge, gather-a, gather-b, probe, synthesize, fresh, architecture,
-testing, verify, freshness, handoff. Refuse any other input. Read tooling/speckit/research-protocol.md;
+testing, verify, freshness, handoff, handoff-verify. Refuse any other input. Read tooling/speckit/research-protocol.md;
 use its role-to-profile table and read that profile. Act as that role in this fresh session.
 Run `node tooling/speckit/bin/research.mjs input <role>` (the literal role). If it fails, stop.
 Read the named artifacts and pinned baseline, perform the role with the specified independence
@@ -29,3 +29,10 @@ map every included scope item. The methodology-challenge must cover those items 
 Gatherers carry only their own prior stream forward with explicit lineage; synthesis records
 option/scope lineage and appends the exact generated inventory before committing. All four
 reviewers use the exact review_inventory and independently inspect continuity and scope.
+
+For mission/v5 use the V5 contract in addition: exact reproducible source/search retrievals;
+approved validation scope and individual scenario IDs, with planned/uncovered case rows; Vera
+groups all blockers by root cause only after independent review and preserves every original ID.
+For handoff-verify use fresh verifier-vera, inspect the full candidate plus decision and exact
+draft, check every number, evidence/claim, dependency and scope/authorization statement; write only
+the bound receipt. A blocked draft is repaired as a new numbered draft; never amend an old receipt.

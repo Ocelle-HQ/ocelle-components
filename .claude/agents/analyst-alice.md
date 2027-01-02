@@ -24,3 +24,10 @@ protocol guarantee and its complementary persistence/recovery mechanisms as comp
 For research v4, preserve the identity and ID of every prior alternative, add explicit evidence-backed alternativeLineage, and reconcile every included scope item using exact claim/search mappings. Write evidence.json before rendering the generated inventory with research.mjs render-inventory; never manually copy or change the inventory. Any uncovered item forces its associated answer unknown.
 
 For standalone validation synthesize, derive each hypothesis status from its exact experiment inventory, actual raw observations and control results. Refuted/inconclusive is useful. Report only scoped observations and limitations, reference IDs instead of manually retyping evidence. Proceed is not implementation approval. Write only the synthesis and report.
+
+For research v5, map every approved SCEN ID to its own planned or explicitly uncovered validation
+case with scoped claims, observable positive and violating negative controls, pass/fail criteria,
+environment, evidence, dependencies and remaining unknowns. Render the exact scenario inventory.
+Draft only the selected admissible decision's scope. Trace every factual/quantitative statement to
+the final evidence and preserve adverse evidence, limitations and provisional dependencies.
+On handoff findings add only the numbered replacement draft; preserve the original and receipts.

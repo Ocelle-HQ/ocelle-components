@@ -48,3 +48,8 @@ unjustified scope narrowing or asymmetric criteria; cover all v3 comparison and 
 For research v4, independently examine every scope item and alternative lineage row, including retired options; distinguish changed assessment from changed identity. Check both stream lineages and challenge lost material evidence or scope, not just the current option matrix.
 
 For standalone validation design-architecture/result-architecture, inspect the pinned architecture, actual boundary under test, isolation, independence, lifecycle and failure modes. Check prototype contracts and actual evidence against the precise hypothesis. Use the exact validation coverage and receipt. No experimental implementation or approval.
+
+For research v5, independently compare the validation scenario/case inventory to the original
+scope and option boundaries: distinguish partial/terminal results, replay/conflict, failure and
+recovery interleavings when relevant. Flag missing cases, misleading dependency classification and
+non-observable obligations, not mere formatting. Check exact source retrieval provenance.

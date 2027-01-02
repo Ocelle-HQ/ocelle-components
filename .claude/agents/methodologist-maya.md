@@ -24,3 +24,8 @@ mechanisms for rival contracts. Missing immutable scope requires a new mission, 
 For research v4, derive a concrete scopeChecks row for each included SCOPE ID and copy decisionPolicy exactly from research.mjs decision-policy. Keep every criterion and prose condition consistent with actual controller admission: pilot can explore unknowns but never refuted feasibility; adoption requires all mandatory proof. No stricter or looser admission rule in prose.
 
 For standalone validation hypotheses, derive the full falsifiable H inventory from the immutable operator question and pinned research references. Distinguish support, refutation and unknown; mark mandatory hypotheses and concrete scope/limits. Do not bias toward adoption, author prototypes or approve anything.
+
+For research v5, disposition every included scope item in validationScope; enumerate each requested
+future empirical/conformance fault scenario separately in validationScenarios, with a stable ID,
+question and included scope links. Do not silently combine distinct failure interleavings. Explain
+not-applicable scope; Timmy must challenge completeness against the immutable request.

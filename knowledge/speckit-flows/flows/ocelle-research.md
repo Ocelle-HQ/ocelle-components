@@ -1,21 +1,21 @@
-# Ocelle Research — standalone discovery (v4)
+# Ocelle Research — standalone discovery (v5)
 
 ```mermaid
 flowchart TD
   A[Operator initializes isolated research worktree] --> B[Rita: scope and exclusions]
-  B --> C[Maya: neutral criteria and comparison axis]
+  B --> C[Maya: criteria, comparison and validation scenarios]
   C --> C1[Timmy: independent methodology challenge]
   C1 --> C2{Method blockers resolved?}
   C2 -- no, budget remains --> C
   C2 -- no, cap --> X[Stop]
   C2 -- yes --> D{Operator approves method?}
   D -- no --> X
-  D -- yes --> E[Rita: two independent streams and raw captures]
+  D -- yes --> E[Rita: two independent streams and exact retrievals and raw captures]
   E --> F[Timmy: bounded probes]
-  F --> G[Alice: evidence and alternative/lifecycle matrix]
+  F --> G[Alice: evidence, alternatives and scenario case matrix]
   G --> H[Rik, Andy, Timmy, Vera: independent assurance]
   H --> I{All blockers resolved?}
-  I -- no, budget remains --> E
+  I -- no, group by shared defect without dropping IDs --> E
   I -- no, cap --> X
   I -- yes --> R[Vera: current source and search reconciliation]
   R --> S{Fresh and no material or unknown drift?}
@@ -23,7 +23,11 @@ flowchart TD
   S -- yes --> J{Operator decision on exact digest}
   J -- eligible adopt or pilot --> K[Draft ADR / issue handoff]
   J -- defer or decline --> L[Archive decision]
-  K --> M[Separate approval and normal delivery triage]
+  K --> V[Vera: independent handoff verification]
+  V --> W{Accurate and no blockers?}
+  W -- no, numbered draft revision --> K
+  W -- no, cap --> X
+  W -- yes --> M[Separate approval and normal delivery triage]
 ```
 
 See [research protocol](../../../tooling/speckit/research-protocol.md).
@@ -36,3 +40,8 @@ source/search/claim item mappings and independent per-item coverage; stable iden
 explicit source/search and alternative lineage between rounds; a previous-candidate digest
 chain; and a deterministic citation/evidence appendix enforced at synthesis. Only new v4
 missions use these contracts. Existing v1–v3 missions remain pinned.
+
+V5 additionally enforces exact source and search retrieval commands, lossless blocker grouping
+after independent assurance, approved scenario IDs mapped to planned/uncovered validation cases,
+and a separate independent review of draft handoff claims before completion. Existing v1–v4
+missions and decisions remain pinned.

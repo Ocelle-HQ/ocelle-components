@@ -22,3 +22,8 @@ search attempts with discovery topics, capture unavailable attempts honestly and
 to coverage. Never treat a fixed baseline pin as a ban on discovering related primary sources.
 
 For research v4, record each source/search scopeItems and keep source/search aliases stable across rounds. Read only your own previous_stream; retain exact captures and record a reasoned lineage disposition for every prior source/search. Add fresh aliases for genuinely new or replaced captures. Never recycle aliases or silently discard evidence.
+
+For research v5, capture the complete executed command/request for every source as well as each
+search, including exact filters, pagination, projection and pin; no ellipses, guessed commands or
+different replay paths masquerading as the original capture. If retrieval fails record the actual
+bounded attempt and limits, not invented evidence. Keep credentials out of captured text.
