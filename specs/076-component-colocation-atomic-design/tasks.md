@@ -34,7 +34,7 @@ Every phase ends with the affected plant run `pnpm run gate:plants -- --affected
 - [X] T011 [US1] Green: implement `packages/elements/scripts/flatten-for-build.ts` + `packages/elements/tsconfig.build.json` (rootDir=staging, outDir=dist) + declaration-map fixup; both specifier forms (`../../../<n>.ts` and `../../../shared/<n>.ts`) resolve per contracts/build-mechanism.md §Pipeline; add the staging step before `tsc` to `packages/elements/package.json`'s `build` script (the pinned script runs `tsc -p tsconfig.json`, which on the migrated tree emits nested dist and would fail the P-2b byte-comparison (T021) — EXEC-001/ARCH-007).
 - [X] T012 [US5] Switch the browser moduleBuild input to the staging tree: `packages/elements/test/browser/global-setup.ts:57-67` (R-05).
 - [X] T013 [US1] Probe P-2a green: staged dist set byte-identical on the **unmigrated** tree (quickstart §1-§2 comparison against the T003 baseline fixtures); record the receipt in `reviews/phase-2/`. RED = stop condition — W2 does not merge (PLAN-FRESH-2-004).
-- [ ] T014 Phase gate: quickstart §2 focused checks + `pnpm run gate:plants -- --affected <phase-2 base>` recorded in `reviews/phase-2/plants.md`.
+- [x] T014 Phase gate: quickstart §2 focused checks + `pnpm run gate:plants -- --affected <phase-2 base>` recorded in `reviews/phase-2/plants.md`.
 
 ## Phase 3: W3 — Manifest (recursive discovery, flat shipped mapping)
 
