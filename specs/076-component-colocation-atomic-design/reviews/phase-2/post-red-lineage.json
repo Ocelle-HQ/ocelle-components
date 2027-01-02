@@ -74,6 +74,10 @@
       "blob": "0cc9bd3fdaa6e8f64f06b1d034a72cf2fbea76b8"
     },
     {
+      "path": "gates/test/story-entry.test.ts",
+      "blob": "3c88e446c1e8f77a9be6a731f340e7935f248097"
+    },
+    {
       "path": "gates/test/story-lineage.test.ts",
       "blob": "80f8af1bff5139aace999ed4efbc310db41eb3e2"
     },
